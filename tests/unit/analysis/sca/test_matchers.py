@@ -1,6 +1,7 @@
 """Adapters, reconciliation, call-graph reachability and CVSS v4 handling (E19-02)."""
 
 import hashlib
+import sys
 from pathlib import Path
 
 import pytest
@@ -93,7 +94,8 @@ def test_absent_matchers_are_skipped(tmp_path: Path) -> None:
 
 
 def test_trivy_refuses_an_unpinned_or_mismatched_binary(tmp_path: Path) -> None:
-    binary = tmp_path / "trivy"
+    # Windows only treats a file with an executable extension as a program.
+    binary = tmp_path / ("trivy.exe" if sys.platform == "win32" else "trivy")
     binary.write_text("#!/bin/sh\necho {}\n")
     binary.chmod(0o755)
     with pytest.raises(MatcherUnavailable, match="pinned"):

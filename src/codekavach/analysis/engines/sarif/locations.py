@@ -188,6 +188,8 @@ def region_to_location(
     start = region.start_line if region and region.start_line else 1
     end = region.end_line if region and region.end_line else start
     end = max(end, start)
+    if start < 1:
+        raise ValueError("region starts before the first line")
     if lines is not None:
         if start > max(len(lines), 1):
             raise ValueError("region starts after the end of the file")

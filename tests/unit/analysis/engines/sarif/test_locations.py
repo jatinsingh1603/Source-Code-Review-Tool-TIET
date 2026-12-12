@@ -221,3 +221,9 @@ def test_source_cache_refuses_a_symlink_out_of_the_root(root: Path, tmp_path: Pa
     except OSError:
         pytest.skip("symbolic links are not permitted here")
     assert SourceCache(root).lines("link.py") is None
+
+
+@pytest.mark.parametrize("start", [-1, -100])
+def test_a_line_before_the_file_is_refused_not_a_crash(start: int) -> None:
+    with pytest.raises(ValueError, match="before the first line"):
+        region_to_location(Region.model_validate({"startLine": start}), "a.py", ["x = 1"])
