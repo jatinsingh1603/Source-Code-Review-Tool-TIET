@@ -12,9 +12,11 @@ not paths.
 
 import hashlib
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from codekavach.analysis.taint.interproc import sccs
 from codekavach.analysis.taint.ir import (
     Assign,
     Branch,
@@ -27,6 +29,7 @@ from codekavach.analysis.taint.ir import (
 )
 from codekavach.analysis.taint.propagate import FlowWitness
 from codekavach.analysis.taint.state import TaintState
+from codekavach.analysis.taint.summary import FunctionSummary
 
 DIRECTORY = "taint"
 
@@ -120,3 +123,34 @@ def write_dump(
     json_path.write_text(text, encoding="utf-8")
     (directory / f"{stem}.dot").write_text(graph, encoding="utf-8")
     return json_path
+
+
+def _summary_row(
+    key: tuple[str, str], calls: set[tuple[str, str]], summary: FunctionSummary
+) -> dict[str, object]:
+    return {
+        "function": f"{key[0]}:{key[1]}",
+        "calls": sorted(f"{path}:{name}" for path, name in calls),
+        "param_to_return": sorted(summary.param_to_return),
+        "param_to_sink": sorted(f"{reach.param}->{reach.key}" for reach in summary.param_to_sink),
+        "param_to_param": sorted(map(list, summary.param_to_param)),
+        "source_to_return": sorted(summary.source_to_return),
+        "widened": summary.reason,
+    }
+
+
+def write_summary_dump(
+    state_dir: Path,
+    graph: Mapping[tuple[str, str], set[tuple[str, str]]],
+    summaries: Mapping[tuple[str, str], FunctionSummary],
+) -> Path:
+    """Write the call graph's components, the summaries used and the widening decisions."""
+    members = [
+        [_summary_row(key, graph[key], summaries[key]) for key in component if key in summaries]
+        for component in sccs(dict(graph))
+    ]
+    directory = state_dir / DIRECTORY
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "summaries.json"
+    path.write_text(json.dumps({"components": members}, indent=2) + "\n", encoding="utf-8")
+    return path

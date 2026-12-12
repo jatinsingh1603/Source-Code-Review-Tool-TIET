@@ -14,19 +14,24 @@ gives no receiver types: ``self.m()`` and ``this.m()`` to a method of the enclos
 function, and ``self.attr.m()`` where some method of the class assigns ``self.attr`` from such a
 constructor call. Inheritance, annotations and values passed in as parameters are not followed;
 such a call is an unknown callee and follows ``taint.unknown_callee``.
+
+With a memo, the summaries of a component whose code, callees, catalogues and settings are
+unchanged are read back instead of computed (``cache.summary_key``).
 """
 
 import posixpath
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import Final
 
+from codekavach.analysis.taint.cache import SUMMARY_NAMESPACE, SummaryBundle, summary_key
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.ir import Call, IRFunction, IRModule
 from codekavach.analysis.taint.propagate import SummaryLookup
 from codekavach.analysis.taint.summary import FunctionSummary, compute_summary
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.log import get_logger
+from codekavach.core.pipeline.memo import ItemMemo
 
 _JS_SUFFIXES: Final = (".js", ".mjs", ".cjs", ".ts", ".tsx", "/index.js", "/index.ts")
 _LOG = get_logger("codekavach.analysis.taint.interproc")
@@ -288,44 +293,109 @@ def make_lookup(
     return lookup
 
 
+@dataclass(frozen=True, slots=True)
+class SummaryCache:
+    """Where summaries are memoised and what, besides the call graph, identifies them."""
+
+    memo: ItemMemo
+    file_keys: Mapping[str, str]  # path -> the lowering key of the file
+    catalogues: str  # ``cache.catalogue_digest`` of the loaded catalogues
+
+
+class _UncacheableError(Exception):
+    """A summary failed: the widened guess is used for this run and not memoised."""
+
+    def __init__(self, bundle: SummaryBundle) -> None:
+        super().__init__("summary failed")
+        self.bundle = bundle
+
+
 def compute_summaries(
     index: ProjectIndex,
     binder: Callable[[str], Binding],
     settings: TaintSettings,
     *,
     block_unknown: bool = False,
+    cache: SummaryCache | None = None,
 ) -> dict[FunctionKey, FunctionSummary]:
     """Summaries of every function of ``index``, bottom-up, with bounded recursion."""
     graph = call_graph(index)
     summaries: dict[FunctionKey, FunctionSummary] = {}
+    keys: dict[FunctionKey, str] = {}
     for component in sccs(graph):
         recursive = len(component) > 1 or component[0] in graph[component[0]]
-        settled = False
-        for _ in range(settings.recursion_iterations if recursive else 1):
-            changed = False
-            for key in component:
-                path, qual = key
-                function = index.functions[key]
-                try:
-                    new = compute_summary(
-                        function,
-                        binder(path),
-                        settings=settings,
-                        lookup=make_lookup(index, summaries, path),
-                        block_unknown=block_unknown,
-                        key=f"{path}:{qual}",
-                    )
-                except Exception:  # noqa: BLE001 - one function must not lose the summaries
-                    _LOG.warning("taint_summary_failed")
-                    new = FunctionSummary(f"{path}:{qual}", function.params).widened("error")
-                old = summaries.get(key)
-                if old is None or old.signature() != new.signature():
-                    changed = True
-                summaries[key] = new
-            if not changed:
-                settled = True
-                break
-        if recursive and not settled:
-            for key in component:
-                summaries[key] = summaries[key].widened("recursion bound reached")
+
+        def compute(
+            members: list[FunctionKey] = component, cycle: bool = recursive
+        ) -> SummaryBundle:
+            bundle, failed = _component(
+                index, binder, settings, summaries, members, cycle, block_unknown
+            )
+            if failed:
+                raise _UncacheableError(bundle)
+            return bundle
+
+        key = ""
+        if cache is not None:
+            key = summary_key(
+                [f"{path}:{qual}:{cache.file_keys[path]}" for path, qual in component],
+                (keys[c] for m in component for c in graph[m] if c in keys),
+                cache.catalogues,
+                settings,
+                block_unknown=block_unknown,
+            )
+        try:
+            if cache is None:
+                bundle = compute()
+            else:
+                bundle = cache.memo.get_or_compute(SUMMARY_NAMESPACE, key, compute, SummaryBundle)
+        except _UncacheableError as error:
+            bundle = error.bundle
+        for member, summary in zip(component, bundle.summaries, strict=True):
+            summaries[member] = summary
+            keys[member] = key
     return summaries
+
+
+def _component(  # noqa: PLR0917 - one call site
+    index: ProjectIndex,
+    binder: Callable[[str], Binding],
+    settings: TaintSettings,
+    known: dict[FunctionKey, FunctionSummary],
+    component: list[FunctionKey],
+    recursive: bool,
+    block_unknown: bool,
+) -> tuple[SummaryBundle, bool]:
+    """The summaries of one component and whether any of them failed."""
+    summaries = dict(known)
+    failed = False
+    settled = False
+    for _ in range(settings.recursion_iterations if recursive else 1):
+        changed = False
+        for key in component:
+            path, qual = key
+            function = index.functions[key]
+            try:
+                new = compute_summary(
+                    function,
+                    binder(path),
+                    settings=settings,
+                    lookup=make_lookup(index, summaries, path),
+                    block_unknown=block_unknown,
+                    key=f"{path}:{qual}",
+                )
+            except Exception:  # noqa: BLE001 - one function must not lose the summaries
+                _LOG.warning("taint_summary_failed")
+                failed = True
+                new = FunctionSummary(f"{path}:{qual}", function.params).widened("error")
+            old = summaries.get(key)
+            if old is None or old.signature() != new.signature():
+                changed = True
+            summaries[key] = new
+        if not changed:
+            settled = True
+            break
+    if recursive and not settled:
+        for key in component:
+            summaries[key] = summaries[key].widened("recursion bound reached")
+    return SummaryBundle(summaries=tuple(summaries[key] for key in component)), failed

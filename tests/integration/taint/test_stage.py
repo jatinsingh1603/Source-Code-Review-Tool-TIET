@@ -79,13 +79,14 @@ def test_native_taint_off_publishes_an_empty_part(tmp_path: Path) -> None:
     assert ctx.artefacts.has(keys.CANDIDATES_RAW)
 
 
-def test_a_second_scan_reuses_the_memoised_lowering(tmp_path: Path) -> None:
+def test_a_second_scan_reuses_the_memoised_lowering_and_summaries(tmp_path: Path) -> None:
     first = context(tmp_path)
     run(first)
-    assert (first.memo.stats().hits, first.memo.stats().misses) == (0, 1)
+    cold = first.memo.stats()
+    assert cold.hits == 0 and cold.misses > 1, "one lowering and one entry per summary component"
     second = context(tmp_path)
     again = run(second)
-    assert (second.memo.stats().hits, second.memo.stats().misses) == (1, 0)
+    assert (second.memo.stats().hits, second.memo.stats().misses) == (cold.misses, 0)
     assert len(again) == 1
 
 

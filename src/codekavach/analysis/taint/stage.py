@@ -25,11 +25,17 @@ from typing import Final
 
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
-from codekavach.analysis.taint.cache import lower_cached
+from codekavach.analysis.taint.cache import cache_key, catalogue_digest, lower_cached
 from codekavach.analysis.taint.catalogue import Binding
-from codekavach.analysis.taint.explain import Trace, write_dump
+from codekavach.analysis.taint.explain import Trace, write_dump, write_summary_dump
 from codekavach.analysis.taint.frameworks import entry_seeds
-from codekavach.analysis.taint.interproc import ProjectIndex, compute_summaries, make_lookup
+from codekavach.analysis.taint.interproc import (
+    ProjectIndex,
+    SummaryCache,
+    call_graph,
+    compute_summaries,
+    make_lookup,
+)
 from codekavach.analysis.taint.ir import IRFunction, IRModule
 from codekavach.analysis.taint.lowering import LoweringUnavailable, get_lowering
 from codekavach.analysis.taint.path import PathResult, build_path_result
@@ -225,6 +231,7 @@ class _Loaded:
     module: IRModule
     lines: list[str]
     binding: Binding
+    key: str  # the lowering key: identifies this file's content for the summary cache
 
 
 class AnalyseTaintStage:
@@ -270,7 +277,7 @@ class AnalyseTaintStage:
                 ctx.emit_progress(done, len(files), "files")
         for language in sorted(unavailable, key=lambda item: item.value):
             _log.info("taint_language_unavailable", language=language.value)
-        candidates = self._analyse(ctx, loaded)
+        candidates = self._analyse(ctx, loaded, catalogues)
         ctx.emit_progress(len(files), len(files), "files")
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, candidates)
 
@@ -298,10 +305,13 @@ class AnalyseTaintStage:
             settings,
         )
         lines = split_lines(parsed.source.expose())
+        key = cache_key(file.sha256, parsed, lowering, settings)
         binding = Binding(catalogues, module.aliases, file.language.value)
-        return _Loaded(file, module, lines, binding)
+        return _Loaded(file, module, lines, binding, key)
 
-    def _analyse(self, ctx: RunContext, loaded: list["_Loaded"]) -> list[Candidate]:
+    def _analyse(
+        self, ctx: RunContext, loaded: list["_Loaded"], catalogues: tuple[Catalogue, ...]
+    ) -> list[Candidate]:
         """Summaries over the whole project first, then every function with them."""
         settings = ctx.config.taint
         block = getattr(settings, "unknown_callee", "propagate") == "block"
@@ -309,13 +319,24 @@ class AnalyseTaintStage:
         by_path = {item.module.path: item for item in loaded}
         for item in loaded:
             index.add(item.module)
+        cache = SummaryCache(
+            ctx.memo,
+            {item.module.path: item.key for item in loaded},
+            catalogue_digest(catalogues),
+        )
         try:
             summaries = compute_summaries(
-                index, lambda path: by_path[path].binding, settings, block_unknown=block
+                index,
+                lambda path: by_path[path].binding,
+                settings,
+                block_unknown=block,
+                cache=cache,
             )
         except Exception:  # noqa: BLE001 - fall back to intraprocedural analysis
             _log.warning("taint_summaries_failed")
             summaries = {}
+        if settings.explain and ctx.state_dir is not None:
+            write_summary_dump(ctx.state_dir, call_graph(index), summaries)
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
         for item in loaded:
