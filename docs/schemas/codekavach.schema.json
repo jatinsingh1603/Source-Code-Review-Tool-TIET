@@ -1808,6 +1808,15 @@
           "title": "Offline",
           "type": "boolean",
           "x-ck-restricted": true
+        },
+        "public_registries": {
+          "description": "Extra hosts that serve public packages, such as a proxy of a public registry.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Public Registries",
+          "type": "array",
+          "x-ck-restricted": true
         }
       },
       "title": "ScaSettings",

@@ -783,7 +783,9 @@ def _norm(name: str) -> str:
 
 
 def build_graph(
-    files: dict[str, str], private_prefixes: Iterable[str] = ()
+    files: dict[str, str],
+    private_prefixes: Iterable[str] = (),
+    public_hosts: Iterable[str] = (),
 ) -> tuple[DependencyGraph, list[str]]:
     """The inventory of ``files`` (path to text), and the paths that could not be parsed."""
     by_dir: dict[str, list[tuple[str, list[Dependency]]]] = {}
@@ -830,7 +832,7 @@ def build_graph(
                     )
     ordered = tuple(
         sorted(
-            apply_internal(merged.values(), files, private_prefixes),
+            apply_internal(merged.values(), files, private_prefixes, public_hosts),
             key=lambda d: (d.ecosystem, d.name, d.version, d.resolved_from),
         )
     )

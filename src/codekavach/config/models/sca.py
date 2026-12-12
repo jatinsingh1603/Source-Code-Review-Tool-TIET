@@ -31,6 +31,11 @@ class ScaSettings(SectionModel):
         description="Age in days past which the advisory mirror is reported as stale.",
         json_schema_extra=bounds(1, 3650),
     )
+    public_registries: StrList = Field(
+        default_factory=list,
+        description="Extra hosts that serve public packages, such as a proxy of a public registry.",
+        json_schema_extra=restricted(),
+    )
     internal_scopes: StrList = Field(
         default_factory=list,
         description="Package name prefixes treated as private, for example `@acme/`.",

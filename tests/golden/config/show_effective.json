@@ -89,6 +89,7 @@
       "enabled": true,
       "offline": false,
       "mirror_max_age_days": 14,
+      "public_registries": [],
       "internal_scopes": []
     },
     "privacy": {
@@ -1192,6 +1193,12 @@
       "contributors": []
     },
     "sca.offline": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "sca.public_registries": {
       "layer": "default",
       "source": null,
       "line": null,

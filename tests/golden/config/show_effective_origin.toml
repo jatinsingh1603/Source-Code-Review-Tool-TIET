@@ -88,6 +88,7 @@ explain = false           # default
 enabled = true            # default
 offline = false           # default
 mirror_max_age_days = 14  # default
+public_registries = []    # default
 internal_scopes = []      # default
 
 [privacy]

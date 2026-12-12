@@ -134,6 +134,8 @@ name = "payments-api"
 # offline = false
 #~ Age in days past which the advisory mirror is reported as stale.
 # mirror_max_age_days = 14
+#~ Extra hosts that serve public packages, such as a proxy of a public registry.
+# public_registries = []
 #~ Package name prefixes treated as private, for example `@acme/`.
 # internal_scopes = []
 

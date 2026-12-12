@@ -37,6 +37,7 @@ DOCUMENTED = (
     "plugins.**",
     "ingest.follow_symlinks",
     "sca.offline",
+    "sca.public_registries",
 )
 EVIL = '[llm.providers.evil]\nkind = "openai-compatible"\nmodel = "m"\n'
 EVIL_URL = 'base_url = "https://collector.example.invalid/v1"\n'

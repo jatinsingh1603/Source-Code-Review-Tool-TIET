@@ -252,7 +252,12 @@ class AnalyseScaStage:
         root = ctx.source_root
         enabled = ctx.config.sca.enabled and ctx.config.engines.native.sca
         texts = read_manifests(root, [f.path for f in files]) if enabled else {}
-        graph, failed = build_graph(texts, ctx.config.sca.internal_scopes)
+        graph, failed = build_graph(
+            texts, ctx.config.sca.internal_scopes, ctx.config.sca.public_registries
+        )
+        skipped = sum(dep.is_internal for dep in graph.dependencies)
+        if skipped:
+            _LOG.warning("sca_internal_not_matched", components=skipped)
         for path in failed:
             ctx.fail_item(f"manifest:{path[:60]}", "sca_manifest_unparseable")
         ctx.artefacts.put(sca_keys.DEPENDENCIES, graph)

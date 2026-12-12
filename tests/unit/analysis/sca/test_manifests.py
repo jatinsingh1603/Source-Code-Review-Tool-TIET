@@ -2,6 +2,7 @@
 
 import pytest
 
+from codekavach.analysis.sca.advisories import Mirror, match
 from codekavach.analysis.sca.manifests import build_graph, parse_manifest
 from codekavach.analysis.sca.model import Dependency, make_purl
 
@@ -302,3 +303,22 @@ source = {{ registry = "{PRIVATE}" }}
 )
 def test_package_urls(ecosystem: str, name: str, purl: str) -> None:
     assert make_purl(ecosystem, name, "1.0") == purl
+
+
+def test_a_listed_registry_proxy_is_public_and_its_packages_are_matched() -> None:
+    mirror = Mirror()
+    mirror.add(
+        {
+            "id": "OSV-1",
+            "affected": [
+                {
+                    "package": {"ecosystem": "PyPI", "name": "acme-billing"},
+                    "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}]}],
+                }
+            ],
+        }
+    )
+    unlisted, _ = build_graph({"uv.lock": UV_LOCK})
+    assert match(unlisted.dependencies, mirror) == []  # internal components are not looked up
+    listed, _ = build_graph({"uv.lock": UV_LOCK}, public_hosts=["PKGS.acme.example"])
+    assert [m.advisory_id for m in match(listed.dependencies, mirror)] == ["OSV-1"]

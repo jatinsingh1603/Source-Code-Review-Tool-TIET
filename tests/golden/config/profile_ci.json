@@ -234,7 +234,8 @@
     "enabled": true,
     "internal_scopes": [],
     "mirror_max_age_days": 14,
-    "offline": false
+    "offline": false,
+    "public_registries": []
   },
   "scan": {
     "cache": true,

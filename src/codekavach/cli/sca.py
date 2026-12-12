@@ -125,8 +125,8 @@ def list_command(
     )
     from codekavach.analysis.sca.manifests import build_graph  # noqa: PLC0415
 
-    scopes = get_context(ctx).settings.sca.internal_scopes
-    graph, _ = build_graph(_gather(target), scopes)
+    sca = get_context(ctx).settings.sca
+    graph, _ = build_graph(_gather(target), sca.internal_scopes, sca.public_registries)
     mirror = load_mirror(default_mirror_dir())
     rows: list[dict[str, Any]] = [
         {
@@ -139,9 +139,19 @@ def list_command(
         }
         for m in match(graph.dependencies, mirror)
     ]
+    skipped = sum(dep.is_internal for dep in graph.dependencies)
     out = get_output(ctx)
+    if skipped:
+        out.info(
+            f"{skipped} internal component(s) not matched; list a registry proxy in "
+            "sca.public_registries to have its packages matched"
+        )
     out.result(
-        {"components": len(graph.dependencies), "vulnerable": rows},
+        {
+            "components": len(graph.dependencies),
+            "internal_not_matched": skipped,
+            "vulnerable": rows,
+        },
         human=lambda console: console.print(
             "\n".join(
                 f"{r['severity']:8} {r['package']} {r['version']}  {r['advisory']}  fixed: {', '.join(r['fixed']) or '-'}"
@@ -169,7 +179,8 @@ def sbom_command(
 
     if fmt not in {"cyclonedx", "spdx"}:
         raise UsageError("--format must be cyclonedx or spdx", code="bad_format")
-    graph, _ = build_graph(_gather(target), get_context(ctx).settings.sca.internal_scopes)
+    sca = get_context(ctx).settings.sca
+    graph, _ = build_graph(_gather(target), sca.internal_scopes, sca.public_registries)
     name = target.resolve().name
     document = to_cyclonedx(graph, name) if fmt == "cyclonedx" else to_spdx(graph, name)
     text = json.dumps(document, indent=2)

@@ -85,6 +85,7 @@ explain = false
 enabled = true
 offline = false
 mirror_max_age_days = 14
+public_registries = []
 internal_scopes = []
 
 [privacy]

@@ -878,6 +878,12 @@
       "line": null,
       "source": null
     },
+    "sca.public_registries": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "scan.cache": {
       "contributors": [],
       "layer": "default",
@@ -1290,7 +1296,8 @@
       "enabled": true,
       "internal_scopes": [],
       "mirror_max_age_days": 14,
-      "offline": false
+      "offline": false,
+      "public_registries": []
     },
     "scan": {
       "cache": true,

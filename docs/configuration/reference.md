@@ -129,6 +129,7 @@ Dependency analysis and its advisory mirror.
 | `sca.enabled` | bool | `true` | `CODEKAVACH_SCA__ENABLED` |  | Inventory dependencies and match them; also needs engines.native.sca. |
 | `sca.offline` | bool | `false` | `CODEKAVACH_SCA__OFFLINE` | restricted | Refuse `codekavach sca update`; the air-gapped profile sets it. |
 | `sca.mirror_max_age_days` | int | `14` | `CODEKAVACH_SCA__MIRROR_MAX_AGE_DAYS` |  | Age in days past which the advisory mirror is reported as stale. |
+| `sca.public_registries` | list[str] | `[]` | `CODEKAVACH_SCA__PUBLIC_REGISTRIES` | restricted | Extra hosts that serve public packages, such as a proxy of a public registry. |
 | `sca.internal_scopes` | list[str] | `[]` | `CODEKAVACH_SCA__INTERNAL_SCOPES` |  | Package name prefixes treated as private, for example `@acme/`. |
 
 ## `[privacy]`

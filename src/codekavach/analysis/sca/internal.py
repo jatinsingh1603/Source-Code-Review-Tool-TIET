@@ -8,9 +8,9 @@ A component is internal when any of these holds, and the first reason found is r
 * the project's package-manager configuration (``.npmrc``, ``.yarnrc.yml``, ``pip.conf``,
   ``nuget.config``, ``settings.xml``) points the ecosystem at a private index.
 
-Internal components are matched against the local mirror like any other, because a proxy
-registry would otherwise hide every finding. They are never part of an outbound request: the
-mirror downloads whole ecosystems and no request names a package.
+Internal components are not matched against advisories and are never part of an outbound
+request. An organisation's proxy of a public registry is listed in ``sca.public_registries``,
+so that what it serves is still matched.
 """
 
 import posixpath
@@ -69,6 +69,7 @@ def classify(  # noqa: PLR0911 - one return per documented rule
     *,
     private_prefixes: Iterable[str] = (),
     private_hosts: Mapping[str, str] | None = None,
+    public_hosts: frozenset[str] = frozenset(),
 ) -> str | None:
     """The reason ``dep`` is internal, or None when it is a public component."""
     if dep.internal_reason:
@@ -85,7 +86,7 @@ def classify(  # noqa: PLR0911 - one return per documented rule
             return "version-control source"
     if url:
         host = host_of(url)
-        if host:
+        if host and host not in public_hosts:
             if private_hosts and host in private_hosts:
                 return f"registry host {host} is configured in {private_hosts[host]}"
             if not is_public_host(host):
@@ -99,12 +100,14 @@ def apply(
     deps: Iterable[Dependency],
     files: Mapping[str, str] | None = None,
     private_prefixes: Iterable[str] = (),
+    public_hosts: Iterable[str] = (),
 ) -> tuple[Dependency, ...]:
     """``deps`` with ``is_internal`` and ``internal_reason`` set from every rule."""
     hosts = private_hosts_from_config(files or {})
     prefixes = tuple(private_prefixes)
+    public = frozenset(h.strip().lower() for h in public_hosts)
     out: list[Dependency] = []
     for dep in deps:
-        reason = classify(dep, private_prefixes=prefixes, private_hosts=hosts)
+        reason = classify(dep, private_prefixes=prefixes, private_hosts=hosts, public_hosts=public)
         out.append(dep.evolve(is_internal=True, internal_reason=reason) if reason else dep)
     return tuple(out)
