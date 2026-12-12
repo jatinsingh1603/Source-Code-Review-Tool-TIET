@@ -83,7 +83,10 @@ def _dep(
     requires: Iterable[str] = (),
     licences: Iterable[str] = (),
     source_url: str | None = None,
+    unresolved: str | None = None,
 ) -> Dependency:
+    if not version:
+        unresolved = unresolved or "no exact version is declared and no lock file pins one"
     return Dependency(
         purl=make_purl(eco, name, version),
         name=name,
@@ -100,6 +103,7 @@ def _dep(
         requires=tuple(requires),
         licence_ids=tuple(licences),
         source_url=source_url,
+        unresolved_reason=None if version else unresolved,
     )
 
 
@@ -162,12 +166,16 @@ def parse_requirements(
         if hash_match:
             integrity = hash_match[1]
         line = re.sub(r"\s--\S+", "", line).split(";")[0].strip()
-        if "://" in line or line.startswith((".", "/", "file:")):
-            name = re.search(r"#egg=([\w.-]+)", line)
-            if name:
-                out.append(
-                    _dep("PyPI", name[1], "", path, direct=True, line=number, declared=line[:200])
-                )
+        direct_ref = re.match(r"^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*@\s*(\S+)", line)
+        if direct_ref or "://" in line or line.startswith((".", "/", "file:")):
+            target = direct_ref[2] if direct_ref else line
+            egg = re.search(r"#egg=([\w.-]+)", target)
+            # A local path without ``#egg`` is still a component: name it after its directory.
+            fallback = posixpath.basename(target.split("#")[0].rstrip("/")) or "local-project"
+            name = direct_ref[1] if direct_ref else egg[1] if egg else fallback
+            out.append(
+                _dep("PyPI", name, "", path, direct=True, line=number, declared=target[:200])
+            )
             continue
         m = _REQ_NAME.match(line)
         if not m:
@@ -249,6 +257,22 @@ def parse_pyproject(path: str, text: str) -> list[Dependency]:
     return out
 
 
+def _lock_source(source: Any) -> tuple[str | None, str | None, bool]:
+    """``(registry or repository URL, local path, is local)`` of a uv, Poetry or Cargo source."""
+    if not isinstance(source, dict):
+        return (source.split("+", 1)[-1] if isinstance(source, str) else None), None, False
+    for key in ("editable", "virtual", "directory", "path"):
+        if key in source:
+            return None, f"file:{source[key]}", True
+    if "git" in source:
+        return f"git+{source['git']}", None, False
+    if source.get("type") == "git":
+        return f"git+{source.get('url', '')}", None, False
+    if source.get("type") in {"directory", "file"}:
+        return None, f"file:{source.get('url', '')}", True
+    return source.get("registry") or source.get("url"), None, False
+
+
 def parse_toml_lock(path: str, text: str, ecosystem: str) -> list[Dependency]:
     """``poetry.lock``, ``uv.lock`` and ``Cargo.lock`` share the ``[[package]]`` shape."""
     data = tomllib.loads(text)
@@ -258,7 +282,9 @@ def parse_toml_lock(path: str, text: str, ecosystem: str) -> list[Dependency]:
         if not name or not version:
             continue
         source = pkg.get("source")
-        local = isinstance(source, dict) and ("editable" in source or "virtual" in source)
+        if isinstance(source, dict) and "." in (source.get("editable"), source.get("virtual")):
+            continue  # the scanned project itself, not one of its dependencies
+        url, declared, local = _lock_source(source)
         deps = pkg.get("dependencies", [])
         requires = (
             [d.get("name", "") if isinstance(d, dict) else str(d).split(" ")[0] for d in deps]
@@ -272,6 +298,8 @@ def parse_toml_lock(path: str, text: str, ecosystem: str) -> list[Dependency]:
                 str(version),
                 path,
                 internal=local,
+                source_url=url,
+                declared=declared,
                 line=_line_of(text, f'name = "{name}"'),
                 requires=[r for r in requires if r],
                 integrity=pkg.get("checksum"),
@@ -370,13 +398,9 @@ def parse_yarn_lock(path: str, text: str) -> list[Dependency]:
             if key == "__metadata" or not isinstance(meta, dict):
                 continue
             first = key.split(",")[0].strip().strip('"')
-            name = (
-                re.sub(r"@npm:.*$|@[^@]*$", "", first)
-                if first.startswith("@")
-                else first.split("@")[0]
-            )
-            if first.startswith("@"):
-                name = "@" + first[1:].split("@")[0]
+            if "@workspace:" in first:
+                continue  # a workspace of the scanned project, not a dependency
+            name = ("@" + first[1:].split("@")[0]) if first.startswith("@") else first.split("@")[0]
             out.append(
                 _dep(
                     "npm",
@@ -395,6 +419,7 @@ def parse_yarn_lock(path: str, text: str) -> list[Dependency]:
         name = ("@" + first[1:].split("@")[0]) if first.startswith("@") else first.split("@")[0]
         version = re.search(r'^\s+version\s+"?([^"\n]+)"?', m[2], re.MULTILINE)
         integrity = re.search(r"^\s+integrity\s+(\S+)", m[2], re.MULTILINE)
+        resolved = re.search(r'^\s+resolved\s+"?([^"\n]+)"?', m[2], re.MULTILINE)
         if name and version:
             out.append(
                 _dep(
@@ -403,6 +428,7 @@ def parse_yarn_lock(path: str, text: str) -> list[Dependency]:
                     version[1],
                     path,
                     integrity=integrity[1] if integrity else None,
+                    source_url=resolved[1] if resolved else None,
                     line=text.count("\n", 0, m.start()) + 1,
                 )
             )
@@ -412,18 +438,31 @@ def parse_yarn_lock(path: str, text: str) -> list[Dependency]:
 def parse_pnpm_lock(path: str, text: str) -> list[Dependency]:
     """``pnpm-lock.yaml`` (v5 ``/name/ver`` and v6+ ``/name@ver`` keys)."""
     data = yaml.safe_load(text) or {}
+    try:
+        slashed = float(str(data.get("lockfileVersion", "9"))) < 6
+    except ValueError:
+        slashed = False
     out: list[Dependency] = []
-    for key in data.get("packages") or {}:
-        k = str(key).lstrip("/")
-        k = re.sub(r"\(.*\)$", "", k)
-        if "@" in k[1:]:
-            idx = k.rfind("@")
-            name, version = k[:idx], k[idx + 1 :]
-        else:
+    for key, meta in (data.get("packages") or {}).items():
+        k = re.sub(r"\(.*\)$", "", str(key).lstrip("/"))
+        if slashed:
             name, _, version = k.rpartition("/")
+            version = version.split("_")[0]
+        else:
+            idx = k.rfind("@")
+            name, version = (k[:idx], k[idx + 1 :]) if idx > 0 else ("", "")
+        resolution = (meta or {}).get("resolution") or {}
         if name and version:
             out.append(
-                _dep("npm", name, version.split("_")[0], path, line=_line_of(text, str(key)))
+                _dep(
+                    "npm",
+                    name,
+                    version,
+                    path,
+                    integrity=resolution.get("integrity"),
+                    source_url=resolution.get("tarball"),
+                    line=_line_of(text, str(key)),
+                )
             )
     return out
 
@@ -474,7 +513,9 @@ def parse_pom(path: str, text: str) -> list[Dependency]:
     for dep in root.findall(f"{ns}dependencies/{ns}dependency"):
         group, artefact = resolve(child(dep, "groupId")), resolve(child(dep, "artifactId"))
         version = resolve(child(dep, "version")) or managed.get(f"{group}:{artefact}", "")
+        reason = None
         if "${" in version:
+            reason = "the version property is not defined in this file"
             version = ""
         out.append(
             _dep(
@@ -485,6 +526,7 @@ def parse_pom(path: str, text: str) -> list[Dependency]:
                 direct=True,
                 scope=child(dep, "scope") or "runtime",
                 line=_line_of(text, f"<artifactId>{artefact}</artifactId>"),
+                unresolved=reason,
             )
         )
     return out

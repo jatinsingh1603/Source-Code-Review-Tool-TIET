@@ -278,3 +278,9 @@ def ruff_reports(path: str, source: str) -> list[str]:
 def test_ruff_bans_network_modules_outside_the_transport(source: str) -> None:
     assert ruff_reports("src/codekavach/llm/x.py", source) == ["TID251"]
     assert ruff_reports("src/codekavach/privacy/egress/transport.py", source) == []
+
+
+def test_only_the_advisory_mirror_may_fetch_within_the_dependency_analysis() -> None:
+    planted = "import urllib.request\n"
+    assert ruff_reports("src/codekavach/analysis/sca/stage.py", planted) == ["TID251"]
+    assert ruff_reports("src/codekavach/analysis/sca/mirror.py", planted) == []

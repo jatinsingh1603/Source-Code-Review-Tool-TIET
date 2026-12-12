@@ -105,6 +105,8 @@ dev = [
   { include-group = "test" },
   { include-group = "hooks" },
   { include-group = "release" },
+  "cyclonedx-python-lib[json-validation]>=11",
+  "spdx-tools>=0.8",
 ]
 
 # Offline documentation checker (tools/dev/check_docs.py, E01-23). A link to a path on the
@@ -308,7 +310,7 @@ ignore = [
 # pseudonymised snippet; never run by CI or shipped in the wheel. Scans use the egress transport.
 "tools/llm_live_check.py" = ["TID251"]
 # E19-01: the one allow-listed, non-LLM outbound path (public advisory data only), see the module docstring.
-"src/codekavach/analysis/sca/update.py" = ["TID251"]
+"src/codekavach/analysis/sca/mirror.py" = ["TID251"]
 "src/codekavach/analysis/sca/**" = ["E501", "PLR0912", "PLR0917", "PLW2901", "PERF401", "SIM105", "SIM108", "D415"]  # parsers and messages: long literals, many format branches
 "src/codekavach/cli/sca.py" = ["E501", "B008"]
 "src/codekavach/cli/**" = ["B008"]   # Typer uses function calls as argument defaults

@@ -16,6 +16,12 @@ from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlparse
 
+from codekavach.analysis.sca.advisories import (
+    default_mirror_dir,
+    load_mirror,
+    normalise_name,
+)
+
 OSV_BASE: Final = "https://osv-vulnerabilities.storage.googleapis.com"
 KEV_URL: Final = (
     "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -192,3 +198,12 @@ def update_mirror(
             # Written after each file, so an interrupted update still describes what is on disk.
             _record(directory, name, url, dest, fetched[name])
     return UpdateResult(fetched, failed, directory)
+
+
+def load_advisories(
+    ecosystem: str, name: str, directory: Path | None = None
+) -> list[dict[str, Any]]:
+    """The mirrored OSV records that name ``name`` in ``ecosystem``; empty when there are none."""
+    key = (ecosystem, normalise_name(ecosystem, name))
+    loaded = load_mirror(directory or default_mirror_dir(), {key})
+    return list(loaded.index.get(key, ()))

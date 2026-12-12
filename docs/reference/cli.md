@@ -69,6 +69,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach sbom](#codekavach-sbom)
 - [codekavach sca](#codekavach-sca)
 - [codekavach sca list](#codekavach-sca-list)
+- [codekavach sca sbom](#codekavach-sca-sbom)
 - [codekavach sca status](#codekavach-sca-status)
 - [codekavach sca update](#codekavach-sca-update)
 - [codekavach scan](#codekavach-scan)
@@ -1230,7 +1231,7 @@ Usage: codekavach sbom [OPTIONS] [target]
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
 | `--format`, `-f` | TEXT | cyclonedx | cyclonedx (default) or spdx. |
-| `--output`, `-o` | PATH |  | Write to this file instead of stdout. |
+| `--output`, `--out`, `-o` | PATH |  | Write to this file instead of stdout. |
 
 Global options apply.
 
@@ -1259,6 +1260,29 @@ Usage: codekavach sca list [OPTIONS] [target]
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `TARGET` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach sca sbom
+
+Generate a CycloneDX 1.5 or SPDX 2.3 bill of materials from the manifests of a project.
+
+```text
+Usage: codekavach sca sbom [OPTIONS] [target]
+```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `TARGET` | PATH | . | Project directory. |
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--format`, `-f` | TEXT | cyclonedx | cyclonedx (default) or spdx. |
+| `--output`, `--out`, `-o` | PATH |  | Write to this file instead of stdout. |
 
 Global options apply.
 

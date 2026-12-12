@@ -27,12 +27,12 @@ from codekavach.analysis.sca.advisories import (
 )
 from codekavach.analysis.sca.enrich import Enricher, cvss4_valid, cvss31_score
 from codekavach.analysis.sca.manifests import build_graph, is_manifest_path
+from codekavach.analysis.sca.mirror import mirror_status
 from codekavach.analysis.sca.model import DependencyGraph
 from codekavach.analysis.sca.reach import ReachIndex
 from codekavach.analysis.sca.reachability import CALLED, IMPORTED, UNREACHABLE, classify
 from codekavach.analysis.sca.reconcile import agreement_bonus, reconcile
 from codekavach.analysis.sca.sbom import to_cyclonedx
-from codekavach.analysis.sca.update import mirror_status
 from codekavach.analysis.sca.versions import sort_key
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location, Severity
@@ -54,12 +54,6 @@ _STEP_UP = {
     Confidence.HIGH: Confidence.HIGH,
 }
 _LOG = get_logger("codekavach.analysis.sca.stage")
-
-
-def mirror_dir() -> Path:
-    """The advisory mirror directory (``CODEKAVACH_SCA_MIRROR`` overrides the default)."""
-    override = os.environ.get("CODEKAVACH_SCA_MIRROR")
-    return Path(override) if override else default_mirror_dir()
 
 
 def read_manifests(root: Path, paths: list[str]) -> dict[str, str]:
@@ -281,7 +275,7 @@ class AnalyseScaStage:
     ) -> list[Candidate]:
         if not graph.dependencies:
             return []
-        directory = mirror_dir()
+        directory = default_mirror_dir()
         stale = [
             row.source
             for row in mirror_status(directory, ctx.config.sca.mirror_max_age_days)

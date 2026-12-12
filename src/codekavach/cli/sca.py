@@ -1,7 +1,7 @@
 """``codekavach sca update|list`` and ``codekavach sbom``: dependency inventory and advisories (E19).
 
 Owning epic: E19. ``sca update`` is the only command that opens a connection, and only to the
-allow-listed public advisory hosts (``codekavach.analysis.sca.update``); it sends nothing about
+allow-listed public advisory hosts (``codekavach.analysis.sca.mirror``); it sends nothing about
 the project and refuses ``--offline``. ``sbom`` and ``sca list`` read the working tree and the
 local mirror only.
 """
@@ -52,7 +52,7 @@ def update_command(
 ) -> None:
     """Download OSV snapshots, KEV and EPSS into the local data directory (the one network action)."""
     from codekavach.analysis.sca.advisories import default_mirror_dir  # noqa: PLC0415
-    from codekavach.analysis.sca.update import (  # noqa: PLC0415
+    from codekavach.analysis.sca.mirror import (  # noqa: PLC0415
         DEFAULT_ECOSYSTEMS,
         OfflineError,
         update_mirror,
@@ -89,7 +89,7 @@ def update_command(
 def status_command(ctx: typer.Context) -> None:
     """Show what the advisory mirror holds, how old it is and whether it is intact."""
     from codekavach.analysis.sca.advisories import default_mirror_dir  # noqa: PLC0415
-    from codekavach.analysis.sca.update import mirror_status  # noqa: PLC0415
+    from codekavach.analysis.sca.mirror import mirror_status  # noqa: PLC0415
 
     directory = default_mirror_dir()
     limit = get_context(ctx).settings.sca.mirror_max_age_days
@@ -125,7 +125,8 @@ def list_command(
     )
     from codekavach.analysis.sca.manifests import build_graph  # noqa: PLC0415
 
-    graph, _ = build_graph(_gather(target))
+    scopes = get_context(ctx).settings.sca.internal_scopes
+    graph, _ = build_graph(_gather(target), scopes)
     mirror = load_mirror(default_mirror_dir())
     rows: list[dict[str, Any]] = [
         {
@@ -158,7 +159,8 @@ def sbom_command(
         str, typer.Option("--format", "-f", help="cyclonedx (default) or spdx.")
     ] = "cyclonedx",
     output: Annotated[
-        Path | None, typer.Option("--output", "-o", help="Write to this file instead of stdout.")
+        Path | None,
+        typer.Option("--output", "--out", "-o", help="Write to this file instead of stdout."),
     ] = None,
 ) -> None:
     """Generate a CycloneDX 1.5 or SPDX 2.3 bill of materials from the manifests of a project."""
@@ -167,7 +169,7 @@ def sbom_command(
 
     if fmt not in {"cyclonedx", "spdx"}:
         raise UsageError("--format must be cyclonedx or spdx", code="bad_format")
-    graph, _ = build_graph(_gather(target))
+    graph, _ = build_graph(_gather(target), get_context(ctx).settings.sca.internal_scopes)
     name = target.resolve().name
     document = to_cyclonedx(graph, name) if fmt == "cyclonedx" else to_spdx(graph, name)
     text = json.dumps(document, indent=2)
@@ -176,3 +178,6 @@ def sbom_command(
     else:
         output.write_text(text, encoding="utf-8")
         get_output(ctx).info(f"wrote {output} ({len(graph.dependencies)} components)")
+
+
+sca_app.command("sbom")(sbom_command)

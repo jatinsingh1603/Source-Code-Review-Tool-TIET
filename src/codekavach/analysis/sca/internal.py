@@ -8,7 +8,9 @@ A component is internal when any of these holds, and the first reason found is r
 * the project's package-manager configuration (``.npmrc``, ``.yarnrc.yml``, ``pip.conf``,
   ``nuget.config``, ``settings.xml``) points the ecosystem at a private index.
 
-Internal components are never sent to an advisory matcher or any outbound path.
+Internal components are matched against the local mirror like any other, because a proxy
+registry would otherwise hide every finding. They are never part of an outbound request: the
+mirror downloads whole ecosystems and no request names a package.
 """
 
 import posixpath

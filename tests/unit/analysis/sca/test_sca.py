@@ -9,8 +9,8 @@ from codekavach.analysis.sca import keys as sca_keys
 from codekavach.analysis.sca.advisories import load_mirror, match
 from codekavach.analysis.sca.enrich import Enricher, cvss31_score
 from codekavach.analysis.sca.manifests import build_graph, parse_manifest
+from codekavach.analysis.sca.mirror import OfflineError, _check_url, update_mirror
 from codekavach.analysis.sca.sbom import to_cyclonedx, to_spdx
-from codekavach.analysis.sca.update import OfflineError, _check_url, update_mirror
 from codekavach.analysis.sca.versions import compare
 from codekavach.core.pipeline import keys
 

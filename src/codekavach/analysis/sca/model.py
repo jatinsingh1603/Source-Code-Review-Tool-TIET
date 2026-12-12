@@ -62,6 +62,7 @@ class Dependency(KavachModel):
     requires: tuple[str, ...] = ()
     source_url: str | None = None
     internal_reason: str | None = None
+    unresolved_reason: str | None = None
 
 
 class DependencyGraph(KavachModel):

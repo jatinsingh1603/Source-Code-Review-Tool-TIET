@@ -8,6 +8,7 @@ per ecosystem with the comparison rules of ``versions.py``.
 """
 
 import json
+import os
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -31,7 +32,10 @@ _CWE = re.compile(r"CWE-(\d+)")
 
 
 def default_mirror_dir() -> Path:
-    """``<user data dir>/codekavach/sca``."""
+    """``CODEKAVACH_SCA_MIRROR`` when set, else ``<user data dir>/codekavach/sca``."""
+    override = os.environ.get("CODEKAVACH_SCA_MIRROR")
+    if override:
+        return Path(override)
     return Path(platformdirs.user_data_path("codekavach", appauthor=False)) / "sca"
 
 
@@ -137,8 +141,10 @@ def load_mirror(
 
 
 def _mentions(raw: bytes, wanted: set[tuple[str, str]]) -> bool:
-    text = raw.decode("utf-8", "replace").lower().replace("_", "-")
-    return any(name.lower().replace("_", "-") in text for _, name in wanted)
+    # PyPI treats `-`, `_` and `.` alike, so both sides are folded the same way.
+    fold = str.maketrans("_.", "--")
+    text = raw.decode("utf-8", "replace").lower().translate(fold)
+    return any(name.lower().translate(fold) in text for _, name in wanted)
 
 
 def _affected(ecosystem: str, version: str, affected: dict[str, Any]) -> tuple[bool, list[str]]:

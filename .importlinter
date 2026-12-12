@@ -71,6 +71,7 @@ forbidden_modules =
     azure
     requests
     urllib3
+    rdflib
     aiohttp
     websockets
     websocket
@@ -130,6 +131,7 @@ forbidden_modules =
     anyio
     requests
     urllib3
+    rdflib
     aiohttp
     websockets
     grpc

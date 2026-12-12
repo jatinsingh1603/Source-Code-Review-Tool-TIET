@@ -1,6 +1,8 @@
 """The advisory mirror's manifest and the dependency switches (E19-01)."""
 
 import io
+import json
+import zipfile
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -8,7 +10,7 @@ from typing import Any
 import pytest
 
 from codekavach.analysis.sca.manifests import build_graph
-from codekavach.analysis.sca.update import mirror_status, update_mirror
+from codekavach.analysis.sca.mirror import load_advisories, mirror_status, update_mirror
 
 
 class _Opener:
@@ -71,3 +73,12 @@ def test_a_configured_scope_marks_a_package_internal() -> None:
     graph, _ = build_graph(files, ["acme-"])
     flags = {dep.name: dep.is_internal for dep in graph.dependencies}
     assert flags == {"acme-billing": True, "requests": False}
+
+
+def test_advisories_are_looked_up_by_normalised_name(tmp_path: Path) -> None:
+    (tmp_path / "osv").mkdir()
+    record = {"id": "OSV-1", "affected": [{"package": {"ecosystem": "PyPI", "name": "Demo.Lib"}}]}
+    with zipfile.ZipFile(tmp_path / "osv" / "PyPI.zip", "w") as archive:
+        archive.writestr("OSV-1.json", json.dumps(record))
+    assert [r["id"] for r in load_advisories("PyPI", "demo_lib", tmp_path)] == ["OSV-1"]
+    assert load_advisories("PyPI", "other", tmp_path) == []

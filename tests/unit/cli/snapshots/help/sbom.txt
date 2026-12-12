@@ -7,9 +7,9 @@
 │   target      <path>  Project directory. [default: .]                                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --format  -f      <str>   cyclonedx (default) or spdx. [default: cyclonedx]                      │
-│ --output  -o      <path>  Write to this file instead of stdout.                                  │
-│ --help    -h              Show this message and exit.                                            │
+│ --format        -f      <str>   cyclonedx (default) or spdx. [default: cyclonedx]                │
+│ --output,--out  -o      <path>  Write to this file instead of stdout.                            │
+│ --help          -h              Show this message and exit.                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

@@ -54,6 +54,7 @@ NETWORK_DISTRIBUTIONS = {
     "anyio": "anyio",
     "requests": "requests",
     "urllib3": "urllib3",
+    "rdflib": "rdflib",  # development only, through spdx-tools; loads URLs
 }
 # Reviewed and found not to open connections of their own in this product: they either run only
 # in development or never touch a remote host (``jeepney`` and ``secretstorage`` speak D-Bus on a
@@ -72,8 +73,11 @@ REVIEWED_OFFLINE = frozenset(
         "alembic",
         "annotated-doc",
         "annotated-types",
+        "arrow",  # SBOM validation, development only
         "ast-serialize",
         "attrs",
+        "beartype",  # SBOM validation, development only
+        "boolean-py",  # SBOM validation, development only
         "brotli",
         "brotlicffi",
         "certifi",
@@ -86,27 +90,34 @@ REVIEWED_OFFLINE = frozenset(
         "coverage",
         "cryptography",
         "cssselect2",
+        "cyclonedx-python-lib",  # SBOM validation, development only
+        "defusedxml",  # SBOM validation, development only
         "detect-secrets",
         "distlib",
         "execnet",
         "fastapi",
         "filelock",
         "fonttools",
+        "fqdn",  # SBOM validation, development only
         "grimp",
         "hypothesis",
         "identify",
         "idna",
         "import-linter",
         "iniconfig",
+        "isoduration",  # SBOM validation, development only
         "jaraco-classes",
         "jaraco-context",
         "jaraco-functools",
         "jeepney",
         "jinja2",
+        "jsonpointer",  # SBOM validation, development only
         "jsonschema",
         "jsonschema-specifications",
         "keyring",
+        "lark",  # SBOM validation, development only
         "librt",
+        "license-expression",  # SBOM validation, development only
         "lxml",
         "mako",
         "markdown-it-py",
@@ -117,18 +128,22 @@ REVIEWED_OFFLINE = frozenset(
         "mypy-extensions",
         "nodeenv",
         "opentelemetry-api",
+        "packageurl-python",  # SBOM validation, development only
         "packaging",
         "pathspec",
         "pillow",
         "platformdirs",
         "pluggy",
+        "ply",  # SBOM validation, development only
         "pre-commit",
+        "py-serializable",  # SBOM validation, development only
         "pycparser",
         "pydantic",
         "pydantic-core",
         "pydantic-settings",
         "pydyf",
         "pygments",
+        "pyparsing",  # SBOM validation, development only
         "pyphen",
         "pytest",
         "pytest-cov",
@@ -136,6 +151,7 @@ REVIEWED_OFFLINE = frozenset(
         "pytest-socket",
         "pytest-timeout",
         "pytest-xdist",
+        "python-dateutil",  # SBOM validation, development only
         "python-discovery",
         "python-docx",
         "python-dotenv",
@@ -143,12 +159,18 @@ REVIEWED_OFFLINE = frozenset(
         "pywin32-ctypes",
         "pyyaml",
         "referencing",
+        "rfc3339-validator",  # SBOM validation, development only
+        "rfc3986-validator",  # SBOM validation, development only
+        "rfc3987-syntax",  # SBOM validation, development only
         "rich",
         "rpds-py",
         "ruff",
         "secretstorage",
+        "semantic-version",  # SBOM validation, development only
         "shellingham",
+        "six",  # SBOM validation, development only
         "sortedcontainers",
+        "spdx-tools",  # SBOM validation, development only
         "sqlalchemy",
         "starlette",
         "structlog",
@@ -167,11 +189,15 @@ REVIEWED_OFFLINE = frozenset(
         "typing-extensions",
         "typing-inspection",
         "tzdata",  # data files only
+        "uri-template",  # SBOM validation, development only
+        "uritools",  # SBOM validation, development only
         "uvicorn",
         "virtualenv",
         "weasyprint",
+        "webcolors",  # SBOM validation, development only
         "webencodings",
         "xlsxwriter",
+        "xmltodict",  # SBOM validation, development only
         "zopfli",
     )
 )

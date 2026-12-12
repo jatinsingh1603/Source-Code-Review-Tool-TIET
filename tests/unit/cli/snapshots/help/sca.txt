@@ -44,4 +44,5 @@
 │         action).                                                                                 │
 │ status  Show what the advisory mirror holds, how old it is and whether it is intact.             │
 │ list    List the vulnerable dependencies of a project against the local mirror.                  │
+│ sbom    Generate a CycloneDX 1.5 or SPDX 2.3 bill of materials from the manifests of a project.  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

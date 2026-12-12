@@ -569,7 +569,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.sca.reach",
         "codekavach.analysis.sca.sbom",
         "codekavach.analysis.sca.stage",
-        "codekavach.analysis.sca.update",
+        "codekavach.analysis.sca.mirror",
         "codekavach.analysis.sca.adapters.base",
         "codekavach.analysis.sca.adapters.osv_scanner",
         "codekavach.analysis.sca.adapters.trivy_fs",
