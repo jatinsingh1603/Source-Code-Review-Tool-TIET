@@ -19,7 +19,7 @@ from typing import Any
 import platformdirs
 
 from codekavach.analysis.sca.model import Dependency
-from codekavach.analysis.sca.versions import compare
+from codekavach.analysis.sca.versions import compare, parseable
 
 SEVERITY_WORDS = {
     "CRITICAL": "critical",
@@ -154,7 +154,8 @@ def _affected(ecosystem: str, version: str, affected: dict[str, Any]) -> tuple[b
         hit = True
     else:
         hit = False
-    for rng in affected.get("ranges", []):
+    ranges = affected.get("ranges", []) if parseable(ecosystem, version) else []
+    for rng in ranges:
         if rng.get("type") == "GIT":
             continue
         introduced: str | None = None

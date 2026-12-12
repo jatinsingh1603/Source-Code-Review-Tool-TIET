@@ -1794,6 +1794,19 @@
           "title": "Internal Scopes",
           "type": "array"
         },
+        "min_severity": {
+          "default": "info",
+          "description": "Lowest advisory severity reported; the SBOM keeps every component.",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Min Severity",
+          "type": "string"
+        },
         "mirror_max_age_days": {
           "default": 14,
           "description": "Age in days past which the advisory mirror is reported as stale.",
@@ -1817,6 +1830,12 @@
           "title": "Public Registries",
           "type": "array",
           "x-ck-restricted": true
+        },
+        "reachability": {
+          "default": true,
+          "description": "Add the import and call-graph hint to dependency findings.",
+          "title": "Reachability",
+          "type": "boolean"
         }
       },
       "title": "ScaSettings",

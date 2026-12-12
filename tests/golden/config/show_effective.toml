@@ -84,6 +84,8 @@ explain = false
 [sca]
 enabled = true
 offline = false
+reachability = true
+min_severity = "info"
 mirror_max_age_days = 14
 public_registries = []
 internal_scopes = []

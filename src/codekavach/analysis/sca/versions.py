@@ -12,7 +12,10 @@ npm, crates.io  Semantic versioning 2.0: a pre-release sorts below its release; 
 Maven           Segment-wise; qualifiers ``alpha < beta < milestone < rc < snapshot < "" < sp``;
                 unknown qualifiers sort after the known ones, lexically.
 Go              ``v`` prefix stripped; semver, with pseudo-versions ordered by their timestamp.
-other           Dotted numeric segments, then a lexical tie-break.
+NuGet           Four numeric segments, then semantic-versioning pre-release rules, ignoring
+                case.
+RubyGems        Segment-wise; a segment with letters marks a pre-release, below the release.
+Packagist       Numeric segments, then ``dev < alpha < beta < RC < stable < patch``.
 ==============  =============================================================================
 """
 
@@ -95,6 +98,67 @@ def _maven_key(version: str) -> tuple[Any, ...]:
     return tuple(out)
 
 
+def _nuget_key(version: str) -> tuple[Any, ...]:
+    v = version.strip().lstrip("vV").split("+", 1)[0].lower()
+    core, _, pre = v.partition("-")
+    nums = tuple(int(x) if x.isdigit() else 0 for x in core.split(".")[:4])
+    nums += (0,) * (4 - len(nums))
+    if not pre:
+        return (nums, 1, ())
+    ids = tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in pre.split("."))
+    return (nums, 0, ids)
+
+
+def _gem_key(version: str) -> tuple[Any, ...]:
+    parts = re.findall(r"\d+|[a-z]+", version.strip().lower().replace("-", ".pre."))
+    split = next((i for i, part in enumerate(parts) if not part.isdigit()), len(parts))
+    release = [int(p) for p in parts[:split]]
+    while release and release[-1] == 0:
+        release.pop()
+    if split == len(parts):
+        return (tuple(release), 1, ())
+    tail = tuple((1, int(p), "") if p.isdigit() else (0, 0, p) for p in parts[split:])
+    return (tuple(release), 0, tail)
+
+
+_PHP_STABILITY: Final = {
+    "dev": 0, "alpha": 1, "a": 1, "beta": 2, "b": 2, "rc": 3, "stable": 4,
+    "patch": 5, "pl": 5, "p": 5,
+}  # fmt: skip
+_PHP: Final = re.compile(
+    r"^v?(?P<rel>\d+(?:\.\d+)*)(?:[-_.]?(?P<word>dev|alpha|beta|rc|stable|patch|pl|a|b|p)"
+    r"[-_.]?(?P<n>\d+)?)?(?:\+.*)?$",
+    re.IGNORECASE,
+)
+
+
+def _composer_key(version: str) -> tuple[Any, ...]:
+    m = _PHP.match(version.strip())
+    if m is None:
+        return ((), -1, 0, _loose_key(version))
+    stability = _PHP_STABILITY[(m["word"] or "stable").lower()]
+    return (_release(m["rel"]), stability, int(m["n"] or 0), ())
+
+
+_SEMVER_SHAPE: Final = re.compile(r"^v?\d+(\.\d+){0,3}(-[0-9A-Za-z.\-]+)?(\+[0-9A-Za-z.\-]+)?$")
+
+
+def parseable(ecosystem: str, version: str) -> bool:
+    """Whether ``version`` can be ordered by the rules of ``ecosystem``.
+
+    A version that cannot is never compared against a range: a guess would give a finding, or
+    hide one, that nobody can see is wrong. It still matches a version an advisory lists exactly.
+    """
+    text = version.strip()
+    if ecosystem == "PyPI":
+        return _PEP.match(text) is not None
+    if ecosystem in {"npm", "crates.io", "Go", "NuGet"}:
+        return _SEMVER_SHAPE.match(text) is not None
+    if ecosystem == "Packagist":
+        return _PHP.match(text) is not None
+    return re.match(r"^v?\d", text) is not None
+
+
 def _pad(key: tuple[Any, ...], other: tuple[Any, ...]) -> tuple[Any, ...]:
     return key + ((1, 0, ""),) * max(0, len(other) - len(key))
 
@@ -115,6 +179,9 @@ _KEYS: Final[dict[str, Callable[[str], tuple[Any, ...]]]] = {
     "crates.io": _semver_key,
     "Maven": _maven_key,
     "Go": _go_key,
+    "NuGet": _nuget_key,
+    "RubyGems": _gem_key,
+    "Packagist": _composer_key,
 }
 
 

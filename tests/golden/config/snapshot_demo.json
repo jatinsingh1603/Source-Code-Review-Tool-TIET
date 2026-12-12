@@ -866,6 +866,12 @@
       "line": null,
       "source": null
     },
+    "sca.min_severity": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "sca.mirror_max_age_days": {
       "contributors": [],
       "layer": "default",
@@ -879,6 +885,12 @@
       "source": null
     },
     "sca.public_registries": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "sca.reachability": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1295,9 +1307,11 @@
     "sca": {
       "enabled": true,
       "internal_scopes": [],
+      "min_severity": "info",
       "mirror_max_age_days": 14,
       "offline": false,
-      "public_registries": []
+      "public_registries": [],
+      "reachability": true
     },
     "scan": {
       "cache": true,

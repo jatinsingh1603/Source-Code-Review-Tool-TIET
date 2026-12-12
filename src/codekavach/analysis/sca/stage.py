@@ -14,7 +14,7 @@ confidence but never removes a candidate.
 
 import os
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from codekavach.analysis.sca import keys as sca_keys
 from codekavach.analysis.sca.adapters import ADAPTERS, MatcherUnavailable
@@ -33,7 +33,7 @@ from codekavach.analysis.sca.reach import ReachIndex
 from codekavach.analysis.sca.reachability import CALLED, IMPORTED, UNREACHABLE, classify
 from codekavach.analysis.sca.reconcile import agreement_bonus, reconcile
 from codekavach.analysis.sca.sbom import to_cyclonedx
-from codekavach.analysis.sca.versions import sort_key
+from codekavach.analysis.sca.versions import parseable, sort_key
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location, Severity
 from codekavach.core.models.enums import CandidateKind
@@ -150,8 +150,8 @@ def build_candidates(  # noqa: PLR0915
             engine=SCA_ENGINE,
             rule_id=RULE_ID,
             path=location.path,
-            symbol=location.symbol,
-            snippet_hash=snippet_hash([purl]),
+            symbol=None,
+            snippet_hash=snippet_hash([purl.rsplit("@", 1)[0]]),
             start_line=location.start_line,
         )
         for _, location, purl in built
@@ -236,6 +236,33 @@ def build_candidates(  # noqa: PLR0915
     return out
 
 
+def _with_exploitability(
+    sbom: dict[str, Any], candidates: list[Candidate], graph: DependencyGraph
+) -> dict[str, Any]:
+    """``sbom`` with one statement per advisory, carrying the same reachability hint as the report.
+
+    The state is always ``in_triage``: an import or call-graph hint is not evidence enough to say
+    that a component is, or is not, exploitable.
+    """
+    refs = {(d.ecosystem, d.name, d.version): d.purl for d in graph.dependencies}
+    statements: list[dict[str, Any]] = []
+    for candidate in candidates:
+        props = dict(candidate.properties)
+        ref = refs.get((props["sca.ecosystem"], props["sca.package"], props["sca.version"]))
+        if ref is None:
+            continue
+        detail = f"reachability: {props['sca.reachability']} ({props['sca.reachability_basis']})"
+        statements.extend(
+            {
+                "id": advisory,
+                "affects": [{"ref": ref}],
+                "analysis": {"state": "in_triage", "detail": detail},
+            }
+            for advisory in props["sca.advisories"].split(",")
+        )
+    return {**sbom, "vulnerabilities": statements}
+
+
 class AnalyseScaStage:
     """Dependency inventory, SBOM and advisory matching, entirely offline (E19)."""
 
@@ -262,13 +289,14 @@ class AnalyseScaStage:
             ctx.fail_item(f"manifest:{path[:60]}", "sca_manifest_unparseable")
         ctx.artefacts.put(sca_keys.DEPENDENCIES, graph)
         project = root.name or "application"
-        ctx.artefacts.put(sca_keys.SBOM, to_cyclonedx(graph, project))
+        sbom = to_cyclonedx(graph, project)
         call_graph = (
             ctx.artefacts.get(keys.CALL_GRAPH, CallGraph)
             if ctx.artefacts.has(keys.CALL_GRAPH)
             else None
         )
         candidates = self._match(ctx, graph, files, call_graph)
+        ctx.artefacts.put(sca_keys.SBOM, _with_exploitability(sbom, candidates, graph))
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, candidates)
 
     @staticmethod
@@ -280,6 +308,9 @@ class AnalyseScaStage:
     ) -> list[Candidate]:
         if not graph.dependencies:
             return []
+        for dep in graph.dependencies:
+            if dep.version and not parseable(dep.ecosystem, dep.version):
+                ctx.fail_item(f"version:{dep.purl[:60]}", "sca_version_unparseable")
         directory = default_mirror_dir()
         stale = [
             row.source
@@ -294,11 +325,17 @@ class AnalyseScaStage:
             match(graph.dependencies, mirror),
             *run_adapters(ctx, graph, directory),
         )
+        floor = _RANK[ctx.config.sca.min_severity]
+        matches = [m for m in matches if _RANK[m.severity] >= floor]
         if not matches:
             return []
         reach = ReachIndex()
         for file in files:
-            if file.language.value in {"python", "javascript", "typescript"}:
+            if ctx.config.sca.reachability and file.language.value in {
+                "python",
+                "javascript",
+                "typescript",
+            }:
                 try:
                     text = (ctx.source_root / file.path).read_text("utf-8", errors="replace")
                 except OSError:

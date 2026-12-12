@@ -7,7 +7,7 @@ A scan reads advisory data from the local mirror only. The one network action of
 ``codekavach sca update``, which ``offline`` refuses.
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -25,6 +25,13 @@ class ScaSettings(SectionModel):
         default=False,
         description="Refuse `codekavach sca update`; the air-gapped profile sets it.",
         json_schema_extra=restricted(),
+    )
+    reachability: bool = Field(
+        default=True, description="Add the import and call-graph hint to dependency findings."
+    )
+    min_severity: Literal["info", "low", "medium", "high", "critical"] = Field(
+        default="info",
+        description="Lowest advisory severity reported; the SBOM keeps every component.",
     )
     mirror_max_age_days: Annotated[int, in_range(1, 3650, "sca.mirror_max_age_days")] = Field(
         default=14,

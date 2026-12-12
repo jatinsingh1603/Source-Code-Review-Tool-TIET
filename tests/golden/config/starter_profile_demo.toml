@@ -132,6 +132,10 @@ name = "payments-api"
 # enabled = true
 #~ Refuse `codekavach sca update`; the air-gapped profile sets it.
 # offline = false
+#~ Add the import and call-graph hint to dependency findings.
+# reachability = true
+#~ Lowest advisory severity reported as a finding; the SBOM keeps every component.
+# min_severity = "info"
 #~ Age in days past which the advisory mirror is reported as stale.
 # mirror_max_age_days = 14
 #~ Extra hosts that serve public packages, such as a proxy of a public registry.

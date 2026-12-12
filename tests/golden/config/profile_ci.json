@@ -233,9 +233,11 @@
   "sca": {
     "enabled": true,
     "internal_scopes": [],
+    "min_severity": "info",
     "mirror_max_age_days": 14,
     "offline": false,
-    "public_registries": []
+    "public_registries": [],
+    "reachability": true
   },
   "scan": {
     "cache": true,
