@@ -15,6 +15,9 @@ authorisation and IDOR are rule or semantic findings and are not scored here.
 
 ## Result
 
+Engine version 0.1.0.dev0, measured on 2026-12-12: recall 0.67, precision 0.80.
+The test fails if a later change gives a lower figure than the recorded one.
+
 | Measure | Value |
 |---|---|
 | Planted weaknesses in scope | 6 |
@@ -38,9 +41,6 @@ summary: the route handler is in one file and the request is in another), reflec
   engine does not know that the application's own `escapeHtml` neutralises HTML. Project-defined
   sanitisers are not modelled; the summary of `escapeHtml` is a pass-through, which is the
   conservative reading.
-
-The test asserts floors (recall and precision of at least 0.5) so that a regression is visible; it
-does not assert the values above, which are the record.
 
 ## Limits of this measurement
 

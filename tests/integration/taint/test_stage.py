@@ -144,3 +144,45 @@ def test_explain_off_writes_nothing(tmp_path: Path) -> None:
     object.__setattr__(ctx, "state_dir", state)
     run(ctx)
     assert not (state / "taint").exists()
+
+
+ROUTES = (
+    "from flask import request\nimport service\n\n"
+    "@app.route('/payee')\ndef rename():\n    service.rename_payee(request.args['to'])\n"
+)
+SERVICE = "import repo\n\ndef rename_payee(to):\n    repo.update(to)\n"
+REPOSITORY = (
+    "def update(value):\n    cur = db.cursor()\n"
+    '    cur.execute("UPDATE accounts SET payee=\'" + value + "\'")\n'
+)
+
+
+def test_a_flow_across_three_files_is_one_cross_file_candidate(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    files = []
+    for name, code in (("routes.py", ROUTES), ("service.py", SERVICE), ("repo.py", REPOSITORY)):
+        (project / name).write_text(code, encoding="utf-8", newline="\n")
+        files.append(
+            SourceFile(
+                path=name,
+                sha256=hashlib.sha256(code.encode()).hexdigest(),
+                size_bytes=len(code),
+                language=Language.PYTHON,
+                line_count=code.count("\n"),
+                encoding="utf-8",
+            )
+        )
+    base = make_run_context(settings=Settings(), project_root=project)
+    ctx = base.for_stage(STAGE, memo=DiskItemMemo(StateLayout(tmp_path / "state")))
+    ctx.artefacts.put(keys.FILES, files)
+    ctx.artefacts.put(keys.SYMBOLS, SymbolsArtefact(tables={}))
+    (candidate,) = run(ctx)
+    assert candidate.cwe == (89,)
+    assert candidate.taint_path is not None and candidate.taint_path.is_cross_file
+    assert {step.location.path for step in candidate.taint_path.steps} == {
+        "routes.py",
+        "service.py",
+        "repo.py",
+    }
+    assert "repo.py" in {location.path for location in candidate.locations}

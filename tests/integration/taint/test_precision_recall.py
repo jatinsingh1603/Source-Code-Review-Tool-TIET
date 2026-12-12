@@ -22,10 +22,12 @@ The numbers are written to ``docs/research/results`` by ``tools/`` or by running
 import json
 import os
 from collections import defaultdict
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from codekavach import __version__
 from codekavach.analysis.rules.loader import load_pack
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.frameworks import entry_seeds
@@ -142,18 +144,36 @@ def score(found: list[Candidate]) -> dict[str, object]:
 def result() -> dict[str, object]:
     value = score(analyse_project())
     if os.environ.get("CODEKAVACH_RECORD_TAINT") == "1":
+        value["engine_version"] = __version__
+        value["measured_on"] = datetime.now(UTC).date().isoformat()
         RESULTS.parent.mkdir(parents=True, exist_ok=True)
-        RESULTS.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        RESULTS.write_text(
+            json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8", newline="\n"
+        )
     return value
 
 
-def test_recall_floor(result: dict[str, object]) -> None:
+def recorded() -> dict[str, float | str]:
+    value: dict[str, float | str] = json.loads(RESULTS.read_text(encoding="utf-8"))
+    return value
+
+
+def test_recall_does_not_drop_below_the_recorded_baseline(result: dict[str, object]) -> None:
     recall = result["recall"]
-    assert isinstance(recall, float | int)
-    assert recall >= 0.5, result["missed"]
+    assert isinstance(recall, float)
+    assert recall >= float(recorded()["recall"]), result["missed"]
 
 
-def test_precision_floor(result: dict[str, object]) -> None:
+def test_precision_does_not_drop_below_the_recorded_baseline(result: dict[str, object]) -> None:
     precision = result["precision"]
-    assert isinstance(precision, float | int)
-    assert precision >= 0.5, result["unmatched_certain"]
+    assert isinstance(precision, float)
+    assert precision >= float(recorded()["precision"]), result["unmatched_certain"]
+
+
+def test_the_results_page_names_the_version_the_date_and_the_recorded_figures() -> None:
+    page = (ROOT / "docs" / "research" / "TAINT_EVAL.md").read_text(encoding="utf-8")
+    figures = recorded()
+    for value in (figures["engine_version"], figures["measured_on"]):
+        assert str(value) in page
+    assert f"recall {float(figures['recall']):.2f}" in page
+    assert f"precision {float(figures['precision']):.2f}" in page
