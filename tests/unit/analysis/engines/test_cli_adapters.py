@@ -15,7 +15,9 @@ from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
 from codekavach.analysis.engines.base import EngineAdapter
+from codekavach.analysis.engines.manifest import load_manifest
 from codekavach.analysis.engines.sarif.errors import SarifFormatError
+from codekavach.analysis.engines.worktree import neutralise_repo_config
 from codekavach.config import Settings
 from codekavach.core.models import Language
 from tests.support.engines import tree_files
@@ -109,3 +111,60 @@ def test_cppcheck_xml_becomes_sarif() -> None:
 def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
     with pytest.raises(SarifFormatError):
         report_to_sarif(raw)
+
+
+@pytest.mark.parametrize(
+    ("adapter", "argv"),
+    [
+        (
+            SemgrepCeAdapter(),
+            ["semgrep", "scan", "--sarif", "--output={output_dir}/semgrep.sarif", "--config",
+             "<rules>", "--metrics=off", "--disable-version-check", "--quiet", "--no-git-ignore",
+             "--timeout=30", "."],
+        ),
+        (NjsscanAdapter(), ["njsscan", "--sarif", "-o", "{output_dir}/njsscan.sarif", "."]),
+        (
+            DevskimAdapter(),
+            ["devskim", "analyze", "-f", "sarif", "-O", "{output_dir}/devskim.sarif",
+             "--ignore-default-rules=false", "-E", "."],
+        ),
+    ],
+    ids=["semgrep-ce", "njsscan", "devskim"],
+)  # fmt: skip
+def test_the_argument_vector_names_no_registry_rules(
+    adapter: EngineAdapter, argv: list[str], tmp_path: Path
+) -> None:
+    for name in ("a.py", "a.js", "a.cs"):
+        (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
+    rules = tmp_path / "rules"
+    settings = Settings.model_validate({"engines": {"rule_paths": [str(rules)]}})
+    invocation = adapter.build_invocation(tmp_path, tree_files(tmp_path), settings)
+    assert invocation is not None
+    assert [("<rules>" if a == str(rules) else a) for a in invocation.argv] == argv
+    # A registry reference would be "auto", "p/<pack>", "r/<rule>" or a URL.
+    assert not [a for a in invocation.argv if a == "auto" or a.startswith(("p/", "r/", "http"))]
+    assert load_manifest()[adapter.spec.id].no_documented_opt_out, "the absence is recorded"
+
+
+@pytest.mark.parametrize(
+    "adapter", [SemgrepCeAdapter(), NjsscanAdapter(), DevskimAdapter()], ids=lambda a: a.spec.id
+)
+def test_repository_configuration_of_the_engine_is_hidden(
+    adapter: EngineAdapter, tmp_path: Path
+) -> None:
+    view = tmp_path / "run" / "view"
+    (view / "src").mkdir(parents=True)
+    (view / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    for name in adapter.spec.config_filenames:
+        (view / "src" / name).write_text("disable: all\n", encoding="utf-8")
+    hidden = neutralise_repo_config(view, adapter.spec)
+    assert hidden == sorted(f"src/{name}" for name in adapter.spec.config_filenames)
+    assert [p.name for p in (view / "src").iterdir()] == ["app.py"]
+
+
+def test_a_configuration_directory_is_hidden_with_its_contents(tmp_path: Path) -> None:
+    view = tmp_path / "run" / "view"
+    (view / ".semgrep").mkdir(parents=True)
+    (view / ".semgrep" / "rules.yml").write_text("rules: []\n", encoding="utf-8")
+    assert neutralise_repo_config(view, SemgrepCeAdapter().spec) == [".semgrep"]
+    assert not (view / ".semgrep").exists()

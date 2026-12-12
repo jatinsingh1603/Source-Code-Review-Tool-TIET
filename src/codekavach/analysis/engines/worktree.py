@@ -110,9 +110,9 @@ def remove_view(into: Path) -> None:
 
 
 def neutralise_repo_config(view: Path, spec: EngineSpec) -> list[str]:
-    """Move the engine's own configuration files out of ``view``; returns their relative paths.
+    """Move the engine's own configuration out of ``view``; returns the relative paths moved.
 
-    The files go to a directory next to the view, never into it. A name in
+    Files and directories go to a directory next to the view, never into it. A name in
     ``spec.config_filenames`` may be a ``fnmatch`` pattern such as ``.eslintrc*``.
     """
     if not spec.config_filenames:
@@ -124,9 +124,11 @@ def neutralise_repo_config(view: Path, spec: EngineSpec) -> list[str]:
         base = Path(current)
         matches = sorted(
             name
-            for name in names
+            for name in (*directories, *names)
             if any(fnmatch.fnmatchcase(name, pattern) for pattern in spec.config_filenames)
         )
+        # A moved directory must not be walked into.
+        directories[:] = [name for name in directories if name not in matches]
         if not matches:
             continue
         base.chmod(_WRITABLE)
