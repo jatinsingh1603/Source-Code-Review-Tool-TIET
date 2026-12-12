@@ -121,6 +121,7 @@ DEEP = "[" * 100_000 + "]" * 100_000
         json.dumps({"choices": [{"message": {"content": DEEP}}]}).encode(),
         ('{"choices":[{"message":{"content":{"reasoning":' + DEEP + "}}}]}").encode(),
     ],
+    ids=["bare", "as-content", "as-reasoning"],  # the values are too long to name a test on Windows
 )
 def test_a_deeply_nested_answer_is_an_invalid_answer_not_an_exception(body: bytes) -> None:
     session = BodySession(body)

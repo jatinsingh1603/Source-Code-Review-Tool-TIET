@@ -117,6 +117,10 @@ def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: N
             "local": False,
         },
         "default": False,
+        "retention_note": (
+            "Hosted: payloads leave the machine; check the vendor's data-retention and training "
+            "terms for your account before use."
+        ),
     }
     assert (rows["mock"]["default"], rows["mock"]["credential"]) == (False, "not-required")
     assert (rows["lab"]["locality"], rows["lab"]["adapter"]) == ("local", "missing")

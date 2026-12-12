@@ -198,6 +198,15 @@ def provider_rows(
     """One JSON-ready row per configured provider."""
     settings = cli_ctx.settings
     installed = adapters(settings)
+    try:
+        metadata = load_backend(
+            "codekavach.llm.providers.registry",
+            "load_provider_metadata",
+            feature="provider retention notes",
+            epic="E22",
+        )()
+    except BackendUnavailableError:
+        metadata = {}
     rows: list[dict[str, Any]] = []
     for provider_id, provider, builtin in _listed_providers(settings):
         if not provider.enabled and not include_disabled:
@@ -226,6 +235,7 @@ def provider_rows(
                 "adapter": "available" if adapter is not None else "missing",
                 "capabilities": capabilities(adapter),
                 "default": provider_id == default,
+                "retention_note": metadata[kind].retention_note if kind in metadata else "",
             }
         )
     return rows
@@ -280,6 +290,7 @@ def _render_list(
             for row in rows
         ]
         _print(console, text_table(columns, table))
+        _print(console, [f"{row['id']}: {row['retention_note']}" for row in rows])
         if default is not None:
             console.print(
                 f'default: {default} (llm.default_provider = "{configured}")', markup=False
