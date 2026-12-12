@@ -20,6 +20,7 @@ from codekavach.config.models.plugins import PluginsSettings
 from codekavach.config.models.privacy import PrivacySettings
 from codekavach.config.models.project import ProjectSettings
 from codekavach.config.models.reporting import ReportingSettings
+from codekavach.config.models.sca import ScaSettings
 from codekavach.config.models.scan import ScanSettings
 from codekavach.config.models.taint import TaintSettings
 
@@ -67,6 +68,9 @@ class Settings(BaseSettings):
     )
     taint: TaintSettings = Field(
         default_factory=TaintSettings, description="Limits of the taint engine's lowering."
+    )
+    sca: ScaSettings = Field(
+        default_factory=ScaSettings, description="Dependency analysis and its advisory mirror."
     )
     privacy: PrivacySettings = Field(
         default_factory=PrivacySettings, description="What may leave the machine."

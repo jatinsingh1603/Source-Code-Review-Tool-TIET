@@ -84,6 +84,12 @@ recursion_iterations = 3  # default
 unknown_callee = "propagate"  # default
 explain = false           # default
 
+[sca]
+enabled = true            # default
+offline = false           # default
+mirror_max_age_days = 14  # default
+internal_scopes = []      # default
+
 [privacy]
 level = "L4"              # user: /home/u/config.toml:2
 min_level = "L1"          # default

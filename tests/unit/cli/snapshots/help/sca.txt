@@ -42,5 +42,6 @@
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ update  Download OSV snapshots, KEV and EPSS into the local data directory (the one network      │
 │         action).                                                                                 │
+│ status  Show what the advisory mirror holds, how old it is and whether it is intact.             │
 │ list    List the vulnerable dependencies of a project against the local mirror.                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

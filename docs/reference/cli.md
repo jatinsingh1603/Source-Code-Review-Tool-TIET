@@ -69,6 +69,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach sbom](#codekavach-sbom)
 - [codekavach sca](#codekavach-sca)
 - [codekavach sca list](#codekavach-sca-list)
+- [codekavach sca status](#codekavach-sca-status)
 - [codekavach sca update](#codekavach-sca-update)
 - [codekavach scan](#codekavach-scan)
 - [codekavach secrets](#codekavach-secrets)
@@ -1258,6 +1259,16 @@ Usage: codekavach sca list [OPTIONS] [target]
 | Argument | Type | Default | Description |
 |---|---|---|---|
 | `TARGET` | PATH | . | Project directory. |
+
+Global options apply.
+
+## codekavach sca status
+
+Show what the advisory mirror holds, how old it is and whether it is intact.
+
+```text
+Usage: codekavach sca status [OPTIONS]
+```
 
 Global options apply.
 

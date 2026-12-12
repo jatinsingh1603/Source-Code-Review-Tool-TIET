@@ -1126,6 +1126,10 @@
           "$ref": "#/$defs/ReportingSettings",
           "description": "Which reports are written and how."
         },
+        "sca": {
+          "$ref": "#/$defs/ScaSettings",
+          "description": "Dependency analysis and its advisory mirror."
+        },
         "scan": {
           "$ref": "#/$defs/ScanSettings",
           "description": "What to scan and how."
@@ -1772,6 +1776,43 @@
       "title": "ReviewMode",
       "type": "string"
     },
+    "ScaSettings": {
+      "additionalProperties": false,
+      "description": "Software composition analysis.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Inventory dependencies and match them; also needs engines.native.sca.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "internal_scopes": {
+          "description": "Package name prefixes treated as private, for example `@acme/`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Internal Scopes",
+          "type": "array"
+        },
+        "mirror_max_age_days": {
+          "default": 14,
+          "description": "Age in days past which the advisory mirror is reported as stale.",
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Mirror Max Age Days",
+          "type": "integer"
+        },
+        "offline": {
+          "default": false,
+          "description": "Refuse `codekavach sca update`; the air-gapped profile sets it.",
+          "title": "Offline",
+          "type": "boolean",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "ScaSettings",
+      "type": "object"
+    },
     "ScanSettings": {
       "additionalProperties": false,
       "description": "What to scan, resource limits and pipeline behaviour.",
@@ -2259,6 +2300,10 @@
     "reporting": {
       "$ref": "#/$defs/ReportingSettings",
       "description": "Which reports are written and how."
+    },
+    "sca": {
+      "$ref": "#/$defs/ScaSettings",
+      "description": "Dependency analysis and its advisory mirror."
     },
     "scan": {
       "$ref": "#/$defs/ScanSettings",

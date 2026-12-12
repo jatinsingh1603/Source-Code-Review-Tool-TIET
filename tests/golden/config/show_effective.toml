@@ -81,6 +81,12 @@ recursion_iterations = 3
 unknown_callee = "propagate"
 explain = false
 
+[sca]
+enabled = true
+offline = false
+mirror_max_age_days = 14
+internal_scopes = []
+
 [privacy]
 level = "L4"
 min_level = "L1"

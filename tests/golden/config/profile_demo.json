@@ -231,6 +231,12 @@
     "template_dir": null,
     "title": null
   },
+  "sca": {
+    "enabled": true,
+    "internal_scopes": [],
+    "mirror_max_age_days": 14,
+    "offline": false
+  },
   "scan": {
     "cache": true,
     "cache_keep_scans": 5,

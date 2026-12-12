@@ -108,7 +108,7 @@ def test_str_of_error_uses_formatter() -> None:
     ("unknown", "expected"),
     [
         ("config_versoin", "config_version"),
-        ("scna", "scan"),
+        ("scaan", "scan"),
         ("privacy.levle", "privacy.level"),
         ("privcy.level", "privacy.level"),
         ("scan.max_file_size", "scan.max_file_size_kb"),

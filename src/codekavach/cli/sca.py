@@ -7,6 +7,7 @@ local mirror only.
 """
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -58,11 +59,17 @@ def update_command(
     )
 
     out = get_output(ctx)
+    context = get_context(ctx)
+    if context.settings.sca.offline or context.settings.profile == "airgapped":
+        raise UsageError(
+            "sca update opens a connection; it is refused while sca.offline is set",
+            code="offline_refused",
+        )
     try:
         result = update_mirror(
             default_mirror_dir(),
             tuple(ecosystem or DEFAULT_ECOSYSTEMS),
-            offline=get_context(ctx).offline,
+            offline=context.offline,
             kev=kev,
             epss=epss,
         )
@@ -76,6 +83,33 @@ def update_command(
     out.result(data, human=lambda console: console.print(json.dumps(data, indent=2)))
     if result.failed and not result.fetched:
         raise UsageError("no source could be fetched", code="sca_update_failed")
+
+
+@sca_app.command("status")
+def status_command(ctx: typer.Context) -> None:
+    """Show what the advisory mirror holds, how old it is and whether it is intact."""
+    from codekavach.analysis.sca.advisories import default_mirror_dir  # noqa: PLC0415
+    from codekavach.analysis.sca.update import mirror_status  # noqa: PLC0415
+
+    directory = default_mirror_dir()
+    limit = get_context(ctx).settings.sca.mirror_max_age_days
+    rows = [asdict(row) for row in mirror_status(directory, limit)]
+    data = {
+        "directory": str(directory),
+        "max_age_days": limit,
+        "sources": rows,
+    }
+
+    def human(console: Any) -> None:
+        if not rows:
+            console.print("No advisory mirror. Run `codekavach sca update`.")
+        for row in rows:
+            note = "stale" if row["stale"] else "current"
+            if not row["intact"]:
+                note = "changed or missing since it was fetched"
+            console.print(f"{row['source']:14} {row['date']}  {note}")
+
+    get_output(ctx).result(data, human=human)
 
 
 @sca_app.command("list")

@@ -120,6 +120,17 @@ Limits of the taint engine's lowering.
 | `taint.unknown_callee` | propagate \| block | `"propagate"` | `CODEKAVACH_TAINT__UNKNOWN_CALLEE` |  | What a call to an unresolved function does with tainted arguments: 'propagate' (the result is tainted, the path is marked uncertain) or 'block' (it is clean). |
 | `taint.explain` | bool | `false` | `CODEKAVACH_TAINT__EXPLAIN` |  | Record why each taint step was taken, for debugging a missed finding. |
 
+## `[sca]`
+
+Dependency analysis and its advisory mirror.
+
+| Key | Type | Default | Environment variable | Markers | Description |
+|-----|------|---------|----------------------|---------|-------------|
+| `sca.enabled` | bool | `true` | `CODEKAVACH_SCA__ENABLED` |  | Inventory dependencies and match them; also needs engines.native.sca. |
+| `sca.offline` | bool | `false` | `CODEKAVACH_SCA__OFFLINE` | restricted | Refuse `codekavach sca update`; the air-gapped profile sets it. |
+| `sca.mirror_max_age_days` | int | `14` | `CODEKAVACH_SCA__MIRROR_MAX_AGE_DAYS` |  | Age in days past which the advisory mirror is reported as stale. |
+| `sca.internal_scopes` | list[str] | `[]` | `CODEKAVACH_SCA__INTERNAL_SCOPES` |  | Package name prefixes treated as private, for example `@acme/`. |
+
 ## `[privacy]`
 
 What may leave the machine.

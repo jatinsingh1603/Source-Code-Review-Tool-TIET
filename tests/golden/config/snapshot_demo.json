@@ -854,6 +854,30 @@
       "line": null,
       "source": null
     },
+    "sca.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "sca.internal_scopes": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "sca.mirror_max_age_days": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "sca.offline": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "scan.cache": {
       "contributors": [],
       "layer": "default",
@@ -1261,6 +1285,12 @@
       "snippet_context_lines": 3,
       "template_dir": null,
       "title": null
+    },
+    "sca": {
+      "enabled": true,
+      "internal_scopes": [],
+      "mirror_max_age_days": 14,
+      "offline": false
     },
     "scan": {
       "cache": true,

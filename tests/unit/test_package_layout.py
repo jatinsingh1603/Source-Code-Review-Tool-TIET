@@ -376,6 +376,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.config.models.project",
         "codekavach.config.models.reporting",
         "codekavach.config.models.root",
+        "codekavach.config.models.sca",
         "codekavach.config.models.scan",
         "codekavach.config.models.taint",
         "codekavach.core.log.config",

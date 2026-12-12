@@ -7,12 +7,13 @@ any non-HTTPS URL, follows redirects only to allow-listed hosts, and never runs 
 ``offline`` is set. Nothing here imports a provider or the LLM layer.
 """
 
+import hashlib
 import json
 import urllib.request  # I1 exception: see the module docstring and pyproject per-file ignores
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 from urllib.parse import urlparse
 
 OSV_BASE: Final = "https://osv-vulnerabilities.storage.googleapis.com"
@@ -30,6 +31,15 @@ ALLOWED_HOSTS: Final = frozenset(
 DEFAULT_ECOSYSTEMS: Final = ("PyPI", "npm", "Maven", "Go", "RubyGems", "Packagist", "crates.io")
 MAX_BYTES: Final = 600 * 1024 * 1024
 TIMEOUT: Final = 120
+MANIFEST: Final = "snapshot.json"
+# Attribution and terms of each source, kept with the data they cover.
+NOTICES: Final = {
+    "osv": "OSV.dev vulnerability data; each advisory keeps the licence of its source database "
+    "(for example GitHub Advisory Database, CC-BY-4.0). https://google.github.io/osv.dev/",
+    "kev": "CISA Known Exploited Vulnerabilities Catalog, CC0 1.0. "
+    "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+    "epss": "EPSS scores by FIRST.org. https://www.first.org/epss/",
+}
 
 
 class OfflineError(RuntimeError):
@@ -56,14 +66,90 @@ def _fetch(url: str, dest: Path) -> int:
     request = urllib.request.Request(url, headers={"User-Agent": "codekavach-sca-update"})  # noqa: S310
     tmp = dest.with_suffix(dest.suffix + ".part")
     size = 0
-    with opener.open(request, timeout=TIMEOUT) as response, tmp.open("wb") as out:
-        while chunk := response.read(1 << 20):
-            size += len(chunk)
-            if size > MAX_BYTES:
-                raise ValueError("download exceeds the size limit")
-            out.write(chunk)
-    tmp.replace(dest)
+    try:
+        with opener.open(request, timeout=TIMEOUT) as response, tmp.open("wb") as out:
+            while chunk := response.read(1 << 20):
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    raise ValueError("download exceeds the size limit")
+                out.write(chunk)
+        tmp.replace(dest)
+    finally:
+        tmp.unlink(missing_ok=True)  # an interrupted download leaves the previous file only
     return size
+
+
+def _digest(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        while chunk := handle.read(1 << 20):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _read_manifest(directory: Path) -> dict[str, Any]:
+    try:
+        value = json.loads((directory / MANIFEST).read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _record(directory: Path, name: str, url: str, dest: Path, size: int) -> None:
+    """Add one fetched source to the manifest, keeping the entries of earlier updates."""
+    manifest = _read_manifest(directory)
+    today = datetime.now(UTC).date().isoformat()
+    files = dict(manifest.get("files", {}))
+    files[name] = {
+        "path": dest.relative_to(directory).as_posix(),
+        "url": url,
+        "date": today,
+        "bytes": size,
+        "sha256": _digest(dest),
+        "notice": NOTICES[name.partition(":")[0]],
+    }
+    value = {"date": today, "sources": sorted(files), "files": files}
+    tmp = directory / f"{MANIFEST}.part"
+    tmp.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(directory / MANIFEST)
+
+
+@dataclass(frozen=True)
+class SourceStatus:
+    """One mirrored source: when it was fetched and whether it is still what was fetched."""
+
+    source: str
+    date: str | None
+    age_days: int | None
+    stale: bool
+    intact: bool
+    notice: str
+
+
+def mirror_status(
+    directory: Path, max_age_days: int, today: date | None = None
+) -> list[SourceStatus]:
+    """The state of every source named in the manifest; empty when nothing was mirrored."""
+    now = today or datetime.now(UTC).date()
+    rows = []
+    for name, entry in sorted(_read_manifest(directory).get("files", {}).items()):
+        try:
+            age: int | None = (now - date.fromisoformat(entry["date"])).days
+        except (KeyError, TypeError, ValueError):
+            age = None
+        file = directory / str(entry.get("path", ""))
+        intact = file.is_file() and _digest(file) == entry.get("sha256")
+        rows.append(
+            SourceStatus(
+                source=name,
+                date=entry.get("date"),
+                age_days=age,
+                stale=age is None or age > max_age_days,
+                intact=intact,
+                notice=str(entry.get("notice", "")),
+            )
+        )
+    return rows
 
 
 @dataclass(frozen=True)
@@ -102,9 +188,7 @@ def update_mirror(
             fetched[name] = _fetch(url, dest)
         except Exception as error:  # noqa: BLE001 - one source failing must not lose the rest
             failed[name] = type(error).__name__
-    if fetched:
-        (directory / "snapshot.json").write_text(
-            json.dumps({"date": datetime.now(UTC).date().isoformat(), "sources": sorted(fetched)}),
-            encoding="utf-8",
-        )
+        else:
+            # Written after each file, so an interrupted update still describes what is on disk.
+            _record(directory, name, url, dest, fetched[name])
     return UpdateResult(fetched, failed, directory)

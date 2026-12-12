@@ -32,6 +32,7 @@ from codekavach.analysis.sca.reach import ReachIndex
 from codekavach.analysis.sca.reachability import CALLED, IMPORTED, UNREACHABLE, classify
 from codekavach.analysis.sca.reconcile import agreement_bonus, reconcile
 from codekavach.analysis.sca.sbom import to_cyclonedx
+from codekavach.analysis.sca.update import mirror_status
 from codekavach.analysis.sca.versions import sort_key
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location, Severity
@@ -255,8 +256,9 @@ class AnalyseScaStage:
         """Publish the inventory, the SBOM and this stage's part of ``candidates.raw``."""
         files = ctx.artefacts.get_list(keys.FILES, SourceFile)
         root = ctx.source_root
-        texts = read_manifests(root, [f.path for f in files])
-        graph, failed = build_graph(texts)
+        enabled = ctx.config.sca.enabled and ctx.config.engines.native.sca
+        texts = read_manifests(root, [f.path for f in files]) if enabled else {}
+        graph, failed = build_graph(texts, ctx.config.sca.internal_scopes)
         for path in failed:
             ctx.fail_item(f"manifest:{path[:60]}", "sca_manifest_unparseable")
         ctx.artefacts.put(sca_keys.DEPENDENCIES, graph)
@@ -280,6 +282,13 @@ class AnalyseScaStage:
         if not graph.dependencies:
             return []
         directory = mirror_dir()
+        stale = [
+            row.source
+            for row in mirror_status(directory, ctx.config.sca.mirror_max_age_days)
+            if row.stale
+        ]
+        if stale:
+            _LOG.warning("sca_mirror_stale", sources=len(stale))
         wanted = {(d.ecosystem, normalise_name(d.ecosystem, d.name)) for d in graph.dependencies}
         mirror = load_mirror(directory, wanted)
         matches = reconcile(

@@ -126,6 +126,17 @@ name = "payments-api"
 #~ Record why each taint step was taken, for debugging a missed finding.
 # explain = false
 
+#~ Dependency analysis and its advisory mirror.
+[sca]
+#~ Inventory dependencies and match them; also needs engines.native.sca.
+# enabled = true
+#~ Refuse `codekavach sca update`; the air-gapped profile sets it.
+# offline = false
+#~ Age in days past which the advisory mirror is reported as stale.
+# mirror_max_age_days = 14
+#~ Package name prefixes treated as private, for example `@acme/`.
+# internal_scopes = []
+
 #~ What may leave the machine. L3 sends a redacted, pseudonymised minimal slice.
 #~ What may leave the machine.
 [privacy]

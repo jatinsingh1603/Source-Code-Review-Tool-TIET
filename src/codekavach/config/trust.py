@@ -65,6 +65,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "privacy.slice.**",
     "plugins.**",
     "ingest.follow_symlinks",
+    "sca.offline",
 )
 CONTAINED_PATH_KEYS: tuple[str, ...] = (
     "project.state_dir",

@@ -13,3 +13,6 @@ enabled = false
 
 [integrations.mcp]
 enabled = false
+
+[sca]
+offline = true
