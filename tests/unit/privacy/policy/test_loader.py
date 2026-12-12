@@ -28,6 +28,12 @@ def test_deeply_nested_toml_is_refused_not_a_crash() -> None:
     assert "nested" in str(error)
 
 
+def test_brackets_in_strings_and_comments_are_not_nesting() -> None:
+    brackets = "[" * 100
+    error = refused(f"bogus = '{brackets}'  # {brackets}\n")
+    assert error.code == "CK-POL-003"
+
+
 def test_registry_is_complete() -> None:
     assert [c.value for c in PolicyErrorCode] == [f"CK-POL-{n:03d}" for n in range(1, 10)]
     assert set(POLICY_ERROR_CODES) == set(PolicyErrorCode)

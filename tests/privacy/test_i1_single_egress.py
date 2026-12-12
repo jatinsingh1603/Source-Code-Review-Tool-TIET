@@ -166,6 +166,7 @@ REVIEWED_OFFLINE = frozenset(
         "types-pyyaml",
         "typing-extensions",
         "typing-inspection",
+        "tzdata",  # data files only
         "uvicorn",
         "virtualenv",
         "weasyprint",

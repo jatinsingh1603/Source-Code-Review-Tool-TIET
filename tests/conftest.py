@@ -2,9 +2,13 @@
 
 import io
 import os
+import socket
+import sys
+import threading
 from collections.abc import Iterator
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import HealthCheck, settings
@@ -25,6 +29,32 @@ pytest_plugins = [
 # tests that need a keyring use the in-memory one. Set before keyring is first imported and
 # inherited by the subprocesses the CLI tests start.
 os.environ["PYTHON_KEYRING_BACKEND"] = "keyring.backends.fail.Keyring"
+
+
+def _allow_windows_event_loops() -> None:
+    """Let asyncio build the self-pipe of an event loop on Windows under the socket block.
+
+    Windows has no AF_UNIX socket pair: ``socket.socketpair`` connects two loopback sockets made
+    from ``socket.socket``, which ``pytest-socket`` replaces, so every test that starts an event
+    loop fails. Only that standard-library call gets the real class back.
+    """
+    real_socket, real_pair = socket.socket, socket.socketpair
+    lock = threading.Lock()
+
+    def socketpair(*args: Any, **kwargs: Any) -> Any:
+        with lock:
+            guarded = socket.socket
+            socket.socket = real_socket  # type: ignore[misc]
+            try:
+                return real_pair(*args, **kwargs)
+            finally:
+                socket.socket = guarded  # type: ignore[misc]
+
+    socket.socketpair = socketpair
+
+
+if sys.platform == "win32":
+    _allow_windows_event_loops()
 
 PROFILE_VARIABLE = "HYPOTHESIS_PROFILE"
 PROFILES = ("dev", "ci", "nightly")

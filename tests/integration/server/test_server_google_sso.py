@@ -100,10 +100,10 @@ def flow(tmp_path: Any) -> Iterator[Flow]:
                 params={"code": "the-code", "state": state or query["state"][0]},
             )
 
-        response.again = again  # type: ignore[attr-defined]
-        response.client = client  # type: ignore[attr-defined]
-        response.seen = seen  # type: ignore[attr-defined]
-        response.query = query  # type: ignore[attr-defined]
+        response.again = again
+        response.client = client
+        response.seen = seen
+        response.query = query
         return response
 
     yield run
@@ -244,7 +244,8 @@ def test_existing_user_keeps_their_role(flow: Flow, tmp_path: Any) -> None:
     first = flow()
     client = first.client
     admin = client.post(
-        f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+        f"{API}/auth/login",
+        json={"username": "admin", "password": "kavach-admin"},  # pragma: allowlist secret
     ).json()["token"]
     headers = {"Authorization": f"Bearer {admin}"}
     users = client.get(f"{API}/users", headers=headers).json()

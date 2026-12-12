@@ -28,6 +28,19 @@ def test_unix_socket_pair_is_allowed() -> None:
         right.close()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="the loopback socket pair of Windows")
+def test_windows_socket_pair_works_and_the_block_stays() -> None:
+    left, right = socket.socketpair()
+    try:
+        left.sendall(b"x")
+        assert right.recv(1) == b"x"
+    finally:
+        left.close()
+        right.close()
+    with pytest.raises(SocketBlockedError):
+        socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+
+
 @pytest.mark.allow_hosts(["127.0.0.1"])
 def test_declared_loopback_is_allowed_and_nothing_else() -> None:
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

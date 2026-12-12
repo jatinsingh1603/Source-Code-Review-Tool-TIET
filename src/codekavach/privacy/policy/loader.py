@@ -30,6 +30,12 @@ from codekavach.privacy.policy.model import MAX_RULES, PolicyDocument
 POLICY_FILE: Final = "codekavach.policy.toml"
 MAX_DOCUMENT_BYTES: Final = 256 * 1024
 _TOML_POSITION: Final = re.compile(r"at line (\d+), column (\d+)")
+# Strings and comments are matched first, so the brackets inside them are not counted.
+_TOML_NESTING: Final = re.compile(
+    r'"""(?:\\.|[^\\])*?"""|\'\'\'.*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'[^\'\n]*\'|#[^\n]*|[\[\]{}]',
+    re.DOTALL,
+)
+MAX_NESTING: Final = 32
 _AXES: Final = ("path", "language", "rule", "classification")
 _TOP: Final = frozenset({"policy_version", "provider_tiers", *_AXES})
 _TIERS: Final = frozenset(t.value for t in TrustTier)
@@ -162,6 +168,8 @@ def load_document(
         raise PolicyError(PolicyErrorCode.UNREADABLE, "policy document is too large", file=file)
     try:
         text = raw.decode("utf-8")
+        if _nesting_depth(text) > MAX_NESTING:
+            raise PolicyError(PolicyErrorCode.UNREADABLE, "policy is nested too deeply", file=file)
         data = tomllib.loads(text)
     except UnicodeDecodeError:
         raise PolicyError(
@@ -177,12 +185,23 @@ def load_document(
             file=file,
             line=int(at.group(1)) if at else None,
         ) from None
-    except RecursionError:
-        # A few thousand nested brackets exhaust the parser's stack; refuse, do not crash.
-        raise PolicyError(
-            PolicyErrorCode.UNREADABLE, "policy is nested too deeply", file=file
-        ) from None
     return _validate(data, text, file), sha256_hex(raw)
+
+
+def _nesting_depth(text: str) -> int:
+    """The deepest run of open brackets outside strings and comments.
+
+    Checked before parsing: what ``tomllib`` does with thousands of nested brackets depends on
+    the interpreter's recursion limit at that moment.
+    """
+    depth = deepest = 0
+    for token in _TOML_NESTING.finditer(text):
+        if token.group() in ("[", "{"):
+            depth += 1
+            deepest = max(deepest, depth)
+        elif token.group() in ("]", "}"):
+            depth -= 1
+    return deepest
 
 
 def check_floor(document: PolicyDocument, settings: Settings, text: str, file: str | None) -> None:

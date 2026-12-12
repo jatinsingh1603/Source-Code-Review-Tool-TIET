@@ -237,7 +237,11 @@ def test_only_an_admin_may_point_a_project_at_a_server_path(
         headers=users["developer"],
     )
     assert repoint.status_code == 403, repoint.text
-    for inside in (state.config.data_dir, state.config.data_dir / "uploads", Path("/")):
+    for inside in (
+        state.config.data_dir,
+        state.config.data_dir / "uploads",
+        Path(state.config.data_dir.anchor),
+    ):
         inside.mkdir(parents=True, exist_ok=True)
         overlap = {"name": "Data", "source": {"type": "path", "path": str(inside)}}
         response = client.post("/api/v1/projects", json=overlap, headers=admin)

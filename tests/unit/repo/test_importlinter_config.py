@@ -40,7 +40,8 @@ def test_only_the_adr_granted_modules_are_ignore_sources() -> None:
     """The egress transport, and the non-LLM clients granted by ADR-0003 exceptions.
 
     The key-management client (ADR-0003-exception-kms.md) and the GitHub transport of E34 (the
-    exception table of ADR-0003 and docs/reference/cli-network-behaviour.md).
+    exception table of ADR-0003 and docs/reference/cli-network-behaviour.md), and the Google
+    token exchange (ADR-0003-exception-google-sso.md).
     """
     config = _config()
     sources = set()
@@ -52,6 +53,7 @@ def test_only_the_adr_granted_modules_are_ignore_sources() -> None:
         "codekavach.privacy.egress.transport",
         "codekavach.privacy.vault.kms",
         "codekavach.integrations.github.transport",
+        "codekavach.server.auth.google",
     }
 
 

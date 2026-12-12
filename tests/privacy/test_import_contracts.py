@@ -83,6 +83,10 @@ VIOLATIONS = {
         {"codekavach/privacy/restore/bad.py": "import httpx\n"},
         "i1-single-egress",
     ),
+    "google-exception-does-not-widen-i1": (
+        {"codekavach/server/auth/bad.py": "import httpx\n"},
+        "i1-single-egress",
+    ),
     "i3-github-vault": (
         {"codekavach/integrations/github/bad.py": "import codekavach.privacy.vault\n"},
         "i3-vault-locality",
