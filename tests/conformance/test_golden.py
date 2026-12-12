@@ -9,18 +9,26 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from codekavach.core.models.text import SanitisedText
-from codekavach.llm.providers.base import LLMProvider, PreparedRequest
+from codekavach.llm.providers.base import (
+    LLMProvider,
+    PreparedRequest,
+    ProviderParseError,
+    RawResponse,
+)
 from codekavach.llm.providers.registry import REGISTRY
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.probe import probe_payload
 from tests.conformance.support import (
     AWS_ENV,
     SYNTHETIC_KEY,
+    envelope,
     offline_kinds,
     provider_settings,
     registered_kinds,
+    verdict_json,
+    wire_format,
 )
-from tests.support.factories import make_payload
+from tests.support.factories import make_payload, make_verdict
 from tests.support.golden import assert_matches_golden
 
 pytestmark = pytest.mark.conformance
@@ -89,3 +97,35 @@ def test_nothing_about_the_project_reaches_the_request(
         [request.url, request.body.decode("utf-8"), *request.headers, *request.headers.values()]
     )
     assert token not in everything
+
+
+EMPTY: dict[str, dict[str, object]] = {
+    "openai-responses": {"output": []},
+    "openai-chat": {"choices": []},
+    "anthropic-messages": {"content": []},
+    "gemini-generate-content": {"candidates": []},
+    "bedrock-converse": {"output": {"message": {"content": []}}},
+    "ollama-chat": {"message": {"role": "assistant", "content": ""}},
+}
+
+
+@pytest.mark.parametrize("kind", NETWORK_KINDS)
+@pytest.mark.parametrize("case", ["empty", "truncated", "not_json"])
+def test_an_unusable_answer_is_a_parse_error(kind: str, case: str) -> None:
+    fmt = wire_format(kind)
+    body = {
+        "empty": json.dumps(EMPTY[fmt]).encode(),
+        # an envelope cut off half way, as a dropped connection leaves it
+        "truncated": json.dumps(envelope(fmt, verdict_json(make_verdict()))).encode()[:60],
+        "not_json": b"<html>bad gateway</html>",
+    }[case]
+    with pytest.raises(ProviderParseError):
+        adapter(kind).parse(RawResponse(200, body))
+
+
+@pytest.mark.parametrize("kind", [k for k in NETWORK_KINDS if k not in {"bedrock", "ollama"}])
+def test_the_key_appears_in_exactly_one_header(kind: str) -> None:
+    request = adapter(kind).prepare(TASK, probe_payload())
+    secret = SYNTHETIC_KEY.get_secret_value()
+    holding = [name for name, value in request.headers.items() if secret in value]
+    assert len(holding) == 1, sorted(request.headers)
