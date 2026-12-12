@@ -404,6 +404,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.core.store.orm",
         "codekavach.core.store.repositories",
         "codekavach.core.store.scoped",
+        "codekavach.core.store.spend",
         "codekavach.core.pipeline.keys",
         "codekavach.core.pipeline.manifest",
         "codekavach.core.pipeline.orchestrator",

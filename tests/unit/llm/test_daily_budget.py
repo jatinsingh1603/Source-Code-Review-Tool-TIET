@@ -6,7 +6,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from codekavach.config.models.llm import BudgetSettings
-from codekavach.llm.budget import SPEND_FILE, DailySpend, Prices, ScanBudget
+from codekavach.core.store.spend import SPEND_FILE, DailySpend
+from codekavach.llm.budget import Prices, ScanBudget
 from codekavach.llm.providers.base import Usage
 
 PRICES = Prices(input_per_mtok=1_000_000.0, output_per_mtok=0.0)  # one dollar a token

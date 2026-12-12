@@ -33,7 +33,8 @@ from urllib.parse import urlsplit
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.llm.budget import DailySpend, ScanBudget, prices_for
+from codekavach.core.store.spend import DailySpend
+from codekavach.llm.budget import ScanBudget, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
 from codekavach.llm.providers.base import (
     PreparedRequest,
