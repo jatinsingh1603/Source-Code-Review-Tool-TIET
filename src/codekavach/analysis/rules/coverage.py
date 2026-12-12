@@ -129,6 +129,10 @@ def coverage_text(rules: Sequence[RuleDef], pack_id: str, version: str) -> str:
         "Memory-safety rules carry A03:2021 (Injection) as the nearest 2021 category, which has",
         "no memory-safety entry of its own.",
         "",
+        "The names of the catalogue sources, sinks and sanitisers are the public names a "
+        "sanitised payload keeps in clear. A private catalogue adds its names through "
+        "`privacy.public_allowlist_extra`.",
+        "",
         "## Rules per language",
         "",
         "| Language | Rules | Hotspots |",

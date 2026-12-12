@@ -18,10 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from codekavach import __version__
+from codekavach.analysis.taint.lowering import (
+    LoweringUnavailable,
+    coverage_note,
+    get_lowering,
+)
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.enums import Language
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
@@ -270,8 +276,24 @@ def _attestation(
     )
 
 
+def _taint_gaps(ledger: LedgerSummary | None, settings: Settings | None) -> tuple[str, ...]:
+    """What data-flow analysis left out: all of it when switched off, else per language."""
+    if settings is not None and not settings.engines.native.taint:
+        return ("Data-flow (taint) analysis was switched off for this run.",)
+    found = {name for _, name, _ in ledger.files} if ledger else set()
+    notes = []
+    for language in sorted(Language, key=lambda item: item.value):
+        if language.value not in found or not language.is_programming_language:
+            continue
+        try:
+            get_lowering(language)
+        except LoweringUnavailable:
+            notes.append(coverage_note(language))
+    return tuple(notes)
+
+
 def _limitations(
-    scan: Scan, summary: ScanSummary, ledger: LedgerSummary | None
+    scan: Scan, settings: Settings | None, ledger: LedgerSummary | None
 ) -> tuple[Limitation, ...]:
     items = [
         Limitation(
@@ -320,7 +342,8 @@ def _limitations(
                 "still reported with their deterministic rating.",
             )
         )
-    _ = summary
+    for note in _taint_gaps(ledger, settings):
+        items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=note))
     return tuple(items)
 
 
@@ -562,5 +585,5 @@ def build_report_document(
         facts=facts,
         executive=executive,
         roadmap=roadmap,
-        limitations=_limitations(scan, summary, ledger_summary),
+        limitations=_limitations(scan, settings, ledger_summary),
     )
