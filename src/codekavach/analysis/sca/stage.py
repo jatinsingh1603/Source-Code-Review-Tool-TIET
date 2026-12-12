@@ -47,7 +47,7 @@ from codekavach.parsing.callgraph import CallGraph
 SCA_ENGINE: Final = "codekavach-sca"
 RULE_ID: Final = "sca.vulnerable-dependency"
 MAX_MANIFEST_BYTES: Final = 5 * 1024 * 1024
-_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1}
+_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 _STEP_UP = {
     Confidence.LOW: Confidence.MEDIUM,
     Confidence.MEDIUM: Confidence.HIGH,
