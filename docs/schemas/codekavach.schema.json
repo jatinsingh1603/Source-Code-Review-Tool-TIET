@@ -37,6 +37,19 @@
           "description": "Maximum estimated cost in US dollars.",
           "title": "Max Cost Usd"
         },
+        "max_cost_usd_per_day": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Maximum estimated cost in US dollars across the scans of one UTC day.",
+          "title": "Max Cost Usd Per Day"
+        },
         "max_requests": {
           "anyOf": [
             {

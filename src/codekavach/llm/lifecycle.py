@@ -26,13 +26,14 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlsplit
 
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.llm.budget import ScanBudget, prices_for
+from codekavach.llm.budget import DailySpend, ScanBudget, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
 from codekavach.llm.providers.base import (
     PreparedRequest,
@@ -101,9 +102,11 @@ class ManagedSession:
         limits: Any,
         cache: ResponseCache | None,
         max_retries: int,
+        state_dir: Path | None = None,
     ) -> "ManagedSession":
         """A managed session with a fresh budget over ``limits`` (``llm.budget``)."""
-        budget = ScanBudget(limits, prices_for(provider_settings))
+        daily = None if state_dir is None else DailySpend(state_dir)
+        budget = ScanBudget(limits, prices_for(provider_settings), daily=daily)
         return cls(
             session,
             provider_settings=provider_settings,

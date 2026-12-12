@@ -134,7 +134,7 @@ name = "payments-api"
 # offline = false
 #~ Add the import and call-graph hint to dependency findings.
 # reachability = true
-#~ Lowest advisory severity reported as a finding; the SBOM keeps every component.
+#~ Lowest advisory severity reported; the SBOM keeps every component.
 # min_severity = "info"
 #~ Age in days past which the advisory mirror is reported as stale.
 # mirror_max_age_days = 14
@@ -319,6 +319,8 @@ level = "L3"
 #? max_total_output_tokens = 0
 #~ Maximum estimated cost in US dollars.
 #? max_cost_usd = 0.0
+#~ Maximum estimated cost in US dollars across the scans of one UTC day.
+#? max_cost_usd_per_day = 0.0
 
 #~ Report formats, destination and cover details.
 #~ Which reports are written and how.

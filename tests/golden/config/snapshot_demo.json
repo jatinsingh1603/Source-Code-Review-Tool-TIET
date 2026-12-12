@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "0f73806f1e7a4c48117633e27665d85b4d8aac6467c3789d042c6fdbfd42be8c",
+  "fingerprint": "a710e726c28a72ab30b13f80920e084642592bd8e6bda67384c54d5e30031b3b",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -301,6 +301,12 @@
       "source": "builtin:demo"
     },
     "llm.budget.max_cost_usd": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.budget.max_cost_usd_per_day": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1152,6 +1158,7 @@
       "allow_remote": false,
       "budget": {
         "max_cost_usd": null,
+        "max_cost_usd_per_day": null,
         "max_requests": null,
         "max_total_input_tokens": null,
         "max_total_output_tokens": null

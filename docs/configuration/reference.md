@@ -207,6 +207,7 @@ Language models and their providers.
 | `llm.budget.max_total_input_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_INPUT_TOKENS` |  | Maximum input tokens across all requests. |
 | `llm.budget.max_total_output_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_OUTPUT_TOKENS` |  | Maximum output tokens across all requests. |
 | `llm.budget.max_cost_usd` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD` |  | Maximum estimated cost in US dollars. |
+| `llm.budget.max_cost_usd_per_day` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD_PER_DAY` |  | Maximum estimated cost in US dollars across the scans of one UTC day. |
 | `llm.providers.*.kind` | ProviderKind | required |  | restricted | Adapter kind. |
 | `llm.providers.*.preset` | str \| unset | unset |  | restricted | Named preset that fills base_url, model, key reference and options. |
 | `llm.providers.*.enabled` | bool | `true` |  | restricted | Whether the provider may be selected. |

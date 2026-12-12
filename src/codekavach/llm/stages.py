@@ -231,6 +231,7 @@ class LlmReviewStage:
                 if llm.cache and not ctx.no_send
                 else None,
                 max_retries=llm.max_retries,
+                state_dir=ctx.state_dir,
             )
             session = cast("EgressSession", managed)
 

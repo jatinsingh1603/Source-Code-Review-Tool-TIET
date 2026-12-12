@@ -282,6 +282,10 @@ class BudgetSettings(SectionModel):
     max_cost_usd: NonNegativeFloat = Field(
         default=None, description="Maximum estimated cost in US dollars."
     )
+    max_cost_usd_per_day: NonNegativeFloat = Field(
+        default=None,
+        description="Maximum estimated cost in US dollars across the scans of one UTC day.",
+    )
 
 
 class ProviderSettings(SectionModel):

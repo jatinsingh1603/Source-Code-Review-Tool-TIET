@@ -77,6 +77,7 @@
     "allow_remote": true,
     "budget": {
       "max_cost_usd": null,
+      "max_cost_usd_per_day": null,
       "max_requests": 200,
       "max_total_input_tokens": null,
       "max_total_output_tokens": null

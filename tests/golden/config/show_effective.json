@@ -187,7 +187,8 @@
         "max_requests": null,
         "max_total_input_tokens": null,
         "max_total_output_tokens": null,
-        "max_cost_usd": null
+        "max_cost_usd": null,
+        "max_cost_usd_per_day": null
       },
       "providers": {
         "mock": {
@@ -603,6 +604,12 @@
       "contributors": []
     },
     "llm.budget.max_cost_usd": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.budget.max_cost_usd_per_day": {
       "layer": "default",
       "source": null,
       "line": null,
