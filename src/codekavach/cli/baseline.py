@@ -67,7 +67,7 @@ def create_command(
         for f in stored.findings
     ]
     count = write_entries(path, entries)
-    name = str(path.relative_to(target.resolve()))
+    name = path.relative_to(target.resolve()).as_posix()
     data = {"file": name, "scan_id": stored.scan_id, "entries": count}
     get_output(ctx).result(
         data,
@@ -92,7 +92,11 @@ def show_command(ctx: typer.Context, target: TargetArg = Path()) -> None:
         for fp, e in sorted(entries.items(), key=lambda kv: (kv[1].get("path", ""), kv[0]))
     ]
     exists = path.exists()
-    data = {"file": str(path.relative_to(target.resolve())), "exists": exists, "entries": rows}
+    data = {
+        "file": path.relative_to(target.resolve()).as_posix(),
+        "exists": exists,
+        "entries": rows,
+    }
 
     def human(console: Any) -> None:
         if not rows:
@@ -115,7 +119,7 @@ def clear_command(ctx: typer.Context, target: TargetArg = Path()) -> None:
     removed = path.exists()
     if removed:
         path.unlink()
-    data = {"file": str(path.relative_to(target.resolve())), "removed": removed}
+    data = {"file": path.relative_to(target.resolve()).as_posix(), "removed": removed}
     get_output(ctx).result(
         data,
         human=lambda console: console.print(
