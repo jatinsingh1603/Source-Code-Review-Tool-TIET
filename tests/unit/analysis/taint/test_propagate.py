@@ -354,3 +354,32 @@ def test_any_assignment_chain_from_source_to_sink_yields_one_bounded_path(length
     assert path.steps[0].role is TaintRole.SOURCE
     assert path.steps[-1].role is TaintRole.SINK
     assert len(path) <= 64
+
+
+@pytest.mark.parametrize(
+    ("language", "code"),
+    [
+        (
+            Language.PYTHON,
+            "import os\nfrom flask import request\n"
+            "def run(obj):\n"
+            "    command = request.args['c']\n"
+            "    try:\n"
+            "        value = obj.attr\n"
+            "    except AttributeError:\n"
+            "        os.system(command)\n",
+        ),
+        (
+            Language.JAVASCRIPT,
+            "const { exec } = require('child_process');\n"
+            "function run(req, obj) {\n"
+            "  const command = req.query.c;\n"
+            "  try { const value = obj.attr; } catch (error) { exec(command); }\n"
+            "}\n",
+        ),
+    ],
+    ids=["python", "javascript"],
+)
+def test_a_handler_is_analysed_when_the_try_body_has_no_call(language: Language, code: str) -> None:
+    flows = flows_of(code, language)
+    assert [flow.sink.kind for _, flow in flows], "the flow inside the handler is found"

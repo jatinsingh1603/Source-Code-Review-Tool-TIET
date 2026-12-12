@@ -17,12 +17,15 @@ from codekavach.analysis.taint.ir import (
     ANY_INDEX,
     MAX_SHAPE,
     TERMINATORS,
+    Branch,
+    Call,
     CalleeRef,
     Const,
     Expr,
     Goto,
     IRBlock,
     Place,
+    Raise,
     Return,
     Stmt,
     Unknown,
@@ -160,6 +163,37 @@ class FunctionBuilder:
     def handler(self) -> int | None:
         """The innermost ``try`` dispatch block, if emitting inside one."""
         return self.handlers[-1] if self.handlers else None
+
+    def try_entry(self) -> tuple[int, int]:
+        """Where a ``try`` body starts: the open block and the statement position in it."""
+        if self.current in self.closed:
+            self.current = self.new_block()
+        return self.current, len(self.blocks[self.current])
+
+    def reach_handler(self, entry: tuple[int, int], dispatch: int) -> None:
+        """Make the handlers reachable when nothing in the ``try`` body leads to them.
+
+        Calls and raises carry the exception edge. An attribute read or an operator can raise
+        too, so a body with neither is split off and gets the edge from its start.
+        """
+        if any(
+            isinstance(stmt, Call | Raise) and stmt.handler == dispatch
+            for block in self.blocks
+            for stmt in block
+        ):
+            return
+        block, position = entry
+        body = self.new_block()
+        self.blocks[body] = self.blocks[block][position:]
+        self.blocks[block] = [
+            *self.blocks[block][:position],
+            Branch(condition=Unknown(reason="may raise"), then_block=dispatch, else_block=body),
+        ]
+        if block in self.closed:
+            self.closed.add(body)
+        self.closed.add(block)
+        if self.current == block:
+            self.current = body
 
     def emit(self, stmt: Stmt) -> None:
         """Append ``stmt``; a closed block is replaced by a fresh unreachable one first."""

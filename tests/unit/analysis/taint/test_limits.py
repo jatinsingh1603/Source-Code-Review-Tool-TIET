@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 
 from codekavach.analysis.taint.cache import cache_key, lower_cached
 from codekavach.analysis.taint.cfg import build_cfg
-from codekavach.analysis.taint.defuse import analyse
+from codekavach.analysis.taint.defuse import analyse, reads_of
 from codekavach.analysis.taint.ir import IRModule
 from codekavach.analysis.taint.lowering import get_lowering
 from codekavach.config.models.taint import TaintSettings
@@ -99,3 +99,51 @@ def test_the_cache_key_changes_with_everything_the_result_depends_on() -> None:
     assert base != cache_key("h" * 64, parsed, lowering, TaintSettings(max_access_path=2))
     assert base != cache_key("h" * 64, parsed, lowering, TaintSettings(max_blocks=99))
     assert base == cache_key("h" * 64, parsed, lowering, TaintSettings(explain=True))
+
+
+PARAMETERS = ("a", "b")
+LOCALS = ("x", "y")
+READS = st.sampled_from((*PARAMETERS, *LOCALS, "free"))
+WRITES = st.sampled_from((*PARAMETERS, *LOCALS))
+SIMPLE = st.one_of(
+    st.tuples(WRITES, READS).map(lambda t: [f"{t[0]} = {t[1]}"]),
+    st.tuples(WRITES, READS, READS).map(lambda t: [f"{t[0]} = {t[1]} + g({t[2]})"]),
+    READS.map(lambda name: [f"g({name})"]),
+)
+
+
+def _indented(blocks: list[list[str]]) -> list[str]:
+    return [f"    {line}" for block in blocks for line in block]
+
+
+def _compound(inner: st.SearchStrategy[list[str]]) -> st.SearchStrategy[list[str]]:
+    body = st.lists(inner, min_size=1, max_size=3)
+    return st.one_of(
+        st.tuples(READS, body, body).map(
+            lambda t: [f"if {t[0]}:", *_indented(t[1]), "else:", *_indented(t[2])]
+        ),
+        st.tuples(READS, body).map(lambda t: [f"while {t[0]}:", *_indented(t[1])]),
+        st.tuples(body, body).map(
+            lambda t: ["try:", *_indented(t[0]), "except ValueError:", *_indented(t[1])]
+        ),
+    )
+
+
+@settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(st.lists(st.recursive(SIMPLE, _compound, max_leaves=8), min_size=1, max_size=4))
+def test_generated_functions_number_blocks_stably_and_define_every_use(
+    body: list[list[str]],
+) -> None:
+    lines = [*(f"{name} = 0" for name in LOCALS), *(line for block in body for line in block)]
+    code = "def f(a, b):\n" + "".join(f"    {line}\n" for line in lines)
+    function = function_of(lower_source(code), "f")
+    again = function_of(lower_source(code), "f")
+    assert [b.id for b in function.blocks] == [b.id for b in again.blocks]
+    assert function == again
+    reaching = analyse(function)
+    for block in function.blocks:
+        for index, stmt in enumerate(block.stmts):
+            for place in reads_of(stmt):
+                # ``free`` and the callee ``g`` are never written, so nothing can define them.
+                if place.base not in ("free", "g"):
+                    assert reaching.definitions(place, block.id, index), f"{place} in {code}"

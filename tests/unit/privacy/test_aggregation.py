@@ -1,5 +1,6 @@
 """Exposure account and budget (E26-01)."""
 
+import sys
 from pathlib import Path
 
 from hypothesis import given
@@ -55,7 +56,8 @@ def test_persisted_account_is_path_free(tmp_path: Path) -> None:
     account.record("s1", "p", _slice("secret/payments/card.py", 1, 10))
     account.save()
     assert "payments" not in file.read_text()
-    assert oct(file.stat().st_mode & 0o777) == "0o600"
+    if sys.platform != "win32":  # file modes are a POSIX concept
+        assert oct(file.stat().st_mode & 0o777) == "0o600"
     again = ExposureAccount(100, path=file)
     assert again.snapshot("p", scope="engagement").lines == 10
 

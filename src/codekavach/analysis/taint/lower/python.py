@@ -48,7 +48,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "1"
+VERSION: Final = "2"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -476,12 +476,15 @@ class _Lowerer:
         final_block = self.b.new_block() if finals else None
         after = self.b.new_block()
         join = final_block if final_block is not None else after
+        entry = None
         if dispatch is not None:
+            entry = self.b.try_entry()
             self.b.handlers.append(dispatch)
         if body is not None:
             self.statements(body.named_children)
-        if dispatch is not None:
+        if dispatch is not None and entry is not None:
             self.b.handlers.pop()
+            self.b.reach_handler(entry, dispatch)
         for clause in elses:
             self.statements(self.block_of(clause))
         self.b.goto(join)
