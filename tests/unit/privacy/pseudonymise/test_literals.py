@@ -150,9 +150,15 @@ def test_url_keeps_allowlisted_query_names() -> None:
     assert "token" not in text and "abc" not in text
 
 
-@pytest.mark.parametrize("marker", ["{id}", ":id", "*"])
-def test_url_template_marker_is_kept(marker: str) -> None:
-    assert marker in shaped(f"https://a.example.test/items/{marker}", "url")
+@pytest.mark.parametrize(("marker", "form"), [("{id}", "/{var_"), (":id", "/:var_"), ("*", "/*")])
+def test_url_template_marker_keeps_its_form(marker: str, form: str) -> None:
+    assert form in shaped(f"https://a.example.test/items/{marker}", "url")
+
+
+@pytest.mark.parametrize("marker", ["{accountId}", ":loanRef"])
+def test_url_template_name_is_a_pseudonym(marker: str) -> None:
+    text = shaped(f"https://a.example.test/items/{marker}/x", "url")
+    assert "accountId" not in text and "loanRef" not in text
 
 
 def test_url_that_does_not_parse_is_filled_not_kept() -> None:
@@ -181,6 +187,16 @@ def test_path_keeps_drive_prefix_and_leading_slash() -> None:
 def test_path_keeps_a_segment_that_is_on_the_allowlist() -> None:
     text = shaped("/usr/bin/tool", "path", Allow("usr"))
     assert text.startswith("/usr/")
+
+
+def test_path_with_an_unknown_long_extension_hides_the_extension() -> None:
+    text = shaped("reports/loyalty.festival", "path")
+    assert "festival" not in text and "loyalty" not in text
+
+
+@pytest.mark.parametrize("name", ["data/borrowers.csv", "conf/app.json", "web/index.html"])
+def test_path_keeps_a_well_known_or_short_extension(name: str) -> None:
+    assert shaped(name, "path").endswith(name.rsplit(".", 1)[1])
 
 
 # ---- format ------------------------------------------------------------------------------------
@@ -257,6 +273,13 @@ def test_regex_that_does_not_compile_is_replaced_not_sent() -> None:
     content, provenance = run(r"[unclosed", "regex")
     assert content == "x" * len(r"[unclosed")
     assert provenance.fallbacks == 1
+
+
+def test_regex_character_class_loses_its_words() -> None:
+    text = shaped(r"^[KavachBank]+[A-Za-z0-9_\-]{3}$", "regex")
+    assert "KavachBank" not in text
+    assert "[A-Za-z0-9_\\-]" in text
+    re.compile(text)  # the shaped pattern still compiles
 
 
 # ---- natural -----------------------------------------------------------------------------------

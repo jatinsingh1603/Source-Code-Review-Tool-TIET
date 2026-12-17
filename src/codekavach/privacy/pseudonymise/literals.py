@@ -244,6 +244,29 @@ def _regex_compiles(pattern: str) -> bool:
     return True
 
 
+_CLASS_RUN: Final = re.compile(rf"\\.|[^\W\d_]{{{NATURAL_MIN_LENGTH},}}")
+
+
+def _shape_class(bracketed: str, ctx: _Context) -> str:
+    """A character class: escapes and short runs (``A-Z``) stay, a run of letters is filled.
+
+    ``[KavachBank]`` is a set of characters to the engine but a word to a reader, so a run of
+    ``NATURAL_MIN_LENGTH`` letters or more is replaced by a filler of the same length.
+    """
+
+    def replace(match: re.Match[str]) -> str:
+        if match.group(0).startswith("\\"):
+            ctx.keep()
+            return match.group(0)
+        ctx.replace()
+        return _filler(match.group(0))
+
+    shaped = _CLASS_RUN.sub(replace, bracketed)
+    if shaped == bracketed:
+        ctx.keep()
+    return shaped
+
+
 def _shape_regex_body(text: str, ctx: _Context) -> str | None:
     """Shape a pattern, or return ``None`` when it cannot be shaped safely."""
     out: list[str] = []
@@ -267,8 +290,7 @@ def _shape_regex_body(text: str, ctx: _Context) -> str | None:
             close = _class_end(text, index)
             if close == -1:
                 return None
-            out.append(text[index : close + 1])
-            ctx.keep()
+            out.append(_shape_class(text[index : close + 1], ctx))
             index = close + 1
             continue
         if char.isalpha():
@@ -312,6 +334,26 @@ def _shape_regex(text: str, ctx: _Context) -> str:
 _DRIVE: Final = re.compile(r"^[A-Za-z]:")
 _LEADING: Final = re.compile(r"^(\.\./|\./|~/|/|\\)+")
 _EXTENSION: Final = re.compile(r"^[A-Za-z0-9]{1,8}$")
+# An extension of four characters or more is kept only when it is a well-known file type: a
+# longer one may be a client word (``reports/loyalty.festival``). Shorter ones stay as they are.
+_SHORT_EXTENSION: Final = 3
+KNOWN_EXTENSIONS: Final = frozenset(
+    {
+        "bash", "conf", "config", "dart", "docx", "flac", "gradle", "html", "java", "jpeg",
+        "json", "jsonl", "kts", "lock", "less", "make", "mjs", "cjs", "pptx", "properties",
+        "proto", "sass", "scss", "scala", "swift", "tiff", "toml", "wasm", "webm", "webp",
+        "woff", "woff2", "xhtml", "xlsx", "yaml", "jinja", "jinja2", "ipynb", "parquet", "avro",
+        "gzip", "tar", "bz2", "sqlite", "sqlite3", "plist", "aspx", "cshtml", "vue", "svelte",
+        "ini", "env", "pem", "cert", "jks", "p12", "pfx", "mdx", "text", "orig", "temp", "back",
+        "rst", "tsx", "jsx", "mts", "cts", "psm1", "ps1", "bat", "cmd", "groovy", "rake", "gemspec",
+        "csproj", "sln", "xml", "xsd", "wsdl", "graphql", "prisma", "tfvars", "hcl", "tmpl",
+        "dockerfile", "markdown", "mp3", "mp4", "mpeg", "ogg", "wav", "zip", "rar",
+    }
+)  # fmt: skip
+
+
+def _is_known_extension(extension: str) -> bool:
+    return len(extension) <= _SHORT_EXTENSION or extension.lower() in KNOWN_EXTENSIONS
 
 
 def _shape_path(text: str, ctx: _Context) -> str:
@@ -342,10 +384,11 @@ def _shape_path_segment(segment: str, ctx: _Context) -> str:
         ctx.keep()
         return segment
     stem, dot, extension = segment.rpartition(".")
-    if dot and stem and _EXTENSION.match(extension) and not ctx.is_kept_word(stem):
+    known = bool(dot and stem and _EXTENSION.match(extension)) and _is_known_extension(extension)
+    if known and not ctx.is_kept_word(stem):
         ctx.replace()
         return ctx.pseudonym(PseudonymKind.FILE, stem) + "." + extension
-    if dot and stem and _EXTENSION.match(extension):
+    if known:
         ctx.keep()
         return segment
     ctx.replace()
@@ -366,8 +409,23 @@ _URL: Final = re.compile(
 )
 
 
+def _shape_template_segment(segment: str, ctx: _Context) -> str:
+    """``{accountId}`` or ``:accountId`` keeps its template form; the name is a pseudonym."""
+    if segment == "*":
+        ctx.keep()
+        return segment
+    if segment.startswith(":"):
+        return ":" + _name_of(segment[1:], ctx)
+    inner = segment[1:-1]
+    if not _FIELD_NAME.match(inner):
+        return _fill_words(segment, ctx)
+    return "{" + _name_of(inner, ctx) + "}"
+
+
 def _shape_url_host(host: str, ctx: _Context) -> str:
-    if _TEMPLATE_SEGMENT.match(host) or ctx.is_kept_word(host):
+    if _TEMPLATE_SEGMENT.match(host):
+        return _shape_template_segment(host, ctx)
+    if ctx.is_kept_word(host):
         ctx.keep()
         return host
     ctx.replace()
@@ -377,7 +435,9 @@ def _shape_url_host(host: str, ctx: _Context) -> str:
 def _shape_url_path(path: str, ctx: _Context) -> str:
     shaped_segments = []
     for segment in path.split("/"):
-        if segment == "" or _TEMPLATE_SEGMENT.match(segment) or ctx.is_kept_word(segment):
+        if _TEMPLATE_SEGMENT.match(segment):
+            shaped_segments.append(_shape_template_segment(segment, ctx))
+        elif segment == "" or ctx.is_kept_word(segment):
             ctx.keep()
             shaped_segments.append(segment)
         else:
