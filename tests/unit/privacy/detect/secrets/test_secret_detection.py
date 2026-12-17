@@ -1,4 +1,4 @@
-"""The three secret detectors together: containment, determinism and registration order (E08-02)."""
+"""The secret detectors together: containment, determinism and registration order (E08-02)."""
 
 import itertools
 
@@ -27,10 +27,11 @@ def spans(
     return [(s.subtype, s.start_byte, s.end_byte) for s in found]
 
 
-def test_the_three_detectors_have_the_documented_ids() -> None:
+def test_the_four_detectors_have_the_documented_ids() -> None:
     registry = register_secret_detectors(DetectorRegistry())
     assert [d.id for d in registry.all()] == [
         "secret.assignment",
+        "secret.composed",
         "secret.entropy",
         "secret.pattern",
     ]
@@ -74,7 +75,10 @@ def test_detection_is_deterministic_across_repeated_runs() -> None:
 
 
 @settings(max_examples=60, deadline=None)
-@given(st.permutations(range(3)), st.text(alphabet="abc=\"' \n_xyz0123456789", max_size=200))
+@given(
+    st.permutations(range(len(secret_detectors()))),
+    st.text(alphabet="abc=\"' \n_xyz0123456789", max_size=200),
+)
 def test_property_registration_order_never_changes_the_spans(order: list[int], filler: str) -> None:
     text = f"{filler}\n{TEXT}{filler}"
     detectors = secret_detectors()

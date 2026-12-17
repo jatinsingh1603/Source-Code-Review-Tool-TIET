@@ -1,10 +1,11 @@
-"""Register ``secret.pattern``, ``secret.assignment`` and ``secret.entropy``.
+"""Register ``secret.pattern``, ``secret.assignment``, ``secret.entropy`` and ``secret.composed``.
 
 Owning epic: E08.
 """
 
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.secrets.assignment import AssignmentDetector
+from codekavach.privacy.detect.secrets.composed import ComposedSecretDetector
 from codekavach.privacy.detect.secrets.entropy import EntropyDetector
 from codekavach.privacy.detect.secrets.patterns import PatternDetector
 from codekavach.privacy.detect.secrets.stats import ScanSecretStats
@@ -12,9 +13,9 @@ from codekavach.privacy.detect.secrets.stats import ScanSecretStats
 
 def secret_detectors(
     stats: ScanSecretStats | None = None,
-) -> tuple[PatternDetector, AssignmentDetector, EntropyDetector]:
+) -> tuple[PatternDetector, AssignmentDetector, EntropyDetector, ComposedSecretDetector]:
     """The built-in secret detectors; ``stats`` feeds the entropy detector's repetition filter."""
-    return PatternDetector(), AssignmentDetector(), EntropyDetector(stats)
+    return PatternDetector(), AssignmentDetector(), EntropyDetector(stats), ComposedSecretDetector()
 
 
 def register_secret_detectors(

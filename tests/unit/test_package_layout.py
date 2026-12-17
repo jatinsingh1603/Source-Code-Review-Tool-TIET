@@ -249,6 +249,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.detect.secrets.adapters",
         "codekavach.privacy.detect.secrets.assignment",
         "codekavach.privacy.detect.secrets.builtin",
+        "codekavach.privacy.detect.secrets.composed",
         "codekavach.privacy.detect.secrets.entropy",
         "codekavach.privacy.detect.secrets.filters",
         "codekavach.privacy.detect.secrets.patterns",

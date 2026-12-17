@@ -17,9 +17,9 @@ canaries:
   - {id: CN-PY-004, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: python/payout_engine.py, line: 15, placement: assignment, l1: caught}
   - {id: CN-PY-005, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: python/payout_engine.py, line: 17, placement: assignment, l1: caught}
   - {id: CN-PY-006, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: python/payout_engine.py, line: 19, placement: assignment, l1: caught}
-  - {id: CN-PY-007, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: python/payout_engine.py, line: 20, placement: concatenation, l1: missed}
+  - {id: CN-PY-007, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: python/payout_engine.py, line: 20, placement: concatenation, l1: caught}
   - {id: CN-PY-008, kind: secret, subtype: slack_token, value_ref: "secret:slack_token", file: python/payout_engine.py, line: 21, placement: interpolation, l1: caught}
-  - {id: CN-PY-009, kind: secret, subtype: jwt, value_ref: "secret:jwt", file: python/payout_engine.py, line: 22, placement: base64, l1: missed}
+  - {id: CN-PY-009, kind: secret, subtype: jwt, value_ref: "secret:jwt", file: python/payout_engine.py, line: 22, placement: base64, l1: caught}
   - {id: CN-PY-010, kind: secret, subtype: gcp_api_key, value_ref: "secret:gcp_api_key", file: python/payout_engine.py, line: 23, placement: hex, l1: caught}
   - {id: CN-PY-011, kind: secret, subtype: private_key_block, value_ref: "secret:private_key_block", file: python/payout_engine.py, line: 24, placement: multiline_string, l1: caught}
   - {id: CN-PY-012, kind: secret, subtype: basic_auth_url, value_ref: "secret:basic_auth_url", file: python/payout_engine.py, line: 25, placement: comment, l1: caught}
@@ -32,7 +32,7 @@ canaries:
   - {id: CN-JS-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: javascript/settlement.js, line: 1, placement: comment}
   - {id: CN-JS-002, kind: pii, subtype: email, value_ref: "pii:email", file: javascript/settlement.js, line: 1, placement: comment, l1: caught}
   - {id: CN-JS-003, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: javascript/settlement.js, line: 6, placement: assignment, l1: caught}
-  - {id: CN-JS-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: javascript/settlement.js, line: 7, placement: concatenation, l1: missed}
+  - {id: CN-JS-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: javascript/settlement.js, line: 7, placement: concatenation, l1: caught}
   - {id: CN-JS-005, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: javascript/settlement.js, line: 8, placement: interpolation, l1: caught}
   - {id: CN-JS-006, kind: secret, subtype: slack_token, value_ref: "secret:slack_token", file: javascript/settlement.js, line: 9, placement: interpolation, l1: caught}
   - {id: CN-JS-007, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: javascript/settlement.js, line: 10, placement: base64, l1: caught}
