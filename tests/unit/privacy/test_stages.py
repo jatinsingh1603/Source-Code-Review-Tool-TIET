@@ -15,7 +15,14 @@ from codekavach.llm.stages import LlmReviewStage
 from codekavach.parsing.stage import ParseStage
 from codekavach.privacy.egress.guard import MIN_STATIC_CHARS, mask_static
 from codekavach.privacy.egress.scanners import OriginalMatcher
-from codekavach.privacy.stages import PrivacyPrepareStage, _safe_rule, _summaries, facts_of
+from codekavach.privacy.stages import (
+    CUSTOM_RULE,
+    PrivacyPrepareStage,
+    _safe_rule,
+    _summaries,
+    facts_of,
+    prompt_rule,
+)
 from tests.support.factories import make_candidate, make_slice
 from tests.support.payload import segment, slice_of, stub
 
@@ -112,12 +119,51 @@ def test_summaries_keep_only_lines_in_the_fixed_grammar() -> None:
 def test_the_facts_carry_rule_cwe_strategy_and_the_sink_family_of_the_summaries() -> None:
     summary = "# returns value; no sanitiser; calls sink family: sql; derived: syntactic"
     slice_ = slice_of(segment("a.py", 1, ["x = 1"]), stubs=[stub("q", f"def q(): ...\n{summary}")])
-    facts = facts_of(make_candidate(), slice_)
-    assert facts.rule == make_candidate().rule_id
+    candidate = make_candidate(engine="bandit", rule_id="B608")
+    facts = facts_of(candidate, slice_)
+    assert facts.rule == "B608"
     assert facts.cwe == (89,)
     assert facts.strategy == "enclosing_function"
     assert facts.sink_family == "sql"
     assert facts.stub_summaries == (summary[2:],)
+
+
+@pytest.mark.privacy
+@pytest.mark.parametrize(
+    ("engine", "rule"),
+    [
+        ("codekavach-rules", "kavachbank.loan.festival-bonus-sql"),
+        ("codekavach-rules", "python.sqli.borrower-ledger-concat"),
+        ("opengrep", "kavachbank.vault.disbursement-hash"),
+        ("semgrep-ce", "python.lang.security.audit.kavach-loan-check"),
+        ("sarif", "KavachBankLoanRule"),
+        ("bandit", "kavach_custom_plugin"),
+        ("gosec", "G201-kavach"),
+        ("eslint-security", "kavach/detect-loan-leak"),
+    ],
+)
+def test_a_rule_id_the_client_wrote_never_reaches_the_facts(engine: str, rule: str) -> None:
+    candidate = make_candidate(engine=engine, rule_id=rule)
+    assert prompt_rule(candidate) == CUSTOM_RULE
+    assert facts_of(candidate, make_slice()).rule == CUSTOM_RULE
+
+
+@pytest.mark.parametrize(
+    ("engine", "rule"),
+    [
+        ("codekavach-rules", "python.xss.html-from-dynamic-string"),
+        ("codekavach.rules", "py.sql-injection"),
+        ("codekavach-taint", "taint.http.sql"),
+        ("codekavach-secrets", "secret.aws-access-key"),
+        ("codekavach-iac", "iac.docker.unpinned-base-image"),
+        ("bandit", "B608"),
+        ("gosec", "G201"),
+        ("devskim", "DS126858"),
+        ("eslint-security", "security/detect-child-process"),
+    ],
+)
+def test_a_rule_id_from_a_public_vocabulary_stays(engine: str, rule: str) -> None:
+    assert prompt_rule(make_candidate(engine=engine, rule_id=rule)) == rule
 
 
 def test_a_slice_without_stubs_has_no_summaries_and_no_sink_family() -> None:
