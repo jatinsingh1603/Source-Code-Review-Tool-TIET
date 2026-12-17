@@ -4,6 +4,7 @@ Stand-alone scripts for contributors. They are not part of the shipped package a
 
 | Script | Purpose | Makefile target | Owning issue |
 |--------|---------|-----------------|--------------|
+| `audit_regexes.py` | Find every regular expression the package compiles, flag the shapes that can backtrack (nested repeats, overlapping branches, overlapping optional parts) and time each on adversarial probes built from the pattern, with and after its literal start; a flagged or slow pattern fails unless `regex_allowlist.toml` gives a rationale. Also run by `tests/unit/tools/test_audit_regexes.py` | none | #289 (E40-01) |
 | `check_changelog_fragments.py` | Check that the files in `changelog.d/` are named `<issue>.<type>.md` or `+<slug>.<type>.md` with a Keep a Changelog type and are not empty | `make changelog-check` | #33 (E01-22) |
 | `check_docs.py` | Check Markdown files offline: relative links (`DOC001`), heading anchors (`DOC002`), stale pending entries (`DOC003`), attribution phrases (`DOC004`), emoji (`DOC005`), local absolute paths (`DOC006`); `--claims` lists lines with claim words for the pre-push review | `make docs-check`, `make claims files="..."` | #34 (E01-23) |
 | `check_licences.py` | Classify the licence of every installed distribution against `[tool.codekavach.licences]` in `pyproject.toml`: the runtime closure must be allowed or a recorded exception, dev-only tools (`--include-dev`) fail only when denied; `--format json` for the notices file (E39) | `make licences`; CI job `licences` | #41 (E01-30) |

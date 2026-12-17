@@ -1,0 +1,49 @@
+# Patterns the regex audit (tools/dev/audit_regexes.py) flags and a reviewer has checked.
+#
+# Each entry names the exact pattern and why its worst case is bounded where the product uses it.
+# A pattern that changes drops out of this list and is checked again.
+
+[[pattern]]
+# codekavach.analysis.aggregate.suppress:31
+pattern = "codekavach:ignore(?:\\[(?P<ids>[^\\]]*)\\])?\\s*+(?:(?:--|:|-)\\s*+(?P<why>\\S+?(?:\\s++\\S+?)*?))?\\s*+(?:\\*/|-->)?\\s*$"
+rationale = "The reason is matched one word at a time and every blank run is possessive, so a long comment is read once; the nested repeat is lazy over whole words, not characters."
+
+[[pattern]]
+# codekavach.analysis.sca.internal:36
+pattern = "(?:registry|index-url|extra-index-url|<url>|source key=\\\"[^\\\"]*\\\" value=)[\\s=:\\\"]*\\\"?(https?://[^\\s\\\"'<]+)"
+rationale = "The separator run and the optional quote share only the quote character; a failing match gives back one character per step and each step ends at once, so the cost is linear per keyword."
+
+[[pattern]]
+# codekavach.analysis.sca.manifests:30
+pattern = "^([A-Za-z0-9][A-Za-z0-9._-]*)\\s*(\\[[^\\]]*\\])?\\s*(.*)$"
+rationale = "Ends in a catch-all group that always matches to the end of the line, so the first try succeeds and nothing backtracks."
+
+[[pattern]]
+# codekavach.analysis.sca.manifests:416
+pattern = "^(\\S.*):\\n((?:[ \\t]+.*\\n?)+)"
+rationale = "Nothing follows the repeated block, so the first greedy try always succeeds and the overlapping splits are never explored; each block header is read once per line."
+
+[[pattern]]
+# codekavach.eval.datasets:50
+pattern = "^CWE(\\d+)_.*?(?:__)?(.*)\\.[A-Za-z]+$"
+rationale = "Reads the file names of the bundled Juliet evaluation suite, which are short and come with the repository, never scanned input."
+
+[[pattern]]
+# codekavach.parsing.literals:45
+pattern = "^[\\s'\\\"`(]*(?:where|and|or|set|on|having)\\s+\\(*[\\w.]+[\\s'\\\"`)]*(?:<=|>=|<>|!=|=|<|>|\\blike\\b)"
+rationale = "Anchored at the start of one string literal, so it is tried once per literal; the runs around the name share no character with the operator that must follow."
+
+[[pattern]]
+# codekavach.privacy.pseudonymise.literals:335
+pattern = "^(\\.\\./|\\./|~/|/|\\\\)+"
+rationale = "Anchored and used with match on one path; the branches share a first character but each reads a fixed short prefix, so there is a single way to split the run."
+
+[[pattern]]
+# codekavach.privacy.slicing.defuse:91
+pattern = "\\s*(?:(?:\\*\\*|//|>>>|>>|<<|&&|\\|\\||\\?\\?|[-+*/%&|^@])=|\\+\\+|--)"
+rationale = "Used only with match on the text after an assignment target, so the leading blank run is read once; the slow case needs a scan from every position, which the code never does."
+
+[[pattern]]
+# codekavach.server.results:34
+pattern = "<(STR|NUM|LIT|URL|PATH)[A-Z_]*(:[a-z0-9_]+)*(:[0-9]+)?>"
+rationale = "Only the last segment can go to either repeat, so a failing match backtracks once per segment; the input is a placeholder the product wrote itself."
