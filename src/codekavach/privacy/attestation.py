@@ -140,12 +140,20 @@ def _terms(settings: Settings) -> tuple[str, ...]:
     return tuple(dict.fromkeys(terms))
 
 
+def _unavailable(att: dict[str, Any]) -> str:
+    """The clause for candidates resolved to L4, which fail closed while L4 is not delivered."""
+    count = int(att.get("unavailable", 0))
+    if not count:
+        return ""
+    return f" ({count} of them at L4, which this build does not deliver, so they failed closed)"
+
+
 def _text(att: dict[str, Any]) -> str:
     lines = [
         f"Scan {att['scan_id']} was prepared at privacy level {att['level']} "
         f"for provider {att['provider'] or 'none'} ({att['tier']} trust tier).",
         f"{att['payloads']} sanitised payload(s) were recorded, {att['blocked']} blocked by the "
-        f"egress guard and {att['withheld']} withheld by policy.",
+        f"egress guard and {att['withheld']} withheld by policy{_unavailable(att)}.",
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
         f"Ledger chain: {'verified' if att['chain_ok'] else 'NOT verified'}"
         f" ({att['entries']} entries). Policy hash: {att['policy_hash'] or 'none'}.",
@@ -268,6 +276,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
 
     by_level = Counter(row.level.value for row in rows if not row.withheld)
     withheld = sum(1 for row in rows if row.withheld)
+    unavailable = sum(1 for row in rows if row.block_code == "level_unavailable")
     rules = Counter(row.rule_key for row in rows)
     hashes = {row.policy_hash for row in rows}
     pct = float(disclosure.get("repository_fraction_pct", "0") or 0)
@@ -300,6 +309,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "payloads": count,
             "blocked": blocked,
             "withheld": withheld,
+            "unavailable": unavailable,
             "pct": f"{pct:.2f}",
             "leak": leak,
             "chain_ok": chain_ok,

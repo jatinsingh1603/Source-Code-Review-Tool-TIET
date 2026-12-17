@@ -7,7 +7,7 @@ language, so it may be stored and shown outside the client environment.
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator
 
@@ -15,6 +15,8 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.ids import CandidateId, CandidateIdField
 from codekavach.privacy.policy.engine import RULE_KEY_PATTERN, PolicyDecision
+
+WithheldCode = Literal["policy_never_send", "level_unavailable"]
 
 
 class PolicyDecisionRow(KavachModel):
@@ -28,6 +30,9 @@ class PolicyDecisionRow(KavachModel):
     rule_key: str
     policy_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     classifications: tuple[str, ...] = ()
+    # Why a withheld candidate was withheld, from the closed block-code vocabulary: a never-send
+    # path, or a level whose preparer this build does not deliver (L4 fails closed, E25-02).
+    block_code: WithheldCode | None = None
 
     @field_validator("rule_key")
     @classmethod
@@ -38,7 +43,12 @@ class PolicyDecisionRow(KavachModel):
 
     @classmethod
     def of(
-        cls, candidate_id: CandidateId, decision: PolicyDecision, *, withheld: bool
+        cls,
+        candidate_id: CandidateId,
+        decision: PolicyDecision,
+        *,
+        withheld: bool,
+        block_code: WithheldCode | None = None,
     ) -> PolicyDecisionRow:
         """The row of ``decision`` for ``candidate_id``."""
         return cls(
@@ -48,4 +58,5 @@ class PolicyDecisionRow(KavachModel):
             rule_key=decision.rule_key,
             policy_hash=decision.policy_hash,
             classifications=decision.classifications,
+            block_code=block_code,
         )

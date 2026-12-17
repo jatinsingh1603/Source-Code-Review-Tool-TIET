@@ -6,10 +6,12 @@ from pathlib import Path
 
 from codekavach.config import Settings
 from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.ids import new_candidate_id
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import build_attestation
+from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.report.model import build_report_document
 from tests.support.factories import make_scan
 
@@ -47,3 +49,22 @@ def test_the_report_states_the_scan_level() -> None:
     attestation = document.privacy_attestation
     assert attestation is not None
     assert attestation.default_level == "L3"
+
+
+def test_candidates_at_l4_are_named_as_failed_closed(tmp_path: Path) -> None:
+    layout, scan_id = _stored_scan(tmp_path, PrivacyLevel.L4)
+    rows = [
+        PolicyDecisionRow(
+            candidate_id=new_candidate_id(),
+            level=PrivacyLevel.L4,
+            withheld=True,
+            rule_key="default:",
+            policy_hash="0" * 64,
+            block_code="level_unavailable",
+        )
+        for _ in range(2)
+    ]
+    OnDiskArtefactStore(layout, scan_id).put(keys.POLICY_DECISIONS, rows)
+    text = build_attestation(layout, scan_id, LOWERED).attestation_text
+    assert "2 withheld by policy (2 of them at L4" in text
+    assert "failed closed" in text

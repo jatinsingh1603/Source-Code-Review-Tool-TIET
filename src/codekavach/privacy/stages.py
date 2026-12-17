@@ -87,7 +87,7 @@ from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.levels import UNIT_BUDGET_FACTOR, level_available, plan_for
 from codekavach.privacy.policy.engine import PolicyEngine
-from codekavach.privacy.policy.records import PolicyDecisionRow
+from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
@@ -334,6 +334,15 @@ def open_egress_session(
         yield session
 
 
+def _withheld_code(*, never_send: bool, level: PrivacyLevel) -> WithheldCode | None:
+    """Why a candidate is withheld, for its policy decision row; ``None`` when not blocked."""
+    if never_send:
+        return "policy_never_send"
+    if not level_available(level):
+        return "level_unavailable"  # L4 fails closed, never downgraded to L3
+    return None
+
+
 class PrivacyPrepareStage:
     """Slices, redacts and pseudonymises every candidate that policy allows to leave."""
 
@@ -423,7 +432,10 @@ class PrivacyPrepareStage:
                 )
                 level = decision.level
                 skip = decision.never_send or level is PrivacyLevel.L0 or not level_available(level)
-                decisions.append(PolicyDecisionRow.of(candidate.id, decision, withheld=skip))
+                block = _withheld_code(never_send=decision.never_send, level=level)
+                decisions.append(
+                    PolicyDecisionRow.of(candidate.id, decision, withheld=skip, block_code=block)
+                )
                 resolved.append((candidate, level, skip))
             limit = ctx.config.llm.effective_review_limit(provider)
             eligible = sorted(

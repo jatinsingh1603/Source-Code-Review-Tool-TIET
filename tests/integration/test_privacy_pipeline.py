@@ -326,6 +326,20 @@ def test_a_never_send_path_has_no_payload_and_is_not_a_failure(root: Path, sent:
     assert withheld and ids.isdisjoint(withheld)
     assert withheld.isdisjoint(failures_of(run.outcome, "privacy-prepare"))
     assert ids  # the other files are still prepared
+    codes = {str(row.candidate_id): row.block_code for row in run.policy_rows}
+    held = {str(c.id) for c in run.candidates if c.locations[0].path == path}
+    assert {codes[i] for i in held} == {"policy_never_send"}
+    assert {codes[i] for i in ids} == {None}
+
+
+def test_a_scan_at_l4_fails_closed_with_level_unavailable_and_keeps_its_findings(
+    root: Path,
+) -> None:
+    run = run_and_capture(root, home="home-l4", overrides={"privacy": {"level": "L4"}})
+    assert run.candidates and not run.payloads  # never downgraded to L3
+    assert all(row.withheld for row in run.policy_rows)
+    assert {row.block_code for row in run.policy_rows} == {"level_unavailable"}
+    assert len(run.findings) == len(run.candidates)  # still reported from engine evidence
 
 
 def test_a_failing_redaction_fails_that_candidate_only_and_leaks_no_raw_text(
