@@ -230,8 +230,8 @@ def _attestation(
     local = True
     notice: str | None = None
     if settings is not None:
+        # The level stays the scan's own: the settings may have changed since the scan ran.
         privacy = settings.privacy
-        default_level = str(privacy.level)
         levels = tuple(
             (rule.pattern, "never_send" if rule.never_send else str(rule.level))
             for rule in privacy.paths

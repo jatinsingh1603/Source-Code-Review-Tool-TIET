@@ -23,6 +23,7 @@ from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import PrivacyLevel, TrustTier
+from codekavach.core.models.scan import Scan
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
@@ -171,6 +172,17 @@ def _gather(
     return rows, disclosure
 
 
+def _recorded_level(store: OnDiskArtefactStore | None) -> PrivacyLevel | None:
+    """The privacy level in the scan's stored record, if the scan left one."""
+    if store is None or not store.has(keys.SCAN_RECORD):
+        return None
+    try:
+        return store.get(keys.SCAN_RECORD, Scan).privacy_level
+    except Exception:  # noqa: BLE001 - an unreadable record falls back to the settings
+        _log.warning("attestation_scan_record_unreadable")
+        return None
+
+
 def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summarise
     state_dir: Path | StateLayout,
     scan_id: str,
@@ -180,14 +192,16 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
 ) -> Attestation:
     """The attestation of ``scan_id`` stored below ``state_dir``.
 
-    ``level`` is the scan's recorded privacy level; it defaults to ``settings.privacy.level``.
+    ``level`` is the scan's recorded privacy level. Without it the level comes from the scan's
+    stored record, and only a scan with no record falls back to ``settings.privacy.level``: the
+    settings may have changed since the scan ran.
     """
-    scan_level = str(level or settings.privacy.level)
     layout = state_dir if isinstance(state_dir, StateLayout) else StateLayout(state_dir)
     try:
         store: OnDiskArtefactStore | None = OnDiskArtefactStore.open_existing(layout, scan_id)
     except Exception:  # noqa: BLE001 - a scan with no records still has an attestation
         store = None
+    scan_level = str(level or _recorded_level(store) or settings.privacy.level)
     rows, disclosure = _gather(store, settings)
 
     provider = model = None
