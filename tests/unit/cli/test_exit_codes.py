@@ -1,4 +1,5 @@
 import errno
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -115,6 +116,23 @@ def test_config_error(cli: Cli, boom: None) -> None:
 def test_broken_pipe(cli: Cli, boom: None, error: BrokenPipeError) -> None:
     result = invoke(cli, error)
     assert (result.exit_code, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_a_closed_pipe_on_windows_is_not_an_internal_error(
+    cli: Cli, boom: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Windows reports a write to a closed stdout pipe as EINVAL, not EPIPE.
+    monkeypatch.setattr(sys, "platform", "win32")
+    result = invoke(cli, OSError(errno.EINVAL, "Invalid argument"))
+    assert (result.exit_code, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_einval_elsewhere_stays_an_internal_error(
+    cli: Cli, boom: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "linux")
+    result = invoke(cli, OSError(errno.EINVAL, "Invalid argument"))
+    assert result.exit_code == 4
 
 
 def test_egress_blocked(cli: Cli, boom: None, monkeypatch: pytest.MonkeyPatch) -> None:

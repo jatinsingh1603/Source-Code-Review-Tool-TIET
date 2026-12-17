@@ -319,6 +319,19 @@ def _quiet_stdout() -> None:
         os.dup2(devnull, sys.stdout.fileno())
 
 
+def _pipe_closed(error: BaseException | None) -> bool:
+    """Whether ``error`` is stdout's reader going away: not an error of the command.
+
+    POSIX reports it as EPIPE (``BrokenPipeError``). Windows reports a write to a closed pipe as
+    ``OSError`` with EINVAL, which is only read as a closed pipe there.
+    """
+    if not isinstance(error, OSError):
+        return False
+    if isinstance(error, BrokenPipeError) or error.errno == errno.EPIPE:
+        return True
+    return sys.platform == "win32" and error.errno == errno.EINVAL
+
+
 def _handle(error: BaseException, argv: Sequence[str]) -> int:  # noqa: PLR0911
     """Map an exception raised by a command to its exit code, rendering it once."""
     debug, verbosity, json_mode = _flags(argv)
@@ -340,7 +353,7 @@ def _handle(error: BaseException, argv: Sequence[str]) -> int:  # noqa: PLR0911
     ):
         get_err_console().print("cancelled", markup=False)
         return ExitCode.CANCELLED
-    if isinstance(error, BrokenPipeError):
+    if _pipe_closed(error):
         _quiet_stdout()
         return ExitCode.OK
     if isinstance(error, CliError):
@@ -396,9 +409,8 @@ def _execute(command: click.Command, argv: Sequence[str]) -> int:
     try:
         result = command.main(args=list(argv), prog_name="codekavach", standalone_mode=False)
     except SystemExit as exit_:
-        # Typer turns a broken pipe (EPIPE) into sys.exit(1); a closed pipe is not an error.
-        context = exit_.__context__
-        if isinstance(context, OSError) and context.errno == errno.EPIPE:
+        # Typer turns a broken pipe into sys.exit(1); a closed pipe is not an error.
+        if _pipe_closed(exit_.__context__):
             _quiet_stdout()
             return ExitCode.OK
         raise
