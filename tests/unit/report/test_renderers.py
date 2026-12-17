@@ -1,6 +1,7 @@
 """The report document, the renderer registry and the HTML renderer (E13-03)."""
 
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,12 @@ from codekavach.report.model.build import LedgerSummary
 from codekavach.report.model.document import ReportDocument, ZeroLeak
 from codekavach.report.render import renderer_registry
 from codekavach.report.render.html import HtmlRenderer, render_html, running_header
-from codekavach.report.render.pdf import PdfRenderer, PdfUnavailableError, _refuse
+from codekavach.report.render.pdf import (
+    PdfRenderer,
+    PdfUnavailableError,
+    _refuse,
+    check_prerequisites,
+)
 from tests.support.factories import make_finding, make_scan
 
 HOSTILE = (
@@ -186,3 +192,22 @@ def test_a_builtin_remote_preset_missing_from_the_settings_is_attested_as_remote
     )
     assert doc.privacy_attestation is not None
     assert not doc.privacy_attestation.provider_is_local
+
+
+def test_a_failed_pdf_engine_import_writes_nothing_to_stdout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # WeasyPrint prints an installation banner to stdout before it raises when Pango is missing,
+    # which would corrupt --json output.
+    fake = tmp_path / "weasyprint"
+    fake.mkdir()
+    (fake / "__init__.py").write_text(
+        "print('WeasyPrint could not import some external libraries')\n"
+        "raise OSError('cannot load library pango')\n"
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    monkeypatch.delitem(sys.modules, "weasyprint", raising=False)
+    assert check_prerequisites()
+    with pytest.raises(PdfUnavailableError):
+        PdfRenderer().render(document(), tmp_path / "report.pdf")
+    assert capsys.readouterr().out == ""

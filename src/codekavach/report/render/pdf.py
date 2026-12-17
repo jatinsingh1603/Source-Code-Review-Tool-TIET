@@ -10,12 +10,18 @@ format as not written; the HTML report is the same document and stays available.
 to WeasyPrint refuses every URL, so rendering can never make a network request or read a file.
 """
 
+import contextlib
+import io
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
+from codekavach.core.log import get_logger
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.html import render_html
 from codekavach.report.render.theme import Theme
+
+_log = get_logger("codekavach.report")
 
 
 class PdfUnavailableError(RuntimeError):
@@ -28,10 +34,31 @@ def _refuse(url: str, *args: Any, **kwargs: Any) -> Any:
     raise ValueError("the report references no external resource")
 
 
+def _import_weasyprint() -> ModuleType:
+    """The ``weasyprint`` module, imported without letting it write to standard output.
+
+    When the Pango libraries are missing, WeasyPrint prints an installation banner to standard
+    output before it raises, which would corrupt ``--json`` output. The banner is kept for the
+    debug log and the caller reports the missing engine in its own words.
+
+    Raises:
+        ImportError: WeasyPrint is not installed.
+        OSError: its system libraries cannot be loaded.
+    """
+    banner = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(banner):
+            import weasyprint  # type: ignore[import-untyped]  # noqa: PLC0415 - optional
+    finally:
+        if banner.getvalue().strip():
+            _log.debug("weasyprint_import_output", output=banner.getvalue().strip())
+    return weasyprint  # type: ignore[no-any-return]
+
+
 def check_prerequisites() -> tuple[str, ...]:
     """What is missing for the PDF renderer, empty when it can render."""
     try:
-        import weasyprint  # type: ignore[import-untyped]  # noqa: F401, PLC0415 - optional
+        _import_weasyprint()
     except (ImportError, OSError):
         return ("weasyprint (pip install 'codekavach[reports]') and the Pango libraries",)
     return ()
@@ -53,11 +80,11 @@ class PdfRenderer:
             PdfUnavailableError: WeasyPrint or its system libraries cannot be loaded.
         """
         try:
-            from weasyprint import HTML  # noqa: PLC0415 - optional
+            weasyprint = _import_weasyprint()
         except (ImportError, OSError) as error:
             raise PdfUnavailableError("the PDF engine is not available") from error
         out.parent.mkdir(parents=True, exist_ok=True)
-        HTML(string=render_html(doc, pdf=True, theme=theme), url_fetcher=_refuse).write_pdf(
-            str(out)
-        )
+        weasyprint.HTML(
+            string=render_html(doc, pdf=True, theme=theme), url_fetcher=_refuse
+        ).write_pdf(str(out))
         return out
