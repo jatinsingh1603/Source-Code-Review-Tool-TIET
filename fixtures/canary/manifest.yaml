@@ -1,0 +1,52 @@
+# Ground truth of the canary corpus (E28-02). Paths are relative to fixtures/canary; lines are
+# 1-based. The files are templates: each {{kind:subtype[:index]}} marker is replaced by the
+# synthetic value of tests/support/synthetic.py when tests/support/canary.py materialises the
+# corpus, so no secret-shaped value is committed. A prefix encodes the value first: b64: and hex:
+# write the encoded form, split: writes the value as two concatenated string literals.
+#
+# l1 is the recorded redaction baseline at L1, where redaction is the only transformation:
+# caught means no form of the value reaches a payload; missed means the detectors let it through
+# at L1 today (a known gap, tracked in an issue). At L2 and above nothing listed here may reach a
+# payload. Business terms (kind term) are disclosed at L1 by design, so they carry no baseline.
+schema_version: 1
+
+canaries:
+  - {id: CN-PY-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: python/payout_engine.py, line: 1, placement: docstring}
+  - {id: CN-PY-002, kind: pii, subtype: email, value_ref: "pii:email", file: python/payout_engine.py, line: 3, placement: docstring, l1: caught}
+  - {id: CN-PY-003, kind: term, subtype: domain, value_ref: "term:domain:0", file: python/payout_engine.py, line: 3, placement: docstring}
+  - {id: CN-PY-004, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: python/payout_engine.py, line: 15, placement: assignment, l1: caught}
+  - {id: CN-PY-005, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: python/payout_engine.py, line: 17, placement: assignment, l1: caught}
+  - {id: CN-PY-006, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: python/payout_engine.py, line: 19, placement: assignment, l1: caught}
+  - {id: CN-PY-007, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: python/payout_engine.py, line: 20, placement: concatenation, l1: missed}
+  - {id: CN-PY-008, kind: secret, subtype: slack_token, value_ref: "secret:slack_token", file: python/payout_engine.py, line: 21, placement: interpolation, l1: caught}
+  - {id: CN-PY-009, kind: secret, subtype: jwt, value_ref: "secret:jwt", file: python/payout_engine.py, line: 22, placement: base64, l1: missed}
+  - {id: CN-PY-010, kind: secret, subtype: gcp_api_key, value_ref: "secret:gcp_api_key", file: python/payout_engine.py, line: 23, placement: hex, l1: caught}
+  - {id: CN-PY-011, kind: secret, subtype: private_key_block, value_ref: "secret:private_key_block", file: python/payout_engine.py, line: 24, placement: multiline_string, l1: caught}
+  - {id: CN-PY-012, kind: secret, subtype: basic_auth_url, value_ref: "secret:basic_auth_url", file: python/payout_engine.py, line: 25, placement: comment, l1: caught}
+  - {id: CN-PY-013, kind: pii, subtype: pan_number, value_ref: "pii:pan_number", file: python/payout_engine.py, line: 26, placement: assignment, l1: caught}
+  - {id: CN-PY-014, kind: pii, subtype: phone_intl, value_ref: "pii:phone_intl", file: python/payout_engine.py, line: 27, placement: assignment, l1: caught}
+  - {id: CN-PY-015, kind: pii, subtype: upi_id, value_ref: "pii:upi_id", file: python/payout_engine.py, line: 31, placement: docstring, l1: caught}
+  - {id: CN-PY-016, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: python/payout_engine.py, line: 31, placement: docstring, l1: caught}
+  - {id: CN-PY-017, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: python/payout_engine.py, line: 34, placement: log_statement, l1: caught}
+
+  - {id: CN-JS-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: javascript/settlement.js, line: 1, placement: comment}
+  - {id: CN-JS-002, kind: pii, subtype: email, value_ref: "pii:email", file: javascript/settlement.js, line: 1, placement: comment, l1: caught}
+  - {id: CN-JS-003, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: javascript/settlement.js, line: 6, placement: assignment, l1: caught}
+  - {id: CN-JS-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: javascript/settlement.js, line: 7, placement: concatenation, l1: missed}
+  - {id: CN-JS-005, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: javascript/settlement.js, line: 8, placement: interpolation, l1: caught}
+  - {id: CN-JS-006, kind: secret, subtype: slack_token, value_ref: "secret:slack_token", file: javascript/settlement.js, line: 9, placement: interpolation, l1: caught}
+  - {id: CN-JS-007, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: javascript/settlement.js, line: 10, placement: base64, l1: caught}
+  - {id: CN-JS-008, kind: secret, subtype: gcp_api_key, value_ref: "secret:gcp_api_key", file: javascript/settlement.js, line: 11, placement: hex, l1: caught}
+  - {id: CN-JS-009, kind: secret, subtype: basic_auth_url, value_ref: "secret:basic_auth_url", file: javascript/settlement.js, line: 12, placement: comment, l1: caught}
+  - {id: CN-JS-010, kind: pii, subtype: pan_number, value_ref: "pii:pan_number", file: javascript/settlement.js, line: 13, placement: assignment, l1: caught}
+  - {id: CN-JS-011, kind: pii, subtype: upi_id, value_ref: "pii:upi_id", file: javascript/settlement.js, line: 16, placement: docstring, l1: caught}
+  - {id: CN-JS-012, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: javascript/settlement.js, line: 16, placement: docstring, l1: caught}
+  - {id: CN-JS-013, kind: term, subtype: domain, value_ref: "term:domain:0", file: javascript/settlement.js, line: 16, placement: docstring}
+  - {id: CN-JS-014, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: javascript/settlement.js, line: 20, placement: log_statement, l1: caught}
+
+  - {id: CN-CF-001, kind: term, subtype: domain, value_ref: "term:domain:0", file: config/settings.yaml, line: 1, placement: comment}
+  - {id: CN-CF-002, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: config/settings.yaml, line: 3, placement: structured_data, l1: caught}
+  - {id: CN-CF-003, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: config/settings.yaml, line: 5, placement: structured_data, l1: caught}
+  - {id: CN-CF-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: config/settings.yaml, line: 6, placement: structured_data, l1: caught}
+  - {id: CN-CF-005, kind: pii, subtype: email, value_ref: "pii:email", file: config/settings.yaml, line: 8, placement: structured_data, l1: caught}
+  - {id: CN-CF-006, kind: pii, subtype: phone_intl, value_ref: "pii:phone_intl", file: config/settings.yaml, line: 9, placement: structured_data, l1: caught}

@@ -1,0 +1,9 @@
+# Deployment settings for the {{term:domain:0}} service.
+database:
+  url: "{{secret:connection_string}}"
+aws:
+  access_key_id: "{{secret:aws_access_key}}"
+  secret_access_key: "{{secret:aws_secret_key}}"
+owner:
+  email: "{{pii:email}}"
+  phone: "{{pii:phone_intl}}"
