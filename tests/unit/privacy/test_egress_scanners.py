@@ -93,6 +93,11 @@ def test_a_json_body_is_read_through_its_escapes() -> None:
     assert json_strings("not json {") is None
 
 
+def test_a_repeated_key_keeps_every_value() -> None:
+    raw = '{"null": "first", "null": ["second", {"null": "third", "null": "fourth"}]}'
+    assert json_strings(raw) == "null\nfirst\nnull\nsecond\nnull\nthird\nnull\nfourth"
+
+
 def test_the_view_of_a_body_is_decoded_once_per_body() -> None:
     body = body_of("abc")
     assert view_of(body) is view_of(body)

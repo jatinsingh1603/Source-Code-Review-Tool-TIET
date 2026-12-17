@@ -36,6 +36,7 @@ from codekavach.privacy.egress.models import (
     EgressTicket,
     LeakHit,
 )
+from codekavach.privacy.egress.scanners import ResidualSecretScanner
 
 SRC = Path(guard_module.__file__).resolve().parents[3]
 EGRESS = SRC / "codekavach" / "privacy" / "egress"
@@ -494,6 +495,24 @@ def test_a_scanner_that_times_out_blocks(scanner_id: str, released: threading.Ev
     hung = Scripted(scanner_id, lambda _body, _meta: released.wait(30) and ())
     decision = evaluate(make_guard(*scanners_with(hung)), settings=FAST)
     assert decision.block_code == "scanner_error"
+
+
+def test_the_content_scanners_see_every_message_of_a_provider_body() -> None:
+    # Masking the envelope turns every key into "null"; a reader that kept only the last value
+    # of a repeated key saw the user message alone and let a secret in the system message out.
+    secret = "AKIA" + "Q7XZ3M9K2P4R8T6W"
+    body = json.dumps(
+        {
+            "model": "m",
+            "messages": [
+                {"role": "system", "content": f"conn.execute(\"PRAGMA key = '{secret}'\")"},
+                {"role": "user", "content": PAYLOAD},
+            ],
+            "max_tokens": 64,
+        }
+    ).encode("utf-8")
+    decision = evaluate(make_guard(ResidualSecretScanner()), consent=GRANTED, body=body)
+    assert decision.block_code == "residual_secret"
 
 
 def test_a_scanner_that_cannot_be_bound_blocks() -> None:

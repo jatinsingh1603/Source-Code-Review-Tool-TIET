@@ -118,10 +118,21 @@ def _collect(value: Any, out: list[str]) -> None:
             _collect(item, out)
 
 
+def _pairs(pairs: list[tuple[str, Any]]) -> list[Any]:
+    """An object as the flat list of its keys and values, so a repeated key loses nothing."""
+    return [part for pair in pairs for part in pair]
+
+
 def json_strings(raw: str) -> str | None:
-    """Every string value and key of ``raw`` as JSON, joined by newlines; ``None`` if not JSON."""
+    """Every string value and key of ``raw`` as JSON, joined by newlines; ``None`` if not JSON.
+
+    An object is read as its list of pairs, not as a ``dict``: a ``dict`` keeps only the last
+    value of a repeated key, and the guard masks every envelope key to the same ``"null"``
+    (``mask_envelope_keys``), so a ``dict`` would drop all but one value of each object and the
+    content scanners would never see the payload.
+    """
     try:
-        document = json.loads(raw)
+        document = json.loads(raw, object_pairs_hook=_pairs)
     except (ValueError, RecursionError):  # not JSON, or nested too deep: it is just raw text
         return None
     out: list[str] = []
