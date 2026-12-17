@@ -65,10 +65,34 @@ def test_sql_worked_example_has_no_domain_word() -> None:
         assert word not in text
 
 
-@pytest.mark.parametrize("marker", ["?", "%s", "%d", ":name", "$1"])
+@pytest.mark.parametrize("marker", ["?", "%s", "%d", "$1"])
 def test_sql_parameter_markers_are_kept(marker: str) -> None:
     # The string is SQL text for a shaper to read, never executed: S608 does not apply.
     assert marker in shaped("SELECT x FROM t WHERE id = " + marker, "sql")  # noqa: S608
+
+
+def test_sql_named_parameter_keeps_its_colon_and_loses_its_name() -> None:
+    text = shaped("SELECT x FROM t WHERE ref = :borrower_ref", "sql")
+    assert "borrower_ref" not in text
+    assert "= :var_" in text
+
+
+def test_sql_cast_to_a_client_type_is_a_pseudonym_and_a_builtin_type_stays() -> None:
+    text = shaped("SELECT tier::loyalty_tier, amount::numeric FROM t", "sql")
+    assert "loyalty_tier" not in text
+    assert "::tbl_" in text and "::numeric" in text
+
+
+def test_a_colon_word_inside_a_quoted_sql_string_is_filled() -> None:
+    text = shaped("UPDATE t SET note = 'see :festival_bonus' WHERE id = ?", "sql")
+    assert "festival_bonus" not in text and "festival" not in text
+
+
+def test_sql_names_in_another_script_are_pseudonyms() -> None:
+    text = shaped(
+        "SELECT * FROM \u090b\u0923 WHERE \u0917\u094d\u0930\u093e\u0939\u0915 = 1", "sql"
+    )
+    assert not any(ord(char) > 127 for char in text)
 
 
 def test_sql_keeps_comparison_constant_only_when_security_relevant() -> None:

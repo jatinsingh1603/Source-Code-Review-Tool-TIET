@@ -447,15 +447,27 @@ _COLUMN_CONTEXT: Final = frozenset(
     {"SELECT", "WHERE", "AND", "OR", "ON", "SET", "BY", "HAVING", "RETURNING", "DISTINCT"}
 )
 _COMPARISON: Final = frozenset({"=", "<", ">", "<=", ">=", "<>", "!="})
+# The built-in types a ``::type`` cast may name; any other name after ``::`` is the client's.
+SQL_TYPES: Final = frozenset(
+    {
+        "BIGINT", "BIGSERIAL", "BIT", "BOOL", "BOOLEAN", "BYTEA", "CHAR", "CHARACTER", "CIDR",
+        "DATE", "DATERANGE", "DECIMAL", "DOUBLE", "FLOAT", "FLOAT4", "FLOAT8", "INET", "INT",
+        "INT2", "INT4", "INT8", "INTEGER", "INTERVAL", "JSON", "JSONB", "MONEY", "NAME",
+        "NUMERIC", "OID", "REAL", "REGCLASS", "SERIAL", "SMALLINT", "TEXT", "TIME", "TIMESTAMP",
+        "TIMESTAMPTZ", "TIMETZ", "TSQUERY", "TSVECTOR", "UUID", "VARCHAR", "XML",
+    }
+)  # fmt: skip
 _SQL_TOKEN: Final = re.compile(
     r"(?P<ws>\s+)"
     r"|(?P<comment>--[^\n]*)"
     r"|(?P<sqstr>'(?:[^']|'')*')"
     r"|(?P<qident>\"(?:[^\"]|\"\")*\"|`[^`]*`)"
     r"|(?P<fmt>%\([A-Za-z_]\w*\)[sdif]|%[sdifr])"
-    r"|(?P<param>\?|\$\d+|:[A-Za-z_]\w*)"
-    r"|(?P<num>\d+(?:\.\d+)?)"
-    r"|(?P<word>[A-Za-z_]\w*)"
+    r"|(?P<cast>::[^\W\d]\w*)"
+    r"|(?P<named>:[^\W\d]\w*)"
+    r"|(?P<param>\?|\$\d+)"
+    r"|(?P<num>[0-9]+(?:\.[0-9]+)?)"
+    r"|(?P<word>[^\W\d][^\s!-/:-@\[-^`{-~]*)"
     r"|(?P<cmp><=|>=|<>|!=|=|<|>)"
     r"|(?P<other>.)",
     re.DOTALL,
@@ -520,11 +532,17 @@ def _sql_number(tokens: list[_SqlToken], index: int, ctx: _Context) -> str:
     return shaped
 
 
+# Inside a quoted SQL string a ``:word`` is text, not a bind parameter, so it is filled.
+_SQL_STRING_MARKER: Final = re.compile(
+    r"%\([A-Za-z_]\w*\)[sdif]|%[sdifr]|\?|\$\d+|" + PLACEHOLDER_MASK_PATTERN.pattern
+)
+
+
 def _sql_string(text: str, ctx: _Context) -> str:
     inner = text[1:-1]
     out: list[str] = []
     position = 0
-    for match in _FORMAT_MARKER.finditer(inner):
+    for match in _SQL_STRING_MARKER.finditer(inner):
         out.append(_fill_words(inner[position : match.start()], ctx))
         ctx.keep()
         out.append(match.group(0))
@@ -578,14 +596,30 @@ def _shape_sql(text: str, ctx: _Context) -> str:
         elif kind in ("fmt", "param"):
             ctx.keep()
             out.append(token.text)
+        elif kind == "named":
+            out.append(":" + _name_of(token.text[1:], ctx))
+        elif kind == "cast":
+            out.append("::" + _sql_type(token.text[2:], ctx))
         elif kind == "num":
             out.append(_sql_number(tokens, index, ctx))
         elif kind == "word":
             shaped_word, context = _sql_word(token.text, tokens, index, context, ctx)
             out.append(shaped_word)
+        elif token.text.isalnum():
+            ctx.replace()  # a digit of another script: a number is not kept verbatim either
+            out.append(_filler(token.text))
         else:
             out.append(token.text)
     return "".join(out)
+
+
+def _sql_type(name: str, ctx: _Context) -> str:
+    """The type of a ``::type`` cast: a built-in type stays, a client's type is a pseudonym."""
+    if name.upper() in SQL_TYPES or ctx.is_kept_word(name):
+        ctx.keep()
+        return name
+    ctx.replace()
+    return ctx.pseudonym(PseudonymKind.VAR, name, ctx.display.table_prefix)
 
 
 # ---- dispatch ----------------------------------------------------------------------------------
