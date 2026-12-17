@@ -23,7 +23,7 @@ from codekavach.core.models import Language
 from codekavach.ingest.models import SourceFile
 
 PROBE_TIMEOUT_SECONDS: Final = 15.0
-_VERSION: Final = re.compile(r"\d+(?:\.\d+)+")
+_VERSION: Final = re.compile(r"(?<!\d)\d++(?:\.\d+)+")
 _log = get_logger(__name__)
 
 

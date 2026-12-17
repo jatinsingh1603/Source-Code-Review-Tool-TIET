@@ -35,8 +35,12 @@ _NAME_HINTS = (
     r"private[_-]?key|client[_-]?secret|auth[_-]?key|credential|signing[_-]?key|session[_-]?key|"
     r"encryption[_-]?key|enc[_-]?key|aes[_-]?key|hmac[_-]?key|jwt[_-]?secret|db[_-]?pass)"
 )
-# A value the pipeline already replaced by a typed placeholder is shown as the placeholder.
-_PLACEHOLDER = re.compile(r"<(?:SECRET|PII|TERM)(?::[^<>\s]{1,64})+>|<MASKED>")
+# A whole name that holds a hint. It starts only where a run of name characters starts and takes
+# the run without giving any back, so a long run costs one pass rather than one per position.
+_NAMED = r"(?<![\w.-])(?=[\w.-]*?" + _NAME_HINTS + r")[\w.-]*+"
+# A value the pipeline already replaced by a typed placeholder is shown as the placeholder. Its
+# parts hold no colon, so the match is linear in the line and a run of colons is masked, not kept.
+_PLACEHOLDER = re.compile(r"<(?:SECRET|PII|TERM)(?::[^<>\s:]{1,64})+>|<MASKED>")
 # Each pattern captures the secret value in the group named ``v``.
 _PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
     re.compile(r"(?P<v>\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[A-Z0-9]{16}\b)"),
@@ -48,14 +52,14 @@ _PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
     re.compile(r"(?P<v>\bAIza[0-9A-Za-z_-]{35}\b)"),
     re.compile(r"(?P<v>\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"),
     re.compile(r"(?P<v>-----BEGIN [A-Z ]*PRIVATE KEY-----.*)"),
-    re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s:/@'\"]+:(?P<v>[^\s@/'\"]{3,})@"),
     re.compile(
-        r"(?i)\b[\w.-]*" + _NAME_HINTS + r"[\w.-]*\s*[\"']?\s*(?::|=|:=|=>)\s*"
+        r"(?<![a-zA-Z0-9+.-])[0-9+.-]*+[a-zA-Z][a-zA-Z0-9+.-]*+://[^\s:/@'\"]+:(?P<v>[^\s@/'\"]{3,})@"
+    ),
+    re.compile(
+        r"(?i)" + _NAMED + r"\s*+[\"']?\s*+(?::|=|:=|=>)\s*"
         r"(?P<q>[\"'`])(?P<v>[^\"'`\s]{4,})(?P=q)"
     ),
-    re.compile(
-        r"(?i)\b[\w.-]*" + _NAME_HINTS + r"[\w.-]*\s*(?:=|:)\s*(?P<v>[A-Za-z0-9+/_\-.]{8,})\s*$"
-    ),
+    re.compile(r"(?i)" + _NAMED + r"\s*(?:=|:)\s*(?P<v>[A-Za-z0-9+/_\-.]{8,})\s*$"),
 )
 
 

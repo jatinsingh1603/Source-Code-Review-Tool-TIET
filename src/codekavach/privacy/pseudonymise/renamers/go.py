@@ -68,7 +68,7 @@ SAFE_RULES: Final = frozenset(
      "type", "autoCreateTime", "autoUpdateTime", "omitnil", "isdefault", "ascii", "base64",
      "boolean", "datetime", "hostname", "ip", "ipv4", "ipv6", "json", "lowercase", "uppercase"}
 )  # fmt: skip
-_PAIR: Final = re.compile(r'([\w.-]+):"((?:[^"\\]|\\.)*)"')
+_PAIR: Final = re.compile(r'(?<![\w.-])([\w.-]++):"((?:[^"\\]|\\.)*)"')
 _NUMBER: Final = re.compile(r"-?[0-9.]+")
 
 

@@ -18,7 +18,7 @@ from codekavach.core.models.text import RawCode
 from codekavach.report.model import build_report_document
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
-from codekavach.report.model.masking import mask_lines
+from codekavach.report.model.masking import mask_lines, mask_text
 from codekavach.report.render import renderer_registry
 from codekavach.report.render.bundle import (
     build_delta,
@@ -30,6 +30,7 @@ from codekavach.report.render.exports import build_markdown, build_sarif, safe_c
 from codekavach.report.render.html import render_html
 from tests.support.factories import make_finding as _make_finding
 from tests.support.factories import make_location, make_scan
+from tests.support.perf import assert_within_budget, measure
 
 SCHEMA = Path(__file__).parents[2] / "fixtures" / "sarif" / "sarif-schema-2.1.0.json"
 AWS_EXAMPLE = "AKIAIOSFODNN7EXAMPLE"
@@ -139,6 +140,27 @@ def test_secrets_never_reach_any_format(tmp_path: Path) -> None:
 def test_masking_keeps_a_prefix_and_counts() -> None:
     masked, count = mask_lines([f"key = '{AWS_EXAMPLE}'", "plain = 1"])
     assert count >= 1 and masked[0].startswith("key = 'AK") and masked[1] == "plain = 1"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "x." * 20_000,
+        "token" * 8_000 + " " * 8_000 + "!",
+        "<SECRET" + ":" * 40_000,
+        "password" + " " * 40_000 + "!",
+    ],
+    ids=["dotted-run", "hint-run", "colon-run", "blank-run"],
+)
+def test_masking_a_crafted_line_takes_linear_time(line: str) -> None:
+    # Each line drove one of the report's masking patterns into quadratic or worse time.
+    elapsed = measure(lambda: mask_text(line), repeat=1)
+    assert_within_budget(elapsed, 0.5, label="masking a 40k-character crafted line")
+
+
+def test_a_placeholder_part_that_holds_a_colon_is_not_kept_as_a_placeholder() -> None:
+    assert mask_text("<SECRET:aws:1>") == "<SECRET:aws:1>"
+    assert mask_text("password = '<SECRET::xyzw>'") == "password = '<S********'"
 
 
 def test_sarif_validates_against_the_official_schema() -> None:

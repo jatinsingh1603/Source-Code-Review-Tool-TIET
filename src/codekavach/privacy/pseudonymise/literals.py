@@ -154,8 +154,8 @@ def _shape_natural(text: str, ctx: _Context) -> str:
 
 _FORMAT_SPEC: Final = re.compile(
     r"%%"
-    r"|%\((?P<pname>[^)]*)\)(?P<pspec>[-+ #0]*\d*(?:\.\d+)?[a-zA-Z])"
-    r"|%[-+ #0]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[diouxXeEfFgGcrsavwqTtpU]"
+    r"|%\((?P<pname>[^)]*)\)(?P<pspec>[-+ #0]*+\d*(?:\.\d+)?[a-zA-Z])"
+    r"|%[-+ #0]*+(?:\*|\d+)?(?:\.(?:\*|\d+))?[diouxXeEfFgGcrsavwqTtpU]"
     r"|\{\{|\}\}"
     r"|\{(?P<bname>[^{}!:]*)(?P<bspec>[!:][^{}]*)?\}"
     r"|\$\{(?P<sname>[^{}]*)\}"
@@ -188,7 +188,7 @@ def _shape_brace_field(match: re.Match[str], ctx: _Context) -> str:
 
 def _shape_spec_names(spec: str, ctx: _Context) -> str:
     """A width or precision named by an argument (Rust's ``width$``) is a name like any other."""
-    return re.sub(r"(\w+)\$", lambda m: _name_of(m.group(1), ctx) + "$", spec)
+    return re.sub(r"(?<!\w)(\w++)\$", lambda m: _name_of(m.group(1), ctx) + "$", spec)
 
 
 def _shape_format(text: str, ctx: _Context) -> str:

@@ -19,7 +19,7 @@ _RULES: Final = (
         Confidence.MEDIUM,
         "Debug mode is enabled; it exposes stack traces and interactive consoles in production.",
         re.compile(
-            r"""(?i)^\s*["']?(debug|app_debug|flask_debug|django_debug)["']?\s*[:=]\s*["']?(true|1|yes|on)["']?\s*,?\s*(#.*|//.*)?$"""
+            r"""(?i)^\s*["']?(debug|app_debug|flask_debug|django_debug)["']?\s*[:=]\s*["']?(true|1|yes|on)["']?\s*+,?\s*+(#.*|//.*)?$"""
         ),
     ),
     (
@@ -29,7 +29,7 @@ _RULES: Final = (
         Confidence.HIGH,
         "CORS allows every origin ('*'); any website can call this API from a user's browser.",
         re.compile(
-            r"""(?i)(cors[\w.-]*(origin|origins)|allowed[_-]?origins?|access-control-allow-origin)["']?\s*[:=,(]\s*\[?\s*["']\*["']"""
+            r"""(?i)(cors[\w.-]*(origin|origins)|allowed[_-]?origins?|access-control-allow-origin)["']?\s*[:=,(]\s*+\[?\s*+["']\*["']"""
         ),
     ),
     (

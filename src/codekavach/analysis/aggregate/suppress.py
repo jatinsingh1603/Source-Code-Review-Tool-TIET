@@ -29,7 +29,8 @@ import yaml
 from codekavach.core.models import Candidate
 
 _INLINE: Final = re.compile(
-    r"codekavach:ignore(?:\[(?P<ids>[^\]]*)\])?\s*(?:(?:--|:|-)\s*(?P<why>\S.*?))?\s*(?:\*/|-->)?\s*$",
+    r"codekavach:ignore(?:\[(?P<ids>[^\]]*)\])?\s*+(?:(?:--|:|-)\s*+(?P<why>\S+?(?:\s++\S+?)*?))?"
+    r"\s*+(?:\*/|-->)?\s*$",
     re.I,
 )
 _COMMENT_STARTS: Final = ("#", "//", "--", "/*", "<!--", ";")

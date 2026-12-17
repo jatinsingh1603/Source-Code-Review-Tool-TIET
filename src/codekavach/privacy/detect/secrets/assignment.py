@@ -89,7 +89,26 @@ _STRING_NODE_TYPES: Final = frozenset(
         "single_quote_scalar", "plain_scalar",
     }
 )  # fmt: skip
-_LAST_IDENTIFIER: Final = safe_compile(r"""([A-Za-z_][\w\-]*)["'\s]*$""")
+_IDENTIFIER_START: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_")
+
+
+def last_identifier(text: str) -> str | None:
+    """The identifier that ends ``text``, before any closing quotes and blanks.
+
+    The name is the tail of the last run of word characters and hyphens, from its first ASCII
+    letter or underscore: ``self.api-key"`` gives ``api-key`` and ``x.9token`` gives ``token``. A
+    backward scan, so the time is linear in the length of ``text`` whatever it holds.
+    """
+    end = len(text)
+    while end and (text[end - 1] in "\"'" or text[end - 1].isspace()):
+        end -= 1
+    start = end
+    while start and (text[start - 1] == "-" or text[start - 1] == "_" or text[start - 1].isalnum()):
+        start -= 1
+    for index in range(start, end):
+        if text[index] in _IDENTIFIER_START:
+            return text[index:end]
+    return None
 
 
 @lru_cache(maxsize=8192)
@@ -230,8 +249,7 @@ def _assigned_name(node: Any, data: bytes) -> str | None:
     if target is None or target.id == node.id:
         return None
     text = data[target.start_byte : target.end_byte].decode("utf-8", errors="replace")
-    found = _LAST_IDENTIFIER.search(text.strip())
-    return found.group(1) if found else None
+    return last_identifier(text.strip())
 
 
 def _span_of_assigned_literal(node: Any, data: bytes) -> TypedSpan | None:

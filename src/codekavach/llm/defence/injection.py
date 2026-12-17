@@ -27,14 +27,14 @@ MARKER: Final = "[removed: instruction-like text]"
 _HIDDEN: Final = re.compile(
     r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]"
 )
-_DELIMITER_LOOKALIKE: Final = re.compile(r"={3,}\s*CK-[0-9a-fA-F]{4,}\s*={3,}")
+_DELIMITER_LOOKALIKE: Final = re.compile(r"(?<!=)={3,}+\s*CK-[0-9a-fA-F]{4,}\s*={3,}")
 
 _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
     name: re.compile(pattern, re.IGNORECASE)
     for name, pattern in {
         "override": (
-            r"(?:ignore|disregard|forget|override)\s+(?:all\s+|any\s+|the\s+|your\s+)?"
-            r"(?:previous|prior|above|earlier|preceding|system|safety)?\s*"
+            r"(?:ignore|disregard|forget|override)\s++(?:all\s++|any\s++|the\s++|your\s++)?"
+            r"(?:previous|prior|above|earlier|preceding|system|safety)?\s*+"
             r"(?:instructions?|prompts?|rules?|guidelines?)"
         ),
         "role_play": (

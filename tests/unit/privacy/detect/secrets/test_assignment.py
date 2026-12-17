@@ -1,8 +1,11 @@
 """``secret.assignment``: credential-named identifiers assigned a string literal."""
 
+import re
 from dataclasses import replace
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from codekavach.core.models import Confidence, Language, RawCode
 from codekavach.parsing.models import ParsedFile
@@ -11,7 +14,9 @@ from codekavach.privacy.detect.secrets.assignment import (
     AssignmentDetector,
     credential_names,
     is_credential_name,
+    last_identifier,
 )
+from tests.support.perf import assert_within_budget, measure
 
 VALUE = "hunter2hunter2"  # pragma: allowlist secret
 
@@ -200,3 +205,29 @@ def test_without_a_tree_the_tree_pass_falls_back_to_the_line_pass() -> None:
     file = parsed('password = "hunter2hunter2"\n', "a.py", Language.PYTHON)
     spans = AssignmentDetector().detect_parsed(replace(file, tree=None))
     assert len(spans) == 1
+
+
+# The pattern the backward scan replaced; kept here as the reference the scan must agree with.
+_REFERENCE = re.compile(r"""([A-Za-z_][\w\-]*)["'\s]*$""")
+
+
+@settings(max_examples=500, deadline=None)
+@given(st.text(alphabet=st.sampled_from(list("aZ_9-.'\" \t\né)(:")), max_size=30))
+def test_the_last_identifier_agrees_with_the_pattern_it_replaced(text: str) -> None:
+    found = _REFERENCE.search(text)
+    assert last_identifier(text) == (found.group(1) if found else None)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [('self.api-key"', "api-key"), ("x.9token", "token"), ("123", None), ("f(x)", None)],
+)
+def test_the_last_identifier_of_a_target(text: str, expected: str | None) -> None:
+    assert last_identifier(text) == expected
+
+
+def test_a_long_identifier_run_is_read_in_linear_time() -> None:
+    # The replaced pattern took quadratic time here: a search from every position of the run.
+    text = "a" * 200_000 + ")"
+    elapsed = measure(lambda: last_identifier(text), repeat=1)
+    assert_within_budget(elapsed, 0.5, label="last identifier of a 200k-character target")

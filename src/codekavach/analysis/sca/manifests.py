@@ -537,7 +537,7 @@ def parse_gradle(path: str, text: str) -> list[Dependency]:
     out: list[Dependency] = []
     pattern = re.compile(
         r"\b(implementation|api|compileOnly|runtimeOnly|testImplementation|annotationProcessor)"
-        r"""\s*\(?\s*['"]([\w.-]+):([\w.-]+):([\w.\-+]+)['"]"""
+        r"""\s*+\(?\s*+['"]([\w.-]+):([\w.-]+):([\w.\-+]+)['"]"""
     )
     for m in pattern.finditer(text):
         scope = "test" if m[1].startswith("test") else "runtime"
