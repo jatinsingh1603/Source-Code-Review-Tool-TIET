@@ -182,6 +182,25 @@ def test_format_keeps_escaped_braces() -> None:
     assert "{{" in shaped("literal {{braces}} here", "format")
 
 
+def test_format_spec_that_is_not_a_directive_is_filled() -> None:
+    text = shaped('{amount:{"tier": "festival"}} for {name:customerSegment}', "format")
+    for word in ("festival", "tier", "customerSegment", "amount"):
+        assert word not in text
+
+
+@pytest.mark.parametrize(
+    "field", ["{total!r:>10}", "{0:.2f}", "{:?}", "{0,10:N2}", "{1:C}", "{:08x}", "{:,}"]
+)
+def test_format_directive_after_the_colon_is_kept(field: str) -> None:
+    spec = field[field.index(":") :] if ":" in field else field
+    assert spec in shaped("Total " + field, "format")
+
+
+def test_format_width_named_by_an_argument_is_a_pseudonym() -> None:
+    text = shaped("{value:>columnWidth$}", "format")
+    assert "columnWidth" not in text and "$}" in text
+
+
 # ---- regex -------------------------------------------------------------------------------------
 
 

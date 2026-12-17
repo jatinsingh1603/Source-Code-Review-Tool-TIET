@@ -162,18 +162,48 @@ _FORMAT_SPEC: Final = re.compile(
 )
 
 
+# A brace field name (``0``, ``name``, ``user.name``, ``items[0]``) and the conversion and spec
+# that may follow it, as Python's format mini-language, .NET composite formatting (``{0,10:N2}``)
+# and Rust (``{:?}``, ``{name:>width$}``) write them. Anything else after the colon (a JSON value,
+# a client word) is not a directive and is filled like the rest of the text.
+_FIELD_NAME: Final = re.compile(r"^[\w.\[\]]*$")
+_BRACE_NAME: Final = re.compile(r"^(?P<name>[\w.\[\]]*)(?P<align>,-?\d+)?$")
+_BRACE_SPEC: Final = re.compile(
+    r"^(?:![rsa])?"
+    r"(?:,-?\d+)?"
+    r"(?::(?:.?[<>=^])?[-+ ]?z?#?0?(?:\d+|\w+\$)?[,_]?(?:\.(?:\d+|\w+\$|\*))?"
+    r"(?:[a-zA-Z%?]|[a-zA-Z]\d{1,2}|x\?|#\?)?)?$"
+)
+
+
+def _shape_brace_field(match: re.Match[str], ctx: _Context) -> str:
+    """A ``{name:spec}`` field: the name becomes a pseudonym and only a real directive is kept."""
+    field = _BRACE_NAME.match(match.group("bname"))
+    spec = match.group("bspec") or ""
+    if field is None or not _BRACE_SPEC.match(spec):
+        return _fill_words(match.group(0), ctx)
+    name = _name_of(field.group("name"), ctx)
+    return "{" + name + (field.group("align") or "") + _shape_spec_names(spec, ctx) + "}"
+
+
+def _shape_spec_names(spec: str, ctx: _Context) -> str:
+    """A width or precision named by an argument (Rust's ``width$``) is a name like any other."""
+    return re.sub(r"(\w+)\$", lambda m: _name_of(m.group(1), ctx) + "$", spec)
+
+
 def _shape_format(text: str, ctx: _Context) -> str:
     out: list[str] = []
     position = 0
     for match in _FORMAT_SPEC.finditer(text):
         out.append(_fill_words(text[position : match.start()], ctx))
+        if match.group("bname") is not None:
+            out.append(_shape_brace_field(match, ctx))
+            position = match.end()
+            continue
         ctx.keep()
         if match.group("pname") is not None:
             name = _name_of(match.group("pname"), ctx)
             out.append(f"%({name}){match.group('pspec')}")
-        elif match.group("bname") is not None:
-            name = _name_of(match.group("bname"), ctx)
-            out.append("{" + name + (match.group("bspec") or "") + "}")
         elif match.group("sname") is not None:
             out.append("${" + _name_of(match.group("sname"), ctx) + "}")
         else:
