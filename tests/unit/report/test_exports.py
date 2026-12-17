@@ -293,3 +293,25 @@ def test_xlsx_prints_each_sheet_one_page_wide(tmp_path: Path) -> None:
         assert attribute in setup.group(0)
     assert re.search(r'<pageSetUpPr [^>]*fitToPage="1"', findings)
     assert "Findings!$1:$1" in book  # the heading row repeats on every printed page
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (FindingStatus.FALSE_POSITIVE, "Low"),
+        (FindingStatus.SUPPRESSED, "Low"),
+        (FindingStatus.FIXED, "Low"),
+        (FindingStatus.ACCEPTED_RISK, "Critical"),
+        (FindingStatus.OPEN, "Critical"),
+    ],
+)
+def test_only_findings_that_still_stand_set_the_overall_risk(
+    status: FindingStatus, expected: str
+) -> None:
+    doc = _doc(
+        make_finding(severity=Severity.CRITICAL, title="SQL built from input", status=status),
+        make_finding(severity=Severity.LOW, title="Weak hash", cwe=(327,)),
+    )
+    assert doc.facts is not None
+    assert doc.facts.posture == expected
+    assert f"**Overall risk: {expected}**" in build_markdown(doc)

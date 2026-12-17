@@ -58,6 +58,9 @@ class RoadmapItem(KavachModel):
 
 
 CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk", "suppressed"})
+# Closed findings that are no longer a risk. An accepted risk is closed but still a risk, so it
+# keeps its say in the overall posture.
+NOT_A_RISK: Final = frozenset({"fixed", "false_positive", "suppressed"})
 """Statuses a reviewer has closed; the dashboard does not count them as open."""
 
 
@@ -127,7 +130,9 @@ class AggregatedFacts(KavachModel):
             taint_confirmed=sum(1 for view in views if view.flow),
             closed=sum(1 for view in views if view.status in CLOSED_STATUSES),
             privacy_level=privacy_level,
-            posture=posture(severities),
+            posture=posture(
+                Counter(view.severity for view in views if view.status not in NOT_A_RISK)
+            ),
         )
 
 
