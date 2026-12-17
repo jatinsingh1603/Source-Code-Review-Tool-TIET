@@ -71,7 +71,7 @@ def test_every_table_has_sources_and_frameworks_cite_them(kb: KnowledgeBase) -> 
     sources = yaml.safe_load((DATA / "SOURCES.yaml").read_text(encoding="utf-8"))
     tables = set(sources["tables"])
     on_disk = {
-        str(path.relative_to(DATA.parent))
+        path.relative_to(DATA.parent).as_posix()
         for path in DATA.rglob("*.yaml")
         if path.name != "SOURCES.yaml" and "risk" not in path.parts
     }
