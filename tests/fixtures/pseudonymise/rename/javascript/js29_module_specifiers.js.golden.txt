@@ -2,10 +2,10 @@ import express from 'express';
 import { Router } from "express/lib/router";
 import fn_2 from './file_1';
 import fn_1 from 'xxxxxx-xxxx';
-const viaRequire = require('express');
+const var_2 = require('express');
 const var_1 = require('../file_2/file_3');
 export { mod_1 } from 'xxxxxx-xxxx';
 
 const app = express();
-app.use(viaRequire.json());
+app.use(var_2.json());
 app.get('/file_4', (param_2, param_1) => param_1.json(fn_2(fn_1(var_1))));

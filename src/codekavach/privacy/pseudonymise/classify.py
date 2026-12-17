@@ -15,6 +15,13 @@ user chose, a member of a package the file imports, or bound by an import whose 
 or allowlisted. Everything else is INTERNAL, and an unresolved reference or member with no known
 base is INTERNAL too, counted.
 
+**A name the client chose for a public import is INTERNAL.** ``import hashlib as vault_hasher``
+binds a public package to a name the client wrote, which can say what the code is for. The alias
+is renamed (``CLIENT_ALIAS``) and keeps the package, so its members and keywords are still checked
+against it; the package or member name itself (``hashlib``, ``path`` in ``from os import path as
+p``) stays. A name that spells the module (``React`` for ``react``), a name public by itself and a
+name shorter than four characters (``np``) keep the import's origin.
+
 **The kind of an imported name.** A decision carries the kind a renamer gives the name's token.
 A name bound by an import and called in the text is a function (a class when written in
 PascalCase), so the slice that imports it and the slice that defines it use the same ``fn_N`` or
@@ -78,6 +85,7 @@ can confuse the scan; both lead to INTERNAL or to a counted unresolved base, nev
 default the table does not support.
 """
 
+import re
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -141,6 +149,7 @@ class Rule(StrEnum):
     KEYWORD_OF_INTERNAL = "keyword_of_internal"
     KEPT_DYNAMIC = "kept_dynamic"
     INCOMPLETE_TABLE = "incomplete_table"
+    CLIENT_ALIAS = "client_alias"
     DEFAULT_INTERNAL = "default_internal"
 
 
@@ -260,6 +269,37 @@ class _Tally:
             dynamic_name_marked=self.dynamic_name_marked,
             dynamic_code=self.dynamic_code,
         )
+
+
+# A client alias shorter than this cannot carry a word of the client's (invariant I6), so a
+# conventional short alias (``np``, ``pd``, ``_``) keeps the origin of its import.
+_ALIAS_MIN_LENGTH: Final = 4
+_SPELLING = re.compile(r"[^0-9a-z]+")
+
+
+def _spelling(text: str) -> str:
+    return _SPELLING.sub("", text.lower())
+
+
+def _chosen_by_client(name: str, ref: ImportRef) -> bool:
+    """Whether the local name ``name`` of ``ref`` is the client's choice, not the package's.
+
+    A member import binds the member's own name unless it is renamed (``import { a as b }``). A
+    module, namespace, default or ``require`` import binds the module's own name when the name
+    spells one of the module path's segments, ignoring case and separators (``React`` for
+    ``react``, ``fooBar`` for ``@scope/foo-bar``, ``yaml`` for ``gopkg.in/yaml.v3``).
+    """
+    imported = ref.imported
+    if imported is not None and imported not in ("*", "default"):
+        return name != imported
+    wanted = _spelling(name)
+    segments = re.split(r"[./:@\\]+", ref.module.removeprefix("node:"))
+    return not any(_spelling(segment) == wanted for segment in segments if segment)
+
+
+def _reaches_packages(verdict: "_Verdict") -> bool:
+    """Whether the members and keywords reached through ``verdict``'s name are its packages'."""
+    return verdict.classification is IdentifierClass.PUBLIC or verdict.rule is Rule.CLIENT_ALIAS
 
 
 def _top_package(module: str, language: Language) -> str:
@@ -485,13 +525,13 @@ class _Run:
             # The kind is not checked: a JavaScript ``const fs = require("fs")`` binds a variable.
             ref = self._refs.get((name, scope))
             if ref is not None:
-                return self._import(ref)
+                return self._binding(name, ref)
         external = scope == UNRESOLVED and not symbol.is_definition
         if external and symbol.kind != "field" and self._member_base(index) is None:
             # A package named by an import that binds no symbol of its own (Go ``fmt``).
             ref = self._refs_by_name.get(name)
             if ref is not None:
-                return self._import(ref)
+                return self._binding(name, ref)
         if external:
             return self._external(index, symbol)
         return self._bound(index, symbol)
@@ -538,7 +578,7 @@ class _Run:
                     return element
             if self._java_library_path(index):
                 return _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_OF_PUBLIC, ("builtins",))
-        if symbol.kind == "module":
+        if symbol.kind in {"module", "import"}:
             return self._module_segment(symbol)
         if symbol.kind == "field" or (symbol.kind in _QUALIFIED_KINDS and self._after_dot(index)):
             return self._member(index, symbol)  # ``pkg.Name``: a type or value of a package
@@ -633,12 +673,45 @@ class _Run:
             )
         return _Verdict(IdentifierClass.INTERNAL, Rule.UNLISTED_IMPORT, depends_on_table=True)
 
+    def _binding(self, name: str, ref: ImportRef) -> _Verdict:
+        """The local name an import binds: the import's origin, unless the client chose it.
+
+        ``import hashlib as vault_hasher``, ``from os import path as borrower_paths``,
+        ``import * as kavachCrypto from "crypto"`` and ``const borrowerFs = require("fs")`` bind
+        a name the client wrote, so it is renamed like any other client name even though the
+        package is public. The package stays with the verdict, so the members reached through
+        the renamed name are still decided as members of that package. A name that is the
+        package's or the member's own spelling, a name public by itself (``np``), and a name too
+        short to carry a word (I6) keep the import's origin.
+        """
+        verdict = self._import(ref)
+        if verdict.classification is not IdentifierClass.PUBLIC or not _chosen_by_client(name, ref):
+            return verdict
+        if len(name) < _ALIAS_MIN_LENGTH or self._name_level(name, listed=False) is not None:
+            return verdict
+        return _Verdict(
+            IdentifierClass.INTERNAL, Rule.CLIENT_ALIAS, verdict.packages, depends_on_table=True
+        )
+
+    def _imported_member(self, symbol: Symbol) -> ImportRef | None:
+        """The import whose member ``symbol`` names, or ``None``."""
+        for ref in self._table.imports:
+            if ref.imported == symbol.name and _contains(ref.location, symbol.location):
+                return ref
+        return None
+
     def _module_segment(self, symbol: Symbol) -> _Verdict:
         """A module path (``billing`` in ``from billing.engine import x``).
 
         The first segment is the import's module and takes its origin; a later segment is a
-        member of that package and is decided by name.
+        member of that package and is decided by name. The member an import names (``path`` in
+        ``from os import path as p``) is the package's own name, whatever local name the client
+        binds it to, so it takes the origin of its import.
         """
+        if symbol.kind == "import":
+            member = self._imported_member(symbol)
+            if member is not None:
+                return self._import(member)
         for ref in self._table.imports:
             if _contains(ref.location, symbol.location) and (
                 self._language in _DOTTED_IMPORTS or ref.module.split(".", 1)[0] == symbol.name
@@ -700,7 +773,7 @@ class _Run:
         base: _Verdict | None = None
         if base_index is not None:
             base = self.verdict(base_index)
-            if base.classification is IdentifierClass.PUBLIC and base.packages:
+            if _reaches_packages(base) and base.packages:
                 in_base = tuple(
                     package
                     for package in base.packages
@@ -788,7 +861,7 @@ class _Run:
                 IdentifierClass.INTERNAL, Rule.KEYWORD_OF_INTERNAL, depends_on_table=True
             )
         target = self.verdict(callee_index)
-        if target.classification is not IdentifierClass.PUBLIC:
+        if not _reaches_packages(target):
             return _Verdict(
                 IdentifierClass.INTERNAL, Rule.KEYWORD_OF_INTERNAL, depends_on_table=True
             )
