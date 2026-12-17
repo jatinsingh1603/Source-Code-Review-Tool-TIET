@@ -74,6 +74,11 @@ class Signature:
     expanded: frozenset[int]
 
 
+# The comment node types of the grammars: Java, Kotlin and Rust split a comment into line and
+# block kinds. A comment is blanked by the renamer, so it is left out of the signature.
+_COMMENTS: Final = frozenset({"comment", "line_comment", "block_comment", "multiline_comment"})
+
+
 def _label(node: Node) -> str:
     if node.is_missing:
         return f"{_MISSING}:{node.type}"
@@ -90,7 +95,7 @@ def _entries(root: Node, expanded: Collection[int]) -> list[Entry]:
             out.append(item)
             continue
         kind = item.type
-        if kind == "comment":
+        if kind in _COMMENTS:
             continue
         if expanded and item.start_byte in expanded and kind in _EXPANDED_PAIR:
             out.extend((name, kind) for name in _EXPANDED_PAIR[kind])
@@ -123,7 +128,7 @@ def _types(root: Node, expanded: frozenset[int]) -> list[str]:
         assert node is not None  # noqa: S101 - a cursor on a tree always has a node
         kind = node.type
         descend = True
-        if kind == "comment" or (skip and node.start_byte in skip):
+        if kind in _COMMENTS or (skip and node.start_byte in skip):
             descend = False
         elif expanded and node.start_byte in expanded and kind in _EXPANDED_PAIR:
             out.extend(_EXPANDED_PAIR[kind])

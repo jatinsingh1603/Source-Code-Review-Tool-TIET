@@ -11,6 +11,7 @@ from codekavach.parsing import REGISTRY
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.validate import assert_ast_isomorphic, ast_signature
 from tests.support.rename import FIXTURES, expanded_starts, rename_text
+from tests.unit.privacy.pseudonymise.test_payload_leaks import payload_of
 
 PY = REGISTRY.get(Language.PYTHON)
 JS = REGISTRY.get(Language.JAVASCRIPT)
@@ -57,6 +58,30 @@ def test_leaf_text_does_not_matter() -> None:
 
 def test_a_comment_does_not_matter() -> None:
     assert_ast_isomorphic(RawCode("x = 1  # about money\n"), "x = 1\n", PY)
+
+
+JAVA_WITH_COMMENTS = """\
+public class Ledger {
+  // the festival bonus
+  int bonus(int amount) {
+    /* doubled */
+    return amount * 2; // trailing
+  }
+}
+"""
+
+
+def test_java_line_and_block_comments_do_not_matter() -> None:
+    java = REGISTRY.get(Language.JAVA)
+    assert java is not None
+    blanked = "public class Ledger {\n  int bonus(int amount) {\n    return amount * 2;\n  }\n}\n"
+    assert_ast_isomorphic(RawCode(JAVA_WITH_COMMENTS), blanked, java)
+
+
+def test_a_java_slice_with_comments_is_pseudonymised() -> None:
+    text = payload_of(JAVA_WITH_COMMENTS, Language.JAVA, "Ledger.java")
+    assert "festival" not in text
+    assert "return param_1 * 2;" in text
 
 
 def test_a_structural_difference_fails_with_the_index_and_the_types() -> None:
