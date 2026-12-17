@@ -1,7 +1,7 @@
 package mod_3.mod_1.mod_2
 
 enum class cls_1(val field_1: Int) {
-    const_2(1), const_1(5)
+    const_2(1), const_1(1)
 }
 
 object cls_2 {

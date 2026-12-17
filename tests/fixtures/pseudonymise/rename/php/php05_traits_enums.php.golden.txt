@@ -12,7 +12,7 @@ trait cls_1
 enum cls_3: int
 {
     case const_2 = 1;
-    case const_1 = 5;
+    case const_1 = 1;
 }
 
 interface cls_2

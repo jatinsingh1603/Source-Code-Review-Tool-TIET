@@ -8,4 +8,4 @@ const (
 	const_4
 )
 
-const const_2 = 5000
+const const_2 = 1000

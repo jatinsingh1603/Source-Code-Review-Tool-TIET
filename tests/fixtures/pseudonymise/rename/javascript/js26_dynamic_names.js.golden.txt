@@ -1,4 +1,4 @@
-const var_1 = { festivalBonusRate: 5 };
+const var_1 = { festivalBonusRate: 1 };
 
 function fn_2() {
   return var_1["festivalBonusRate"];

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Entity
 @Table(name = "xxxxxxxxxxxxxxxx")
 public class cls_1 {
-    @Column(name = "xxxxxxxxxxxxxx", length = 40)
+    @Column(name = "xxxxxxxxxxxxxx", length = 10)
     private String field_1;
 
     @GetMapping(value = "/file_1", produces = "file_2/file_3")

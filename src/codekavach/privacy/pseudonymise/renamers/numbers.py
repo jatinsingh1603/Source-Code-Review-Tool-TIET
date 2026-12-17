@@ -1,0 +1,187 @@
+"""Numeric literals in code: where each one sits, and the edit that generalises it.
+
+Owning epic: E26. Issue E26-02 (wires the E09-03 number generaliser into code).
+
+``generalise_number`` was only reached from SQL strings, so a business threshold written as code
+(``if amount > 50000``) went to the provider verbatim at L2 and L3. ``number_edits`` walks the
+parse tree once, finds every numeric literal, works out its site from the parent node (a
+comparison, an argument of a call, an assignment or declaration, an index) and the name that
+goes with it, and returns one edit per literal that ``generalise_literal`` changes.
+
+The site is read from the shape of the tree, not from a per-language table: an operator among
+the parent's anonymous children marks a comparison; a parent whose type names an argument list
+and a call above it marks an argument; an ``=`` or a declarator marks an assignment; a subscript
+marks an index. The name is never written anywhere; it only decides whether the value is kept.
+
+A literal inside a string, a template substitution or a redaction placeholder is left alone: the
+string shaper owns those bytes, and two edits on the same bytes would fail the plan.
+"""
+
+import re
+from collections.abc import Iterable
+from typing import Final
+
+from tree_sitter import Node
+
+from codekavach.privacy.pseudonymise.numbers import (
+    NumberContext,
+    NumberSite,
+    generalise_literal,
+)
+from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
+
+NUMBER_NODES: Final = frozenset(
+    {
+        "integer",
+        "float",
+        "number",
+        "number_literal",
+        "int_literal",
+        "float_literal",
+        "imaginary_literal",
+        "integer_literal",
+        "real_literal",
+        "long_literal",
+        "hex_literal",
+        "bin_literal",
+        "decimal_integer_literal",
+        "hex_integer_literal",
+        "octal_integer_literal",
+        "binary_integer_literal",
+        "decimal_floating_point_literal",
+        "hex_floating_point_literal",
+    }
+)
+_COMPARISON: Final = frozenset({"<", ">", "<=", ">=", "==", "!=", "===", "!==", "<>", "<=>"})
+_WRAPPERS: Final = frozenset(
+    {
+        "unary_expression",
+        "unary_operator",
+        "prefix_expression",
+        "prefix_unary_expression",
+        "unary",
+        "parenthesized_expression",
+        "expression_list",
+        "equals_value_clause",
+        "literal",
+        "rational",
+        "value_argument",
+    }
+)
+_ARGUMENTS: Final = frozenset(
+    {"argument_list", "arguments", "value_arguments", "call_suffix", "argument"}
+)
+_ASSIGNMENTS: Final = frozenset(
+    {
+        "assignment",
+        "assignment_expression",
+        "assignment_statement",
+        "augmented_assignment",
+        "short_var_declaration",
+        "variable_declarator",
+        "init_declarator",
+        "const_spec",
+        "var_spec",
+        "property_declaration",
+        "keyword_argument",
+        "named_argument",
+        "element_value_pair",
+        "pair",
+        "keyed_element",
+        "enum_assignment",
+        "default_parameter",
+        "optional_parameter",
+    }
+)
+_INDEXES: Final = frozenset(
+    {
+        "subscript",
+        "subscript_expression",
+        "index_expression",
+        "element_reference",
+        "element_access_expression",
+        "bracketed_argument_list",
+        "indexing_suffix",
+        "array_access",
+    }
+)
+_CALL_MARKS: Final = ("call", "invocation", "method_reference")
+_NOT_A_NAME: Final = re.compile(r"[^A-Za-z0-9_.]+")
+
+
+def _text(node: Node) -> str:
+    return node.text.decode("utf-8", "replace") if node.text is not None else ""
+
+
+def _name(node: Node | None) -> str | None:
+    if node is None:
+        return None
+    return _NOT_A_NAME.sub(" ", _text(node)).strip() or None
+
+
+def _left_of(parent: Node, child: Node) -> Node | None:
+    """The last named node before ``child``: the target of an assignment or a declaration."""
+    found = None
+    for node in parent.named_children:
+        if node.start_byte >= child.start_byte:
+            break
+        found = node
+    return found
+
+
+def _callee(node: Node) -> Node | None:
+    """The callee of the nearest call above ``node``, or ``None``."""
+    current = node.parent
+    while current is not None:
+        if any(mark in current.type for mark in _CALL_MARKS):
+            target = current.child_by_field_name("function") or current.child_by_field_name("name")
+            return target or (current.named_children[0] if current.named_children else None)
+        current = current.parent
+    return None
+
+
+def number_context(node: Node) -> NumberContext:
+    """Where the numeric literal ``node`` sits, and the name that goes with it."""
+    child, parent = node, node.parent
+    while parent is not None and parent.type in _WRAPPERS:
+        child, parent = parent, parent.parent
+    if parent is None:
+        return NumberContext()
+    operators = {item.type for item in parent.children if not item.is_named}
+    if operators & _COMPARISON:
+        others = [item for item in parent.named_children if item.id != child.id]
+        return NumberContext(NumberSite.COMPARISON, _name(others[0] if others else None))
+    if parent.type in _INDEXES:
+        return NumberContext(NumberSite.INDEX)
+    if parent.type in _ARGUMENTS:
+        return NumberContext(NumberSite.PUBLIC_ARGUMENT, _name(_callee(parent)))
+    if parent.type in _ASSIGNMENTS or "=" in operators:
+        return NumberContext(NumberSite.CONSTANT_ASSIGNMENT, _name(_left_of(parent, child)))
+    return NumberContext()
+
+
+def _inside(start: int, end: int, spans: Iterable[tuple[int, int]]) -> bool:
+    return any(start < span_end and span_start < end for span_start, span_end in spans)
+
+
+def number_edits(root: Node, protected: Iterable[tuple[int, int]]) -> list[RenameEdit]:
+    """One edit for each numeric literal that ``generalise_literal`` changes.
+
+    ``protected`` holds byte ranges (strings, placeholders) whose numbers are left alone.
+    """
+    spans = tuple(protected)
+    edits: list[RenameEdit] = []
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if node.type in NUMBER_NODES and node.is_named:
+            if not _inside(node.start_byte, node.end_byte, spans):
+                original = _text(node)
+                shaped = generalise_literal(original, number_context(node))
+                if shaped != original:
+                    edits.append(
+                        RenameEdit(node.start_byte, node.end_byte, shaped, EditReason.LITERAL)
+                    )
+            continue
+        stack.extend(node.children)
+    return edits

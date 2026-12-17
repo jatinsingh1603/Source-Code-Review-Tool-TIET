@@ -225,6 +225,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.pseudonymise.renamers.java",
         "codekavach.privacy.pseudonymise.renamers.javascript",
         "codekavach.privacy.pseudonymise.renamers.kotlin",
+        "codekavach.privacy.pseudonymise.renamers.numbers",
         "codekavach.privacy.pseudonymise.renamers.php",
         "codekavach.privacy.pseudonymise.renamers.python",
         "codekavach.privacy.pseudonymise.renamers.registry",

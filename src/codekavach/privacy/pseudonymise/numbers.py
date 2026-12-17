@@ -132,3 +132,53 @@ def generalise_number(value: str, context: NumberContext) -> str:
     if _is_security_relevant(value, number, context):
         return value
     return _magnitude_representative(number)
+
+
+POWERS_OF_TWO: Final = frozenset(
+    Decimal(2**exponent + offset) for exponent in range(2, 33) for offset in (0, -1)
+) | {Decimal(2)}
+"""Sizes and bit masks (``256``, ``4096``, ``15``, ``0xFF``): kept wherever they appear, because
+block, buffer and key sizes and the masks that go with them are the evidence, not business data."""
+
+_RADIX_FORMAT: Final = {"0x": "x", "0o": "o", "0b": "b"}
+_INTEGER_SUFFIX: Final = re.compile(r"[uUlLnN]+$")
+_DECIMAL_SUFFIX: Final = re.compile(r"[A-Za-z]+$")
+
+
+def _is_c_octal(core: str) -> bool:
+    """``017``: a leading zero and only digits, the C, Java and PHP form of an octal literal."""
+    digits = core.replace("_", "")
+    return len(digits) > 1 and digits[0] == "0" and digits.isdigit()
+
+
+def generalise_literal(text: str, context: NumberContext) -> str:
+    """``generalise_number`` for a numeric literal as written in code, keeping its lexical form.
+
+    The radix prefix, the C-style leading zero of an octal literal, a type suffix (``5000UL``,
+    ``2.5f``, ``10n``) and the decimal point of a floating literal are kept, so the literal keeps
+    its node type and the payload stays isomorphic to the original. A power of two from 2 to
+    2**32, or one less than one (a mask), is kept wherever it appears. A literal that cannot be
+    read becomes zero in the same form, so no unread text reaches a payload (fail closed).
+    """
+    lower = text.lower()
+    radix = next((prefix for prefix in _RADIX_FORMAT if lower.startswith(prefix)), "")
+    suffix_match = (_INTEGER_SUFFIX if radix else _DECIMAL_SUFFIX).search(text)
+    suffix = suffix_match.group(0) if suffix_match else ""
+    core = text[: len(text) - len(suffix)].replace("'", "")
+    c_octal = not radix and _is_c_octal(core)
+    value_text = "0o" + core.replace("_", "")[1:] if c_octal else core
+    number = _parse(value_text)
+    if number is not None and number in POWERS_OF_TWO:
+        return text
+    shaped = generalise_number(value_text, context)
+    if shaped == value_text:
+        return text
+    representative = Decimal(shaped)
+    if radix:
+        digits = format(int(representative.copy_abs()), _RADIX_FORMAT[radix])
+        return text[:2] + digits + suffix
+    if c_octal:
+        return "0" + format(int(representative.copy_abs()), "o") + suffix
+    if any(mark in core for mark in ".eE") and "." not in shaped:
+        shaped += ".0"
+    return shaped + suffix

@@ -1,5 +1,5 @@
 class cls_1:
-    field_1 = 5
+    field_1 = 1
 
 
 def fn_1(param_1):

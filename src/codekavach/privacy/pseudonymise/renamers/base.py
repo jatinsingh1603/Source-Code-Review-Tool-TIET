@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 from tree_sitter import Node
 
 from codekavach.core.models import Language, PrivacyLevel, RawCode
+from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.apply import apply_plan
@@ -58,6 +59,7 @@ from codekavach.privacy.pseudonymise.plan import (
     RenamePlan,
     edits_around_placeholders,
 )
+from codekavach.privacy.pseudonymise.renamers.numbers import number_edits
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import ParsedFile
@@ -118,6 +120,7 @@ class RenameReport:
     identifiers_renamed: int = 0
     shorthand_expanded: int = 0
     literals_shaped: int = 0
+    numbers_generalised: int = 0
     name_strings_rewritten: int = 0
     comments_blanked: int = 0
     kept_identifier: int = 0
@@ -323,12 +326,14 @@ class BaseRenamer:
             data=data,
             offsets=offsets,
         )
+        numbers = number_edits(parsed.tree.root_node, _protected_ranges(parsed, text, offsets))
         comments = self._comment_edits(parsed, text, data, offsets)
-        plan = RenamePlan.build(identifiers, literals, comments, source=data)
+        plan = RenamePlan.build(identifiers, [*literals, *numbers], comments, source=data)
         report = RenameReport(
             identifiers_renamed=len(identifiers),
             shorthand_expanded=shorthand,
             literals_shaped=shaped,
+            numbers_generalised=len(numbers),
             name_strings_rewritten=name_strings,
             comments_blanked=len(parsed.comments()),
             kept_identifier=classification.counts.kept_identifier + kept,
@@ -450,3 +455,20 @@ class BaseRenamer:
             if old != new:
                 edits.extend(edits_around_placeholders(start, old, new, EditReason.COMMENT))
         return edits
+
+
+def _protected_ranges(
+    parsed: "ParsedFile", text: str, offsets: ByteOffsets
+) -> list[tuple[int, int]]:
+    """Byte ranges whose numbers stay as they are: string literals and redaction placeholders."""
+    ranges = [
+        (
+            offsets.at(span.location.start_line, span.location.start_col),
+            offsets.at(span.location.end_line, span.location.end_col),
+        )
+        for span in parsed.string_literals()
+    ]
+    for match in PLACEHOLDER_MASK_PATTERN.finditer(text):
+        start = len(text[: match.start()].encode("utf-8"))
+        ranges.append((start, start + len(match.group(0).encode("utf-8"))))
+    return ranges
