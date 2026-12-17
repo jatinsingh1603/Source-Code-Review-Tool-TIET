@@ -26,6 +26,7 @@ from codekavach.core.models import Candidate
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
+from codekavach.core.store.layout import atomic_write_bytes
 
 
 def aggregate(candidates: Iterable[Candidate]) -> list[Candidate]:
@@ -89,6 +90,7 @@ class AggregateStage:
                 "fixed": list(delta.fixed) if delta else [],
             }
             with contextlib.suppress(OSError):
-                (Path(ctx.state_dir) / f"aggregate-{ctx.scan_id}.json").write_text(
-                    json.dumps(report, indent=2), encoding="utf-8"
+                atomic_write_bytes(
+                    Path(ctx.state_dir) / f"aggregate-{ctx.scan_id}.json",
+                    json.dumps(report, indent=2).encode("utf-8"),
                 )
