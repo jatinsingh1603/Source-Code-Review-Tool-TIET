@@ -31,7 +31,9 @@ must prepare it.
 one generator for the scan: data flow stays intact across payloads and the verdict cache works, at
 the cost of cross-request linkability at the provider (metric M8 in docs/research/INSIGHTS.md
 section 4.3). ``per_request`` builds a fresh generator per payload with ``for_request``, which
-reduces that linkability and has two costs: the verdict cache is defeated, because the same code
+reduces that linkability; its numbers continue after the ones earlier requests of the scan used
+(``after``), so every token still stands for one original in the scan's vault and verdicts
+restore. It has two costs: the verdict cache is defeated, because the same code
 no longer produces the same payload, and reasoning about one function across two slices is no
 longer possible, because it has a different name in each. Neither mode is claimed to be better;
 both are measurable.
@@ -126,21 +128,35 @@ class PseudonymGenerator:
     not kept in an attribute, and no ``repr``, log line or message here shows them.
     """
 
-    __slots__ = ("_mac", "_numbers", "_role_hints")
+    __slots__ = ("_floor", "_mac", "_numbers", "_role_hints")
 
     def __init__(self, salt: ScanSalt, *, role_hints: bool = False) -> None:
         self._mac = hmac.new(salt.reveal(), digestmod=hashlib.sha256)
         self._numbers: dict[PseudonymKind, dict[str, int]] = {kind: {} for kind in PseudonymKind}
         self._role_hints = role_hints
+        self._floor: dict[PseudonymKind, int] = {}
 
     def __repr__(self) -> str:
         return f"PseudonymGenerator({sum(map(len, self._numbers.values()))} names)"
 
-    def for_request(self, nonce: bytes) -> Self:
-        """A fresh generator under ``HMAC-SHA256(salt, nonce)``, unlinkable from this one."""
+    def for_request(
+        self, nonce: bytes, *, after: Mapping[PseudonymKind, int] | None = None
+    ) -> Self:
+        """A fresh generator under ``HMAC-SHA256(salt, nonce)``, unlinkable from this one.
+
+        ``after`` is the last number of each kind that earlier requests of the scan used (their
+        ``high_water``): the new numbers continue from there, so no token of the scan stands for
+        two originals and the vault can restore every verdict.
+        """
         mac = self._mac.copy()
         mac.update(nonce)
-        return type(self)(ScanSalt(mac.digest()), role_hints=self._role_hints)
+        request = type(self)(ScanSalt(mac.digest()), role_hints=self._role_hints)
+        request._floor = dict(after or {})
+        return request
+
+    def high_water(self) -> dict[PseudonymKind, int]:
+        """The last number of each kind used so far, to pass as ``after`` to the next request."""
+        return {kind: self._floor.get(kind, 0) + len(self._numbers[kind]) for kind in PseudonymKind}
 
     def prepare(self, kind: PseudonymKind | str, originals: Iterable[str]) -> None:
         """Number ``originals`` of ``kind`` in HMAC order, after any name already numbered.
@@ -190,10 +206,9 @@ class PseudonymGenerator:
         mac.update(f"{kind.value}:{original}".encode("utf-8", "surrogatepass"))
         return mac.digest()
 
-    @staticmethod
-    def _next_number(kind: PseudonymKind, numbers: dict[str, int]) -> int:
+    def _next_number(self, kind: PseudonymKind, numbers: dict[str, int]) -> int:
         """The next free number; each new token is checked here, once."""
-        number = len(numbers) + 1
+        number = self._floor.get(kind, 0) + len(numbers) + 1
         token = f"{kind.value}_{number}"
         if not _TOKEN.match(token) or token in _MEANINGFUL:
             raise PseudonymError("a generated token does not have the meaning-free shape")

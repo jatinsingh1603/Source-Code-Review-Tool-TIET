@@ -292,6 +292,16 @@ def test_a_request_starts_from_nothing_and_keeps_the_hint_setting() -> None:
     assert request.token(VAR, ORIGINAL, SecurityRole.CRED) == "var_1_cred"
 
 
+def test_a_request_can_start_after_the_numbers_an_earlier_request_used() -> None:
+    first = PseudonymGenerator(SALT).for_request(b"request-1")
+    assert first.token(VAR, ORIGINAL) == "var_1"
+    assert first.high_water()[VAR] == 1
+    second = PseudonymGenerator(SALT).for_request(b"request-2", after=first.high_water())
+    assert second.token(VAR, ORIGINAL) == "var_2"
+    assert second.high_water()[VAR] == 2
+    assert second.high_water()[FN] == 0
+
+
 # ---------------------------------------------------------------- role hints
 
 

@@ -334,6 +334,24 @@ def open_egress_session(
         yield session
 
 
+def _names(
+    generator: PseudonymGenerator,
+    previous: PseudonymGenerator | None,
+    nonce: str,
+    *,
+    per_request: bool,
+) -> PseudonymGenerator:
+    """The generator of one payload: the scan's, or in per_request mode a fresh one per payload.
+
+    A per-request generator is unlinkable from the others; its numbers continue after the ones
+    the previous request used, so a token never stands for two originals in the scan's vault.
+    """
+    if not per_request:
+        return generator
+    after = previous.high_water() if previous is not None else None
+    return generator.for_request(nonce.encode(), after=after)
+
+
 def _withheld_code(*, never_send: bool, level: PrivacyLevel) -> WithheldCode | None:
     """Why a candidate is withheld, for its policy decision row; ``None`` when not blocked."""
     if never_send:
@@ -404,6 +422,10 @@ class PrivacyPrepareStage:
         registry = detector_registry(ctx.config)
         numbering = PlaceholderNumbering(ctx.scan_salt)
         generator = PseudonymGenerator(ctx.scan_salt)
+        # per_request: a fresh, unlinkable generator per payload whose numbers continue after
+        # the ones already used, so each token still names one original for the restore stage.
+        per_request = ctx.config.privacy.pseudonym.link_mode == "per_request"
+        previous: PseudonymGenerator | None = None
         engine = Pseudonymiser(project_root=ctx.source_root)
         budget = SliceBudget(ctx.config.privacy.slice.max_tokens)
         payloads: list[SanitisedPayload] = []
@@ -464,6 +486,8 @@ class PrivacyPrepareStage:
                     limited += sliceable  # kept, not sent
                     continue
                 with guard_item(ctx, str(candidate.id), ITEM_EXCEPTION):
+                    names = _names(generator, previous, str(candidate.id), per_request=per_request)
+                    previous = names  # its numbers count as used even if this item fails
                     try:
                         outcome = self._one(
                             ctx,
@@ -473,7 +497,7 @@ class PrivacyPrepareStage:
                             budget=budget,
                             registry=registry,
                             numbering=numbering,
-                            generator=generator,
+                            generator=names,
                             engine=engine,
                             vault=vault,
                         )

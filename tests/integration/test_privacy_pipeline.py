@@ -332,6 +332,33 @@ def test_a_never_send_path_has_no_payload_and_is_not_a_failure(root: Path, sent:
     assert {codes[i] for i in ids} == {None}
 
 
+TOKEN = re.compile(r"\b(?:fn|cls|var|param|field|mod|const)_\d+\b")
+
+
+def shared_tokens(run: Run) -> set[str]:
+    """Tokens that occur in more than one payload of the run (file labels left out)."""
+    seen: Counter[str] = Counter()
+    for payload in run.payloads:
+        seen.update(set(TOKEN.findall(payload.text.expose())))
+    return {token for token, count in seen.items() if count > 1}
+
+
+def test_per_request_link_mode_shares_no_token_between_payloads_and_still_restores(
+    root: Path, sent: Run
+) -> None:
+    assert shared_tokens(sent)  # per_scan links names across payloads, so the check bites
+    run = run_and_capture(
+        root,
+        home="home-unlinked",
+        overrides={"privacy": {"pseudonym": {"link_mode": "per_request"}}},
+    )
+    assert len(run.payloads) == len(sent.payloads) > 1
+    assert not shared_tokens(run)
+    assert not failures_of(run.outcome, "restore")
+    reviewed = [f for f in run.findings if f.provenance.llm_reviews]
+    assert len(reviewed) == len(run.verdicts) == len(run.payloads)
+
+
 def test_a_scan_at_l4_fails_closed_with_level_unavailable_and_keeps_its_findings(
     root: Path,
 ) -> None:
