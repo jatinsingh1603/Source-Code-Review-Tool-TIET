@@ -73,3 +73,37 @@ def test_job_summary_escapes_titles_and_paths() -> None:
         }
     )
     _assert_literal(job_summary([view]))
+
+
+def test_action_step_summary_writes_utf8_whatever_the_locale(tmp_path: Path) -> None:
+    # A Windows runner's locale encoding is cp1252, an old Linux one may be ASCII: the summary
+    # script reads and writes UTF-8 itself: titles, paths and its own escapes are not ASCII.
+    findings = tmp_path / "findings.json"
+    finding = {
+        "severity": "high",
+        "status": "open",
+        "title": "Überprüfung der Eingabe fehlt @org",
+        "locations": [{"path": "src/ünïcode.py", "start_line": 3}],
+    }
+    findings.write_text(
+        json.dumps({"data": {"scan_id": "scan_1", "findings": [finding]}}, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    summary = tmp_path / "summary.md"
+    env = {
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "GITHUB_OUTPUT": str(tmp_path / "out"),
+        "LC_ALL": "C",
+        "PYTHONCOERCECLOCALE": "0",
+    }
+    subprocess.run(
+        [sys.executable, "-X", "utf8=0", "-", str(findings), "high"],
+        input=_summary_script(),
+        text=True,
+        encoding="utf-8",
+        env=env,
+        check=True,
+        capture_output=True,
+    )
+    text = summary.read_text(encoding="utf-8")
+    assert "Überprüfung" in text and "ünïcode.py" in text

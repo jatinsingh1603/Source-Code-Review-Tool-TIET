@@ -64,7 +64,8 @@ def code(value):
     return re.sub(r"[\r\n]+", " ", str(value)).replace("`", "'").replace("|", "\\|")
 
 
-data = json.load(open(sys.argv[1]))["data"]
+# UTF-8 throughout: a runner's locale encoding (cp1252 on Windows) cannot hold every title.
+data = json.load(open(sys.argv[1], encoding="utf-8"))["data"]
 order = ["info", "low", "medium", "high", "critical"]
 sev = [f["severity"] for f in data["findings"] if f["status"] in ("open", "confirmed")]
 top = max(sev, key=order.index) if sev else "none"
@@ -77,12 +78,12 @@ lines = {
     "sarif-path": os.path.join(os.path.dirname(sys.argv[1]), "codekavach.sarif"),
     "outcome": "failed" if failed else "passed",
 }
-with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a") as handle:
+with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as handle:
     for key, value in lines.items():
         handle.write(f"{key}={value}\n")
 summary = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary:
-    with open(summary, "a") as handle:
+    with open(summary, "a", encoding="utf-8") as handle:
         handle.write("## CodeKavach security review\n\n")
         handle.write(f"{len(data['findings'])} finding(s); highest severity: **{top}**.\n\n")
         handle.write("| Severity | Finding | Location |\n|---|---|---|\n")
