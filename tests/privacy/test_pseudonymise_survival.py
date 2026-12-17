@@ -15,12 +15,13 @@ import re
 from collections.abc import Iterator
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from codekavach.config import Settings
 from codekavach.core.models import Language, PrivacyLevel
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.privacy.egress.guard import mask_envelope_keys
 from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.scanners import VaultOriginalScanner
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
@@ -99,6 +100,11 @@ def test_javascript_no_internal_name_survives_not_even_as_a_shorthand_key(
     names=_internal_names(JAVASCRIPT_ALLOWLIST, 9),
     level=st.sampled_from([PrivacyLevel.L2, PrivacyLevel.L3]),
 )
+# An original inside the envelope's own key ("essa" in "messages"): the guard masks the keys.
+@example(
+    names=["aaaa", "aaab", "aaac", "aaad", "aaae", "essa", "aaaaa", "aaaaaa", "aaaaaaa"],
+    level=PrivacyLevel.L2,
+)
 def test_the_egress_vault_scanner_passes_every_payload_the_pseudonymiser_makes(
     names: list[str], level: PrivacyLevel
 ) -> None:
@@ -116,7 +122,9 @@ def test_the_egress_vault_scanner_passes_every_payload_the_pseudonymiser_makes(
     )
     scanner = VaultOriginalScanner()
     scanner.bind(_Vault([entry.original for entry in result.batch.entries]), Settings())
-    body = json.dumps({"messages": [{"content": result.payload.text.expose()}]}).encode()
+    envelope = json.dumps({"messages": [{"content": result.payload.text.expose()}]}).encode()
+    body = mask_envelope_keys(envelope)  # as the guard does before any content scanner
+    assert body is not None
     meta = EgressMeta(provider="mock", model="mock-1", level=level, payload_hash="0" * 64)
     assert result.batch.entries
     assert scanner.scan(body, meta) == ()
