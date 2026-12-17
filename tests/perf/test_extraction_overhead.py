@@ -47,7 +47,7 @@ def test_extraction_overhead_over_the_raw_e0701_parse() -> None:
             parser_mod.parse("f", language, text)
 
     def noop_extract(
-        language: object, tree: object, path: object, line_index: object
+        language: object, tree: object, path: object, line_index: object, *, jsx: bool
     ) -> tuple[tuple[()], tuple[()], tuple[()]]:
         return (), (), ()
 

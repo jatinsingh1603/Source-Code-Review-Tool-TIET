@@ -14,7 +14,7 @@ rebuilding it per file would be wasted work across a scan of thousands of files.
 import importlib.metadata
 from collections.abc import Mapping
 from threading import Lock
-from typing import cast
+from typing import Final, cast
 
 import tree_sitter_language_pack
 from tree_sitter import Language as TSLanguage
@@ -50,8 +50,20 @@ GRAMMAR_PINS: Mapping[Language, str] = {
     Language.RUBY: PINNED_PACK_VERSION,
 }
 
+# TypeScript files with JSX (``.tsx``) need the pack's separate ``tsx`` grammar: the plain
+# TypeScript grammar reads ``<div>`` as a type assertion and fails on every JSX element. The two
+# grammars share their node type names, except that ``tsx`` has the JSX nodes and lacks the
+# angle-bracket ``type_assertion``, which JSX syntax rules out in a ``.tsx`` file.
+TSX_GRAMMAR: Final = "tsx"
+TSX_SUFFIX: Final = ".tsx"
+
 _lock = Lock()
-_cache: dict[Language, TSLanguage] = {}
+_cache: dict[tuple[Language, bool], TSLanguage] = {}
+
+
+def is_jsx_dialect(language: Language, path: str) -> bool:
+    """Whether ``path`` of ``language`` is parsed with the JSX dialect of its grammar (``.tsx``)."""
+    return language is Language.TYPESCRIPT and path.lower().endswith(TSX_SUFFIX)
 
 
 def pack_version() -> str:
@@ -59,22 +71,26 @@ def pack_version() -> str:
     return importlib.metadata.version(PACK_DISTRIBUTION)
 
 
-def load_language(language: Language) -> TSLanguage:
+def load_language(language: Language, *, jsx: bool = False) -> TSLanguage:
     """Return the pinned grammar for ``language``, from a process-level cache.
+
+    ``jsx`` asks for the JSX dialect (see ``is_jsx_dialect``); only TypeScript has one, so it
+    changes nothing for any other language.
 
     Raises:
         LookupError: ``language`` has no entry in ``GRAMMAR_PINS``, or the grammar library is
             not installed.
     """
+    jsx = jsx and language is Language.TYPESCRIPT
     with _lock:
-        cached = _cache.get(language)
+        cached = _cache.get((language, jsx))
         if cached is not None:
             return cached
         if language not in GRAMMAR_PINS:
             raise LookupError(f"no pinned tree-sitter grammar for {language.value!r}")
-        key = cast(SupportedLanguage, language.value)
+        key = cast(SupportedLanguage, TSX_GRAMMAR if jsx else language.value)
         loaded = tree_sitter_language_pack.get_language(key)
-        _cache[language] = loaded
+        _cache[(language, jsx)] = loaded
         return loaded
 
 

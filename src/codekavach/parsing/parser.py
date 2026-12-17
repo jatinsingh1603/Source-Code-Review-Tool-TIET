@@ -42,7 +42,7 @@ from codekavach.config.models.parsing import ParsingSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, Location, RawCode
 from codekavach.parsing.literals import LiteralContext, classify_literal
-from codekavach.parsing.loader import grammar_available, load_language
+from codekavach.parsing.loader import grammar_available, is_jsx_dialect, load_language
 from codekavach.parsing.models import TIMED_OUT, LiteralSpan, ParsedFile
 from codekavach.parsing.normalise import normalise_source
 from codekavach.parsing.positions import LineIndex
@@ -111,13 +111,13 @@ def _walk_errors(tree: TSTree, max_node_count: int) -> tuple[int, bool]:
 _EXTRACTION_QUERY_NAMES = ("identifiers", "strings", "comments", "docstrings")
 
 
-def _query_captures(language: Language, tree: TSTree) -> dict[str, list[TSNode]]:
+def _query_captures(language: Language, tree: TSTree, *, jsx: bool) -> dict[str, list[TSNode]]:
     """Every node captured by this language's combined query, grouped by capture name.
 
     A capture name whose query file does not exist for ``language`` (``"docstrings"`` has one
     only for Python) is simply absent from the result, not an error.
     """
-    query = load_combined_query(language, _EXTRACTION_QUERY_NAMES)
+    query = load_combined_query(language, _EXTRACTION_QUERY_NAMES, jsx=jsx)
     return QueryCursor(query).captures(tree.root_node)
 
 
@@ -150,7 +150,7 @@ def _build_literals(
 
 
 def _extract(
-    language: Language, tree: TSTree, path: str, line_index: LineIndex
+    language: Language, tree: TSTree, path: str, line_index: LineIndex, *, jsx: bool
 ) -> tuple[tuple[tuple[Location, str], ...], tuple[LiteralSpan, ...], tuple[Location, ...]]:
     """Identifiers, string literals and comments, from one combined query plus one optional hook."""
     try:
@@ -158,7 +158,7 @@ def _extract(
     except UnknownLanguageError:
         spec = None
 
-    captures = _query_captures(language, tree)
+    captures = _query_captures(language, tree, jsx=jsx)
     identifier_nodes = sorted(captures.get("identifier", []), key=lambda node: node.start_byte)
     string_nodes = captures.get("string_content", [])
     comment_nodes = captures.get("comment", [])
@@ -195,9 +195,17 @@ def _extract(
 
 
 def parse(
-    path: str, language: Language, text: str, *, settings: ParsingSettings | None = None
+    path: str,
+    language: Language,
+    text: str,
+    *,
+    settings: ParsingSettings | None = None,
+    jsx: bool | None = None,
 ) -> ParsedFile:
     """Parse ``text`` (the content of ``path``) as ``language``, within the ``[parsing]`` guards.
+
+    ``jsx`` chooses the JSX dialect of the grammar (``.tsx``); by default ``path`` decides it, so a
+    caller that parses under another name (a payload, a stub) passes it from the source file.
 
     Raises:
         ParseUnavailableError: no pinned grammar for ``language`` is installed.
@@ -213,7 +221,8 @@ def parse(
     normalised_text, hidden_chars = normalise_source(text, path)
     data = normalised_text.encode("utf-8")
 
-    grammar = load_language(language)
+    jsx = is_jsx_dialect(language, path) if jsx is None else jsx
+    grammar = load_language(language, jsx=jsx)
     ts_parser = TSParser(grammar)
     # See the module docstring: the deprecation is expected and the replacement is unsafe.
     with warnings.catch_warnings():
@@ -240,6 +249,7 @@ def parse(
             source=RawCode(text),
             error_count=TIMED_OUT,
             hidden_chars=hidden_chars,
+            jsx=jsx,
         )
 
     error_count, cap_hit = _walk_errors(tree, limits.max_node_count)
@@ -251,10 +261,11 @@ def parse(
             source=RawCode(text),
             error_count=TIMED_OUT,
             hidden_chars=hidden_chars,
+            jsx=jsx,
         )
 
     line_index = LineIndex.build(normalised_text)
-    identifiers, literals, comments = _extract(language, tree, path, line_index)
+    identifiers, literals, comments = _extract(language, tree, path, line_index, jsx=jsx)
     return ParsedFile(
         path=path,
         language=language,
@@ -266,4 +277,5 @@ def parse(
         comment_locations=comments,
         tree=tree,
         line_index=line_index,
+        jsx=jsx,
     )

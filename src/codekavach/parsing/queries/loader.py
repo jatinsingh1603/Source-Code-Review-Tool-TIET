@@ -8,6 +8,10 @@ rather than a silent change in matching behaviour. ``load_query`` compiles each 
 ``(language, name, grammar_version)`` and caches the result: compiling the same query again for
 every file of a scan would be wasted work, and keying on the grammar version means a pinned-grammar
 bump (E07-01's own drift test) gets a fresh compile instead of a stale cached one.
+
+A file parsed with the JSX dialect of its grammar (``.tsx``, see ``parsing.loader``) runs its
+language's queries compiled against that dialect, plus the extra patterns of the dialect's own
+directory (``tsx/``) for the nodes only the dialect has.
 """
 
 import importlib.resources
@@ -18,7 +22,7 @@ from tree_sitter import Query as TSQuery
 from tree_sitter import QueryError as _TreeSitterQueryError
 
 from codekavach.core.models import Language
-from codekavach.parsing.loader import grammar_version, load_language
+from codekavach.parsing.loader import TSX_GRAMMAR, grammar_version, load_language
 
 QUERIES_PACKAGE = "codekavach.parsing.queries"
 
@@ -47,33 +51,39 @@ class QueryNotFoundError(FileNotFoundError):
 
 
 _lock = Lock()
-_cache: dict[tuple[Language, str, str], TSQuery] = {}
-_combined_cache: dict[tuple[Language, tuple[str, ...], str], TSQuery] = {}
+_cache: dict[tuple[Language, str, str, bool], TSQuery] = {}
+_combined_cache: dict[tuple[Language, tuple[str, ...], str, bool], TSQuery] = {}
 
 
-def _read_query_source(language: Language, name: str) -> str:
+def _read_query_source(language: Language, name: str, *, jsx: bool = False) -> str:
     resource = importlib.resources.files(QUERIES_PACKAGE).joinpath(language.value, f"{name}.scm")
     try:
-        return resource.read_text(encoding="utf-8")
+        source = resource.read_text(encoding="utf-8")
     except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
         raise QueryNotFoundError(language, name) from None
+    if jsx and language is Language.TYPESCRIPT:
+        extra = importlib.resources.files(QUERIES_PACKAGE).joinpath(TSX_GRAMMAR, f"{name}.scm")
+        if extra.is_file():
+            source = f"{source}\n{extra.read_text(encoding='utf-8')}"
+    return source
 
 
-def load_query(language: Language, name: str) -> TSQuery:
-    """Return the compiled, cached query ``name`` of ``language``.
+def load_query(language: Language, name: str, *, jsx: bool = False) -> TSQuery:
+    """Return the compiled, cached query ``name`` of ``language`` (``jsx``: its JSX dialect).
 
     Raises:
         QueryNotFoundError: no ``<name>.scm`` file exists for ``language``.
         QueryError: the file does not compile against the pinned grammar.
     """
     version = grammar_version(language)
-    key = (language, name, version)
+    jsx = jsx and language is Language.TYPESCRIPT
+    key = (language, name, version, jsx)
     with _lock:
         cached = _cache.get(key)
         if cached is not None:
             return cached
-        source = _read_query_source(language, name)
-        grammar = load_language(language)
+        source = _read_query_source(language, name, jsx=jsx)
+        grammar = load_language(language, jsx=jsx)
         try:
             query = TSQuery(grammar, source)
         except _TreeSitterQueryError as error:
@@ -82,7 +92,7 @@ def load_query(language: Language, name: str) -> TSQuery:
         return query
 
 
-def load_combined_query(language: Language, names: Sequence[str]) -> TSQuery:
+def load_combined_query(language: Language, names: Sequence[str], *, jsx: bool = False) -> TSQuery:
     """One compiled query of every ``<name>.scm`` of ``names`` that exists for ``language``.
 
     Each query file stays small, separately readable and separately compile-checked
@@ -96,7 +106,8 @@ def load_combined_query(language: Language, names: Sequence[str]) -> TSQuery:
         QueryError: a file that does exist does not compile against the pinned grammar.
     """
     version = grammar_version(language)
-    key = (language, tuple(names), version)
+    jsx = jsx and language is Language.TYPESCRIPT
+    key = (language, tuple(names), version, jsx)
     with _lock:
         cached = _combined_cache.get(key)
         if cached is not None:
@@ -104,10 +115,10 @@ def load_combined_query(language: Language, names: Sequence[str]) -> TSQuery:
         sources = []
         for name in names:
             try:
-                sources.append(_read_query_source(language, name))
+                sources.append(_read_query_source(language, name, jsx=jsx))
             except QueryNotFoundError:
                 continue
-        grammar = load_language(language)
+        grammar = load_language(language, jsx=jsx)
         try:
             query = TSQuery(grammar, "\n".join(sources))
         except _TreeSitterQueryError as error:

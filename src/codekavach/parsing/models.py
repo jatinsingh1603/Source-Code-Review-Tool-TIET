@@ -57,7 +57,8 @@ class ParsedFile:
     ``TIMED_OUT`` (``-1``) when the parse exceeded ``parsing.timeout_seconds``. ``identifiers``,
     ``string_literals`` and ``comments`` are empty whenever no ``LanguageSpec`` is registered for
     ``language``: this issue ships the walk that fills them from a spec's ``node_kinds()``, not
-    any language's actual node-kind mapping (E07-02, E07-05).
+    any language's actual node-kind mapping (E07-02, E07-05). ``jsx`` is true when the tree
+    comes from the JSX dialect of the grammar (``.tsx``), so later queries compile against it.
     """
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
@@ -72,6 +73,7 @@ class ParsedFile:
     comment_locations: tuple[Location, ...] = field(default=())
     tree: Tree | None = field(default=None, repr=False, compare=False)
     line_index: LineIndex | None = field(default=None, repr=False, compare=False)
+    jsx: bool = False
 
     def identifiers(self) -> tuple[tuple[Location, str], ...]:
         """Every ``(location, text)`` identifier occurrence found while parsing, in source order."""

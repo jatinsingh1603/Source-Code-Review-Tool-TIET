@@ -47,8 +47,8 @@ _SHORTHAND_QUERY = """
 
 
 @lru_cache(maxsize=4)
-def _shorthand_query(language: Language) -> Query:
-    return Query(load_language(language), _SHORTHAND_QUERY)
+def _shorthand_query(language: Language, *, jsx: bool) -> Query:
+    return Query(load_language(language, jsx=jsx), _SHORTHAND_QUERY)
 
 
 class JavaScriptRenamer(BaseRenamer):
@@ -60,7 +60,9 @@ class JavaScriptRenamer(BaseRenamer):
         """The byte offsets of the shorthand properties and patterns."""
         if parsed.tree is None:
             raise PseudonymError("a file without a syntax tree is not renamed")
-        captures = QueryCursor(_shorthand_query(self.language)).captures(parsed.tree.root_node)
+        captures = QueryCursor(_shorthand_query(self.language, jsx=parsed.jsx)).captures(
+            parsed.tree.root_node
+        )
         return SourceFacts(
             shorthand_starts=frozenset(node.start_byte for node in captures.get("shorthand", [])),
             specifier_starts=frozenset(

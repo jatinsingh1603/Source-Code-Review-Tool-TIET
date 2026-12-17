@@ -41,6 +41,7 @@ from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.parsing import REGISTRY, parse
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
+from codekavach.parsing.loader import is_jsx_dialect
 from codekavach.parsing.symbols import build_symbol_table
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
@@ -216,7 +217,9 @@ class Pseudonymiser:
         language = slice_.language
         spec = REGISTRY.get(language)
         renamer = self._registry.get(language)
-        parsed = parse("payload", language, redaction.text)
+        # The payload is parsed under its own name, so the dialect (.tsx) comes from the slice.
+        jsx = any(is_jsx_dialect(language, segment.path) for segment in slice_.segments)
+        parsed = parse("payload", language, redaction.text, jsx=jsx)
         table = attach_imports(
             build_symbol_table(parsed, spec),
             parsed,
@@ -235,7 +238,9 @@ class Pseudonymiser:
         expanded = [e.start_byte for e in plan.edits if e.reason is EditReason.SHORTHAND_KEY]
         if parsed.tree is None:
             raise PseudonymError("the redacted text has no syntax tree")
-        check_against(signature_of(parsed.tree.root_node, expanded=expanded), text, spec)
+        check_against(
+            signature_of(parsed.tree.root_node, expanded=expanded), text, spec, jsx=parsed.jsx
+        )
         if Counter(find_placeholders(text)) != Counter(find_placeholders(redaction.text)):
             raise PseudonymError("pseudonymisation changed the placeholders of the text")
         line_map = map_layout(layout, text)

@@ -149,9 +149,9 @@ def _types(root: Node, expanded: frozenset[int]) -> list[str]:
                 return out
 
 
-def _tree_root(text: str, spec: LanguageSpec) -> Node:
-    """A bare parse: no identifier, literal or comment extraction."""
-    tree = TSParser(load_language(spec.language)).parse(text.encode("utf-8"))
+def _tree_root(text: str, spec: LanguageSpec, *, jsx: bool = False) -> Node:
+    """A bare parse: no identifier, literal or comment extraction (``jsx``: the JSX dialect)."""
+    tree = TSParser(load_language(spec.language, jsx=jsx)).parse(text.encode("utf-8"))
     if tree is None:
         raise PseudonymError("the text could not be parsed")
     return tree.root_node
@@ -167,24 +167,28 @@ def signature_of(root: Node, *, expanded: Collection[int] = ()) -> Signature:
 
 
 def ast_signature(
-    text: str, spec: LanguageSpec, *, expanded: Collection[int] = ()
+    text: str, spec: LanguageSpec, *, expanded: Collection[int] = (), jsx: bool = False
 ) -> tuple[str, ...]:
     """The pre-order node types of ``text``: anonymous nodes in, comments and leaf text out."""
-    return tuple(signature_of(_tree_root(text, spec), expanded=expanded).types)
+    return tuple(signature_of(_tree_root(text, spec, jsx=jsx), expanded=expanded).types)
 
 
 def _faulty(entries: list[Entry]) -> int:
     return sum(1 for kind, _ in entries if kind.startswith((_ERROR, _MISSING)))
 
 
-def check_against(original: Signature, pseudonymised: str, spec: LanguageSpec) -> None:
+def check_against(
+    original: Signature, pseudonymised: str, spec: LanguageSpec, *, jsx: bool = False
+) -> None:
     """Compare ``pseudonymised`` with the signature of its original; see the module docstring.
+
+    ``jsx`` parses ``pseudonymised`` with the JSX dialect, as the original was parsed.
 
     Raises:
         PseudonymError: the sequences differ. The message has the index of the first difference,
             the two node types and the type of the enclosing node, and no source text.
     """
-    output = signature_of(_tree_root(pseudonymised, spec))
+    output = signature_of(_tree_root(pseudonymised, spec, jsx=jsx))
     if not original.has_error and not output.has_error and output.types == original.types:
         return
     before = _entries(original.root, original.expanded)
@@ -215,6 +219,7 @@ def assert_ast_isomorphic(
     spec: LanguageSpec,
     *,
     expanded: Collection[int] = (),
+    jsx: bool = False,
 ) -> None:
     """Raise unless ``pseudonymised`` has the node-type sequence of ``original``.
 
@@ -224,5 +229,5 @@ def assert_ast_isomorphic(
     Raises:
         PseudonymError: the two sequences differ; see ``check_against`` for the message.
     """
-    before = signature_of(_tree_root(original.expose(), spec), expanded=expanded)
-    check_against(before, pseudonymised, spec)
+    before = signature_of(_tree_root(original.expose(), spec, jsx=jsx), expanded=expanded)
+    check_against(before, pseudonymised, spec, jsx=jsx)
