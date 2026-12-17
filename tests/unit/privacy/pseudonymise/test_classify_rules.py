@@ -374,6 +374,45 @@ def test_a_keyword_that_the_public_callee_does_not_list_is_internal() -> None:
     assert rate.rule is Rule.KEYWORD_NOT_LISTED
 
 
+TWO_CALLS = (
+    "import sqlite3\n"
+    "\n"
+    "import requests\n"
+    "\n"
+    "\n"
+    "def f(path):\n"
+    "    conn = sqlite3.connect(path, timeout=5, rate=2)\n"
+    "    return requests.get('https://example.test', timeout=3), conn\n"
+)
+
+
+def test_a_keyword_kept_for_one_package_call_is_kept_for_every_package_call() -> None:
+    result = classify_text(Language.PYTHON, TWO_CALLS)
+    timeouts = [d for d in decisions_of(result, "timeout") if d.kind == "parameter"]
+    assert len(timeouts) == 2
+    assert {d.classification for d in timeouts} == {PUBLIC}
+    assert {d.rule for d in timeouts} == {Rule.KEYWORD_OF_PUBLIC, Rule.KEYWORD_KEPT_ELSEWHERE}
+
+
+def test_a_keyword_no_package_call_lists_stays_internal_beside_a_kept_one() -> None:
+    rate = decision(classify_text(Language.PYTHON, TWO_CALLS), "rate", "parameter")
+    assert rate.classification is INTERNAL
+    assert rate.rule is Rule.KEYWORD_NOT_LISTED
+
+
+def test_a_keyword_kept_for_a_package_call_is_not_kept_for_a_client_call() -> None:
+    text = (
+        "import requests\n\n\ndef f(fetch):\n"
+        "    requests.get('https://example.test', timeout=3)\n"
+        "    return fetch(timeout=3)\n"
+    )
+    timeouts = decisions_of(classify_text(Language.PYTHON, text), "timeout")
+    assert [d.rule for d in timeouts if d.kind == "parameter"] == [
+        Rule.KEYWORD_OF_PUBLIC,
+        Rule.KEYWORD_OF_INTERNAL,
+    ]
+
+
 def test_a_keyword_whose_callee_cannot_be_found_is_internal() -> None:
     text = "def f(handlers):\n    return handlers[0](rate=1)\n"
     result = classify_text(Language.PYTHON, text)

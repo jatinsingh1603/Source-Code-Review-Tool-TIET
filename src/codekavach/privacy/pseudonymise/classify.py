@@ -146,6 +146,7 @@ class Rule(StrEnum):
     INTERNAL_IMPORT = "internal_import"
     KEYWORD_OF_PUBLIC = "keyword_of_public"
     KEYWORD_NOT_LISTED = "keyword_not_listed"
+    KEYWORD_KEPT_ELSEWHERE = "keyword_kept_elsewhere"
     KEYWORD_OF_INTERNAL = "keyword_of_internal"
     KEPT_DYNAMIC = "kept_dynamic"
     INCOMPLETE_TABLE = "incomplete_table"
@@ -415,6 +416,7 @@ class _Run:
                 self._refs_by_name.setdefault(ref.bound, ref)
         self._listing = self._scope_listing()
         self._memo: list[_Verdict | None] = [None] * len(table.symbols)
+        self._kept_keywords: frozenset[str] | None = None
         self._named_listed: dict[str, _Verdict | None] = {}
         self._named_plain: dict[str, _Verdict | None] = {}
         self._tally = _Tally()
@@ -872,7 +874,37 @@ class _Run:
                 target.packages,
                 depends_on_table=True,
             )
+        if symbol.name in self._keywords_kept_in_file():
+            # The same keyword of another package call stays in clear in this file, so the name
+            # is visible anyway; renaming it here would only hide what the call means (#355).
+            return _Verdict(
+                IdentifierClass.PUBLIC,
+                Rule.KEYWORD_KEPT_ELSEWHERE,
+                target.packages,
+                depends_on_table=True,
+            )
         return _Verdict(IdentifierClass.INTERNAL, Rule.KEYWORD_NOT_LISTED, depends_on_table=True)
+
+    def _keywords_kept_in_file(self) -> frozenset[str]:
+        """The keyword names that some package call of this file lists, and so keeps in clear.
+
+        Collecting decides every keyword once with an empty set; the decisions that the empty set
+        made ``KEYWORD_NOT_LISTED`` are then forgotten, so they are made again with the full set.
+        Only keywords whose callee reaches a package take part, never a keyword of client code.
+        """
+        if self._kept_keywords is None:
+            self._kept_keywords = frozenset()
+            kept = {
+                symbol.name
+                for index, symbol in enumerate(self._symbols)
+                if symbol.kind == "parameter" and self.verdict(index).rule is Rule.KEYWORD_OF_PUBLIC
+            }
+            self._memo = [
+                None if v is not None and v.rule is Rule.KEYWORD_NOT_LISTED else v
+                for v in self._memo
+            ]
+            self._kept_keywords = frozenset(kept)
+        return self._kept_keywords
 
     def _tree(self) -> _TreeContext | None:
         if self._root is None:
