@@ -34,6 +34,7 @@ from codekavach.privacy.attest import (
     count_words,
 )
 from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
 
 _log = get_logger(__name__)
@@ -67,6 +68,8 @@ class Attestation(BaseModel):
     payloads: int = 0
     blocked: int = 0
     withheld: int = 0
+    never_send: int = 0  # candidates withheld because their path is never sent
+    comments_retained: bool = False  # a payload kept comments and literals (L1)
     placeholders_by_type: dict[str, int] = Field(default_factory=dict)
     pseudonyms: int = 0
     tokens_sent: int = 0
@@ -148,6 +151,19 @@ def _unavailable(att: dict[str, Any]) -> str:
     return f" ({count} of them at L4, which this build does not deliver, so they failed closed)"
 
 
+def _policy_lines(att: dict[str, Any]) -> list[str]:
+    """What the policy kept back and what a payload kept, stated only when it happened."""
+    lines = []
+    if att.get("never_send"):
+        lines.append(f"{att['never_send']} candidate(s) were on never-send paths.")
+    if att.get("comments_retained"):
+        lines.append(
+            "Comments and string literals were sent unchanged at L1 (comments_retained), so "
+            "the repository's own text reached the provider."
+        )
+    return lines
+
+
 def _text(att: dict[str, Any]) -> str:
     lines = [
         f"Scan {att['scan_id']} was prepared at privacy level {att['level']} "
@@ -155,6 +171,7 @@ def _text(att: dict[str, Any]) -> str:
         f"{att['payloads']} sanitised payload(s) were recorded, {att['blocked']} blocked by the "
         f"egress guard and {att['withheld']} withheld by policy{_unavailable(att)}.",
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
+        *_policy_lines(att),
         f"Ledger chain: {'verified' if att['chain_ok'] else 'NOT verified'}"
         f" ({att['entries']} entries). Policy hash: {att['policy_hash'] or 'none'}.",
         f"Privacy score {att['score']}/100 (summary of named components; see score_components).",
@@ -277,6 +294,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     by_level = Counter(row.level.value for row in rows if not row.withheld)
     withheld = sum(1 for row in rows if row.withheld)
     unavailable = sum(1 for row in rows if row.block_code == "level_unavailable")
+    never_send = sum(1 for row in rows if row.block_code == "policy_never_send")
+    comments_retained = any(plan_for(level).comments_retained for level in payload_levels)
     rules = Counter(row.rule_key for row in rows)
     hashes = {row.policy_hash for row in rows}
     pct = float(disclosure.get("repository_fraction_pct", "0") or 0)
@@ -310,6 +329,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "blocked": blocked,
             "withheld": withheld,
             "unavailable": unavailable,
+            "never_send": never_send,
+            "comments_retained": comments_retained,
             "pct": f"{pct:.2f}",
             "leak": leak,
             "chain_ok": chain_ok,
@@ -328,6 +349,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         payloads=count,
         blocked=blocked,
         withheld=withheld,
+        never_send=never_send,
+        comments_retained=comments_retained,
         placeholders_by_type=dict(sorted(placeholders.items())),
         pseudonyms=pseudonyms,
         tokens_sent=tokens,

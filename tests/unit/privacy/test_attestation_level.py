@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from codekavach.config import Settings
+from codekavach.core.models.disclosure import PayloadStub
 from codekavach.core.models.enums import PrivacyLevel
-from codekavach.core.models.ids import new_candidate_id
+from codekavach.core.models.ids import new_candidate_id, new_payload_id
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import build_attestation
-from codekavach.privacy.policy.records import PolicyDecisionRow
+from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.report.model import build_report_document
 from tests.support.factories import make_scan
 
@@ -68,3 +71,41 @@ def test_candidates_at_l4_are_named_as_failed_closed(tmp_path: Path) -> None:
     text = build_attestation(layout, scan_id, LOWERED).attestation_text
     assert "2 withheld by policy (2 of them at L4" in text
     assert "failed closed" in text
+
+
+def _row(code: WithheldCode | None) -> PolicyDecisionRow:
+    return PolicyDecisionRow(
+        candidate_id=new_candidate_id(),
+        level=PrivacyLevel.L1,
+        withheld=code is not None,
+        rule_key="default:",
+        policy_hash="0" * 64,
+        block_code=code,
+    )
+
+
+def _stub(level: PrivacyLevel) -> PayloadStub:
+    return PayloadStub(
+        id=new_payload_id(),
+        candidate_id=new_candidate_id(),
+        slice_id=None,
+        level=level,
+        pseudonym_count=0,
+        payload_hash="a" * 64,
+    )
+
+
+@pytest.mark.parametrize(("level", "retained"), [(PrivacyLevel.L1, True), (PrivacyLevel.L2, False)])
+def test_never_send_paths_and_retained_comments_are_stated(
+    tmp_path: Path, level: PrivacyLevel, retained: bool
+) -> None:
+    layout, scan_id = _stored_scan(tmp_path, level)
+    store = OnDiskArtefactStore(layout, scan_id)
+    store.put(keys.POLICY_DECISIONS, [_row("policy_never_send"), _row(None)])
+    store.put(keys.PAYLOAD_INDEX, [_stub(level)])
+    attestation = build_attestation(layout, scan_id, LOWERED)
+    assert attestation.never_send == 1
+    assert attestation.comments_retained is retained
+    assert "1 candidate(s) were on never-send paths." in attestation.attestation_text
+    assert ("comments_retained" in attestation.attestation_text) is retained
+    assert "src/" not in attestation.attestation_text  # counts only, no per-file listing
