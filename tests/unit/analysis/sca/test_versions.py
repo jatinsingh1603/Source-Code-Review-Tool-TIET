@@ -68,3 +68,28 @@ def test_an_unparseable_version_never_matches_a_range_but_matches_an_exact_listi
     assert match(graph.dependencies, _mirror("npm", "a", everything)) == []
     listed = {"versions": ["latest"]}
     assert len(match(graph.dependencies, _mirror("npm", "a", listed))) == 1
+
+
+def _lodash(**extra: Any) -> dict[str, Any]:
+    affected = {"package": {"ecosystem": "npm", "name": "lodash"}, "versions": ["4.17.15"]}
+    return {"id": "GHSA-test-0001", "affected": [affected], **extra}
+
+
+def _lodash_graph() -> Any:
+    lock = {"lockfileVersion": 3, "packages": {"node_modules/lodash": {"version": "4.17.15"}}}
+    graph, _ = build_graph({"package-lock.json": json.dumps(lock)})
+    return graph.dependencies
+
+
+def test_a_withdrawn_advisory_is_not_reported() -> None:
+    mirror = Mirror()
+    mirror.add(_lodash(withdrawn="2026-01-02T00:00:00Z"))
+    assert match(_lodash_graph(), mirror) == []
+
+
+def test_a_later_withdrawal_replaces_the_advisory_it_withdraws() -> None:
+    mirror = Mirror()
+    mirror.add(_lodash())
+    assert len(match(_lodash_graph(), mirror)) == 1
+    mirror.add(_lodash(withdrawn="2026-01-02T00:00:00Z"))
+    assert match(_lodash_graph(), mirror) == []

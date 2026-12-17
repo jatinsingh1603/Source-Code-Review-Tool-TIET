@@ -51,7 +51,8 @@ def test_osv_scanner_output_is_normalised() -> None:
                     {
                         "package": {"name": "lodash", "version": "4.17.15"},
                         "vulnerabilities": [
-                            {"id": "GHSA-x", "aliases": ["CVE-1"], "summary": "bad"}
+                            {"id": "GHSA-x", "aliases": ["CVE-1"], "summary": "bad"},
+                            {"id": "GHSA-w", "withdrawn": "2026-01-02T00:00:00Z"},
                         ],
                     }
                 ]

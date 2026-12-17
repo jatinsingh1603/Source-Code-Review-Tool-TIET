@@ -223,6 +223,9 @@ def match(
             continue
         records = mirror.index.get((dep.ecosystem, normalise_name(dep.ecosystem, dep.name)), [])
         for record in records:
+            if record.get("withdrawn"):
+                # OSV keeps a withdrawn advisory with this timestamp: it was published in error.
+                continue
             fixed_all: list[str] = []
             hit = False
             for affected in record.get("affected", []):

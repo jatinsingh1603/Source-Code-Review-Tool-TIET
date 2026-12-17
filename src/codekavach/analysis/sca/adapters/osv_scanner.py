@@ -36,8 +36,11 @@ def parse(output: Any, deps: Sequence[Dependency]) -> list[AdvisoryMatch]:
             pkg = entry.get("package", {})
             key = (str(pkg.get("name", "")).lower().replace("_", "-"), str(pkg.get("version", "")))
             for dep in index.get(key, []):
-                for vuln in entry.get("vulnerabilities", []) or []:
-                    found.append(_row(dep, vuln))
+                found.extend(
+                    _row(dep, vuln)
+                    for vuln in entry.get("vulnerabilities", []) or []
+                    if not vuln.get("withdrawn")  # published in error, see advisories.match
+                )
     return found
 
 
