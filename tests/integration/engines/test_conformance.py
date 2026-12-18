@@ -15,6 +15,7 @@ from codekavach.analysis.engines.adapters.brakeman import BrakemanAdapter
 from codekavach.analysis.engines.adapters.cppcheck import CppcheckAdapter
 from codekavach.analysis.engines.adapters.detekt import DetektAdapter
 from codekavach.analysis.engines.adapters.devskim import DevskimAdapter
+from codekavach.analysis.engines.adapters.dotnet_analysers import DotnetAnalysersAdapter
 from codekavach.analysis.engines.adapters.eslint_security import EslintSecurityAdapter
 from codekavach.analysis.engines.adapters.flawfinder import FlawfinderAdapter
 from codekavach.analysis.engines.adapters.gosec import GosecAdapter
@@ -24,7 +25,9 @@ from codekavach.analysis.engines.adapters.opengrep import OpengrepAdapter
 from codekavach.analysis.engines.adapters.pmd import PmdAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
+from codekavach.analysis.engines.adapters.security_code_scan import SecurityCodeScanAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
+from codekavach.analysis.engines.adapters.spotbugs import SpotbugsAdapter
 from codekavach.analysis.engines.base import EngineAdapter
 from codekavach.analysis.engines.registry import get_adapter
 from codekavach.core.models import Language
@@ -50,6 +53,7 @@ def adapter_for(case: RecordedCase) -> EngineAdapter:
         "cppcheck": CppcheckAdapter,
         "detekt": DetektAdapter,
         "devskim": DevskimAdapter,
+        "dotnet-analysers": DotnetAnalysersAdapter,
         "flawfinder": FlawfinderAdapter,
         "gosec": GosecAdapter,
         "mobsfscan": MobsfscanAdapter,
@@ -57,7 +61,9 @@ def adapter_for(case: RecordedCase) -> EngineAdapter:
         "pmd": PmdAdapter,
         "psalm-taint": PsalmAdapter,
         "rubocop-security": RubocopSecurityAdapter,
+        "security-code-scan": SecurityCodeScanAdapter,
         "semgrep-ce": SemgrepCeAdapter,
+        "spotbugs-fsb": SpotbugsAdapter,
     }
     if case.engine_id in known:
         return known[case.engine_id]()

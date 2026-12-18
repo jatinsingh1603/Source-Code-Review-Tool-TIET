@@ -1,0 +1,103 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "SpotBugs",
+          "version": "4.8.6",
+          "semanticVersion": "4.8.6",
+          "rules": [
+            {
+              "id": "PREDICTABLE_RANDOM",
+              "shortDescription": {
+                "text": "Predictable pseudorandom number generator"
+              },
+              "helpUri": "https://find-sec-bugs.github.io/bugs.htm#PREDICTABLE_RANDOM",
+              "properties": {
+                "tags": [
+                  "SECURITY"
+                ]
+              }
+            },
+            {
+              "id": "COMMAND_INJECTION",
+              "shortDescription": {
+                "text": "Potential Command Injection"
+              },
+              "helpUri": "https://find-sec-bugs.github.io/bugs.htm#COMMAND_INJECTION",
+              "properties": {
+                "tags": [
+                  "SECURITY"
+                ]
+              }
+            }
+          ]
+        },
+        "extensions": [
+          {
+            "name": "Find Security Bugs",
+            "version": "1.13.0"
+          }
+        ]
+      },
+      "results": [
+        {
+          "ruleId": "PREDICTABLE_RANDOM",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "The use of java.util.Random is predictable."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/example/tokens/TokenMaker.java"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "resetToken",
+                  "kind": "function",
+                  "fullyQualifiedName": "org.example.tokens.TokenMaker.resetToken()"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "COMMAND_INJECTION",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "This usage of java/lang/Runtime.exec(Ljava/lang/String;)Ljava/lang/Process; can be vulnerable to Command Injection"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/main/java/org/example/tokens/TokenMaker.java"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "archive",
+                  "kind": "function",
+                  "fullyQualifiedName": "org.example.tokens.TokenMaker.archive(String)"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CodeKavach's own .NET analyser rule set (E15-02): the security rules only (CA2100, CA3xxx,
+     CA5xxx) as warnings; every other rule is off, so a style setting cannot hide a finding. -->
+<RuleSet Name="CodeKavach security" Description="Security rules of the .NET analysers" ToolsVersion="17.0">
+  <IncludeAll Action="None" />
+  <Rules AnalyzerId="Microsoft.CodeAnalysis.NetAnalyzers" RuleNamespace="Microsoft.CodeAnalysis.NetAnalyzers">
+    <Rule Id="CA2100" Action="Warning" />
+    <Rule Id="CA3001" Action="Warning" />
+    <Rule Id="CA3002" Action="Warning" />
+    <Rule Id="CA3003" Action="Warning" />
+    <Rule Id="CA3004" Action="Warning" />
+    <Rule Id="CA3006" Action="Warning" />
+    <Rule Id="CA3007" Action="Warning" />
+    <Rule Id="CA3008" Action="Warning" />
+    <Rule Id="CA3009" Action="Warning" />
+    <Rule Id="CA3010" Action="Warning" />
+    <Rule Id="CA3011" Action="Warning" />
+    <Rule Id="CA3012" Action="Warning" />
+    <Rule Id="CA3061" Action="Warning" />
+    <Rule Id="CA3075" Action="Warning" />
+    <Rule Id="CA3076" Action="Warning" />
+    <Rule Id="CA3077" Action="Warning" />
+    <Rule Id="CA3147" Action="Warning" />
+    <Rule Id="CA5350" Action="Warning" />
+    <Rule Id="CA5351" Action="Warning" />
+    <Rule Id="CA5359" Action="Warning" />
+    <Rule Id="CA5360" Action="Warning" />
+    <Rule Id="CA5363" Action="Warning" />
+    <Rule Id="CA5364" Action="Warning" />
+    <Rule Id="CA5369" Action="Warning" />
+    <Rule Id="CA5379" Action="Warning" />
+    <Rule Id="CA5384" Action="Warning" />
+    <Rule Id="CA5385" Action="Warning" />
+    <Rule Id="CA5386" Action="Warning" />
+    <Rule Id="CA5390" Action="Warning" />
+    <Rule Id="CA5394" Action="Warning" />
+    <Rule Id="CA5397" Action="Warning" />
+  </Rules>
+</RuleSet>

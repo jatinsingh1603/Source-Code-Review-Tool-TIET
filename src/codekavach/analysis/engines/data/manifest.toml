@@ -14,6 +14,8 @@
 #                 no_documented_opt_out (true when the engine documents none; then both
 #                 telemetry_env and telemetry_args must be empty and the adapter must pass the
 #                 engine's explicit disable flag in its own argv).
+#                 unmaintained_since (optional year of the last release or commit; set it for an
+#                 engine that must not be presented as current, and the appendix says so).
 #
 # Example (not a shipped row):
 #
@@ -202,6 +204,43 @@ install = "download the PMD binary distribution and put its bin directory on PAT
 weight = 1
 no_documented_opt_out = true
 notes = "Runs offline. Java security ruleset only. Licence is BSD-style with an acknowledgement clause."
+
+[engines.spotbugs-fsb]
+pinned_version = "4.8.6"
+min_version = "4.7.0"
+spdx_licence = "LGPL-2.1-or-later"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "install SpotBugs and copy the Find Security Bugs jar into its plugin directory"
+weight = 3
+no_documented_opt_out = true
+notes = "Runs offline on compiled classes only; build tier, so it needs engines.allow_build. Find Security Bugs is LGPL-3.0."
+
+[engines.dotnet-analysers]
+pinned_version = "8.0.404"
+min_version = "8.0.100"
+spdx_licence = "MIT"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "install the .NET SDK and restore the project's packages before the scan"
+weight = 4
+notes = "Build tier: needs engines.allow_build. Builds with --no-restore inside the sandbox; CodeKavach's rule set (CA2100, CA3xxx, CA5xxx)."
+telemetry_env = { DOTNET_CLI_TELEMETRY_OPTOUT = "1", DOTNET_NOLOGO = "1" }
+
+[engines.security-code-scan]
+pinned_version = "5.6.7"
+min_version = "5.6.7"
+spdx_licence = "LGPL-3.0-or-later"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "dotnet tool install --global security-scan"
+weight = 3
+no_documented_opt_out = true
+unmaintained_since = "2022"
+notes = "Cross-check only; off by default. Build tier: needs engines.allow_build."
 
 [engines.devskim]
 pinned_version = "1.0.0"

@@ -95,7 +95,7 @@ says so, and `--engines-live` re-records them.
 
 | Engine id | Module | Languages | Licence | Notes |
 |-----------|--------|-----------|---------|-------|
-| `gosec` | `adapters/gosec.py` | Go | Apache-2.0 | `-fmt=sarif -no-fail` |
+| `gosec` | `adapters/gosec.py` | Go | Apache-2.0 | `-fmt=sarif -no-fail`; vendored modules read offline; on a package-loading failure candidates carry `engine.degraded=no_module_graph` and the scan notes reduced Go coverage |
 | `flawfinder` | `adapters/flawfinder.py` | C, C++ | GPL-2.0+ | SARIF on stdout, confidence forced low, off by default |
 | `cppcheck` | `adapters/cppcheck.py` | C, C++ | GPL-3.0+ | XML v2 converted to SARIF; DTDs refused |
 | `detekt` | `adapters/detekt.py` | Kotlin | Apache-2.0 | CodeKavach config only; low severity |
@@ -106,18 +106,27 @@ says so, and `--engines-live` re-records them.
 | `mobsfscan` | `adapters/mobsfscan.py` | Java, Kotlin | LGPL-3.0+ | Android rules only; needs `semgrep` on PATH; findings marked `engine.domain=android`; off by default |
 | `rubocop-security` | `adapters/rubocop_security.py` | Ruby | MIT | Security cops only, CodeKavach config; repository RuboCop files hidden; JSON converted to SARIF |
 | `pmd` | `adapters/pmd.py` | Java | BSD-4-Clause | `category/java/security.xml` only; hard-coded key tagged as a secret |
+| `spotbugs-fsb` | `adapters/spotbugs.py` | Java, Kotlin | LGPL-2.1+ | Build tier: needs `engines.allow_build`; FindSecBugs plugin required; analyses existing `target/classes`, `build/classes/**`, `out/production/**`, `*.jar`, `*.war`; dependency jars become the auxiliary classpath; no bytecode means no run and a coverage note; off by default |
+| `dotnet-analysers` | `adapters/dotnet_analysers.py` | C# | MIT | Build tier: needs `engines.allow_build`; `dotnet build --no-restore` with CodeKavach's ruleset (CA2100, CA3xxx, CA5xxx) and the SARIF 2.1 error log; unrestored packages mean no run and a note asking for `dotnet restore` |
+| `security-code-scan` | `adapters/security_code_scan.py` | C# | LGPL-3.0+ | Build tier (loading a project evaluates MSBuild); cross-check only; manifest `unmaintained_since = "2022"` prints a "not current" notice in the tools appendix; off by default |
 | `devskim` | `adapters/devskim.py` | C#, C, C++, Java, JS, Python, Go, PHP, Ruby, Kotlin | MIT | off by default |
 
 ### Engines documented but not shipped as adapters
 
-* **SpotBugs with FindSecBugs** (Java, LGPL-2.1 / LGPL-3.0): needs compiled classes, so it belongs in the build tier
-  (`BuildTier.BUILD`). Run `spotbugs -sarif -pluginList findsecbugs.jar <classes>` and ingest the SARIF with
-  `ingest_sarif`; no adapter exists yet.
-* **security-code-scan** (C#, LGPL-3.0): a Roslyn analyser that runs inside `dotnet build`; it needs the build tier and
-  `-p:ErrorLog=<out>.sarif`. No adapter exists yet.
 * **MobSF** (Android/iOS, GPL-3.0): a server with an API, not a command-line scanner; it fits the E20 container tier. No adapter.
 * **PHPCS security audit** (PHP, MIT/GPL): `phpcs --standard=Security --report=json`; the JSON has no CWE or taint
   path, so it is a lead for review only. No adapter exists yet; Psalm taint analysis is the shipped PHP engine.
+
+## Build-tier engines
+
+Running a client's build is running code the client did not write: package manager hooks, build
+plugins and wrapper scripts all execute. `engines.allow_build` is therefore off by default and is a
+restricted key, so a scanned repository's own `codekavach.toml` cannot switch it on. While it is
+off, no build-tier adapter plans a run, and the scan's coverage notes name the engine and the
+languages it did not analyse. While it is on, the build still runs inside the same network-free
+sandbox with a scrubbed environment, so packages must be restored or vendored before the scan.
+Discovery of bytecode, archives and project files stays inside the scan root, follows no
+symbolic link, and stops at 50,000 entries.
 
 ## Adding a manifest row
 

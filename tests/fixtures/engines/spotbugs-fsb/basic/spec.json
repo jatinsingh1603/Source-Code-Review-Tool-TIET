@@ -1,0 +1,14 @@
+{
+  "engine_version": "4.8.6",
+  "output_file": "output.sarif",
+  "languages": [
+    "java"
+  ],
+  "planted_secrets": [],
+  "recording": "NOT captured from a run: written from the documented SpotBugs 4.8 SARIF output shape against the checked-in class file, which javac (--release 11, -g:none) compiled from the synthetic source beside it. Re-record with --engines-live and engines.allow_build on when SpotBugs and Find Security Bugs are installed.",
+  "settings": {
+    "engines": {
+      "allow_build": true
+    }
+  }
+}

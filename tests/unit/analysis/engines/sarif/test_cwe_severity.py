@@ -224,7 +224,15 @@ def test_confidence_from_the_engine_table_and_generic_keys(table_path: Path) -> 
 
 
 def test_the_shipped_tables_load() -> None:
-    shipped = {"eslint-security", "detekt", "rubocop-security", "pmd"}
+    shipped = {
+        "eslint-security",
+        "detekt",
+        "rubocop-security",
+        "pmd",
+        "spotbugs-fsb",
+        "dotnet-analysers",
+        "security-code-scan",
+    }
     assert set(default_cwe_fallback().engines) == shipped
     assert set(default_severity_table().engines) == {"detekt", "cppcheck", "flawfinder"}
 

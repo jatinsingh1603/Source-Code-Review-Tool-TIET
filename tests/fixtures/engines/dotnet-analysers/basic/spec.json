@@ -1,0 +1,14 @@
+{
+  "engine_version": "8.0.404",
+  "output_file": "output.sarif",
+  "languages": [
+    "csharp"
+  ],
+  "planted_secrets": [],
+  "settings": {
+    "engines": {
+      "allow_build": true
+    }
+  },
+  "recording": "NOT captured from a run: written from the documented ErrorLog SARIF 2.1 output of the .NET 8 SDK against a synthetic project, with paths under the /src mount. The obj/project.assets.json stub stands for a completed restore. Re-record with --engines-live and engines.allow_build on when the SDK is installed."
+}

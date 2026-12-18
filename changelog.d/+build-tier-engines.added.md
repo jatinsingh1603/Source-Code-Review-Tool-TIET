@@ -1,0 +1,1 @@
+Build-tier engines: SpotBugs with FindSecBugs, the .NET analysers and Security Code Scan. They stay off until the new restricted setting `engines.allow_build` is on, and the scan's coverage notes say which code they did not analyse and why.

@@ -63,3 +63,48 @@
 [engines.pmd]
 "HardCodedCryptoKey" = 321
 "InsecureCryptoIv" = 329
+
+# Find Security Bugs (find-sec-bugs.github.io/bugs.htm) names the weakness of each pattern; the
+# rows cover the patterns its documentation maps itself:
+#   PREDICTABLE_RANDOM  "Predictable Pseudo Random Number Generator", CWE-330
+#   COMMAND_INJECTION   "Potential Command Injection", CWE-78
+#   SQL_INJECTION*      "Potential SQL Injection", CWE-89 (prefix covers the JDBC, JPA, ... forms)
+#   PATH_TRAVERSAL_IN   "Potential Path Traversal (file read)", CWE-22
+#   XXE_*               "XML parsing vulnerable to XXE", CWE-611
+#   HARD_CODE_PASSWORD  "Hard Coded Password", CWE-259
+#   ECB_MODE            "ECB mode is insecure", CWE-327
+[engines.spotbugs-fsb]
+"PREDICTABLE_RANDOM" = 330
+"COMMAND_INJECTION" = 78
+"SQL_INJECTION" = 89
+"PATH_TRAVERSAL_IN" = 22
+"XXE_" = 611
+"HARD_CODE_PASSWORD" = 259
+"ECB_MODE" = 327
+
+# The .NET analysers' security rules (learn.microsoft.com, quality-rules/caNNNN) name the weakness
+# in each rule page:
+#   CA2100 SQL built from input -> 89; CA3001 SQL injection -> 89; CA3006 process command
+#   injection -> 78; CA3003 file path injection -> 22; CA3075/CA3077 insecure DTD/XML -> 611;
+#   CA5350/CA5351 weak or broken cryptography -> 327; CA5394 insecure randomness -> 330.
+[engines.dotnet-analysers]
+"CA2100" = 89
+"CA3001" = 89
+"CA3006" = 78
+"CA3003" = 22
+"CA3075" = 611
+"CA3077" = 611
+"CA5350" = 327
+"CA5351" = 327
+"CA5394" = 330
+
+# Security Code Scan (security-code-scan.github.io) lists one weakness per rule:
+#   SCS0001 command injection -> 78; SCS0002 SQL injection (LINQ) -> 89; SCS0018 path
+#   traversal -> 22; SCS0005 weak random -> 330; SCS0010 weak cipher -> 327; SCS0029 XSS -> 79.
+[engines.security-code-scan]
+"SCS0001" = 78
+"SCS0002" = 89
+"SCS0018" = 22
+"SCS0005" = 330
+"SCS0010" = 327
+"SCS0029" = 79

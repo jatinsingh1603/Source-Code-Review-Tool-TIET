@@ -1,0 +1,76 @@
+[
+  {
+    "cwe": [
+      330
+    ],
+    "engine": "spotbugs-fsb",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "4.8.6",
+    "fingerprint": "ckfp1:8fbbf90dc6d5e6d0afacb42fa8034374",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": null,
+        "end_line": 7,
+        "path": "src/main/java/org/example/tokens/TokenMaker.java",
+        "start_col": null,
+        "start_line": 7,
+        "symbol": "resetToken"
+      }
+    ],
+    "message": "The use of java.util.Random is predictable.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "SpotBugs@4.8.6"
+      ]
+    ],
+    "rule_id": "PREDICTABLE_RANDOM",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      78
+    ],
+    "engine": "spotbugs-fsb",
+    "engine_confidence": null,
+    "engine_severity": "high",
+    "engine_version": "4.8.6",
+    "fingerprint": "ckfp1:79321143fada22f0ac7dd2eebe7ecb0f",
+    "id": "cand-1",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": null,
+        "end_line": 11,
+        "path": "src/main/java/org/example/tokens/TokenMaker.java",
+        "start_col": null,
+        "start_line": 11,
+        "symbol": "archive"
+      }
+    ],
+    "message": "This usage of java/lang/Runtime.exec(Ljava/lang/String;)Ljava/lang/Process; can be vulnerable to Command Injection",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "SpotBugs@4.8.6"
+      ]
+    ],
+    "rule_id": "COMMAND_INJECTION",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

@@ -32,6 +32,7 @@ MAX_MANIFEST_BYTES: Final = 256 * 1024
 UNPINNED: Final = "unpinned"
 _VERSION: Final = re.compile(r"^[0-9][0-9A-Za-z.+_-]{0,63}$")
 _IMAGE: Final = re.compile(r"^[A-Za-z0-9][A-Za-z0-9./_:-]{0,200}@sha256:[0-9a-f]{64}$")
+_YEAR: Final = re.compile(r"^(19|20)[0-9]{2}$")
 _ENV_NAME: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 _REQUIRED: Final = (
     "pinned_version",
@@ -53,6 +54,7 @@ _KNOWN: Final = frozenset(
         "telemetry_env",
         "telemetry_args",
         "no_documented_opt_out",
+        "unmaintained_since",
     }
 )
 
@@ -81,6 +83,7 @@ class ManifestEntry:
     telemetry_env: Mapping[str, str] = field(default_factory=dict)
     telemetry_args: tuple[str, ...] = ()
     no_documented_opt_out: bool = False
+    unmaintained_since: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +113,17 @@ class LicenceRow:
     distribution: DistributionMode
     hosted_allowed: bool
     scans_proprietary_code: bool
+    unmaintained_since: str | None = None
+
+    @property
+    def stale_notice(self) -> str:
+        """The appendix line for an engine that must not be presented as current, else ``""``."""
+        if self.unmaintained_since is None:
+            return ""
+        return (
+            f"{self.engine} has had no release or commit since {self.unmaintained_since}; "
+            "it is a cross-check only and must not be presented as a current tool."
+        )
 
 
 def _fail(engine_id: str, key: str, why: str) -> ManifestError:
@@ -204,6 +218,11 @@ def _entry(engine_id: str, table: Mapping[str, Any]) -> ManifestEntry:
         telemetry_env=env,
         telemetry_args=args,
         no_documented_opt_out=no_opt_out,
+        unmaintained_since=(
+            None
+            if table.get("unmaintained_since") is None
+            else _text(engine_id, "unmaintained_since", table["unmaintained_since"], _YEAR)
+        ),
     )
 
 
@@ -301,6 +320,7 @@ def licence_inventory(
     rows = []
     for spec in specs:
         policy = effective_policy(spec, manifest)
+        row = pin_for(spec.id, manifest)
         rows.append(
             LicenceRow(
                 engine=spec.id,
@@ -309,6 +329,7 @@ def licence_inventory(
                 distribution=policy.distribution,
                 hosted_allowed=policy.hosted_allowed,
                 scans_proprietary_code=policy.scans_proprietary_code,
+                unmaintained_since=row.unmaintained_since if row is not None else None,
             )
         )
     return sorted(rows, key=lambda row: row.engine)

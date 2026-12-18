@@ -1,0 +1,39 @@
+[
+  {
+    "cwe": [
+      78
+    ],
+    "engine": "security-code-scan",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "5.6.7",
+    "fingerprint": "ckfp1:ab62e7edc98073aff94b204508a181b9",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "csharp",
+    "locations": [
+      {
+        "end_col": 57,
+        "end_line": 9,
+        "path": "Vault/Export.cs",
+        "start_col": 9,
+        "start_line": 9,
+        "symbol": null
+      }
+    ],
+    "message": "Potential command injection with Process.Start",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "SecurityCodeScan@5.6.7"
+      ]
+    ],
+    "rule_id": "SCS0001",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

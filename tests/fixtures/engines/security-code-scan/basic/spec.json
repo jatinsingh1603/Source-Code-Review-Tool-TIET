@@ -1,0 +1,14 @@
+{
+  "engine_version": "5.6.7",
+  "output_file": "output.sarif",
+  "languages": [
+    "csharp"
+  ],
+  "planted_secrets": [],
+  "settings": {
+    "engines": {
+      "allow_build": true
+    }
+  },
+  "recording": "NOT captured from a run: written from the documented SARIF output of the security-scan 5.6.7 runner against a synthetic project, with paths under the /src mount. Re-record with --engines-live and engines.allow_build on when the runner is installed."
+}

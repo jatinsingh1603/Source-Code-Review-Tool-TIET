@@ -56,6 +56,16 @@ Without them every other report format still works and the PDF is skipped with a
 
 Optional engines, found on `PATH`: [Opengrep](https://github.com/opengrep/opengrep/releases) 1.33.1 (release binary), Bandit (`uv tool install bandit==1.9.4`) and eslint-plugin-security (needs Node). `codekavach doctor` lists what it found. The Docker image already contains Opengrep and Bandit.
 
+Build-tier engines analyse compiled output or run the project's build, so they stay off until
+`engines.allow_build = true` is set in your user or command-line settings (a repository cannot set
+it). Without them the scan still runs; the coverage notes say which code went unanalysed.
+
+| Engine | Install | Needs before the scan | Lost without it |
+| --- | --- | --- | --- |
+| SpotBugs + FindSecBugs | SpotBugs 4.8 with `findsecbugs-plugin*.jar` in its `plugin` folder | compiled classes or jars in the tree | bytecode-level Java and Kotlin checks |
+| .NET analysers | the .NET 8 SDK | `dotnet restore` (the sandbox has no network) | CA2100, CA3xxx and CA5xxx findings in C# |
+| Security Code Scan | `dotnet tool install --global security-scan` | `dotnet restore` | a cross-check only; unmaintained since 2022 |
+
 ## Using a real model
 
 The `agentrouter` provider calls the AgentRouter gateway (model `gpt-5.6-sol`). Put the key in the environment, never in a file inside the repository:
