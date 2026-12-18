@@ -25,7 +25,7 @@ Mock mode answers every API call from an in-browser backend with realistic data 
 
 ## Hosted preview (GitHub Pages)
 
-The [Pages workflow](../.github/workflows/pages.yml) publishes a mock-mode build to <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> on every push to `main` that changes `ui/` (or by hand with *Run workflow*). It runs:
+The [Pages workflow](../.github/workflows/pages.yml) publishes a mock-mode build to <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> on every push to `main` that changes `ui/` or the documentation (or by hand with *Run workflow*); the documentation site goes under `/docs/` of the same Pages site. For the dashboard it runs:
 
 ```bash
 VITE_MOCK=1 VITE_BASE=/Source-Code-Review-Tool-TIET/ npm run build

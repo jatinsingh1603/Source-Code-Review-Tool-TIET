@@ -489,9 +489,32 @@ jobs:
           UV_NO_SYNC: "1"
           CODEKAVACH_CONFORMANCE_LIVE: "0"
 
+  docs:
+    # The documentation site (E41-01): strict build, external-request scan, and the docs tests,
+    # which skip in the test job because the docs group is not installed there.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras --group docs
+      - name: Build the site (strict) and scan it for external requests
+        run: make docs
+        env:
+          UV_NO_SYNC: "1"
+      - name: Documentation site tests
+        run: uv run pytest -q tests/unit/docs tests/integration/test_docs_site.py
+        env:
+          UV_NO_SYNC: "1"
+
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

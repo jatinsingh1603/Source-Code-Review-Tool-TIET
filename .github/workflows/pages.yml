@@ -1,15 +1,29 @@
 name: Pages
 
-# Publishes the dashboard (ui/) in its mock mode to GitHub Pages:
-# https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/
-# Mock mode answers every API call in the browser from synthetic fixture data
-# (ui/src/mock); the site has no server, no LLM key and no secret.
+# Publishes one GitHub Pages site with two parts:
+# - the dashboard (ui/) in its mock mode at
+#   https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/
+#   Mock mode answers every API call in the browser from synthetic fixture data
+#   (ui/src/mock); the site has no server, no LLM key and no secret.
+# - the documentation site (mkdocs.yml, E41-01) under /docs/ of the same site. A repository
+#   has one Pages site, so both are built into one artefact and deployed together.
+# Pull requests build the documentation in the docs job of ci.yml; this workflow deploys.
+# If Pages is not enabled for the repository (Settings > Pages > Source: GitHub Actions), the
+# deploy step fails with "Get Pages site failed" and nothing is published.
 
 on:
   push:
     branches: [main]
     paths:
       - "ui/**"
+      - "docs/**"
+      - "mkdocs.yml"
+      - "tools/docs/**"
+      - "src/**"  # the Python and REST API pages are generated from the code
+      - "README.md"  # docs/about/known-limits.md includes a section of it
+      - "AGENTS.md"
+      - "pyproject.toml"
+      - "uv.lock"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -55,6 +69,18 @@ jobs:
         run: |
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras --group docs
+      - name: Build the documentation site into /docs/ (strict) and scan it for external requests
+        env:
+          UV_NO_SYNC: "1"
+          NO_MKDOCS_2_WARNING: "1"
+        run: |
+          uv run mkdocs build --strict --site-dir ui/dist/docs
+          uv run python tools/docs/assets.py ui/dist/docs
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ui/dist

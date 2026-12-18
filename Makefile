@@ -16,7 +16,7 @@ PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
 	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
-	changelog-draft changelog-check docs-check claims prepush
+	changelog-draft changelog-check docs-check docs docs-serve claims prepush
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "} {printf "  %-18s %s\n", $$1, $$2}'
@@ -108,9 +108,17 @@ licences: ## Check dependency licences against the policy in pyproject.toml (E01
 lock-check: ## Check that uv.lock matches pyproject.toml
 	uv lock --check
 
-docs-check: ## Check Markdown links, anchors and style offline, and the ADR index
+docs-check: ## Check Markdown links, anchors and style offline, the ADR index and the site navigation
 	uv run python tools/dev/check_docs.py
 	uv run python tools/dev/new_adr.py --check
+	uv run python tools/docs/check_nav.py
+
+docs: ## Build the documentation site into site/ (strict: any warning fails), then scan it for external requests
+	NO_MKDOCS_2_WARNING=1 uv run --group docs mkdocs build --strict --site-dir site
+	uv run python tools/docs/assets.py site
+
+docs-serve: ## Preview the documentation site on http://127.0.0.1:8000
+	NO_MKDOCS_2_WARNING=1 uv run --group docs mkdocs serve --dev-addr 127.0.0.1:8000
 
 claims: ## List lines with claim words for review: make claims files="README.md docs/PLAN.md"
 	@if [ -z "$(files)" ]; then echo "usage: make claims files=\"README.md docs/PLAN.md\"" >&2; exit 2; fi
