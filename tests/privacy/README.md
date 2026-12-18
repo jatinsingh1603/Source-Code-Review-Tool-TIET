@@ -26,6 +26,7 @@ Rules:
 | Control | Modules |
 |---|---|
 | Ledger tamper evidence | `test_ledger_tamper.py` |
+| External engines are isolated (repository configuration hidden, no secret-shaped value in the child, loopback only where namespaces work) | `test_engine_isolation.py` |
 | Policy can only tighten | `test_policy_floor.py` |
 | The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
 | Minimisation does not quietly cost findings | `test_level_differential.py` |
@@ -35,4 +36,4 @@ Rules:
 
 ## Not yet here
 
-Issue #256 also asks for an engine-isolation module (external engines with no network, a read-only mount and repository tool configuration ignored), a 95 per cent coverage floor for `codekavach.privacy`, and a release helper that refuses to tag without a green privacy run. They are open.
+Issue #256 also asks for a 95 per cent coverage floor for `codekavach.privacy` (the privacy tier alone covers far less today, so the floor needs new tests first) and a release helper that refuses to tag without a green privacy run (which needs a recorded run, and CI is off). Both are open. `test_engine_isolation.py` checks what CodeKavach hands each engine; a run of the real engines against a hostile configuration belongs in the nightly tier.
