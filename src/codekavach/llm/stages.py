@@ -236,12 +236,16 @@ class LlmReviewStage:
         with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as egress:
             # E22-03: the response cache, the scan budget and retries wrap the egress session
             llm = ctx.config.llm
+            # per_request pseudonyms make every payload unique, so a cached verdict never matches
+            fresh_names = ctx.config.privacy.pseudonym.link_mode == "per_request"
+            if fresh_names and llm.cache:
+                _log.info("llm_cache_disabled", reason="link_mode_per_request")
             managed = ManagedSession.for_settings(
                 egress,
                 provider_settings,
                 limits=llm.budget,
                 cache=ResponseCache(ctx.state_dir / CACHE_DIR)
-                if llm.cache and not ctx.no_send
+                if llm.cache and not ctx.no_send and not fresh_names
                 else None,
                 max_retries=llm.max_retries,
                 state_dir=ctx.state_dir,

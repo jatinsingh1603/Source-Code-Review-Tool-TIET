@@ -1793,10 +1793,11 @@
       "properties": {
         "link_mode": {
           "default": "per_scan",
-          "description": "per_scan keeps one name for an identifier across a scan; per_request renames it afresh in every request, which defeats the verdict cache and cross-slice reasoning.",
+          "description": "per_scan keeps one name for an identifier across a scan; per_request renames it afresh in every request, which defeats the verdict cache and cross-slice reasoning; per_engagement keeps one name across every scan of the project (the vault's project salt), so the provider can link scans too.",
           "enum": [
             "per_scan",
-            "per_request"
+            "per_request",
+            "per_engagement"
           ],
           "title": "Link Mode",
           "type": "string"

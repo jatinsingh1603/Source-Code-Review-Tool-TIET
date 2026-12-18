@@ -8,9 +8,11 @@ has seen for that provider. ``AggregationBudget.would_exceed`` answers before a 
 so a slice that would push the account over ``privacy.egress.aggregation_budget_pct`` is refused
 (fail closed) instead of being disclosed and then noticed.
 
-The account is a local file below the state directory (mode 0600, atomic replace). It is advisory
-bookkeeping for a control, not a secret store: losing it resets the engagement figures, never the
-per-scan ones, which the egress guard also enforces from the in-memory disclosure record.
+The account is a local file below the state directory (mode 0600, atomic replace). A missing
+file is a fresh account. A file that exists but cannot be read or parsed fails closed (I4): the
+account is ``exhausted``, ``would_exceed`` answers True for every slice while any ceiling is below
+100 percent, and ``save`` leaves the file as it is for the operator to inspect and remove, because
+treating a tampered account as empty would permit exactly the disclosure it exists to bound.
 
 Not delivered here (research notes only): slice-shape uniqueness and cover traffic.
 """
@@ -73,8 +75,14 @@ class ExposureAccount:
         self._pepper = secrets.token_bytes(PEPPER_BYTES)
         # provider -> scan -> file key -> intervals
         self._data: dict[str, dict[str, dict[str, IntervalSet]]] = {}
-        if path is not None:
+        self._exhausted = False
+        if path is not None and path.exists():
             self._load(path)
+
+    @property
+    def exhausted(self) -> bool:
+        """True when the stored account could not be read: every budgeted slice is refused."""
+        return self._exhausted
 
     # ---- persistence -------------------------------------------------------------------
 
@@ -88,12 +96,13 @@ class ExposureAccount:
                         bucket = self._data.setdefault(provider, {}).setdefault(scan, {})
                         for start, end in spans:
                             bucket.setdefault(key, IntervalSet()).add(start, end)
-        except (OSError, ValueError, KeyError, TypeError):
-            self._data = {}  # unreadable: start over rather than fail the scan
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            self._data = {}
+            self._exhausted = True  # unreadable or corrupt: budget exhausted, never empty
 
     def save(self) -> None:
         """Write the account atomically with mode 0600; a no-op without a path."""
-        if self._path is None:
+        if self._path is None or self._exhausted:
             return
         body = {
             "pepper": self._pepper.hex(),
@@ -163,7 +172,12 @@ class ExposureAccount:
     def would_exceed(
         self, budget: AggregationBudget, scan_id: str, provider_id: str, slice_: CodeSlice
     ) -> bool:
-        """True when disclosing ``slice_`` would pass a ceiling of ``budget``."""
+        """True when disclosing ``slice_`` would pass a ceiling of ``budget``.
+
+        Always True for an ``exhausted`` account while any ceiling is below 100 percent.
+        """
+        if self._exhausted and budget.active:
+            return True
         if budget.scan_pct < _PERCENT and (
             self.would_reach_pct(scan_id, provider_id, slice_, "scan") > budget.scan_pct
         ):

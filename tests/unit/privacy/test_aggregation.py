@@ -68,3 +68,31 @@ def test_lines_never_exceed_distinct_lines(spans: list[tuple[int, int]]) -> None
     for start, count in spans:
         account.record("s", "p", _slice("a.py", start, count))
     assert account.snapshot("p", scope="scan", scan_id="s").lines <= 70
+
+
+def test_a_missing_account_file_is_a_fresh_account(tmp_path: Path) -> None:
+    account = ExposureAccount(100, path=tmp_path / "exposure.json")
+    assert not account.exhausted
+    assert not account.would_exceed(
+        AggregationBudget(scan_pct=50.0), "s", "p", _slice("a.py", 1, 5)
+    )
+
+
+def test_a_corrupt_account_is_exhausted_not_empty(tmp_path: Path) -> None:
+    """I4: an unreadable account blocks every budgeted slice and is left for the operator."""
+    for garbage in ("{not json", '{"pepper": "zz", "data": {}}', "[]", '{"data": {}}', ""):
+        file = tmp_path / "exposure.json"
+        file.write_text(garbage, encoding="utf-8")
+        account = ExposureAccount(100, path=file)
+        assert account.exhausted
+        assert account.would_exceed(
+            AggregationBudget(scan_pct=99.0), "s", "p", _slice("a.py", 1, 1)
+        )
+        assert account.would_exceed(
+            AggregationBudget(engagement_pct=99.0), "s", "p", _slice("a", 1, 1)
+        )
+        # no ceiling below 100 percent: there is no budget to exhaust
+        assert not account.would_exceed(AggregationBudget(), "s", "p", _slice("a.py", 1, 1))
+        account.record("s", "p", _slice("a.py", 1, 1))
+        account.save()
+        assert file.read_text(encoding="utf-8") == garbage  # kept as found, never overwritten

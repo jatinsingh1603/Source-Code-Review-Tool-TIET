@@ -229,7 +229,7 @@ level = "L3"
 
 #~ How identifiers are renamed.
 [privacy.pseudonym]
-#~ per_scan keeps one name for an identifier across a scan; per_request renames it afresh in every request, which defeats the verdict cache and cross-slice reasoning.
+#~ per_scan keeps one name for an identifier across a scan; per_request renames it afresh in every request, which defeats the verdict cache and cross-slice reasoning; per_engagement keeps one name across every scan of the project (the vault's project salt), so the provider can link scans too.
 # link_mode = "per_scan"
 #~ Append an analysis-derived role (cred, authz, sanitised, tainted, sink_arg) to a pseudonym. Leave off in a client engagement until the leakage arm has measured it.
 # role_hints = false

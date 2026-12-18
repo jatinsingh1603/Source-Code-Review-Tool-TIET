@@ -38,12 +38,14 @@ from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.llm.cache import CACHE_DIR
 from codekavach.privacy.egress.guard import EgressGuard
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.egress.models import EgressDecision
 from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
+from codekavach.privacy.pseudonymise.linkage import measure_linkability
 from codekavach.privacy.redact.redactor import Redactor
 from codekavach.privacy.restore.models import RestoredVerdict
 from codekavach.privacy.stages import (
@@ -358,6 +360,42 @@ def test_per_request_link_mode_shares_no_token_between_payloads_and_still_restor
     assert not failures_of(run.outcome, "restore")
     reviewed = [f for f in run.findings if f.provenance.llm_reviews]
     assert len(reviewed) == len(run.verdicts) == len(run.payloads)
+    # E26-01: the measure agrees, zero by construction under per_request, not under per_scan
+    unlinked = measure_linkability(run.payloads)
+    assert (unlinked.shared_fraction, unlinked.linked_pairs, unlinked.co_occurrences) == (0.0, 0, 0)
+    linked = measure_linkability(sent.payloads)
+    assert linked.shared_fraction > 0 and linked.linked_pairs > 0 and linked.co_occurrences > 0
+    # every payload is unique, so the response cache is never written
+    assert not (run.outcome.state_dir / CACHE_DIR).exists() or not any(
+        (run.outcome.state_dir / CACHE_DIR).rglob("*.json")
+    )
+
+
+def test_per_engagement_keeps_one_name_across_scans_of_a_project(tmp_path: Path) -> None:
+    """E26-01: per_engagement pseudonymises with the vault's project salt, so two scans agree."""
+    project = copy_fixture(tmp_path)
+    mode: dict[str, object] = {"privacy": {"pseudonym": {"link_mode": "per_engagement"}}}
+    first = run_and_capture(project, home="home-engaged", overrides=mode)
+    second = run_and_capture(project, home="home-engaged", overrides=mode)
+    assert first.payloads
+    assert _by_site(first) == _by_site(second)
+    assert not failures_of(second.outcome, "restore")
+    assert len(second.verdicts) == len(second.payloads)
+
+
+def test_a_corrupt_exposure_account_blocks_every_budgeted_request(tmp_path: Path) -> None:
+    """E26-01 and I4: an unreadable account is an exhausted budget, never an empty one."""
+    project = copy_fixture(tmp_path)
+    first = run_and_capture(project, home="home-corrupt")
+    exposure = first.outcome.state_dir / "exposure.json"
+    exposure.write_text("{not an account", encoding="utf-8")
+    budget: dict[str, object] = {"privacy": {"egress": {"aggregation_budget_pct": 99.0}}}
+    second = run_and_capture(project, home="home-corrupt", overrides=budget)
+    assert second.payloads and second.verdicts == []
+    assert {r.outcome for r in second.ledger} == {EgressOutcome.BLOCKED}
+    assert {r.block_code for r in second.ledger} == {"aggregation_budget"}
+    assert len(second.findings) == len(second.candidates)
+    assert exposure.read_text(encoding="utf-8") == "{not an account"
 
 
 def test_a_scan_at_l4_sends_facts_only_and_restores_to_real_lines(root: Path) -> None:

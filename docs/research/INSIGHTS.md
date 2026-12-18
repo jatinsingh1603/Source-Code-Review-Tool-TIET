@@ -510,6 +510,8 @@ Supporting contributions that are individually modest but new in combination:
 15. **Reproducibility.** How to make LLM-dependent results reproducible enough for artefact evaluation given non-deterministic inference and model deprecation: cassette replay, open-weight reruns, or both?
 16. **Sustainability.** CodeGate and LLM Guard were archived within about two years. What keeps the rule pack, engine adapters and provider-capability table maintained after the university project ends?
 
+Research notes on questions 2, 7 and 11 (E26-01), each marked research-only: [slice-shape uniqueness](notes/slice-shape-k-anonymity.md), [cover traffic](notes/cover-traffic.md) and [an adaptive local attacker](notes/adaptive-local-attacker.md).
+
 ---
 
 ## Appendix A. Source caveats that affect citations

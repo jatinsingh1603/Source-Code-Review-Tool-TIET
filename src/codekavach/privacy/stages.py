@@ -102,6 +102,13 @@ from codekavach.privacy.policy.engine import PolicyEngine
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
+from codekavach.privacy.pseudonymise.linkage import (
+    SALT_MODES,
+    LinkMode,
+    request_nonce,
+    requires_fresh_mappings,
+    salt_for,
+)
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import Redactor
 from codekavach.privacy.slicing.base import SlicingError
@@ -358,19 +365,20 @@ def open_egress_session(
 def _names(
     generator: PseudonymGenerator,
     previous: PseudonymGenerator | None,
-    nonce: str,
+    request: tuple[str, str],
     *,
     per_request: bool,
 ) -> PseudonymGenerator:
     """The generator of one payload: the scan's, or in per_request mode a fresh one per payload.
 
-    A per-request generator is unlinkable from the others; its numbers continue after the ones
-    the previous request used, so a token never stands for two originals in the scan's vault.
+    A per-request generator is unlinkable from the others: its salt is ``linkage.salt_for`` of
+    ``request`` (scan id, request id); its numbers continue after the ones the previous request
+    used, so a token never stands for two originals in the scan's vault.
     """
     if not per_request:
         return generator
     after = previous.high_water() if previous is not None else None
-    return generator.for_request(nonce.encode(), after=after)
+    return generator.for_request(request_nonce(*request), after=after)
 
 
 def _withheld_code(*, never_send: bool, level: PrivacyLevel) -> WithheldCode | None:
@@ -446,7 +454,8 @@ class PrivacyPrepareStage:
         generator = PseudonymGenerator(ctx.scan_salt)
         # per_request: a fresh, unlinkable generator per payload whose numbers continue after
         # the ones already used, so each token still names one original for the restore stage.
-        per_request = ctx.config.privacy.pseudonym.link_mode == "per_request"
+        link_mode = LinkMode(ctx.config.privacy.pseudonym.link_mode)
+        per_request = requires_fresh_mappings(link_mode)
         previous: PseudonymGenerator | None = None
         engine = Pseudonymiser(project_root=ctx.source_root)
         budget = SliceBudget(ctx.config.privacy.slice.max_tokens)
@@ -464,6 +473,10 @@ class PrivacyPrepareStage:
             settings=ctx.config,
             create=True,
         ) as vault:
+            if SALT_MODES[link_mode] == "project":  # per_engagement: one name in every scan
+                generator = PseudonymGenerator(
+                    salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
+                )
             only = frozenset(ctx.config.llm.review_only)
             if only:  # the on-demand review of chosen findings: the others are not reviewed
                 candidates = [c for c in candidates if c.fingerprint in only]
@@ -524,7 +537,12 @@ class PrivacyPrepareStage:
                     limited += sliceable  # kept, not sent
                     continue
                 with guard_item(ctx, str(candidate.id), ITEM_EXCEPTION):
-                    names = _names(generator, previous, str(candidate.id), per_request=per_request)
+                    names = _names(
+                        generator,
+                        previous,
+                        (str(ctx.scan_id), str(candidate.id)),
+                        per_request=per_request,
+                    )
                     previous = names  # its numbers count as used even if this item fails
                     try:
                         outcome = self._one(

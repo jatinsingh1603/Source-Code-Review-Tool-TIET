@@ -329,11 +329,13 @@ class EgressSettings(SectionModel):
 class PseudonymSettings(SectionModel):
     """How identifiers are renamed (E09)."""
 
-    link_mode: Literal["per_scan", "per_request"] = Field(
+    link_mode: Literal["per_scan", "per_request", "per_engagement"] = Field(
         default="per_scan",
         description=(
             "per_scan keeps one name for an identifier across a scan; per_request renames it "
-            "afresh in every request, which defeats the verdict cache and cross-slice reasoning."
+            "afresh in every request, which defeats the verdict cache and cross-slice reasoning; "
+            "per_engagement keeps one name across every scan of the project (the vault's project "
+            "salt), so the provider can link scans too."
         ),
     )
     role_hints: bool = Field(

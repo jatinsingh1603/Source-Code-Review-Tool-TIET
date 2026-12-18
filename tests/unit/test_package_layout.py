@@ -215,6 +215,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.pseudonymise.engine",
         "codekavach.privacy.pseudonymise.literals",
         "codekavach.privacy.pseudonymise.linemap",
+        "codekavach.privacy.pseudonymise.linkage",
         "codekavach.privacy.pseudonymise.numbers",
         "codekavach.privacy.pseudonymise.plan",
         "codekavach.privacy.pseudonymise.renamers.base",
