@@ -6,7 +6,7 @@
   "docstring": 1.0,
   "hex": 1.0,
   "interpolation": 1.0,
-  "log_statement": 0.5,
+  "log_statement": 1.0,
   "multiline_string": 1.0,
   "structured_data": 1.0
 }

@@ -1,0 +1,1 @@
+The canary detection test now compares a detected line with the materialised line of each canary, shifted past any multi-line value above it, so a canary in a log statement below a private key is no longer counted as missed. Log-statement recall is recorded as 1.0.

@@ -2,7 +2,8 @@
 
 Issue E28-02. Detection is measured on the materialised corpus with the detectors a default scan
 registers, before any pseudonymisation: a canary counts as detected when a detected span overlaps
-its line. Recall per placement class is recorded in ``tests/golden/privacy/canary_detection.json``
+its line (the manifest's template line, shifted past any multi-line value written above
+it). Recall per placement class is recorded in ``tests/golden/privacy/canary_detection.json``
 and a class whose recall falls below the recorded figure fails with the class named, never the
 value. Raise the record with ``CODEKAVACH_UPDATE_GOLDEN=1`` once a detector improves.
 """
@@ -19,7 +20,7 @@ from codekavach.core.models import RawCode
 from codekavach.ingest.langdetect import detect_language
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.stages import detector_registry
-from tests.support.canary import Canary, load_canaries, materialise
+from tests.support.canary import Canary, load_canaries, materialise, materialised_line
 
 BASELINE = Path(__file__).resolve().parents[1] / "golden" / "privacy" / "canary_detection.json"
 DETECTED_KINDS = frozenset({"secret", "pii"})
@@ -56,7 +57,7 @@ def detected(corpus: Path, canaries: tuple[Canary, ...]) -> dict[str, bool]:
             registry=registry,
         )
         covered[name] = {n for s in spans for n in _lines_of(s.start_byte, s.end_byte, starts)}
-    return {c.id: c.line in covered[c.file] for c in canaries}
+    return {c.id: materialised_line(c.file, c.line) in covered[c.file] for c in canaries}
 
 
 def recall_by_placement(canaries: tuple[Canary, ...], found: dict[str, bool]) -> dict[str, float]:

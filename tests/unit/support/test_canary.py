@@ -1,5 +1,7 @@
 """The canary corpus helper (E28-02): manifest agreement, value forms and silent failures."""
 
+from pathlib import Path
+
 import pytest
 
 from tests.support.canary import (
@@ -11,6 +13,8 @@ from tests.support.canary import (
     load_canaries,
     manifest_entries,
     markers,
+    materialise,
+    materialised_line,
     resolve,
     written,
 )
@@ -96,3 +100,15 @@ def test_a_failure_names_the_canary_and_never_its_value() -> None:
     assert "CN-T-001" in str(failure.value)
     assert "ledger 3" in str(failure.value)
     assert "SyntheticValue1234" not in str(failure.value)
+
+
+def test_a_manifest_line_maps_to_the_materialised_line_that_holds_the_value(tmp_path: Path) -> None:
+    corpus = materialise(tmp_path)
+    shifted = 0
+    for canary in load_canaries():
+        lines = (corpus / canary.file).read_text(encoding="utf-8").splitlines()
+        number = materialised_line(canary.file, canary.line)
+        shifted += number != canary.line
+        first = canary.forms[0].splitlines()[0]
+        assert first.casefold() in lines[number - 1].casefold(), canary.id
+    assert shifted, "no canary sits below a multi-line value, so the shift goes untested"

@@ -95,6 +95,22 @@ def markers(root: Path = CANARY_ROOT) -> list[tuple[str, int, str | None, str]]:
     return found
 
 
+def materialised_line(file: str, line: int, root: Path = CANARY_ROOT) -> int:
+    """The line of the materialised ``file`` on which template ``line`` starts.
+
+    A multi-line value (a PEM block) written by a marker pushes every later line down, so a
+    manifest line, which counts template lines, needs this shift before it is compared with a
+    line of the materialised corpus.
+    """
+    template = (root / file).read_text(encoding="utf-8").splitlines()
+    shift = sum(
+        written(match["encoding"], resolve(match["ref"])).count("\n")
+        for text in template[: line - 1]
+        for match in MARKER.finditer(text)
+    )
+    return line + shift
+
+
 def manifest_entries(root: Path = CANARY_ROOT) -> list[dict[str, Any]]:
     document = yaml.safe_load((root / MANIFEST).read_text(encoding="utf-8"))
     assert document["schema_version"] == 1
