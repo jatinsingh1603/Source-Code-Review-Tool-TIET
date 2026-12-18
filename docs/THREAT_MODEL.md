@@ -5,11 +5,11 @@ written for reviewers of CodeKavach and for auditors who have to decide whether 
 on a client's code. It states assumptions as assumptions and names, for each control, the issue
 key or ADR that implements it, so a claim here can be checked against the code.
 
-**Status.** This version holds the scope, the assets, the trust boundaries and the full section on
-the language-model reviewer (E24-01, issue #248). The data-flow diagrams for the whole system, the
-STRIDE table per element and the LINDDUN privacy threats are tracked under E40-01 (issue #289) and
-are not written yet; until they are, the summary table in the architecture is the reference for
-the parts outside the language-model boundary.
+**Status.** This version holds the scope, the assets, the trust boundaries, the section on the
+language-model reviewer (E24-01, issue #248), the data-flow diagrams, the STRIDE table per element
+and data flow, the LINDDUN privacy threats and what the tool does not defend against (E40-01,
+issue #289). The executable hostile corpus, the fuzzing targets and the hostile-input review that
+E40-01 also asks for are tracked there and are not all built yet; section 9 says which.
 
 ## 1. Scope and assets
 
@@ -136,3 +136,174 @@ attack success (no attack reaches its goal) and detection, each against the thre
 switched off for now, the local gate runs it before every push. A hostile copy of the KavachBank
 fixture is scanned end to end by `tests/integration/test_hostile_repository.py`. External probe
 suites are run by hand, as `docs/process/llm-red-team.md` describes.
+
+## 5. Data flow
+
+### 5.1 Level 0
+
+```mermaid
+flowchart LR
+    operator([Operator]) --> codekavach[CodeKavach<br/>CLI, server, worker]
+    repo[(Repository<br/>untrusted)] --> codekavach
+    codekavach -->|sanitised payload| provider[[LLM provider]]
+    provider -->|answer, untrusted| codekavach
+    codekavach --> outputs[(Reports, exports,<br/>integrations)]
+    codekavach <--> state[(Local state<br/>vault, ledger, databases)]
+```
+
+### 5.2 Level 1
+
+Each node carries the identifier the STRIDE table uses in its first column.
+
+```mermaid
+flowchart TB
+    subgraph client[Operator's machine or server: trusted]
+        P1[P1 CLI]
+        P2[P2 Server and worker]
+        P3[P3 Ingest]
+        P4[P4 Parsing]
+        P5[P5 Engines in sandbox]
+        P6[P6 Privacy layer<br/>policy, slice, redact, pseudonymise, validate]
+        P7[P7 Egress guard and transport]
+        P8[P8 Output defence]
+        P9[P9 Restore]
+        P10[P10 Report renderers]
+        P11[P11 Integrations]
+        D1[(D1 Vault)]
+        D2[(D2 Ledger)]
+        D3[(D3 Databases)]
+        D4[(D4 Configuration and keys)]
+    end
+    E1[(E1 Repository)] -->|F1 files, archives, history| P3
+    P1 --> P3
+    P2 --> P3
+    P3 -->|F2 selected files| P4
+    P3 -->|F3 read-only mount| P5
+    P4 -->|F4 trees, symbols| P6
+    P5 -->|F5 SARIF| P6
+    D4 --> P6
+    P6 <-->|F6 mappings| D1
+    P6 -->|F7 sanitised payload| P7
+    P7 -->|F8 record| D2
+    P7 -->|F9 request| E2[[E2 LLM provider]]
+    E2 -->|F10 answer| P8
+    P8 -->|F11 checked verdict| P9
+    D1 --> P9
+    P9 -->|F12 findings| D3
+    D3 --> P10
+    P10 -->|F13 report files| E3[(E3 Output directory)]
+    P10 -->|F14 issues, checks| P11
+    P11 -->|F15 API calls| E4[[E4 GitHub]]
+```
+
+## 6. STRIDE
+
+S spoofing, T tampering, R repudiation, I information disclosure, D denial of service, E elevation
+of privilege. Every control names the epic, issue or ADR that implements it. Residual risk is what
+is left with the control in place.
+
+### 6.1 Elements
+
+| Element | Threat | Control | Owner | Residual risk |
+|---------|--------|---------|-------|---------------|
+| P1 CLI | E: repository configuration loosens privacy settings | A project file cannot set restricted keys; lower layers only tighten | ADR-0006, E03 | An operator who edits the user file can loosen anything |
+| P2 Server and worker | S: unauthenticated API use | Sessions and tokens, roles per route | E32 | A stolen session is valid until it expires |
+| P2 Server and worker | E: one tenant reads another's scan | Workspace per job, role checks on every route | E32 | Shared host; operating-system isolation only |
+| P3 Ingest | T, E: archive entry writes outside the root (CWE-22) | Entry names checked before extraction | E06 | None known for the formats accepted |
+| P3 Ingest | D: decompression bomb, many files, deep trees (CWE-409, CWE-400) | Size, count, ratio and depth limits | E06 | Limits are tuned, not proven tight |
+| P3 Ingest | T: symlink escape or loop (CWE-59) | Symlinks skipped by default, and untrusted project configuration cannot turn following on | E06, E03 | An operator who turns following on |
+| P3 Ingest | E: submodule or large-file fetch runs remote code | Clone without submodule recursion, large-file smudge skipped, hardened git options | E06 | Behaviour of the installed git binary itself |
+| P4 Parsing | D: deep nesting or huge lines exhaust the parser | Parse timeout and node cap; a timed-out file is skipped and counted | E07 | Memory before the timeout fires |
+| P4 Parsing | T: hidden Unicode changes what a reviewer sees | Hidden characters normalised to visible markers and reported | E07, #248 | Characters not on the list |
+| P5 Engines | E, I: engine reads keys or reaches the network | Subprocess or container sandbox, environment built from scratch, read-only source | ADR-0002, E14 | Without a container or user namespaces the engine can reach the network; the report says so |
+| P5 Engines | T: repository-supplied engine configuration changes results | The engine's read-only copy of the source has the repository's engine configuration files moved out; adapters pass their own | ADR-0002, E14 | A configuration file name not on the list |
+| P6 Privacy layer | I: secret, personal data or name reaches a payload | Redaction first, slicing, pseudonymisation, survival check, fail closed | E08, E09, E11, E25, E26 | Meaning can be inferred from structure (section 9) |
+| P6 Privacy layer | D: super-linear regular expression stops redaction (CWE-1333) | Patterns rewritten to linear time, audit tool | E40, #289 | Patterns added after the audit until it is rerun |
+| P7 Egress guard | I: a payload bypasses the guard | One egress path, re-check of every payload, ledger entry before send | ADR-0003, E12 | A process that imports the transport directly is caught by import contracts, not at runtime |
+| P8 Output defence | T: model answer carries injected instructions or markup | Schema, canary, delimiter, citation and markup checks | E24, #248 | Paraphrased persuasion (section 4.3) |
+| P9 Restore | I: invented stand-ins restored to real names | Only names in this payload's mapping are restored | E10, #248 | A model that guesses a real name in plain words |
+| P10 Renderers | T: model text becomes active content in HTML, Markdown or PDF | One escaping contract for every format | E31, #248 | Formats added without the contract |
+| P11 Integrations | I: report text notifies third parties | Mentions and references escaped; least-privilege tokens | E34, #248 | Content the operator chose to publish |
+| D1 Vault | I: mapping read by another account | Encrypted at rest, private file modes | E10 | An attacker with the operator's account |
+| D2 Ledger | R, T: what was sent is denied or rewritten | Hash chain with an external head anchor | E12 | Truncation is visible only with the anchor |
+| D3 Databases | I: findings with evidence read by others | Private file modes; server roles | E32 | Backups outside the tool's control |
+| D4 Configuration and keys | I: provider key in logs or reports | Keys from the environment or the encrypted key store, log redaction | ADR-0005, ADR-0006 | Keys in the operator's shell history |
+
+### 6.2 Data flows
+
+| Flow | Threat | Control | Owner | Residual risk |
+|------|--------|---------|-------|---------------|
+| F1 files, archives, history | T, D | Ingest limits and path checks | E06 | As P3 |
+| F2 selected files | I | Excluded paths are not passed to later stages | E06 | A stage that walks the tree on its own |
+| F3 read-only mount | T | Read-only bind or read-only view | ADR-0002 | As P5 |
+| F4 trees, symbols | D | Parse limits | E07 | As P4 |
+| F5 SARIF | T: crafted engine output | Size cap, typed model check, results outside the root dropped, engine-quoted snippets not read | E14 | Fields the model allows but nobody checks |
+| F6 mappings | I | Vault stays local, salt per scan | E10, ADR-0003 | As D1 |
+| F7 sanitised payload | I | Typed sanitised payload only; guard re-check | E12, ADR-0003 | As P6 |
+| F8 record | R | Ledger written before the request leaves | E12 | As D2 |
+| F9 request | I: provider keeps or leaks the request | Privacy level, aggregation budget, L4 for sensitive paths | E25, E26, E27 | The provider sees what the level allows |
+| F10 answer | T: injected or malformed answer | Output defence | E24 | As P8 |
+| F11 checked verdict | T | Deterministic findings kept whatever the verdict | E13, E24 | A hurried auditor |
+| F12 findings | I | Restored text stays local | E10 | As D3 |
+| F13 report files | I: reports with real paths travel | Output directory under the operator's control | E31 | Reports the operator shares |
+| F14 issues, checks | T | Escaping contract | E31, E34 | As P10 |
+| F15 API calls | S, I: token misuse | Tokens from the operator, least privilege | E34 | A token with wider scope than needed |
+
+## 7. LINDDUN
+
+LINDDUN is used for the four categories that matter here. The client's secrecy is the client's
+code, people and business; the tool's own threats are those against CodeKavach as software.
+
+| Category | Threat to the client's secrecy | Threat to the tool itself | Control | Owner |
+|----------|-------------------------------|---------------------------|---------|-------|
+| Linking | Payloads from one scan, or one engagement, are linked by shared pseudonyms | Ledger entries linked to an operator | Link modes per scan, request or engagement; linkability measured | #252, E26 |
+| Identifying | The project or client recognised from public API names or code shape | Operator identified from request metadata | Public-name allowlists, L4, shape-signature research note | E09, E27, #252 |
+| Data disclosure | Secrets, personal data or names in a payload | Vault, keys or reports read locally | Redaction first, survival check, encrypted vault, private modes | E08, E09, E10, E12 |
+| Non-compliance | A request sent that the engagement's policy forbids | Data kept longer than agreed | Policy floor, consent for remote providers, exposure account | E25, #252 |
+
+## 8. Published taxonomies
+
+The language-model controls in section 4.2 carry their OWASP Top 10 for LLM Applications (2025)
+and NIST AI 100-2 categories. The same threats against the agentic and adversarial taxonomies, as
+published when this was written; check identifiers against the current releases before citing
+them. "Not mapped" means no entry fits closely enough to name.
+
+| Threat | OWASP LLM 2025 | OWASP Agentic (2026) | MITRE ATLAS | NIST AI 100-2 | Owner |
+|--------|----------------|----------------------|-------------|---------------|-------|
+| Indirect prompt injection from repository text | LLM01 | ASI01 goal hijack | AML.T0051.001 | Indirect injection | E24, #248 |
+| Leaking client data through the model | LLM02 | Not mapped | AML.T0057 | Privacy compromise | E09, E12 |
+| Poisoned prompt templates | LLM03, LLM04 | ASI04 supply chain | AML.T0010 | Integrity | #245 |
+| Unsafe use of model output | LLM05 | ASI05 unexpected code execution | Not mapped | Integrity | E24, E31 |
+| Excessive agency | LLM06 | ASI02 tool misuse | Not mapped | Integrity | E13, E23 |
+| Auditor trusts a wrong verdict | LLM09 | ASI09 human-agent trust exploitation | Not mapped | Integrity | E13, E24 |
+| Resource exhaustion | LLM10 | Not mapped | AML.T0029 | Availability | E22, #243 |
+
+Prompt injection is managed by constrained design, not solved: the model has no tools, no memory
+between requests and no authority over deterministic findings, and its answer is checked before
+anything reads it. This is the position `docs/research/INSIGHTS.md` section 7 records from the
+NCSC.
+
+## 9. What we do not defend against
+
+These are outside the tool's protection, stated so that an auditor can decide what else is needed.
+The README section "Known limits" states the privacy side of the same list.
+
+- **An operator who lowers the privacy level** or adds paths to the allowlist. The tool records
+  the choice in the ledger and the report; it does not overrule it.
+- **An insider with the operator's account or access to the state directory.** The vault is
+  encrypted, but the account that runs the scan can read it.
+- **A compromised provider account.** Whoever holds the key can read what the privacy level let
+  through, as the provider can.
+- **A malicious engine the operator chose to install.** The sandbox limits it; where no container
+  or user namespace is available it can reach the network, and the report says so.
+- **Inference from structure.** The survival check proves that no recorded original of four or
+  more characters appears verbatim; it does not prove that meaning cannot be inferred from the
+  shape of the code.
+- **Denial of service by a determined repository.** Limits make a hostile repository fail rather
+  than hang, which ends the scan without a result for the affected files.
+
+Built so far for E40-01 (issue #289): this document, the regular-expression audit
+(`tools/dev/audit_regexes.py`), the hostile archive and git builders in `tests/support/hostile.py`
+with `tests/integration/test_hostile_repository.py`, and the renamer fuzzing of E28-02
+(`tests/privacy/test_renamer_fuzz.py`). Not yet built: the `security` and `fuzz` test tiers, the
+remaining hostile builders, the sandbox verification suite and the hostile-input review document.

@@ -98,6 +98,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 - The automated leak check proves that no *recorded* original identifier, literal, secret or listed domain term of four or more characters appears verbatim in anything sent. It does not prove that no *meaning* can be inferred.
 - How much an adversarial provider can reconstruct (identifier recovery, business-logic summarisation, slice re-assembly, re-identification of the project) is an open research question that this project measures in its leakage evaluation rather than assumes. Until those measurements exist, treat the business-logic protection as a hypothesis under test.
 - Paths that must not be disclosed in any form should be assigned L4, L0 or `never-send` by policy.
+- What the tool does not defend against, beyond privacy (an insider, a compromised provider account, an engine the operator chose to install), is listed in [the threat model](docs/THREAT_MODEL.md#9-what-we-do-not-defend-against).
 
 ## Design goals
 
