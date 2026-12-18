@@ -21,6 +21,7 @@ from codekavach.analysis.engines.adapters.gosec import GosecAdapter
 from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.opengrep import OpengrepAdapter
+from codekavach.analysis.engines.adapters.pmd import PmdAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
@@ -53,6 +54,7 @@ def adapter_for(case: RecordedCase) -> EngineAdapter:
         "gosec": GosecAdapter,
         "mobsfscan": MobsfscanAdapter,
         "njsscan": NjsscanAdapter,
+        "pmd": PmdAdapter,
         "psalm-taint": PsalmAdapter,
         "rubocop-security": RubocopSecurityAdapter,
         "semgrep-ce": SemgrepCeAdapter,

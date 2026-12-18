@@ -13,6 +13,7 @@ from codekavach.analysis.engines.adapters.flawfinder import FlawfinderAdapter
 from codekavach.analysis.engines.adapters.gosec import GosecAdapter
 from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
+from codekavach.analysis.engines.adapters.pmd import PmdAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.rubocop_security import CONFIG_FILE as RUBOCOP_CONFIG
 from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
@@ -132,6 +133,12 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
              "-mp", "thread", "."],
         ),
         (
+            PmdAdapter(),
+            ["pmd", "check", "--rulesets", "category/java/security.xml", "--format", "sarif",
+             "--report-file", "{output_dir}/pmd.sarif", "--relativize-paths-with", ".",
+             "--no-cache", "--no-progress", "--no-fail-on-violation", "--dir", "."],
+        ),
+        (
             RubocopSecurityAdapter(),
             ["rubocop", "--config", str(RUBOCOP_CONFIG), "--only", "Security", "--force-exclusion",
              "--cache", "false", "--format", "json", "--out", "{output_dir}/rubocop.json", "."],
@@ -142,7 +149,7 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
              "--ignore-default-rules=false", "-E", "."],
         ),
     ],
-    ids=["semgrep-ce", "njsscan", "mobsfscan", "rubocop-security", "devskim"],
+    ids=["semgrep-ce", "njsscan", "mobsfscan", "pmd", "rubocop-security", "devskim"],
 )  # fmt: skip
 def test_the_argument_vector_names_no_registry_rules(
     adapter: EngineAdapter, argv: list[str], tmp_path: Path

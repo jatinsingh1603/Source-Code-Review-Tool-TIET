@@ -191,6 +191,18 @@ weight = 1
 no_documented_opt_out = true
 notes = "Runs offline. Security department only, from CodeKavach's configuration; the repository's RuboCop files are hidden."
 
+[engines.pmd]
+pinned_version = "7.8.0"
+min_version = "7.0.0"
+spdx_licence = "BSD-4-Clause"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "download the PMD binary distribution and put its bin directory on PATH"
+weight = 1
+no_documented_opt_out = true
+notes = "Runs offline. Java security ruleset only. Licence is BSD-style with an acknowledgement clause."
+
 [engines.devskim]
 pinned_version = "1.0.0"
 min_version = "1.0.0"

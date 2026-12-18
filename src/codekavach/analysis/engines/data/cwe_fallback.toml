@@ -55,3 +55,11 @@
 "Security/JSONLoad" = 502
 "Security/Open" = 78
 "Security/IoMethods" = 78
+
+# PMD's Java security category (docs.pmd-code.org, pmd_rules_java_security) has two rules and puts
+# no CWE in its SARIF:
+#   HardCodedCryptoKey  "Do not use hard coded values for cryptographic operations" -> CWE-321
+#   InsecureCryptoIv    "Do not use hard coded initialization vector"               -> CWE-329
+[engines.pmd]
+"HardCodedCryptoKey" = 321
+"InsecureCryptoIv" = 329

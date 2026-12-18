@@ -1,0 +1,76 @@
+[
+  {
+    "cwe": [
+      329
+    ],
+    "engine": "pmd",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "7.8.0",
+    "fingerprint": "ckfp1:ab488dba7f7ecc618e57bf609c3f6cf8",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 88,
+        "end_line": 9,
+        "path": "src/main/java/org/example/vault/Sealer.java",
+        "start_col": 21,
+        "start_line": 9,
+        "symbol": null
+      }
+    ],
+    "message": "Do not use hard coded initialization vector in crypto operations",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "PMD@7.8.0"
+      ]
+    ],
+    "rule_id": "InsecureCryptoIv",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      321
+    ],
+    "engine": "pmd",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "7.8.0",
+    "fingerprint": "ckfp1:71218fc15b30cb62f4313819973040f6",
+    "id": "cand-1",
+    "kind": "secret",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 66,
+        "end_line": 10,
+        "path": "src/main/java/org/example/vault/Sealer.java",
+        "start_col": 48,
+        "start_line": 10,
+        "symbol": null
+      }
+    ],
+    "message": "Do not use hard coded encryption keys",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "PMD@7.8.0"
+      ]
+    ],
+    "rule_id": "HardCodedCryptoKey",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

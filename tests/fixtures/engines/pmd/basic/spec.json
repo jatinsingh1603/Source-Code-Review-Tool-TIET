@@ -1,0 +1,11 @@
+{
+  "engine_version": "7.8.0",
+  "output_file": "output.sarif",
+  "languages": [
+    "java"
+  ],
+  "planted_secrets": [
+    "SYNTHETIC-KEY-01"
+  ],
+  "recording": "NOT captured from a run: written from the documented PMD 7 SARIF output shape (relative paths via --relativize-paths-with) against a synthetic sample. Re-record with --engines-live when PMD is installed."
+}
