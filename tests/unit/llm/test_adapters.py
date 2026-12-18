@@ -21,6 +21,7 @@ from codekavach.config.models.llm import (
     preset_hosts,
 )
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
+from codekavach.core.models.text import SanitisedText
 from codekavach.llm.budget import ScanBudget, estimate_scan, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
 from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession, retry_after
@@ -61,7 +62,7 @@ from codekavach.llm.selection import (
     select_provider,
     settings_for_provider,
 )
-from codekavach.llm.stages import concurrency
+from codekavach.llm.stages import concurrency, payload_sizes
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.session import Dispatch
 from tests.support.factories import make_payload, make_verdict
@@ -562,3 +563,11 @@ def test_a_serial_provider_only_raises_the_request_timeout() -> None:
     assert request_timeout(longer, router).llm.timeout_seconds == 900
     plain = ProviderSettings.model_validate({"kind": "mock"})
     assert request_timeout(base, plain) is base
+
+
+def test_the_preflight_estimate_reads_the_real_payload_size() -> None:
+    text = SanitisedText("x = 1\n" * 2000)
+    sizes = payload_sizes([make_payload(text=text, line_map=())])
+
+    assert sizes == [len("x = 1\n" * 2000)]
+    assert sizes[0] > len(str(text).encode("utf-8")) * 100

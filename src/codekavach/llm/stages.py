@@ -22,7 +22,7 @@ import importlib
 import json
 import os
 import queue
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from typing import Final, cast
@@ -188,6 +188,16 @@ def concurrency(provider: ProviderSettings, *, offline: bool) -> int:
     return max(1, min(MAX_CONCURRENCY, value))
 
 
+def payload_sizes(payloads: Sequence[SanitisedPayload]) -> list[int]:
+    """Return the length of each payload's sanitised text, for the pre-flight estimate.
+
+    ``str()`` of a SanitisedText is a redacted placeholder of a few dozen characters, so the
+    size is taken from ``len()``, which counts the wrapped text without exposing it (I2). The
+    estimate counts characters as bytes, which is exact for ASCII code.
+    """
+    return [len(payload.text) for payload in payloads]
+
+
 class LlmReviewStage:
     """Asks the selected provider for a triage verdict on every payload."""
 
@@ -210,7 +220,7 @@ class LlmReviewStage:
         if not isinstance(provider, OfflineProvider):
             # E22-03: a pre-flight estimate from the payload sizes; contacts nothing.
             estimate = estimate_scan(
-                [len(str(payload.text).encode("utf-8")) for payload in payloads],
+                payload_sizes(payloads),
                 provider_settings,
             )
             _log.info(
