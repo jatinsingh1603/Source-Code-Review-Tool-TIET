@@ -43,9 +43,12 @@ without control characters. The page ``docs/reference/cli-doctor.md`` lists ever
 """
 
 import functools
+import importlib
 import platform
 import re
-from collections.abc import Callable, Mapping
+import sys
+import threading
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
@@ -57,6 +60,8 @@ from codekavach.cli.consent import ensure_egress_consent
 from codekavach.cli.context import CliContext
 from codekavach.cli.doctor import (
     DEFAULT_TIMEOUT_SECONDS,
+    OPTIONAL_GRAMMARS,
+    REQUIRED_GRAMMARS,
     Check,
     CheckStatus,
     LocalCheck,
@@ -452,7 +457,7 @@ def external_checks(settings: "Settings", plan: ProbePlan | None = None) -> list
     return [*engine_checks(settings), *provider_checks(settings, plan), *report_checks(settings)]
 
 
-def settings_unavailable() -> list[Check]:
+def settings_unavailable(extra: Sequence[str] = ()) -> list[Check]:
     """One skipped placeholder per category, for a configuration that cannot be loaded.
 
     Without settings it is not known which engines, providers and formats were asked for. The
@@ -462,4 +467,333 @@ def settings_unavailable() -> list[Check]:
     def skipped(_ctx: CliContext) -> Outcome:
         return Outcome(CheckStatus.SKIP, "the configuration is invalid; see config:valid")
 
-    return [_check(f"{category}:settings", category, skipped) for category in CATEGORIES]
+    return [_check(f"{category}:settings", category, skipped) for category in (*CATEGORIES, *extra)]
+
+
+# air-gapped readiness (E39-02)
+
+AIRGAPPED: Final = "airgapped"
+AIRGAP_HINT: Final = "see docs/guide/deploy.md, section Air-gapped"
+_LOOPBACK: Final = frozenset({"localhost", "127.0.0.1", "::1", "ip6-localhost"})
+# Formats whose renderer needs an optional library, and the import names of those libraries.
+REPORT_LIBRARIES: Final[Mapping[ReportFormat, tuple[str, ...]]] = {
+    ReportFormat.html: ("jinja2",),
+    ReportFormat.pdf: ("jinja2", "weasyprint"),
+    ReportFormat.docx: ("docx",),
+    ReportFormat.xlsx: ("xlsxwriter",),
+}
+
+
+class AirgapViolationError(ConnectionError):
+    """A probe of the ``airgapped`` category tried to reach a non-loopback address."""
+
+    def __init__(self, address: str) -> None:
+        super().__init__(f"connection attempt to {address}")
+        self.address = address
+
+
+_GUARD_LOCK = threading.Lock()
+_GUARDED: dict[int, list[str]] = {}  # thread id -> attempted addresses
+_HOOK_STATE: list[bool] = []  # one entry once the audit hook is installed (it cannot be removed)
+
+
+def _host_of(event: str, args: tuple[object, ...]) -> str | None:
+    """The ``host:port`` an audited socket event aims at, or ``None`` for a local one."""
+    if event == "socket.getaddrinfo":
+        host, port = (*args, None, None)[:2]
+    elif event in {"socket.connect", "socket.sendto"}:
+        address = args[1] if len(args) > 1 else None
+        if not isinstance(address, tuple) or not address:
+            return None  # an AF_UNIX path or a socket pair: stays on this machine
+        host, port = address[0], address[1] if len(address) > 1 else None
+    else:
+        return None
+    if isinstance(host, bytes):
+        host = host.decode("ascii", "replace")
+    if not isinstance(host, str) or host in _LOOPBACK or host.startswith("127."):
+        return None
+    return f"{host}:{port}" if port is not None else host
+
+
+def _audit(event: str, args: tuple[object, ...]) -> None:
+    attempts = _GUARDED.get(threading.get_ident())
+    if attempts is None or not event.startswith("socket."):
+        return
+    address = _host_of(event, args)
+    if address is not None:
+        attempts.append(address)
+        raise AirgapViolationError(address)
+
+
+def _install_audit_hook() -> None:
+    with _GUARD_LOCK:
+        if not _HOOK_STATE:
+            sys.addaudithook(_audit)
+            _HOOK_STATE.append(True)
+
+
+def no_network(probe: Probe) -> Probe:
+    """Wrap ``probe`` so that any connection beyond loopback becomes a definite failure.
+
+    The audit hook refuses ``socket.connect``, ``socket.sendto`` and ``socket.getaddrinfo`` for
+    any non-loopback address while the probe runs in its thread, and the attempt is remembered,
+    so a probe that catches the error still ends as ``FAIL`` naming the address (I4 at the
+    environment level: a check never times out silently on a missing route).
+    """
+
+    def guarded(ctx: CliContext) -> Outcome:
+        _install_audit_hook()
+        ident = threading.get_ident()
+        attempts: list[str] = []
+        _GUARDED[ident] = attempts
+        try:
+            outcome = probe(ctx)
+        except AirgapViolationError:
+            outcome = None
+        finally:
+            _GUARDED.pop(ident, None)
+        if attempts:
+            return Outcome(
+                CheckStatus.FAIL,
+                f"attempted a network connection to {attempts[0]}",
+                {"attempted": [*dict.fromkeys(attempts)]},
+                remediation="this step needs the network; stage its data in advance",
+            )
+        assert outcome is not None  # noqa: S101 - only a violation leaves it unset
+        return outcome
+
+    return guarded
+
+
+def _airgapped(name: str, probe: Probe, remediation: str) -> LocalCheck:
+    return LocalCheck(
+        f"{AIRGAPPED}:{name}",
+        AIRGAPPED,
+        no_network(probe),
+        required=True,
+        needs_network=False,
+        remediation=remediation,
+    )
+
+
+def _languages(settings: "Settings") -> list[str]:
+    configured = [str(getattr(item, "value", item)) for item in settings.project.languages]
+    return configured or [*REQUIRED_GRAMMARS, *OPTIONAL_GRAMMARS]
+
+
+def _grammars_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        load = load_backend(
+            "codekavach.parsing.grammars",
+            "load_grammar",
+            feature="tree-sitter grammars",
+            epic="E07",
+        )
+        versions: dict[str, JsonValue] = {}
+        missing: list[JsonValue] = []
+        for language in _languages(settings):
+            try:
+                version = load(language)
+            except Exception:  # noqa: BLE001 - the reason may name local paths
+                missing.append(language)
+                continue
+            versions[language] = version if isinstance(version, str) else None
+        details: dict[str, JsonValue] = {"grammars": versions, "missing": missing}
+        if missing:
+            names = ", ".join(str(item) for item in missing)
+            return Outcome(CheckStatus.FAIL, f"grammar missing for {names}", details)
+        return Outcome(CheckStatus.PASS, f"{len(versions)} grammar(s) load", details)
+
+    return probe
+
+
+def _rule_packs_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        from codekavach.analysis.rules.loader import load_packs  # noqa: PLC0415
+
+        if not settings.engines.native.rules:
+            return Outcome(CheckStatus.PASS, "native rules are off; no pack is needed")
+        try:
+            packs = load_packs(settings)
+        except Exception as error:  # noqa: BLE001 - reported by class name only
+            return Outcome(CheckStatus.FAIL, f"rule packs do not load: {type(error).__name__}")
+        ids: list[JsonValue] = [pack.id for pack in packs]
+        wanted = list(settings.engines.rule_packs)
+        if wanted and len(packs) < len(wanted):
+            return Outcome(
+                CheckStatus.FAIL,
+                f"{len(packs)} of {len(wanted)} configured rule pack(s) found",
+                {"loaded": ids, "configured": [*wanted]},
+            )
+        if not packs and not settings.engines.rule_paths:
+            return Outcome(CheckStatus.FAIL, "no rule pack is configured or found", {"loaded": ids})
+        return Outcome(CheckStatus.PASS, f"{len(packs)} rule pack(s) load", {"loaded": ids})
+
+    return probe
+
+
+def _mapping_tables(_ctx: CliContext) -> Outcome:
+    import yaml  # noqa: PLC0415
+
+    from codekavach.risk.taxonomy.loader import (  # noqa: PLC0415
+        KnowledgeBaseError,
+        default_data_dir,
+        parse_knowledge_base,
+    )
+
+    directory = default_data_dir()
+    try:
+        base = parse_knowledge_base(directory)
+        sources = yaml.safe_load((directory / "SOURCES.yaml").read_text(encoding="utf-8"))
+    except (KnowledgeBaseError, OSError, yaml.YAMLError):
+        return Outcome(CheckStatus.FAIL, "the CWE, OWASP and compliance tables are not readable")
+    retrieved = str(sources.get("retrieved", "")) if isinstance(sources, dict) else ""
+    details: dict[str, JsonValue] = {
+        "retrieved": retrieved or None,
+        "cwe_catalogue": base.catalogue_version,
+        "owasp": base.owasp_version,
+        "weaknesses": len(base.weaknesses),
+        "frameworks": [*sorted(base.frameworks)],
+    }
+    if not retrieved:
+        return Outcome(CheckStatus.FAIL, "the tables carry no snapshot date", details)
+    summary = f"CWE {base.catalogue_version}, OWASP {base.owasp_version}, retrieved {retrieved}"
+    return Outcome(CheckStatus.PASS, summary, details)
+
+
+def _osv_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        from codekavach.analysis.sca.advisories import default_mirror_dir  # noqa: PLC0415
+        from codekavach.analysis.sca.mirror import mirror_status  # noqa: PLC0415
+
+        if not (settings.sca.enabled and settings.engines.native.sca):
+            return Outcome(CheckStatus.PASS, "dependency analysis is off; no snapshot is needed")
+        rows = mirror_status(default_mirror_dir(), settings.sca.mirror_max_age_days)
+        sources: dict[str, JsonValue] = {
+            row.source: {"date": row.date, "age_days": row.age_days, "intact": row.intact}
+            for row in rows
+        }
+        details: dict[str, JsonValue] = {"sources": sources}
+        osv = [row for row in rows if row.source.startswith("osv")]
+        if not osv:
+            return Outcome(CheckStatus.FAIL, "no OSV advisory snapshot is staged", details)
+        broken = [row.source for row in rows if not row.intact]
+        if broken:
+            return Outcome(
+                CheckStatus.FAIL,
+                f"snapshot file(s) fail their checksum: {', '.join(broken)}",
+                details,
+            )
+        oldest = max((row.age_days for row in osv if row.age_days is not None), default=None)
+        dates = sorted({str(row.date) for row in osv if row.date})
+        summary = f"OSV snapshot of {', '.join(dates) or 'unknown date'}"
+        if oldest is None or any(row.stale for row in osv):
+            return Outcome(CheckStatus.WARN, f"{summary} is older than the limit", details)
+        return Outcome(CheckStatus.PASS, f"{summary}, {oldest} day(s) old", details)
+
+    return probe
+
+
+def _report_dependencies_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        wanted = sorted(
+            {name for fmt in settings.reporting.formats for name in REPORT_LIBRARIES.get(fmt, ())}
+        )
+        missing: list[JsonValue] = []
+        for name in wanted:
+            try:
+                importlib.import_module(name)
+            except Exception:  # noqa: BLE001 - OSError for a missing shared library, too
+                missing.append(name)
+        formats: list[JsonValue] = [str(fmt) for fmt in settings.reporting.formats]
+        details: dict[str, JsonValue] = {"formats": formats, "missing": missing}
+        if missing:
+            names = ", ".join(str(item) for item in missing)
+            return Outcome(CheckStatus.FAIL, f"report libraries not importable: {names}", details)
+        return Outcome(CheckStatus.PASS, f"{len(wanted)} report library(ies) import", details)
+
+    return probe
+
+
+def _vault_key_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        from codekavach.config.errors import SecretResolutionError  # noqa: PLC0415
+        from codekavach.config.keys import (  # noqa: PLC0415
+            KeyringUnavailableError,
+            open_keyring,
+            secret_status,
+        )
+
+        vault = settings.privacy.vault
+        details: dict[str, JsonValue] = {"key_source": vault.key_source}
+        if vault.key_source == "kms":
+            return Outcome(CheckStatus.FAIL, "a key-management service needs the network", details)
+        if vault.key_source == "passphrase":
+            state = secret_status(str(vault.passphrase)).state if vault.passphrase else "not-set"
+            details["passphrase"] = state
+            if state == "set":
+                return Outcome(CheckStatus.PASS, "passphrase reference resolves", details)
+            return Outcome(CheckStatus.FAIL, f"passphrase reference is {state}", details)
+        try:
+            open_keyring()
+        except (KeyringUnavailableError, SecretResolutionError):
+            return Outcome(
+                CheckStatus.FAIL,
+                "no usable keyring backend",
+                details,
+                remediation="set privacy.vault.key_source = passphrase with an env: reference",
+            )
+        return Outcome(CheckStatus.PASS, "the OS keyring is usable", details)
+
+    return probe
+
+
+def _local_only_probe(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        problems: list[JsonValue] = []
+        details: dict[str, JsonValue] = {}
+        if settings.llm.enabled:
+            provider_id, provider, _reason = settings.llm.select_provider()
+            details["provider"] = provider_id
+            if provider.is_remote:
+                problems.append(f"llm provider {provider_id} is remote")
+            if settings.llm.allow_remote:
+                problems.append("llm.allow_remote is true")
+        if settings.sca.online_lookup:
+            problems.append("sca.online_lookup is on")
+        if not settings.sca.offline:
+            problems.append("sca.offline is off")
+        if settings.integrations.github.enabled:
+            problems.append("integrations.github is enabled")
+        details["problems"] = problems
+        if problems:
+            return Outcome(
+                CheckStatus.FAIL,
+                f"the configuration can reach a remote service ({len(problems)} setting(s))",
+                details,
+                remediation="use --profile airgapped, which sets each of these",
+            )
+        return Outcome(CheckStatus.PASS, "the effective configuration needs no remote service")
+
+    return probe
+
+
+def airgapped_checks(settings: "Settings") -> list[Check]:
+    """The ``airgapped`` category: everything a scan needs is staged on this machine.
+
+    Every check is required, declares ``needs_network = False`` (so ``--offline`` runs it) and
+    fails definitely, naming the address, if anything it does tries to open a connection.
+    """
+    return [
+        _airgapped("grammars", _grammars_probe(settings), "uv sync --all-extras on a connected "
+                   "machine, or reinstall from the bundle"),
+        _airgapped("rule-packs", _rule_packs_probe(settings), "copy rules/ from the bundle"),
+        _airgapped("mapping-tables", _mapping_tables, "copy data/ from the bundle, or set "
+                   "CODEKAVACH_DATA_DIR"),
+        _airgapped("osv-snapshot", _osv_probe(settings), "copy the bundle's sca/ snapshot and set "
+                   "CODEKAVACH_SCA_MIRROR"),
+        _airgapped("report-dependencies", _report_dependencies_probe(settings),
+                   "install the reports extra from the bundle wheels"),
+        _airgapped("vault-key", _vault_key_probe(settings), AIRGAP_HINT),
+        _airgapped("local-only", _local_only_probe(settings), AIRGAP_HINT),
+    ]  # fmt: skip

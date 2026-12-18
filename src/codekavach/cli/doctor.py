@@ -71,7 +71,10 @@ REQUIRED_GRAMMARS: Final = ("python", "javascript")
 # Languages with a registered spec whose grammar is checked too; a missing one is a warning, since
 # a scan skips the files of that language and says so.
 OPTIONAL_GRAMMARS: Final = ("typescript", "java", "go")
-EXTERNAL_CATEGORIES: Final = ("engines", "providers", "report")  # built from the settings
+EXTERNAL_CATEGORIES: Final = ("engines", "providers", "report", "airgapped")  # from the settings
+# Built only when asked for (``--category airgapped`` or an ``airgapped:`` check name), because a
+# connected development machine is not expected to pass them.
+ON_REQUEST_CATEGORIES: Final = frozenset({"airgapped"})
 
 
 class CheckStatus(StrEnum):
@@ -671,7 +674,9 @@ def doctor_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     """Check that this machine is ready to scan."""
     cli_ctx = get_context(ctx)
     out = get_output(ctx)
-    checks = [*all_checks(), *_external_checks(ctx, probe_providers, accept_egress, timeout)]
+    wanted = {*(category or ()), *(name.split(":", 1)[0] for name in check or ())}
+    external = _external_checks(ctx, probe_providers, accept_egress, timeout, wanted)
+    checks = [*all_checks(), *external]
     selected = select_checks(checks, categories=category or (), names=check or ())
     if list_checks:
         listing: list[JsonValue] = [
@@ -696,22 +701,34 @@ def doctor_command(  # noqa: PLR0917 - Typer maps each parameter to one option
 
 
 def _external_checks(
-    ctx: typer.Context, probe_providers: bool, accept_egress: bool, timeout: float
+    ctx: typer.Context,
+    probe_providers: bool,
+    accept_egress: bool,
+    timeout: float,
+    wanted: Iterable[str] = (),
 ) -> list[Check]:
-    """The checks that depend on the settings; placeholders when the configuration cannot load."""
+    """The checks that depend on the settings; placeholders when the configuration cannot load.
+
+    ``wanted`` holds the requested categories; an on-request category is built only when named.
+    """
     from codekavach.cli.doctor_checks import (  # noqa: PLC0415
         ProbePlan,
+        airgapped_checks,
         external_checks,
         settings_unavailable,
     )
     from codekavach.config.errors import ConfigError  # noqa: PLC0415
 
+    requested = ON_REQUEST_CATEGORIES & set(wanted)
     try:
         settings = get_context(ctx).settings
     except ConfigError:
-        return settings_unavailable()
+        return settings_unavailable(extra=sorted(requested))
     plan = ProbePlan(ctx=ctx, enabled=probe_providers, accept=accept_egress, timeout=timeout)
-    return external_checks(settings, plan)
+    checks = external_checks(settings, plan)
+    if requested:
+        checks.extend(airgapped_checks(settings))
+    return checks
 
 
 def _print_lines(console: Console, lines: Sequence[str]) -> None:

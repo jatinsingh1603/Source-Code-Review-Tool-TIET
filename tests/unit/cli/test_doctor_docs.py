@@ -43,7 +43,11 @@ def sample_checks() -> list[Check]:
             "reporting": {"formats": ["pdf"]},
         }
     )
-    checks = [*doctor_checks.external_checks(sample), *doctor_checks.settings_unavailable()]
+    checks = [
+        *doctor_checks.external_checks(sample),
+        *doctor_checks.airgapped_checks(sample),
+        *doctor_checks.settings_unavailable(),
+    ]
     return [check for check in checks if not check.name.startswith("provider:mock:")]
 
 
@@ -75,6 +79,7 @@ def test_every_settings_driven_check_is_on_the_page_with_its_flags() -> None:
         "report:pdf",
         "report:fonts",
         "<category>:settings",
+        *(check.name for check in doctor_checks.airgapped_checks(Settings())),
     }
 
 

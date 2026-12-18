@@ -43,7 +43,14 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `provider:<id>:reachable` | providers | no | yes, for a remote provider | One check per enabled provider: a constant probe answers. Runs only with `--probe-providers`. |
 | `report:pdf` | report | no | no | The libraries WeasyPrint needs are present. Exists when `reporting.formats` includes `pdf`. |
 | `report:fonts` | report | no | no | A font that covers Devanagari is installed. Exists when `reporting.formats` includes `pdf`. |
-| `<category>:settings` | engines, providers, report | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
+| `airgapped:grammars` | airgapped | yes | no | A tree-sitter grammar loads for every language in `project.languages`, or for the registered set when it is empty; `details` list each grammar version. |
+| `airgapped:rule-packs` | airgapped | yes | no | Every pack in `engines.rule_packs` is found and loads. |
+| `airgapped:mapping-tables` | airgapped | yes | no | The CWE, CAPEC, OWASP, ASVS and compliance tables under `data/` parse; `details` carry the retrieval date and the catalogue versions. |
+| `airgapped:osv-snapshot` | airgapped | yes | no | An OSV advisory snapshot is staged in the mirror directory and matches its checksum; `details` give each source's date and age. `WARN` past `sca.mirror_max_age_days`. |
+| `airgapped:report-dependencies` | airgapped | yes | no | The libraries the formats in `reporting.formats` need import. |
+| `airgapped:vault-key` | airgapped | yes | no | The vault key source works without the network: a passphrase reference that resolves, or a usable OS keyring; `kms` fails. |
+| `airgapped:local-only` | airgapped | yes | no | The effective configuration needs no remote service: the selected provider is local, `llm.allow_remote` and `sca.online_lookup` are off, `sca.offline` is on and the GitHub integration is disabled. |
+| `<category>:settings` | engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
 
 A check whose back end belongs to an epic that has not landed is `SKIP not available in this build`.
 
@@ -86,6 +93,10 @@ A probe to a paid API costs a few tokens. A failed optional check is reported, a
 ## Reports
 
 `report:pdf` and `report:fonts` exist when `reporting.formats` includes `pdf`. `report:pdf` is `WARN` with a hint for the platform when the libraries are missing (`apt install libpango-1.0-0 libpangoft2-1.0-0` on Linux, `brew install pango` on macOS). `report:fonts` is `WARN` when no font that covers Devanagari is found, because reports for Indian clients can contain such names; its `details` list the fonts that were found.
+
+## Air-gapped readiness
+
+The `airgapped` checks are built only when they are asked for, with `--category airgapped` or an `--check airgapped:...` name, because a connected development machine is not expected to pass them. They make the claim "this machine can scan with no network" falsifiable: every one is required, so `codekavach --offline doctor --category airgapped` exits 0 only when all pass. They declare no network need, so `--offline` runs them, and while each one runs an audit hook refuses any connection, name lookup or datagram to an address other than loopback. Such an attempt ends the check as `FAIL attempted a network connection to <host:port>` instead of a timeout, and the address is in `details.attempted`. The air-gapped bundle ([`deploy/README.md`](../../deploy/README.md)) stages what they look for.
 
 ## For another epic
 

@@ -168,7 +168,9 @@ def test_without_pdf_there_are_no_report_checks(cli: Cli, project_dir: Path) -> 
 
 
 def test_every_external_check_is_optional_and_the_categories_agree() -> None:
-    assert set(doctor_checks.CATEGORIES) == set(doctor.EXTERNAL_CATEGORIES)
+    # airgapped (E39-02) is built only on request, so it is not among the always-built categories.
+    assert {*doctor_checks.CATEGORIES, doctor_checks.AIRGAPPED} == set(doctor.EXTERNAL_CATEGORIES)
+    assert {doctor_checks.AIRGAPPED} == doctor.ON_REQUEST_CATEGORIES
     sample = settings(
         llm={"providers": {"p": {"kind": "anthropic", "model": "m"}}},
         engines={"enabled": ["e"]},
