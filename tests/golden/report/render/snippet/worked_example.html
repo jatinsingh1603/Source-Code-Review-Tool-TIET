@@ -1,0 +1,9 @@
+<table class="snippet" data-language="python">
+<tbody>
+<tr data-line="10"><td class="ln" aria-hidden="true" data-line="10">10</td><td class="src"><code><span class="k">import</span> sqlite3</code></td></tr>
+<tr data-line="11"><td class="ln" aria-hidden="true" data-line="11">11</td><td class="src"><code><span class="k">def</span> <span class="nf">handler</span>(request):</code></td></tr>
+<tr data-line="12" class="role-source"><td class="ln" aria-hidden="true" data-line="12"><span class="rm" title="source">src</span>12</td><td class="src"><code>    name <span class="o">=</span> request<span class="o">.</span>args[<span class="s">&#34;</span><span class="s">name</span><span class="s">&#34;</span>]</code></td></tr>
+<tr data-line="13" class="hl"><td class="ln" aria-hidden="true" data-line="13"><span class="mk">&gt;</span>13</td><td class="src"><code>    query <span class="o">=</span> <span class="s">&#34;</span><span class="s">SELECT * FROM users WHERE name = </span><span class="s">&#39;</span><span class="s">&#34;</span> <span class="o">+</span> name <span class="o">+</span> <span class="s">&#34;</span><span class="s">&#39;</span><span class="s">&#34;</span></code></td></tr>
+<tr data-line="14" class="role-sink"><td class="ln" aria-hidden="true" data-line="14"><span class="rm" title="sink">snk</span>14</td><td class="src"><code>    <span class="k">return</span> db<span class="o">.</span>execute(query)</code></td></tr>
+</tbody>
+</table>

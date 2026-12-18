@@ -1,0 +1,5 @@
+{#- Severity badge. Owning epic: E31 (E31-01). The label text is always printed; the class only
+    adds colour, so the badge never relies on colour alone. -#}
+{% macro severity_badge(severity) -%}
+<span class="sev sev-{{ severity|severity_class }}">{{ severity|severity_label }}</span>
+{%- endmacro %}

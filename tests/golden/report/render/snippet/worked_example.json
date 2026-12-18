@@ -1,0 +1,410 @@
+[
+ {
+  "text": "import",
+  "css_class": "k",
+  "colour": "#7c3aed",
+  "bold": true,
+  "italic": false,
+  "line": 10
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 10
+ },
+ {
+  "text": "sqlite3",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 10
+ },
+ {
+  "text": "def",
+  "css_class": "k",
+  "colour": "#7c3aed",
+  "bold": true,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": "handler",
+  "css_class": "nf",
+  "colour": "#1d4ed8",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": "(",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": "request",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": ")",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": ":",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 11
+ },
+ {
+  "text": "    ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "name",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "=",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "request",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": ".",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "args",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "[",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "name",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "]",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 12
+ },
+ {
+  "text": "    ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "query",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "=",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "SELECT * FROM users WHERE name = ",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "'",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "+",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "name",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "+",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "'",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "\"",
+  "css_class": "s",
+  "colour": "#15803d",
+  "bold": false,
+  "italic": false,
+  "line": 13
+ },
+ {
+  "text": "    ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": "return",
+  "css_class": "k",
+  "colour": "#7c3aed",
+  "bold": true,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": " ",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": "db",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": ".",
+  "css_class": "o",
+  "colour": "#be123c",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": "execute",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": "(",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": "query",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ },
+ {
+  "text": ")",
+  "css_class": "",
+  "colour": "",
+  "bold": false,
+  "italic": false,
+  "line": 14
+ }
+]

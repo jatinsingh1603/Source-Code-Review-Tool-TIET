@@ -1,0 +1,6 @@
+       10 | import sqlite3
+       11 | def handler(request):
+ src   12 |     name = request.args["name"]
+>      13 |     query = "SELECT * FROM users WHERE name = '" + name + "'"
+          |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ snk   14 |     return db.execute(query)

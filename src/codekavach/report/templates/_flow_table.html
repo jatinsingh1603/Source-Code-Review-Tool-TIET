@@ -1,0 +1,15 @@
+{#- Data-flow trace table. Owning epic: E31 (E31-01). Every value is autoescaped. -#}
+{% macro flow_table(steps) -%}
+{% if steps %}
+<table class="flow">
+<thead><tr><th scope="col">#</th><th scope="col">Role</th><th scope="col">Location</th><th scope="col">Symbol</th><th scope="col">Note</th></tr></thead>
+<tbody>
+{% for step in steps %}
+<tr class="role-{{ step.role }}"><td>{{ step.index }}</td><td>{{ step.role }}</td><td>{{ step.path }}:{{ step.line }}</td><td>{{ step.symbol or "" }}</td><td>{{ step.note or "" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% else %}
+<p class="flow-empty">No data-flow trace.</p>
+{% endif %}
+{%- endmacro %}

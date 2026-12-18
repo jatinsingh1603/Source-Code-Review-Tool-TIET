@@ -1,0 +1,24 @@
+{#- Shared finding macros. Owning epic: E31 (E31-01). Every value is autoescaped. -#}
+{% from "_severity.html" import severity_badge %}
+{% macro finding_header(view) -%}
+<header class="finding-header" id="finding-{{ view.report_id }}">
+<h3><span class="rid">{{ view.report_id }}</span> {{ view.title }}</h3>
+<p class="finding-meta">{{ severity_badge(view.severity) }} <span class="loc">{{ view.location_label }}</span></p>
+</header>
+{%- endmacro %}
+{% macro id_table(view) -%}
+<table class="ids">
+<tr><th scope="row">Report ID</th><td>{{ view.report_id }}</td></tr>
+<tr><th scope="row">Finding ID</th><td>{{ view.finding_id }}</td></tr>
+<tr><th scope="row">Fingerprint</th><td><code>{{ view.fingerprint }}</code></td></tr>
+<tr><th scope="row">CWE</th><td>{{ view.cwe|map("cwe")|join_ids }}</td></tr>
+<tr><th scope="row">Location</th><td>{{ view.location_label }}</td></tr>
+</table>
+{%- endmacro %}
+{% macro kv_list(pairs) -%}
+<dl class="kv">
+{% for key, value in pairs %}
+<dt>{{ key }}</dt><dd>{{ value }}</dd>
+{% endfor %}
+</dl>
+{%- endmacro %}

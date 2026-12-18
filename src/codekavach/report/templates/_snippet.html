@@ -1,0 +1,23 @@
+{#- Code snippet table. Owning epic: E31 (E31-01). Consumes the rows of SnippetRenderer.rows:
+    number, classes, marker, role, role_mark and tokens (text, css_class). Source text is printed
+    only through autoescaped expressions. The gutter is aria-hidden and not selectable. -#}
+{% macro snippet(rows, style, language) -%}
+<table class="snippet" data-language="{{ language }}">
+<tbody>
+{% for row in rows %}
+<tr data-line="{{ row.number }}"{% if row.classes %} class="{{ row.classes }}"{% endif %}>
+{%- if style.show_gutter -%}
+<td class="ln" aria-hidden="true" data-line="{{ row.number }}">
+{%- if row.marker %}<span class="mk">{{ row.marker }}</span>{% endif -%}
+{%- if row.role %}<span class="rm" title="{{ row.role }}">{{ row.role_mark }}</span>{% endif -%}
+{{ row.number }}</td>
+{%- endif -%}
+<td class="src"><code>
+{%- for token in row.tokens -%}
+{%- if token.css_class %}<span class="{{ token.css_class }}">{{ token.text }}</span>{% else %}{{ token.text }}{% endif -%}
+{%- endfor -%}
+</code></td></tr>
+{% endfor %}
+</tbody>
+</table>
+{%- endmacro %}
