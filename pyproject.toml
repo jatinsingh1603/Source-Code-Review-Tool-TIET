@@ -223,6 +223,8 @@ markers = [
   "integration: several modules together, real filesystem, subprocess of our own CLI allowed",
   "e2e: full codekavach runs against fixtures",
   "privacy: invariant tests I1 to I6, property-based where possible",
+  "security: security conformance suites (escaping matrix, injection corpus, hostile input)",
+  "fuzz: fuzzing targets over untrusted input and the crash regression corpus",
   "slow: takes more than about two seconds",
   "perf: performance budget test; part of the default run; limits scale with CODEKAVACH_PERF_FACTOR; macOS CI cells deselect it",
   "network: needs external network; deselected by default and never run in CI",

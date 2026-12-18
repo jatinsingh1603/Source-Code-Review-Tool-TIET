@@ -10,13 +10,14 @@ Privacy invariants I1 to I6 (`docs/ARCHITECTURE.md` section 6.3) are enforced by
 | integration | `tests/integration/` | Several modules together, the real filesystem, our own CLI as a subprocess |
 | e2e | `tests/e2e/` | Full `codekavach` runs against fixtures |
 | privacy | `tests/privacy/` | Invariant tests for I1 to I6, property-based where possible |
+| security | `tests/security/` | Security conformance suites that any renderer or integration imports, such as the escaping matrix for model-written text and the red-team corpus in `llm_injection/` (thresholds in its `thresholds.yaml`) |
+| fuzz | `tests/fuzz/` | Fuzzing targets over untrusted input (`targets.py`), the runner (`python -m tests.fuzz.runner`, Atheris when it can be imported, hypothesis otherwise) and the crash regression corpus in `corpus/`, replayed by the default suite |
 
 The tier marker is applied automatically from the directory (`tests/conftest.py`, `tests/support/tiers.py`); do not add it by hand. Top-level test directories that are not tiers (for example `tests/process/` or `tests/perf/`) are collected normally and get no tier marker.
 
 | Other directory | What belongs there |
 |-----------------|--------------------|
 | `tests/perf/` | Performance budgets, collected with the `perf` marker |
-| `tests/security/` | Security conformance suites that any renderer or integration imports, such as the escaping matrix for model-written text and the red-team corpus in `llm_injection/` (thresholds in its `thresholds.yaml`) |
 | `tests/process/` | Tests of the project's working documents and scripts: board, sprint cadence, status notes and reports, risk log |
 | `tests/docs/` | Tests that keep the reference documentation in step with the code |
 | `tests/typing/` | Files that `mypy` must accept or reject, used by the typing tests |
@@ -27,7 +28,7 @@ The tier marker is applied automatically from the directory (`tests/conftest.py`
 
 | Marker | Meaning |
 |--------|---------|
-| `unit`, `integration`, `e2e`, `privacy` | Tier, applied automatically |
+| `unit`, `integration`, `e2e`, `privacy`, `security`, `fuzz` | Tier, applied automatically |
 | `slow` | Takes more than about two seconds; a test that needs more than the 120 s timeout also sets `@pytest.mark.timeout(<seconds>)` |
 | `perf` | Performance budget test; part of the default run; limits scale with `CODEKAVACH_PERF_FACTOR`; macOS CI cells deselect it |
 | `network` | Needs external network; deselected by default and never run in CI |

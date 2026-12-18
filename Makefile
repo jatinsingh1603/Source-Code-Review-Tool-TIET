@@ -15,7 +15,7 @@
 PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
-	test-privacy privacy privacy-nightly cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
+	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
 	changelog-draft changelog-check docs-check claims prepush
 
 help: ## Show this help
@@ -55,6 +55,18 @@ test-e2e: ## Run the end-to-end tier
 
 test-privacy: ## Run the privacy invariant tier
 	uv run pytest -m privacy $(PYTEST_ARGS)
+
+test-security: ## Run the security conformance tier
+	uv run pytest -m security $(PYTEST_ARGS)
+
+test-fuzz: ## Run the fuzz tier: a short run of every target and the crash corpus replay
+	uv run pytest -m fuzz $(PYTEST_ARGS)
+
+fuzz: ## Fuzz every target for FUZZ_SECONDS each (default 60); Atheris when installed
+	uv run python -m tests.fuzz.runner --seconds $(or $(FUZZ_SECONDS),60)
+
+hostile: ## Run the hostile-repository and hostile-input suites
+	uv run pytest tests/integration/test_hostile_repository.py -m "security or integration" $(PYTEST_ARGS)
 
 privacy: ## Run the privacy invariant tier with the ci hypothesis profile (the pre-push gate)
 	HYPOTHESIS_PROFILE=ci uv run pytest -m privacy $(PYTEST_ARGS)

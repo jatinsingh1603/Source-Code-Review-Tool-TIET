@@ -12,6 +12,8 @@ ROOT = Path("/repo/tests")
     [
         (ROOT / "unit/core/test_x.py", "unit"),
         (ROOT / "privacy/test_y.py", "privacy"),
+        (ROOT / "security/test_s.py", "security"),
+        (ROOT / "fuzz/test_f.py", "fuzz"),
         (ROOT / "process/test_z.py", None),
         (ROOT / "conftest.py", None),
         (Path("/elsewhere/tests/unit/test_x.py"), None),

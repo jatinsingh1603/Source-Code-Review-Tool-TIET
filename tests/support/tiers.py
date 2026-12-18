@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import Final
 
-TIERS: Final = ("unit", "integration", "e2e", "privacy")
+TIERS: Final = ("unit", "integration", "e2e", "privacy", "security", "fuzz")
 
 
 def tier_of(path: Path, tests_root: Path) -> str | None:
