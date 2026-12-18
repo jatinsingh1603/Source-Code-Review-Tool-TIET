@@ -79,21 +79,26 @@ Only the sanitised payloads recorded in the scan's egress ledger are sent. Witho
 
 ## Air-gapped bundle
 
-On a connected machine with Docker:
+On a connected machine, stage the advisory mirror once, then build the bundle:
 
 ```console
-$ make images bundle
-$ ls deploy/bundle/out/
-codekavach-airgapped-0.1.0.dev0.tar.gz  codekavach-airgapped-0.1.0.dev0.tar.gz.sha256
+$ codekavach sca update                        # dated OSV, KEV and EPSS snapshots
+$ make bundle                                  # with Docker: server image + wheels for 3.12 and 3.13
+$ python tools/bundle/build_bundle.py --out dist/bundle --wheelhouse WHEELS --pack   # without Docker
 ```
 
-Copy both files to the offline machine, then:
+The bundle holds one wheel set per interpreter and platform (default CPython 3.12 and 3.13 on `manylinux_2_28_x86_64` and `manylinux_2_28_aarch64`), the rule packs, the mapping tables with their retrieval date, the advisory mirror, the sample project, the installers and a `MANIFEST.json` that lists every file with its size, sha256, SPDX licence, distribution mode and data notice. `--wheelhouse` takes wheels you downloaded already; without it the tool runs `pip download --only-binary=:all:`, and a requirement with no wheel for a set stops the build rather than falling back to a source build.
+
+Copy the `.tar.gz` and its `.sha256` file to the offline machine, then:
 
 ```console
-$ sha256sum -c codekavach-airgapped-0.1.0.dev0.tar.gz.sha256
-$ tar xzf codekavach-airgapped-0.1.0.dev0.tar.gz
-$ codekavach-airgapped-0.1.0.dev0/install.sh            # Docker mode: loads the image, writes ~/codekavach
-$ codekavach-airgapped-0.1.0.dev0/install.sh --pip      # or: a virtual environment from the bundled wheels
+$ sha256sum -c codekavach-airgapped-<version>.tar.gz.sha256
+$ tar xzf codekavach-airgapped-<version>.tar.gz
+$ python3 codekavach-airgapped-<version>/tools/verify_bundle.py codekavach-airgapped-<version>
+$ codekavach-airgapped-<version>/install.sh            # Docker mode when the bundle has an image, else pip mode
+$ codekavach-airgapped-<version>/install.sh --pip      # a virtual environment from the bundled wheels
+PS> .\codekavach-airgapped-<version>\install.ps1      # Windows, pip mode
+$ codekavach --offline doctor --category airgapped     # every check should pass, with the snapshot dates
 ```
 
-The installer checks every file against `SHA256SUMS` before it does anything else. Wheels are resolved for one platform and interpreter (default `manylinux_2_28_x86_64`, CPython 3.12); build another bundle with `--platform` and `--python` for a different target. Models are not in the bundle: copy an Ollama volume with permissively licensed weights separately, or use the mock and replay providers.
+The installer checks every file against `SHA256SUMS` before it does anything else, installs with `pip install --no-index --find-links <wheel set> --require-hashes`, makes the built-in `airgapped` profile the default in a new `config.toml`, and copies the advisory mirror where `codekavach` reads it. Models are never in the bundle: `install.sh --model FILE` (or `install.ps1 -Model FILE`) copies a GGUF or safetensors weight only when its sha256 is in the bundle's `models/MODELS.json` (built with `--include-models` from `deploy/bundle/models.json`), and refuses every other file.

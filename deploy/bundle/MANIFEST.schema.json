@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET/deploy/bundle/MANIFEST.schema.json",
+  "title": "CodeKavach air-gapped bundle manifest",
+  "description": "MANIFEST.json at the root of a bundle built by tools/bundle/build_bundle.py (E39-02). Every file of the bundle except MANIFEST.json and SHA256SUMS is listed once; tools/bundle/verify_bundle.py checks each listed file's size and sha256 and refuses any file that is not listed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bundle_version", "tool_version", "built", "interpreters", "platforms", "components"],
+  "properties": {
+    "bundle_version": {"const": 1, "description": "Version of this manifest format."},
+    "tool_version": {"type": "string", "minLength": 1, "description": "The CodeKavach version the bundle installs."},
+    "built": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "Build date, YYYY-MM-DD."},
+    "interpreters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1},
+      "description": "CPython minor versions the wheel sets were resolved for, for example 3.12."
+    },
+    "platforms": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"type": "string", "minLength": 1},
+      "description": "Wheel platform tags the wheel sets were resolved for, for example manylinux_2_28_x86_64."
+    },
+    "components": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/component"}
+    }
+  },
+  "$defs": {
+    "component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size", "licence", "mode"],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!.*(^|/)\\.{1,2}(/|$))(?!.*//)[^\\\\]+$",
+          "description": "POSIX path relative to the bundle root; never absolute and never through '..'."
+        },
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size": {"type": "integer", "minimum": 0, "description": "Size in bytes."},
+        "licence": {"type": "string", "minLength": 1, "description": "SPDX licence expression, or NOASSERTION when the source declares none."},
+        "mode": {
+          "enum": ["bundled", "client-installed", "evaluation-only"],
+          "description": "Distribution mode from the licence manifest (docs/research/INSIGHTS.md section 6.2). A bundle holds only bundled components; verify_bundle.py reports any other mode."
+        },
+        "notice": {"type": "string", "description": "Data-source attribution kept with the data, for example the OSV advisory notice."}
+      }
+    }
+  }
+}

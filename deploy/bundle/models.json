@@ -1,0 +1,4 @@
+{
+  "about": "Permitted local model weights for the air-gapped bundle (E39-02). Weights are never shipped: build_bundle.py --include-models copies this list into models/MODELS.json, and install.sh / install.ps1 refuse any weight file whose sha256 is not listed here, or that is not GGUF or safetensors. Add an entry only for permissively licensed open weights, with the sha256 published by the model's own repository.",
+  "models": []
+}
