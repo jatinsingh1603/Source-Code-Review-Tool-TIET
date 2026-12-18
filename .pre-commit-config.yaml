@@ -11,8 +11,9 @@ repos:
       - id: end-of-file-fixer
         exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
       - id: trailing-whitespace
-        # Issue templates keep "- [ ] " and "Blocked by: " as fill-in prompts.
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/)
+        # Issue templates keep "- [ ] " and "Blocked by: " as fill-in prompts; vendored
+        # scripts stay byte for byte as published.
+        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/|docs/assets/javascripts/vendor/)
       - id: mixed-line-ending
         args: [--fix=lf]
         exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
