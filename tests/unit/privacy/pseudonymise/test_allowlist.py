@@ -9,8 +9,10 @@ from codekavach.config import Settings
 from codekavach.core.models import Language
 from codekavach.privacy.pseudonymise.allowlist import (
     DATA_PACKAGE,
+    AllowlistDataError,
     NoAllowlistError,
     PublicAllowlist,
+    _parse_bundle,
 )
 
 
@@ -100,3 +102,26 @@ def test_is_public_is_the_spelling_only_test_the_literal_shaper_uses() -> None:
     assert allowlist.is_public("festival_rate")  # a name the user added
     assert not allowlist.is_public("compute_bonus")
     assert not allowlist.is_public("flask")  # a module needs the symbol table, not the spelling
+
+
+_GOOD = 'version = "1"\nlanguage = "python"\n'
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("version = [", "allowlist.toml"),
+        ('language = "python"\n', "version is missing"),
+        ('version = "1"\nlanguage = "java"\n', "language does not match"),
+        (_GOOD + "packages = 3\n", "must be a table"),
+        (_GOOD + "[packages]\nos = 1\n", r"\[packages.os\] must be a table"),
+        (_GOOD + '[packages.os]\nkind = "odd"\n', "unknown kind"),
+        (_GOOD + '[packages.os]\nkind = "stdlib"\nmembers = [1]\n', "list of strings"),
+        (_GOOD + "well_known = 3\n", "not a table"),
+        (_GOOD + "[reflection]\nreflect_objects = 3\n", "reflect_objects must be a table"),
+        (_GOOD + "[reflection]\nname_argument = 4\n", "name_argument must be 0 or 1"),
+    ],
+)
+def test_a_malformed_allowlist_bundle_is_refused(text: str, message: str) -> None:
+    with pytest.raises(AllowlistDataError, match=message):
+        _parse_bundle(text, "allowlist.toml", Language.PYTHON)

@@ -390,3 +390,36 @@ def test_one_word_values_become_tokens(value: str) -> None:
 )
 def test_other_natural_literals_keep_their_previous_shaping(value: str, expected: str) -> None:
     assert shaped(value, "natural", Allow("content", "type")) == expected
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        r"[^]Secretword]+",
+        r"[]Secretword]",
+        r"[\]Secretword]",
+        r"\p{L}Secretword",
+        r"\N{DIGIT ONE}Secretword",
+    ],
+)
+def test_regex_classes_and_escapes_are_shaped_and_still_compile(pattern: str) -> None:
+    content, _ = run(pattern, "regex")
+    assert "Secretword" not in content
+    re.compile(content)
+
+
+def test_regex_with_an_unclosed_unicode_escape_is_replaced_not_sent() -> None:
+    content, provenance = run(r"\p{Secretword", "regex")
+    assert "Secretword" not in content
+    assert provenance.fallbacks == 1
+
+
+def test_sql_quoted_identifiers_comments_and_casts_are_shaped() -> None:
+    sql = (
+        'SELECT "LedgerAccount", `PremiumRate` FROM payouts -- internal settlement note\n'
+        "WHERE id = :customerId AND created::timestamp > now() AND amount > ?"
+    )
+    text = shaped(sql, "sql")
+    for word in ("LedgerAccount", "PremiumRate", "settlement", "customerId"):
+        assert word not in text
+    assert "::timestamp" in text and "?" in text and text.count("\n") == 1

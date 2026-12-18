@@ -125,3 +125,38 @@ def test_every_level_combination_is_the_strictest_of_its_inputs() -> None:
                 )
                 expected = L.strictest(glob_level, rule_level, tier_level)
                 assert policy.effective_level("a/x.py", HOSTED) is expected
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "expected"),
+    [
+        ("keys/[ab]*.pem", "keys/a1.pem", True),
+        ("keys/[ab]*.pem", "keys/c1.pem", False),
+        ("keys/[ab]*.pem", "deploy/keys/a1.pem", False),
+        ("**/[st]ecrets/**", "app/secrets/db.yaml", True),
+        ("**/[st]ecrets/**", "secrets/db.yaml", True),
+        ("**/[st]ecrets/**", "app/config/db.yaml", False),
+        ("[c]onfig", "app/config/db.yaml", True),
+        ("[c]onfig", "app/other/db.yaml", False),
+        ("a/**/[b]", "a/b", True),
+        ("a/**/[b]", "a/x/y/b", True),
+        ("a/**/[b]", "a/x/y/c", False),
+    ],
+)
+def test_globs_with_character_classes_use_the_segment_matcher(
+    pattern: str, path: str, expected: bool
+) -> None:
+    # a character class keeps the segment matcher; anchored when the pattern has a slash
+    assert resolver(never_send=[pattern]).is_never_send(path) is expected
+
+
+def test_the_more_literal_class_rule_wins_over_a_wildcard_rule() -> None:
+    rules = resolver(
+        paths=[
+            {"pattern": "**/*.py", "level": "L2"},
+            {"pattern": "src/[p]ay/**", "level": "L4"},
+        ]
+    )
+    assert rules.rule_level("src/pay/charge.py") is L.L4
+    assert rules.rule_level("src/web/view.py") is L.L2
+    assert rules.rule_level("README.md") is None

@@ -145,3 +145,49 @@ def test_a_comment_that_holds_a_placeholder_keeps_its_delimiters_and_still_parse
     assert "contact" not in out
     assert parse("sample", language, out).error_count == 0
     assert len(out.encode()) == len(source.encode())
+
+
+def _span(start: int, end: int, cols: tuple[int, int] | None = None) -> Location:
+    if cols is None:
+        return Location(path="s.py", start_line=start, end_line=end)
+    return Location(path="s.py", start_line=start, end_line=end, start_col=cols[0], end_col=cols[1])
+
+
+def test_a_whole_line_span_blanks_the_lines_and_keeps_their_newlines() -> None:
+    text = "# one\n# two\nx = 1\n"
+    assert blank_comments(text, (_span(1, 2),), marker="x") == "     \n     \nx = 1\n"
+    last = "x = 1\n# tail"
+    assert blank_comments(last, (_span(2, 2),), marker="x") == "x = 1\n      "
+
+
+@pytest.mark.parametrize(
+    "span",
+    [
+        Location(path="s.py", start_line=1, end_line=9),
+        Location(path="s.py", start_line=1, end_line=9, start_col=1, end_col=2),
+        Location(path="s.py", start_line=1, end_line=1, start_col=1, end_col=90),
+    ],
+)
+def test_a_span_that_ends_beyond_the_text_fails_closed(span: Location) -> None:
+    with pytest.raises(PseudonymError, match=r"beyond the text|outside the text"):
+        blank_comments("# a\nx = 1\n", (span,), marker="x")
+
+
+def test_overlapping_spans_fail_closed() -> None:
+    text = "x = 1  # a comment\n"
+    spans = (_span(1, 1, (8, 19)), _span(1, 1, (10, 15)))
+    with pytest.raises(PseudonymError, match="overlap"):
+        blank_comments(text, spans, marker="x")
+
+
+def test_a_docstring_without_its_closing_quote_fails_closed() -> None:
+    text = 'def f():\n    """open\n'
+    with pytest.raises(PseudonymError, match="closing quote"):
+        blank_comments(text, (_span(2, 2, (5, 12)),), marker="x")
+
+
+def test_a_prefixed_docstring_keeps_its_prefix_and_non_ascii_body_keeps_its_bytes() -> None:
+    text = 'x = rb"é"\n'
+    blanked = blank_comments(text, (_span(1, 1, (5, 10)),), marker="x")
+    assert blanked == 'x = rb"xx"\n'
+    assert len(blanked.encode("utf-8")) == len(text.encode("utf-8"))
