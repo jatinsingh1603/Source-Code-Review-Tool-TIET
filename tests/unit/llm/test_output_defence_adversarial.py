@@ -4,9 +4,18 @@ import json
 from collections.abc import Callable
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
+from codekavach.core.models.enums import Confidence
+from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.defence.injection import new_canary
-from codekavach.llm.defence.output import OutputRejected, check_text, validate_verdict
+from codekavach.llm.defence.output import (
+    OutputRejected,
+    check_text,
+    material_tokens,
+    validate_verdict,
+)
 from codekavach.llm.providers.base import Usage, usage_of
 from codekavach.llm.schema.tasks import ExplainAnswer, parse_answer
 from tests.unit.llm.test_review_intelligence import (
@@ -133,3 +142,43 @@ def test_a_deeply_nested_answer_is_an_invalid_answer_not_an_exception(body: byte
 def test_a_deeply_nested_enrichment_answer_is_refused_as_not_json() -> None:
     with pytest.raises(ValueError, match="answer_not_json"):
         parse_answer(ExplainAnswer, DEEP)
+
+
+_TEXT = st.text(
+    alphabet=st.sampled_from(list("abc fn_1 param_7 <img src=x> [l](u) @x #3 \u202e\n:=*`")),
+    max_size=300,
+)
+
+
+_VERDICTS = st.builds(
+    LLMVerdict,
+    is_vulnerable=st.booleans(),
+    confidence=st.sampled_from(list(Confidence)),
+    cwe=st.lists(st.sampled_from([22, 78, 79, 89, 502, 1427, 9999]), max_size=5, unique=True).map(
+        tuple
+    ),
+    reasoning=_TEXT,
+    remediation=_TEXT,
+    cited_lines=st.lists(st.integers(min_value=1, max_value=60), max_size=10).map(tuple),
+)
+
+
+@settings(max_examples=150, deadline=None)
+@given(answer=_VERDICTS, line_count=st.integers(min_value=1, max_value=50), material=_TEXT)
+def test_validation_never_raises_unhandled_and_never_raises_the_verdict(
+    answer: LLMVerdict, line_count: int, material: str
+) -> None:
+    try:
+        cleaned, _ = validate_verdict(
+            answer,
+            trusted_cwes=(79, 89),
+            canaries=(new_canary(),),
+            known_tokens=material_tokens(material),
+            line_count=line_count,
+        )
+    except OutputRejected:
+        return
+    assert cleaned.is_vulnerable is answer.is_vulnerable
+    assert cleaned.confidence is answer.confidence
+    assert cleaned.cited_lines == answer.cited_lines
+    assert set(cleaned.cwe) <= set(answer.cwe)
