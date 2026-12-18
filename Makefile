@@ -15,7 +15,7 @@
 PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
-	test-privacy cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
+	test-privacy privacy privacy-nightly cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
 	changelog-draft changelog-check docs-check claims prepush
 
 help: ## Show this help
@@ -55,6 +55,12 @@ test-e2e: ## Run the end-to-end tier
 
 test-privacy: ## Run the privacy invariant tier
 	uv run pytest -m privacy $(PYTEST_ARGS)
+
+privacy: ## Run the privacy invariant tier with the ci hypothesis profile (the pre-push gate)
+	HYPOTHESIS_PROFILE=ci uv run pytest -m privacy $(PYTEST_ARGS)
+
+privacy-nightly: ## Run the privacy invariant tier with the deep nightly hypothesis profile
+	HYPOTHESIS_PROFILE=nightly uv run pytest -m privacy $(PYTEST_ARGS)
 
 # Coverage tracing slows the code the performance budgets time (E01-34: two budgets failed under
 # make cov on a clean Linux machine), so cov uses the factor CI uses unless one is already set.

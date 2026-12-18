@@ -39,6 +39,16 @@ def test_ci_ok_needs_every_other_job() -> None:
     assert jobs["ci-ok"]["if"] == "always()"
 
 
+def test_the_privacy_suite_job_runs_the_tier_and_gates_ci_ok() -> None:
+    jobs = load_workflow(CI)["jobs"]
+    steps = jobs["privacy-suite"]["steps"]
+    assert any(step.get("run") == "make privacy" for step in steps)
+    assert "privacy-suite" in jobs["ci-ok"]["needs"]
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    assert "privacy:" in makefile and "HYPOTHESIS_PROFILE=ci uv run pytest -m privacy" in makefile
+    assert "HYPOTHESIS_PROFILE=nightly uv run pytest -m privacy" in makefile
+
+
 def test_environment() -> None:
     workflow = load_workflow(CI)
     env = workflow["env"]

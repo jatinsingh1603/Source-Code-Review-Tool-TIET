@@ -1,0 +1,36 @@
+# The privacy tier
+
+`tests/privacy/` holds the tests that prove the six privacy invariants of `docs/ARCHITECTURE.md` (I1 to I6) on the real code. Every module here gets the `privacy` marker from the directory, so `make privacy` (`pytest -m privacy`, hypothesis profile `ci`) runs exactly this tier, and `make privacy-nightly` runs it with the deep `nightly` profile.
+
+What belongs here: a test that fails when an invariant is weakened, on the real pipeline or the real module, including property tests and planted-violation self-tests. What does not: detection quality and leakage numbers, which are measured by the evaluation harnesses (`codekavach eval detection`, `codekavach eval leakage`) and reported, not asserted.
+
+Rules:
+
+- A new privacy control adds a case here in the same change, or names the existing module that covers it.
+- New modules are named `test_i<N>_<slug>.py` when they prove one invariant. Older modules keep their names; the tables below say which invariant each one proves.
+- Every module under `tests/privacy/` appears in exactly one row below, and every row names an existing module. `tests/unit/repo/test_privacy_index.py` checks both.
+
+## Invariants
+
+| Invariant | What it says | Modules |
+|---|---|---|
+| I1 | Only the egress transport opens connections to model endpoints. | `test_i1_single_egress.py`, `test_cli_no_network.py`, `test_cli_static_imports.py`, `test_core_offline.py`, `test_network_blocked.py`, `test_secret_detectors_offline.py`, `test_import_purity.py`, `test_no_telemetry_deps.py` |
+| I2 | The LLM layer sees sanitised payloads only. | `test_i2_static_guard.py`, `test_plan_structure.py`, `test_scoped_store.py`, `test_import_contracts.py` |
+| I3 | The vault and the salt stay local. | `test_vault_locality.py`, `test_pipeline_salt_locality.py`, `test_state_file_modes.py`, `test_log_redaction_properties.py`, `test_ingest_remote_url.py` |
+| I4 | A broken privacy step fails closed, for that candidate only. | `test_i4_fail_closed.py`, `test_fail_closed_pipeline.py`, `test_timeout_fail_closed.py`, `test_egress_guard.py`, `test_redaction_invariants.py`, `test_context_loop.py` |
+| I5 | The same salt and input give the same payloads; another salt changes every pseudonym. | `test_i5_determinism.py`, `test_pseudonym_determinism.py` |
+| I6 | No original of four or more characters reaches the ledger or a payload. | `test_i6_ledger.py`, `test_pseudonymise_survival.py`, `test_canary_zero_leak.py`, `test_l4_no_client_text.py` |
+
+## Other privacy controls
+
+| Control | Modules |
+|---|---|
+| Ledger tamper evidence | `test_ledger_tamper.py` |
+| Policy can only tighten | `test_policy_floor.py` |
+| The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
+| Minimisation does not quietly cost findings | `test_level_differential.py` |
+| The tier itself (marker and hypothesis profiles) | `test_tier_marker.py`, `test_hypothesis_profile.py` |
+
+## Not yet here
+
+Issue #256 also asks for an engine-isolation module (external engines with no network, a read-only mount and repository tool configuration ignored), a runtime check that every task and provider entry point refuses anything but a sanitised payload, a 95 per cent coverage floor for `codekavach.privacy`, and a release helper that refuses to tag without a green privacy run. They are open.

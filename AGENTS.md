@@ -96,5 +96,5 @@ Run this checklist; if any item fails, fix it before pushing.
 4. **Secrets.** A secret scan of the staged changes is clean; anything under `fixtures/` is synthetic and listed in its manifest.
 5. **Architecture.** New modules use the paths and names in `docs/ARCHITECTURE.md` section 3, or the change includes an ADR.
 6. **Licences.** New dependencies and bundled rule packs are compatible with MIT distribution and with scanning proprietary code.
-7. **Quality.** `ruff`, `mypy --strict`, import-linter contracts and `pytest` (including the `privacy` marker) pass locally. `make prepush` runs `check`, `hooks`, `docs-check`, `changelog-check`, `licences` and `telemetry-check`, in that order.
+7. **Quality.** `ruff`, `mypy --strict`, import-linter contracts and `pytest` (including the `privacy` marker) pass locally. `make prepush` runs `check`, `hooks`, `docs-check`, `changelog-check`, `licences` and `telemetry-check`, in that order. A change that touches `codekavach.privacy`, `codekavach.llm` or the egress path also runs `make privacy` green before it is pushed; `tests/privacy/README.md` says which module proves which invariant.
 8. **Size.** The push is one focused change, not a day's work in one commit.
