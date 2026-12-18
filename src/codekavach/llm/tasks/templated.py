@@ -31,7 +31,7 @@ from typing import Final
 from pydantic import BaseModel
 
 from codekavach.core.models.canonical import sha256_hex
-from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.llm.defence.injection import neutralise, scan
 from codekavach.llm.defence.output import material_tokens
 from codekavach.llm.defence.spotlight import NONCE_BYTES, choose_delimiters
@@ -186,7 +186,7 @@ class TemplatedTask:
         # The payload text goes in verbatim: the egress guard requires the exact text whose hash
         # the ledger records (a rewritten payload would block). Steering text is therefore
         # reported, not rewritten, here; ``neutralise`` is for the privacy layer, before hashing.
-        code = payload.text.expose()
+        code = require_sanitised(payload, entry=f"{self.name}.render").text.expose()
         report = scan(code)
         self.last_suspected = report.removed + report.hidden_characters
         if self.material_is_facts:
@@ -260,7 +260,9 @@ class TemplatedTask:
         Kept here so that this module stays the one place in ``codekavach.llm`` that reads the
         payload text (I2 rule R3).
         """
-        return fact_lines(payload.text.expose())
+        return fact_lines(
+            require_sanitised(payload, entry=f"{self.name}.stated_fact_lines").text.expose()
+        )
 
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
         """The text this task writes itself: rubric pieces, primer, answer schema, facts header.
@@ -268,6 +270,7 @@ class TemplatedTask:
         None of it derives from the client's code, so the egress guard need not scan it for client
         identifiers. The callee summaries are not included, so they are scanned like the code.
         """
+        require_sanitised(payload, entry=f"{self.name}.static_text")
         pieces = [piece for piece in _SPLIT.split(self._template_text()) if piece.strip()]
         if self._world is not None:
             pieces.append(self._world.text.strip())

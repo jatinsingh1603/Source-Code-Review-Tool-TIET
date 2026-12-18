@@ -27,7 +27,7 @@ from typing import Any, ClassVar, Final
 from pydantic import SecretStr
 
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
-from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.providers.base import (
     PreparedRequest,
@@ -145,6 +145,7 @@ class HttpProvider:
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
         """The request for ``payload``; does not send."""
+        payload = require_sanitised(payload, entry=f"{self.id}.prepare")
         system, prompt = render(task, payload)
         body = canonical_json(self.body(task, system, prompt))
         url = self.url()

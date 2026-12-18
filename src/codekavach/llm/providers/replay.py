@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Final
 
 from codekavach.config.models.llm import ProviderSettings
-from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.providers.base import (
     PreparedRequest,
@@ -84,6 +84,7 @@ class ReplayProvider:
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
         """The request for ``payload``, built as the mock builds it."""
+        payload = require_sanitised(payload, entry=f"{self.id}.prepare")
         facts = CandidateFacts.from_payload(payload)
         body = chat_body(
             model=self._model,

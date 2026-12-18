@@ -25,7 +25,7 @@ import json
 from typing import Final
 
 from codekavach.config.models.llm import ProviderSettings
-from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.providers.base import (
     PreparedRequest,
@@ -63,6 +63,7 @@ class MockProvider:
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
         """The request for ``payload``; the body is what the guard scans."""
+        payload = require_sanitised(payload, entry=f"{self.id}.prepare")
         facts = CandidateFacts.from_payload(payload)
         prompt = task.render(payload, facts)
         body = chat_body(

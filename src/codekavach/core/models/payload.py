@@ -26,6 +26,7 @@ from pydantic import Field, model_validator
 from codekavach.core.models.base import DataClassification, KavachModel, VersionedModel
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.enums import PlaceholderKind, PrivacyLevel
+from codekavach.core.models.errors import UnsanitisedInputError
 from codekavach.core.models.ids import (
     CandidateId,
     CandidateIdField,
@@ -237,3 +238,28 @@ class SanitisedPayload(VersionedModel):
             payload_hash=sha256_hex(raw),
             facts=facts,
         )
+
+
+def require_sanitised(value: object, *, entry: str) -> SanitisedPayload:
+    """``value`` if it is a validated ``SanitisedPayload``; otherwise ``UnsanitisedInputError``.
+
+    Every task and provider entry point of ``codekavach.llm`` calls this first (invariant I2), so
+    a slice, a candidate, raw text or a payload built with ``model_construct`` (which skips the
+    validators) is refused with a typed error rather than read. The check is structural: the
+    type, the wrapper of the text and the hash of the text; whether the text is clean is the egress
+    guard's question.
+
+    Raises:
+        UnsanitisedInputError: ``value`` is not a ``SanitisedPayload``, its text is not
+            ``SanitisedText``, or its hash does not match its text.
+    """
+    if not isinstance(value, SanitisedPayload):
+        raise UnsanitisedInputError(
+            f"{entry} accepts a SanitisedPayload only, not {type(value).__name__}"
+        )
+    text = value.__dict__.get("text")
+    if not isinstance(text, SanitisedText):
+        raise UnsanitisedInputError(f"{entry} was given a payload whose text is not sanitised")
+    if value.__dict__.get("payload_hash") != sha256_hex(text.expose()):
+        raise UnsanitisedInputError(f"{entry} was given a payload whose hash does not match")
+    return value

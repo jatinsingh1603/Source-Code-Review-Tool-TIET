@@ -54,6 +54,8 @@ LLM_NEUTRAL_ALLOWLIST: Mapping[str, str] = {
     "UnsupportedSchemaVersion": "error subclass of ModelError",
     "MigrationError": "error subclass of ModelError",
     "FingerprintInputError": "error subclass of ModelError",
+    "UnsanitisedInputError": "error subclass of ModelError raised by the I2 entry-point check",
+    "require_sanitised": "the I2 entry-point check; it reads no field value into the caller",
     "PayloadId": "identifier type",
     "PayloadIdField": "identifier field type",
     "CandidateId": "identifier type",

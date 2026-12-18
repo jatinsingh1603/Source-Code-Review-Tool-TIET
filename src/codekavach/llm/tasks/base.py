@@ -14,7 +14,7 @@ injection vector). A test renders prompts and asserts each of those is absent.
 from dataclasses import dataclass
 from typing import Protocol
 
-from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,8 +29,12 @@ class CandidateFacts:
 
     @classmethod
     def from_payload(cls, payload: SanitisedPayload) -> "CandidateFacts":
-        """The facts the payload carries, or an empty set for a payload that carries none."""
-        facts = payload.facts
+        """The facts the payload carries, or an empty set for a payload that carries none.
+
+        Raises:
+            UnsanitisedInputError: ``payload`` is not a validated ``SanitisedPayload`` (I2).
+        """
+        facts = require_sanitised(payload, entry="CandidateFacts.from_payload").facts
         if facts is None:
             return cls("unknown", (), None, "unknown", ())
         return cls(

@@ -53,6 +53,7 @@ from codekavach.core.models.errors import (
     InvalidStatusTransition,
     MigrationError,
     ModelError,
+    UnsanitisedInputError,
     UnsupportedSchemaVersion,
 )
 from codekavach.core.models.evidence import (
@@ -126,6 +127,7 @@ from codekavach.core.models.payload import (
     find_placeholders,
     format_placeholder,
     parse_placeholder,
+    require_sanitised,
 )
 from codekavach.core.models.scan import (
     Project,
@@ -250,6 +252,7 @@ __all__ = [
     "TokenCounts",
     "TrustTier",
     "UlidFactory",
+    "UnsanitisedInputError",
     "UnsupportedSchemaVersion",
     "UtcDatetime",
     "VersionedModel",
@@ -277,6 +280,7 @@ __all__ = [
     "parse_cwe",
     "parse_placeholder",
     "register_migration",
+    "require_sanitised",
     "sha256_hex",
     "snippet_hash",
     "split_lines",
