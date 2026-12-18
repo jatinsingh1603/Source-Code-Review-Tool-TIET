@@ -204,7 +204,7 @@ What is refused, and why:
 - A secret file readable by group or others produces a warning (CK-CFG-013). Fix the mode with `chmod 600`.
 - A keyring backend that is not secure enough to hold keys is refused (CK-CFG-014); use `env:` or `file:` instead.
 - Plain `http` to a host outside your machine or private network is refused unless the provider sets `allow_insecure_http` (CK-CFG-034).
-- A remote provider while `llm.allow_remote` is false is CK-CFG-031, and a remote default provider at privacy level L0 is CK-CFG-032.
+- A remote provider while `llm.allow_remote` is false is CK-CFG-031, and so is a named hosted provider not declared `zero_retention` while `llm.require_zero_retention` is true (`test_031_hosted_provider_without_zero_retention`); with `auto`, such providers are skipped and the run falls back to `mock` with reason `zero_retention_required` (`test_a_hosted_provider_without_zero_retention_is_skipped`). A project file cannot switch `require_zero_retention` off (`tests/unit/config/test_trust_tighten_only.py`). And a remote default provider at privacy level L0 is CK-CFG-032.
 
 For a hosted provider with no explicit `api_key`, the loader tries the conventional variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `AZURE_OPENAI_API_KEY`).
 

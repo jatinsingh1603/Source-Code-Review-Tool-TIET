@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "1e46ad3617248179938752d8960de4192bd23fa53b79ed0a447a011c10e7f039",
+  "fingerprint": "85798bebc81eff891c74498394bb8ba68d447a5bd326a45455a55b335ade8039",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -523,6 +523,18 @@
       "source": null
     },
     "llm.providers.mock.trust_tier": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.zero_retention": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.require_zero_retention": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1274,9 +1286,11 @@
           "options": {},
           "preset": null,
           "region": null,
-          "trust_tier": null
+          "trust_tier": null,
+          "zero_retention": false
         }
       },
+      "require_zero_retention": false,
       "review_limit": null,
       "review_mode": "combined",
       "review_only": [],

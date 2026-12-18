@@ -58,6 +58,17 @@ def test_031_remote_while_forbidden() -> None:
     assert codes(build(auto)) == []
 
 
+def test_031_hosted_provider_without_zero_retention() -> None:
+    data: dict[str, Any] = {
+        "llm": {"require_zero_retention": True, "default_provider": "p", "providers": {"p": CLOUD}}
+    }
+    assert codes(build(data)) == ["CK-CFG-031"]
+    data["llm"]["providers"] = {"p": {**CLOUD, "zero_retention": True}}
+    assert codes(build(data)) == []
+    data["llm"]["providers"] = {"p": LOCAL}
+    assert codes(build(data)) == []
+
+
 def test_032_l0_with_remote_provider() -> None:
     data: dict[str, Any] = {
         "privacy": {"level": "L0"},

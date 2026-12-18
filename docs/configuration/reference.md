@@ -192,6 +192,7 @@ Language models and their providers.
 | `llm.default_provider` | str | `"auto"` | `CODEKAVACH_LLM__DEFAULT_PROVIDER` |  | A provider id, or auto to pick the first usable one. |
 | `llm.model` | str \| unset | unset | `CODEKAVACH_LLM__MODEL` |  | Overrides the model of the selected provider for this run. |
 | `llm.allow_remote` | bool | `true` | `CODEKAVACH_LLM__ALLOW_REMOTE` | tighten-only | False forbids every provider that is remote. |
+| `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |
 | `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` |  | LLM tasks to run. |
 | `llm.temperature` | float | `0.0` | `CODEKAVACH_LLM__TEMPERATURE` |  | Sampling temperature, 0.0 to 2.0. |
 | `llm.max_output_tokens` | int | `2048` | `CODEKAVACH_LLM__MAX_OUTPUT_TOKENS` |  | Maximum output tokens per request. |
@@ -227,6 +228,7 @@ Language models and their providers.
 | `llm.providers.*.allow_insecure_http` | bool | `false` |  | restricted | Accept plain http to a host outside the machine or private network. |
 | `llm.providers.*.api_key` | secret reference \| unset | unset |  | restricted | Secret reference to the API key. |
 | `llm.providers.*.trust_tier` | local \| private \| public \| unset | unset |  | restricted | Trust tier; derived from the kind and host when unset. |
+| `llm.providers.*.zero_retention` | bool | `false` |  | restricted | Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention. |
 | `llm.providers.*.region` | str \| unset | unset |  | restricted | Cloud region (bedrock). |
 | `llm.providers.*.aws_profile` | str \| unset | unset |  | restricted | AWS profile name (bedrock). |
 | `llm.providers.*.azure_deployment` | str \| unset | unset |  | restricted | Deployment name (azure-openai). |
@@ -425,6 +427,7 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `llm.enabled` | a project file may not switch it on |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |
+| `llm.require_zero_retention` | a project file may not switch it off |
 | `llm.defence.datamark` | a project file may not switch it off |
 | `llm.defence.canary` | a project file may not switch it off |
 | `llm.defence.canary_fail_closed` | a project file may not switch it off |

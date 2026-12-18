@@ -69,3 +69,30 @@ def test_no_remote_provider_is_chosen_when_remote_is_off(
 ) -> None:
     selected = select_provider(_settings(providers, allow_remote=allow_remote))
     assert allow_remote or not selected.settings.is_remote
+
+
+def test_a_hosted_provider_without_zero_retention_is_skipped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(KEY, "test-value")
+    settings_ = Settings.model_validate(
+        {"llm": {"providers": {"r": REMOTE}, "require_zero_retention": True}}
+    )
+    selected = select_provider(settings_)
+    assert (selected.provider_id, selected.fallback_reason) == ("mock", "zero_retention_required")
+
+
+def test_a_declared_zero_retention_provider_is_chosen(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv(KEY, "test-value")
+    providers = {"r": REMOTE, "z": {**REMOTE, "zero_retention": True}}
+    settings_ = Settings.model_validate(
+        {"llm": {"providers": providers, "require_zero_retention": True}}
+    )
+    assert select_provider(settings_).provider_id == "z"
+
+
+def test_a_local_provider_needs_no_declaration() -> None:
+    settings_ = Settings.model_validate(
+        {"llm": {"providers": {"l": LOCAL}, "require_zero_retention": True}}
+    )
+    assert select_provider(settings_).provider_id == "l"

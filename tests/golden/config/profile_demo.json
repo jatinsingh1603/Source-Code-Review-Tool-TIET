@@ -128,9 +128,11 @@
         "options": {},
         "preset": null,
         "region": null,
-        "trust_tier": null
+        "trust_tier": null,
+        "zero_retention": false
       }
     },
+    "require_zero_retention": false,
     "review_limit": null,
     "review_mode": "combined",
     "review_only": [],

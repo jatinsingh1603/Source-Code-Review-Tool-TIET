@@ -6,7 +6,8 @@ Owning epic: E22.
 be configured (``ProviderNotConfigured`` otherwise, naming the configured ids). ``auto`` is the
 rule of ``LLMSettings.select_provider``: the first enabled, non-offline provider that
 ``allow_remote`` permits and whose key reference resolves; otherwise ``mock`` with a
-``fallback_reason`` (``no_provider_configured``, ``remote_not_allowed`` or ``no_key_available``).
+``fallback_reason`` (``no_provider_configured``, ``remote_not_allowed``,
+``zero_retention_required`` or ``no_key_available``).
 """
 
 from dataclasses import dataclass
@@ -129,6 +130,8 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
                 "default": provider_id == default,
                 "host": provider.host,
                 "trust_tier": tier.value,
+                "zero_retention": provider.retains_nothing,
+                "eligible": provider.retains_nothing or not settings.llm.require_zero_retention,
                 "min_privacy_level": settings.privacy.floor_for_tier(tier).value,
                 "adapter": spec is not None,
                 "capabilities": {

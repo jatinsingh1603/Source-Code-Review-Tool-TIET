@@ -167,6 +167,7 @@
       "default_provider": "auto",
       "model": null,
       "allow_remote": true,
+      "require_zero_retention": false,
       "tasks": [
         "triage",
         "explain",
@@ -222,6 +223,7 @@
           "allow_insecure_http": false,
           "api_key": null,
           "trust_tier": null,
+          "zero_retention": false,
           "region": null,
           "aws_profile": null,
           "azure_deployment": null,
@@ -854,6 +856,18 @@
       "contributors": []
     },
     "llm.providers.mock.trust_tier": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.providers.mock.zero_retention": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.require_zero_retention": {
       "layer": "default",
       "source": null,
       "line": null,

@@ -97,6 +97,13 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             "llm.allow_remote",
             f"llm.allow_remote is false but llm.default_provider '{name}' is a remote provider",
         )
+    if settings.llm.require_zero_retention and not provider.retains_nothing:
+        out.add(
+            ConfigErrorCode.CK_CFG_031,
+            "llm.require_zero_retention",
+            f"llm.require_zero_retention is true but llm.default_provider '{name}' is a hosted "
+            "provider not declared zero_retention",
+        )
     if settings.privacy.level is PrivacyLevel.L0 and settings.llm.enabled and provider.is_remote:
         out.add(
             ConfigErrorCode.CK_CFG_032,

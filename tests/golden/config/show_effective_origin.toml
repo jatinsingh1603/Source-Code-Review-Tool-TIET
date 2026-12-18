@@ -157,6 +157,7 @@ max_needs_context_rounds = 2  # default
 enabled = true            # default
 default_provider = "auto"  # default
 allow_remote = true       # default
+require_zero_retention = false  # default
 tasks = [
     "triage",
     "explain",
@@ -200,6 +201,7 @@ instruction_globs = [
 kind = "mock"             # default
 enabled = true            # default
 allow_insecure_http = false  # default
+zero_retention = false    # default
 
 [llm.providers.mock.options]
 

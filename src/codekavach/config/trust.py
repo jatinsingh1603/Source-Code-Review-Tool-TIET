@@ -50,6 +50,7 @@ _TRUE = frozenset({"1", "true"})
 RESTRICTED_PATTERNS: tuple[str, ...] = (
     "llm.providers.**",
     "llm.defence.**",
+    "llm.require_zero_retention",
     "engines.options.*.executable",
     "engines.options.*.args",
     "engines.options.*.env_passthrough",
@@ -285,6 +286,7 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,
         # E24-01: the prompt-injection defence only ever gets stricter below the user file
+        "llm.require_zero_retention": _switched_off,
         "llm.defence.datamark": _switched_off,
         "llm.defence.canary": _switched_off,
         "llm.defence.canary_fail_closed": _switched_off,

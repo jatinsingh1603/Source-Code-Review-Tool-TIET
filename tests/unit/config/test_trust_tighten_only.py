@@ -98,6 +98,12 @@ MATRIX: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]] = [
         {"llm": {"allow_remote": False}},
     ),
     (
+        "llm.require_zero_retention",
+        {"llm": {"require_zero_retention": True}},
+        {"llm": {"require_zero_retention": False}},
+        {"llm": {"require_zero_retention": True}},
+    ),
+    (
         "llm.enabled",
         {"llm": {"enabled": False}},
         {"llm": {"enabled": True}},
@@ -124,6 +130,7 @@ def test_table_covers_the_documented_keys() -> None:
         "privacy.min_level",
         "privacy.provider_tier_levels.*",
         "llm.allow_remote",
+        "llm.require_zero_retention",
         "llm.enabled",
         "scan.follow_symlinks",
         "scan.skip_stages",

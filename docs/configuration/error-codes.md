@@ -104,9 +104,9 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-031
 
-**Meaning.** A remote provider is selected while `llm.allow_remote` is false.
-**Typical cause.** An organisation policy or a profile such as `airgapped` forbids remote use.
-**Fix.** Choose a local provider, or allow remote use where policy permits it.
+**Meaning.** A remote provider is selected while `llm.allow_remote` is false, or a hosted provider not declared `zero_retention` is selected while `llm.require_zero_retention` is true.
+**Typical cause.** An organisation policy or a profile such as `airgapped` forbids remote use, or requires providers that keep no requests.
+**Fix.** Choose a local provider, declare `zero_retention = true` on a provider whose contract you have checked, or relax the policy where it permits.
 
 ### CK-CFG-032
 

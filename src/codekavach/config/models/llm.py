@@ -321,6 +321,14 @@ class ProviderSettings(SectionModel):
         description="Trust tier; derived from the kind and host when unset.",
         json_schema_extra=restricted(),
     )
+    zero_retention: bool = Field(
+        default=False,
+        description=(
+            "Your contract with this provider keeps none of the requests sent to it; set only "
+            "after checking the contract. Read by llm.require_zero_retention."
+        ),
+        json_schema_extra=restricted(),
+    )
     region: str | None = Field(default=None, description="Cloud region (bedrock).")
     aws_profile: str | None = Field(default=None, description="AWS profile name (bedrock).")
     azure_deployment: str | None = Field(
@@ -413,6 +421,15 @@ class ProviderSettings(SectionModel):
     def is_remote(self) -> bool:
         """False for ``mock``, ``replay`` and any provider whose effective tier is local."""
         return self.kind not in _OFFLINE and self.effective_trust_tier is not TrustTier.LOCAL
+
+    @property
+    def retains_nothing(self) -> bool:
+        """A local provider, or a hosted one whose operator declared ``zero_retention``.
+
+        Retention cannot be read from a URL or a kind: it is a term of the contract, so a hosted
+        provider counts only when the operator says so.
+        """
+        return not self.is_remote or self.zero_retention
 
     def check(self, provider_id: str) -> None:
         """Raise ``ValueError`` (033 or 034) when required fields or the endpoint are unsafe."""
@@ -535,6 +552,14 @@ class LLMSettings(SectionModel):
     )
     allow_remote: bool = Field(
         default=True, description="False forbids every provider that is remote."
+    )
+    require_zero_retention: bool = Field(
+        default=False,
+        description=(
+            "True forbids every hosted provider not declared zero_retention; restricted and "
+            "tighten-only."
+        ),
+        json_schema_extra=restricted(),
     )
     tasks: list[TaskName] = Field(
         default_factory=lambda: [
@@ -711,8 +736,9 @@ class LLMSettings(SectionModel):
         """The provider this scan uses: the named default, or the first usable one for ``auto``.
 
         ``auto`` takes the first enabled provider in declaration order that is neither ``mock`` nor
-        ``replay``, that ``allow_remote`` permits and whose key reference resolves (or which needs
-        none); failing that, ``mock``. Only ``env:`` and ``file:`` references are checked here (a
+        ``replay``, that ``allow_remote`` and ``require_zero_retention`` permit and whose key
+        reference resolves (or which needs none); failing that, ``mock``. Only ``env:`` and
+        ``file:`` references are checked here (a
         keyring reference counts as present, so selection never opens the keyring).
         """
         return self.select_provider()[:2]
@@ -720,8 +746,9 @@ class LLMSettings(SectionModel):
     def select_provider(self) -> tuple[str, ProviderSettings, str | None]:
         """Like ``selected_provider``, with the fallback reason when ``mock`` was chosen.
 
-        The reason is ``no_provider_configured``, ``remote_not_allowed`` or ``no_key_available``
-        for an ``auto`` that fell back, and ``None`` otherwise.
+        The reason is ``no_provider_configured``, ``remote_not_allowed``,
+        ``zero_retention_required`` or ``no_key_available`` for an ``auto`` that fell back, and
+        ``None`` otherwise.
         """
         if self.default_provider != AUTO:
             return self.default_provider, self.providers[self.default_provider], None
@@ -733,6 +760,9 @@ class LLMSettings(SectionModel):
                 continue  # added from its preset, not configured: never chosen implicitly
             if provider.is_remote and not self.allow_remote:
                 reason = "remote_not_allowed"
+                continue
+            if self.require_zero_retention and not provider.retains_nothing:
+                reason = "zero_retention_required"
                 continue
             if not key_available(provider):
                 if reason == "no_provider_configured":

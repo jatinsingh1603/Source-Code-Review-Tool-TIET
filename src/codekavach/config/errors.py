@@ -37,7 +37,7 @@ class ConfigErrorCode(StrEnum):
     CK_CFG_021 = "CK-CFG-021"  # profile inheritance cycle or unknown parent
     CK_CFG_022 = "CK-CFG-022"  # user-defined profile shadows a built-in profile
     CK_CFG_030 = "CK-CFG-030"  # default provider not defined or disabled
-    CK_CFG_031 = "CK-CFG-031"  # remote provider selected while llm.allow_remote is false
+    CK_CFG_031 = "CK-CFG-031"  # remote provider forbidden by allow_remote or require_zero_retention
     CK_CFG_032 = "CK-CFG-032"  # level L0 with a remote provider
     CK_CFG_033 = "CK-CFG-033"  # a field required for this kind or mode is missing
     CK_CFG_034 = "CK-CFG-034"  # insecure or malformed URL

@@ -965,6 +965,13 @@
           "type": "object",
           "x-ck-restricted": true
         },
+        "require_zero_retention": {
+          "default": false,
+          "description": "True forbids every hosted provider not declared zero_retention; restricted and tighten-only.",
+          "title": "Require Zero Retention",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "review_limit": {
           "anyOf": [
             {
@@ -1720,6 +1727,13 @@
           ],
           "default": null,
           "description": "Trust tier; derived from the kind and host when unset.",
+          "x-ck-restricted": true
+        },
+        "zero_retention": {
+          "default": false,
+          "description": "Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention.",
+          "title": "Zero Retention",
+          "type": "boolean",
           "x-ck-restricted": true
         }
       },

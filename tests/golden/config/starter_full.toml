@@ -258,6 +258,8 @@ level = "L3"
 #? model = ""
 #~ False forbids every provider that is remote.
 # allow_remote = true
+#~ True forbids every hosted provider not declared zero_retention; restricted and tighten-only.
+# require_zero_retention = false
 #~ LLM tasks to run.
 # tasks = ["triage", "explain", "remediate", "summarise"]
 #~ Sampling temperature, 0.0 to 2.0.
@@ -297,6 +299,7 @@ level = "L3"
 #~ allow_insecure_http: Accept plain http to a host outside the machine or private network.
 #~ api_key: Secret reference to the API key.
 #~ trust_tier: Trust tier; derived from the kind and host when unset.
+#~ zero_retention: Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention.
 #~ region: Cloud region (bedrock).
 #~ aws_profile: AWS profile name (bedrock).
 #~ azure_deployment: Deployment name (azure-openai).
