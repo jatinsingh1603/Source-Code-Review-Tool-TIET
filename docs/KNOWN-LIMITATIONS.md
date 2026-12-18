@@ -157,11 +157,10 @@ Not fixed:
   `needs_rehash` exists, so raising them is a constant change; it was not made because it slows
   every login and the seeded accounts. Stored parameters are not capped when a hash is verified
   (the database is trusted). The vault and ledger passphrase uses N=2^15.
-- **Some files rely on the 0700 directory, not their own mode (low).** Vault, ledger, payload,
-  header, lock and index files are 0600 in 0700 directories. `aggregate-<scan id>.json` in the
-  state directory is created with the process umask (0644 observed), and the server's `server.db`
-  is not created through the 0600 helper; both are reachable only through 0700 parents. Nothing
-  checks modes on Windows.
+- **File modes are POSIX only (low).** Every file in the state directory (vault, ledger, payload,
+  header, lock, index and `aggregate-<scan id>.json`) and the server's `server.db` with its `-wal`
+  and `-shm` files are 0600 in 0700 directories, and a test checks the state directory after a
+  scan. Nothing checks modes or ACLs on Windows.
 - **Ledger metadata is not encrypted (informational).** `encrypt_at_rest` seals payload bodies.
   `chain.ndjson` (provider, model, task, level, token counts, hashes, scan and candidate ids) and
   the index are plain text by design, so the chain can be verified without a key.
