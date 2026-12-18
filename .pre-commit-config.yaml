@@ -9,14 +9,14 @@ repos:
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
       - id: trailing-whitespace
         # Issue templates keep "- [ ] " and "Blocked by: " as fill-in prompts; vendored
         # scripts stay byte for byte as published.
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/|docs/assets/javascripts/vendor/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/|docs/assets/javascripts/vendor/)
       - id: mixed-line-ending
         args: [--fix=lf]
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
       - id: check-yaml
         # Helm chart templates are Go templates that render to YAML; `helm lint` checks them.
         # mkdocs.yml names Python objects (`!!python/name:`), which only a syntax check accepts.
@@ -35,9 +35,9 @@ repos:
         exclude: ^docs/samples/
       - id: check-executables-have-shebangs
       - id: detect-private-key
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
       - id: debug-statements
-        exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.16.9
