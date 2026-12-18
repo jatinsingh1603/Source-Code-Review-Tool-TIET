@@ -604,6 +604,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.eval.scanrun",
         "codekavach.llm.defence.canary",
         "codekavach.llm.defence.cwe",
+        "codekavach.llm.defence.escape",
         "codekavach.llm.defence.injection",
         "codekavach.llm.defence.output",
         "codekavach.llm.defence.spotlight",

@@ -16,6 +16,7 @@ The tier marker is applied automatically from the directory (`tests/conftest.py`
 | Other directory | What belongs there |
 |-----------------|--------------------|
 | `tests/perf/` | Performance budgets, collected with the `perf` marker |
+| `tests/security/` | Security conformance suites that any renderer or integration imports, such as the escaping matrix for model-written text |
 | `tests/process/` | Tests of the project's working documents and scripts: board, sprint cadence, status notes and reports, risk log |
 | `tests/docs/` | Tests that keep the reference documentation in step with the code |
 | `tests/typing/` | Files that `mypy` must accept or reject, used by the typing tests |

@@ -22,6 +22,10 @@
 #                          "forbidden" rather than "layers" because config imports core.models and
 #                          core.pipeline imports config, which a layers contract would report as a
 #                          mutual dependency of the packages core and config.
+# llm-defence-isolated     E24-01: the prompt-injection defence (codekavach.llm.defence) imports
+#                          neither the vault, the egress ledger, the egress transport, nor any
+#                          provider adapter, so the code that judges model answers cannot reach
+#                          a mapping, write the ledger or open a connection.
 # egress-no-llm            Ruling O-12 (E12-01): the egress package imports nothing from the LLM
 #                          layer, so the LLM layer cannot reach into the guard to build a ticket.
 # cli-no-direct-egress     I1 at the command layer (E05-32): codekavach.cli does not import the
@@ -260,6 +264,18 @@ source_modules =
     codekavach.privacy.egress
 forbidden_modules =
     codekavach.llm
+
+[importlinter:contract:llm-defence-isolated]
+name = The injection defence imports no vault, ledger or transport (E24-01)
+type = forbidden
+source_modules =
+    codekavach.llm.defence
+forbidden_modules =
+    codekavach.privacy.vault
+    codekavach.privacy.egress.ledger
+    codekavach.privacy.egress.transport
+    codekavach.llm.providers
+allow_indirect_imports = True
 
 [importlinter:contract:cli-no-direct-egress]
 name = The CLI does not import the egress transport, adapters or the vault

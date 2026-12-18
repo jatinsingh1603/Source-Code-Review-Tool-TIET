@@ -111,6 +111,13 @@ VIOLATIONS = {
         {"codekavach/privacy/egress/bad.py": "from codekavach.llm import client\n"},
         "egress-no-llm",
     ),
+    "defence-imports-vault": (
+        {
+            "codekavach/llm/defence/bad.py": "import codekavach.privacy.vault\n",
+            "codekavach/privacy/vault/__init__.py": "",
+        },
+        "llm-defence-isolated",
+    ),
     "guard-imports-mapping-record": (
         {
             "codekavach/privacy/egress/guard.py": (
