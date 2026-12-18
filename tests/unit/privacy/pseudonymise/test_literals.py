@@ -12,6 +12,7 @@ from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.literals import (
     ShapeDisplay,
     ShapeProvenance,
+    generalise_enum,
     shape,
     shape_content,
 )
@@ -354,3 +355,38 @@ def test_provenance_counts_kept_and_replaced_tokens() -> None:
     _, provenance = run("SELECT balance FROM accounts", "sql")
     assert provenance.tokens_replaced == 2
     assert provenance.tokens_kept == 2
+
+
+# ---- enumeration-like values (E26-02) ------------------------------------------------------------
+
+
+def test_one_enum_value_gives_one_token_and_another_value_another() -> None:
+    generator = PseudonymGenerator(SALT)
+
+    def shape_one(content: str) -> str:
+        return shape_content(content, "natural", generator=generator, allowlist=Allow())[0]
+
+    first, again, other = shape_one("SUPER_ADMIN"), shape_one("SUPER_ADMIN"), shape_one("AUDITOR")
+    assert re.fullmatch(r"const_\d+", first)
+    assert first == again != other
+    assert generalise_enum("SUPER_ADMIN", generator=generator) == first
+
+
+@pytest.mark.parametrize("value", ["pending-review", "Premium", "tier2", "fn_1"])
+def test_one_word_values_become_tokens(value: str) -> None:
+    text, provenance = run(value, "natural")
+    assert re.fullmatch(r"const_\d+", text)
+    assert provenance.tokens_replaced == 1
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("premium account holder", "xxxxxxx xxxxxxx xxxxxx"),  # prose keeps its filler shape
+        ("ledger.db", "xxxxxx.xx"),  # a dotted name keeps its shape, as a path would
+        ("ADM", "ADM"),  # under four characters, as before
+        ("content-type", "content-type"),  # every part public: kept
+    ],
+)
+def test_other_natural_literals_keep_their_previous_shaping(value: str, expected: str) -> None:
+    assert shaped(value, "natural", Allow("content", "type")) == expected

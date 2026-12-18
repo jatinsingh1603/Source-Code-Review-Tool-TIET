@@ -1,10 +1,10 @@
 <?php
 function fn_1()
 {
-    $var_1 = $_POST['xxxxxxxx'];
-    $var_2 = $_POST['xxxxxxxx'];
+    $var_1 = $_POST['const_1'];
+    $var_2 = $_POST['const_2'];
     if (strlen($var_1) > 0) {
-        $_SESSION['xxxxxxxxxxxx'] = $var_1;
+        $_SESSION['const_3'] = $var_1;
         header("xxxxxxxx: /xxxxxxxxx");
     }
     return $var_2;

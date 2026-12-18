@@ -7,14 +7,14 @@ from flask import Flask, jsonify, request
 from mod_1.mod_2 import fn_2
 
 app = Flask(__name__)
-const_1 = "xxxxxxxxxxxxxx"
+const_1 = "const_2"
 
 
 @app.route("/file_2/file_3/file_4")
 def fn_1(param_1):
     """xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"""
-    var_1 = request.args.get("xxxxxxxx")                                 
+    var_1 = request.args.get("const_3")                                 
     var_2 = sqlite3.connect("xxxxxx.xx").cursor()
     var_2.execute("SELECT col_1 FROM " + const_1 + " WHERE id = '" + param_1 + "'")
     var_3 = var_2.fetchone()
-    return jsonify({"xxxxxxx": fn_2(var_3, var_1), "xxxxx": "<PII:email:1>"})
+    return jsonify({"const_4": fn_2(var_3, var_1), "const_5": "<PII:email:1>"})

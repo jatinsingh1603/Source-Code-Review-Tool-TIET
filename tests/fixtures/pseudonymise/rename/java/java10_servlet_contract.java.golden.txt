@@ -9,7 +9,7 @@ public class cls_1 extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest param_1, HttpServletResponse param_3)
             throws IOException {
-        String param_2 = param_1.getParameter("xxxxxxx");
+        String param_2 = param_1.getParameter("const_1");
         param_3.getWriter().println(fn_1(param_2));
     }
 

@@ -6,7 +6,8 @@ A literal is shaped per its kind (``LiteralSpan.kind``, classified by E07-02). T
 security evidence survives: the SQL statement skeleton and its parameter markers, the format
 specifiers, the path separators and the URL scheme, the regular-expression metacharacters. The words
 that name the client's business do not: identifiers become pseudonyms, words become a filler of the
-same length, and numbers go through ``generalise_number``.
+same length, a one-word enumeration-like value (``"SUPER_ADMIN"``) becomes a ``const`` token through
+``generalise_enum`` so equal values stay equal, and numbers go through ``generalise_number``.
 
 Input and output are the literal's *content*, not its delimiters: the caller re-wraps the result in
 the quotes it already has. No shaper emits a quote, a backslash or a newline that the input did not
@@ -143,10 +144,29 @@ def _name_of(name: str, ctx: _Context) -> str:
 # ---- natural -----------------------------------------------------------------------------------
 
 
+_ENUM_VALUE: Final = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)*$")
+
+
+def generalise_enum(value: str, *, generator: PseudonymGenerator) -> str:
+    """The token of an enumeration-like string (``"SUPER_ADMIN"``, ``"pending-review"``).
+
+    One original gives one token for the life of the generator, so ``role == "SUPER_ADMIN"``
+    twice in a scope compares equal after pseudonymisation and a different value compares
+    different, which a same-length filler cannot show. The token is a ``const`` pseudonym, so the
+    vault restores it like any other name.
+    """
+    return generator.token(PseudonymKind.CONST, value)
+
+
 def _shape_natural(text: str, ctx: _Context) -> str:
     if len(text) < NATURAL_MIN_LENGTH:
         ctx.keep()
         return text
+    if _ENUM_VALUE.match(text) and not all(
+        ctx.is_kept_word(word) for word in _WORD.findall(text) if not word.isdigit()
+    ):
+        ctx.replace()
+        return generalise_enum(text, generator=ctx.generator)
     return _fill_words(text, ctx)
 
 

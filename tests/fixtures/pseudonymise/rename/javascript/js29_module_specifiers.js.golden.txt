@@ -1,10 +1,10 @@
 import express from 'express';
 import { Router } from "express/lib/router";
 import fn_2 from './file_1';
-import fn_1 from 'xxxxxx-xxxx';
+import fn_1 from 'const_1';
 const var_2 = require('express');
 const var_1 = require('../file_2/file_3');
-export { mod_1 } from 'xxxxxx-xxxx';
+export { mod_1 } from 'const_1';
 
 const app = express();
 app.use(var_2.json());

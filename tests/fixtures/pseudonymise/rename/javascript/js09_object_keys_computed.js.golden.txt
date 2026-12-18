@@ -1,2 +1,2 @@
-const var_2 = "xxxxxxxxxx";
-const var_1 = { field_1: 1, [var_2]: 1, ["xxxxxxxxxxx" + var_2]: 7 };
+const var_2 = "const_1";
+const var_1 = { field_1: 1, [var_2]: 1, ["const_2" + var_2]: 7 };

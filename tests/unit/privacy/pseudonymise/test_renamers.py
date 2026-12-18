@@ -160,7 +160,8 @@ def test_worked_example_javascript_renames_the_shorthand_in_both_directions() ->
     The key of an internal shorthand is an original name like any other property name, so it
     takes the binding's token (invariant I6; the egress guard blocks a key left in clear). The
     numbers depend on the scan salt (I5), ``computeFee`` has no definition so it is a ``var``,
-    and ``tier`` is an internal key, which the classifier renames.
+    and ``tier`` is an internal key, which the classifier renames. The one-word string value is
+    an enumeration-like literal, so it becomes a ``const`` token (E26-02), not a filler.
     """
     renamed = rename_text(Language.JAVASCRIPT, JS_EXAMPLE, extra=("req",))
     first, second = renamed.text.split("\n")[:2]
@@ -169,7 +170,7 @@ def test_worked_example_javascript_renames_the_shorthand_in_both_directions() ->
     assert binding is not None
     assert re.fullmatch(
         rf"const {token} = {token}\(\{{ {re.escape(binding.group(1))}, "
-        r'field_\d+: "x{7}" \}\);',
+        r'field_\d+: "const_\d+" \}\);',
         second,
     )
     assert "accountId" not in renamed.text and "createdAt" not in renamed.text

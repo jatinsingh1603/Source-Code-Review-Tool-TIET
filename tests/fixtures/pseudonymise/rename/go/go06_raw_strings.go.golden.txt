@@ -6,4 +6,4 @@ FROM tbl_2
 WHERE col_2 = 'xxxxxxx'
 `
 
-var var_1 = "xxxxxx " + "xxxxxx"
+var var_1 = "xxxxxx " + "const_2"
