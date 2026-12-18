@@ -42,6 +42,46 @@
       "title": "AnnexSettings",
       "type": "object"
     },
+    "AssetRuleSettings": {
+      "additionalProperties": false,
+      "description": "One rule of the asset profile.",
+      "properties": {
+        "criticality": {
+          "description": "How much the paths matter to the client.",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Criticality",
+          "type": "string"
+        },
+        "data_classes": {
+          "default": [],
+          "description": "Kinds of data the paths handle.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Data Classes",
+          "type": "array"
+        },
+        "path_glob": {
+          "description": "Repository-relative glob, for example api/**.",
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Path Glob",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path_glob",
+        "criticality"
+      ],
+      "title": "AssetRuleSettings",
+      "type": "object"
+    },
     "BudgetSettings": {
       "additionalProperties": false,
       "description": "Limits for one scan; ``None`` means unlimited.",
@@ -1505,6 +1545,10 @@
           "$ref": "#/$defs/ReportingSettings",
           "description": "Which reports are written and how."
         },
+        "risk": {
+          "$ref": "#/$defs/RiskSettings",
+          "description": "How findings are rated, and the client's asset profile."
+        },
         "sca": {
           "$ref": "#/$defs/ScaSettings",
           "description": "Dependency analysis and its advisory mirror."
@@ -2212,6 +2256,160 @@
       "title": "ReviewMode",
       "type": "string"
     },
+    "RiskCvssSettings": {
+      "additionalProperties": false,
+      "description": "CVSS vectors.",
+      "properties": {
+        "allow_llm_vector": {
+          "default": false,
+          "description": "Let a model propose CVSS metrics; off keeps the vector deterministic.",
+          "title": "Allow Llm Vector",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "emit_v31": {
+          "default": true,
+          "description": "Also write the CVSS v3.1 vector and score on each finding.",
+          "title": "Emit V31",
+          "type": "boolean"
+        }
+      },
+      "title": "RiskCvssSettings",
+      "type": "object"
+    },
+    "RiskExploitSettings": {
+      "additionalProperties": false,
+      "description": "Exploit signals for dependency findings, read from a local snapshot only.",
+      "properties": {
+        "max_snapshot_age_days": {
+          "default": 30,
+          "description": "Age in days past which the snapshot is reported as stale.",
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Max Snapshot Age Days",
+          "type": "integer"
+        },
+        "snapshot_dir": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml.",
+          "title": "Snapshot Dir"
+        }
+      },
+      "title": "RiskExploitSettings",
+      "type": "object"
+    },
+    "RiskOwaspSettings": {
+      "additionalProperties": false,
+      "description": "The OWASP Risk Rating.",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Rate likelihood and impact the OWASP way.",
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "RiskOwaspSettings",
+      "type": "object"
+    },
+    "RiskPostureSettings": {
+      "additionalProperties": false,
+      "description": "The scan's posture score.",
+      "properties": {
+        "weights": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Points per finding by severity; empty means 40, 15, 5, 1 and 0.",
+          "title": "Weights",
+          "type": "object"
+        }
+      },
+      "title": "RiskPostureSettings",
+      "type": "object"
+    },
+    "RiskSettings": {
+      "additionalProperties": false,
+      "description": "How findings are rated.",
+      "properties": {
+        "assets": {
+          "default": [],
+          "description": "Client business context: which paths hold critical assets. Masked in every output and never sent to a model; the first matching rule wins.",
+          "items": {
+            "$ref": "#/$defs/AssetRuleSettings"
+          },
+          "maxItems": 500,
+          "title": "Assets",
+          "type": "array",
+          "x-ck-sensitive": true
+        },
+        "cvss": {
+          "$ref": "#/$defs/RiskCvssSettings",
+          "description": "CVSS vectors."
+        },
+        "exploit": {
+          "$ref": "#/$defs/RiskExploitSettings",
+          "description": "Offline exploit signals."
+        },
+        "owasp": {
+          "$ref": "#/$defs/RiskOwaspSettings",
+          "description": "The OWASP Risk Rating."
+        },
+        "posture": {
+          "$ref": "#/$defs/RiskPostureSettings",
+          "description": "The scan's posture score."
+        },
+        "severity": {
+          "$ref": "#/$defs/RiskSeveritySettings",
+          "description": "How a rating becomes a severity."
+        }
+      },
+      "title": "RiskSettings",
+      "type": "object"
+    },
+    "RiskSeveritySettings": {
+      "additionalProperties": false,
+      "description": "How a rating becomes a severity.",
+      "properties": {
+        "bands": {
+          "default": [],
+          "description": "Score bands; empty means the CVSS v4.0 qualitative bands.",
+          "items": {
+            "$ref": "#/$defs/SeverityBandSettings"
+          },
+          "title": "Bands",
+          "type": "array"
+        },
+        "downgrade_test_code": {
+          "default": true,
+          "description": "Lower findings in test code by one severity step.",
+          "title": "Downgrade Test Code",
+          "type": "boolean"
+        },
+        "source": {
+          "default": "cvss4",
+          "description": "Which rating sets the severity.",
+          "enum": [
+            "cvss4",
+            "owasp",
+            "strictest"
+          ],
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "title": "RiskSeveritySettings",
+      "type": "object"
+    },
     "SarifSettings": {
       "additionalProperties": false,
       "description": "GitHub code scanning limits and snippet text of the SARIF export.",
@@ -2497,6 +2695,37 @@
       ],
       "title": "Severity",
       "type": "string"
+    },
+    "SeverityBandSettings": {
+      "additionalProperties": false,
+      "description": "Scores from ``min_score`` up to the next band map to ``severity``.",
+      "properties": {
+        "min_score": {
+          "description": "Lowest CVSS score of the band.",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "title": "Min Score",
+          "type": "number"
+        },
+        "severity": {
+          "description": "The severity of the band.",
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ],
+          "title": "Severity",
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "min_score"
+      ],
+      "title": "SeverityBandSettings",
+      "type": "object"
     },
     "SliceSettings": {
       "additionalProperties": false,
@@ -2830,6 +3059,10 @@
     "reporting": {
       "$ref": "#/$defs/ReportingSettings",
       "description": "Which reports are written and how."
+    },
+    "risk": {
+      "$ref": "#/$defs/RiskSettings",
+      "description": "How findings are rated, and the client's asset profile."
     },
     "sca": {
       "$ref": "#/$defs/ScaSettings",

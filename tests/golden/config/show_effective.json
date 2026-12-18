@@ -246,6 +246,28 @@
         }
       }
     },
+    "risk": {
+      "cvss": {
+        "emit_v31": true,
+        "allow_llm_vector": false
+      },
+      "severity": {
+        "source": "cvss4",
+        "bands": [],
+        "downgrade_test_code": true
+      },
+      "owasp": {
+        "enabled": true
+      },
+      "exploit": {
+        "snapshot_dir": null,
+        "max_snapshot_age_days": 30
+      },
+      "posture": {
+        "weights": {}
+      },
+      "assets": []
+    },
     "reporting": {
       "formats": [
         "html",
@@ -1530,6 +1552,66 @@
       "contributors": []
     },
     "reporting.xlsx.tracker_columns": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.assets": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.cvss.allow_llm_vector": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.cvss.emit_v31": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.exploit.max_snapshot_age_days": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.exploit.snapshot_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.owasp.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.posture.weights": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.severity.bands": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.severity.downgrade_test_code": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.severity.source": {
       "layer": "default",
       "source": null,
       "line": null,

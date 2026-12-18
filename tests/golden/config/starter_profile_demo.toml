@@ -373,6 +373,61 @@ level = "L3"
 #~ Files that coding agents read as instructions; checked for text addressed to a model even though they are not source files.
 # instruction_globs = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md", ".cursor/rules/*"]
 
+#~ How findings are rated; the asset profile stays local and is never sent.
+#~ How findings are rated, and the client's asset profile.
+[risk]
+
+#~ example: risk.assets
+#~ Client business context: which paths hold critical assets. Masked in every output and never sent to a model; the first matching rule wins.
+#~ path_glob: Repository-relative glob, for example api/**.
+#~ criticality: How much the paths matter to the client.
+#~ data_classes: Kinds of data the paths handle.
+# [[risk.assets]]
+# path_glob = "src/payments/**"
+# criticality = "critical"
+# data_classes = ["card", "pii"]
+#~ end of example
+
+#~ CVSS vectors.
+[risk.cvss]
+#~ Also write the CVSS v3.1 vector and score on each finding.
+# emit_v31 = true
+#~ Let a model propose CVSS metrics; off keeps the vector deterministic.
+# allow_llm_vector = false
+
+#~ How a rating becomes a severity.
+[risk.severity]
+#~ Which rating sets the severity.
+# source = "cvss4"
+#~ Lower findings in test code by one severity step.
+# downgrade_test_code = true
+
+#~ example: risk.severity.bands
+#~ Score bands; empty means the CVSS v4.0 qualitative bands.
+#~ severity: The severity of the band.
+#~ min_score: Lowest CVSS score of the band.
+# [[risk.severity.bands]]
+# severity = "high"
+# min_score = 7.0
+#~ end of example
+
+#~ The OWASP Risk Rating.
+[risk.owasp]
+#~ Rate likelihood and impact the OWASP way.
+# enabled = true
+
+#~ Offline exploit signals.
+[risk.exploit]
+#~ Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml.
+#? snapshot_dir = ""
+#~ Age in days past which the snapshot is reported as stale.
+# max_snapshot_age_days = 30
+
+#~ The scan's posture score.
+[risk.posture]
+#~ Points per finding by severity; empty means 40, 15, 5, 1 and 0.
+# weights = {}
+
 #~ Report formats, destination and cover details.
 #~ Which reports are written and how.
 [reporting]

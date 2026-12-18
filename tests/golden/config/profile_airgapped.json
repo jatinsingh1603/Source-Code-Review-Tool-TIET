@@ -335,6 +335,28 @@
       ]
     }
   },
+  "risk": {
+    "assets": [],
+    "cvss": {
+      "allow_llm_vector": false,
+      "emit_v31": true
+    },
+    "exploit": {
+      "max_snapshot_age_days": 30,
+      "snapshot_dir": null
+    },
+    "owasp": {
+      "enabled": true
+    },
+    "posture": {
+      "weights": {}
+    },
+    "severity": {
+      "bands": [],
+      "downgrade_test_code": true,
+      "source": "cvss4"
+    }
+  },
   "sca": {
     "enabled": true,
     "exploit_index": "",

@@ -1,0 +1,1 @@
+A `[risk]` settings section, dated offline KEV/EPSS/LEV snapshots with an SSVC decision, a per-path asset profile, a confidence score kept apart from severity, and typed rating-detail rows carried in `Finding.taxonomy`.

@@ -1106,6 +1106,66 @@
       "line": null,
       "source": null
     },
+    "risk.assets": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.cvss.allow_llm_vector": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.cvss.emit_v31": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.exploit.max_snapshot_age_days": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.exploit.snapshot_dir": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.owasp.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.posture.weights": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.severity.bands": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.severity.downgrade_test_code": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "risk.severity.source": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "sca.enabled": {
       "contributors": [],
       "layer": "default",
@@ -1671,6 +1731,28 @@
           "target_sprint",
           "notes"
         ]
+      }
+    },
+    "risk": {
+      "assets": [],
+      "cvss": {
+        "allow_llm_vector": false,
+        "emit_v31": true
+      },
+      "exploit": {
+        "max_snapshot_age_days": 30,
+        "snapshot_dir": null
+      },
+      "owasp": {
+        "enabled": true
+      },
+      "posture": {
+        "weights": {}
+      },
+      "severity": {
+        "bands": [],
+        "downgrade_test_code": true,
+        "source": "cvss4"
       }
     },
     "sca": {

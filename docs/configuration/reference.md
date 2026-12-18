@@ -251,6 +251,26 @@ Defaults too long for the table:
 
 1. `llm.defence.instruction_globs`: `["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md", ".cursor/rules/*"]`
 
+## `[risk]`
+
+How findings are rated, and the client's asset profile.
+
+| Key | Type | Default | Environment variable | Markers | Description |
+|-----|------|---------|----------------------|---------|-------------|
+| `risk.cvss.emit_v31` | bool | `true` | `CODEKAVACH_RISK__CVSS__EMIT_V31` |  | Also write the CVSS v3.1 vector and score on each finding. |
+| `risk.cvss.allow_llm_vector` | bool | `false` | `CODEKAVACH_RISK__CVSS__ALLOW_LLM_VECTOR` | restricted | Let a model propose CVSS metrics; off keeps the vector deterministic. |
+| `risk.severity.source` | cvss4 \| owasp \| strictest | `"cvss4"` | `CODEKAVACH_RISK__SEVERITY__SOURCE` |  | Which rating sets the severity. |
+| `risk.severity.bands[].severity` | critical \| high \| medium \| low \| info | required |  |  | The severity of the band. |
+| `risk.severity.bands[].min_score` | float | required |  |  | Lowest CVSS score of the band. |
+| `risk.severity.downgrade_test_code` | bool | `true` | `CODEKAVACH_RISK__SEVERITY__DOWNGRADE_TEST_CODE` |  | Lower findings in test code by one severity step. |
+| `risk.owasp.enabled` | bool | `true` | `CODEKAVACH_RISK__OWASP__ENABLED` |  | Rate likelihood and impact the OWASP way. |
+| `risk.exploit.snapshot_dir` | path \| unset | unset | `CODEKAVACH_RISK__EXPLOIT__SNAPSHOT_DIR` |  | Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml. |
+| `risk.exploit.max_snapshot_age_days` | int | `30` | `CODEKAVACH_RISK__EXPLOIT__MAX_SNAPSHOT_AGE_DAYS` |  | Age in days past which the snapshot is reported as stale. |
+| `risk.posture.weights` | table | `{}` | `CODEKAVACH_RISK__POSTURE__WEIGHTS` |  | Points per finding by severity; empty means 40, 15, 5, 1 and 0. |
+| `risk.assets[].path_glob` | str | required |  | sensitive | Repository-relative glob, for example api/**. |
+| `risk.assets[].criticality` | low \| medium \| high \| critical | required |  | sensitive | How much the paths matter to the client. |
+| `risk.assets[].data_classes` | list[str] | `[]` |  | sensitive | Kinds of data the paths handle. |
+
 ## `[reporting]`
 
 Which reports are written and how.

@@ -217,6 +217,26 @@ zero_retention = false    # default
 
 [llm.providers.mock.options]
 
+[risk]
+assets = []               # default
+
+[risk.cvss]
+emit_v31 = true           # default
+allow_llm_vector = false  # default
+
+[risk.severity]
+source = "cvss4"          # default
+bands = []                # default
+downgrade_test_code = true  # default
+
+[risk.owasp]
+enabled = true            # default
+
+[risk.exploit]
+max_snapshot_age_days = 30  # default
+
+[risk.posture.weights]
+
 [reporting]
 formats = [
     "html",

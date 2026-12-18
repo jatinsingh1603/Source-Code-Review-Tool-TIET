@@ -112,6 +112,104 @@ pure function: the same summary and findings always give the same result.
 this scan found with the method stated beside it; it is not a measure of the organisation's
 security.
 
+## Severity and confidence are separate
+
+Severity says how bad a weakness would be if it is real. Confidence says how sure the scan is that
+it is real. A confirmed low-severity issue and a doubtful critical one are both worth reading, and
+the report shows both values side by side rather than folding one into the other.
+
+Severity comes from the CVSS v4.0 Base vector that the rating engine builds from code evidence,
+mapped to a band by `risk.severity.bands` (the CVSS v4.0 qualitative bands by default). Findings in
+test code drop one step when `risk.severity.downgrade_test_code` is on. The CVSS v3.1 vector and
+score are written too while `risk.cvss.emit_v31` is on.
+
+## Confidence (`ckconf1`)
+
+`codekavach.risk.confidence.compute_confidence` combines two parts.
+
+**Deterministic evidence** (between 0 and 1):
+
+| Signal | Weight | Values |
+|--------|--------|--------|
+| Rule precision (the engine's confidence) | 0.45 | high 1.0, medium 0.6, low 0.3, unknown 0.5 |
+| Analysers that agree | 0.25 | one 0.0, two 0.7, three or more 1.0 |
+| Taint path | 0.30 | reaches the sink 1.0, sanitised on the way 0.5, no path 0.4 |
+
+A sanitiser that the rating found inadequate does not lower the score.
+
+**Model consistency.** A "vulnerable" verdict counts high 1.0, medium 0.7, low 0.4; a "not
+vulnerable" verdict counts one minus that. When several consensus samples ran, the value is
+multiplied by the share of samples that agree with the verdict. An abstaining model adds nothing.
+
+The score is 0.6 times the evidence plus 0.4 times the model's part, or the evidence alone without
+a verdict. A "not vulnerable" verdict caps the score at 0.45. The band is high from 0.8, medium
+from 0.5 and low below.
+
+## Exploit signals (dependency findings only)
+
+EPSS, the CISA Known Exploited Vulnerabilities catalogue and LEV are published for CVE
+identifiers only. A first-party code finding therefore shows "not applicable", never a blank.
+
+CodeKavach reads these signals from a local directory, `risk.exploit.snapshot_dir`. It never
+downloads them during a scan. The directory holds dated files:
+
+- `kev-YYYY-MM-DD.json`: the KEV catalogue as CISA publishes it.
+- `epss-YYYY-MM-DD.csv`: `cve,epss,percentile` rows as FIRST publishes them.
+- `lev-YYYY-MM-DD.csv`: `cve,lev` rows.
+- `PROVENANCE.yaml`: for each file, its `source`, `retrieved` date and `licence`.
+
+The newest file of each kind is used. A snapshot without `PROVENANCE.yaml`, or a file it does not
+describe, is refused, because a signal of unknown origin should not reach a report. When the oldest
+file used is older than `risk.exploit.max_snapshot_age_days` (30 by default), the report lists the
+snapshot as stale. That is a limitation of the report, not an error.
+
+### SSVC decision (`ckssvc1`)
+
+Exploitation is "active" when the CVE is in KEV, "poc" when its EPSS probability is at least 0.1,
+and "none" otherwise. Mission impact comes from the asset profile: low, medium, or high (high and
+critical assets). The decision is:
+
+| Exploitation | Automatable | Mission low | Mission medium | Mission high |
+|--------------|-------------|-------------|----------------|--------------|
+| none | no | track | track | track* |
+| none | yes | track | track | attend |
+| poc | no | track | track* | attend |
+| poc | yes | track | attend | attend |
+| active | no | track | attend | act |
+| active | yes | attend | act | act |
+
+This table is CodeKavach's own simplification of the CISA SSVC deployer tree, which also weighs
+technical impact. It is a triage aid, not CISA's decision.
+
+## Asset profile
+
+`risk.assets` lists rules of `path_glob`, `criticality` (low, medium, high or critical) and
+optional `data_classes`. The first rule that matches a file wins; files that match none are
+medium. The profile is client business context: it is masked in `config show`, snapshots and every
+other output of the settings, and it is never sent to a model.
+
+## Where the detail is stored
+
+`Finding` has a fixed set of fields, so the rating detail it has no field for travels as rows of
+`Finding.taxonomy` under reserved schemes, read back through
+`codekavach.risk.details.RatingDetails.from_finding`:
+
+| Scheme | Holds |
+|--------|-------|
+| `cvss-v3.1` | the vector in `id`, the score in `title` |
+| `cvss-nomenclature` | CVSS-B, CVSS-BT, CVSS-BE or CVSS-BTE |
+| `epss`, `epss-percentile`, `lev` | the value with five decimals |
+| `kev` | `listed`, with the date added in `title` |
+| `ssvc` | the decision, with exploitation and automatability in `title` |
+| `owasp-risk` | likelihood and impact bands as `likelihood/impact` |
+| `risk-matrix` | the matrix cell as `L<likelihood>I<impact>` |
+| `severity-downgrade` | one row per downgrade applied |
+| `cwe-mapping` | how the CWE was chosen: engine, rule, model or derived |
+| `posture` | reserved for the report's posture score; never on a finding |
+
+These schemes never overlap the standards schemes (`owasp-top10`, `owasp-asvs`, `capec`,
+`cwe-top25` and the compliance frameworks), and a test checks that.
+
 ## Compliance mapping
 
 `data/compliance/controls.yaml` maps control groups to framework clauses; each weakness family
@@ -123,7 +221,8 @@ evidence for an auditor to consider, not a compliance opinion.
 
 ## Not implemented yet
 
-EPSS, LEV and SSVC signals beyond the KEV flag, the posture score on the report document (it is
-computed, not yet printed), the per-path asset profile (`[risk]` settings section), the MITRE XML
-catalogue build tool and the OpenCRE snapshot from the issue texts; the knowledge base is curated
-by hand for the CWEs we emit, the 2024 Top 25 and the OWASP Top 10 2021 categories.
+The rate stage does not yet read the exploit snapshot, the asset profile or `compute_confidence`,
+and `RatingEngine.apply` does not yet write the detail rows; the posture score is computed but not
+yet printed on the report document. The MITRE XML catalogue build tool and the OpenCRE snapshot
+from the issue texts are not built; the knowledge base is curated by hand for the CWEs we emit, the
+2024 Top 25 and the OWASP Top 10 2021 categories.

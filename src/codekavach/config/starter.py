@@ -44,6 +44,7 @@ SECTION_INTROS: Mapping[str, str] = MappingProxyType(
         "scan": "Which files are read and how long a scan may take.",
         "privacy": "What may leave the machine. L3 sends a redacted, pseudonymised minimal slice.",
         "llm": "Language models. Keys are references, never values.",
+        "risk": "How findings are rated; the asset profile stays local and is never sent.",
         "reporting": "Report formats, destination and cover details.",
         "engines": "Deterministic analysers and their options.",
         "integrations": "External systems that receive findings; all are off by default.",
@@ -78,6 +79,15 @@ EXAMPLE_BLOCKS: Mapping[str, str] = MappingProxyType(
         ),
         "engines.options": (
             '# [engines.options.semgrep]\n# timeout_seconds = 900\n# args = ["--metrics=off"]\n'
+        ),
+        "risk.severity.bands": (
+            '# [[risk.severity.bands]]\n# severity = "high"\n# min_score = 7.0\n'
+        ),
+        "risk.assets": (
+            "# [[risk.assets]]\n"
+            '# path_glob = "src/payments/**"\n'
+            '# criticality = "critical"\n'
+            '# data_classes = ["card", "pii"]\n'
         ),
         "profiles": (
             "# [profiles.nightly]\n"
@@ -123,7 +133,7 @@ def _entry_model(annotation: Any) -> type[BaseModel] | None:
     args = get_args(stripped)
     if get_origin(stripped) is dict and len(args) == 2:
         return _model(args[1])
-    if get_origin(stripped) is list and args:
+    if get_origin(stripped) in (list, tuple) and args:
         return _model(args[0])
     return None
 

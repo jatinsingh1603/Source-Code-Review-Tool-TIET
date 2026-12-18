@@ -20,6 +20,7 @@ from codekavach.config.models.plugins import PluginsSettings
 from codekavach.config.models.privacy import PrivacySettings
 from codekavach.config.models.project import ProjectSettings
 from codekavach.config.models.reporting import ReportingSettings
+from codekavach.config.models.risk import RiskSettings
 from codekavach.config.models.sca import ScaSettings
 from codekavach.config.models.scan import ScanSettings
 from codekavach.config.models.taint import TaintSettings
@@ -77,6 +78,10 @@ class Settings(BaseSettings):
     )
     llm: LLMSettings = Field(
         default_factory=LLMSettings, description="Language models and their providers."
+    )
+    risk: RiskSettings = Field(
+        default_factory=RiskSettings,
+        description="How findings are rated, and the client's asset profile.",
     )
     reporting: ReportingSettings = Field(
         default_factory=ReportingSettings, description="Which reports are written and how."

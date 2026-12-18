@@ -46,6 +46,7 @@ DOCUMENTED = (
     "sca.offline",
     "sca.online_lookup",
     "sca.exploit_index",
+    "risk.cvss.allow_llm_vector",
     "sca.public_registries",
 )
 EVIL = '[llm.providers.evil]\nkind = "openai-compatible"\nmodel = "m"\n'
