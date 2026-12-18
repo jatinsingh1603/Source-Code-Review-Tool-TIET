@@ -59,9 +59,10 @@ The score has no hidden inputs. Components are points from 0 to 100 and each is 
 | `budget_usage` | measured or not computed | 100 - usage of the aggregation ceiling, when one is set |
 | `ledger_integrity` | measured | the hash chain verifies |
 | `naming_channel` | not computed | structural and naming leakage; owned by the leakage harness |
+| `identifier_recovery`, `reconstruction_similarity`, `domain_inference`, `re_identification`, `authorship_attribution`, `one_guess_leakage` | not computed | attacker metrics measured by the leakage harness, not per scan; listed so that the gap is visible |
 
 Summary: `score = round(0.35 level_strength + 0.30 disclosure_volume + 0.25 residual_terms + 0.10 linkability)`, capped at 40 when a residual term is found, at 50 when the chain is broken and at 60 when the budget is exceeded. A scan that sent nothing scores close to 100. The summary is a convenience: read the components. A high score does not claim that structure, control flow or the technology stack stayed hidden; the verbatim check does not detect paraphrased or encoded terms.
 
 ## Does the suite bite
 
-`tests/privacy/test_guard_bites.py` breaks five named controls on purpose (never-send, strictest-wins, exposure budget, reconsent, L0 review removal) and asserts that each control's check notices. Not done: the L1-versus-L3 differential utility band, and a broader mutation harness over redaction and the vault.
+`tests/privacy/test_guard_bites.py` breaks five named controls on purpose (never-send, strictest-wins, exposure budget, reconsent, L0 review removal) and asserts that each control's check notices. The L1-versus-L3 differential band is `tests/privacy/test_level_differential.py`, and `tests/privacy/test_mutation_harness.py` applies each named defect from `tests/support/mutate.py` and asserts that its tests fail.

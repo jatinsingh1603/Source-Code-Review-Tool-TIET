@@ -15,6 +15,7 @@ component              kind        meaning
 ``budget_usage``       measured    disclosed share against the aggregation ceiling (if set)
 ``ledger_integrity``   measured    the hash chain verifies
 ``naming_channel``     not_computed  structural leakage; owned by the leakage harness
+``identifier_recovery`` and five more  not_computed  attacker metrics of the leakage harness
 =====================  ==========  ================================================================
 
 Summary: ``score = round(0.35 level + 0.30 disclosure + 0.25 residual + 0.10 linkability)``, then
@@ -45,6 +46,16 @@ WEIGHTS: Final = {
     "disclosure_volume": 0.30,
     "residual_terms": 0.25,
     "linkability": 0.10,
+}
+# Metrics the score does not compute, named so that a reader sees what is missing rather than a
+# blank (E28-03). Each is measured by an attacker in the leakage harness (E37), not per scan.
+HARNESS_METRICS: Final[dict[str, str]] = {
+    "identifier_recovery": "a model guessing original names from pseudonymised code",
+    "reconstruction_similarity": "how close a model's reconstruction is to the original code",
+    "domain_inference": "a model naming the business domain from the payloads",
+    "re_identification": "linking payloads back to a known repository",
+    "authorship_attribution": "naming the author or team from coding style",
+    "one_guess_leakage": "what a single best guess recovers about a secret value",
 }
 FORMULA: Final = (
     "score = round(0.35*level_strength + 0.30*disclosure_volume + 0.25*residual_terms "
@@ -197,6 +208,16 @@ def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
             kind="not_computed",
             basis="structural and naming leakage need attacker models",
         )
+    )
+    parts.extend(
+        ScoreComponent(
+            name=name,
+            value=None,
+            raw="leakage harness",
+            kind="not_computed",
+            basis=f"needs an attacker model: {meaning}",
+        )
+        for name, meaning in HARNESS_METRICS.items()
     )
     values = {c.name: c.value for c in parts}
     total = sum(weight * float(values[name] or 0.0) for name, weight in WEIGHTS.items())

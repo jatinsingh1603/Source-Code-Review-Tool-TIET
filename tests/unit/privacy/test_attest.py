@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from codekavach.core.models import PrivacyLevel
-from codekavach.privacy.attest import ScoreInputs, compute_privacy_score
+from codekavach.privacy.attest import HARNESS_METRICS, ScoreInputs, compute_privacy_score
 
 BASE = ScoreInputs(
     payload_levels=(PrivacyLevel.L3, PrivacyLevel.L3),
@@ -26,6 +26,7 @@ def test_components_are_named_and_labelled() -> None:
     assert kinds["level_strength"] == "indicative"
     assert kinds["disclosure_volume"] == "measured"
     assert kinds["naming_channel"] == "not_computed"
+    assert all(kinds[name] == "not_computed" for name in HARNESS_METRICS)
     assert kinds["budget_usage"] == "not_computed"
     assert 0 <= score.score <= 100
 
