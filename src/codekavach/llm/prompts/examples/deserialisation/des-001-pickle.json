@@ -1,0 +1,11 @@
+{
+  "id": "des-001-pickle",
+  "family": "deserialisation",
+  "cwe": [
+    502
+  ],
+  "origin": "synthetic",
+  "slice": "import pickle\ndef fn_d(param_e):\n    var_e = param_e.get_data()\n    return pickle.loads(var_e)\n",
+  "is_vulnerable": true,
+  "reasoning": "Request data from line 3 is passed to pickle.loads on line 4; unpickling attacker bytes can run arbitrary code."
+}

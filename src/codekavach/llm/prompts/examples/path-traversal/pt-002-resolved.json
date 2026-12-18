@@ -1,0 +1,11 @@
+{
+  "id": "pt-002-resolved",
+  "family": "path-traversal",
+  "cwe": [
+    22
+  ],
+  "origin": "synthetic",
+  "slice": "from pathlib import Path\nconst_a = Path(\"<TERM:path:a>\").resolve()\ndef fn_c(param_d):\n    var_c = (const_a / param_d).resolve()\n    if not var_c.is_relative_to(const_a):\n        raise ValueError(\"<TERM:message:a>\")\n    return var_c.read_bytes()\n",
+  "is_vulnerable": false,
+  "reasoning": "The joined path is resolved on line 4 and rejected on line 5 unless it stays inside the resolved base, so traversal is stopped before the read on line 7."
+}

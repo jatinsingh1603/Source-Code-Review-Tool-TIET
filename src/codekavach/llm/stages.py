@@ -244,7 +244,11 @@ class LlmReviewStage:
                     tasks=frozenset(task.value for task in llm.tasks) | {"triage"},
                     consensus=llm.consensus,
                     wait_seconds=float(llm.timeout_seconds),
-                    build_task=build_task,
+                    build_task=lambda name: build_task(
+                        name,
+                        version=llm.prompt_version,
+                        few_shot_limit=llm.few_shot_examples if llm.few_shot else 0,
+                    ),
                     repair_attempts=llm.max_repair_attempts,
                     combined=combined,
                 )

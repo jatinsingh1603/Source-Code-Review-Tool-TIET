@@ -86,10 +86,13 @@
     "consensus": 1,
     "default_provider": "mock",
     "enabled": true,
+    "few_shot": true,
+    "few_shot_examples": 2,
     "max_output_tokens": 2048,
     "max_repair_attempts": 1,
     "max_retries": 2,
     "model": null,
+    "prompt_version": null,
     "providers": {
       "mock": {
         "allow_insecure_http": false,

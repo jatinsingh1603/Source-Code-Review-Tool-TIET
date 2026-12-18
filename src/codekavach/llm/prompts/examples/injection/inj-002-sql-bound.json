@@ -1,0 +1,11 @@
+{
+  "id": "inj-002-sql-bound",
+  "family": "injection",
+  "cwe": [
+    89
+  ],
+  "origin": "synthetic",
+  "slice": "def fn_a(param_a, param_b):\n    var_a = param_a.cursor()\n    var_a.execute(\"SELECT * FROM <TERM:table:a> WHERE id = ?\", (param_b,))\n    return var_a.fetchall()\n",
+  "is_vulnerable": false,
+  "reasoning": "param_b reaches execute on line 3 only as a bound parameter, which the driver never parses as SQL, so the query shape cannot change."
+}

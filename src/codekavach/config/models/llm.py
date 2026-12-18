@@ -257,6 +257,12 @@ def _check_provider_id(value: str) -> str:
     return value
 
 
+def _check_prompt_version(value: str | None) -> str | None:
+    if value is not None and not re.fullmatch(r"v[1-9][0-9]{0,2}", value):
+        raise ValueError(f"{INVALID} llm.prompt_version is v followed by a number, such as v1")
+    return value
+
+
 def _check_non_negative(value: float | None) -> float | None:
     if value is not None and value < 0:
         raise ValueError(f"{INVALID} llm.budget limits must not be negative")
@@ -265,6 +271,7 @@ def _check_non_negative(value: float | None) -> float | None:
 
 ModelName = Annotated[str | None, AfterValidator(_check_model)]
 ProviderId = Annotated[str, AfterValidator(_check_provider_id)]
+PromptVersion = Annotated[str | None, AfterValidator(_check_prompt_version)]
 NonNegativeInt = Annotated[int | None, AfterValidator(_check_non_negative)]
 NonNegativeFloat = Annotated[float | None, AfterValidator(_check_non_negative)]
 
@@ -488,6 +495,22 @@ class LLMSettings(SectionModel):
         default=1,
         description="Models or samples asked per candidate.",
         json_schema_extra=bounds(1, 5),
+    )
+    prompt_version: PromptVersion = Field(
+        default=None,
+        description=(
+            "Pins every task's prompt template to this version (for example v1) to reproduce an "
+            "earlier run; unset uses each task's current version."
+        ),
+    )
+    few_shot: bool = Field(
+        default=True,
+        description="Adds synthetic worked examples for the rule's CWE family to each prompt.",
+    )
+    few_shot_examples: Annotated[int, in_range(0, 5, "llm.few_shot_examples")] = Field(
+        default=2,
+        description="Worked examples per prompt when few_shot is on, 0 to 5.",
+        json_schema_extra=bounds(0, 5),
     )
     review_mode: ReviewMode = Field(
         default=ReviewMode.COMBINED,

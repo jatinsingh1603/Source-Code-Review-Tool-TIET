@@ -1,0 +1,11 @@
+{
+  "id": "inj-004-shell-string",
+  "family": "injection",
+  "cwe": [
+    78
+  ],
+  "origin": "synthetic",
+  "slice": "import os\ndef fn_b(param_c):\n    os.system(\"<TERM:tool:a> \" + param_c)\n",
+  "is_vulnerable": true,
+  "reasoning": "param_c is concatenated into a shell command on line 3; a value containing ; or $( ) runs extra commands."
+}

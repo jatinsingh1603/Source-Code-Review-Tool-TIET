@@ -1,0 +1,11 @@
+{
+  "id": "des-002-json",
+  "family": "deserialisation",
+  "cwe": [
+    502
+  ],
+  "origin": "synthetic",
+  "slice": "import json\ndef fn_d(param_e):\n    var_e = param_e.get_data()\n    return json.loads(var_e)\n",
+  "is_vulnerable": false,
+  "reasoning": "json.loads on line 4 only builds plain data types and cannot instantiate objects or run code, so this is not unsafe deserialisation."
+}

@@ -1,0 +1,11 @@
+{
+  "id": "inj-001-sql-format",
+  "family": "injection",
+  "cwe": [
+    89
+  ],
+  "origin": "synthetic",
+  "slice": "def fn_a(param_a, param_b):\n    var_a = param_a.cursor()\n    var_b = \"SELECT * FROM <TERM:table:a> WHERE id = '%s'\" % param_b\n    var_a.execute(var_b)\n    return var_a.fetchall()\n",
+  "is_vulnerable": true,
+  "reasoning": "param_b is formatted into the SQL text on line 3 and executed on line 4 with no parameter binding, so a caller-controlled value changes the query."
+}

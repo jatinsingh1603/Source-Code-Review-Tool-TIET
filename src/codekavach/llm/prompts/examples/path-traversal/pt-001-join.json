@@ -1,0 +1,11 @@
+{
+  "id": "pt-001-join",
+  "family": "path-traversal",
+  "cwe": [
+    22
+  ],
+  "origin": "synthetic",
+  "slice": "import os\ndef fn_c(param_d):\n    var_c = os.path.join(\"<TERM:path:a>\", param_d)\n    with open(var_c, \"rb\") as var_d:\n        return var_d.read()\n",
+  "is_vulnerable": true,
+  "reasoning": "param_d is joined to the base directory on line 3 without normalising or checking the result, so ../ segments or an absolute path escape the base before the open on line 4."
+}

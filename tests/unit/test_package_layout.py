@@ -331,6 +331,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.llm.providers.replay",
         "codekavach.llm.providers.ollama",
         "codekavach.llm.schema.triage",
+        "codekavach.llm.prompts.fewshot",
         "codekavach.llm.prompts.loader",
         "codekavach.llm.tasks.base",
         "codekavach.llm.tasks.triage",

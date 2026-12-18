@@ -179,6 +179,9 @@
       "max_retries": 2,
       "max_repair_attempts": 1,
       "consensus": 1,
+      "prompt_version": null,
+      "few_shot": true,
+      "few_shot_examples": 2,
       "review_mode": "combined",
       "review_limit": null,
       "review_only": [],
@@ -657,6 +660,18 @@
       "line": null,
       "contributors": []
     },
+    "llm.few_shot": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.few_shot_examples": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.max_output_tokens": {
       "layer": "default",
       "source": null,
@@ -676,6 +691,12 @@
       "contributors": []
     },
     "llm.model": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.prompt_version": {
       "layer": "default",
       "source": null,
       "line": null,

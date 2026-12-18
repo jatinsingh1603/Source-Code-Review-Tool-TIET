@@ -1,0 +1,11 @@
+{
+  "id": "authz-002-owner-filter",
+  "family": "authorisation",
+  "cwe": [
+    639
+  ],
+  "origin": "synthetic",
+  "slice": "def fn_f(param_g, param_h):\n    var_f = cls_a.objects.get(id=param_h, owner=param_g.user)\n    return var_f.to_dict()\n",
+  "is_vulnerable": false,
+  "reasoning": "The lookup on line 2 filters on the requesting user as owner, so a foreign id finds nothing and no other user's record is returned."
+}

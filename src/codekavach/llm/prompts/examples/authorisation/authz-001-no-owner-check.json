@@ -1,0 +1,11 @@
+{
+  "id": "authz-001-no-owner-check",
+  "family": "authorisation",
+  "cwe": [
+    639
+  ],
+  "origin": "synthetic",
+  "slice": "def fn_f(param_g, param_h):\n    var_f = cls_a.objects.get(id=param_h)\n    return var_f.to_dict()\n",
+  "is_vulnerable": true,
+  "reasoning": "The record is fetched by the caller-supplied id on line 2 and returned on line 3 without comparing its owner to the requesting user param_g, so any user can read any record."
+}

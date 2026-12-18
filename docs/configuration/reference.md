@@ -199,6 +199,9 @@ Language models and their providers.
 | `llm.max_retries` | int | `2` | `CODEKAVACH_LLM__MAX_RETRIES` | volatile | Retries of a failed request. |
 | `llm.max_repair_attempts` | int | `1` | `CODEKAVACH_LLM__MAX_REPAIR_ATTEMPTS` | volatile | Times an answer that fails to parse or validate is asked again. |
 | `llm.consensus` | int | `1` | `CODEKAVACH_LLM__CONSENSUS` |  | Models or samples asked per candidate. |
+| `llm.prompt_version` | str \| unset | unset | `CODEKAVACH_LLM__PROMPT_VERSION` |  | Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version. |
+| `llm.few_shot` | bool | `true` | `CODEKAVACH_LLM__FEW_SHOT` |  | Adds synthetic worked examples for the rule's CWE family to each prompt. |
+| `llm.few_shot_examples` | int | `2` | `CODEKAVACH_LLM__FEW_SHOT_EXAMPLES` |  | Worked examples per prompt when few_shot is on, 0 to 5. |
 | `llm.review_mode` | combined \| separate \| auto | `"combined"` | `CODEKAVACH_LLM__REVIEW_MODE` |  | combined asks triage, impact and fix in one request per candidate; separate asks triage, explain and remediate apart; auto is combined for providers marked serial. |
 | `llm.review_limit` | int \| unset | unset | `CODEKAVACH_LLM__REVIEW_LIMIT` |  | Review only the N most severe candidates; 0 reviews all; unset uses the provider's review_limit option (agentrouter: 8). |
 | `llm.review_only` | list[str] | `[]` | `CODEKAVACH_LLM__REVIEW_ONLY` |  | Finding fingerprints; when set, only those candidates are reviewed (the on-demand review of one finding). |

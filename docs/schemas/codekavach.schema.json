@@ -815,6 +815,20 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "few_shot": {
+          "default": true,
+          "description": "Adds synthetic worked examples for the rule's CWE family to each prompt.",
+          "title": "Few Shot",
+          "type": "boolean"
+        },
+        "few_shot_examples": {
+          "default": 2,
+          "description": "Worked examples per prompt when few_shot is on, 0 to 5.",
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Few Shot Examples",
+          "type": "integer"
+        },
         "max_output_tokens": {
           "default": 2048,
           "description": "Maximum output tokens per request.",
@@ -853,6 +867,19 @@
           "default": null,
           "description": "Overrides the model of the selected provider for this run.",
           "title": "Model"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version.",
+          "title": "Prompt Version"
         },
         "providers": {
           "additionalProperties": {

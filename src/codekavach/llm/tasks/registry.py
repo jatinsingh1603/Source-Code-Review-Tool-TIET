@@ -5,6 +5,7 @@ from typing import Final
 
 from pydantic import BaseModel
 
+from codekavach.llm.prompts.loader import latest_version, pinned_version
 from codekavach.llm.schema.tasks import (
     ClassifyAnswer,
     DiscoverAnswer,
@@ -19,9 +20,9 @@ from codekavach.llm.tasks.triage import TriageTask
 
 def _simple(
     name: str, model: type[BaseModel], *, facts_only: bool = False
-) -> Callable[[], TemplatedTask]:
-    def build() -> TemplatedTask:
-        task = TemplatedTask(name, "v1")
+) -> Callable[[str | None], TemplatedTask]:
+    def build(version: str | None = None) -> TemplatedTask:
+        task = TemplatedTask(name, version or latest_version(name))
         task.answer_model = model
         task.material_is_facts = facts_only
         return task
@@ -29,8 +30,12 @@ def _simple(
     return build
 
 
-TASKS: Final[dict[str, Callable[[], TemplatedTask]]] = {
-    "triage": TriageTask,
+def _triage(version: str | None = None) -> TemplatedTask:
+    return TriageTask(version) if version else TriageTask()
+
+
+TASKS: Final[dict[str, Callable[[str | None], TemplatedTask]]] = {
+    "triage": _triage,
     "explain": _simple("explain", ExplainAnswer),
     "remediate": _simple("remediate", RemediateAnswer),
     # The combined review (triage + explain + remediate in one request per candidate).
@@ -41,10 +46,20 @@ TASKS: Final[dict[str, Callable[[], TemplatedTask]]] = {
 }
 
 
-def build_task(name: str) -> TemplatedTask:
-    """A fresh task object for ``name``.
+def build_task(name: str, *, version: str | None = None, few_shot_limit: int = 0) -> TemplatedTask:
+    """A fresh task object for ``name``, at ``version`` (default: the task's current one).
+
+    A pinned ``version`` (``llm.prompt_version``) selects, for each task, the newest published
+    version that is not newer than the pin, because tasks gain versions independently: pinning v1
+    gives every task its v1, and pinning v2 gives triage its v2 and a task with only v1 its v1.
+    Published files never change, so the same pin always renders the same text.
 
     Raises:
         KeyError: no such task.
+        PromptNotFoundError: no version of the task is as old as the pin.
     """
-    return TASKS[name]()
+    if version is not None and name in TASKS:
+        version = pinned_version(name, version)
+    task = TASKS[name](version)
+    task.few_shot_limit = few_shot_limit
+    return task

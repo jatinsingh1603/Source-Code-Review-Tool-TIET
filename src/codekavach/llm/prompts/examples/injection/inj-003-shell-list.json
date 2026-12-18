@@ -1,0 +1,11 @@
+{
+  "id": "inj-003-shell-list",
+  "family": "injection",
+  "cwe": [
+    78
+  ],
+  "origin": "synthetic",
+  "slice": "import subprocess\ndef fn_b(param_c):\n    return subprocess.run([\"<TERM:tool:a>\", \"--\", param_c], check=True)\n",
+  "is_vulnerable": false,
+  "reasoning": "param_c is one element of an argument list on line 3 and no shell is involved, so it cannot add commands; the -- also stops option parsing."
+}

@@ -1,0 +1,11 @@
+{
+  "id": "cry-002-md5-etag",
+  "family": "weak-cryptography",
+  "cwe": [
+    327
+  ],
+  "origin": "synthetic",
+  "slice": "import hashlib\ndef fn_e(param_f):\n    return hashlib.md5(param_f, usedforsecurity=False).hexdigest()\n",
+  "is_vulnerable": false,
+  "reasoning": "MD5 on line 3 is marked usedforsecurity=False and its result is only a content tag, not a password hash or signature, so no security property depends on it."
+}

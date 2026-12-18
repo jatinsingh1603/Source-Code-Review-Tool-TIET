@@ -17,6 +17,11 @@ on the wire, in the same order.
 
 Provenance: ``prompt_version`` is the template version and ``prompt_hash`` is the SHA-256 over the
 task template and the shared primer together, so a wording change to either is visible.
+
+Few-shot examples (``prompts/fewshot``) are appended to the rubric, before the first delimiter,
+when ``few_shot_limit`` is above zero. They are chosen from the rule's CWE numbers alone, so the
+prefix stays free of client text. The example bank's hash and the limit then join the prompt hash,
+so switching examples on or off changes the response cache key.
 """
 
 import json
@@ -29,6 +34,7 @@ from pydantic import BaseModel
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.llm.defence.injection import neutralise, scan
+from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
 from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
 from codekavach.llm.schema.tasks import parse_answer, schema_for
 from codekavach.llm.tasks.base import CandidateFacts
@@ -93,6 +99,8 @@ class TemplatedTask:
     answer_model: type[BaseModel] | None = None
     # Summarise has no code: the payload text holds the facts and there is no code section.
     material_is_facts: bool = False
+    # Few-shot examples per prompt; 0 leaves the example block out entirely.
+    few_shot_limit: int = 0
 
     def __init__(self, name: str, version: str) -> None:
         self.name = name
@@ -104,10 +112,24 @@ class TemplatedTask:
 
     @property
     def prompt_hash(self) -> str:
-        """SHA-256 over the task template and the shared primer it includes."""
+        """SHA-256 over the task template, the shared primer and, when used, the example bank."""
         if self._world is None:
-            return self._template.sha256
-        return sha256_hex(self._template.sha256 + self._world.sha256)
+            base = self._template.sha256
+        else:
+            base = sha256_hex(self._template.sha256 + self._world.sha256)
+        if not self._uses_examples():
+            return base
+        _, bank = load_bank()
+        return sha256_hex(f"{base}{bank}few_shot={self.few_shot_limit}")
+
+    def _uses_examples(self) -> bool:
+        return self.few_shot_limit > 0 and not self.material_is_facts
+
+    def examples_text(self, candidate_facts: CandidateFacts) -> str:
+        """The example block for these facts, or the empty string when examples are off."""
+        if not self._uses_examples():
+            return ""
+        return examples_block(select_examples(candidate_facts.cwe, limit=self.few_shot_limit))
 
     def output_schema(self) -> dict[str, object]:
         """The answer schema (the analysis field first)."""
@@ -192,7 +214,9 @@ class TemplatedTask:
         def fill(part: str) -> str:
             return "".join(values.get(p, p) for p in _PLACEHOLDERS.split(part))
 
-        return fill(head), fill(sep + tail)
+        examples = self.examples_text(candidate_facts)
+        rubric = fill(head) + (f"{examples}\n\n" if examples else "")
+        return rubric, fill(sep + tail)
 
     def render(
         self,
@@ -230,5 +254,9 @@ class TemplatedTask:
         pieces.extend((NOTICE_TAIL, CANARY_LINE, CONTEXT_LINE.strip()))
         pieces.append(json.dumps(self.output_schema(), sort_keys=True, separators=(",", ":")))
         if not self.material_is_facts:
-            pieces.append(facts_header(CandidateFacts.from_payload(payload)))
+            candidate_facts = CandidateFacts.from_payload(payload)
+            pieces.append(facts_header(candidate_facts))
+            examples = self.examples_text(candidate_facts)
+            if examples:
+                pieces.append(examples)
         return tuple(pieces)

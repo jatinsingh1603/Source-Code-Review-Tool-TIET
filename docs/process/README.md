@@ -10,3 +10,4 @@ Process guides for the team. Owning epic: E42.
 | [`testing.md`](testing.md) | Topic-specific testing guidance |
 | [`cli-snapshots.md`](cli-snapshots.md) | Help-text snapshots of the CLI and how to update them |
 | [`cli-conventions.md`](cli-conventions.md) | Imports in the CLI, lazily mounted commands and the start-up tests |
+| [`prompts.md`](prompts.md) | How a prompt template changes, what may be interpolated, few-shot examples |

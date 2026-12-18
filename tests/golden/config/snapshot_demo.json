@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "a710e726c28a72ab30b13f80920e084642592bd8e6bda67384c54d5e30031b3b",
+  "fingerprint": "2efc1fc1a31aa46c576afb5c38d80cfa46028a9ab390de8677ed3be756ee0de2",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -354,6 +354,18 @@
       "line": null,
       "source": null
     },
+    "llm.few_shot": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.few_shot_examples": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "llm.max_output_tokens": {
       "contributors": [],
       "layer": "default",
@@ -373,6 +385,12 @@
       "source": null
     },
     "llm.model": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.prompt_version": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1167,10 +1185,13 @@
       "consensus": 1,
       "default_provider": "mock",
       "enabled": true,
+      "few_shot": true,
+      "few_shot_examples": 2,
       "max_output_tokens": 2048,
       "max_repair_attempts": 1,
       "max_retries": 2,
       "model": null,
+      "prompt_version": null,
       "providers": {
         "mock": {
           "allow_insecure_http": false,

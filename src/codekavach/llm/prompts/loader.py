@@ -5,10 +5,14 @@ Owning epic: E13. MVP; extended by E23, which adds the prompt library and its ev
 Templates are plain Markdown files under ``prompts/<task>/<version>.md`` shipped inside the
 package. The hash is SHA-256 of the file's bytes, so a provenance record that names ``triage``,
 ``v1`` and the hash identifies exactly the wording that was used; editing a published version
-changes the hash and is caught by the test that pins it.
+changes the hash and is refused at load time: every published template's hash is recorded in
+``PUBLISHED`` and ``load_prompt`` fails closed on a mismatch. A wording change is therefore a new
+version (``v2``), never an edit of ``v1``, and the new hash goes into ``PUBLISHED`` in the same
+commit, where review sees it. See ``docs/process/prompts.md``.
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import resources
 from typing import Final
@@ -19,8 +23,27 @@ _NAME: Final = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 _VERSION: Final = re.compile(r"^v[0-9]{1,3}$")
 
 
+# The SHA-256 of every published template, by (task, version). Editing a file without adding a
+# new version makes its hash disagree with this table and the load fail.
+PUBLISHED: Final[dict[tuple[str, str], str]] = {
+    ("classify", "v1"): "6a9e30d71fe931fb0ec6aaf54cff756da95ec093bafd80492df9d4a15bfd352a",
+    ("common", "v1"): "23b52e4d8e52068e69a501b00b9511da0aaa528efdcbf70ce07ea003c08d906e",
+    ("discover", "v1"): "0f86c493328e550f87a418c7763faef5466feca999a28eede9b4cb34595c2f64",
+    ("explain", "v1"): "5cc779f2121dae930cd76e3d59543cf59185cbff83b9753bc74964b7817ac641",
+    ("remediate", "v1"): "cff04dc01702173d89520b48c219d714d003f3d27410554b5e2a63491d9e947c",
+    ("review", "v1"): "b3bec33dc1cd1240fdcf25d687f38f492bf942a6ea22f68b177fb9927db539c0",
+    ("summarise", "v1"): "cb99beffda68cb088cfca58fdd83a746ebbca3bcb31b441242bd7d45de49322a",
+    ("triage", "v1"): "20eff69ce05a9ceaeb43decc51278a3c4ddec67a6c88204fec7fb962ebe43b5e",
+    ("triage", "v2"): "d3070caa82f466e27f6929c992f83fa08677f058771ce2fcb645f87182fa5c23",
+}
+
+
 class PromptNotFoundError(LookupError):
     """No template exists for the requested task and version."""
+
+
+class PromptIntegrityError(PromptNotFoundError):
+    """A template file is not the published text its version names."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,8 +60,9 @@ def load_prompt(task: str, version: str) -> PromptTemplate:
     """The template for ``task`` at ``version``.
 
     Raises:
-        PromptNotFoundError: the names are malformed or the file does not exist. The message names
-            the task and version only.
+        PromptNotFoundError: the names are malformed, the version is not published or the file
+            does not exist. The message names the task and version only.
+        PromptIntegrityError: the file's hash is not the one recorded for that version.
     """
     if not _NAME.fullmatch(task) or not _VERSION.fullmatch(version):
         raise PromptNotFoundError("malformed prompt name or version")
@@ -47,5 +71,68 @@ def load_prompt(task: str, version: str) -> PromptTemplate:
         data = resource.read_bytes()
     except (FileNotFoundError, NotADirectoryError):
         raise PromptNotFoundError(f"no prompt {task}/{version}") from None
+    expected = PUBLISHED.get((task, version))
+    if expected is None:
+        raise PromptNotFoundError(f"prompt {task}/{version} is not published")
     text = data.decode("utf-8")
-    return PromptTemplate(task=task, version=version, text=text, sha256=sha256_hex(text))
+    digest = sha256_hex(text)
+    if digest != expected:
+        raise PromptIntegrityError(f"prompt {task}/{version} differs from its published hash")
+    return PromptTemplate(task=task, version=version, text=text, sha256=digest)
+
+
+def prompt_version_id(task: str, version: str) -> str:
+    """``"<task>@<version>"``, the identifier a paper or a pinned configuration cites."""
+    return f"{task}@{version}"
+
+
+def published_versions(task: str) -> tuple[str, ...]:
+    """The published versions of ``task``, oldest first."""
+    return tuple(
+        sorted((v for t, v in PUBLISHED if t == task), key=lambda version: int(version[1:]))
+    )
+
+
+def latest_version(task: str) -> str:
+    """The newest published version of ``task``.
+
+    Raises:
+        PromptNotFoundError: no version of ``task`` is published.
+    """
+    versions = published_versions(task)
+    if not versions:
+        raise PromptNotFoundError(f"no published prompt {task}")
+    return versions[-1]
+
+
+def pinned_version(task: str, pin: str) -> str:
+    """The newest published version of ``task`` that is not newer than ``pin``.
+
+    Raises:
+        PromptNotFoundError: the pin is malformed or no version of ``task`` is that old.
+    """
+    if not _VERSION.fullmatch(pin):
+        raise PromptNotFoundError("malformed prompt version")
+    eligible = [v for v in published_versions(task) if int(v[1:]) <= int(pin[1:])]
+    if not eligible:
+        raise PromptNotFoundError(f"no prompt {task} at or before {pin}")
+    return eligible[-1]
+
+
+def example_files(families: Iterable[str]) -> list[tuple[str, bytes]]:
+    """``(file name, bytes)`` of every ``examples/<family>/*.json`` shipped with the package.
+
+    File reading in ``codekavach.llm`` is confined to this module (invariant I2's static guard), so
+    the few-shot bank reads its package data through here.
+    """
+    root = resources.files("codekavach.llm.prompts").joinpath("examples")
+    found: list[tuple[str, bytes]] = []
+    for family in families:
+        folder = root.joinpath(family)
+        if folder.is_dir():
+            found.extend(
+                (entry.name, entry.read_bytes())
+                for entry in folder.iterdir()
+                if entry.name.endswith(".json")
+            )
+    return found
