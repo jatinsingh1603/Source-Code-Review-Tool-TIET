@@ -40,7 +40,7 @@ services:
   codekavach:
     build:
       context: .
-      dockerfile: deploy/docker/Dockerfile
+      dockerfile: deploy/docker/Dockerfile.server
       # Build steps use the host network: on WSL 2 (mirrored networking) and behind some VPNs the
       # default bridge drops large TLS responses, which stalls `npm ci`. Only the build uses it.
       network: host

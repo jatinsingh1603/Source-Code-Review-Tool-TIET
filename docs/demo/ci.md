@@ -26,7 +26,7 @@ The repository's own continuous integration is part of the demo: a green badge o
 | `demo` | `codekavach demo --out demo-out` (budget 3 minutes) | Demo 1 end to end on the mock provider: the scan, the ledger verification, the zero-leak check and the PDF report. The run fails if a listed KavachBank term occurs in any ledger payload. The pages are kept as the `demo-output` artefact. |
 | `detector-eval` | `tools/detector_eval.py --check` | Recall of every HIGH-confidence secret/PII detector subtype on the labelled corpus is 1.0; the table is in the job summary. |
 | `ui` | `npm ci && npm run build && npm test` in `ui/` | The web dashboard type-checks, builds and passes its unit tests. Green and skipped when `ui/package.json` is absent. |
-| `docker` | `docker buildx build -f deploy/docker/Dockerfile` (no push) | The server image (API, dashboard and CLI) builds from a clean checkout. Publishing is the separate Container workflow. |
+| `docker` | `docker buildx build -f deploy/docker/Dockerfile.server` (no push) | The server image (API, dashboard and CLI) builds from a clean checkout. Publishing is the separate Container workflow. |
 | `provider-conformance` | `pytest tests/conformance -m conformance` | Every registered LLM provider adapter (AgentRouter, OpenAI, Anthropic, Gemini and the others) meets the same request and response contract, in offline and recorded-cassette modes; no key and no connection. |
 | `ci-ok` | | The single required check: green only when every job above is green. |
 

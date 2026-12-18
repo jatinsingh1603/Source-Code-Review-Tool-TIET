@@ -13,7 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 DOCKERIGNORE = ROOT / ".dockerignore"
-DOCKERFILE = ROOT / "deploy" / "docker" / "Dockerfile"
+DOCKERFILE = ROOT / "deploy" / "docker" / "Dockerfile.server"
 COMPOSE = ROOT / "docker-compose.yml"
 ENV_EXAMPLE = ROOT / ".env.example"
 HELM_VALUES = ROOT / "deploy" / "helm" / "codekavach" / "values.yaml"

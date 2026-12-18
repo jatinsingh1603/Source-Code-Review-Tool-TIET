@@ -153,7 +153,7 @@ IMAGE ?= codekavach:local
 DOCKER_BUILD_FLAGS ?= --network host
 
 images: ## Build the server image (dashboard, API, CLI): make images IMAGE=codekavach:local
-	docker build $(DOCKER_BUILD_FLAGS) -f deploy/docker/Dockerfile -t $(IMAGE) \
+	docker build $(DOCKER_BUILD_FLAGS) -f deploy/docker/Dockerfile.server -t $(IMAGE) \
 		--build-arg REVISION=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown) .
 
 up: ## Start the local stack with docker compose and print the dashboard URL

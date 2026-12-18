@@ -1,0 +1,171 @@
+# Licence manifest of the container images (E39-02, docs/research/INSIGHTS.md section 6.2 item 3).
+#
+# Every component an image can contain has one entry. licence_gate.py runs as a build stage of
+# Dockerfile.full and Dockerfile.cli: it reads the marker files the earlier stages leave for each
+# component they installed and fails the build when a present component
+#   - has no entry here,
+#   - is not mode = "bundled" (client-installed and evaluation-only items are never baked in), or
+#   - has hosted = false while the hosted variant is built (VARIANT=hosted).
+# A required component that is missing also fails the build.
+#
+# Fields: licence is an SPDX expression; mode is bundled, client-installed or evaluation-only;
+# hosted says whether the component may ship in an image offered as a hosted service; required
+# marks the stated minimum of the full image; verdict points at the INSIGHTS.md row it follows.
+# Adding an engine to an image means adding its entry here first, in the same commit.
+
+[components.codekavach]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+required = true
+verdict = "own code"
+
+[components.tree-sitter-grammars]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+required = true
+verdict = "INSIGHTS 5.1: tree-sitter-language-pack, OK (import), version pinned by uv.lock"
+
+[components.rules-mit]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+required = true
+verdict = "INSIGHTS 6.1 trap 1: own MIT rule pack (rules/mit)"
+
+[components.mapping-data]
+licence = "CC-BY-4.0 AND LicenseRef-CWE-Terms AND CC0-1.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 6.1 trap 13: data/ with SOURCES.yaml notices; identifiers and titles only"
+
+[components.kavachbank]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+verdict = "own sample project (fixtures/kavachbank)"
+
+[components.report-libraries]
+licence = "LGPL-2.1-or-later AND MIT AND OFL-1.1"
+mode = "bundled"
+hosted = true
+verdict = "Debian packages: Pango, HarfBuzz, DejaVu and Liberation fonts, used as shared libraries"
+
+[components.opengrep]
+licence = "LGPL-2.1-only"
+mode = "bundled"
+hosted = true
+required = true
+verdict = "INSIGHTS 5.1: OK (subprocess); unmodified release binary, never linked"
+
+[components.bandit]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.2 Python: OK"
+
+[components.eslint-plugin-security]
+licence = "Apache-2.0 AND MIT"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.2 JavaScript: OK, run with a CodeKavach-controlled flat config (ESLint is MIT)"
+
+[components.eslint-plugin-no-unsanitized]
+licence = "MPL-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.2 JavaScript: CAVEAT (file-level copyleft); installed unmodified from npm, no file copied"
+
+[components.nodejs]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+verdict = "runtime for the JavaScript engines"
+
+[components.detect-secrets]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 Secrets: OK (import)"
+
+[components.gitleaks]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 Secrets: OK (subprocess); live validation stays off"
+
+[components.osv-scanner]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 SCA: OK, offline mode against the mirrored snapshot"
+
+[components.syft]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 SCA: OK (SBOM)"
+
+[components.grype]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 SCA: OK (second matcher)"
+
+[components.checkov]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 IaC: OK, run without a platform key"
+
+[components.zizmor]
+licence = "MIT"
+mode = "bundled"
+hosted = true
+verdict = "INSIGHTS 5.3 CI pipelines: OK"
+
+# Known components that must never be baked into an image. They are listed so that adding one
+# by mistake fails with the reason rather than as an unknown name.
+
+[components.trufflehog]
+licence = "AGPL-3.0-only"
+mode = "client-installed"
+hosted = false
+verdict = "INSIGHTS 5.3 Secrets: AVOID bundling; client-installed only, never in a hosted image"
+
+[components.brakeman]
+licence = "LicenseRef-Brakeman-Public-Use"
+mode = "client-installed"
+hosted = false
+verdict = "INSIGHTS 5.2 Ruby: CAVEAT / AVOID bundling"
+
+[components.bearer]
+licence = "Elastic-2.0"
+mode = "client-installed"
+hosted = false
+verdict = "INSIGHTS 5.1: AVOID bundling; ELv2 forbids hosted use"
+
+[components.codeql]
+licence = "LicenseRef-CodeQL-Terms"
+mode = "client-installed"
+hosted = false
+verdict = "INSIGHTS 5.1: AVOID bundling; consume client-generated SARIF only"
+
+[components.semgrep-registry-rules]
+licence = "LicenseRef-Semgrep-Rules-1.0"
+mode = "client-installed"
+hosted = false
+verdict = "INSIGHTS 6.1 trap 1: internal use only, no redistribution"
+
+[components.owasp-benchmark]
+licence = "GPL-2.0-only"
+mode = "evaluation-only"
+hosted = false
+verdict = "INSIGHTS 6.1 trap 12: pulled into a scratch checkout at evaluation time"
+
+[components.hadolint]
+licence = "GPL-3.0-only"
+mode = "client-installed"
+hosted = true
+verdict = "INSIGHTS 5.3 IaC: CAVEAT (subprocess); not shipped in the images today"

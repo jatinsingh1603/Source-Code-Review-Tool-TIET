@@ -55,7 +55,7 @@ if [ "$build" = 1 ]; then
     "${compose[@]}" up -d --no-build
   else
     # --network host: some networks stall npm inside the default build network.
-    docker build --network host -f deploy/docker/Dockerfile -t "$CODEKAVACH_IMAGE" .
+    docker build --network host -f deploy/docker/Dockerfile.server -t "$CODEKAVACH_IMAGE" .
     "${compose[@]}" up -d --no-build
   fi
 else

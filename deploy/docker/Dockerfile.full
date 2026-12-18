@@ -1,0 +1,235 @@
+# syntax=docker/dockerfile:1.7
+#
+# CodeKavach full image (E39-02): the CLI with the report system libraries, a Node runtime, the
+# rule packs, the mapping tables, the kavachbank sample project and every engine whose licence
+# verdict permits redistribution (docs/research/INSIGHTS.md sections 5 and 6.2).
+#
+#   docker build -f deploy/docker/Dockerfile.full -t codekavach-full:local .
+#   docker build -f deploy/docker/Dockerfile.full --build-arg VARIANT=hosted -t codekavach-full:hosted .
+#   docker run --rm --network none -v "$PWD:/src:ro" -v ck-state:/state codekavach-full:local scan /src
+#
+# Required (the stated minimum): the tree-sitter grammar set, Opengrep and the own MIT rule pack.
+# Each other engine is a separate component in deploy/docker/licences.toml and can be left out
+# with an empty build argument, for example --build-arg CHECKOV_VERSION= .
+#
+# Stages
+#   uv            the pinned uv binary
+#   python        CodeKavach with the reports extra in /app/.venv
+#   py-engines    Bandit, detect-secrets, Checkov and zizmor, each in its own virtualenv
+#   node-engines  ESLint with eslint-plugin-security and eslint-plugin-no-unsanitized, installed
+#                 unmodified into the CodeKavach tools directory (run with CodeKavach's flat config)
+#   bin-engines   Opengrep, Gitleaks, OSV-Scanner, Syft and Grype release binaries, sha256-checked
+#   licence-gate  every stage leaves one marker per installed component in /licence-gate/present;
+#                 deploy/docker/licence_gate.py fails the build when a present component is not
+#                 bundled, or has hosted = false in VARIANT=hosted, or a required one is missing
+#   runtime       python 3.12 slim + report libraries + node, non-root user 10001, no compiler
+#
+# Every copyleft engine (Opengrep LGPL-2.1, eslint-plugin-no-unsanitized MPL-2.0) runs as a
+# separate process exchanging JSON or SARIF and is never imported or linked. Engines run with no
+# network: start the container with --network none (the compose stack and the Helm chart do).
+#
+# Every base is pinned by digest; the readable tag is in the comment above it. Refresh the pins
+# with deploy/docker/refresh-digests.sh and review the diff.
+
+# node:22-bookworm-slim
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:e9f565d32859f0cbfb52125eafe8be39390f24dac302dc3cdf566e8ba3ab21ee
+# python:3.12-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+# ghcr.io/astral-sh/uv:0.13.8
+ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.13.8@sha256:5cc1805e2426484abca4ad46ea783bab281fdb225fd82d8ce6d66a81254bac85
+
+FROM ${UV_IMAGE} AS uv
+
+# --------------------------------------------------------------------------------------------
+# Stage: the Python environment
+# --------------------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS python
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/app/.venv
+WORKDIR /app
+COPY pyproject.toml uv.lock README.md LICENSE ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --no-install-project --extra reports
+COPY src ./src
+COPY data ./data
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev --extra reports
+# A grammar wheel missing for this architecture fails here, loudly (INSIGHTS.md section 5.1).
+RUN set -eu; mkdir -p /licence-gate/present; \
+    /app/.venv/bin/python -c "import tree_sitter_language_pack as p; p.get_parser('python')"; \
+    cd /licence-gate/present; \
+    touch codekavach tree-sitter-grammars mapping-data rules-mit kavachbank report-libraries
+
+# --------------------------------------------------------------------------------------------
+# Stage: Python engines, one virtualenv each so their dependencies never meet CodeKavach's
+# --------------------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS py-engines
+COPY --from=uv /uv /usr/local/bin/uv
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_COMPILE_BYTECODE=1
+ARG BANDIT_VERSION=1.9.4
+ARG DETECT_SECRETS_VERSION=1.5.0
+ARG CHECKOV_VERSION=3.4.15
+ARG ZIZMOR_VERSION=1.33.1
+RUN --mount=type=cache,target=/root/.cache/uv \
+    set -eu; mkdir -p /opt/engines/bin /licence-gate/present; \
+    add() { name="$1"; spec="$2"; shift 2; \
+        uv venv --quiet "/opt/engines/${name}"; \
+        uv pip install --quiet --python "/opt/engines/${name}/bin/python" "${spec}"; \
+        for exe in "$@"; do ln -s "../${name}/bin/${exe}" "/opt/engines/bin/${exe}"; done; \
+        touch "/licence-gate/present/${name}"; }; \
+    if [ -n "${BANDIT_VERSION}" ]; then add bandit "bandit==${BANDIT_VERSION}" bandit; fi; \
+    if [ -n "${DETECT_SECRETS_VERSION}" ]; then \
+        add detect-secrets "detect-secrets==${DETECT_SECRETS_VERSION}" detect-secrets; fi; \
+    if [ -n "${CHECKOV_VERSION}" ]; then add checkov "checkov==${CHECKOV_VERSION}" checkov; fi; \
+    if [ -n "${ZIZMOR_VERSION}" ]; then add zizmor "zizmor==${ZIZMOR_VERSION}" zizmor; fi
+
+# --------------------------------------------------------------------------------------------
+# Stage: JavaScript engines
+# --------------------------------------------------------------------------------------------
+FROM ${NODE_IMAGE} AS node-engines
+ENV npm_config_fund=false npm_config_audit=false npm_config_update_notifier=false DO_NOT_TRACK=1
+ARG ESLINT_VERSION=9.39.5
+ARG ESLINT_PLUGIN_SECURITY_VERSION=4.2.1
+ARG ESLINT_PLUGIN_NO_UNSANITIZED_VERSION=4.1.5
+WORKDIR /opt/codekavach/share/codekavach/tools/eslint
+RUN --mount=type=cache,target=/root/.npm \
+    set -eu; mkdir -p /licence-gate/present; \
+    if [ -n "${ESLINT_PLUGIN_SECURITY_VERSION}" ]; then \
+        npm init --yes >/dev/null; \
+        npm install --save-exact --no-audit --no-fund "eslint@${ESLINT_VERSION}" \
+            "eslint-plugin-security@${ESLINT_PLUGIN_SECURITY_VERSION}" \
+            "eslint-plugin-no-unsanitized@${ESLINT_PLUGIN_NO_UNSANITIZED_VERSION}"; \
+        touch /licence-gate/present/eslint-plugin-security /licence-gate/present/eslint-plugin-no-unsanitized; \
+    fi; \
+    touch /licence-gate/present/nodejs
+
+# --------------------------------------------------------------------------------------------
+# Stage: pinned engine binaries (release assets, checked against the published sha256)
+# --------------------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS bin-engines
+ARG TARGETARCH
+ARG OPENGREP_VERSION=1.33.1
+ARG OPENGREP_SHA256_AMD64=46e8133cc490f9f50518061590ce2f6be5a08afaeda034471c0ceda4b3899808
+ARG OPENGREP_SHA256_ARM64=d1433f63a90b8bc0b6ad4b498a13b372b856ce9a754a43484ba4920fe2d76dcf
+ARG GITLEAKS_VERSION=8.28.0
+ARG GITLEAKS_SHA256_AMD64=a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb
+ARG GITLEAKS_SHA256_ARM64=eff65261156100e5d94a6b3dec313d532fddfe19ae1590bf7a2b4f2699128356
+ARG OSV_SCANNER_VERSION=2.2.4
+ARG OSV_SCANNER_SHA256_AMD64=7702cd1e5d9f5059dd9570f4ad967f27d3c5f5391b371ec937b384c238177f55
+ARG OSV_SCANNER_SHA256_ARM64=94d1c520b30a7e28b0189b2a1dd24c7b08f41887186e8ae3f811067ec9ed7043
+ARG SYFT_VERSION=1.33.0
+ARG SYFT_SHA256_AMD64=adc1b944a827ed3432bcd9f1dbdbc8fa3c0dca7d3d449e7084c90248c2c6cb50
+ARG SYFT_SHA256_ARM64=6688be30048149df88e5959a756dbab086022a04d0f7497790cd298a9669f49d
+ARG GRYPE_VERSION=0.100.0
+ARG GRYPE_SHA256_AMD64=9f4ed948b596a1978ec609eaa5538a9f2558836799b7b0a81f729408daf23e03
+ARG GRYPE_SHA256_ARM64=5ef943a66da5ff9c9887b6e94b632c7b5505eaabcd7669ca19dda0e4a93ceaa5
+RUN set -eu; mkdir -p /engines /licence-gate/present /tmp/dl; \
+    arch="${TARGETARCH:-amd64}"; \
+    case "${arch}" in amd64|arm64) ;; *) echo "no engine builds for ${arch}" >&2; exit 1;; esac; \
+    fetch() { python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$1" "$2"; \
+              echo "$3  $2" | sha256sum -c -; }; \
+    pick() { if [ "${arch}" = amd64 ]; then echo "$1"; else echo "$2"; fi; }; \
+    if [ -n "${OPENGREP_VERSION}" ]; then \
+        asset="$(pick opengrep_manylinux_x86 opengrep_manylinux_aarch64)"; \
+        fetch "https://github.com/opengrep/opengrep/releases/download/v${OPENGREP_VERSION}/${asset}" /engines/opengrep \
+            "$(pick "${OPENGREP_SHA256_AMD64}" "${OPENGREP_SHA256_ARM64}")"; \
+        chmod 0755 /engines/opengrep; touch /licence-gate/present/opengrep; fi; \
+    if [ -n "${GITLEAKS_VERSION}" ]; then \
+        asset="gitleaks_${GITLEAKS_VERSION}_linux_$(pick x64 arm64).tar.gz"; \
+        fetch "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${asset}" "/tmp/dl/${asset}" \
+            "$(pick "${GITLEAKS_SHA256_AMD64}" "${GITLEAKS_SHA256_ARM64}")"; \
+        tar -xzf "/tmp/dl/${asset}" -C /engines gitleaks; touch /licence-gate/present/gitleaks; fi; \
+    if [ -n "${OSV_SCANNER_VERSION}" ]; then \
+        fetch "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_${arch}" \
+            /engines/osv-scanner "$(pick "${OSV_SCANNER_SHA256_AMD64}" "${OSV_SCANNER_SHA256_ARM64}")"; \
+        chmod 0755 /engines/osv-scanner; touch /licence-gate/present/osv-scanner; fi; \
+    if [ -n "${SYFT_VERSION}" ]; then \
+        asset="syft_${SYFT_VERSION}_linux_${arch}.tar.gz"; \
+        fetch "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/${asset}" "/tmp/dl/${asset}" \
+            "$(pick "${SYFT_SHA256_AMD64}" "${SYFT_SHA256_ARM64}")"; \
+        tar -xzf "/tmp/dl/${asset}" -C /engines syft; touch /licence-gate/present/syft; fi; \
+    if [ -n "${GRYPE_VERSION}" ]; then \
+        asset="grype_${GRYPE_VERSION}_linux_${arch}.tar.gz"; \
+        fetch "https://github.com/anchore/grype/releases/download/v${GRYPE_VERSION}/${asset}" "/tmp/dl/${asset}" \
+            "$(pick "${GRYPE_SHA256_AMD64}" "${GRYPE_SHA256_ARM64}")"; \
+        tar -xzf "/tmp/dl/${asset}" -C /engines grype; touch /licence-gate/present/grype; fi; \
+    rm -rf /tmp/dl
+
+# --------------------------------------------------------------------------------------------
+# Stage: licence gate (fails the build, never warns)
+# --------------------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS licence-gate
+ARG VARIANT=standard
+COPY deploy/docker/licences.toml deploy/docker/licence_gate.py /gate/
+COPY --from=python /licence-gate/present/ /licence-gate/present/
+COPY --from=py-engines /licence-gate/present/ /licence-gate/present/
+COPY --from=node-engines /licence-gate/present/ /licence-gate/present/
+COPY --from=bin-engines /licence-gate/present/ /licence-gate/present/
+RUN python /gate/licence_gate.py --manifest /gate/licences.toml --present /licence-gate/present \
+        --variant "${VARIANT}" --require --out /licence-gate/accepted.txt
+
+# --------------------------------------------------------------------------------------------
+# Stage: runtime
+# --------------------------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS runtime
+ARG VERSION=0.1.0.dev0
+ARG REVISION=unknown
+ARG VARIANT=standard
+LABEL org.opencontainers.image.title="CodeKavach full" \
+      org.opencontainers.image.description="Privacy-preserving, LLM-assisted secure source code review: CLI with the bundled engines" \
+      org.opencontainers.image.source="https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}" \
+      org.opencontainers.image.licenses="MIT" \
+      io.codekavach.image.variant="${VARIANT}"
+
+# WeasyPrint runtime (PDF reports), fonts, git and tini (PID 1). The apt lists are removed in the
+# same layer, so no package-manager cache is left behind.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 libharfbuzz0b \
+        fonts-dejavu-core fonts-liberation \
+        git ca-certificates tini \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 codekavach \
+    && useradd --system --uid 10001 --gid codekavach --home-dir /state --shell /usr/sbin/nologin codekavach \
+    && mkdir -p /state \
+    && chown codekavach:codekavach /state \
+    && chmod 0700 /state
+
+# The Node runtime for the JavaScript engines (the binary only, not npm).
+COPY --from=node-engines /usr/local/bin/node /usr/local/bin/node
+WORKDIR /app
+COPY --from=python /app /app
+COPY --from=py-engines /opt/engines /opt/engines
+COPY --from=node-engines /opt/codekavach /opt/codekavach
+COPY --from=bin-engines /engines/ /usr/local/bin/
+COPY rules ./rules
+COPY fixtures/kavachbank ./fixtures/kavachbank
+COPY docs/schemas ./docs/schemas
+COPY --from=licence-gate /licence-gate/accepted.txt /usr/share/codekavach/licence-gate.txt
+
+# XDG_DATA_HOME points the ESLint tools directory at the read-only copy baked in above; the OSV
+# mirror and all other state go to the /state volume.
+ENV PATH=/usr/local/bin:/app/.venv/bin:/opt/engines/bin:$PATH \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DO_NOT_TRACK=1 \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    HOME=/state \
+    CODEKAVACH_HOME=/state/home \
+    XDG_CACHE_HOME=/state/cache \
+    XDG_DATA_HOME=/opt/codekavach/share \
+    CODEKAVACH_SCA_MIRROR=/state/sca \
+    CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase \
+    CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CODEKAVACH_VAULT_PASSPHRASE \
+    TMPDIR=/tmp
+
+USER 10001:10001
+VOLUME ["/state", "/tmp"]
+WORKDIR /state
+ENTRYPOINT ["/usr/bin/tini", "--", "codekavach"]
+CMD ["--help"]

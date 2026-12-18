@@ -2,7 +2,7 @@
 #
 # CodeKavach server image (E39-02): API server + web dashboard + CLI in one image.
 #
-#   docker build -f deploy/docker/Dockerfile -t codekavach:local .
+#   docker build -f deploy/docker/Dockerfile.server -t codekavach:local .
 #   docker run --rm -p 127.0.0.1:8080:8080 -v ck-data:/data codekavach:local
 #   (loopback only: the admin password defaults to kavach-admin until CODEKAVACH_ADMIN_PASSWORD is set)
 #
@@ -12,6 +12,9 @@
 #   python   uv installs the locked dependencies (extras: server, reports) into /app/.venv
 #   engines  fetches the pinned Opengrep binary and checks its sha256
 #   runtime  python 3.12 slim + WeasyPrint system libraries, non-root user, no compiler
+#
+# Read-only root filesystem: every path the server writes is a declared volume (/data for state,
+# /tmp for scratch), so a read-only container (--read-only) and the Helm chart's readOnlyRootFilesystem work.
 #
 # Every base is pinned by digest; the readable tag is in the comment above it. Refresh the pins
 # with deploy/docker/refresh-digests.sh and review the diff.
@@ -149,10 +152,11 @@ ENV PATH=/usr/local/bin:/app/.venv/bin:$PATH \
     CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase \
     CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CODEKAVACH_SERVER_VAULT_PASSPHRASE \
     CODEKAVACH_SERVER_DATA_DIR=/data \
-    XDG_CACHE_HOME=/data/cache
+    XDG_CACHE_HOME=/data/cache \
+    TMPDIR=/tmp
 
 USER 10001:10001
-VOLUME ["/data"]
+VOLUME ["/data", "/tmp"]
 EXPOSE 8080
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=5 \

@@ -1,4 +1,4 @@
-# Build context filter for deploy/docker/Dockerfile (E39-02).
+# Build context filter for the images in deploy/docker/ (Dockerfile.cli, .full, .server) (E39-02).
 # This file is a privacy control, not tidiness: anything not excluded here can end up in an
 # image layer. tests/unit/repo/test_deploy_files.py asserts each exclusion below.
 

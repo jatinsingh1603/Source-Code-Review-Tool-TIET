@@ -4,7 +4,7 @@ Deployment: Docker, Compose, Helm and the air-gapped bundle. Owning epic: E39 (i
 
 | Path | What it is |
 |------|------------|
-| [`docker/Dockerfile`](docker/Dockerfile) | The server image: web dashboard, REST API and CLI in one image. Multi-stage (Node 22 builds `ui/`, uv installs the locked Python environment with the `server` and `reports` extras), runtime on `python:3.12-slim` with the WeasyPrint libraries, non-root user 10001, HTTP health check on `/api/v1/health`, `codekavach serve --host 0.0.0.0 --port 8080 --data-dir /data`. |
+| [`docker/Dockerfile.server`](docker/Dockerfile.server) | The server image: web dashboard, REST API and CLI in one image. Multi-stage (Node 22 builds `ui/`, uv installs the locked Python environment with the `server` and `reports` extras), runtime on `python:3.12-slim` with the WeasyPrint libraries, non-root user 10001, HTTP health check on `/api/v1/health`, `codekavach serve --host 0.0.0.0 --port 8080 --data-dir /data`. |
 | [`docker/refresh-digests.sh`](docker/refresh-digests.sh) | Re-pins the base images to the current digest of their tag. |
 | [`../docker-compose.yml`](../docker-compose.yml) | The local stack. Service `codekavach`; profile `local-llm` adds Ollama; profile `airgapped` runs a second instance on a network with no route out. |
 | [`../.env.example`](../.env.example) | The variables compose reads. No secret value is in it. |

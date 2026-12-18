@@ -334,7 +334,7 @@ jobs:
       - name: Look for the Dockerfile
         id: present
         run: |
-          for f in deploy/docker/Dockerfile Dockerfile; do
+          for f in deploy/docker/Dockerfile.server Dockerfile; do
             if [ -f "$f" ]; then echo "dockerfile=$f" >> "$GITHUB_OUTPUT"; exit 0; fi
           done
           echo "no Dockerfile; nothing to build"

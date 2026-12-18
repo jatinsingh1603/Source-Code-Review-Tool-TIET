@@ -2,13 +2,13 @@
 
 Owning epic: E39 (issue E39-02). Inventory, measured sizes and what the image contains: [`deploy/README.md`](../../deploy/README.md). First-time installation: [`install.md`](install.md).
 
-The dashboard, the REST API (`/api/v1`) and the CLI ship as one image built from [`deploy/docker/Dockerfile`](../../deploy/docker/Dockerfile). It listens on port 8080, keeps all state under `/data` and runs as user 10001 with a read-only root filesystem.
+The dashboard, the REST API (`/api/v1`) and the CLI ship as one image built from [`deploy/docker/Dockerfile.server`](../../deploy/docker/Dockerfile.server). It listens on port 8080, keeps all state under `/data` and runs as user 10001 with a read-only root filesystem.
 
 ## Build the image
 
 ```console
-$ make images                                # = docker build -f deploy/docker/Dockerfile -t codekavach:local .
-$ docker build -f deploy/docker/Dockerfile -t registry.example/codekavach:0.1.0 \
+$ make images                                # = docker build -f deploy/docker/Dockerfile.server -t codekavach:local .
+$ docker build -f deploy/docker/Dockerfile.server -t registry.example/codekavach:0.1.0 \
     --build-arg VERSION=0.1.0 --build-arg REVISION=$(git rev-parse --short HEAD) .
 ```
 

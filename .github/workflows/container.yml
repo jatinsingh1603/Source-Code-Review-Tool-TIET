@@ -1,6 +1,6 @@
 name: Container
 
-# Builds deploy/docker/Dockerfile and publishes ghcr.io/jatinsingh1603/codekavach.
+# Builds deploy/docker/Dockerfile.server and publishes ghcr.io/jatinsingh1603/codekavach.
 #   push to main : tags main and sha-<short>
 #   push of v*   : tags <version>, <major>.<minor> and latest
 #   manual run   : workflow_dispatch builds and (by default) pushes like a main push
@@ -89,7 +89,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: deploy/docker/Dockerfile
+          file: deploy/docker/Dockerfile.server
           platforms: ${{ inputs.platforms || 'linux/amd64,linux/arm64' }}
           push: ${{ github.event_name != 'workflow_dispatch' || inputs.push }}
           tags: ${{ steps.meta.outputs.tags }}
