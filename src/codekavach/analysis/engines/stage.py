@@ -141,6 +141,13 @@ class AnalyseEnginesStage:
                 cached=run.cached,
                 seconds=round(run.duration_seconds, 3),
             )
+            if run.note:
+                ctx.warn(run.note)
+            if any(_degraded(candidate) for candidate in run.candidates):
+                ctx.warn(
+                    f"{run.engine} could not load the module graph and reported from the syntax "
+                    "tree only, so its coverage of this code is reduced."
+                )
             if run.status != "skipped" and (run.status != "ok" or run.error_code):
                 ctx.fail_item(run.engine, run.error_code or CODE_ERROR)
             found.extend(run.candidates)
@@ -148,6 +155,10 @@ class AnalyseEnginesStage:
         for note in sandboxes.notes:
             ctx.warn(note)
         return found
+
+
+def _degraded(candidate: Candidate) -> bool:
+    return any(key == "engine.degraded" for key, _ in candidate.properties)
 
 
 def _by_value(language: Language) -> str:
