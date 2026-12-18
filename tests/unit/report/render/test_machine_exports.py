@@ -75,7 +75,7 @@ def test_each_format_matches_its_golden(
     monkeypatch.setenv("SOURCE_DATE_EPOCH", "1767225600")
     out = _render(doc, fmt, tmp_path)
     text = xlsx_dump(out) if fmt == "xlsx" else out.read_text(encoding="utf-8")
-    suffix = {"sarif": "sarif.json", "xlsx": "xlsx.txt", "markdown": "md"}.get(fmt, fmt)
+    suffix = {"sarif": "sarif.json", "xlsx": "xlsx.txt", "markdown": "markdown.txt"}.get(fmt, fmt)
     assert_matches_golden(text, GOLDEN / f"twelve_findings.{suffix}")
 
 
