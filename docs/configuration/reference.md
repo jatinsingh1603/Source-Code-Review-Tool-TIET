@@ -268,6 +268,18 @@ Which reports are written and how.
 | `reporting.snippet_context_lines` | int | `3` | `CODEKAVACH_REPORTING__SNIPPET_CONTEXT_LINES` |  | Lines shown around each evidence line. |
 | `reporting.include_privacy_attestation` | bool | `true` | `CODEKAVACH_REPORTING__INCLUDE_PRIVACY_ATTESTATION` |  | Include the section showing what left the environment. |
 | `reporting.compliance` | list[ComplianceFramework] | `["owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf"]` | `CODEKAVACH_REPORTING__COMPLIANCE` |  | Compliance frameworks findings are mapped to. |
+| `reporting.sarif.max_results` | int | `25000` | `CODEKAVACH_REPORTING__SARIF__MAX_RESULTS` |  | Most results in one run; GitHub accepts at most 25,000. |
+| `reporting.sarif.keep_top` | int | `5000` | `CODEKAVACH_REPORTING__SARIF__KEEP_TOP` |  | Results kept, highest ranked first; GitHub keeps the top 5,000 of a run. |
+| `reporting.sarif.include_snippets` | bool | `true` | `CODEKAVACH_REPORTING__SARIF__INCLUDE_SNIPPETS` |  | Write the masked evidence lines as region.snippet.text. |
+| `reporting.csv.bom` | bool | `false` | `CODEKAVACH_REPORTING__CSV__BOM` |  | Start the file with a UTF-8 BOM for Excel. |
+| `reporting.csv.columns` | list[str] | see note 1 | `CODEKAVACH_REPORTING__CSV__COLUMNS` |  | CSV columns in order; a subset or reordering of the documented set. |
+| `reporting.xlsx.tracker_columns` | list[str] | `["owner", "due_date", "target_sprint", "notes"]` | `CODEKAVACH_REPORTING__XLSX__TRACKER_COLUMNS` |  | Writable columns added to the Findings sheet for a tracking team. |
+| `reporting.xlsx.include_compliance_sheet` | bool | `true` | `CODEKAVACH_REPORTING__XLSX__INCLUDE_COMPLIANCE_SHEET` |  | Write the Compliance sheet of clauses and findings. |
+| `reporting.markdown.max_bytes` | int | `60000` | `CODEKAVACH_REPORTING__MARKDOWN__MAX_BYTES` |  | Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit. |
+
+Defaults too long for the table:
+
+1. `reporting.csv.columns`: `["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id"]`
 
 ## `[engines]`
 

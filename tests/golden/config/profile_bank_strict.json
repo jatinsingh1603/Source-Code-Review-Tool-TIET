@@ -262,6 +262,39 @@
       "rbi",
       "sebi"
     ],
+    "csv": {
+      "bom": false,
+      "columns": [
+        "report_id",
+        "title",
+        "severity",
+        "confidence",
+        "status",
+        "cwe",
+        "cwe_name",
+        "owasp",
+        "asvs",
+        "cvss4_vector",
+        "cvss4_score",
+        "cvss4_nomenclature",
+        "cvss31_vector",
+        "epss",
+        "kev",
+        "ssvc_decision",
+        "file",
+        "start_line",
+        "symbol",
+        "component",
+        "language",
+        "detected_by",
+        "first_seen_scan",
+        "fingerprint",
+        "compliance",
+        "recommendation_short_term",
+        "recommendation_long_term",
+        "scan_id"
+      ]
+    },
     "formats": [
       "html",
       "sarif",
@@ -269,11 +302,28 @@
     ],
     "include_privacy_attestation": true,
     "logo": null,
+    "markdown": {
+      "max_bytes": 60000
+    },
     "min_severity": "info",
     "output_dir": "codekavach-report",
+    "sarif": {
+      "include_snippets": true,
+      "keep_top": 5000,
+      "max_results": 25000
+    },
     "snippet_context_lines": 3,
     "template_dir": null,
-    "title": null
+    "title": null,
+    "xlsx": {
+      "include_compliance_sheet": true,
+      "tracker_columns": [
+        "owner",
+        "due_date",
+        "target_sprint",
+        "notes"
+      ]
+    }
   },
   "sca": {
     "enabled": true,

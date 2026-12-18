@@ -83,6 +83,117 @@ def _check_length(key: str, value: str, high: int) -> str:
     return value
 
 
+CSV_COLUMN_NAMES: tuple[str, ...] = (
+    "report_id",
+    "title",
+    "severity",
+    "confidence",
+    "status",
+    "cwe",
+    "cwe_name",
+    "owasp",
+    "asvs",
+    "cvss4_vector",
+    "cvss4_score",
+    "cvss4_nomenclature",
+    "cvss31_vector",
+    "epss",
+    "kev",
+    "ssvc_decision",
+    "file",
+    "start_line",
+    "symbol",
+    "component",
+    "language",
+    "detected_by",
+    "first_seen_scan",
+    "fingerprint",
+    "compliance",
+    "recommendation_short_term",
+    "recommendation_long_term",
+    "scan_id",
+)
+"""Every CSV column a client may name in ``reporting.csv.columns``, in the default order."""
+
+TRACKER_COLUMN_NAMES: tuple[str, ...] = ("owner", "due_date", "target_sprint", "notes")
+"""The writable tracker columns the XLSX ``Findings`` sheet can add."""
+
+
+class SarifSettings(SectionModel):
+    """GitHub code scanning limits and snippet text of the SARIF export."""
+
+    max_results: Annotated[int, in_range(1, 25_000, "reporting.sarif.max_results")] = Field(
+        default=25_000,
+        description="Most results in one run; GitHub accepts at most 25,000.",
+        json_schema_extra=bounds(1, 25_000),
+    )
+    keep_top: Annotated[int, in_range(1, 25_000, "reporting.sarif.keep_top")] = Field(
+        default=5_000,
+        description="Results kept, highest ranked first; GitHub keeps the top 5,000 of a run.",
+        json_schema_extra=bounds(1, 25_000),
+    )
+    include_snippets: bool = Field(
+        default=True,
+        description="Write the masked evidence lines as region.snippet.text.",
+    )
+
+
+class CsvSettings(SectionModel):
+    """Encoding and column set of the CSV export."""
+
+    bom: bool = Field(default=False, description="Start the file with a UTF-8 BOM for Excel.")
+    columns: Annotated[list[str], BeforeValidator(split_csv)] = Field(
+        default_factory=lambda: list(CSV_COLUMN_NAMES),
+        description="CSV columns in order; a subset or reordering of the documented set.",
+    )
+
+    @field_validator("columns")
+    @classmethod
+    def _known_columns(cls, value: list[str]) -> list[str]:
+        unknown = [name for name in value if name not in CSV_COLUMN_NAMES]
+        if unknown or not value:
+            raise ValueError(
+                f"{INVALID} reporting.csv.columns has unknown or no columns {unknown}; "
+                f"entries must be one of {list(CSV_COLUMN_NAMES)}"
+            )
+        return list(dict.fromkeys(value))
+
+
+class XlsxSettings(SectionModel):
+    """Tracker columns and sheets of the XLSX workbook."""
+
+    tracker_columns: Annotated[list[str], BeforeValidator(split_csv)] = Field(
+        default_factory=lambda: list(TRACKER_COLUMN_NAMES),
+        description="Writable columns added to the Findings sheet for a tracking team.",
+    )
+    include_compliance_sheet: bool = Field(
+        default=True, description="Write the Compliance sheet of clauses and findings."
+    )
+
+    @field_validator("tracker_columns")
+    @classmethod
+    def _known_tracker_columns(cls, value: list[str]) -> list[str]:
+        if any(name not in TRACKER_COLUMN_NAMES for name in value):
+            raise ValueError(
+                f"{INVALID} reporting.xlsx.tracker_columns entries must be one of "
+                f"{list(TRACKER_COLUMN_NAMES)}"
+            )
+        return list(dict.fromkeys(value))
+
+
+class MarkdownSettings(SectionModel):
+    """Size cap of the Markdown summary."""
+
+    max_bytes: Annotated[int, in_range(4_096, 1_000_000, "reporting.markdown.max_bytes")] = Field(
+        default=60_000,
+        description=(
+            "Byte cap of the summary: below the 65,536-character pull-request comment limit "
+            "and the one-mebibyte job summary limit."
+        ),
+        json_schema_extra=bounds(4_096, 1_000_000),
+    )
+
+
 class ReportingSettings(SectionModel):
     """Which reports are written, where, and how much context they show."""
 
@@ -136,6 +247,15 @@ class ReportingSettings(SectionModel):
             ComplianceFramework.nist_ssdf,
         ],
         description="Compliance frameworks findings are mapped to.",
+    )
+
+    sarif: SarifSettings = Field(
+        default_factory=SarifSettings, description="SARIF export limits and snippets."
+    )
+    csv: CsvSettings = Field(default_factory=CsvSettings, description="CSV export options.")
+    xlsx: XlsxSettings = Field(default_factory=XlsxSettings, description="XLSX workbook options.")
+    markdown: MarkdownSettings = Field(
+        default_factory=MarkdownSettings, description="Markdown summary options."
     )
 
     @field_validator("formats")

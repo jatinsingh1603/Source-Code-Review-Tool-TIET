@@ -119,6 +119,28 @@
       "title": "Confidence",
       "type": "string"
     },
+    "CsvSettings": {
+      "additionalProperties": false,
+      "description": "Encoding and column set of the CSV export.",
+      "properties": {
+        "bom": {
+          "default": false,
+          "description": "Start the file with a UTF-8 BOM for Excel.",
+          "title": "Bom",
+          "type": "boolean"
+        },
+        "columns": {
+          "description": "CSV columns in order; a subset or reordering of the documented set.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        }
+      },
+      "title": "CsvSettings",
+      "type": "object"
+    },
     "DefenceSettings": {
       "additionalProperties": false,
       "description": "The prompt-injection defence (E24-01); every key is restricted.\n\nA scanned repository is the attacker in this threat model, so its own configuration may set\nnone of these, even when the project has been trusted. Fencing the client material with a\nper-request delimiter is not a setting: it is always on.",
@@ -1180,6 +1202,22 @@
       "title": "LoggingSettings",
       "type": "object"
     },
+    "MarkdownSettings": {
+      "additionalProperties": false,
+      "description": "Size cap of the Markdown summary.",
+      "properties": {
+        "max_bytes": {
+          "default": 60000,
+          "description": "Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit.",
+          "maximum": 1000000,
+          "minimum": 4096,
+          "title": "Max Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "MarkdownSettings",
+      "type": "object"
+    },
     "McpSettings": {
       "additionalProperties": false,
       "description": "The MCP server that exposes CodeKavach to editors and agents.",
@@ -1914,6 +1952,10 @@
           "title": "Compliance",
           "type": "array"
         },
+        "csv": {
+          "$ref": "#/$defs/CsvSettings",
+          "description": "CSV export options."
+        },
         "formats": {
           "description": "Report formats to write.",
           "items": {
@@ -1942,6 +1984,10 @@
           "description": "PNG or SVG image for the cover.",
           "title": "Logo"
         },
+        "markdown": {
+          "$ref": "#/$defs/MarkdownSettings",
+          "description": "Markdown summary options."
+        },
         "min_severity": {
           "$ref": "#/$defs/Severity",
           "default": "info",
@@ -1954,6 +2000,10 @@
           "title": "Output Dir",
           "type": "string",
           "x-ck-volatile": true
+        },
+        "sarif": {
+          "$ref": "#/$defs/SarifSettings",
+          "description": "SARIF export limits and snippets."
         },
         "snippet_context_lines": {
           "default": 3,
@@ -1990,6 +2040,10 @@
           "default": null,
           "description": "Report title; defaults to 'Secure Source Code Review: <project name>'.",
           "title": "Title"
+        },
+        "xlsx": {
+          "$ref": "#/$defs/XlsxSettings",
+          "description": "XLSX workbook options."
         }
       },
       "title": "ReportingSettings",
@@ -2004,6 +2058,36 @@
       ],
       "title": "ReviewMode",
       "type": "string"
+    },
+    "SarifSettings": {
+      "additionalProperties": false,
+      "description": "GitHub code scanning limits and snippet text of the SARIF export.",
+      "properties": {
+        "include_snippets": {
+          "default": true,
+          "description": "Write the masked evidence lines as region.snippet.text.",
+          "title": "Include Snippets",
+          "type": "boolean"
+        },
+        "keep_top": {
+          "default": 5000,
+          "description": "Results kept, highest ranked first; GitHub keeps the top 5,000 of a run.",
+          "maximum": 25000,
+          "minimum": 1,
+          "title": "Keep Top",
+          "type": "integer"
+        },
+        "max_results": {
+          "default": 25000,
+          "description": "Most results in one run; GitHub accepts at most 25,000.",
+          "maximum": 25000,
+          "minimum": 1,
+          "title": "Max Results",
+          "type": "integer"
+        }
+      },
+      "title": "SarifSettings",
+      "type": "object"
     },
     "ScaSettings": {
       "additionalProperties": false,
@@ -2491,6 +2575,28 @@
         }
       },
       "title": "VaultSettings",
+      "type": "object"
+    },
+    "XlsxSettings": {
+      "additionalProperties": false,
+      "description": "Tracker columns and sheets of the XLSX workbook.",
+      "properties": {
+        "include_compliance_sheet": {
+          "default": true,
+          "description": "Write the Compliance sheet of clauses and findings.",
+          "title": "Include Compliance Sheet",
+          "type": "boolean"
+        },
+        "tracker_columns": {
+          "description": "Writable columns added to the Findings sheet for a tracking team.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Tracker Columns",
+          "type": "array"
+        }
+      },
+      "title": "XlsxSettings",
       "type": "object"
     }
   },

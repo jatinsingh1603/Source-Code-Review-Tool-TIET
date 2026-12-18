@@ -267,7 +267,57 @@
         "pci-dss",
         "iso27001",
         "nist-ssdf"
-      ]
+      ],
+      "sarif": {
+        "max_results": 25000,
+        "keep_top": 5000,
+        "include_snippets": true
+      },
+      "csv": {
+        "bom": false,
+        "columns": [
+          "report_id",
+          "title",
+          "severity",
+          "confidence",
+          "status",
+          "cwe",
+          "cwe_name",
+          "owasp",
+          "asvs",
+          "cvss4_vector",
+          "cvss4_score",
+          "cvss4_nomenclature",
+          "cvss31_vector",
+          "epss",
+          "kev",
+          "ssvc_decision",
+          "file",
+          "start_line",
+          "symbol",
+          "component",
+          "language",
+          "detected_by",
+          "first_seen_scan",
+          "fingerprint",
+          "compliance",
+          "recommendation_short_term",
+          "recommendation_long_term",
+          "scan_id"
+        ]
+      },
+      "xlsx": {
+        "tracker_columns": [
+          "owner",
+          "due_date",
+          "target_sprint",
+          "notes"
+        ],
+        "include_compliance_sheet": true
+      },
+      "markdown": {
+        "max_bytes": 60000
+      }
     },
     "engines": {
       "enabled": [],
@@ -1304,6 +1354,18 @@
       "line": null,
       "contributors": []
     },
+    "reporting.csv.bom": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.csv.columns": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.formats": {
       "layer": "default",
       "source": null,
@@ -1322,6 +1384,12 @@
       "line": null,
       "contributors": []
     },
+    "reporting.markdown.max_bytes": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.min_severity": {
       "layer": "default",
       "source": null,
@@ -1329,6 +1397,24 @@
       "contributors": []
     },
     "reporting.output_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.sarif.include_snippets": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.sarif.keep_top": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.sarif.max_results": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1347,6 +1433,18 @@
       "contributors": []
     },
     "reporting.title": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.xlsx.include_compliance_sheet": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.xlsx.tracker_columns": {
       "layer": "default",
       "source": null,
       "line": null,
