@@ -6,7 +6,8 @@ Comparison table (documented behaviour):
 Ecosystem       Rule
 ==============  =============================================================================
 PyPI            PEP 440: epoch, release segments, then ``dev < a < b < rc < final < post``;
-                local versions (``+x``) are ignored for ordering.
+                a local label (``+x``) sorts after the same public version, its segments
+                compared numerically when numeric (numeric above text), else case-insensitively.
 npm, crates.io  Semantic versioning 2.0: a pre-release sorts below its release; pre-release
                 identifiers compare numerically when numeric, else lexically; numeric first.
 Maven           Segment-wise; qualifiers ``alpha < beta < milestone < rc < snapshot < "" < sp``;
@@ -28,7 +29,7 @@ _PEP = re.compile(
     r"^v?(?:(?P<epoch>\d+)!)?(?P<rel>\d+(?:\.\d+)*)"
     r"(?:[-_.]?(?P<pre>alpha|a|beta|b|preview|pre|c|rc)[-_.]?(?P<pren>\d+)?)?"
     r"(?:(?:-(?P<postn1>\d+))|(?:[-_.]?(?P<post>post|rev|r)[-_.]?(?P<postn2>\d+)?))?"
-    r"(?:[-_.]?(?P<dev>dev)[-_.]?(?P<devn>\d+)?)?(?:\+.*)?$",
+    r"(?:[-_.]?(?P<dev>dev)[-_.]?(?P<devn>\d+)?)?(?:\+(?P<local>[a-z0-9]+(?:[-_.][a-z0-9]+)*))?$",
     re.IGNORECASE,
 )
 _PRE_RANK: Final = {"alpha": 0, "a": 0, "beta": 1, "b": 1, "c": 2, "rc": 2, "pre": 2, "preview": 2}
@@ -54,7 +55,7 @@ def _loose_key(version: str) -> tuple[Any, ...]:
 def _pep_key(version: str) -> tuple[Any, ...]:
     m = _PEP.match(version.strip())
     if m is None:
-        return (0, _loose_key(version), (_INF, 0), -1, _INF)
+        return (0, _loose_key(version), (_INF, 0), -1, _INF, ())
     pre: tuple[int, int] = (_INF, 0)
     if m["pre"]:
         pre = (_PRE_RANK[m["pre"].lower()], int(m["pren"] or 0))
@@ -64,7 +65,13 @@ def _pep_key(version: str) -> tuple[Any, ...]:
     if m["postn1"] or m["post"]:
         post = int(m["postn1"] or m["postn2"] or 0)
     dev = int(m["devn"] or 0) if m["dev"] else _INF
-    return (int(m["epoch"] or 0), _release(m["rel"]), pre, post, dev)
+    local: tuple[tuple[int, int, str], ...] = ()
+    if m["local"]:
+        local = tuple(
+            (1, int(p), "") if p.isdigit() else (0, 0, p.lower())
+            for p in re.split(r"[-_.]", m["local"])
+        )
+    return (int(m["epoch"] or 0), _release(m["rel"]), pre, post, dev, local)
 
 
 def _semver_key(version: str) -> tuple[Any, ...]:

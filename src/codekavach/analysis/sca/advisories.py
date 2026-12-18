@@ -18,6 +18,7 @@ from typing import Any
 
 import platformdirs
 
+from codekavach.analysis.sca.enrich import cvss31_score
 from codekavach.analysis.sca.model import Dependency
 from codekavach.analysis.sca.versions import compare, parseable
 
@@ -64,6 +65,11 @@ class AdvisoryMatch:
     sources: tuple[str, ...] = ("codekavach-native",)
     symbols: tuple[str, ...] = ()
     cvss4_vector: str | None = None
+    cvss_source: str = ""
+    cvss_snapshot: str = ""
+    severity_basis: str = "advisory-severity-word"
+    cvss_score: float | None = None
+    published_score: float | None = None
 
     @property
     def cve(self) -> str | None:
@@ -147,33 +153,71 @@ def _mentions(raw: bytes, wanted: set[tuple[str, str]]) -> bool:
     return any(name.lower().translate(fold) in text for _, name in wanted)
 
 
-def _affected(ecosystem: str, version: str, affected: dict[str, Any]) -> tuple[bool, list[str]]:
-    """Whether ``version`` is affected, and the fixed versions listed for this entry."""
+AFFECTED = "affected"
+NOT_AFFECTED = "not_affected"
+UNKNOWN = "unknown"
+
+
+def evaluate(ecosystem: str, version: str, affected: dict[str, Any]) -> tuple[str, list[str], str]:
+    """``(status, fixed versions, reason)`` of ``version`` against one OSV ``affected`` entry.
+
+    ``status`` is ``affected``, ``not_affected`` or ``unknown``. An exact listing in ``versions``
+    always decides. Otherwise the ranges are evaluated with the ecosystem's ordering; a version
+    that does not parse in its ecosystem, or an entry whose only ranges are version-control
+    (``GIT``) commit ranges with no enumerated versions, gives ``unknown`` with the reason: it is
+    neither reported as affected nor dropped without trace.
+    """
     fixed: list[str] = []
-    if version in (affected.get("versions") or []):
+    listed = affected.get("versions") or []
+    if version in listed:
         hit = True
     else:
         hit = False
-    ranges = affected.get("ranges", []) if parseable(ecosystem, version) else []
-    for rng in ranges:
-        if rng.get("type") == "GIT":
-            continue
+    ranges = [r for r in affected.get("ranges", []) or [] if isinstance(r, dict)]
+    ordered = [r for r in ranges if r.get("type") != "GIT"]
+    for rng in ordered:
+        for event in rng.get("events", []) or []:
+            if isinstance(event, dict) and "fixed" in event:
+                fixed.append(str(event["fixed"]))
+    if hit:
+        return AFFECTED, fixed, "version listed in the advisory"
+    if ordered and not parseable(ecosystem, version):
+        return UNKNOWN, fixed, f"version does not parse under {ecosystem} rules"
+    if not ordered and ranges and not listed:
+        return UNKNOWN, fixed, "only commit ranges, no enumerated versions"
+    for rng in ordered:
         introduced: str | None = None
-        for event in rng.get("events", []):
+        for event in rng.get("events", []) or []:
+            if not isinstance(event, dict):
+                continue
             if "introduced" in event:
-                introduced = event["introduced"]
+                introduced = str(event["introduced"])
             elif "fixed" in event:
-                fixed.append(event["fixed"])
-                if _in(ecosystem, version, introduced, event["fixed"], False):
+                if _in(ecosystem, version, introduced, str(event["fixed"]), False):
                     hit = True
                 introduced = None
             elif "last_affected" in event:
-                if _in(ecosystem, version, introduced, event["last_affected"], True):
+                if _in(ecosystem, version, introduced, str(event["last_affected"]), True):
                     hit = True
                 introduced = None
         if introduced is not None and _in(ecosystem, version, introduced, None, False):
             hit = True
-    return hit, fixed
+    return (AFFECTED if hit else NOT_AFFECTED), fixed, ""
+
+
+def _affected(ecosystem: str, version: str, affected: dict[str, Any]) -> tuple[bool, list[str]]:
+    """Whether ``version`` is affected, and the fixed versions listed for this entry."""
+    status, fixed, _ = evaluate(ecosystem, version, affected)
+    return status == AFFECTED, fixed
+
+
+@dataclass(frozen=True)
+class UnknownMatch:
+    """An advisory that could not be evaluated for a component, with the reason."""
+
+    purl: str
+    advisory_id: str
+    reason: str
 
 
 def _in(eco: str, version: str, start: str | None, end: str | None, inclusive: bool) -> bool:
@@ -185,9 +229,40 @@ def _in(eco: str, version: str, start: str | None, end: str | None, inclusive: b
     return cmp <= 0 if inclusive else cmp < 0
 
 
-def _severity(record: dict[str, Any]) -> str:
+def severity_band(score: float) -> str:
+    """The CVSS v3.1 qualitative rating of a base score."""
+    if score >= 9.0:
+        return "critical"
+    if score >= 7.0:
+        return "high"
+    if score >= 4.0:
+        return "medium"
+    if score > 0.0:
+        return "low"
+    return "info"
+
+
+def _severity_word(record: dict[str, Any]) -> str:
     word = str((record.get("database_specific") or {}).get("severity", "")).upper()
     return SEVERITY_WORDS.get(word, "medium")
+
+
+def _published_score(record: dict[str, Any]) -> float | None:
+    """A numeric score printed in the advisory, kept only to show it is not the one used."""
+    specific = record.get("database_specific") or {}
+    for value in (specific.get("cvss_score"), (specific.get("cvss") or {}).get("score")):
+        if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 10:
+            return float(value)
+    return None
+
+
+def _severity(record: dict[str, Any]) -> tuple[str, str, float | None]:
+    """``(severity, its basis, recomputed score)``: the local CVSS v3 score when a vector parses."""
+    vector = _cvss_vector(record)
+    score = cvss31_score(vector) if vector else None
+    if score is not None:
+        return severity_band(score), "cvss31-recomputed", score
+    return _severity_word(record), "advisory-severity-word", None
 
 
 def _cvss_vector(record: dict[str, Any], prefix: str = "CVSS:3") -> str | None:
@@ -214,9 +289,16 @@ def _symbols(record: dict[str, Any], name: str, ecosystem: str) -> tuple[str, ..
 
 
 def match(
-    dependencies: tuple[Dependency, ...] | list[Dependency], mirror: Mirror
+    dependencies: tuple[Dependency, ...] | list[Dependency],
+    mirror: Mirror,
+    unknown: list[UnknownMatch] | None = None,
 ) -> list[AdvisoryMatch]:
-    """Every advisory of ``mirror`` that affects a pinned component of ``dependencies``."""
+    """Every advisory of ``mirror`` that affects a pinned component of ``dependencies``.
+
+    Advisories that could not be evaluated (see :func:`evaluate`) are appended to ``unknown``
+    when a list is given; they never become matches. Severity comes from the CVSS v3 score
+    recomputed from the advisory's vector, and from its severity word only when it has none.
+    """
     found: dict[tuple[str, str, str], AdvisoryMatch] = {}
     for dep in dependencies:
         if not dep.version or dep.is_internal:
@@ -228,17 +310,23 @@ def match(
                 continue
             fixed_all: list[str] = []
             hit = False
+            reasons: list[str] = []
             for affected in record.get("affected", []):
                 package = affected.get("package") or {}
                 if normalise_name(dep.ecosystem, package.get("name", "")) != normalise_name(
                     dep.ecosystem, dep.name
                 ):
                     continue
-                ok, fixed = _affected(dep.ecosystem, dep.version, affected)
-                hit = hit or ok
+                status, fixed, reason = evaluate(dep.ecosystem, dep.version, affected)
+                hit = hit or status == AFFECTED
+                if status == UNKNOWN:
+                    reasons.append(reason)
                 fixed_all.extend(fixed)
             if not hit:
+                if reasons and unknown is not None:
+                    unknown.append(UnknownMatch(dep.purl, str(record["id"]), reasons[0]))
                 continue
+            severity, basis, score = _severity(record)
             cwes = tuple(
                 int(m[1])
                 for c in (record.get("database_specific") or {}).get("cwe_ids", [])
@@ -255,7 +343,7 @@ def match(
                 advisory_id=record["id"],
                 aliases=tuple(record.get("aliases", [])),
                 summary=str(record.get("summary") or record.get("details", ""))[:300],
-                severity=_severity(record),
+                severity=severity,
                 cwe=cwes,
                 fixed=tuple(newer),
                 references=refs[:6],
@@ -263,6 +351,9 @@ def match(
                 cvss4_vector=_cvss_vector(record, "CVSS:4.0/"),
                 symbols=_symbols(record, dep.name, dep.ecosystem),
                 modified=str(record.get("modified", "")),
+                severity_basis=basis,
+                cvss_score=score,
+                published_score=_published_score(record),
             )
     return sorted(found.values(), key=lambda m: (m.dependency.purl, m.advisory_id))
 
