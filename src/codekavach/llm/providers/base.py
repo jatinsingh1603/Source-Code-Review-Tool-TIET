@@ -313,7 +313,8 @@ def usage_of(body: bytes) -> Usage:
     return Usage(input_tokens, output_tokens)
 
 
-_FENCE = re.compile(r"^```[a-zA-Z0-9_-]*\s*\n(?P<body>.*?)\n?```$", re.DOTALL)
+_FENCE: Final = "```"
+_FENCE_LANGUAGE = re.compile(r"[a-zA-Z0-9_-]*")
 
 
 def unwrap_json(text: str) -> str:
@@ -323,8 +324,18 @@ def unwrap_json(text: str) -> str:
     validation, because which object to trust would be a guess.
     """
     stripped = text.strip()
-    match = _FENCE.match(stripped)
-    return match.group("body").strip() if match else stripped
+    if not (stripped.startswith(_FENCE) and stripped.endswith(_FENCE)):
+        return stripped
+    language = _FENCE_LANGUAGE.match(stripped, len(_FENCE))
+    after = language.end() if language else len(_FENCE)
+    rest = stripped[after:]
+    gap = rest[: len(rest) - len(rest.lstrip())]  # the opening line must end in a newline
+    if "\n" not in gap:
+        return stripped
+    start = after + gap.rindex("\n") + 1
+    end = len(stripped) - len(_FENCE)
+    # Scanned once from each end, so no input makes this slower than linear (#289).
+    return stripped[start:end].strip() if start <= end else stripped
 
 
 def verdict_from_text(text: str) -> LLMVerdict:
