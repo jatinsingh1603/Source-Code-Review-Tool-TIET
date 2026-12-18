@@ -10,7 +10,9 @@ know is refused at the start of the stage.
 """
 
 import hashlib
+import inspect
 from pathlib import Path
+from typing import Any
 
 from codekavach import __version__
 from codekavach.config.errors import ConfigError, ConfigErrorCode, ConfigIssue
@@ -96,7 +98,7 @@ class ReportStage:
             with guard_item(ctx, name, RENDER_FAILED):
                 renderer = registry.get(name)
                 target = out_dir / f"report.{renderer.extension}"
-                written = renderer.render(document, target)
+                written = _render(renderer, document, target, ctx.config.reporting)
                 data = Path(written).read_bytes()
                 outputs.append(
                     ReportOutput(
@@ -108,3 +110,18 @@ class ReportStage:
                 )
         _log.info("report_written", formats=[item.format for item in outputs])
         ctx.artefacts.put(keys.REPORT_OUTPUTS, outputs)
+
+
+def _render(renderer: Any, document: Any, target: Path, settings: Any) -> Any:
+    """Call ``renderer``, handing it ``reporting`` settings when it takes a ``context``.
+
+    The built-in renderers read their ``reporting.<format>`` subsection from it; a plugin
+    renderer written to the two-argument protocol keeps working unchanged.
+    """
+    try:
+        parameters = inspect.signature(renderer.render).parameters
+    except (TypeError, ValueError):
+        parameters = {}  # type: ignore[assignment]
+    if "context" in parameters:
+        return renderer.render(document, target, context=settings)
+    return renderer.render(document, target)

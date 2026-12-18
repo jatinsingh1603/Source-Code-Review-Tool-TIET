@@ -8,17 +8,17 @@ Roadmap, Compliance and Privacy. XlsxWriter is told never to turn a string into 
 URL, and every cell value passes through the same formula guard as the CSV export.
 """
 
-from datetime import timedelta
+import os
+from collections import Counter
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
+from codekavach.config.models.reporting import ReportingSettings, XlsxSettings
+from codekavach.core.models.enums import FindingStatus
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.render.exports import (
-    CSV_COLUMNS,
-    finding_row,
-    safe_cell,
-    scan_display_id,
-)
+from codekavach.report.render.cells import cell_text as safe_cell
+from codekavach.report.render.csv import CSV_COLUMNS, finding_row, scan_display_id
 from codekavach.report.render.html import compliance_rows, disclosure_label
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
 
@@ -33,7 +33,9 @@ def _is_number(value: str) -> bool:
     return True
 
 
-_STATUSES: Final = ["open", "confirmed", "false_positive", "accepted_risk", "suppressed", "fixed"]
+_STATUSES: Final = [status.value for status in FindingStatus]
+_NUMBERS: Final = frozenset({"start_line", "cvss4_score", "epss"})
+_MONO: Final = frozenset({"fingerprint", "cvss4_vector", "cvss31_vector", "file"})
 # Findings sheet headings; any other column is its CSV name in sentence case.
 _HEADINGS: Final = {
     "report_id": "Report ID",
@@ -42,10 +44,35 @@ _HEADINGS: Final = {
     "asvs": "ASVS",
     "cvss4_score": "CVSS 4.0 score",
     "cvss4_vector": "CVSS 4.0 vector",
-    "cvss31_score": "CVSS 3.1 score",
     "cvss31_vector": "CVSS 3.1 vector",
-    "model_verdict": "Model verdict",
+    "cvss4_nomenclature": "CVSS 4.0 nomenclature",
+    "cwe_name": "CWE name",
+    "epss": "EPSS",
+    "kev": "KEV",
+    "ssvc_decision": "SSVC decision",
+    "due_date": "Due date",
 }
+
+
+def created_at(doc: ReportDocument) -> datetime:
+    """The workbook's creation date: ``SOURCE_DATE_EPOCH`` when set, else the report's own.
+
+    XlsxWriter stamps the creation time into ``docProps/core.xml``; a fixed date is what makes
+    two runs over one document byte-identical (reproducible-builds.org's convention).
+    """
+    epoch = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if epoch.isdigit():
+        return datetime.fromtimestamp(int(epoch), tz=UTC).replace(tzinfo=None)
+    return doc.generated_at.astimezone(UTC).replace(tzinfo=None)
+
+
+def due_date(doc: ReportDocument, severity: str) -> str:
+    """A suggested due date from the severity's remediation window, as ISO-8601 text.
+
+    Text, not an Excel date, so no locale-dependent serial number appears in the file.
+    """
+    base = doc.generated_at.astimezone(UTC).date()
+    return (base + timedelta(days=_DUE_DAYS.get(severity, 90))).isoformat()
 
 
 class XlsxUnavailableError(RuntimeError):
@@ -70,6 +97,7 @@ class XlsxRenderer:
         except ImportError as error:
             raise XlsxUnavailableError("install the reports extra for XLSX output") from error
         t = theme or DEFAULT_THEME
+        options = context.xlsx if isinstance(context, ReportingSettings) else XlsxSettings()
         out.parent.mkdir(parents=True, exist_ok=True)
         book = xlsxwriter.Workbook(
             str(out),
@@ -86,7 +114,7 @@ class XlsxRenderer:
                 "author": doc.organisation,
                 "company": doc.organisation,
                 "comments": f"Classification: {doc.classification}",
-                "created": doc.generated_at.replace(tzinfo=None),
+                "created": created_at(doc),
             }
         )
         title = book.add_format({"bold": True, "font_size": 18, "font_color": t.brand})
@@ -105,7 +133,6 @@ class XlsxRenderer:
         mono = book.add_format(
             {"font_name": "Consolas", "font_size": 9, "valign": "top", "border": 1}
         )
-        date = book.add_format({"num_format": "yyyy-mm-dd", "valign": "top", "border": 1})
         score = book.add_format({"num_format": "0.0", "valign": "top", "border": 1})
         sev_fmt = {
             name: book.add_format(
@@ -172,12 +199,29 @@ class XlsxRenderer:
             chart.set_y_axis({"reverse": True})
             ws.insert_chart(table, 3, chart, {"x_scale": 1.1, "y_scale": 0.9})
 
+        breakdowns = (
+            ("Status", Counter(v.status for v in doc.views)),
+            ("Language", Counter(v.language for v in doc.views)),
+            ("CWE", Counter(v.cwe_label for v in doc.views)),
+        )
+        row_at = table + max(len(counts), 1) + 2
+        for label, counter in breakdowns:
+            ws.write(row_at, 0, label, head)
+            ws.write(row_at, 1, "Findings", head)
+            for offset, (name, count) in enumerate(sorted(counter.items()), start=1):
+                ws.write_string(row_at + offset, 0, safe_cell(name or "unknown"), cell)
+                ws.write_number(row_at + offset, 1, count, cell)
+            row_at += len(counter) + 2
+
         # Findings
         wf = book.add_worksheet("Findings")
-        columns = [*CSV_COLUMNS, "owner", "due_date", "tracker_status", "comment"]
+        trackers = list(options.tracker_columns)
+        columns = [*CSV_COLUMNS, *trackers]
         widths = {
             "title": 48,
-            "remediation": 60,
+            "cwe_name": 30,
+            "recommendation_short_term": 60,
+            "recommendation_long_term": 60,
             "compliance": 40,
             "file": 34,
             "fingerprint": 30,
@@ -185,47 +229,42 @@ class XlsxRenderer:
             "cvss31_vector": 30,
             "owner": 18,
             "due_date": 12,
-            "comment": 30,
+            "target_sprint": 14,
+            "notes": 30,
         }
         for col, name in enumerate(columns):
             wf.write(0, col, _HEADINGS.get(name, name.replace("_", " ").capitalize()), head)
             wf.set_column(col, col, widths.get(name, 13))
         wf.freeze_panes(1, 2)
         wf.set_row(0, 30)
-        due_base = doc.generated_at.replace(tzinfo=None)
+        scan_id = scan_display_id(doc)
         for row, view in enumerate(doc.views, start=1):
-            values = finding_row(view, scan_display_id(doc))
-            for col, value in enumerate(values):
-                name = CSV_COLUMNS[col]
-                if name == "severity":
-                    wf.write_string(row, col, value, sev_fmt.get(view.severity, cell))
-                elif name in {"fingerprint", "cvss4_vector", "cvss31_vector", "file"}:
-                    wf.write_string(row, col, value, mono)
-                elif name in {"line", "likelihood", "impact", "risk_score"} and value.isdigit():
-                    wf.write_number(row, col, int(value), cell)
-                elif name in {"cvss4_score", "cvss31_score"} and _is_number(value):
+            values = finding_row(view, scan_id)
+            for col, (name, value) in enumerate(zip(CSV_COLUMNS, values, strict=True)):
+                if name in _NUMBERS and _is_number(value):
                     # A number, not text, so the column sorts and filters as a score.
-                    wf.write_number(row, col, round(float(value), 1), score)
+                    number = float(value)
+                    fmt = score if name == "cvss4_score" else cell
+                    wf.write_number(row, col, int(number) if name == "start_line" else number, fmt)
                 else:
-                    wf.write_string(row, col, value, cell)
-            extra = len(CSV_COLUMNS)
-            wf.write_string(row, extra, "", cell)
-            wf.write_datetime(
-                row,
-                extra + 1,
-                due_base + timedelta(days=_DUE_DAYS.get(view.severity, 90)),
-                date,
-            )
-            wf.write_string(row, extra + 2, view.status, cell)
-            wf.write_string(row, extra + 3, "", cell)
+                    wf.write_string(row, col, value, mono if name in _MONO else cell)
+            for offset, name in enumerate(trackers, start=len(CSV_COLUMNS)):
+                text = due_date(doc, view.severity) if name == "due_date" else ""
+                wf.write_string(row, offset, text, cell)
         last = max(len(doc.views), 1)
         wf.autofilter(0, 0, last, len(columns) - 1)
+        severity_col = CSV_COLUMNS.index("severity")
+        for name, fmt in sev_fmt.items():
+            wf.conditional_format(
+                1,
+                severity_col,
+                last,
+                severity_col,
+                {"type": "cell", "criteria": "==", "value": f'"{name}"', "format": fmt},
+            )
+        status_col = CSV_COLUMNS.index("status")
         wf.data_validation(
-            1,
-            len(CSV_COLUMNS) + 2,
-            max(last, 200),
-            len(CSV_COLUMNS) + 2,
-            {"validate": "list", "source": _STATUSES},
+            1, status_col, last, status_col, {"validate": "list", "source": _STATUSES}
         )
 
         # Roadmap
@@ -245,18 +284,19 @@ class XlsxRenderer:
                 wr.write_string(row, col, safe_cell(value), cell)
 
         # Compliance
-        wc = book.add_worksheet("Compliance")
-        for col, (name, width) in enumerate(
-            (("Framework", 24), ("Control", 16), ("Title", 44), ("Findings", 60))
-        ):
-            wc.write(0, col, name, head)
-            wc.set_column(col, col, width)
-        wc.freeze_panes(1, 0)
-        for row, annex in enumerate(compliance_rows(doc), start=1):
-            wc.write_string(row, 0, safe_cell(annex.framework), cell)
-            wc.write_string(row, 1, safe_cell(annex.clause), cell)
-            wc.write_string(row, 2, safe_cell(annex.title or ""), cell)
-            wc.write_string(row, 3, safe_cell(", ".join(annex.ids)), cell)
+        wc = book.add_worksheet("Compliance") if options.include_compliance_sheet else None
+        if wc is not None:
+            for col, (name, width) in enumerate(
+                (("Framework", 24), ("Control", 16), ("Title", 44), ("Findings", 60))
+            ):
+                wc.write(0, col, name, head)
+                wc.set_column(col, col, width)
+            wc.freeze_panes(1, 0)
+            for row, annex in enumerate(compliance_rows(doc), start=1):
+                wc.write_string(row, 0, safe_cell(annex.framework), cell)
+                wc.write_string(row, 1, safe_cell(annex.clause), cell)
+                wc.write_string(row, 2, safe_cell(annex.title or ""), cell)
+                wc.write_string(row, 3, safe_cell(", ".join(annex.ids)), cell)
 
         # Privacy
         att = doc.privacy_attestation
