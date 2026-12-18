@@ -114,6 +114,7 @@ class ReviewCounts:
     calls: int = 0
     repaired: int = 0
     refused: int = 0
+    mentions_dropped: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -275,7 +276,12 @@ class Reviewer:
                 trusted_cwes=facts.cwe,
                 canaries=(self._canary,),
                 shingles=self._shingles[name],
+                known_tokens=task.last_tokens,
+                line_count=task.last_line_count,
             )
+            if _report.mentions_dropped:
+                self.counts.mentions_dropped += _report.mentions_dropped
+                _log.info("llm_output_unknown_mentions", dropped=_report.mentions_dropped)
         except ProviderRefused:
             self.counts.refused += 1
             return None, "refused"

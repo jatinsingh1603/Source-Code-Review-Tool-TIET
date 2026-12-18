@@ -9,6 +9,11 @@ module adds what a type cannot say:
 * **Sanitising** of what is kept: CWE numbers outside the allow-list are dropped, markdown images,
   active HTML and ``javascript:`` links are removed (they are an exfiltration channel when a
   report is rendered), and context requests whose symbol is not a plain identifier are dropped.
+* **Anchoring to the material.** A cited line beyond the lines the model was shown rejects the
+  answer, because a line number is evidence only when it points at something. A stand-in
+  (``fn_3``) or placeholder (``<SECRET:token:1>``) that never appeared in the material is a
+  hallucination: the mention is replaced with ``[unknown name]`` and counted, so restoration never
+  turns an invented stand-in into a real name from elsewhere in the vault.
 * **No power over findings.** Nothing here, and nothing downstream of a verdict, removes a
   deterministic finding because a model said it is not vulnerable (ARCHITECTURE section 7): a
   ``False`` verdict can only lower the confidence that ranks a finding.
@@ -19,6 +24,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Final
 
+from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.verdict import ContextRequest, LLMVerdict
 from codekavach.llm.defence.cwe import filter_cwes
 
@@ -32,6 +38,12 @@ _JS_URI: Final = re.compile(
     r"(?:(?:javascript|vbscript):|data:(?=[a-z0-9.+-]+/|[;,]))[^\s)\"']*", re.IGNORECASE
 )
 _SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
+_STANDIN: Final = re.compile(
+    r"(?i:(?<![A-Za-z0-9_])(?P<kind>fn|cls|var|param|field|mod|const|file)[_ -]"
+    r"(?P<number>[0-9]{1,9})(?:_[a-z]+)*+(?![A-Za-z0-9]))"
+)
+_PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
+UNKNOWN_NAME: Final = "[unknown name]"
 _SHINGLE_WORDS: Final = 9
 _MIN_SQUASHED: Final = 12  # shorter canaries are matched exactly only: no chance hits in prose
 
@@ -51,11 +63,13 @@ class OutputReport:
     cwes_dropped: int = 0
     markup_removed: int = 0
     contexts_dropped: int = 0
+    mentions_dropped: int = 0
 
     @property
     def clean(self) -> bool:
         """True when the answer needed no change."""
-        return not (self.cwes_dropped or self.markup_removed or self.contexts_dropped)
+        changed = (self.cwes_dropped, self.markup_removed, self.contexts_dropped)
+        return not (any(changed) or self.mentions_dropped)
 
 
 def _squash(text: str) -> str:
@@ -82,6 +96,41 @@ def echoes_prompt(text: str, shingles: frozenset[tuple[str, ...]]) -> bool:
         tuple(words[i : i + _SHINGLE_WORDS]) in shingles
         for i in range(max(len(words) - _SHINGLE_WORDS, 0))
     )
+
+
+def _standin_key(match: re.Match[str]) -> str:
+    return f"{match.group('kind').lower()}_{int(match.group('number'))}"
+
+
+def material_tokens(*texts: str) -> frozenset[str]:
+    """The stand-ins (as ``kind_number``) and placeholders that occur in the material."""
+    found: set[str] = set()
+    for text in texts:
+        found.update(_standin_key(match) for match in _STANDIN.finditer(text))
+        found.update(match.group(0) for match in _PLACEHOLDER.finditer(text))
+    return frozenset(found)
+
+
+def drop_unknown_mentions(text: str, known: frozenset[str]) -> tuple[str, int]:
+    """``text`` with stand-ins and placeholders absent from ``known`` replaced, and their count."""
+    count = 0
+
+    def standin(match: re.Match[str]) -> str:
+        nonlocal count
+        if _standin_key(match) in known:
+            return match.group(0)
+        count += 1
+        return UNKNOWN_NAME
+
+    def placeholder(match: re.Match[str]) -> str:
+        nonlocal count
+        if match.group(0) in known:
+            return match.group(0)
+        count += 1
+        return UNKNOWN_NAME
+
+    text = _PLACEHOLDER.sub(placeholder, text)
+    return _STANDIN.sub(standin, text), count
 
 
 def _scrub(text: str) -> tuple[str, int]:
@@ -139,21 +188,38 @@ def validate_verdict(
     trusted_cwes: tuple[int, ...] = (),
     canaries: Iterable[str] = (),
     shingles: frozenset[tuple[str, ...]] = frozenset(),
+    known_tokens: frozenset[str] | None = None,
+    line_count: int | None = None,
 ) -> tuple[LLMVerdict, OutputReport]:
     """The verdict with unsafe parts removed, and a report; or ``OutputRejected``.
 
+    ``known_tokens`` (from ``material_tokens``) and ``line_count`` describe the material the model
+    was shown; when given, unknown mentions are dropped and out-of-range citations rejected.
+
     Raises:
-        OutputRejected: the answer leaked a canary, the delimiter or the prompt's wording.
+        OutputRejected: the answer leaked a canary, the delimiter or the prompt's wording, or it
+            cited a line the material does not have.
     """
     canary_list = tuple(canaries)
     for text in _texts(verdict):
         check_text(text, canaries=canary_list, shingles=shingles)
+    if line_count is not None and any(line > line_count for line in verdict.cited_lines):
+        raise OutputRejected("cited_line_out_of_range")
     removed = 0
+    mentions = 0
     fields: dict[str, str] = {}
     for name in ("reasoning", "impact", "remediation"):
         fields[name], count = _scrub(getattr(verdict, name))
         removed += count
-    contexts = tuple(item for item in verdict.needs_context if _SYMBOL.fullmatch(item.symbol))
+        if known_tokens is not None:
+            fields[name], dropped = drop_unknown_mentions(fields[name], known_tokens)
+            mentions += dropped
+    contexts = tuple(
+        item
+        for item in verdict.needs_context
+        if _SYMBOL.fullmatch(item.symbol)
+        and (known_tokens is None or not drop_unknown_mentions(item.symbol, known_tokens)[1])
+    )
     kept: tuple[ContextRequest, ...] = tuple(
         item.model_copy(update={"reason": _scrub(item.reason)[0]}) for item in contexts
     )
@@ -166,5 +232,6 @@ def validate_verdict(
         cwes_dropped=len(verdict.cwe) - len(cwe),
         markup_removed=removed,
         contexts_dropped=len(verdict.needs_context) - len(kept),
+        mentions_dropped=mentions,
     )
     return cleaned, report

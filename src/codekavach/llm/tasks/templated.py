@@ -34,6 +34,7 @@ from pydantic import BaseModel
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.llm.defence.injection import neutralise, scan
+from codekavach.llm.defence.output import material_tokens
 from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
 from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
 from codekavach.llm.schema.tasks import parse_answer, schema_for
@@ -109,6 +110,9 @@ class TemplatedTask:
         uses_world = "{{WORLD}}" in self._template.text
         self._world: PromptTemplate | None = load_prompt(WORLD_TASK, "v1") if uses_world else None
         self.last_suspected = 0
+        # What the last rendered prompt showed the model, for anchoring its answer (E24-01).
+        self.last_tokens: frozenset[str] | None = None
+        self.last_line_count: int | None = None
 
     @property
     def prompt_hash(self) -> str:
@@ -201,6 +205,10 @@ class TemplatedTask:
         dynamic = (facts, code, prior_text, context_text)
         if any(boundary in part for part in dynamic):
             raise PromptBoundaryError("the prompt delimiter occurs in the material")
+        self.last_tokens = material_tokens(*dynamic)
+        self.last_line_count = payload.text.line_count + (
+            len(context_text.splitlines()) + 1 if context_text else 0
+        )
         values = {
             **self._static_values(perspective),
             "{{BOUNDARY}}": boundary,
