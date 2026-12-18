@@ -83,6 +83,8 @@
     "lines_scanned": 900,
     "candidates_total": 3,
     "candidates_reviewed_by_llm": 3,
+    "candidates_abstained": 0,
+    "abstained_fact_kinds": [],
     "egress": {
       "requests_sent": 0,
       "requests_blocked": 0,

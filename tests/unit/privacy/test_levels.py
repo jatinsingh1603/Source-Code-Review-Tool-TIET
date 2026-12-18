@@ -33,9 +33,9 @@ def test_transformations_grow_with_level() -> None:
     assert plan_for(PrivacyLevel.L3).slice_ and plan_for(PrivacyLevel.L3).unit == "slice"
 
 
-def test_l4_fails_closed() -> None:
-    assert not level_available(PrivacyLevel.L4)
-    assert level_available(PrivacyLevel.L3)
+def test_every_level_is_delivered_and_l4_sends_no_code() -> None:
+    assert all(level_available(level) for level in PrivacyLevel)
+    assert plan_for(PrivacyLevel.L4).abstract and not plan_for(PrivacyLevel.L4).sends_code
 
 
 @pytest.mark.parametrize("tier", [TrustTier.PRIVATE, TrustTier.PUBLIC])

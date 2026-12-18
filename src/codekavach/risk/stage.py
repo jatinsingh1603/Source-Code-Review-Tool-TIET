@@ -67,6 +67,8 @@ _log = get_logger(__name__)
 RATE_FAILED: Final = "rate_failed"
 TASK: Final = "triage"
 PROMPT_VERSION: Final = "v1"
+# The task the review stage uses for an L4 payload (codekavach.llm.tasks.abstract, E27-02).
+ABSTRACT_TASK: Final = "abstract_triage"
 Reviewed = dict[str, tuple[str, str, int, PrivacyLevel]]
 
 
@@ -267,17 +269,24 @@ def build_finding(
     entry = ledger.get(str(candidate.id))
     if usable is not None and entry is not None:
         provider, model, seq, level = entry
+        abstract = level is PrivacyLevel.L4
+        missing = (
+            tuple(item.symbol for item in usable.needs_context)[:9]
+            if abstract and usable.is_vulnerable is None
+            else ()
+        )
         reviews = (
             LLMReviewRef(
                 provider=provider,
                 model=model,
-                task=TASK,
+                task=ABSTRACT_TASK if abstract else TASK,
                 prompt_version=PROMPT_VERSION,
                 level=level,
                 ledger_seq=seq,
                 is_vulnerable=usable.is_vulnerable,
                 confidence=usable.confidence,
                 reasoning=usable.reasoning[:4000],
+                missing_facts=missing,
             ),
         )
     impact_narrative = (usable.impact if usable else "") or (

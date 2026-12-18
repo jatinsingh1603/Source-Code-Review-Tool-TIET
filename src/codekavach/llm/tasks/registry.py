@@ -14,6 +14,7 @@ from codekavach.llm.schema.tasks import (
     ReviewAnswer,
     SummariseAnswer,
 )
+from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.templated import TemplatedTask
 from codekavach.llm.tasks.triage import TriageTask
 
@@ -34,8 +35,14 @@ def _triage(version: str | None = None) -> TemplatedTask:
     return TriageTask(version) if version else TriageTask()
 
 
+def _abstract(version: str | None = None) -> TemplatedTask:
+    return AbstractTriageTask(version) if version else AbstractTriageTask()
+
+
 TASKS: Final[dict[str, Callable[[str | None], TemplatedTask]]] = {
     "triage": _triage,
+    # Privacy level L4: one question about a fact bundle, never code (E27-02).
+    "abstract_triage": _abstract,
     "explain": _simple("explain", ExplainAnswer),
     "remediate": _simple("remediate", RemediateAnswer),
     # The combined review (triage + explain + remediate in one request per candidate).

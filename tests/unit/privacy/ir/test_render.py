@@ -6,13 +6,10 @@ import textwrap
 
 import pytest
 
-from codekavach.core.models import Language, PrivacyLevel
-from codekavach.core.models.canonical import sha256_hex
-from codekavach.privacy.ir.render import build_l4_payload, in_grammar, render_facts
-from codekavach.privacy.ir.schema import AbstractionError, Fact, FactBundle, FactKind
+from codekavach.core.models import Language
+from codekavach.privacy.ir.render import in_grammar, render_facts
+from codekavach.privacy.ir.schema import Fact, FactBundle, FactKind
 from codekavach.privacy.ir.vocab import PositionFact
-from codekavach.privacy.policy.decision import PolicyDecision
-from tests.support.factories import make_candidate
 
 BUNDLE = FactBundle(
     cwe=(89,),
@@ -43,12 +40,6 @@ f3 sanitiser none
 f4 path path_length=3 concat_count=2 distinct_sinks=1
 f5 guard authentication_check position=after_source
 """
-
-
-def decision(level: PrivacyLevel = PrivacyLevel.L4, *, never_send: bool = False) -> PolicyDecision:
-    return PolicyDecision(
-        level=level, never_send=never_send, classifications=(), contributions=(), policy_hash="h"
-    )
 
 
 def test_the_canonical_text() -> None:
@@ -92,23 +83,3 @@ def test_the_grammar_refuses_free_text(line: str) -> None:
 
 def test_every_rendered_line_matches_the_grammar() -> None:
     assert all(in_grammar(line) for line in render_facts(BUNDLE).splitlines())
-
-
-def test_the_l4_payload() -> None:
-    candidate = make_candidate(cwe=(89,), taint_path=None)
-    payload = build_l4_payload(BUNDLE, candidate, decision(), rule="python.sqli.cursor-execute")
-    assert payload.level is PrivacyLevel.L4
-    assert payload.slice_id is None
-    assert payload.line_map == ()
-    assert payload.payload_hash == sha256_hex(EXPECTED)
-    assert payload.facts is not None
-    assert payload.facts.sink_family == "sql_execute"
-    assert payload.facts.strategy == "abstract_facts"
-
-
-@pytest.mark.parametrize(
-    "refused", [decision(PrivacyLevel.L3), decision(never_send=True)], ids=["l3", "never-send"]
-)
-def test_the_payload_is_refused_outside_l4(refused: PolicyDecision) -> None:
-    with pytest.raises(AbstractionError):
-        build_l4_payload(BUNDLE, make_candidate(cwe=(89,), taint_path=None), refused)

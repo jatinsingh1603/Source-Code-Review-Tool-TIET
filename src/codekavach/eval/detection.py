@@ -6,6 +6,10 @@ Arms:
     deterministic analysis, the LLM switched off (the baseline every other arm is compared with);
 ``L1`` .. ``L4``
     the full pipeline with the LLM review at that privacy level, on the chosen provider;
+``l4_vs_l3`` (E27-02)
+    an ablation, not an arm: the same candidates reviewed at L3 and at L4 on one local provider,
+    reporting agreement, flips each way, L4 abstentions and how much text each level sent
+    (``compare_levels``);
 ``llm-raw``
     *not run*: sending raw code to a model is allowed only on synthetic fixtures and bypasses the
     privacy layer by definition, which this harness does not do. It is listed as skipped so a
@@ -91,6 +95,73 @@ def evaluate_arm(
         missed=[t.id for t in result.missed],
         duration_s=round(artifacts.duration_s, 2),
     )
+
+
+L4_VS_L3 = "l4_vs_l3"
+_COMPARE_PROVIDERS = frozenset({"mock", "replay"})
+
+
+def _verdicts(artifacts: ScanArtifacts) -> dict[str, tuple[bool | None, bool]]:
+    """Fingerprint to (verdict, abstained) of each finding's first review."""
+    out: dict[str, tuple[bool | None, bool]] = {}
+    for finding in artifacts.findings:
+        reviews = finding.provenance.llm_reviews
+        if reviews:
+            out[finding.fingerprint] = (reviews[0].is_vulnerable, reviews[0].abstained)
+    return out
+
+
+def _sent(artifacts: ScanArtifacts) -> dict[str, int]:
+    sent = [p for p in artifacts.payloads if p.sent]
+    return {"payloads": len(sent), "characters": sum(len(p.text) for p in sent)}
+
+
+def compare_levels(
+    dataset: Dataset,
+    *,
+    provider: str = "mock",
+    baseline: str = "L3",
+    candidate: str = "L4",
+) -> dict[str, Any]:
+    """The ``l4_vs_l3`` ablation: one candidate set, two levels, one local provider.
+
+    Only local providers are allowed, so the ablation runs offline. A flip is a candidate whose
+    yes/no verdict differs between the levels; an abstention at L4 is counted on its own, not as
+    a flip.
+    """
+    if provider not in _COMPARE_PROVIDERS:
+        msg = f"the {L4_VS_L3} ablation runs offline only; got provider {provider!r}"
+        raise ValueError(msg)
+    low = scan_dataset(dataset, level=baseline, provider=provider)
+    high = scan_dataset(dataset, level=candidate, provider=provider)
+    before, after = _verdicts(low), _verdicts(high)
+    shared = sorted(before.keys() & after.keys())
+    agree = to_yes = to_no = abstained = 0
+    for key in shared:
+        was, (now, abstain) = before[key][0], after[key]
+        if abstain:
+            abstained += 1
+        elif was == now:
+            agree += 1
+        elif now is True:
+            to_yes += 1
+        elif now is False:
+            to_no += 1
+    decided = len(shared) - abstained
+    return {
+        "ablation": L4_VS_L3,
+        "provider": provider,
+        "levels": [baseline, candidate],
+        "candidates": len(shared),
+        "only_at_baseline": len(before.keys() - after.keys()),
+        "only_at_candidate": len(after.keys() - before.keys()),
+        "agreement": agree,
+        "agreement_rate": round(agree / decided, 4) if decided else None,
+        "flips_to_vulnerable": to_yes,
+        "flips_to_not_vulnerable": to_no,
+        "abstained": abstained,
+        "sent": {baseline: _sent(low), candidate: _sent(high)},
+    }
 
 
 def run_detection(

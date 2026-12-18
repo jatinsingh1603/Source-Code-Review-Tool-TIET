@@ -19,6 +19,7 @@ Key                    Constant                Produced by                 Notes
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
 ``slices``             ``SLICES``              privacy-prepare (E13-02)    raw code
 ``payloads.sanitised`` ``PAYLOADS_SANITISED``  privacy-prepare (E25)       sanitised
+``privacy.facts``      ``FACT_RECORDS``        privacy-prepare (E27-02)    raw, L4 fact index
 ``privacy.disclosure``  ``DISCLOSURE``           privacy-prepare (E13-03)    metadata
 ``payloads.index``      ``PAYLOAD_INDEX``       privacy-prepare (E13-03)    metadata
 ``privacy.policy``      ``POLICY_DECISIONS``    privacy-prepare (E25-03)    metadata, path-free
@@ -54,6 +55,7 @@ CALL_GRAPH: Final = "callgraph"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"
+FACT_RECORDS: Final = "privacy.facts"
 PAYLOADS_SANITISED: Final = "payloads.sanitised"
 VERDICTS_RAW: Final = "verdicts.raw"
 DISCLOSURE: Final = "privacy.disclosure"
@@ -73,8 +75,9 @@ SCAN_RECORD: Final = "scan.record"
 # layer; E04-13 checks that an LLM stage reads only the latter (pipeline-level support for I2).
 # ``slices`` is the original ``CodeSlice`` per candidate, kept so that ``privacy inspect`` (E05-16)
 # can show it beside the payload; being in this set is what keeps an LLM stage from reading it.
+# ``privacy.facts`` holds, for each L4 payload, where every fact came from (file and line).
 RAW_CODE_KEYS: Final = frozenset(
-    {FILES, AST, SYMBOLS, CALL_GRAPH, CANDIDATES_RAW, CANDIDATES, SLICES}
+    {FILES, AST, SYMBOLS, CALL_GRAPH, CANDIDATES_RAW, CANDIDATES, SLICES, FACT_RECORDS}
 )
 SANITISED_KEYS: Final = frozenset({PAYLOADS_SANITISED, VERDICTS_RAW})
 

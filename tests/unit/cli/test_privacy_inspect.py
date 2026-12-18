@@ -186,6 +186,7 @@ def test_missing_original_never_send_l4_l0(cli: Cli, project: Path, source: Fake
     assert "original not available (file changed or removed since the scan)" in result.stdout
     assert "no payload: policy never-send" in result.stdout
     assert "L4: abstract facts, no code" in result.stdout
+    assert "no code text was sent" in " ".join(result.stdout.split())
     assert "no payload: level L0" in result.stdout
 
 

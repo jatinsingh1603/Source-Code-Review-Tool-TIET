@@ -116,6 +116,16 @@ class LLMReviewRef(KavachModel):
         max_length=4000,
         description="The model's reasoning after restoration to real names; never pseudonymised.",
     )
+    missing_facts: tuple[str, ...] = Field(
+        default=(),
+        max_length=9,
+        description="At L4, the fact kinds the model said it would need: an abstention (E27-02).",
+    )
+
+    @property
+    def abstained(self) -> bool:
+        """True when the model could not judge from what it was given and said what it lacked."""
+        return self.is_vulnerable is None and bool(self.missing_facts)
 
 
 class Provenance(KavachModel):

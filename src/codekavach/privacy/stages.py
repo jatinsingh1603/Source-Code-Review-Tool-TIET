@@ -12,6 +12,14 @@ For every candidate the stage runs, in this order:
    so that a name keeps its token in every payload;
 5. the mapping batch goes to the vault, then the payload carries its prompt facts.
 
+**L4 (E27-02).** A candidate resolved to L4 still gets its local slice (for the restore stage,
+``privacy inspect`` and the report), but nothing of it is sent: steps 3 to 5 are replaced by the
+fact extractor of ``codekavach.privacy.ir``, whose closed-vocabulary bundle and one question become
+the payload text. No mapping is written to the vault and nothing is recorded as disclosed, because
+no code line leaves. The raw index of where each fact came from is published under
+``privacy.facts`` for the restore stage. A bundle that cannot be proven closed fails the candidate
+with ``privacy_validation_failed``; it is never downgraded to L3.
+
 **Fail closed (invariant I4).** Any failure in steps 2 to 5 is recorded with ``fail_item`` against
 that candidate and no payload is published for it; the others go on. A payload is appended to the
 output only after every step succeeded, so a fault can never leave a half-redacted text in
@@ -85,7 +93,11 @@ from codekavach.privacy.detect.terms import register_term_detector
 from codekavach.privacy.egress.aggregation import AggregationBudget, ExposureAccount
 from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.errors import PseudonymError, RedactionError
+from codekavach.privacy.ir.extract import FactExtractor
+from codekavach.privacy.ir.payload import FactRecord, build_l4_payload
+from codekavach.privacy.ir.schema import AbstractionError
 from codekavach.privacy.levels import UNIT_BUDGET_FACTOR, level_available, plan_for
+from codekavach.privacy.policy.decision import PolicyDecision
 from codekavach.privacy.policy.engine import PolicyEngine
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
@@ -158,6 +170,7 @@ class _FailedError(Exception):
 class _Outcome:
     payload: SanitisedPayload
     slice_: CodeSlice
+    record: FactRecord | None = None  # set at L4 only
 
 
 def _cwe_rank(cwes: tuple[int, ...]) -> int:
@@ -365,7 +378,7 @@ def _withheld_code(*, never_send: bool, level: PrivacyLevel) -> WithheldCode | N
     if never_send:
         return "policy_never_send"
     if not level_available(level):
-        return "level_unavailable"  # L4 fails closed, never downgraded to L3
+        return "level_unavailable"  # a level no pipeline delivers fails closed, never downgraded
     return None
 
 
@@ -383,6 +396,7 @@ class PrivacyPrepareStage:
             keys.DISCLOSURE,
             keys.PAYLOAD_INDEX,
             keys.POLICY_DECISIONS,
+            keys.FACT_RECORDS,
         }
     )
     # Sanitised text is held by the ledger only and never reloaded from an artefact, so the store
@@ -438,6 +452,8 @@ class PrivacyPrepareStage:
         budget = SliceBudget(ctx.config.privacy.slice.max_tokens)
         payloads: list[SanitisedPayload] = []
         slices: list[CodeSlice] = []
+        records: list[FactRecord] = []
+        extractor = FactExtractor.from_settings(ctx.config)
         withheld = 0
         if ctx.state_dir is None:
             raise RuntimeError("privacy-prepare needs the state directory of the vault")
@@ -466,7 +482,7 @@ class PrivacyPrepareStage:
                 decisions.append(
                     PolicyDecisionRow.of(candidate.id, decision, withheld=skip, block_code=block)
                 )
-                resolved.append((candidate, level, skip))
+                resolved.append((candidate, decision, skip))
             limit = ctx.config.llm.effective_review_limit(provider, candidates=len(resolved))
             eligible = sorted(
                 (c for c, _, skip in resolved if not skip), key=review_rank
@@ -475,7 +491,21 @@ class PrivacyPrepareStage:
             # exist, so a candidate that cannot be sliced (a secret, a dependency) takes no place.
             queue = resolved if limit is None else sorted(resolved, key=lambda r: review_rank(r[0]))
             limited = 0
-            for done, (candidate, level, skip) in enumerate(queue, start=1):
+
+            def keep(outcome: _Outcome) -> None:
+                """Account for what ``outcome`` discloses, then keep its payload."""
+                key = str(outcome.payload.candidate_id)
+                if outcome.record is not None:
+                    records.append(outcome.record)  # L4: no code line leaves, none disclosed
+                elif account.would_exceed(budget_limit, ctx.scan_id, provider_id, outcome.slice_):
+                    over_budget.add(key)  # not disclosed; the guard blocks and ledgers it
+                else:
+                    account.record(ctx.scan_id, provider_id, outcome.slice_)
+                    disclosure.record(outcome.slice_, index)
+                payloads.append(outcome.payload)
+
+            for done, (candidate, decision, skip) in enumerate(queue, start=1):
+                level = decision.level
                 ctx.check_cancelled()
                 if skip:
                     withheld += 1
@@ -500,8 +530,9 @@ class PrivacyPrepareStage:
                         outcome = self._one(
                             ctx,
                             candidate,
-                            level,
+                            decision,
                             index=index,
+                            extractor=extractor,
                             budget=budget,
                             registry=registry,
                             numbering=numbering,
@@ -512,13 +543,7 @@ class PrivacyPrepareStage:
                     except _FailedError as failure:
                         ctx.fail_item(str(candidate.id), failure.code)
                         continue
-                    if account.would_exceed(budget_limit, ctx.scan_id, provider_id, outcome.slice_):
-                        # not recorded as disclosed; the guard blocks and ledgers the request
-                        over_budget.add(str(candidate.id))
-                    else:
-                        account.record(ctx.scan_id, provider_id, outcome.slice_)
-                        disclosure.record(outcome.slice_, index)
-                    payloads.append(outcome.payload)
+                    keep(outcome)
                     slices.append(outcome.slice_)
                 if done % 25 == 0:
                     ctx.emit_progress(done, len(candidates), "candidates")
@@ -560,6 +585,7 @@ class PrivacyPrepareStage:
         ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=disclosure.as_attestation_rows()))
         ctx.artefacts.put(keys.POLICY_DECISIONS, decisions)
         ctx.artefacts.put(keys.SLICES, slices)
+        ctx.artefacts.put(keys.FACT_RECORDS, records)
         ctx.artefacts.put(keys.PAYLOAD_INDEX, [stub_of(payload) for payload in payloads])
         ctx.artefacts.put(keys.PAYLOADS_SANITISED, payloads, persist=False)
 
@@ -605,9 +631,10 @@ class PrivacyPrepareStage:
         cls,
         ctx: RunContext,
         candidate: Candidate,
-        level: PrivacyLevel,
+        decision: PolicyDecision,
         *,
         index: ParseIndex,
+        extractor: FactExtractor,
         budget: SliceBudget,
         registry: DetectorRegistry,
         numbering: PlaceholderNumbering,
@@ -615,7 +642,10 @@ class PrivacyPrepareStage:
         engine: Pseudonymiser,
         vault: Vault,
     ) -> _Outcome:
+        level = decision.level
         slice_ = cls._slice(ctx, candidate, level, index=index, budget=budget)
+        if level is PrivacyLevel.L4:
+            return cls._abstract(ctx, candidate, decision, slice_, index=index, extractor=extractor)
         try:
             layout = engine.layout(slice_, level)
             spans = detect_all(
@@ -648,3 +678,41 @@ class PrivacyPrepareStage:
         except ValueError:
             raise _FailedError(PRIVACY_VALIDATION_FAILED) from None
         return _Outcome(payload, slice_)
+
+    @staticmethod
+    def _abstract(
+        ctx: RunContext,
+        candidate: Candidate,
+        decision: PolicyDecision,
+        slice_: CodeSlice,
+        *,
+        index: ParseIndex,
+        extractor: FactExtractor,
+    ) -> _Outcome:
+        """The L4 outcome: facts and one question as the payload, the slice kept local only."""
+        path = candidate.locations[0].path
+        if candidate.taint_path is not None:
+            path = candidate.taint_path.sink.location.path
+        if not index.has_parsed(path):
+            raise _FailedError(SLICE_FAILED)
+        parsed = index.parsed_of(path)
+        symbols = index.symbols_of(path)
+        try:
+            bundle, facts = extractor.extract_with_index(
+                candidate,
+                parsed=parsed,
+                symbols=symbols,
+                taint_path=candidate.taint_path,
+                decision=decision,
+            )
+            payload = build_l4_payload(
+                bundle,
+                candidate,
+                decision,
+                rule=prompt_rule(candidate),
+                question_set_version=ctx.config.privacy.ir.question_set_version,
+            )
+        except (AbstractionError, ValueError):
+            raise _FailedError(PRIVACY_VALIDATION_FAILED) from None
+        record = FactRecord(candidate_id=candidate.id, bundle=bundle, index=facts)
+        return _Outcome(payload, slice_, record)

@@ -1,4 +1,4 @@
-"""The canonical L4 rendering and the L4 payload (E27-01).
+"""The canonical L4 rendering of a fact bundle (E27-01).
 
 Owning epic: E27.
 
@@ -12,8 +12,6 @@ vocabulary members, integers and API names only, so a grammar test can prove the
 import re
 from typing import Final
 
-from codekavach.core.models import Candidate, PayloadFacts, PrivacyLevel, SanitisedPayload
-from codekavach.core.models.text import SanitisedText
 from codekavach.privacy.ir.schema import AbstractionError, Fact, FactBundle, FactKind
 from codekavach.privacy.ir.vocab import (
     NUMERIC_ATTRIBUTES,
@@ -27,10 +25,8 @@ from codekavach.privacy.ir.vocab import (
     SourceKind,
     TypeFact,
 )
-from codekavach.privacy.policy.decision import PolicyDecision
 
 HEADER: Final = f"# codekavach abstract facts v{VOCABULARY_VERSION}"
-STRATEGY: Final = "abstract_facts"
 
 
 _VALUES: Final = frozenset(
@@ -126,32 +122,11 @@ def render_facts(bundle: FactBundle) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_l4_payload(
-    bundle: FactBundle,
-    candidate: Candidate,
-    decision: PolicyDecision,
-    *,
-    rule: str = "custom-rule",
-) -> SanitisedPayload:
-    """The L4 payload of ``candidate``: rendered facts, no slice and no code lines.
+def fact_line_numbers(bundle: FactBundle) -> dict[int, str]:
+    """The payload line (from 1) that ``render_facts`` gives each fact, mapped to its identifier.
 
-    ``rule`` is the prompt-safe rule name (``prompt_rule`` of the prepare stage). A decision that
-    is not L4, or that withholds the candidate, is refused rather than rendered.
+    The header and the candidate line come first, then one line per fact in identifier order, so
+    a line a model cites can be traced back to the fact it states and nothing else.
     """
-    if decision.never_send:
-        raise AbstractionError("a never-send candidate has no payload at any level")
-    if decision.level is not PrivacyLevel.L4:
-        raise AbstractionError("an L4 payload is built only for an L4 decision")
-    sink = next((fact.value for fact in bundle.facts if fact.kind is FactKind.SINK), None)
-    return SanitisedPayload.build(
-        candidate_id=candidate.id,
-        slice_id=None,
-        text=SanitisedText(render_facts(bundle)),
-        level=PrivacyLevel.L4,
-        facts=PayloadFacts(
-            rule=rule,
-            cwe=tuple(candidate.cwe),
-            sink_family=sink if sink not in (None, SinkKind.UNKNOWN.value) else None,
-            strategy=STRATEGY,
-        ),
-    )
+    ordered = sorted(bundle.facts, key=lambda fact: int(fact.id[1:]))
+    return {number: fact.id for number, fact in enumerate(ordered, start=3)}

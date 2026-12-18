@@ -56,7 +56,7 @@ Install guides: [`docs/guide/install.md`](../guide/install.md) and [`docs/guide/
 | L1 | Code with secrets and personal data replaced by typed placeholders | |
 | L2 | L1 plus consistent pseudonyms for identifiers | |
 | L3 | L2, cut down to the minimal slice around the finding | yes |
-| L4 | Abstract data-flow facts only, no code (not delivered in every build; it fails closed) | |
+| L4 | Abstract data-flow facts and one fixed question, no code | |
 
 What "leaves the machine" at L2 and L3: the control flow of the slice, the shape of string literals and the names of public library APIs. State it before anyone asks.
 
@@ -107,7 +107,7 @@ Nothing is typed into the database. Findings, counts, payloads, the ledger and t
 Honest notes for the presenter, as observed with the engines of the day:
 
 - The sample projects are small and synthetic, with ground truth in `fixtures/*/ground-truth/manifest.yaml`. The scanner finds most planted flaws, but not all, and it flags the safe code in Shopfront. That is a true statement about detection quality on small samples, and a good moment to show triage. Do not present it as a benchmark; `codekavach eval` is the benchmark.
-- L4 is not seeded: it is not delivered in every build and fails closed. A scan started at L4 completes with zero payloads and every candidate withheld; the scan form, the ledger, Inspect and the Privacy Centre all say so. Show it only as "fails closed", never as working L4.
+- L4 is not seeded. A scan started at L4 sends each candidate as numbered abstract facts and one question, with no code; Inspect shows the fact text. A candidate whose facts cannot be proven closed is withheld, never sent at L3. See `docs/reference/privacy-level-l4.md` for what L4 can and cannot judge.
 - Evaluation shows bundled sample results (marked "Sample results") until **Run benchmark** is pressed. A run takes about a minute with the mock provider and replaces the sample, including its AgentRouter row, with this server's mock-only figures, where the model review does not change F1. Decide before the session which one you want on screen.
 - The first PDF of a scan takes up to a minute to render on a laptop (later downloads are instant). Download the PDF of the scan you will show once before the session.
 - Scans with the mock provider say so in the summary: the ledger shows what **would** have been sent.
@@ -131,7 +131,7 @@ Honest notes for the presenter, as observed with the engines of the day:
 - Saving a policy under **Privacy**, **Policy** no longer adds a file to the scanned code: the next scan of KavachBank still reads 29 files and no TOML. The policy stays in the server's data directory and wins over any `codekavach.policy.toml` the project ships; a never-send rule on `services/web/**` shows in the scan log as "11 candidates not sent to the model: the privacy policy keeps their files local ...", followed by how many of them are code findings (the kind sent as a payload) and how many are secrets, dependencies or configuration. The code-finding number is the drop in payloads: a never-send rule on `services/api/**` read "23 candidates ... 9 are code findings ...; 14 are secret, dependency or configuration findings" while payloads fell from 14 to 5 (14 Nov).
 - On a phone (760 px and narrower) the sidebar is a drawer behind the menu button at the left of the top bar; it closes on a link, on Escape, on the scrim or on its close button.
 - **Admin**, **Invite user** shows every field error at once (username, email, password), each under its field, with a count above the buttons.
-- **Review with model** on a finding the scan could not send reads "Nothing was sent" and says why: in a never-send path, "the privacy policy keeps this finding's file local (a never-send path)"; in an L4 scan, "the scan is at L4, which this build does not deliver, so it fails closed". No ledger entry is written in either case.
+- **Review with model** on a finding the scan could not send reads "Nothing was sent" and says why: in a never-send path, "the privacy policy keeps this finding's file local (a never-send path)". No ledger entry is written.
 - Time zone and date form (**Settings**, Language and region) belong to the user, not the browser: they follow the user to another browser and do not change what another user sees on a shared one. With the ISO form the Overview's short dates read `11-15`. Reports, exports and the ledger verification file state times in UTC ("Generated 2026-11-14 13:30 UTC"), whatever the reader chose; the dashboard converts.
 - The delta report's **Still present** counts every finding detected again, triaged or not; under it the tile reads "55 open · 4 closed by triage" when reviewers have closed some, which matches the Overview's open count.
 - The Findings sort (for example **Conf.**) is part of the address, so Back from a finding returns to the same sorted page. Rows without a confidence or CVSS stay at the end in both directions.

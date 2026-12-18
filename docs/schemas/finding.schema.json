@@ -249,6 +249,16 @@
         "level": {
           "$ref": "#/$defs/PrivacyLevel"
         },
+        "missing_facts": {
+          "default": [],
+          "description": "At L4, the fact kinds the model said it would need: an abstention (E27-02).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 9,
+          "title": "Missing Facts",
+          "type": "array"
+        },
         "model": {
           "maxLength": 128,
           "minLength": 1,

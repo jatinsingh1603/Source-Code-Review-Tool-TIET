@@ -71,7 +71,7 @@ def test_never_send_candidates_are_named_in_the_scan_log(tmp_path: Path) -> None
         assert "privacy policy" in reply.json()["error"]["message"]
 
 
-def test_review_of_an_l4_finding_says_l4_fails_closed(tmp_path: Path) -> None:
+def test_review_of_an_l4_finding_sends_facts_and_returns_a_verdict(tmp_path: Path) -> None:
     config = ServerConfig(data_dir=tmp_path, ui_dir=None, workers=1, admin_password=_PASSWORD)
     with TestClient(create_app(config)) as client:
         reply = client.post(f"{API}/auth/login", json={"username": "admin", "password": _PASSWORD})
@@ -91,7 +91,7 @@ def test_review_of_an_l4_finding_says_l4_fails_closed(tmp_path: Path) -> None:
         ).json()
         web = next(f for f in findings if "services/web/renderer.js" in str(f))
         reply = client.post(f"{API}/findings/{web['id']}/review", json={}, headers=headers)
-        assert reply.status_code == 422, reply.text
-        message = reply.json()["error"]["message"]
-        assert message.startswith("nothing was sent") and "L4" in message
-        assert "never-send" not in message
+        assert reply.status_code == 200, reply.text  # L4 is delivered (E27-02): facts, no code
+        review = reply.json()["provenance"]["llm_reviews"][-1]
+        assert review["level"] == "L4"
+        assert review["task"] == "abstract_triage"

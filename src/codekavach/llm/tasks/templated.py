@@ -37,6 +37,7 @@ from codekavach.llm.defence.output import material_tokens
 from codekavach.llm.defence.spotlight import NONCE_BYTES, choose_delimiters
 from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
 from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
+from codekavach.llm.schema.abstract import fact_lines
 from codekavach.llm.schema.tasks import parse_answer, schema_for
 from codekavach.llm.tasks.base import CandidateFacts
 
@@ -252,6 +253,14 @@ class TemplatedTask:
             canary=canary,
         )
         return head + tail
+
+    def stated_fact_lines(self, payload: SanitisedPayload) -> dict[str, int]:
+        """The line on which each fact of an L4 payload is stated, for checking citations.
+
+        Kept here so that this module stays the one place in ``codekavach.llm`` that reads the
+        payload text (I2 rule R3).
+        """
+        return fact_lines(payload.text.expose())
 
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
         """The text this task writes itself: rubric pieces, primer, answer schema, facts header.

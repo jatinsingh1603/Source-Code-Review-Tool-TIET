@@ -182,6 +182,11 @@ def _with(key: str, value: Any) -> dict[str, Any]:
     return {head: _with(".".join(rest), value) if rest else value}
 
 
+# Fields with one valid value today: no mutation validates, so the sweep checks that every other
+# value is refused. When a second value is allowed, drop the key and the sweep counts it.
+SINGLE_VALUED: frozenset[str] = frozenset({"privacy.ir.question_set_version"})
+
+
 def test_every_field_is_either_volatile_or_counted() -> None:
     base = settings_fingerprint(Settings())
     checked = 0
@@ -191,6 +196,12 @@ def test_every_field_is_either_volatile_or_counted() -> None:
         for part in ref.key.split("."):
             current = current[part]
         candidates = EXTRA_CANDIDATES.get(ref.key, []) + _candidates(current, ref.annotation)
+        if ref.key in SINGLE_VALUED:
+            for candidate in candidates:
+                with pytest.raises(ValidationError):
+                    Settings.model_validate(deep_merge(DEFAULTS, _with(ref.key, candidate)))
+            checked += 1
+            continue
         for candidate in candidates:
             try:
                 mutated = Settings.model_validate(deep_merge(DEFAULTS, _with(ref.key, candidate)))

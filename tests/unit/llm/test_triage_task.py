@@ -120,6 +120,7 @@ def test_the_facts_object_has_no_field_that_could_carry_an_excluded_value() -> N
         "sink_family",
         "strategy",
         "stub_summaries",
+        "question",  # the L4 template id (E27-02): a family name and a version, never code
     }
 
 

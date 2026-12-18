@@ -154,6 +154,7 @@ max_needs_context_rounds = 2
 max_facts = 64
 include_guard_facts = true
 include_type_facts = true
+question_set_version = 1
 
 [llm]
 enabled = true

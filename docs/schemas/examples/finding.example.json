@@ -127,7 +127,8 @@
         "ledger_seq": 1,
         "is_vulnerable": true,
         "confidence": "high",
-        "reasoning": "owner flows into cur.execute through string concatenation."
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "missing_facts": []
       }
     ],
     "codekavach_version": "0.1.0.dev0"

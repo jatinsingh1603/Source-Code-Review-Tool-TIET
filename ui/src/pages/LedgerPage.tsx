@@ -410,7 +410,7 @@ export default function LedgerPage() {
                   {scan?.privacy_level === "L0"
                     ? "This scan ran at L0. The ledger holds no payloads."
                     : scan?.privacy_level === "L4" && privacy?.withheld
-                      ? `At L4 only abstract facts may leave. This build does not prepare L4 facts, so it fails closed: all ${fmtInt(privacy.withheld)} candidates were withheld and nothing was sent.`
+                      ? `At L4 only abstract facts may leave. No candidate's facts could be proven closed, so all ${fmtInt(privacy.withheld)} candidates were withheld and nothing was sent.`
                       : privacy?.withheld
                         ? `Policy withheld all ${fmtInt(privacy.withheld)} candidates, so nothing was sent.`
                         : "This scan recorded no payloads."}

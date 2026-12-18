@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "422d4247cba056ef6df5461929beb7fa9c359471b86f508d79fe842beb283174",
+  "fingerprint": "c7ff361b8b2138737fceb1ae03f951d435083a404dad721eafbc52ed2a82dee7",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -714,6 +714,12 @@
       "line": null,
       "source": null
     },
+    "privacy.ir.question_set_version": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.level": {
       "contributors": [],
       "layer": "profile",
@@ -1355,7 +1361,8 @@
       "ir": {
         "include_guard_facts": true,
         "include_type_facts": true,
-        "max_facts": 64
+        "max_facts": 64,
+        "question_set_version": 1
       },
       "level": "L3",
       "min_level": "L1",

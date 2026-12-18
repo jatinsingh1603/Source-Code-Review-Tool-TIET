@@ -134,6 +134,25 @@
   "additionalProperties": false,
   "description": "The single aggregate of one scan's findings, scope and egress.",
   "properties": {
+    "abstained_fact_kinds": {
+      "default": [],
+      "description": "The fact kinds those abstentions asked for, with their counts.",
+      "items": {
+        "maxItems": 2,
+        "minItems": 2,
+        "prefixItems": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ],
+        "type": "array"
+      },
+      "title": "Abstained Fact Kinds",
+      "type": "array"
+    },
     "by_language": {
       "default": [],
       "items": {
@@ -185,6 +204,13 @@
       },
       "title": "By Status",
       "type": "array"
+    },
+    "candidates_abstained": {
+      "default": 0,
+      "description": "Findings whose L4 review abstained (E27-02).",
+      "minimum": 0,
+      "title": "Candidates Abstained",
+      "type": "integer"
     },
     "candidates_reviewed_by_llm": {
       "minimum": 0,

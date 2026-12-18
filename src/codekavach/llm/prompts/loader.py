@@ -26,6 +26,7 @@ _VERSION: Final = re.compile(r"^v[0-9]{1,3}$")
 # The SHA-256 of every published template, by (task, version). Editing a file without adding a
 # new version makes its hash disagree with this table and the load fail.
 PUBLISHED: Final[dict[tuple[str, str], str]] = {
+    ("abstract_triage", "v1"): "4a4b7fe36bde54d7901b9c28d695b64ce905011ac86d2117a689b4bddea44ece",
     ("classify", "v1"): "6a9e30d71fe931fb0ec6aaf54cff756da95ec093bafd80492df9d4a15bfd352a",
     ("common", "v1"): "23b52e4d8e52068e69a501b00b9511da0aaa528efdcbf70ce07ea003c08d906e",
     ("discover", "v1"): "0f86c493328e550f87a418c7763faef5466feca999a28eede9b4cb34595c2f64",

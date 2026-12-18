@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from codekavach.config import load_settings
+from codekavach.core.models import PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision
@@ -154,7 +155,13 @@ def scan_dataset(
             if keep_payloads and llm:
                 source = open_payload_source(layout, scan_id, settings=loaded.settings)
                 for payload in source.payloads(scan_id):
-                    slice_ = source.slice_for(str(payload.candidate_id))
+                    # An L4 payload is cut from no code: its slice is built and kept locally to
+                    # derive the facts, but none of its lines is sent, so it covers nothing.
+                    slice_ = (
+                        source.slice_for(str(payload.candidate_id))
+                        if payload.level is not PrivacyLevel.L4
+                        else None
+                    )
                     segments = (
                         tuple(
                             (s.path, s.region.start_line, s.region.end_line)

@@ -426,6 +426,14 @@ class IrSettings(SectionModel):
         description="Describe the coarse types of values on the path at L4.",
         json_schema_extra=restricted(),
     )
+    question_set_version: Annotated[int, in_range(1, 1, "privacy.ir.question_set_version")] = Field(
+        default=1,
+        description=(
+            "Version of the closed L4 question set, rendered into every L4 payload so an "
+            "answer recorded under one set is never replayed against another (E27-02)."
+        ),
+        json_schema_extra=bounds(1, 1) | restricted(),
+    )
 
 
 class PrivacySettings(SectionModel):

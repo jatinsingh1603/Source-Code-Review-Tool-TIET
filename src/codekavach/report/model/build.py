@@ -293,7 +293,10 @@ def _taint_gaps(ledger: LedgerSummary | None, settings: Settings | None) -> tupl
 
 
 def _limitations(
-    scan: Scan, settings: Settings | None, ledger: LedgerSummary | None
+    scan: Scan,
+    settings: Settings | None,
+    ledger: LedgerSummary | None,
+    summary: ScanSummary | None = None,
 ) -> tuple[Limitation, ...]:
     items = [
         Limitation(
@@ -340,6 +343,18 @@ def _limitations(
                 kind="coverage",
                 statement=f"Some candidates were not reviewed by the model: {failed}. They are "
                 "still reported with their deterministic rating.",
+            )
+        )
+    if summary is not None and summary.candidates_abstained:
+        kinds = ", ".join(f"{kind} ({count})" for kind, count in summary.abstained_fact_kinds)
+        items.append(
+            Limitation(
+                id=f"L-{len(items) + 1}",
+                kind="model",
+                statement=f"At privacy level L4 the model could not judge "
+                f"{summary.candidates_abstained} candidate(s) from abstract facts alone and named "
+                f"what it lacked: {kinds}. No more was sent; they are reported with their "
+                "deterministic rating and are worth a manual review.",
             )
         )
     for note in _taint_gaps(ledger, settings):
@@ -585,5 +600,5 @@ def build_report_document(
         facts=facts,
         executive=executive,
         roadmap=roadmap,
-        limitations=_limitations(scan, settings, ledger_summary),
+        limitations=_limitations(scan, settings, ledger_summary, summary),
     )

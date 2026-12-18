@@ -35,7 +35,7 @@ Option 3, as stated by `LEVEL_PLANS` in `src/codekavach/privacy/levels.py` and r
 | L1 | file | Typed placeholders for secrets, personal data and domain terms; names, comments and structure are kept. |
 | L2 | file | L1 plus consistent pseudonymisation of identifiers; comments are removed. |
 | L3 | slice | L2 on the minimal slice (the default). |
-| L4 | none | Abstract facts only. Not delivered yet, so a candidate resolved to L4 fails closed with `level_unavailable` and is still reported from deterministic evidence. |
+| L4 | none | Abstract facts only. Delivered by E27-02 (issue #255): a closed-vocabulary fact bundle and one question. Before that a candidate resolved to L4 failed closed with `level_unavailable`; it never was, and is not, downgraded to L3. |
 
 A whole-file unit may use `UNIT_BUDGET_FACTOR` (4) times `privacy.slice.max_tokens`. A file over that budget is never truncated: the selector falls back to the enclosing function, then to the sink window, and the slice records `fallback_reason = "over_budget"`, so the report can count how many L1 and L2 units were whole files.
 

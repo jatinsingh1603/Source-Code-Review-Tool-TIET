@@ -255,6 +255,8 @@ level = "L3"
 # include_guard_facts = true
 #~ Describe the coarse types of values on the path at L4.
 # include_type_facts = true
+#~ Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02).
+# question_set_version = 1
 
 #~ Language models. Keys are references, never values.
 #~ Language models and their providers.

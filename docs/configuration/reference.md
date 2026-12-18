@@ -180,6 +180,7 @@ What may leave the machine.
 | `privacy.ir.max_facts` | int | `64` | `CODEKAVACH_PRIVACY__IR__MAX_FACTS` | restricted | Most facts in one L4 bundle. Beyond it, type facts, then guard facts, then string shapes are dropped, and the bundle records that it was truncated. |
 | `privacy.ir.include_guard_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_GUARD_FACTS` | restricted | Describe the checks and branches between source and sink at L4. |
 | `privacy.ir.include_type_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_TYPE_FACTS` | restricted | Describe the coarse types of values on the path at L4. |
+| `privacy.ir.question_set_version` | int | `1` | `CODEKAVACH_PRIVACY__IR__QUESTION_SET_VERSION` | restricted | Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02). |
 
 Defaults too long for the table:
 

@@ -130,6 +130,10 @@ class PayloadFacts(KavachModel):
     stub_summaries: tuple[Annotated[str, Field(max_length=MAX_SUMMARY_LENGTH)], ...] = Field(
         default=(), max_length=MAX_STUB_SUMMARIES
     )
+    question: Annotated[str, Field(pattern=_FACT_WORD)] | None = Field(
+        default=None,
+        description="At L4, the question template that was asked, as family.version (E27-02).",
+    )
 
 
 class SanitisedPayload(VersionedModel):

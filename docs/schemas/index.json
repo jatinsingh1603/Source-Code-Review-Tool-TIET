@@ -34,7 +34,7 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "0ccedc5eeba168059a692e51937a100c640488e109d0424a21511b18151d9597"
+      "sha256": "5f21ad2bfc242ca3c1287d184db689ef70fa5eca387ad972866fbd95a5bf9d77"
     },
     {
       "file": "llm_verdict.schema.json",
@@ -64,19 +64,19 @@
       "file": "sanitised_payload.schema.json",
       "name": "SanitisedPayload",
       "schema_version": 1,
-      "sha256": "ae92962988ee78f9c68cf0f0b47d7d3cf0e4fa8af9b560560dbf34e5bf79b7fd"
+      "sha256": "f69392ed7d65a0af6f5e458ab2c818aa30a50d7632c68dda2b287a1e98dd95a9"
     },
     {
       "file": "scan.schema.json",
       "name": "Scan",
       "schema_version": 1,
-      "sha256": "95c6df54c5dea14f2922093b110cc595b04e33c136d2ee1d3d6c2d91301029b7"
+      "sha256": "32c0c4e765e7aea7b4241d4a8e2a32f2f53a93d4ed402255346e52e797eb931e"
     },
     {
       "file": "scan_summary.schema.json",
       "name": "ScanSummary",
       "schema_version": 0,
-      "sha256": "38c36fd1bbf8c7e8cb5047a81471f84f40f0b7a68e2164e5dfc5df5d8579b169"
+      "sha256": "ad16507566d23167f72b5db1216dfa7a657d21ddb3748037ca9f716265507963"
     },
     {
       "file": "taint_path.schema.json",

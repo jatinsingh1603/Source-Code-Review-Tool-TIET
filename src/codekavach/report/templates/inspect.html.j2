@@ -37,7 +37,7 @@ This page contains client code. It is written only where you asked and is never 
   <div class="cols">
     <div><strong>Original</strong>
       <pre aria-label="Original code">{% for row in pair.original %}<span class="ln"><span class="no">{{ row.number }}</span>{{ row.html }}</span>{% else %}<span class="ln">original not available</span>{% endfor %}</pre></div>
-    <div><strong>Payload</strong>
+    <div><strong>Payload</strong>{% if pair.level == "L4" %} <em>abstract facts only: no code text was sent</em>{% endif +%}
       <pre aria-label="Payload">{% for row in pair.payload %}<span class="ln"><span class="no">{{ row.number }}</span>{{ row.html }}</span>{% endfor %}</pre></div>
   </div>
 </section>

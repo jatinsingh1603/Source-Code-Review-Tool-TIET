@@ -96,10 +96,10 @@ def test_an_l0_scan_does_not_say_payloads_are_sent() -> None:
     assert l3 == "Privacy level L3; provider mock (local); payloads sent"
 
 
-def test_an_l4_scan_says_it_fails_closed() -> None:
+def test_an_l4_scan_reads_like_any_sending_level() -> None:
+    # L4 is delivered (E27-02): its payloads are abstract facts, and they are sent.
     l4 = _opening_words({"level": "L4", "provider": "mock", "send": True}, remote=False)
-    assert "payloads sent" not in l4
-    assert "fails closed" in l4 and "nothing is sent" in l4
+    assert l4 == "Privacy level L4; provider mock (local); payloads sent"
 
 
 def test_the_log_says_when_the_provider_tier_raises_the_level() -> None:

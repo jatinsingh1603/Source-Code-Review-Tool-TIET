@@ -164,7 +164,8 @@
       "ir": {
         "max_facts": 64,
         "include_guard_facts": true,
-        "include_type_facts": true
+        "include_type_facts": true,
+        "question_set_version": 1
       }
     },
     "llm": {
@@ -1049,6 +1050,12 @@
       "contributors": []
     },
     "privacy.ir.max_facts": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.ir.question_set_version": {
       "layer": "default",
       "source": null,
       "line": null,

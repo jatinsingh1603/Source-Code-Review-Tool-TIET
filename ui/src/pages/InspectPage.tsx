@@ -55,7 +55,7 @@ function LatestPayload() {
         ) : (
           <Empty title="No payloads to inspect" action="Getting started" to="/start">
             {scan
-              ? `${scanLabel(scan.id)}${scan.privacy_level ? ` (${scan.privacy_level})` : ""} recorded no payload: it ran at L0, at L4 (fails closed in this build) or policy kept every candidate local.`
+              ? `${scanLabel(scan.id)}${scan.privacy_level ? ` (${scan.privacy_level})` : ""} recorded no payload: it ran at L0, at L4 with every candidate withheld, or policy kept every candidate local.`
               : latest
                 ? "No scan of this project recorded a payload. Run a scan at L1, L2 or L3 to see what would leave this machine."
                 : "Run a scan at L1, L2 or L3 to see what would leave this machine."}
@@ -257,7 +257,7 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
                 <div className="code" style={{ padding: "8px 16px", whiteSpace: "normal", fontFamily: "var(--font-sans, inherit)" }}>
                   <Empty title={`No ${level} payload to compare`}>
                     {level === "L4"
-                      ? "L4 is designed to send abstract data-flow facts only, never code. This build does not prepare L4 facts yet, so L4 fails closed: candidates are withheld and there is no L4 payload to compare."
+                      ? "L4 sends abstract facts and one question, never code. To compare, run a scan of this project at L4; its fact payload for the same finding then appears here. Nothing is prepared or sent from this page."
                       : `This finding was prepared at ${sentLevel}. To compare, run a scan of this project at ${level}; its payload for the same finding then appears here. Nothing is prepared or sent from this page.`}
                   </Empty>
                 </div>

@@ -144,11 +144,18 @@ def _terms(settings: Settings) -> tuple[str, ...]:
 
 
 def _unavailable(att: dict[str, Any]) -> str:
-    """The clause for candidates resolved to L4, which fail closed while L4 is not delivered."""
+    """The clause for candidates a scan withheld as ``level_unavailable``.
+
+    Only L4 was ever in that state, before E27-02 delivered it; a scan stored by such a build still
+    carries the rows, so the clause names L4 and says it was the build of that scan.
+    """
     count = int(att.get("unavailable", 0))
     if not count:
         return ""
-    return f" ({count} of them at L4, which this build does not deliver, so they failed closed)"
+    return (
+        f" ({count} of them at L4, which the build that ran the scan did not deliver, "
+        "so they failed closed)"
+    )
 
 
 def _policy_lines(att: dict[str, Any]) -> list[str]:

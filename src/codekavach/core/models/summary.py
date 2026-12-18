@@ -119,6 +119,12 @@ class ScanSummary(KavachModel):
     lines_scanned: int = Field(ge=0)
     candidates_total: int = Field(ge=0)
     candidates_reviewed_by_llm: int = Field(ge=0)
+    candidates_abstained: int = Field(
+        default=0, ge=0, description="Findings whose L4 review abstained (E27-02)."
+    )
+    abstained_fact_kinds: tuple[tuple[str, int], ...] = Field(
+        default=(), description="The fact kinds those abstentions asked for, with their counts."
+    )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
 
@@ -165,6 +171,13 @@ class ScanSummary(KavachModel):
         languages = Counter(finding.language for finding in items)
         cwes = Counter(f.primary_cwe for f in items if f.primary_cwe is not None)
         matrix = Counter((f.likelihood.level, f.impact.level) for f in items)
+        abstained = [
+            review
+            for f in items
+            for review in f.provenance.llm_reviews[:1]  # one review per finding is counted
+            if review.abstained
+        ]
+        kinds = Counter(kind for review in abstained for kind in review.missing_facts)
         return cls(
             findings_total=len(items),
             by_severity=tuple((severity, severities[severity]) for severity in SEVERITY_ORDER),
@@ -180,6 +193,8 @@ class ScanSummary(KavachModel):
             lines_scanned=lines_scanned,
             candidates_total=candidates_total,
             candidates_reviewed_by_llm=candidates_reviewed_by_llm,
+            candidates_abstained=len(abstained),
+            abstained_fact_kinds=tuple(sorted(kinds.items())),
             egress=egress,
             duration_seconds=duration_seconds,
         )

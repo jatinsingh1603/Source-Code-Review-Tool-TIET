@@ -33,6 +33,7 @@ from typing import Any, Final
 from pydantic import BaseModel, ValidationError
 
 from codekavach.core.log import get_logger
+from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.consensus import ConsensusResult, calibrate, vote
@@ -64,6 +65,8 @@ from codekavach.llm.providers.base import (
     unwrap_json,
 )
 from codekavach.llm.schema.tasks import ExplainAnswer, RemediateAnswer, ReviewAnswer
+from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
+from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.base import CandidateFacts
 from codekavach.llm.tasks.templated import PERSPECTIVES, PromptBoundaryError, TemplatedTask
 from codekavach.privacy.egress.session import Dispatch, EgressSession
@@ -122,6 +125,8 @@ class ReviewCounts:
     repaired: int = 0
     refused: int = 0
     mentions_dropped: int = 0
+    abstained: int = 0
+    facts_dropped: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -282,7 +287,12 @@ class Reviewer:
             accept(result)
 
     def _triage_once(
-        self, payload: SanitisedPayload, facts: CandidateFacts, perspective: str, context: str
+        self,
+        payload: SanitisedPayload,
+        facts: CandidateFacts,
+        perspective: str,
+        context: str,
+        name: str | None = None,
     ) -> tuple[LLMVerdict | None, str | None]:
         """One triage call: ``(verdict, failure_code)``; both None for a dry run.
 
@@ -292,7 +302,7 @@ class Reviewer:
         either: the same material would provoke the same answer.
         """
         for attempt in range(self._repairs + 1):
-            verdict, failure = self._triage_attempt(payload, facts, perspective, context)
+            verdict, failure = self._triage_attempt(payload, facts, perspective, context, name)
             if failure != _UNPARSABLE:
                 return verdict, failure
             if attempt < self._repairs:
@@ -301,11 +311,16 @@ class Reviewer:
         return None, "invalid"
 
     def _triage_attempt(  # noqa: PLR0911 - one return per outcome of the call
-        self, payload: SanitisedPayload, facts: CandidateFacts, perspective: str, context: str
+        self,
+        payload: SanitisedPayload,
+        facts: CandidateFacts,
+        perspective: str,
+        context: str,
+        name: str | None = None,
     ) -> tuple[LLMVerdict | None, str | None]:
         if self._defence.halted:
             return None, HALTED
-        name = self._first
+        name = name or self._first
         task = self._task(name)
         bound = _Bound(
             task,
@@ -332,9 +347,7 @@ class Reviewer:
         self.counts.answered += 1
         try:
             raw = RawResponse(result.status or 0, result.body, result.headers)
-            verdict = (
-                self._provider.parse(raw) if name == TRIAGE_TASK else self._combined(task, raw)
-            )
+            verdict = self._parse(name, task, raw, payload)
             if task.last_suspected:
                 self.counts.injection_suspected += 1
             cleaned, _report = validate_verdict(
@@ -369,6 +382,39 @@ class Reviewer:
             return None, "invalid"
         self._accept(result)
         return cleaned, None
+
+    def _parse(
+        self, name: str, task: TemplatedTask, raw: RawResponse, payload: SanitisedPayload
+    ) -> LLMVerdict:
+        if name == TRIAGE_TASK:
+            return self._provider.parse(raw)
+        if isinstance(task, AbstractTriageTask):
+            return self._abstract(task, raw, payload)
+        return self._combined(task, raw)
+
+    def _abstract(
+        self, task: AbstractTriageTask, raw: RawResponse, payload: SanitisedPayload
+    ) -> LLMVerdict:
+        """The verdict in an L4 answer; citations of facts the payload never stated are dropped.
+
+        Raises:
+            ProviderUnavailable: the status is not 2xx.
+            ProviderParseError: not schema-valid, or no citation names a stated fact.
+        """
+        if not 200 <= raw.status < 300:
+            raise ProviderUnavailable(f"http_status_{raw.status}", raw.status)
+        try:
+            verdict, dropped, abstained = task.verdict_of(
+                unwrap_json(answer_text(self._provider, raw)), payload
+            )
+        except ValueError as error:
+            raise ProviderParseError(str(error) or "answer_violates_schema") from None
+        self.counts.facts_dropped += dropped
+        if dropped:
+            _log.info("llm_l4_citations_dropped", dropped=dropped)
+        if abstained:
+            self.counts.abstained += 1
+        return verdict
 
     def _combined(self, task: TemplatedTask, raw: RawResponse) -> LLMVerdict:
         """The verdict in a combined-review answer.
@@ -432,24 +478,28 @@ class Reviewer:
         if self._defence.too_long(payload):
             return Outcome(failure=TOO_LONG)
         facts = CandidateFacts.from_payload(payload)
+        # L4 carries facts, never code: its own task, and no context loop or enrichment calls,
+        # each of which would ask for more than the level allows (E27-02).
+        abstract = payload.level is PrivacyLevel.L4
+        first = ABSTRACT_TASK if abstract else self._first
         verdicts: list[LLMVerdict] = []
         context = ""
         for index in range(self._samples):
             perspective = PERSPECTIVES[index % len(PERSPECTIVES)]
-            verdict, failure = self._triage_once(payload, facts, perspective, context)
+            verdict, failure = self._triage_once(payload, facts, perspective, context, first)
             if verdict is None:
                 if index == 0 or failure == "blocked":
                     return Outcome(failure=failure or "dry_run")
                 continue
             verdicts.append(verdict)
-            if index == 0 and verdict.needs_context:
+            if index == 0 and verdict.needs_context and not abstract:
                 extra = self._context_rounds(payload, facts, verdict, perspective)
                 if extra is not None:
                     verdicts[-1] = extra[0]
                     context = extra[1]
         combined = vote(verdicts)
         merged = combined.verdict
-        task = self._task(self._first)
+        task = self._task(first)
         suspected = bool(task.last_suspected)
         confidence = calibrate(
             merged.confidence,
@@ -458,6 +508,8 @@ class Reviewer:
             injection_suspected=suspected,
         )
         merged = merged.model_copy(update={"confidence": confidence})
+        if abstract:
+            return Outcome(verdict=merged, consensus=combined)
         if merged.is_vulnerable and self._first == COMBINED_TASK:
             merged = self._carry_enrichment(merged, verdicts)
         if merged.is_vulnerable and not (self._first == COMBINED_TASK and _enriched(merged)):

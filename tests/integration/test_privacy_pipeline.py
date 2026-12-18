@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from codekavach.config import load_settings
 from codekavach.core.models import Candidate, CandidateKind, ScanStatus
 from codekavach.core.models.egress import EgressRecord
-from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.slice import CodeSlice
@@ -45,6 +45,7 @@ from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.redact.redactor import Redactor
+from codekavach.privacy.restore.models import RestoredVerdict
 from codekavach.privacy.stages import (
     REVIEW_LIMIT,
     SLICE_FAILED,
@@ -359,14 +360,31 @@ def test_per_request_link_mode_shares_no_token_between_payloads_and_still_restor
     assert len(reviewed) == len(run.verdicts) == len(run.payloads)
 
 
-def test_a_scan_at_l4_fails_closed_with_level_unavailable_and_keeps_its_findings(
-    root: Path,
-) -> None:
+def test_a_scan_at_l4_sends_facts_only_and_restores_to_real_lines(root: Path) -> None:
     run = run_and_capture(root, home="home-l4", overrides={"privacy": {"level": "L4"}})
-    assert run.candidates and not run.payloads  # never downgraded to L3
-    assert all(row.withheld for row in run.policy_rows)
-    assert {row.block_code for row in run.policy_rows} == {"level_unavailable"}
-    assert len(run.findings) == len(run.candidates)  # still reported from engine evidence
+    assert run.candidates and run.payloads
+    assert not any(row.withheld for row in run.policy_rows)
+    code = [
+        line.strip()
+        for slice_ in run.slices
+        for segment in slice_.segments
+        for line in segment.text.expose().splitlines()
+        if len(line.strip()) > 12
+    ]
+    for payload in run.payloads:
+        assert payload.level is PrivacyLevel.L4 and not payload.line_map
+        text = payload.text.expose()
+        assert text.startswith("# codekavach abstract facts v")
+        assert "question: " in text
+        assert not [line for line in code if line in text]  # no line of client code leaves
+    assert {e.task for e in run.ledger if e.task} <= {"abstract_triage"}
+    assert len(run.findings) == len(run.candidates)  # the deterministic finding always remains
+    assert not failures_of(run.outcome, "restore")
+    restored = read(run.outcome, keys.VERDICTS_RESTORED, RestoredVerdict)
+    kept = [verdict for verdict in restored if not verdict.verdict_dropped]
+    assert kept and all(verdict.cited_locations for verdict in kept)
+    candidate_paths = {loc.path for c in run.candidates for loc in c.locations}
+    assert {loc.path for v in kept for loc in v.cited_locations} <= candidate_paths
 
 
 def test_a_failing_redaction_fails_that_candidate_only_and_leaks_no_raw_text(

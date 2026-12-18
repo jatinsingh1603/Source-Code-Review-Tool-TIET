@@ -1,0 +1,9 @@
+# codekavach abstract facts v1
+candidate: cwe-89 language=python
+f1 source http_param param_index=0
+f2 sink sql_execute api=sqlite3.connect
+f3 sanitiser none
+f4 path path_length=3 concat_count=2 distinct_sinks=1
+f5 guard authentication_check position=after_source
+question set: v1 injection vocabulary=v1
+question: A value of kind http_param reaches a sink of kind sql_execute using the API sqlite3.connect after 3 steps and 2 string concatenations; the statement built has skeleton class none; the sanitisers observed on the path are none; the guards observed are authentication_check(after_source). Is this exploitable as written, which CWE applies, and what is the fix pattern?

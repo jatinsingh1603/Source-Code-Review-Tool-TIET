@@ -801,6 +801,15 @@
           "title": "Max Facts",
           "type": "integer",
           "x-ck-restricted": true
+        },
+        "question_set_version": {
+          "default": 1,
+          "description": "Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02).",
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Question Set Version",
+          "type": "integer",
+          "x-ck-restricted": true
         }
       },
       "title": "IrSettings",

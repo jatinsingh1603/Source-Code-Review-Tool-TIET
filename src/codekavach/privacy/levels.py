@@ -10,7 +10,9 @@ which unit. The semantics (also in ``docs/privacy/levels.md``):
 * **L2**: L1 plus consistent pseudonymisation of identifiers (comments removed), on the same
   whole-file unit.
 * **L3**: L2 on the minimal slice (default).
-* **L4**: abstract facts only; no code. Not delivered yet, so it fails closed.
+* **L4**: abstract facts only; no code. The prepare stage extracts a closed-vocabulary fact bundle
+  (``codekavach.privacy.ir``) and sends it with one question; a candidate whose facts cannot be
+  proven closed fails with ``privacy_validation_failed``, never downgraded to L3 (E27-02).
 
 ``unit`` is the granularity the code is cut to: ``file`` for L1 and L2, ``slice`` for L3,
 ``none`` for L0 and L4. A file over ``privacy.slice.max_tokens`` falls back to the enclosing
@@ -118,7 +120,7 @@ LEVEL_PLANS: Final[dict[PrivacyLevel, LevelPlan]] = {
         False,
         True,
         False,
-        "Abstract facts only, no code (not yet delivered: fails closed).",
+        "Abstract facts from a closed vocabulary and one question; no code line.",
     ),
 }
 
@@ -150,8 +152,11 @@ def plan_for(level: PrivacyLevel) -> LevelPlan:
 
 
 def level_available(level: PrivacyLevel) -> bool:
-    """False for L4, which no pipeline delivers yet; callers must fail closed, not downgrade."""
-    return level is not PrivacyLevel.L4
+    """Whether a pipeline delivers ``level``; every level does since L4 (E27-02).
+
+    Kept so that a level added later starts unavailable and fails closed rather than downgraded.
+    """
+    return level in LEVEL_PLANS
 
 
 def llm_review_allowed(level: PrivacyLevel, tier: TrustTier) -> bool:

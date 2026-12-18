@@ -232,7 +232,8 @@ def _payload(entry: Entry) -> RenderableType:
     level = str(entry.payload.level.value)
     text = _trim(entry.payload.text.expose())
     if level == "L4":
-        return Group(Text("L4: abstract facts, no code", style="bold"), Text(text))
+        note = "L4: abstract facts, no code. The payload carried facts; no code text was sent."
+        return Group(Text(note, style="bold"), Text(text))
     lexer = entry.slice.language.value if entry.slice is not None else "text"
     return Syntax(text, lexer, line_numbers=True, start_line=1, word_wrap=True)
 
@@ -308,6 +309,7 @@ def payload_json(entry: Entry, *, include_payload: bool) -> dict[str, Any]:
         "placeholders": placeholder_counts(entry.payload),
         "segments": segments,
         "ledger_outcome": entry.outcome,
+        "carries": "facts" if entry.payload.level.value == "L4" else "code",
     }
     if include_payload:
         data["payload_text"] = to_jsonable(entry.payload.text, allow_sanitised=True)

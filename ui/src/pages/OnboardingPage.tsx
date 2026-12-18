@@ -21,7 +21,7 @@ const LEVEL_CARDS: { l: PrivacyLevel; title: string; sub: string }[] = [
   { l: "L1", title: "Redacted", sub: "Code with secrets and PII redacted." },
   { l: "L2", title: "Pseudonymised", sub: "L1, plus identifiers, strings and comments renamed." },
   { l: "L3", title: "Minimal slice", sub: "L2, but only the vulnerability-relevant slice." },
-  { l: "L4", title: "Facts only", sub: "No code. Not prepared in this build: fails closed, nothing is sent." },
+  { l: "L4", title: "Facts only", sub: "No code: abstract facts and one fixed question per candidate." },
 ];
 
 const LEAVES: Record<PrivacyLevel, [string, string]> = {
@@ -30,7 +30,7 @@ const LEAVES: Record<PrivacyLevel, [string, string]> = {
   L2: ["Source files with identifiers, strings and comments pseudonymised.\nControl flow and literal shapes.", "Secrets, PII, real names and business terms.\nVault mapping pseudonyms back."],
   L3: ["Only the lines on the source-to-sink slice, pseudonymised.\nControl flow and public API names in that slice.", "Whole files, secrets, PII, real names and business terms.\nEverything outside the slice."],
   L4: [
-    "Designed to send abstract data-flow facts only, never code. This build does not prepare L4 facts yet, so L4 fails closed: every candidate is withheld and nothing is sent.",
+    "Sends abstract data-flow facts and one fixed question per candidate, never code. A candidate whose facts cannot be proven closed is withheld.",
     "All source code, names and literals.\nVault and ledger.",
   ],
 };

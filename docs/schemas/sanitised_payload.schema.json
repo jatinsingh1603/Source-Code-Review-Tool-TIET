@@ -48,6 +48,20 @@
           "title": "Cwe",
           "type": "array"
         },
+        "question": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "At L4, the question template that was asked, as family.version (E27-02).",
+          "title": "Question"
+        },
         "rule": {
           "description": "The identifier of the rule that fired.",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$",

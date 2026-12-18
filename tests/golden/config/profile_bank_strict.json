@@ -179,7 +179,8 @@
     "ir": {
       "include_guard_facts": true,
       "include_type_facts": true,
-      "max_facts": 64
+      "max_facts": 64,
+      "question_set_version": 1
     },
     "level": "L3",
     "min_level": "L3",

@@ -12,7 +12,7 @@ The strictness order is `L1 < L2 < L3 < L4 < L0`. A level is a pipeline mode, de
 | L1 | Code with secrets, personal data and domain terms replaced by typed placeholders | enclosing function | Names and structure are unchanged. |
 | L2 | L1 plus consistent pseudonyms for identifiers | enclosing function | |
 | L3 | L2 on the minimal slice around the candidate | slice | The default. |
-| L4 | Abstract facts only | none | Not delivered yet: candidates at L4 are withheld (fail closed), never downgraded. |
+| L4 | Abstract facts only | none | Facts and one closed question, reviewed by `abstract_triage`; a bundle that cannot be proven closed fails the candidate, never downgraded. See `docs/reference/privacy-level-l4.md`. |
 
 ### What an L4 payload says
 

@@ -111,6 +111,48 @@ def _sentences(text: str) -> list[tuple[str, str]]:
     return list(zip(sentences, separators, strict=True))
 
 
+@dataclass(slots=True)
+class AbstractScope:
+    """The text side of restoring an L4 verdict, where no token or placeholder can be real.
+
+    An L4 payload carries none, so a token- or placeholder-shaped word in the answer is made up:
+    the sentence that holds it is dropped as ``unknown_pseudonym`` and nothing is looked up.
+    """
+
+    claims: list[DroppedClaim] = field(default_factory=list)
+    unknown: int = 0
+
+    def prose(self, section: DroppedSection, text: str) -> tuple[str, bool]:
+        """``text`` without made-up tokens, and whether its first sentence was dropped."""
+        kept: list[str] = []
+        primary: bool | None = None
+        for sentence, separator in _sentences(text):
+            if not sentence.strip():
+                continue
+            ok = self._clean(sentence, section)
+            primary = (not ok) if primary is None else primary
+            if ok:
+                kept.append(sentence + separator)
+        return "".join(kept).strip(), bool(primary)
+
+    def needs(self, verdict: LLMVerdict) -> list[RestoredContext]:
+        """The verdict's context requests whose symbol and reason hold no made-up token."""
+        return [
+            RestoredContext(kind=item.kind, symbol=item.symbol, reason=item.reason)
+            for item in verdict.needs_context
+            if self._clean(item.symbol, "needs_context")
+            and self._clean(item.reason, "needs_context")
+        ]
+
+    def _clean(self, text: str, section: DroppedSection) -> bool:
+        found = sum(1 for _ in _SCAN.finditer(text))
+        self.unknown += found
+        self.claims.extend(
+            DroppedClaim(section=section, reason="unknown_pseudonym") for _ in range(found)
+        )
+        return found == 0
+
+
 @dataclass(slots=True, repr=False)
 class _Scope:
     """The state of one ``restore`` call. It holds the originals it looked up: never shown."""
