@@ -66,7 +66,7 @@ fuzz: ## Fuzz every target for FUZZ_SECONDS each (default 60); Atheris when inst
 	uv run python -m tests.fuzz.runner --seconds $(or $(FUZZ_SECONDS),60)
 
 hostile: ## Run the hostile-repository and hostile-input suites
-	uv run pytest tests/integration/test_hostile_repository.py tests/security/test_hostile_inputs.py tests/security/test_regex_budget.py -m "security or integration" $(PYTEST_ARGS)
+	uv run pytest tests/integration/test_hostile_repository.py tests/security/test_hostile_inputs.py tests/security/test_regex_budget.py tests/security/test_engine_sandbox.py tests/unit/support/test_hostile_builders.py -m "security or integration or unit" $(PYTEST_ARGS)
 
 privacy: ## Run the privacy invariant tier with the ci hypothesis profile (the pre-push gate)
 	HYPOTHESIS_PROFILE=ci uv run pytest -m privacy $(PYTEST_ARGS)

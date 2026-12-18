@@ -1,0 +1,1 @@
+The engine sandbox's network, memory, file-size, descriptor, CPU and environment limits are tested on a real child process; four more fuzzing targets cover ledger records, the terms file, archive entry names and configuration loading; `hostile` and `fuzz` jobs are defined for continuous integration.

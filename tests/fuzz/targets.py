@@ -4,7 +4,8 @@ Each target takes arbitrary bytes and returns ``None``. It raises only when it f
 exception other than the error the code under test declares for bad input, output that breaks the
 property the target states, or a file written outside its own temporary directory. The targets
 are ordered as the issue asks: SARIF ingestion, the renamers and the restore engine first, then
-placeholder parsing.
+placeholder parsing, ledger records, the terms file, archive entry names and configuration
+loading.
 """
 
 import tempfile
@@ -17,8 +18,16 @@ from pydantic import ValidationError
 
 from codekavach.analysis.engines.sarif.errors import SarifFormatError, SarifSizeError
 from codekavach.analysis.engines.sarif.ingest import ingest_sarif, validate_log
+from codekavach.config import Settings
+from codekavach.config.domain_terms import MAX_TERM_LENGTH, MIN_TERM_LENGTH, parse_terms
+from codekavach.config.errors import ConfigError
+from codekavach.config.toml_source import parse_toml_bytes
 from codekavach.core.models import Language
+from codekavach.core.models.egress import EgressRecord
 from codekavach.core.models.payload import find_placeholders, parse_placeholder
+from codekavach.ingest.limits import IngestLimits
+from codekavach.ingest.sources.archive import entry_parts, link_escapes
+from codekavach.ingest.sources.base import UnsafeArchiveEntry
 from codekavach.parsing import parse
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
@@ -138,12 +147,68 @@ def fuzz_placeholder(data: bytes) -> None:
         return
 
 
+# --- ledger records, terms file, archive entry names, configuration --------------------------
+
+
+def fuzz_ledger_record(data: bytes) -> None:
+    """A ledger line validates or raises ``ValidationError``; a valid one round-trips."""
+    try:
+        record = EgressRecord.model_validate_json(data)
+    except ValidationError:
+        return
+    assert EgressRecord.model_validate_json(record.model_dump_json()) == record
+
+
+def fuzz_terms(data: bytes) -> None:
+    """A terms file yields distinct terms of the allowed length, or the declared error."""
+    try:
+        terms = parse_terms(_text(data), source="fuzz")
+    except ConfigError:
+        return
+    assert len(terms) == len(set(terms))
+    for term in terms:
+        assert MIN_TERM_LENGTH <= len(term) <= MAX_TERM_LENGTH
+        assert term == term.strip()
+        assert not term.startswith("#")
+
+
+@cache
+def _limits() -> IngestLimits:
+    return IngestLimits.from_settings(Settings().ingest)
+
+
+def fuzz_archive_entry(data: bytes) -> None:
+    """An entry name becomes safe relative parts or is refused; a link target never panics."""
+    name, _, target = _text(data).partition("\x00->")
+    try:
+        parts = entry_parts(name, _limits())
+    except UnsafeArchiveEntry:
+        return
+    for part in parts:
+        assert part not in {"", ".", ".."}
+        assert not {"/", "\\", "\x00", ":"} & set(part)
+    assert isinstance(link_escapes(parts, target, relative_to_entry=True), bool)
+
+
+def fuzz_config(data: bytes) -> None:
+    """A configuration file parses and validates, or raises a configuration or validation error."""
+    try:
+        document = parse_toml_bytes(data, Path("fuzz.toml"))
+        Settings.model_validate(document.data)
+    except (ConfigError, ValidationError):
+        return
+
+
 TARGETS: Final[dict[str, Target]] = {
     "sarif": fuzz_sarif,
     "renamer_python": fuzz_renamer_python,
     "renamer_javascript": fuzz_renamer_javascript,
     "restore": fuzz_restore,
     "placeholder": fuzz_placeholder,
+    "ledger_record": fuzz_ledger_record,
+    "terms": fuzz_terms,
+    "archive_entry": fuzz_archive_entry,
+    "config": fuzz_config,
 }
 SEEDS: Final[dict[str, tuple[bytes, ...]]] = {
     "sarif": (
@@ -162,4 +227,8 @@ SEEDS: Final[dict[str, tuple[bytes, ...]]] = {
     ),
     "restore": (b"fn_1 reads var_2. Then fn_1 calls var_3. The <SECRET:aws_key:1> is used.",),
     "placeholder": (b"<SECRET:aws_key:1> and <PII:email:2> and <TERM:x:0>",),
+    "ledger_record": (b'{"seq": 1, "outcome": "sent"}',),
+    "terms": (b"# project words\nKavachBank\nledger_sync\n\nKavachBank\n",),
+    "archive_entry": (b"src/app.py", b"a/./b/../c", b"lib/link\x00->../../etc"),
+    "config": (b'[scan]\njobs = 2\n[llm]\ndefault_provider = "mock"\n', b"[[broken"),
 }

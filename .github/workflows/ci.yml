@@ -253,6 +253,42 @@ jobs:
           UV_NO_SYNC: "1"
           PYTEST_ARGS: -n auto --durations=10
 
+  hostile:
+    # Hostile repositories and inputs, the regex budgets and the engine sandbox limits (#289).
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Hostile input suites
+        run: make hostile
+        env:
+          UV_NO_SYNC: "1"
+
+  fuzz:
+    # A short run of every fuzz target and the crash corpus replay; the nightly run is longer.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Fuzz targets, short budget
+        run: make fuzz FUZZ_SECONDS=30
+        env:
+          UV_NO_SYNC: "1"
+
   ui:
     # The web dashboard (ui/, React + Vite): install from the lock file, type-check and build,
     # then run the unit tests. Skipped (and green) while ui/package.json does not exist.
@@ -455,7 +491,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, ui, docker, build, licences, demo, detector-eval, provider-conformance]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

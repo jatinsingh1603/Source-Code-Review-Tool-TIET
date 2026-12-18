@@ -15,8 +15,10 @@ below, so each row names the test that backs it.
 | Text addressed to the model reviewer | `tests/integration/test_hostile_repository.py` | `make hostile` |
 | Regular expressions, every pattern | `tools/dev/audit_regexes.py`, `tests/unit/tools/test_audit_regexes.py` | `python tools/dev/audit_regexes.py` |
 | Regular expressions, rewritten ones | `tests/security/test_regex_budget.py` | `make test-security` |
-| Fuzzing: SARIF, renamers, restore, placeholders | `tests/fuzz/` | `make fuzz` |
+| Fuzzing: SARIF, renamers, restore, placeholders, ledger records, terms file, archive entry names, configuration | `tests/fuzz/` | `make fuzz` |
 | Engine isolation | `tests/privacy/test_engine_isolation.py` | `make test-privacy` |
+| Engine sandbox limits: network, memory, file size, descriptors, CPU, environment | `tests/security/test_engine_sandbox.py` | `make hostile` |
+| The hostile builders themselves | `tests/unit/support/test_hostile_builders.py` | `make hostile` |
 
 The builders of `tests/support/hostile.py` write each input at test time under a temporary
 directory: a tree past the depth limit, a single line past the file-size limit, two thousand
@@ -40,7 +42,11 @@ the published git advisory.
 - All 531 patterns the audit finds pass at the default budget of 250 ms on probes of 5,000
   characters, with the reviewed exceptions listed in `tools/dev/regex_allowlist.toml`.
 - The fuzzing targets ran about 100,000 inputs each with the hypothesis engine without a crash
-  after the fix below.
+  after the fix below; the four targets added later (ledger records, terms file, archive entry
+  names, configuration) ran about 15,000 inputs each without a crash.
+- Under the subprocess sandbox on Linux, a child could not open an outbound connection, allocate
+  512 MiB under a 256 MiB limit, write past the file-size limit, open 4,096 files, run past a
+  one-second CPU limit, or see a `CODEKAVACH_*` or cloud credential variable of the parent.
 
 ## What did not hold, and was fixed
 
@@ -50,17 +56,16 @@ the published git advisory.
 | Five patterns took quadratic time on a long run of accepted characters: the callee pattern of the fact extractor, the Dockerfile `ENV` pair, the git error cleaner, the snake-case converter and the report-id counter | Rewritten to start a match only once per run; `tests/security/test_regex_budget.py` holds them on input forty times the audit's probe length |
 | A directory past the depth limit was dropped without a trace | Counted as `too_deep` in the ingest coverage, so the cut shows in the report |
 | The canary detection test compared manifest lines with materialised lines, so a canary below a multi-line value counted as missed | The test now shifts the line past the value; log-statement recall is 1.0 |
+| The code-fence pattern that unwraps a model's JSON answer backtracked on an answer of many fence-like lines, so the audit's measured time crossed the budget on a loaded machine | Replaced by a scan from each end with no pattern over the body; `tests/unit/llm/test_unwrap_json.py` times it on 400,000 characters |
 
 ## Gaps
 
-These are open. No follow-up issue has been opened for them yet; they stay under #289 until the
-maintainers decide where each belongs.
+These are open. No follow-up issue has been opened for them yet; the maintainers decide where
+each belongs.
 
 | Gap | Owner |
 |-----|-------|
-| The hostile suite runs the ingest and parse stages only; a scan through the privacy and model stages is run for the reviewer-text case alone | #289 |
-| Engine sandbox: CPU, memory, file-size and descriptor limits and the separation of the process holding model credentials are not yet asserted; isolation from the network, the environment and repository configuration is (`tests/privacy/test_engine_isolation.py`) | #289 |
-| Sandbox verification has run on Linux only; macOS is not checked | #289 |
-| Fuzzing targets still missing: ledger records, the terms file, archive entry names and configuration loading | #289 |
-| The `hostile` and `fuzz` jobs are not in continuous integration, which is switched off for now; they run locally through the Makefile | #289 |
-| Text in Unicode tag characters and bidirectional controls is read but not reported as a finding | #289 |
+| The hostile suite runs the ingest and parse stages, as #289 asks; a scan through the privacy and model stages is run for the reviewer-text case alone | later work |
+| Sandbox verification has run on Linux only; macOS is not checked, and the tests skip on Windows, where no resource limits are applied | later work |
+| The `hostile` and `fuzz` jobs are in `.github/workflows/ci.yml` and in `ci-ok.needs`, but continuous integration is switched off for now, so they have run only locally through the Makefile | #289 |
+| Text in Unicode tag characters and bidirectional controls is read but not reported as a finding | later work |
