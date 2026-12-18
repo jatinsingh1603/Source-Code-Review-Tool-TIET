@@ -119,6 +119,76 @@
       "title": "Confidence",
       "type": "string"
     },
+    "DefenceSettings": {
+      "additionalProperties": false,
+      "description": "The prompt-injection defence (E24-01); every key is restricted.\n\nA scanned repository is the attacker in this threat model, so its own configuration may set\nnone of these, even when the project has been trusted. Fencing the client material with a\nper-request delimiter is not a setting: it is always on.",
+      "properties": {
+        "canary": {
+          "default": true,
+          "description": "Put a per-request canary in the prompt and discard an answer that repeats it.",
+          "title": "Canary",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "canary_fail_closed": {
+          "default": true,
+          "description": "Stop every further model call in the scan once a canary has leaked.",
+          "title": "Canary Fail Closed",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "datamark": {
+          "default": false,
+          "description": "Prefix every line of extra context and earlier answers with a per-request mark; the payload itself is never changed.",
+          "title": "Datamark",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "dismissal_requires_citation": {
+          "default": true,
+          "description": "Ignore a model's dismissal of a high-confidence deterministic finding when the answer cites no line.",
+          "title": "Dismissal Requires Citation",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "injection_finding": {
+          "default": true,
+          "description": "Report text in the repository that addresses a language model as a finding.",
+          "title": "Injection Finding",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "instruction_globs": {
+          "description": "Files that coding agents read as instructions; checked for text addressed to a model even though they are not source files.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Instruction Globs",
+          "type": "array",
+          "x-ck-restricted": true
+        },
+        "max_candidates_per_scan": {
+          "default": 500,
+          "description": "The most candidates the model reviews in one scan, most severe first.",
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Max Candidates Per Scan",
+          "type": "integer",
+          "x-ck-restricted": true
+        },
+        "max_payload_lines": {
+          "default": 400,
+          "description": "The most lines one payload may have; a longer payload is not sent.",
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Max Payload Lines",
+          "type": "integer",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "DefenceSettings",
+      "type": "object"
+    },
     "DetectSettings": {
       "additionalProperties": false,
       "description": "How the secret, PII and domain-term detectors run (E08).",
@@ -808,6 +878,11 @@
           "description": "A provider id, or auto to pick the first usable one.",
           "title": "Default Provider",
           "type": "string"
+        },
+        "defence": {
+          "$ref": "#/$defs/DefenceSettings",
+          "description": "The prompt-injection defence; restricted.",
+          "x-ck-restricted": true
         },
         "enabled": {
           "default": true,

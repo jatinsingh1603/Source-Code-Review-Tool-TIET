@@ -190,6 +190,23 @@ def _likelihood_rationale(rating_owasp_band: str, has_path: bool, entry: str) ->
     return "; ".join(parts)
 
 
+def unsupported_dismissal(
+    verdict: RestoredVerdict, candidate: Candidate, *, requires_citation: bool
+) -> bool:
+    """True for a dismissal that may not lower a high-confidence finding (E24-01).
+
+    With ``llm.defence.dismissal_requires_citation`` on, a model that calls a candidate the
+    engine rated high confidence "not vulnerable" must point at a line of the material that is
+    still anchored after restoration; an answer that cites none leaves the finding as it was.
+    """
+    return (
+        requires_citation
+        and verdict.is_vulnerable is False
+        and not verdict.cited_locations
+        and candidate.engine_confidence is Confidence.HIGH
+    )
+
+
 def build_finding(
     ctx: RunContext,
     candidate: Candidate,
@@ -204,14 +221,20 @@ def build_finding(
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
     confidence = candidate.engine_confidence or Confidence.MEDIUM
     cwe = candidate.cwe or (usable.cwe if usable else ())
-    if usable is not None and usable.is_vulnerable is False:
+    counted = usable
+    if usable is not None and unsupported_dismissal(
+        usable, candidate, requires_citation=ctx.config.llm.defence.dismissal_requires_citation
+    ):
+        counted = None  # the answer is kept as provenance but changes nothing
+        _log.info("llm_dismissal_ignored", reason="no_cited_line")
+    if counted is not None and counted.is_vulnerable is False:
         confidence = Confidence.LOW  # ranks below the rest; status is untouched
     context = _context(ctx, candidate, tuple(cwe), rater.raw)
     rating = rater.engine.rate(
         context,
         confidence=confidence,
-        model_is_vulnerable=usable.is_vulnerable if usable else None,
-        model_confidence=usable.confidence if usable else None,
+        model_is_vulnerable=counted.is_vulnerable if counted else None,
+        model_confidence=counted.confidence if counted else None,
     )
     severity = rating.severity
     notes = rater.annotations(tuple(cwe))

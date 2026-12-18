@@ -294,6 +294,16 @@ and so is one that loosens a tighten-only key:
 level = "L1"
 ```
 
+The prompt-injection defence, `[llm.defence]`, is restricted as a whole, because the scanned repository is the attacker in that threat model: even a trusted project may only tighten it. Its keys:
+
+- `canary` and `canary_fail_closed` (both on): every reviewer puts a random token in the material and tells the model never to write it. An answer that contains it, even with changed case or inserted spaces, is discarded (`test_a_canary_is_new_each_time_and_found_after_mangling`); with `canary_fail_closed` the scan also stops sending anything further, and the candidates not yet reviewed are recorded as `llm_defence_halted` with their engine findings intact (`test_a_leaked_canary_stops_every_reviewer_of_the_scan`).
+- `datamark` (off): prefixes every line of extra context and earlier answers with a per-request mark. The payload itself is never changed, because the egress guard checks its exact bytes (`test_datamarking_touches_only_codekavach_text`).
+- `dismissal_requires_citation` (on): a model that calls a high-confidence engine finding "not vulnerable" without citing a line of the material leaves the finding as it was.
+- `injection_finding` (on) and `instruction_globs`: report text addressed to a model in code, configuration and the files coding agents read as instructions (`AGENTS.md`, `CLAUDE.md`, `.cursorrules` and the rest of the default list).
+- `max_candidates_per_scan` (500): the most candidates one scan sends for review, most severe first; the rest are recorded as not reviewed. `max_payload_lines` (400): a longer payload is not sent and is recorded as `llm_payload_too_long`.
+
+The material is always fenced with a delimiter built from a fresh 128-bit nonce; this is not a setting. If the material already contains the delimiter after one regeneration, the request is refused rather than sent with an ambiguous boundary.
+
 The fix for the first is to move the provider to your user file, as in [Providers and keys](#providers-and-keys). If you have reviewed the file and want its restricted keys honoured, trust the project:
 
 ```console

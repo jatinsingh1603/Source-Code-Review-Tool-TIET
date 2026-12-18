@@ -26,7 +26,6 @@ so switching examples on or off changes the response cache key.
 
 import json
 import re
-import secrets
 from typing import Final
 
 from pydantic import BaseModel
@@ -35,12 +34,13 @@ from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.llm.defence.injection import neutralise, scan
 from codekavach.llm.defence.output import material_tokens
+from codekavach.llm.defence.spotlight import NONCE_BYTES, choose_delimiters
 from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
 from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
 from codekavach.llm.schema.tasks import parse_answer, schema_for
 from codekavach.llm.tasks.base import CandidateFacts
 
-DELIMITER_BYTES: Final = 12
+DELIMITER_BYTES: Final = NONCE_BYTES
 PERSPECTIVES: Final = (
     "balanced: weigh the attacker's and the defender's view equally.",
     "attacker: look for the most direct way to exploit the sink, then check what stops you.",
@@ -182,7 +182,6 @@ class TemplatedTask:
         Raises:
             PromptBoundaryError: the delimiter occurs in the facts, the payload or the context.
         """
-        boundary = delimiter or f"=====CK-{secrets.token_hex(DELIMITER_BYTES)}====="
         # The payload text goes in verbatim: the egress guard requires the exact text whose hash
         # the ledger records (a rewritten payload would block). Steering text is therefore
         # reported, not rewritten, here; ``neutralise`` is for the privacy layer, before hashing.
@@ -203,8 +202,13 @@ class TemplatedTask:
         prior_text, _ = neutralise(prior)
         context_text, _ = neutralise(context)
         dynamic = (facts, code, prior_text, context_text)
-        if any(boundary in part for part in dynamic):
+        if delimiter is None:
+            # a fresh 128-bit nonce, drawn again once on a collision; a second collision refuses
+            boundary = choose_delimiters(dynamic).open
+        elif any(delimiter in part for part in dynamic):
             raise PromptBoundaryError("the prompt delimiter occurs in the material")
+        else:
+            boundary = delimiter
         self.last_tokens = material_tokens(*dynamic)
         self.last_line_count = payload.text.line_count + (
             len(context_text.splitlines()) + 1 if context_text else 0

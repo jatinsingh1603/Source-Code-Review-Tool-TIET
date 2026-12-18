@@ -112,6 +112,7 @@ class AnalyseIacStage:
             ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, [])
             return
         files = sorted(ctx.artefacts.get_list(keys.FILES, SourceFile), key=lambda f: f.path)
+        defence = ctx.config.llm.defence
         found: list[Candidate] = []
         for file in files:
             ctx.check_cancelled()
@@ -134,7 +135,11 @@ class AnalyseIacStage:
                     ctx.fail_item(f"file:{file.sha256[:16]}", "check_failed")
                     continue
                 found.extend(candidates_for(file.path, file.language, text, issues))
-            directives = check_directives(file.path, file.language, text)
+            directives = (
+                check_directives(file.path, file.language, text, globs=defence.instruction_globs)
+                if defence.injection_finding
+                else []
+            )
             if directives:
                 found.extend(candidates_for(file.path, file.language, text, directives))
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, found)

@@ -50,7 +50,7 @@ from codekavach.llm.cache import CACHE_DIR, ResponseCache
 from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import OfflineProvider
 from codekavach.llm.providers.factory import build_provider
-from codekavach.llm.review import Outcome, ReviewCounts, Reviewer
+from codekavach.llm.review import Outcome, ReviewCounts, ReviewDefence, Reviewer
 from codekavach.llm.tasks import build_task
 from codekavach.privacy.egress.session import EgressSession
 
@@ -101,9 +101,12 @@ def _open_session(
 
 LLM_REQUEST_FAILED = "llm_request_failed"
 LLM_REFUSED = "llm_refused"  # the model declined; recorded, never retried (E22-03)
-
+LLM_DEFENCE_HALTED = "llm_defence_halted"  # a canary leaked; no further calls (E24-01)
+LLM_PAYLOAD_TOO_LONG = "llm_payload_too_long"  # over llm.defence.max_payload_lines; not sent
 
 _FAILURE_CODES: Final = {
+    "halted": LLM_DEFENCE_HALTED,
+    "too_long": LLM_PAYLOAD_TOO_LONG,
     "blocked": EGRESS_BLOCKED,
     "failed": LLM_REQUEST_FAILED,
     "refused": LLM_REFUSED,
@@ -236,6 +239,13 @@ class LlmReviewStage:
             session = cast("EgressSession", managed)
 
             combined = llm.combined_review(provider_settings)
+            # one defence for every reviewer, so a leaked canary stops all of them (E24-01)
+            defence = ReviewDefence(
+                canary=llm.defence.canary,
+                canary_fail_closed=llm.defence.canary_fail_closed,
+                datamark=llm.defence.datamark,
+                max_payload_lines=llm.defence.max_payload_lines,
+            )
 
             def make_reviewer() -> Reviewer:
                 return Reviewer(
@@ -251,6 +261,7 @@ class LlmReviewStage:
                     ),
                     repair_attempts=llm.max_repair_attempts,
                     combined=combined,
+                    defence=defence,
                 )
 
             # One reviewer per worker: a reviewer's tasks keep per-call state (the injection

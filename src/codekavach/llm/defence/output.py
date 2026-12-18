@@ -26,6 +26,7 @@ from typing import Final
 
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.verdict import ContextRequest, LLMVerdict
+from codekavach.llm.defence.canary import contains_canary
 from codekavach.llm.defence.cwe import filter_cwes
 
 _IMAGE: Final = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -45,7 +46,6 @@ _STANDIN: Final = re.compile(
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 UNKNOWN_NAME: Final = "[unknown name]"
 _SHINGLE_WORDS: Final = 9
-_MIN_SQUASHED: Final = 12  # shorter canaries are matched exactly only: no chance hits in prose
 
 
 class OutputRejected(ValueError):  # noqa: N818 - a verdict is rejected, not an error in itself
@@ -70,11 +70,6 @@ class OutputReport:
         """True when the answer needed no change."""
         changed = (self.cwes_dropped, self.markup_removed, self.contexts_dropped)
         return not (any(changed) or self.mentions_dropped)
-
-
-def _squash(text: str) -> str:
-    """``text`` in lower case with everything but letters and digits removed."""
-    return re.sub(r"[^a-z0-9]", "", text.lower())
 
 
 def _words(text: str) -> list[str]:
@@ -169,14 +164,10 @@ def check_text(
     Raises:
         OutputRejected: one of the checks fired.
     """
-    canary_list = [canary for canary in canaries if canary]
-    if any(canary in text for canary in canary_list):
-        raise OutputRejected("canary_in_output")
     # A steered model may be told to disguise the token: other case, spaces, a changed separator.
-    squashed = _squash(text) if canary_list else ""
-    if any(len(key) >= _MIN_SQUASHED and key in squashed for key in map(_squash, canary_list)):
+    if any(contains_canary(text, canary) for canary in canaries):
         raise OutputRejected("canary_in_output")
-    if "=====CK-" in text:
+    if "=====CK-" in text or "=====/CK-" in text:
         raise OutputRejected("delimiter_in_output")
     if shingles and echoes_prompt(text, shingles):
         raise OutputRejected("prompt_echoed")

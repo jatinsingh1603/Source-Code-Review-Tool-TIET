@@ -211,6 +211,14 @@ Language models and their providers.
 | `llm.budget.max_total_output_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_OUTPUT_TOKENS` |  | Maximum output tokens across all requests. |
 | `llm.budget.max_cost_usd` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD` |  | Maximum estimated cost in US dollars. |
 | `llm.budget.max_cost_usd_per_day` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD_PER_DAY` |  | Maximum estimated cost in US dollars across the scans of one UTC day. |
+| `llm.defence.datamark` | bool | `false` | `CODEKAVACH_LLM__DEFENCE__DATAMARK` | restricted, tighten-only | Prefix every line of extra context and earlier answers with a per-request mark; the payload itself is never changed. |
+| `llm.defence.canary` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__CANARY` | restricted, tighten-only | Put a per-request canary in the prompt and discard an answer that repeats it. |
+| `llm.defence.canary_fail_closed` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__CANARY_FAIL_CLOSED` | restricted, tighten-only | Stop every further model call in the scan once a canary has leaked. |
+| `llm.defence.injection_finding` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__INJECTION_FINDING` | restricted, tighten-only | Report text in the repository that addresses a language model as a finding. |
+| `llm.defence.dismissal_requires_citation` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__DISMISSAL_REQUIRES_CITATION` | restricted, tighten-only | Ignore a model's dismissal of a high-confidence deterministic finding when the answer cites no line. |
+| `llm.defence.max_candidates_per_scan` | int | `500` | `CODEKAVACH_LLM__DEFENCE__MAX_CANDIDATES_PER_SCAN` | restricted, tighten-only | The most candidates the model reviews in one scan, most severe first. |
+| `llm.defence.max_payload_lines` | int | `400` | `CODEKAVACH_LLM__DEFENCE__MAX_PAYLOAD_LINES` | restricted, tighten-only | The most lines one payload may have; a longer payload is not sent. |
+| `llm.defence.instruction_globs` | list[str] | see note 1 | `CODEKAVACH_LLM__DEFENCE__INSTRUCTION_GLOBS` | restricted, tighten-only | Files that coding agents read as instructions; checked for text addressed to a model even though they are not source files. |
 | `llm.providers.*.kind` | ProviderKind | required |  | restricted | Adapter kind. |
 | `llm.providers.*.preset` | str \| unset | unset |  | restricted | Named preset that fills base_url, model, key reference and options. |
 | `llm.providers.*.enabled` | bool | `true` |  | restricted | Whether the provider may be selected. |
@@ -226,6 +234,10 @@ Language models and their providers.
 | `llm.providers.*.cassette_dir` | path \| unset | unset |  | restricted | Directory of recorded responses (replay). |
 | `llm.providers.*.command` | list[str] \| unset | unset |  | restricted | Command line of the local CLI to run (cli-bridge). |
 | `llm.providers.*.options` | table | `{}` |  | restricted | Adapter-specific options. |
+
+Defaults too long for the table:
+
+1. `llm.defence.instruction_globs`: `["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md", ".cursor/rules/*"]`
 
 ## `[reporting]`
 
@@ -413,3 +425,11 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `llm.enabled` | a project file may not switch it on |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |
+| `llm.defence.datamark` | a project file may not switch it off |
+| `llm.defence.canary` | a project file may not switch it off |
+| `llm.defence.canary_fail_closed` | a project file may not switch it off |
+| `llm.defence.injection_finding` | a project file may not switch it off |
+| `llm.defence.dismissal_requires_citation` | a project file may not switch it off |
+| `llm.defence.max_candidates_per_scan` | a project file may not raise it |
+| `llm.defence.max_payload_lines` | a project file may not raise it |
+| `llm.defence.instruction_globs` | a project file may not remove an entry |

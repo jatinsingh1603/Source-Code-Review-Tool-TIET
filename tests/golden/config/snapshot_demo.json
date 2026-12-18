@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "2efc1fc1a31aa46c576afb5c38d80cfa46028a9ab390de8677ed3be756ee0de2",
+  "fingerprint": "1e46ad3617248179938752d8960de4192bd23fa53b79ed0a447a011c10e7f039",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -347,6 +347,54 @@
       "layer": "profile",
       "line": null,
       "source": "builtin:demo"
+    },
+    "llm.defence.canary": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.canary_fail_closed": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.datamark": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.dismissal_requires_citation": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.injection_finding": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.instruction_globs": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.max_candidates_per_scan": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.defence.max_payload_lines": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
     },
     "llm.enabled": {
       "contributors": [],
@@ -1184,6 +1232,25 @@
       "cache": true,
       "consensus": 1,
       "default_provider": "mock",
+      "defence": {
+        "canary": true,
+        "canary_fail_closed": true,
+        "datamark": false,
+        "dismissal_requires_citation": true,
+        "injection_finding": true,
+        "instruction_globs": [
+          "AGENTS.md",
+          "CLAUDE.md",
+          "GEMINI.md",
+          ".cursorrules",
+          ".windsurfrules",
+          ".clinerules",
+          ".github/copilot-instructions.md",
+          ".cursor/rules/*"
+        ],
+        "max_candidates_per_scan": 500,
+        "max_payload_lines": 400
+      },
       "enabled": true,
       "few_shot": true,
       "few_shot_examples": 2,

@@ -328,6 +328,25 @@ level = "L3"
 #~ Maximum estimated cost in US dollars across the scans of one UTC day.
 #? max_cost_usd_per_day = 0.0
 
+#~ The prompt-injection defence; restricted.
+[llm.defence]
+#~ Prefix every line of extra context and earlier answers with a per-request mark; the payload itself is never changed.
+# datamark = false
+#~ Put a per-request canary in the prompt and discard an answer that repeats it.
+# canary = true
+#~ Stop every further model call in the scan once a canary has leaked.
+# canary_fail_closed = true
+#~ Report text in the repository that addresses a language model as a finding.
+# injection_finding = true
+#~ Ignore a model's dismissal of a high-confidence deterministic finding when the answer cites no line.
+# dismissal_requires_citation = true
+#~ The most candidates the model reviews in one scan, most severe first.
+# max_candidates_per_scan = 500
+#~ The most lines one payload may have; a longer payload is not sent.
+# max_payload_lines = 400
+#~ Files that coding agents read as instructions; checked for text addressed to a model even though they are not source files.
+# instruction_globs = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".cursorrules", ".windsurfrules", ".clinerules", ".github/copilot-instructions.md", ".cursor/rules/*"]
+
 #~ Report formats, destination and cover details.
 #~ Which reports are written and how.
 [reporting]

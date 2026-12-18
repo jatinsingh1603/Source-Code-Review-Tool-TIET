@@ -467,7 +467,7 @@ class PrivacyPrepareStage:
                     PolicyDecisionRow.of(candidate.id, decision, withheld=skip, block_code=block)
                 )
                 resolved.append((candidate, level, skip))
-            limit = ctx.config.llm.effective_review_limit(provider)
+            limit = ctx.config.llm.effective_review_limit(provider, candidates=len(resolved))
             eligible = sorted(
                 (c for c, _, skip in resolved if not skip), key=review_rank
             )  # the fingerprint ends every tie

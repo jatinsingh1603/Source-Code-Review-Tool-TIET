@@ -49,6 +49,7 @@ _TRUE = frozenset({"1", "true"})
 # The documented list (glob syntax: ``*`` one segment, ``**`` one or more segments).
 RESTRICTED_PATTERNS: tuple[str, ...] = (
     "llm.providers.**",
+    "llm.defence.**",
     "engines.options.*.executable",
     "engines.options.*.args",
     "engines.options.*.env_passthrough",
@@ -248,6 +249,26 @@ def _switched_on(candidate: Any, baseline: Any) -> bool:
     return candidate is True and baseline is False
 
 
+def _switched_off(candidate: Any, baseline: Any) -> bool:
+    return candidate is False and baseline is True
+
+
+def _raised(candidate: Any, baseline: Any) -> bool:
+    numbers = (int, float)
+    return (
+        isinstance(candidate, numbers)
+        and isinstance(baseline, numbers)
+        and not isinstance(candidate, bool)
+        and candidate > baseline
+    )
+
+
+def _drops_items(candidate: Any, baseline: Any) -> bool:
+    new = set(split_csv(candidate)) if isinstance(candidate, list | str) else set()
+    old = set(split_csv(baseline)) if isinstance(baseline, list | str) else set()
+    return bool(old - new)
+
+
 def _skips_protected(candidate: Any, baseline: Any) -> bool:
     new = set(split_csv(candidate)) if isinstance(candidate, list | str) else set()
     old = set(split_csv(baseline)) if isinstance(baseline, list | str) else set()
@@ -263,6 +284,15 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "llm.enabled": _switched_on,
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,
+        # E24-01: the prompt-injection defence only ever gets stricter below the user file
+        "llm.defence.datamark": _switched_off,
+        "llm.defence.canary": _switched_off,
+        "llm.defence.canary_fail_closed": _switched_off,
+        "llm.defence.injection_finding": _switched_off,
+        "llm.defence.dismissal_requires_citation": _switched_off,
+        "llm.defence.max_candidates_per_scan": _raised,
+        "llm.defence.max_payload_lines": _raised,
+        "llm.defence.instruction_globs": _drops_items,
     }
 )
 

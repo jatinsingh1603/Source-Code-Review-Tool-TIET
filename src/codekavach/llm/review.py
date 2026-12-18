@@ -25,6 +25,7 @@ request. Without a resolver the loop does nothing and the undecided verdict is k
 """
 
 import importlib
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -44,6 +45,12 @@ from codekavach.llm.defence.output import (
     scrub_text,
     validate_verdict,
 )
+from codekavach.llm.defence.spotlight import (
+    BOUNDARY_FORGERY,
+    BoundaryForgery,
+    datamark,
+    make_delimiters,
+)
 from codekavach.llm.providers.base import (
     LLMProvider,
     OfflineProvider,
@@ -58,7 +65,7 @@ from codekavach.llm.providers.base import (
 )
 from codekavach.llm.schema.tasks import ExplainAnswer, RemediateAnswer, ReviewAnswer
 from codekavach.llm.tasks.base import CandidateFacts
-from codekavach.llm.tasks.templated import PERSPECTIVES, TemplatedTask
+from codekavach.llm.tasks.templated import PERSPECTIVES, PromptBoundaryError, TemplatedTask
 from codekavach.privacy.egress.session import Dispatch, EgressSession
 
 _log = get_logger("codekavach.llm.review")
@@ -162,6 +169,50 @@ def answer_text(provider: LLMProvider, raw: RawResponse) -> str:
     return extract_content(raw.body)
 
 
+HALTED: Final = "halted"
+TOO_LONG: Final = "too_long"
+CANARY_LEAK: Final = "canary_in_output"
+
+
+@dataclass
+class ReviewDefence:
+    """The ``[llm.defence]`` switches the reviewer applies (E24-01), shared by a scan's reviewers.
+
+    ``stop`` is one event for every reviewer of the scan: once a canary leaks with
+    ``canary_fail_closed`` on, no reviewer sends anything further, and the candidates not yet
+    reviewed keep their deterministic findings.
+    """
+
+    canary: bool = True
+    canary_fail_closed: bool = True
+    datamark: bool = False
+    max_payload_lines: int | None = None
+    stop: threading.Event = field(default_factory=threading.Event)
+
+    @property
+    def halted(self) -> bool:
+        """True once a leaked canary has stopped the scan's model calls."""
+        return self.stop.is_set()
+
+    def halt_on_canary(self) -> bool:
+        """Stop further calls when the policy says so; True when this call stopped them."""
+        if not self.canary_fail_closed or self.stop.is_set():
+            return False
+        self.stop.set()
+        return True
+
+    def too_long(self, payload: SanitisedPayload) -> bool:
+        """True when the payload has more lines than ``max_payload_lines`` allows."""
+        limit = self.max_payload_lines
+        return limit is not None and payload.text.line_count > limit
+
+    def mark(self, text: str) -> str:
+        """``text`` datamarked when the policy asks for it; the payload never passes here."""
+        if not self.datamark or not text:
+            return text
+        return datamark(text, make_delimiters())
+
+
 class Reviewer:
     """Reviews payloads with one provider through one egress session."""
 
@@ -177,8 +228,10 @@ class Reviewer:
         canary: str | None = None,
         repair_attempts: int = 1,
         combined: bool = False,
+        defence: ReviewDefence | None = None,
     ) -> None:
-        self._canary = canary or new_canary()
+        self._defence = defence or ReviewDefence()
+        self._canary = (canary or new_canary()) if self._defence.canary else ""
         self._first = COMBINED_TASK if combined else TRIAGE_TASK
         self._repairs = max(0, repair_attempts)
         self._provider = provider
@@ -250,10 +303,23 @@ class Reviewer:
     def _triage_attempt(  # noqa: PLR0911 - one return per outcome of the call
         self, payload: SanitisedPayload, facts: CandidateFacts, perspective: str, context: str
     ) -> tuple[LLMVerdict | None, str | None]:
+        if self._defence.halted:
+            return None, HALTED
         name = self._first
         task = self._task(name)
-        bound = _Bound(task, perspective=perspective, context=context, canary=self._canary)
-        result = self._dispatch(bound, payload)
+        bound = _Bound(
+            task,
+            perspective=perspective,
+            context=self._defence.mark(context),
+            canary=self._canary,
+        )
+        try:
+            result = self._dispatch(bound, payload)
+        except (PromptBoundaryError, BoundaryForgery):
+            # the material holds the delimiter twice over: nothing ambiguous is sent
+            self.counts.rejected += 1
+            _log.warning("llm_defence_block", code=BOUNDARY_FORGERY)
+            return None, "invalid"
         if result.kind == "blocked":
             self.counts.blocked += 1
             return None, "blocked"
@@ -298,6 +364,8 @@ class Reviewer:
         except OutputRejected as rejected:
             self.counts.rejected += 1
             _log.warning("llm_output_rejected", reason=rejected.reason)
+            if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
+                _log.warning("llm_defence_halt", code=CANARY_LEAK)
             return None, "invalid"
         self._accept(result)
         return cleaned, None
@@ -330,17 +398,28 @@ class Reviewer:
         prior: str,
     ) -> A | None:
         """One explain or remediate call; None on any problem (the verdict stays as it is)."""
+        if self._defence.halted:
+            return None
         task = self._task(name)
-        result = self._dispatch(_Bound(task, prior=prior, canary=self._canary), payload)
+        bound = _Bound(task, prior=self._defence.mark(prior), canary=self._canary)
+        try:
+            result = self._dispatch(bound, payload)
+        except (PromptBoundaryError, BoundaryForgery):
+            return None
         if result.kind != "answered":
             return None
+        answer: BaseModel | None = None
         try:
             text = answer_text(self._provider, RawResponse(result.status or 0, result.body))
             answer = task.parse_text(text)
             for piece in _strings(answer):
                 check_text(piece, canaries=(self._canary,), shingles=self._shingles[name])
-        except (ProviderError, ValueError, OutputRejected):
-            return None
+        except OutputRejected as rejected:
+            if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
+                _log.warning("llm_defence_halt", code=CANARY_LEAK)
+            answer = None
+        except (ProviderError, ValueError):
+            answer = None
         if not isinstance(answer, model):
             return None
         self._accept(result)
@@ -350,6 +429,8 @@ class Reviewer:
 
     def review(self, payload: SanitisedPayload) -> Outcome:
         """Review one payload."""
+        if self._defence.too_long(payload):
+            return Outcome(failure=TOO_LONG)
         facts = CandidateFacts.from_payload(payload)
         verdicts: list[LLMVerdict] = []
         context = ""

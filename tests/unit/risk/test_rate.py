@@ -19,6 +19,7 @@ from tests.support.factories import (
     SAMPLE_LINE,
     SAMPLE_PATH,
     make_candidate,
+    make_location,
 )
 from tests.support.pipeline import make_run_context
 
@@ -128,6 +129,19 @@ def test_a_dismissing_verdict_keeps_the_finding_open_and_records_the_reasoning(
     assert finding.confidence is Confidence.LOW
     assert finding.remediation == "Use a parameterised query."
     assert summary.findings_total == 1 and summary.candidates_reviewed_by_llm == 1
+
+
+def test_an_uncited_dismissal_leaves_a_high_confidence_finding_as_it_was(tmp_path: Path) -> None:
+    sure = make_candidate(engine_confidence=Confidence.HIGH)
+    (finding,), _, _ = rate(tmp_path, [sure], [verdict(False)])
+    assert finding.confidence is Confidence.HIGH and finding.status is FindingStatus.OPEN
+
+
+def test_a_cited_dismissal_still_lowers_the_confidence(tmp_path: Path) -> None:
+    sure = make_candidate(engine_confidence=Confidence.HIGH)
+    cited = verdict(False, cited_locations=(make_location(),))
+    (finding,), _, _ = rate(tmp_path, [sure], [cited])
+    assert finding.confidence is Confidence.LOW
 
 
 def test_a_dropped_verdict_adds_no_model_text(tmp_path: Path) -> None:

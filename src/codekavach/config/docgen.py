@@ -54,6 +54,9 @@ _COMPARATOR_TEXT = {
     "_level_looser": "may not lower the level",
     "_switched_on": "may not switch it on",
     "_skips_protected": "may not skip a protected stage",
+    "_switched_off": "may not switch it off",
+    "_raised": "may not raise it",
+    "_drops_items": "may not remove an entry",
 }
 HEADER = """# Configuration reference
 

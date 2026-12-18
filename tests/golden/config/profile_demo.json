@@ -85,6 +85,25 @@
     "cache": true,
     "consensus": 1,
     "default_provider": "mock",
+    "defence": {
+      "canary": true,
+      "canary_fail_closed": true,
+      "datamark": false,
+      "dismissal_requires_citation": true,
+      "injection_finding": true,
+      "instruction_globs": [
+        "AGENTS.md",
+        "CLAUDE.md",
+        "GEMINI.md",
+        ".cursorrules",
+        ".windsurfrules",
+        ".clinerules",
+        ".github/copilot-instructions.md",
+        ".cursor/rules/*"
+      ],
+      "max_candidates_per_scan": 500,
+      "max_payload_lines": 400
+    },
     "enabled": true,
     "few_shot": true,
     "few_shot_examples": 2,

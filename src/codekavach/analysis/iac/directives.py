@@ -16,11 +16,14 @@ configuration files and in the files that coding agents read as instructions; hi
 are matched in every file, because no ordinary text needs them.
 """
 
+import fnmatch
 import re
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Final
 
 from codekavach.analysis.iac.common import Issue
+from codekavach.config.models.llm import DEFAULT_INSTRUCTION_GLOBS
 from codekavach.core.models import Confidence, Language, Severity
 
 RULE_DIRECTIVE: Final = "llm-directive-in-repository"
@@ -30,18 +33,9 @@ CWE_LLM_PROMPTING: Final = 1427  # Improper Neutralization of Input Used for LLM
 CWE_MISREPRESENTATION: Final = 451  # User Interface Misrepresentation of Critical Information
 MAX_LINE: Final = 4000
 
-# Files that coding agents read as instructions; checked for phrases even though they are prose.
-INSTRUCTION_FILES: Final = frozenset(
-    {
-        "agents.md",
-        "claude.md",
-        "gemini.md",
-        ".cursorrules",
-        ".windsurfrules",
-        ".clinerules",
-        "copilot-instructions.md",
-    }
-)
+# Files that coding agents read as instructions (AGENTS.md, CLAUDE.md, .cursorrules and the like):
+# the default of ``llm.defence.instruction_globs``. They are checked for phrases although prose.
+INSTRUCTION_GLOBS: Final = DEFAULT_INSTRUCTION_GLOBS
 
 _TAG: Final = re.compile(r"[\U000e0000-\U000e007f]+")
 # A subdivision flag is a black flag, tag letters and a cancel tag: the one ordinary use of tags.
@@ -70,14 +64,33 @@ _MESSAGES: Final = {
 }
 
 
-def reads_phrases(path: str, language: Language) -> bool:
+def is_instruction_file(path: str, globs: Iterable[str] = INSTRUCTION_GLOBS) -> bool:
+    """True when ``path`` matches one of ``globs``, ignoring case, in any directory.
+
+    A glob without a slash is matched against the file name; one with a slash against the path
+    and against every trailing part of it, so ``.github/copilot-instructions.md`` also matches in a
+    vendored sub-project.
+    """
+    parts = PurePosixPath(path.lower()).parts
+    for glob in (each.lower() for each in globs):
+        if "/" not in glob:
+            if parts and fnmatch.fnmatchcase(parts[-1], glob):
+                return True
+        elif any(fnmatch.fnmatchcase("/".join(parts[i:]), glob) for i in range(len(parts))):
+            return True
+    return False
+
+
+def reads_phrases(path: str, language: Language, globs: Iterable[str] = INSTRUCTION_GLOBS) -> bool:
     """True when ``path`` is checked for phrases: code, configuration or an agent's instructions."""
-    return language is not Language.UNKNOWN or PurePosixPath(path).name.lower() in INSTRUCTION_FILES
+    return language is not Language.UNKNOWN or is_instruction_file(path, globs)
 
 
-def check_directives(path: str, language: Language, text: str) -> list[Issue]:
+def check_directives(
+    path: str, language: Language, text: str, *, globs: Iterable[str] = INSTRUCTION_GLOBS
+) -> list[Issue]:
     """One issue per rule and line; each names a rule and a line, never the line's content."""
-    phrases = reads_phrases(path, language)
+    phrases = reads_phrases(path, language, globs)
     issues: list[Issue] = []
     for number, line in enumerate(text.splitlines(), start=1):
         if line.isascii():

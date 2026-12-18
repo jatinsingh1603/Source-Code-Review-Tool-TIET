@@ -20,6 +20,7 @@ from tests.support.config import ConfigSandbox, to_toml
 
 DOCUMENTED = (
     "llm.providers.**",
+    "llm.defence.**",
     "engines.options.*.executable",
     "engines.options.*.args",
     "engines.options.*.env_passthrough",

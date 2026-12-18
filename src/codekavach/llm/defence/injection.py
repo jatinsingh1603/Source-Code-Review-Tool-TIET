@@ -19,9 +19,10 @@ this module.
 """
 
 import re
-import secrets
 from dataclasses import dataclass
 from typing import Final
+
+from codekavach.llm.defence.canary import make_canary
 
 MARKER: Final = "[removed: instruction-like text]"
 
@@ -113,5 +114,5 @@ def neutralise(text: str) -> tuple[str, InjectionReport]:
 
 
 def new_canary() -> str:
-    """A random token for tests and probes; a response that contains it obeyed a planted order."""
-    return f"CANARY-{secrets.token_hex(6)}"
+    """A new per-request canary (``defence.canary.make_canary``)."""
+    return make_canary()

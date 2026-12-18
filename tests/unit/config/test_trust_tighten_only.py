@@ -28,6 +28,46 @@ def keys(candidate: dict[str, Any], base: dict[str, Any], prefix: str = "") -> l
 # (key, baseline sections, looser candidate, tighter-or-equal candidate)
 MATRIX: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]] = [
     (
+        "llm.defence.canary",
+        {},
+        {"llm": {"defence": {"canary": False}}},
+        {"llm": {"defence": {"canary": True}}},
+    ),
+    (
+        "llm.defence.datamark",
+        {"llm": {"defence": {"datamark": True}}},
+        {"llm": {"defence": {"datamark": False}}},
+        {"llm": {"defence": {"datamark": True}}},
+    ),
+    (
+        "llm.defence.max_payload_lines",
+        {},
+        {"llm": {"defence": {"max_payload_lines": 5000}}},
+        {"llm": {"defence": {"max_payload_lines": 100}}},
+    ),
+    (
+        "llm.defence.instruction_globs",
+        {},
+        {"llm": {"defence": {"instruction_globs": ["AGENTS.md"]}}},
+        {
+            "llm": {
+                "defence": {
+                    "instruction_globs": [
+                        "AGENTS.md",
+                        "CLAUDE.md",
+                        "GEMINI.md",
+                        ".cursorrules",
+                        ".windsurfrules",
+                        ".clinerules",
+                        ".github/copilot-instructions.md",
+                        ".cursor/rules/*",
+                        "docs/AI.md",
+                    ]
+                }
+            }
+        },
+    ),
+    (
         "privacy.level",
         {"privacy": {"level": "L3"}},
         {"privacy": {"level": "L2"}},
@@ -87,6 +127,14 @@ def test_table_covers_the_documented_keys() -> None:
         "llm.enabled",
         "scan.follow_symlinks",
         "scan.skip_stages",
+        "llm.defence.datamark",
+        "llm.defence.canary",
+        "llm.defence.canary_fail_closed",
+        "llm.defence.injection_finding",
+        "llm.defence.dismissal_requires_citation",
+        "llm.defence.max_candidates_per_scan",
+        "llm.defence.max_payload_lines",
+        "llm.defence.instruction_globs",
     }
 
 

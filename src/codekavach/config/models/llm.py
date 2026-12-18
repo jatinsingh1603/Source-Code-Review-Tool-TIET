@@ -446,6 +446,81 @@ class ProviderSettings(SectionModel):
             )
 
 
+DEFAULT_INSTRUCTION_GLOBS: Final = (
+    "AGENTS.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    ".cursorrules",
+    ".windsurfrules",
+    ".clinerules",
+    ".github/copilot-instructions.md",
+    ".cursor/rules/*",
+)
+
+
+class DefenceSettings(SectionModel):
+    """The prompt-injection defence (E24-01); every key is restricted.
+
+    A scanned repository is the attacker in this threat model, so its own configuration may set
+    none of these, even when the project has been trusted. Fencing the client material with a
+    per-request delimiter is not a setting: it is always on.
+    """
+
+    datamark: bool = Field(
+        default=False,
+        description=(
+            "Prefix every line of extra context and earlier answers with a per-request mark; "
+            "the payload itself is never changed."
+        ),
+        json_schema_extra=restricted(),
+    )
+    canary: bool = Field(
+        default=True,
+        description="Put a per-request canary in the prompt and discard an answer that repeats it.",
+        json_schema_extra=restricted(),
+    )
+    canary_fail_closed: bool = Field(
+        default=True,
+        description="Stop every further model call in the scan once a canary has leaked.",
+        json_schema_extra=restricted(),
+    )
+    injection_finding: bool = Field(
+        default=True,
+        description="Report text in the repository that addresses a language model as a finding.",
+        json_schema_extra=restricted(),
+    )
+    dismissal_requires_citation: bool = Field(
+        default=True,
+        description=(
+            "Ignore a model's dismissal of a high-confidence deterministic finding when the "
+            "answer cites no line."
+        ),
+        json_schema_extra=restricted(),
+    )
+    max_candidates_per_scan: Annotated[
+        int, in_range(1, 100_000, "llm.defence.max_candidates_per_scan")
+    ] = Field(
+        default=500,
+        description="The most candidates the model reviews in one scan, most severe first.",
+        json_schema_extra={**restricted(), **bounds(1, 100_000)},
+    )
+    max_payload_lines: Annotated[int, in_range(1, 100_000, "llm.defence.max_payload_lines")] = (
+        Field(
+            default=400,
+            description="The most lines one payload may have; a longer payload is not sent.",
+            json_schema_extra={**restricted(), **bounds(1, 100_000)},
+        )
+    )
+    instruction_globs: list[str] = Field(
+        default_factory=lambda: list(DEFAULT_INSTRUCTION_GLOBS),
+        description=(
+            "Files that coding agents read as instructions; checked for text addressed to a "
+            "model even though they are not source files."
+        ),
+        json_schema_extra=restricted(),
+    )
+
+
 class LLMSettings(SectionModel):
     """How findings are sent to language models, and which ones."""
 
@@ -542,6 +617,11 @@ class LLMSettings(SectionModel):
     budget: BudgetSettings = Field(
         default_factory=BudgetSettings, description="Limits for one scan."
     )
+    defence: DefenceSettings = Field(
+        default_factory=DefenceSettings,
+        description="The prompt-injection defence; restricted.",
+        json_schema_extra=restricted(),
+    )
     providers: dict[ProviderId, ProviderSettings] = Field(
         default_factory=dict,
         description="Named providers; mock is always present.",
@@ -605,17 +685,27 @@ class LLMSettings(SectionModel):
             return bool(provider.options.get("serial", False))
         return self.review_mode is ReviewMode.COMBINED
 
-    def effective_review_limit(self, provider: ProviderSettings) -> int | None:
+    def effective_review_limit(
+        self, provider: ProviderSettings, *, candidates: int | None = None
+    ) -> int | None:
         """How many candidates the model reviews, most severe first; ``None`` for all.
 
         ``llm.review_limit`` wins (0 means all); otherwise the provider's ``options.review_limit``.
+        Given the number of ``candidates``, the result is capped at
+        ``llm.defence.max_candidates_per_scan`` when that cap would bind (E24-01), so a repository
+        cannot use volume to push a finding out of review unnoticed: the rest are recorded as not
+        reviewed.
         """
         if self.review_limit is not None:
-            return self.review_limit or None
-        raw = provider.options.get("review_limit")
-        if isinstance(raw, int) and not isinstance(raw, bool) and raw > 0:
-            return raw
-        return None
+            limit = self.review_limit or None
+        else:
+            raw = provider.options.get("review_limit")
+            positive = isinstance(raw, int) and not isinstance(raw, bool) and raw > 0
+            limit = raw if positive and isinstance(raw, int) else None
+        cap = self.defence.max_candidates_per_scan
+        if candidates is not None and (limit or candidates) > cap:
+            return cap
+        return limit
 
     def selected_provider(self) -> tuple[str, ProviderSettings]:
         """The provider this scan uses: the named default, or the first usable one for ``auto``.
