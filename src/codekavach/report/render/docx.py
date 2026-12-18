@@ -7,31 +7,55 @@ contents field, executive summary, scope, methodology, rating method, findings s
 findings with highlighted, line-numbered evidence, roadmap, privacy attestation and appendices.
 Headers carry the classification, footers the report id and a page-number field. Word fills the
 table of contents when the document is opened and fields are updated (F9); the placeholder says
-so rather than pretending the page numbers are already there. A client Word template (docxtpl) is
-not supported yet.
+so rather than pretending the page numbers are already there.
+
+A client Word template (``reporting.docx.template``) is filled through the optional
+``report-docx-template`` extra (docxtpl) in a sandboxed, autoescaping Jinja environment. Without
+the extra the format fails with ``missing_optional_extra``, unless ``template_fallback`` asks for
+the programmatic document instead.
+
+Evidence is kept readable and inert: each snippet row is marked so Word does not split it across
+pages, a snippet of up to ``KEEP_TOGETHER_LINES`` lines is kept on one page, every code run names
+the monospace font for all four scripts as well as through the code style (Word substitutes fonts
+silently otherwise) and has proofing switched off. Text never becomes a field: field braces and
+formula prefixes stay literal run text, and bidirectional control characters are shown as their
+code point so they cannot reorder what the reader sees.
 """
 
+import importlib
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.model.finding_view import FindingView
-from codekavach.report.render.annex import add_annex_docx, annex_for
+from codekavach.report.model.finding_view import EvidenceView, FindingView
+from codekavach.report.render.annex import add_annex_docx, annex_data, annex_for
+from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import disclosure_label
 from codekavach.report.render.snippets import token_rows
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
 
 MONO: Final = "Consolas"
+CODE_STYLE: Final = "CodeKavach Code"
+KEEP_TOGETHER_LINES: Final = 40  # a longer snippet may break across pages, row by row
+TEMPLATE_EXTRA: Final = "report-docx-template"
 # Characters XML 1.0 cannot carry (lxml refuses them): C0 controls other than tab, LF and CR,
 # lone surrogates and U+FFFE/U+FFFF. A form feed in scanned source is common.
 _XML_INVALID: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+# Bidirectional controls (Trojan Source): marks, embeddings, overrides and isolates.
+_BIDI: Final = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
 
 def _xml(text: object) -> str:
-    """``text`` with every XML-invalid character replaced by U+FFFD."""
-    return _XML_INVALID.sub("\ufffd", str(text))
+    """``text`` safe for a Word run.
+
+    Every XML-invalid character becomes U+FFFD and every bidirectional control its visible code
+    point, such as ``[U+202E]``.
+    """
+    cleaned = _XML_INVALID.sub("\ufffd", str(text))
+    return _BIDI.sub(lambda match: f"[U+{ord(match.group()):04X}]", cleaned)
 
 
 class DocxUnavailableError(RuntimeError):
@@ -53,8 +77,10 @@ class _Builder:
         from docx.oxml import OxmlElement  # noqa: PLC0415
         from docx.oxml.ns import qn  # noqa: PLC0415
         from docx.shared import Mm, Pt, RGBColor  # noqa: PLC0415
+        from docx.table import _Cell  # noqa: PLC0415
 
         self.docx, self.align, self.Oxml, self.qn = docx, WD_ALIGN_PARAGRAPH, OxmlElement, qn
+        self.Cell = _Cell
         self.Pt, self.Mm, self.RGB = Pt, Mm, RGBColor
         self.theme = theme
         self.doc = docx.Document()
@@ -71,6 +97,65 @@ class _Builder:
             style.font.name = "Calibri"
             style.font.size = Pt(size)
             style.font.color.rgb = RGBColor.from_string(_hex(theme.brand))
+        from docx.enum.style import WD_STYLE_TYPE  # noqa: PLC0415
+
+        code = styles.add_style(CODE_STYLE, WD_STYLE_TYPE.CHARACTER)
+        code.font.name, code.font.no_proof = MONO, True
+        self.mono(code.element.get_or_add_rPr())
+        self.code_style_id: str = code.style_id
+        self.grid_id: str = styles["Table Grid"].style_id
+
+    def mono(self, rpr: Any) -> None:
+        """Name the monospace font for every script in the run properties ``rpr``."""
+        fonts = rpr.get_or_add_rFonts()
+        for script in ("ascii", "hAnsi", "eastAsia", "cs"):
+            fonts.set(self.qn(f"w:{script}"), MONO)
+
+    def code_run(
+        self,
+        paragraph: Any,
+        text: str,
+        size: float,
+        *,
+        bold: bool = False,
+        italic: bool = False,
+        colour: str | None = None,
+    ) -> None:
+        """Append a monospace run in the code style with proofing off to ``paragraph``.
+
+        The run is written as XML in one pass: python-docx's property setters search the run
+        properties on every call, which made a 500-finding report miss its budget.
+        """
+        qn = self.qn
+
+        def sub(parent: Any, tag: str) -> Any:
+            child = parent.makeelement(tag, {})
+            parent.append(child)
+            return child
+
+        run = sub(paragraph._p, qn("w:r"))
+        props = sub(run, qn("w:rPr"))
+        sub(props, qn("w:rStyle")).set(qn("w:val"), self.code_style_id)
+        fonts = sub(props, qn("w:rFonts"))
+        for script in ("ascii", "hAnsi", "eastAsia", "cs"):
+            fonts.set(qn(f"w:{script}"), MONO)
+        if bold:
+            sub(props, qn("w:b"))
+        if italic:
+            sub(props, qn("w:i"))
+        sub(props, qn("w:noProof"))
+        if colour:
+            sub(props, qn("w:color")).set(qn("w:val"), _hex(colour))
+        sub(props, qn("w:sz")).set(qn("w:val"), str(round(size * 2)))
+        body = sub(run, qn("w:t"))
+        body.set(qn("xml:space"), "preserve")
+        body.text = _xml(text)
+
+    def keep_row(self, row: Any) -> None:
+        """Ask Word not to split ``row`` across a page break."""
+        props = row._tr.get_or_add_trPr()
+        if props.find(self.qn("w:cantSplit")) is None:
+            props.insert(0, self.Oxml("w:cantSplit"))
 
     def rgb(self, value: str) -> Any:
         return self.RGB.from_string(_hex(value))
@@ -121,42 +206,46 @@ class _Builder:
                 run.font.color.rgb = self.rgb(colour)
         return paragraph
 
+    def grid(self, table: Any) -> Any:
+        """Give ``table`` the grid style by id (a lookup by name scans every style)."""
+        table._tbl.tblPr.style = self.grid_id
+        return table
+
+    def cells(self, row: Any, table: Any) -> list[Any]:
+        """The cells of ``row`` alone: _Row.cells walks the whole table on every call."""
+        return [self.Cell(tc, table) for tc in row._tr.tc_lst]
+
     def table(
         self, header: list[str], rows: list[list[str]], widths: list[float] | None = None
     ) -> Any:
-        table = self.doc.add_table(rows=1, cols=len(header))
-        table.style = "Table Grid"
+        table = self.grid(self.doc.add_table(rows=1, cols=len(header)))
+        mm = [self.Mm(width) for width in widths] if widths else []
+        head = self.cells(table.rows[0], table)
         for index, name in enumerate(header):
-            cell = table.rows[0].cells[index]
-            cell.text = ""
-            run = cell.paragraphs[0].add_run(_xml(name))
+            run = head[index].paragraphs[0].add_run(_xml(name))
             run.bold = True
             run.font.size = self.Pt(8.5)
             run.font.color.rgb = self.rgb("#ffffff")
-            self.shade(cell, self.theme.brand_dark)
+            self.shade(head[index], self.theme.brand_dark)
+        for index, width in enumerate(mm):
+            head[index].width = width
         for values in rows:
-            cells = table.add_row().cells
+            cells = self.cells(table.add_row(), table)
             for index, value in enumerate(values):
-                cells[index].text = ""
                 run = cells[index].paragraphs[0].add_run(_xml(value))
                 run.font.size = self.Pt(8.5)
-        if widths:
-            for row in table.rows:
-                for index, width in enumerate(widths):
-                    row.cells[index].width = self.Mm(width)
+            for index, width in enumerate(mm):
+                cells[index].width = width
         return table
 
     def kv(self, rows: list[tuple[str, str]]) -> Any:
-        table = self.doc.add_table(rows=0, cols=2)
-        table.style = "Table Grid"
+        table = self.grid(self.doc.add_table(rows=0, cols=2))
         for key, value in rows:
-            cells = table.add_row().cells
-            cells[0].text = ""
+            cells = self.cells(table.add_row(), table)
             run = cells[0].paragraphs[0].add_run(_xml(key))
             run.bold = True
             run.font.size = self.Pt(9)
             self.shade(cells[0], self.theme.panel)
-            cells[1].text = ""
             cells[1].paragraphs[0].add_run(_xml(value)).font.size = self.Pt(9)
             cells[0].width, cells[1].width = self.Mm(50), self.Mm(124)
         return table
@@ -192,21 +281,52 @@ def _cover(b: _Builder, doc: ReportDocument) -> None:
     b.doc.add_page_break()  # type: ignore[no-untyped-call]
 
 
+def _snippet(b: _Builder, evidence: EvidenceView) -> None:
+    """One evidence snippet: unsplittable rows, kept on one page when short, inert code runs."""
+    rows = token_rows(evidence)
+    together = len(rows) <= KEEP_TOGETHER_LINES
+    caption = b.para(
+        f"Evidence: {evidence.path}, line {evidence.start_line}"
+        + (" (secrets masked)" if evidence.masked_values else ""),
+        bold=True,
+        colour=b.theme.brand,
+    )
+    caption.paragraph_format.keep_with_next = together
+    table = b.grid(b.doc.add_table(rows=0, cols=2))
+    for index, row in enumerate(rows, start=1):
+        line = table.add_row()
+        b.keep_row(line)
+        cells = b.cells(line, table)
+        cells[0].width, cells[1].width = b.Mm(12), b.Mm(162)
+        b.code_run(cells[0].paragraphs[0], str(row.number), 7.5, colour=b.theme.muted)
+        paragraph = cells[1].paragraphs[0]
+        for run in row.runs:
+            b.code_run(
+                paragraph, run.text, 7.5, bold=run.bold, italic=run.italic, colour=run.colour
+            )
+        if together and index < len(rows):
+            for cell in cells:
+                cell.paragraphs[0].paragraph_format.keep_with_next = True
+        fill = "#fff4cc" if row.marked else "#f7f8fb"
+        b.shade(cells[0], fill)
+        b.shade(cells[1], fill)
+
+
 def _finding(b: _Builder, v: FindingView) -> None:
     heading = b.doc.add_heading(level=3)
     heading.add_run(_xml(f"{v.report_id}  ")).font.color.rgb = b.rgb(b.theme.muted)
     heading.add_run(_xml(v.title))
     facts = b.doc.add_table(rows=1, cols=4)
-    facts.style = "Table Grid"
-    b.severity_cell(facts.rows[0].cells[0], v.severity)
+    b.grid(facts)
+    first = b.cells(facts.rows[0], facts)
+    b.severity_cell(first[0], v.severity)
     values = [
         f"Risk {v.likelihood} x {v.impact_level} = {v.risk_score} ({v.risk_band})",
         f"Confidence {v.confidence} · {v.status.replace('_', ' ')}",
         f"{v.priority} · {v.lane}",
     ]
     for index, value in enumerate(values, start=1):
-        cell = facts.rows[0].cells[index]
-        cell.text = ""
+        cell = first[index]
         cell.paragraphs[0].add_run(_xml(value)).font.size = b.Pt(8.5)
     b.kv(
         [
@@ -225,31 +345,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
     b.para("Description", bold=True, colour=b.theme.brand)
     b.para(v.description)
     for evidence in v.evidence:
-        b.para(
-            f"Evidence: {evidence.path}, line {evidence.start_line}"
-            + (" (secrets masked)" if evidence.masked_values else ""),
-            bold=True,
-            colour=b.theme.brand,
-        )
-        rows = token_rows(evidence)
-        table = b.doc.add_table(rows=0, cols=2)
-        table.style = "Table Grid"
-        for row in rows:
-            cells = table.add_row().cells
-            cells[0].width, cells[1].width = b.Mm(12), b.Mm(162)
-            number = cells[0].paragraphs[0].add_run(str(row.number))
-            number.font.name, number.font.size = MONO, b.Pt(7.5)
-            number.font.color.rgb = b.rgb(b.theme.muted)
-            paragraph = cells[1].paragraphs[0]
-            for run in row.runs:
-                r = paragraph.add_run(_xml(run.text))
-                r.font.name, r.font.size = MONO, b.Pt(7.5)
-                r.bold, r.italic = run.bold, run.italic
-                if run.colour:
-                    r.font.color.rgb = b.rgb(run.colour)
-            fill = "#fff4cc" if row.marked else "#f7f8fb"
-            b.shade(cells[0], fill)
-            b.shade(cells[1], fill)
+        _snippet(b, evidence)
     if v.flow:
         b.para("Data flow", bold=True, colour=b.theme.brand)
         b.table(
@@ -295,11 +391,8 @@ def _fill_contents(b: _Builder, toc: Any) -> None:
     F9" note under Contents. The headings stand in until Word adds the page numbers.
     """
     skip = {"Document control", "Contents"}
-    names = [
-        p.text
-        for p in b.doc.paragraphs
-        if p.style is not None and p.style.name == "Heading 1" and p.text not in skip
-    ]
+    heading = b.doc.styles["Heading 1"].style_id
+    names = [p.text for p in b.doc.paragraphs if p._p.style == heading and p.text not in skip]
     result = toc.runs[1]  # begin and separate, the result, then end (see _Builder.field)
     for index, name in enumerate(names):
         if index:
@@ -308,9 +401,17 @@ def _fill_contents(b: _Builder, toc: Any) -> None:
 
 
 def build_docx(  # noqa: PLR0912, PLR0915
-    doc: ReportDocument, out: Path, theme: Theme, *, annex: ComplianceAnnex | None = None
+    doc: ReportDocument,
+    out: Path,
+    theme: Theme,
+    *,
+    annex: ComplianceAnnex | None = None,
+    include_toc: bool = True,
 ) -> None:
-    """Write the Word document for ``doc`` to ``out``; ``annex`` defaults to the default set."""
+    """Write the Word document for ``doc`` to ``out``.
+
+    ``annex`` defaults to the default framework set; ``include_toc`` adds the contents field.
+    """
     b = _Builder(theme)
     section = b.doc.sections[0]
     header = section.header.paragraphs[0]
@@ -347,10 +448,14 @@ def build_docx(  # noqa: PLR0912, PLR0915
             [50, 60, 64],
         )
         b.para(c.disclaimer, size=8, colour=theme.muted)
-    b.doc.add_heading("Contents", level=1)
-    toc = b.doc.add_paragraph()
-    b.field(toc, 'TOC \\o "1-3" \\h \\z \\u', "")
-    b.para("Page numbers appear when Word updates the contents (F9).", size=8, colour=theme.muted)
+    toc = None
+    if include_toc:
+        b.doc.add_heading("Contents", level=1)
+        toc = b.doc.add_paragraph()
+        b.field(toc, 'TOC \\o "1-3" \\h \\z \\u', "")
+        b.para(
+            "Page numbers appear when Word updates the contents (F9).", size=8, colour=theme.muted
+        )
     b.doc.add_page_break()  # type: ignore[no-untyped-call]
 
     b.doc.add_heading("1 Executive summary", level=1)
@@ -432,7 +537,7 @@ def build_docx(  # noqa: PLR0912, PLR0915
         [24, 18, 60, 18, 40, 14],
     )
     for index, v in enumerate(doc.views, start=1):
-        b.severity_cell(table.rows[index].cells[1], v.severity)
+        b.severity_cell(b.cells(table.rows[index], table)[1], v.severity)
 
     b.doc.add_heading("6 Detailed findings", level=1)
     for v in doc.views:
@@ -488,7 +593,8 @@ def build_docx(  # noqa: PLR0912, PLR0915
     b.doc.add_heading("Limitations", level=2)
     for limitation in doc.limitations:
         b.para(f"{limitation.id} ({limitation.kind}): {limitation.statement}", style="List Bullet")
-    _fill_contents(b, toc)
+    if toc is not None:
+        _fill_contents(b, toc)
     props = b.doc.core_properties
     props.title = _xml(f"{doc.title}: {doc.project_name}")
     props.author = _xml(doc.organisation)
@@ -496,6 +602,86 @@ def build_docx(  # noqa: PLR0912, PLR0915
     props.keywords = _xml(doc.classification)
     out.parent.mkdir(parents=True, exist_ok=True)
     b.doc.save(str(out))
+
+
+def template_context(doc: ReportDocument, annex: ComplianceAnnex) -> dict[str, Any]:
+    """The plain values a client Word template sees, every string made safe for a run."""
+    report = {
+        "id": doc.report_id,
+        "title": doc.title,
+        "project": doc.project_name,
+        "classification": doc.classification,
+        "prepared_for": doc.prepared_for,
+        "prepared_by": doc.organisation,
+        "version": doc.version,
+        "issue_date": doc.control.issue_date if doc.control else "",
+        "posture": doc.facts.posture if doc.facts else "",
+    }
+    findings = [
+        {
+            "id": v.report_id,
+            "severity": v.severity,
+            "title": v.title,
+            "cwe": v.cwe_label,
+            "owasp": v.owasp_label,
+            "location": v.location_label,
+            "status": v.status.replace("_", " "),
+            "description": v.description,
+            "impact": v.impact,
+            "fix_now": v.remediation_short_term,
+            "prevent": v.remediation_long_term,
+        }
+        for v in doc.views
+    ]
+    safe: dict[str, Any] = _safe(
+        {"report": report, "findings": findings, "annex": annex_data(annex)}
+    )
+    return safe
+
+
+def _safe(value: Any) -> Any:
+    if isinstance(value, str):
+        return _xml(value)
+    if isinstance(value, Mapping):
+        return {key: _safe(item) for key, item in value.items()}
+    if isinstance(value, list | tuple):
+        return [_safe(item) for item in value]
+    return value
+
+
+def render_template(doc: ReportDocument, out: Path, template: Path, annex: ComplianceAnnex) -> None:
+    """Fill the client Word ``template`` for ``doc`` and write it to ``out``.
+
+    The template runs in a sandboxed Jinja environment with autoescaping on, so a finding's text
+    cannot reach template code or inject document XML.
+
+    Raises:
+        RenderError: ``missing_optional_extra`` without docxtpl, ``asset_not_found`` without the
+            template file, ``template_error`` when the template does not render.
+    """
+    try:
+        docxtpl = importlib.import_module("docxtpl")  # optional extra, licence LGPL-2.1-only
+    except ImportError as error:
+        raise RenderError(
+            f"a Word template needs the {TEMPLATE_EXTRA} extra (docxtpl)",
+            reason_code="missing_optional_extra",
+        ) from error
+    if not template.is_file():
+        raise RenderError(f"Word template not found: {template}", reason_code="asset_not_found")
+    from jinja2 import TemplateError  # noqa: PLC0415
+    from jinja2.sandbox import SandboxedEnvironment  # noqa: PLC0415
+
+    filled = docxtpl.DocxTemplate(str(template))
+    try:
+        filled.render(
+            template_context(doc, annex),
+            jinja_env=SandboxedEnvironment(autoescape=True),
+            autoescape=True,
+        )
+    except TemplateError as error:
+        raise RenderError(f"Word template did not render: {error}") from error
+    out.parent.mkdir(parents=True, exist_ok=True)
+    filled.save(str(out))
 
 
 class DocxRenderer:
@@ -508,14 +694,28 @@ class DocxRenderer:
     def render(
         self, doc: ReportDocument, out: Path, *, theme: Theme | None = None, context: Any = None
     ) -> Path:
-        """Write ``doc`` to ``out``.
+        """Write ``doc`` to ``out``, through the client template when ``reporting.docx`` names one.
 
         Raises:
             DocxUnavailableError: python-docx is not installed.
+            RenderError: the template cannot be used and no fallback was asked for.
         """
+        settings = getattr(context, "docx", None)
+        template = getattr(settings, "template", None)
+        annex = annex_for(doc, context)
+        if isinstance(template, Path):
+            try:
+                render_template(doc, out, template, annex)
+            except RenderError as error:
+                fallback = getattr(settings, "template_fallback", False) is True
+                if error.reason_code != "missing_optional_extra" or not fallback:
+                    raise
+            else:
+                return out
         try:
             import docx  # noqa: F401, PLC0415 - optional extra
         except ImportError as error:
             raise DocxUnavailableError("install the reports extra for DOCX output") from error
-        build_docx(doc, out, theme or DEFAULT_THEME, annex=annex_for(doc, context))
+        include_toc = getattr(settings, "include_toc_field", True) is not False
+        build_docx(doc, out, theme or DEFAULT_THEME, annex=annex, include_toc=include_toc)
         return out

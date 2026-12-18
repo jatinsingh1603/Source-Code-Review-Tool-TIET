@@ -688,6 +688,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.report.render.docx",
         "codekavach.report.render.exports",
         "codekavach.report.render.manifest",
+        "codekavach.report.render.signing",
         "codekavach.report.render.snippets",
         "codekavach.report.render.theme",
         "codekavach.report.render.xlsx",

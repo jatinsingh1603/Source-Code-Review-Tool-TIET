@@ -23,6 +23,7 @@ from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.annex import annex_for
 from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import render_html
+from codekavach.report.render.signing import check_signing
 from codekavach.report.render.theme import Theme
 
 _log = get_logger("codekavach.report")
@@ -88,7 +89,9 @@ class PdfRenderer:
 
         Raises:
             PdfUnavailableError: WeasyPrint or its system libraries cannot be loaded.
+            RenderError: a signature was asked for and cannot be made (``check_signing``).
         """
+        check_signing(getattr(context, "integrity", None))
         try:
             weasyprint = _import_weasyprint()
         except ImportError as error:

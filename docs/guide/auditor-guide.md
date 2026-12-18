@@ -24,6 +24,14 @@ The annex presents evidence against a clause; it does not state that the client 
 
 The annex is part of the HTML, PDF and Word reports, and `codekavach report --format annex` writes it on its own as `report.annex.html` (the renderer writes a PDF or Word file when the target ends in `.pdf` or `.docx`). `annex` and `delta` are renderer names, accepted by `--format` because the command checks formats against the installed renderers. `reporting.formats` cannot list them yet: that setting is typed by the `ReportFormat` enum, whose values are part of the configuration file format, so adding them is a follow-up that needs a `config_version` change.
 
+### 1.2 The Word report
+
+In the Word report each line of an evidence snippet is a table row that Word will not split across a page, and a snippet of up to 40 lines is kept on one page. Code is set in Consolas on every run, with spelling and grammar checking off, so Word neither swaps the font nor marks the code. Text from the scanned code or the model never becomes a Word field: field braces and a leading `=` stay plain text, and a bidirectional control character is printed as its code point, such as `[U+202E]`, so it cannot reorder what you read. `reporting.docx.include_toc_field = false` leaves out the contents field.
+
+`reporting.docx.template` names a client Word template, filled through the optional `report-docx-template` extra (docxtpl) in a sandboxed template environment that escapes every value. The template sees `report` (id, title, project, classification, prepared_for, prepared_by, version, issue_date, posture), `findings` (id, severity, title, cwe, owasp, location, status, description, impact, fix_now, prevent) and `annex` (the annex rows). Without the extra the Word format fails with `missing_optional_extra`, unless `reporting.docx.template_fallback = true` asks for the built-in document instead. The extra is not yet part of the published package.
+
+`reporting.integrity.sign_pdf` refuses before any PDF is written: without `certificate_ref` the PDF fails with `missing_certificate`, and without the optional `report-signing` extra (pyHanko) with `missing_optional_extra`, so a report you asked to have signed is never delivered unsigned.
+
 ## 2. Reading a finding
 
 Each finding carries the same fields:
