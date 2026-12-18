@@ -20,18 +20,21 @@ from pathlib import Path
 from typing import Final
 
 from codekavach import __version__
+from codekavach.analysis.iac.directives import RULE_DIRECTIVE, RULE_HIDDEN_TEXT
 from codekavach.analysis.secrets.mask import mask_secret_values
 from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.enums import (
     Confidence,
     DetectionOrigin,
     EgressOutcome,
     FindingStatus,
+    Language,
     PrivacyLevel,
 )
-from codekavach.core.models.evidence import Evidence
+from codekavach.core.models.evidence import Evidence, SnippetLine
 from codekavach.core.models.finding import (
     EngineRef,
     Finding,
@@ -41,6 +44,7 @@ from codekavach.core.models.finding import (
     Provenance,
 )
 from codekavach.core.models.ids import ScanId, new_finding_id
+from codekavach.core.models.location import Location
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
@@ -107,6 +111,24 @@ def _totals(ctx: RunContext) -> EgressTotals:
         return EgressTotals.empty()
 
 
+# E24-01: text planted for a model reviewer is reported by file, line and a SHA-256 of the line,
+# never quoted, so a report, an export or a synced issue cannot carry the instruction onward.
+WITHHELD_EXCERPT_RULES: Final = frozenset({RULE_DIRECTIVE, RULE_HIDDEN_TEXT})
+
+
+def withheld_evidence(source: RawCode, location: Location, language: Language) -> Evidence:
+    """Evidence whose only line names the SHA-256 of the flagged line instead of quoting it."""
+    lines = source.expose().splitlines()
+    line = lines[location.start_line - 1] if location.start_line <= len(lines) else ""
+    text = f"[line withheld: text addressed to a language model, sha256 {sha256_hex(line)}]"
+    return Evidence(
+        location=location.model_copy(update={"end_line": location.start_line}),
+        language=language,
+        lines=(SnippetLine(number=location.start_line, text=RawCode(text)),),
+        masked=True,
+    )
+
+
 def _evidence(
     candidate: Candidate,
     root: Path,
@@ -128,6 +150,9 @@ def _evidence(
                 cache[location.path] = RawCode(text)
         source = cache[location.path]
         if source is None:
+            continue
+        if candidate.rule_id in WITHHELD_EXCERPT_RULES:
+            items.append(withheld_evidence(source, location, candidate.language))
             continue
         try:
             item = Evidence.from_source(source, location, language=candidate.language)

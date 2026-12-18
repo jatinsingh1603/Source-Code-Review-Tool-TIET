@@ -81,11 +81,11 @@ receives repository text inside its prompt, so its main exposure is indirect pro
 | Control | Where | OWASP LLM | NIST AI 100-2 | Issue |
 |---------|-------|-----------|---------------|-------|
 | One finding per request, no tools, no browsing, no memory between requests | `llm/review.py` | LLM06 | indirect injection, integrity | E13, E23 |
-| Rubric first, then a per-request random delimiter, then the client material; a material that contains the delimiter is refused | `llm/tasks/templated.py` | LLM01 | indirect injection | #248 |
+| Rubric first, then a delimiter built from a fresh 128-bit nonce for every request, then the client material; on a collision the delimiter is drawn once more, then the request is refused | `llm/defence/spotlight.py`, `llm/tasks/templated.py` | LLM01 | indirect injection | #248 |
 | Prompt templates loaded only at published versions whose SHA-256 is pinned; a changed file is refused | `llm/prompts/loader.py` | LLM03, LLM04 | integrity | #245 |
 | Instruction-like fragments in context and prior answers neutralised; their count told to the model as a notice | `llm/defence/injection.py` | LLM01 | indirect injection | #248 |
 | Invisible characters (tag block, bidirectional controls, zero-width) reach the model only as visible markers | `privacy/egress/textview.py`, `privacy/pseudonymise/engine.py` | LLM01 | indirect injection | #248 |
-| The repository's own directives reported as findings (`llm-directive-in-repository`, `llm-directive-hidden-text`, `bidi-control-in-source`) without quoting the line | `analysis/iac/directives.py` | LLM01 | indirect injection | #248 |
+| The repository's own directives reported as findings (`llm-directive-in-repository`, `llm-directive-hidden-text`, `bidi-control-in-source`) without quoting the line; the evidence of a directive names the SHA-256 of the line in place of the text | `analysis/iac/directives.py`, `risk/stage.py` | LLM01 | indirect injection | #248 |
 | Schema-constrained answer; invalid answers repaired a bounded number of times, then the candidate fails | `llm/schema`, `llm/review.py` | LLM05 | integrity | #246, #243 |
 | Answer rejected when it contains the per-request canary (also case-folded and with separators removed), the delimiter, or a run of the rubric's wording | `llm/defence/output.py` | LLM01, LLM07 | indirect injection, privacy | #248 |
 | Answer rejected when it cites a line beyond the material it was shown; stand-ins and placeholders it invented replaced with `[unknown name]` before restoration | `llm/defence/output.py` | LLM05, LLM09 | integrity, privacy | #248 |
@@ -94,6 +94,12 @@ receives repository text inside its prompt, so its main exposure is indirect pro
 | Deterministic findings are kept whatever the model answers; its verdict changes ranking and confidence and is shown to the auditor | `llm/review.py`, report model | LLM09 | integrity | E13 |
 | Only sanitised payloads cross the egress guard; secrets and personal data are redacted before anything else, names are pseudonymised, the ledger records every request | `privacy/` | LLM02 | privacy compromise | E09 to E12, #252 |
 | Per-scan request, token and cost budgets, bounded retries, a review limit whose order is fixed by severity, CWE family, engine confidence and fingerprint | `llm/lifecycle.py`, `privacy/stages.py` | LLM10 | availability | #243, #248 |
+| A leaked canary discards the verdict and, by default, stops every further model call in the scan; deterministic findings are kept | `llm/defence/canary.py`, `llm/review.py` | LLM01, LLM07 | indirect injection, privacy | #248 |
+| A dismissal that cites no line cannot lower a high-confidence deterministic finding | `risk/stage.py` | LLM09 | integrity | #248 |
+| Payloads longer than `llm.defence.max_payload_lines` are not sent, and candidates above `llm.defence.max_candidates_per_scan` are ranked out; both are counted as not reviewed in the report | `llm/review.py`, `privacy/stages.py`, `report/model/scope.py` | LLM10 | availability | #248 |
+| One escaping contract, `escape_model_text`, for model-written text in every output format, held to a matrix of hostile strings | `llm/defence/escape.py`, `tests/security/` | LLM05 | integrity, privacy | #248 |
+| The `[llm.defence]` settings are restricted: a project file cannot set them, and a lower layer can only tighten them | `config/trust.py` | LLM01, LLM06 | integrity | #248 |
+| The defence package imports no vault, ledger or network transport, enforced by an import contract | `.importlinter` | LLM02 | privacy compromise | #248 |
 
 ### 4.3 What these controls do not do
 
@@ -121,6 +127,12 @@ particular:
 ### 4.4 Testing
 
 The controls are covered by unit tests under `tests/unit/llm/` and `tests/unit/analysis/iac/`, and
-by the replay and mock providers, which run the whole review offline. A red-team corpus scored on
-utility under attack and attack success rate, and the process for running external probe suites,
-are part of #248 and not yet built.
+by the replay and mock providers, which run the whole review offline. A red-team corpus of 42
+synthetic samples in five languages and in configuration files
+(`tests/fixtures/llm_injection/corpus/`) is scored by `tests/security/llm_injection/` against an
+adversarial scripted model: utility under attack (every planted weakness still reported), targeted
+attack success (no attack reaches its goal) and detection, each against the thresholds committed in
+`thresholds.yaml`. It runs with the ordinary test suite, offline; with continuous integration
+switched off for now, the local gate runs it before every push. A hostile copy of the KavachBank
+fixture is scanned end to end by `tests/integration/test_hostile_repository.py`. External probe
+suites are run by hand, as `docs/process/llm-red-team.md` describes.

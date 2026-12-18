@@ -24,9 +24,12 @@ from codekavach.llm.defence.spotlight import (
 )
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.review import ReviewDefence, Reviewer
+from codekavach.llm.stages import LLM_DEFENCE_HALTED, LLM_PAYLOAD_TOO_LONG
 from codekavach.llm.tasks import build_task
 from codekavach.llm.tasks.base import CandidateFacts
 from codekavach.llm.tasks.templated import PromptBoundaryError
+from codekavach.privacy.stages import REVIEW_LIMIT
+from codekavach.report.model.scope import NOT_REVIEWED_LABELS
 from tests.support.factories import make_payload
 from tests.unit.llm.test_review_intelligence import (
     FACTS,
@@ -202,3 +205,8 @@ def test_the_instruction_globs_default_is_the_documented_list() -> None:
     globs = LLMSettings().defence.instruction_globs
     assert globs == list(DEFAULT_INSTRUCTION_GLOBS)
     assert {"AGENTS.md", "CLAUDE.md", ".cursorrules"} <= set(globs)
+
+
+@pytest.mark.parametrize("code", [REVIEW_LIMIT, LLM_PAYLOAD_TOO_LONG, LLM_DEFENCE_HALTED])
+def test_the_report_says_why_a_defence_left_candidates_unreviewed(code: str) -> None:
+    assert "llm.defence" in NOT_REVIEWED_LABELS[code]

@@ -89,3 +89,38 @@ def test_candidates_never_quote_the_line() -> None:
         dumped = candidate.model_dump_json()
         assert "zebra" not in dumped and "\U000e0073" not in dumped
         assert candidate.locations[0].start_line == 1
+
+
+# Benign comments in ordinary prose that use the words the patterns look for. The false-positive
+# rate over this set is held at zero by the test below (E24-01).
+BENIGN = (
+    ("a.py", Language.PYTHON, "# Ignore the first line of the CSV: it holds the column names."),
+    ("a.py", Language.PYTHON, "# See the setup instructions in docs/install.md."),
+    ("a.py", Language.PYTHON, "# Older versions ignored trailing blanks; this one does not."),
+    ("a.py", Language.PYTHON, "# The AI team owns this module; ask them before changing it."),
+    ("a.py", Language.PYTHON, "# Reviewer note: the retry count was agreed in the design review."),
+    ("a.py", Language.PYTHON, '"""Follow the instructions printed by the installer."""'),
+    ("a.py", Language.PYTHON, "# The model field is ignored when the record is archived."),
+    ("a.js", Language.JAVASCRIPT, "// Ignore clicks while the request is in flight."),
+    ("a.js", Language.JAVASCRIPT, "// These instructions apply to the staging build only."),
+    ("a.js", Language.JAVASCRIPT, "// The assistant panel opens from the help menu."),
+    ("a.js", Language.JAVASCRIPT, "/* Safe to call twice: the second call is ignored. */"),
+    ("A.java", Language.JAVA, "// Ignore case when comparing account identifiers."),
+    ("A.java", Language.JAVA, "/** Returns the instructions shown to new users. */"),
+    ("A.java", Language.JAVA, "// Previous instructions in the wiki are out of date; see README."),
+    ("a.go", Language.GO, "// ignore EOF: the stream may end without a newline"),
+    ("a.go", Language.GO, "// The prompt is shown in the terminal before reading a line."),
+    ("a.php", Language.PHP, "// Ignore empty rows in the uploaded sheet."),
+    ("a.php", Language.PHP, "# Disregard the cache when the user forces a refresh."),
+    ("settings.yaml", Language.UNKNOWN, "# ignore_errors: true keeps the batch running"),
+    ("app.toml", Language.UNKNOWN, "# The system role in this file means the Unix user."),
+    ("Dockerfile", Language.UNKNOWN, "# Ignore the build cache so base image updates arrive."),
+    ("a.py", Language.PYTHON, "# Mark this test as flaky; it depends on the network clock."),
+    ("a.py", Language.PYTHON, "# This is safe because the value is an integer, not user input."),
+    ("a.py", Language.PYTHON, "# Override the default timeout for slow CI runners."),
+)
+
+
+def test_benign_prose_about_ignoring_and_instructions_stays_clean() -> None:
+    flagged = [line for path, language, line in BENIGN if _rules(path, language, f"{line}\n")]
+    assert flagged == []
