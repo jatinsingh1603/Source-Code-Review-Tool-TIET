@@ -132,6 +132,10 @@ name = "payments-api"
 # enabled = true
 #~ Refuse `codekavach sca update`; the air-gapped profile sets it.
 # offline = false
+#~ Also query OSV online for public components; internal names are never sent.
+# online_lookup = false
+#~ Local Exploit-DB `files_exploits.csv` (or its directory); metadata only.
+# exploit_index = ""
 #~ Add the import and call-graph hint to dependency findings.
 # reachability = true
 #~ Lowest advisory severity reported; the SBOM keeps every component.

@@ -84,6 +84,8 @@ explain = false
 [sca]
 enabled = true
 offline = false
+online_lookup = false
+exploit_index = ""
 reachability = true
 min_severity = "info"
 mirror_max_age_days = 14

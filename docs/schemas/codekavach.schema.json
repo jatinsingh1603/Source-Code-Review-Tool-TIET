@@ -2015,6 +2015,13 @@
           "title": "Enabled",
           "type": "boolean"
         },
+        "exploit_index": {
+          "default": "",
+          "description": "Local Exploit-DB `files_exploits.csv` (or its directory); metadata only.",
+          "title": "Exploit Index",
+          "type": "string",
+          "x-ck-restricted": true
+        },
         "internal_scopes": {
           "description": "Package name prefixes treated as private, for example `@acme/`.",
           "items": {
@@ -2048,6 +2055,13 @@
           "default": false,
           "description": "Refuse `codekavach sca update`; the air-gapped profile sets it.",
           "title": "Offline",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "online_lookup": {
+          "default": false,
+          "description": "Also query OSV online for public components; internal names are never sent.",
+          "title": "Online Lookup",
           "type": "boolean",
           "x-ck-restricted": true
         },

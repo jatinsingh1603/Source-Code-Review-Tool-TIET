@@ -1,18 +1,36 @@
-"""Exploitation signals and local CVSS recomputation (E19-02).
+"""Exploitation signals, the CVSS fallback chain and local CVSS recomputation (E19-02).
 
-Every number carries its source and snapshot date. The snapshots are plain files written by
-``codekavach sca update``: ``kev.json`` (CISA Known Exploited Vulnerabilities) and
-``epss.csv.gz`` / ``epss.csv`` (FIRST EPSS). With no snapshot the signal is reported as
-unavailable, never as zero. The CVSS v3.1 base score is recomputed here from the advisory's own
-vector instead of being trusted.
+Owning epic: E19.
+
+Every number carries its source, snapshot date and a confidence note (:class:`Provenance`). The
+snapshots are plain files in the mirror directory: ``kev.json`` (CISA Known Exploited
+Vulnerabilities) and ``epss.csv.gz`` / ``epss.csv`` (FIRST EPSS), written by ``codekavach sca
+update``; and, placed there by the operator, ``cvss/nvd.json``, ``cvss/cna.json`` and
+``cvss/vulnrichment.json`` (each ``{"snapshot_date": ..., "vectors": {CVE: vector}}``). With no
+snapshot a signal is reported as unavailable, never as zero.
+
+CVSS fallback chain: since April 2026 the national vulnerability database enriches only a
+prioritised subset, so the vector is taken from the first step that has one: NVD, then the
+CNA-supplied score, then CISA Vulnrichment, then the advisory itself (the GitHub Advisory
+Database for a ``GHSA`` record). The step that produced the vector is recorded. The base score is
+always recomputed here from the vector; a score printed in a source is never trusted.
+
+Signal priority (``docs/research/INSIGHTS.md`` section 8.3): Known Exploited first, then EPSS,
+then CVSS; :func:`priority_key` orders findings that way.
+
+Public exploits come from a local Exploit-DB / SearchSploit ``files_exploits.csv`` the operator
+points ``sca.exploit_index`` at. That index is GPL-2.0, so it is never vendored; only its metadata
+columns are read, and no exploit file is opened, read into the process or executed.
 """
 
 import csv
 import gzip
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 _W = {
     "AV": {"N": 0.85, "A": 0.62, "L": 0.55, "P": 0.2},
@@ -78,6 +96,31 @@ def cvss4_valid(vector: str) -> bool:
     return all(metrics.get(k) in allowed for k, allowed in _V4_BASE.items())
 
 
+UNAVAILABLE: Final = "none"
+CVSS_CHAIN: Final = ("nvd", "cna", "vulnrichment")
+_CVE: Final = re.compile(r"^CVE-\d{4}-\d{4,7}$")
+_VECTOR: Final = re.compile(r"^CVSS:3\.[01](/[A-Z]{1,3}:[A-Z])+$")
+MAX_SNAPSHOT_BYTES: Final = 256 * 1024 * 1024
+MAX_EXPLOIT_IDS: Final = 5
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """Where one enrichment value came from."""
+
+    source: str
+    snapshot_date: str
+    confidence_note: str
+
+    def render(self) -> str:
+        """The ``sca.<signal>.provenance`` property value."""
+        text = (
+            f"source={self.source}; snapshot_date={self.snapshot_date}; "
+            f"confidence_note={self.confidence_note}"
+        )
+        return text[:480]
+
+
 @dataclass(frozen=True)
 class Signals:
     """Exploitation data for one CVE, with provenance."""
@@ -135,6 +178,20 @@ class Enricher:
                 self.epss = {}
             return
 
+    def kev_provenance(self) -> Provenance:
+        """Provenance of the known-exploited flag."""
+        if self.kev_snapshot is None:
+            return Provenance("cisa-kev", UNAVAILABLE, "no KEV snapshot installed; unavailable")
+        return Provenance("cisa-kev", self.kev_snapshot, "catalogue membership on that date")
+
+    def epss_provenance(self) -> Provenance:
+        """Provenance of the exploitation probability."""
+        if self.epss_snapshot is None and not self.epss:
+            return Provenance("first-epss", UNAVAILABLE, "no EPSS snapshot installed; unavailable")
+        return Provenance(
+            "first-epss", self.epss_snapshot or "unknown", "30-day probability as of that date"
+        )
+
     def signals(self, cve: str | None) -> Signals:
         """Signals for ``cve`` (None values mean a missing snapshot or an unscored CVE)."""
         if cve is None:
@@ -149,3 +206,144 @@ class Enricher:
             self.kev_snapshot,
             self.epss_snapshot,
         )
+
+
+@dataclass(frozen=True)
+class CvssChoice:
+    """The vector chosen by the fallback chain, its recomputed score and the step that gave it."""
+
+    vector: str | None
+    score: float | None
+    step: str
+    provenance: Provenance
+
+
+def _advisory_source(advisory_id: str, aliases: tuple[str, ...]) -> str:
+    if advisory_id.startswith("GHSA-") or any(a.startswith("GHSA-") for a in aliases):
+        return "ghsa"
+    return "advisory"
+
+
+class CvssChain:
+    """Vector lookups for NVD, the CNA and Vulnrichment, read once from ``<directory>/cvss``."""
+
+    def __init__(self, directory: Path) -> None:
+        self.tables: dict[str, tuple[str, dict[str, str]]] = {}
+        for step in CVSS_CHAIN:
+            loaded = _load_vectors(directory / "cvss" / f"{step}.json")
+            if loaded is not None:
+                self.tables[step] = loaded
+
+    def choose(
+        self,
+        cve: str | None,
+        advisory_vector: str | None,
+        advisory_id: str,
+        aliases: tuple[str, ...] = (),
+        advisory_snapshot: str | None = None,
+    ) -> CvssChoice:
+        """The first step of the chain with a valid vector; the advisory's own vector last."""
+        missing: list[str] = []
+        for step in CVSS_CHAIN:
+            table = self.tables.get(step)
+            if table is None:
+                missing.append(f"{step} snapshot absent")
+                continue
+            date, vectors = table
+            vector = vectors.get(cve) if cve else None
+            if vector and (score := cvss31_score(vector)) is not None:
+                note = "score recomputed locally from the vector"
+                if missing:
+                    note += f"; fallback after: {', '.join(missing)}"
+                return CvssChoice(vector, score, step, Provenance(step, date, note))
+            missing.append(f"no {step} entry")
+        step = _advisory_source(advisory_id, aliases)
+        snapshot = advisory_snapshot or UNAVAILABLE
+        if advisory_vector and (score := cvss31_score(advisory_vector)) is not None:
+            note = "score recomputed locally from the advisory's vector"
+            if missing:
+                note += f"; fallback after: {', '.join(missing)}"
+            return CvssChoice(advisory_vector, score, step, Provenance(step, snapshot, note))
+        note = "no CVSS v3 vector in any source; severity from the advisory's severity word"
+        return CvssChoice(None, None, UNAVAILABLE, Provenance(step, snapshot, note))
+
+
+def _load_vectors(path: Path) -> tuple[str, dict[str, str]] | None:
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_SNAPSHOT_BYTES:
+            return None
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("vectors"), dict):
+        return None
+    date = str(data.get("snapshot_date") or "unknown")[:10]
+    vectors = {
+        str(k): str(v)
+        for k, v in data["vectors"].items()
+        if _CVE.match(str(k)) and isinstance(v, str) and _VECTOR.match(v)
+    }
+    return date, vectors
+
+
+@dataclass(frozen=True)
+class Exploit:
+    """Metadata of one Exploit-DB entry (never its code)."""
+
+    edb_id: str
+    kind: str
+    platform: str
+    date_published: str
+    verified: bool
+
+
+class ExploitIndex:
+    """CVE to public-exploit metadata, from an operator-supplied ``files_exploits.csv``.
+
+    Only the ``id``, ``type``, ``platform``, ``date_published``, ``verified`` and ``codes`` columns
+    are read. The ``file`` column, which names the exploit source, is ignored, and nothing under
+    the index directory other than the CSV is opened.
+    """
+
+    def __init__(self, path: Path | None) -> None:
+        self.by_cve: dict[str, list[Exploit]] = {}
+        self.snapshot: str | None = None
+        self.path = path
+        if path is None:
+            return
+        csv_path = path / "files_exploits.csv" if path.is_dir() else path
+        try:
+            if not csv_path.is_file() or csv_path.stat().st_size > MAX_SNAPSHOT_BYTES:
+                return
+            with csv_path.open("r", encoding="utf-8", errors="replace", newline="") as handle:
+                rows = csv.DictReader(handle)
+                latest = ""
+                for row in rows:
+                    edb = str(row.get("id") or "").strip()
+                    if not edb.isdigit():
+                        continue
+                    published = str(row.get("date_published") or "")[:10]
+                    latest = max(latest, published)
+                    exploit = Exploit(
+                        edb,
+                        str(row.get("type") or "")[:20],
+                        str(row.get("platform") or "")[:30],
+                        published,
+                        str(row.get("verified") or "").strip() == "1",
+                    )
+                    for code in re.split(r"[;,\s]+", str(row.get("codes") or "")):
+                        if _CVE.match(code):
+                            self.by_cve.setdefault(code, []).append(exploit)
+        except (OSError, csv.Error):
+            self.by_cve = {}
+            return
+        self.snapshot = latest or "unknown"
+
+    def exploits(self, cve: str | None) -> list[Exploit]:
+        """Public exploits recorded for ``cve``."""
+        return list(self.by_cve.get(cve, [])) if cve else []
+
+
+def priority_key(kev: bool, epss: float | None, score: float | None) -> tuple[int, float, float]:
+    """Sort key, highest priority first when sorted ascending: KEV, then EPSS, then CVSS."""
+    return (0 if kev else 1, -(epss if epss is not None else -1.0), -(score or 0.0))

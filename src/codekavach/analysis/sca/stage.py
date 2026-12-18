@@ -7,12 +7,19 @@ come from the local mirror (``codekavach sca update``) plus the seed bundled wit
 
 A candidate carries ``engine="codekavach-sca"``, ``rule_id="sca.vulnerable-dependency"``, CWE-1395
 (and the advisory CWEs) and the properties ``sca.package``, ``sca.version``, ``sca.ecosystem``,
-``sca.advisory``, ``sca.advisories``, ``sca.cve``, ``sca.fixed``, ``sca.reachability``,
-``sca.kev``, ``sca.epss`` and ``sca.sources``. The reachability hint lowers or raises
-confidence but never removes a candidate.
+``sca.advisory``, ``sca.advisories``, ``sca.aliases``, ``sca.cve``, ``sca.fixed``,
+``sca.reachability``, ``sca.kev``, ``sca.epss``, ``sca.exploits`` and ``sca.sources``. Every
+enrichment value has a ``sca.<signal>.provenance`` property (``cvss``, ``kev``, ``epss``,
+``exploit``) naming its source, snapshot date and a confidence note; ``engine_severity`` comes
+from the CVSS v3 score recomputed locally from the vector the fallback chain chose
+(``sca.severity_basis``). The reachability hint lowers or raises confidence and orders findings
+(with Known Exploited, then EPSS, then CVSS) but never removes a candidate.
+
+Owning epic: E19.
 """
 
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -20,15 +27,26 @@ from codekavach.analysis.sca import keys as sca_keys
 from codekavach.analysis.sca.adapters import ADAPTERS, MatcherUnavailable
 from codekavach.analysis.sca.advisories import (
     AdvisoryMatch,
+    Mirror,
+    UnknownMatch,
     default_mirror_dir,
     load_mirror,
     match,
     normalise_name,
+    severity_band,
 )
-from codekavach.analysis.sca.enrich import Enricher, cvss4_valid, cvss31_score
+from codekavach.analysis.sca.enrich import (
+    CvssChain,
+    CvssChoice,
+    Enricher,
+    ExploitIndex,
+    cvss4_valid,
+    priority_key,
+)
 from codekavach.analysis.sca.manifests import build_graph, is_manifest_path
 from codekavach.analysis.sca.mirror import mirror_status
 from codekavach.analysis.sca.model import DependencyGraph
+from codekavach.analysis.sca.online import OnlineLookupError, lookup
 from codekavach.analysis.sca.reach import ReachIndex
 from codekavach.analysis.sca.reachability import CALLED, IMPORTED, UNREACHABLE, classify
 from codekavach.analysis.sca.reconcile import agreement_bonus, reconcile
@@ -46,6 +64,7 @@ from codekavach.parsing.callgraph import CallGraph
 
 SCA_ENGINE: Final = "codekavach-sca"
 RULE_ID: Final = "sca.vulnerable-dependency"
+ONLINE: Final = "osv-online"
 MAX_MANIFEST_BYTES: Final = 5 * 1024 * 1024
 _RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
 _STEP_UP = {
@@ -54,6 +73,8 @@ _STEP_UP = {
     Confidence.HIGH: Confidence.HIGH,
 }
 _LOG = get_logger("codekavach.analysis.sca.stage")
+# Ordering within the same KEV status: a called symbol first, then imported, unknown, unreachable.
+_REACH_ORDER: Final = {CALLED: 0, IMPORTED: 1, "unknown": 2, UNREACHABLE: 3}
 
 
 def read_manifests(root: Path, paths: list[str]) -> dict[str, str]:
@@ -96,6 +117,32 @@ def run_adapters(
     return rows
 
 
+def _online_rows(ctx: RunContext, graph: DependencyGraph) -> list[list[AdvisoryMatch]]:
+    """Matches from the optional OSV online lookup (``sca.online_lookup``, off by default).
+
+    Only :func:`codekavach.analysis.sca.online.public_components` reach the network, through the
+    allow-listed transport; ``sca.offline``, the air-gapped profile and ``--offline`` refuse it.
+    The records are matched with the native range evaluation, so the online path never decides
+    a version range differently from the mirror. A failure degrades to the offline result.
+    """
+    sca = ctx.config.sca
+    if not sca.online_lookup or sca.offline or ctx.config.profile == "airgapped":
+        return []
+    try:
+        records = lookup(graph.dependencies)
+    except OnlineLookupError as error:
+        _LOG.warning("sca_online_lookup_failed", reason=str(error)[:120])
+        return []
+    online = Mirror()
+    for record in records:
+        online.add(record)
+    rows = [
+        replace(m, source=ONLINE, sources=(ONLINE,))
+        for m in match(tuple(d for d in graph.dependencies if not d.is_internal), online)
+    ]
+    return [rows]
+
+
 def _fmt_pct(value: float) -> str:
     return f"{value * 100:.1f}%"
 
@@ -127,8 +174,30 @@ def build_candidates(  # noqa: PLR0915
     enricher: Enricher,
     sources: list[str],
     graph: CallGraph | None = None,
+    chain: CvssChain | None = None,
+    exploits: ExploitIndex | None = None,
+    snapshot: str | None = None,
 ) -> list[Candidate]:
-    """One candidate per vulnerable component."""
+    """One candidate per vulnerable component, highest exploitation priority first."""
+    chain = chain or CvssChain(Path("/nonexistent"))
+    exploits = exploits or ExploitIndex(None)
+    choices: dict[int, CvssChoice] = {}
+    rescored: list[AdvisoryMatch] = []
+    for m in matches:
+        choice = chain.choose(m.cve, m.cvss_vector, m.advisory_id, m.aliases, snapshot)
+        if choice.score is not None:
+            m = replace(
+                m,
+                cvss_vector=choice.vector,
+                cvss_score=choice.score,
+                severity=severity_band(choice.score),
+                severity_basis=f"cvss31-recomputed:{choice.step}",
+                cvss_source=choice.step,
+                cvss_snapshot=choice.provenance.snapshot_date,
+            )
+        choices[id(m)] = choice
+        rescored.append(m)
+    matches = rescored
     grouped: dict[tuple[str, str], list[AdvisoryMatch]] = {}
     for m in matches:
         grouped.setdefault((m.dependency.purl, m.dependency.resolved_from), []).append(m)
@@ -156,7 +225,7 @@ def build_candidates(  # noqa: PLR0915
         )
         for _, location, purl in built
     ]
-    out: list[Candidate] = []
+    out: list[tuple[tuple[int, int, float, float], Candidate]] = []
     for (group, location, _), fingerprint in zip(built, fingerprint_batch(parts), strict=True):
         first = group[0]
         dep = first.dependency
@@ -177,7 +246,7 @@ def build_candidates(  # noqa: PLR0915
             confidence = Confidence.MEDIUM
         if any(agreement_bonus(m) for m in group):
             confidence = _STEP_UP[confidence]
-        cves = [m.cve for m in group if m.cve]
+        cves = list(dict.fromkeys(m.cve for m in group if m.cve))
         signals = [enricher.signals(c) for c in cves]
         kev_hits = [c for c, s in zip(cves, signals, strict=True) if s.kev]
         epss_max = max((s.epss for s in signals if s.epss is not None), default=None)
@@ -211,29 +280,55 @@ def build_candidates(  # noqa: PLR0915
             props.append(("sca.kev", ",".join(kev_hits)[:200]))
         if epss_max is not None:
             props.append(("sca.epss", f"{epss_max:.5f}"))
-        vector = next((m.cvss_vector for m in group if m.cvss_vector), None)
-        score = cvss31_score(vector) if vector else None
-        if score is not None:
-            props.append(("cvss31_score", f"{score:.1f}"))
+        aliases = tuple(dict.fromkeys(a for m in group for a in m.aliases))
+        if aliases:
+            props.append(("sca.aliases", ",".join(aliases)[:480]))
+        choice = choices[id(first)]
+        props.append(("sca.severity_basis", first.severity_basis))
+        if first.cvss_score is not None and first.cvss_vector:
+            props.append(("cvss31_score", f"{first.cvss_score:.1f}"))
+            props.append(("sca.cvss_vector", first.cvss_vector))
+        if first.published_score is not None:
+            props.append(("sca.published_score", f"{first.published_score:.1f}"))
+        props.append(("sca.cvss.provenance", choice.provenance.render()))
+        props.append(("sca.kev.provenance", enricher.kev_provenance().render()))
+        props.append(("sca.epss.provenance", enricher.epss_provenance().render()))
+        found = [e for c in cves for e in exploits.exploits(c)]
+        if found:
+            ids = ",".join(dict.fromkeys(f"EDB-{e.edb_id}" for e in found))
+            props.append(("sca.exploits", ids[:200]))
+        if exploits.snapshot is None:
+            exploit_prov = "source=exploit-db; snapshot_date=none; confidence_note=no index configured (sca.exploit_index); unavailable"
+        else:
+            exploit_prov = (
+                f"source=exploit-db; snapshot_date={exploits.snapshot}; confidence_note="
+                "metadata only, latest entry date; listed exploits are not verified here"
+            )
+        props.append(("sca.exploit.provenance", exploit_prov))
         vector4 = next((m.cvss4_vector for m in group if m.cvss4_vector), None)
         if vector4 and cvss4_valid(vector4):
             props.append(("sca.cvss4_vector", vector4))
+        rank = priority_key(bool(kev_hits), epss_max, first.cvss_score)
         out.append(
-            Candidate.create(
-                rule_id=RULE_ID,
-                engine=SCA_ENGINE,
-                cwe=cwe,
-                locations=(location,),
-                engine_severity=severity,
-                engine_confidence=confidence,
-                fingerprint=fingerprint,
-                kind=CandidateKind.DEPENDENCY,
-                language=Language.UNKNOWN,
-                message=_message(first, group, reach_note, signal_note),
-                properties=tuple(props),
+            (
+                (rank[0], _REACH_ORDER.get(verdict.status, 3), rank[1], rank[2]),
+                Candidate.create(
+                    rule_id=RULE_ID,
+                    engine=SCA_ENGINE,
+                    cwe=cwe,
+                    locations=(location,),
+                    engine_severity=severity,
+                    engine_confidence=confidence,
+                    fingerprint=fingerprint,
+                    kind=CandidateKind.DEPENDENCY,
+                    language=Language.UNKNOWN,
+                    message=_message(first, group, reach_note, signal_note),
+                    properties=tuple(props),
+                ),
             )
         )
-    return out
+    out.sort(key=lambda item: item[0])
+    return [candidate for _, candidate in out]
 
 
 def _with_exploitability(
@@ -321,10 +416,14 @@ class AnalyseScaStage:
             _LOG.warning("sca_mirror_stale", sources=len(stale))
         wanted = {(d.ecosystem, normalise_name(d.ecosystem, d.name)) for d in graph.dependencies}
         mirror = load_mirror(directory, wanted)
+        unknown: list[UnknownMatch] = []
         matches = reconcile(
-            match(graph.dependencies, mirror),
+            match(graph.dependencies, mirror, unknown),
             *run_adapters(ctx, graph, directory),
+            *_online_rows(ctx, graph),
         )
+        for row in unknown:
+            ctx.fail_item(f"advisory:{row.advisory_id[:40]}:{row.purl[:40]}", "sca_range_unknown")
         floor = _RANK[ctx.config.sca.min_severity]
         matches = [m for m in matches if _RANK[m.severity] >= floor]
         if not matches:
@@ -341,4 +440,14 @@ class AnalyseScaStage:
                 except OSError:
                     continue
                 reach.add_file(file.path, file.language.value, text)
-        return build_candidates(matches, reach, Enricher(directory), mirror.sources, call_graph)
+        index = ctx.config.sca.exploit_index.strip()
+        return build_candidates(
+            matches,
+            reach,
+            Enricher(directory),
+            mirror.sources,
+            call_graph,
+            CvssChain(directory),
+            ExploitIndex(Path(index).expanduser() if index else None),
+            mirror.snapshot_date,
+        )

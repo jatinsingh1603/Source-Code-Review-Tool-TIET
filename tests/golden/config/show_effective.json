@@ -88,6 +88,8 @@
     "sca": {
       "enabled": true,
       "offline": false,
+      "online_lookup": false,
+      "exploit_index": "",
       "reachability": true,
       "min_severity": "info",
       "mirror_max_age_days": 14,
@@ -1356,6 +1358,12 @@
       "line": null,
       "contributors": []
     },
+    "sca.exploit_index": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "sca.internal_scopes": {
       "layer": "default",
       "source": null,
@@ -1375,6 +1383,12 @@
       "contributors": []
     },
     "sca.offline": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "sca.online_lookup": {
       "layer": "default",
       "source": null,
       "line": null,

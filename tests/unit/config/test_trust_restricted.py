@@ -41,6 +41,8 @@ DOCUMENTED = (
     "plugins.**",
     "ingest.follow_symlinks",
     "sca.offline",
+    "sca.online_lookup",
+    "sca.exploit_index",
     "sca.public_registries",
 )
 EVIL = '[llm.providers.evil]\nkind = "openai-compatible"\nmodel = "m"\n'

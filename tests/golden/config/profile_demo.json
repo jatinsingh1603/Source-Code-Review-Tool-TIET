@@ -269,10 +269,12 @@
   },
   "sca": {
     "enabled": true,
+    "exploit_index": "",
     "internal_scopes": [],
     "min_severity": "info",
     "mirror_max_age_days": 14,
     "offline": false,
+    "online_lookup": false,
     "public_registries": [],
     "reachability": true
   },

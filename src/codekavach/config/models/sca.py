@@ -3,8 +3,10 @@
 Owning epic: E19 (section conventions: E03); consumed by ``codekavach.analysis.sca`` and
 ``codekavach sca``.
 
-A scan reads advisory data from the local mirror only. The one network action of the feature is
-``codekavach sca update``, which ``offline`` refuses.
+A scan reads advisory data from the local mirror only, unless the restricted ``online_lookup`` is
+set, which also queries OSV for public components (never internal ones) through the allow-listed
+transport. The other network action of the feature is ``codekavach sca update``; ``offline``
+refuses both.
 """
 
 from typing import Annotated, Literal
@@ -24,6 +26,16 @@ class ScaSettings(SectionModel):
     offline: bool = Field(
         default=False,
         description="Refuse `codekavach sca update`; the air-gapped profile sets it.",
+        json_schema_extra=restricted(),
+    )
+    online_lookup: bool = Field(
+        default=False,
+        description="Also query OSV online for public components; internal names are never sent.",
+        json_schema_extra=restricted(),
+    )
+    exploit_index: str = Field(
+        default="",
+        description="Local Exploit-DB `files_exploits.csv` (or its directory); metadata only.",
         json_schema_extra=restricted(),
     )
     reachability: bool = Field(

@@ -70,6 +70,8 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "plugins.**",
     "ingest.follow_symlinks",
     "sca.offline",
+    "sca.online_lookup",
+    "sca.exploit_index",
     "sca.public_registries",
 )
 CONTAINED_PATH_KEYS: tuple[str, ...] = (

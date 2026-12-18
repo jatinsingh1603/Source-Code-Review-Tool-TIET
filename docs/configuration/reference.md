@@ -128,6 +128,8 @@ Dependency analysis and its advisory mirror.
 |-----|------|---------|----------------------|---------|-------------|
 | `sca.enabled` | bool | `true` | `CODEKAVACH_SCA__ENABLED` |  | Inventory dependencies and match them; also needs engines.native.sca. |
 | `sca.offline` | bool | `false` | `CODEKAVACH_SCA__OFFLINE` | restricted | Refuse `codekavach sca update`; the air-gapped profile sets it. |
+| `sca.online_lookup` | bool | `false` | `CODEKAVACH_SCA__ONLINE_LOOKUP` | restricted | Also query OSV online for public components; internal names are never sent. |
+| `sca.exploit_index` | str | `""` | `CODEKAVACH_SCA__EXPLOIT_INDEX` | restricted | Local Exploit-DB `files_exploits.csv` (or its directory); metadata only. |
 | `sca.reachability` | bool | `true` | `CODEKAVACH_SCA__REACHABILITY` |  | Add the import and call-graph hint to dependency findings. |
 | `sca.min_severity` | info \| low \| medium \| high \| critical | `"info"` | `CODEKAVACH_SCA__MIN_SEVERITY` |  | Lowest advisory severity reported; the SBOM keeps every component. |
 | `sca.mirror_max_age_days` | int | `14` | `CODEKAVACH_SCA__MIRROR_MAX_AGE_DAYS` |  | Age in days past which the advisory mirror is reported as stale. |

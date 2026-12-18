@@ -87,6 +87,8 @@ explain = false           # default
 [sca]
 enabled = true            # default
 offline = false           # default
+online_lookup = false     # default
+exploit_index = ""        # default
 reachability = true       # default
 min_severity = "info"     # default
 mirror_max_age_days = 14  # default
