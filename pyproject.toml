@@ -51,6 +51,7 @@ brakeman = "codekavach.analysis.engines.adapters.brakeman:BrakemanAdapter"
 semgrep-ce = "codekavach.analysis.engines.adapters.semgrep_ce:SemgrepCeAdapter"
 njsscan = "codekavach.analysis.engines.adapters.njsscan:NjsscanAdapter"
 mobsfscan = "codekavach.analysis.engines.adapters.mobsfscan:MobsfscanAdapter"
+rubocop-security = "codekavach.analysis.engines.adapters.rubocop_security:RubocopSecurityAdapter"
 devskim = "codekavach.analysis.engines.adapters.devskim:DevskimAdapter"
 
 [project.entry-points."codekavach.stages"]

@@ -104,6 +104,7 @@ says so, and `--engines-live` re-records them.
 | `semgrep-ce` | `adapters/semgrep_ce.py` | many | LGPL-2.1 | rules only from `engines.rule_paths`; metrics off; off by default |
 | `njsscan` | `adapters/njsscan.py` | JavaScript, TypeScript | LGPL-3.0+ | off by default |
 | `mobsfscan` | `adapters/mobsfscan.py` | Java, Kotlin | LGPL-3.0+ | Android rules only; needs `semgrep` on PATH; findings marked `engine.domain=android`; off by default |
+| `rubocop-security` | `adapters/rubocop_security.py` | Ruby | MIT | Security cops only, CodeKavach config; repository RuboCop files hidden; JSON converted to SARIF |
 | `devskim` | `adapters/devskim.py` | C#, C, C++, Java, JS, Python, Go, PHP, Ruby, Kotlin | MIT | off by default |
 
 ### Engines documented but not shipped as adapters

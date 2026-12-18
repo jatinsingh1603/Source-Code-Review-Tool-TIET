@@ -179,6 +179,18 @@ weight = 2
 no_documented_opt_out = true
 notes = "Runs offline with its own Semgrep rules; semgrep must be on PATH. Android rules only. Off by default."
 
+[engines.rubocop-security]
+pinned_version = "1.69.2"
+min_version = "1.69.2"
+spdx_licence = "MIT"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "gem install rubocop"
+weight = 1
+no_documented_opt_out = true
+notes = "Runs offline. Security department only, from CodeKavach's configuration; the repository's RuboCop files are hidden."
+
 [engines.devskim]
 pinned_version = "1.0.0"
 min_version = "1.0.0"

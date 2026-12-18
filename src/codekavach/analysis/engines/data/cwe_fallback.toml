@@ -8,7 +8,7 @@
 # detects, never to a Pillar and never to CWE-20 as a default. A rule with no honest mapping gets
 # no row, and its candidates carry the `cwe.unmapped` marker instead of a poor mapping.
 #
-# The adapters of E15, E19 and E20 add their rows here. No engine ships a row yet.
+# The adapters of E15, E19 and E20 add their rows here.
 #
 # [engines.example]
 # "EX1" = 89            # exact id or prefix
@@ -38,3 +38,20 @@
 [engines.detekt]
 "detekt.exceptions.PrintStackTrace" = 209
 "detekt.exceptions.SwallowedException" = 390
+
+# RuboCop's Security cops put no CWE in their output. The rows map the cops whose documentation
+# (docs.rubocop.org/rubocop/cops_security.html) states the risk:
+#   Security/Eval         "The use of eval represents a serious security risk"       -> CWE-95
+#   Security/MarshalLoad  "Avoid using of Marshal.load or Marshal.restore" (objects)  -> CWE-502
+#   Security/YAMLLoad     "can lead to arbitrary code execution"                      -> CWE-502
+#   Security/JSONLoad     "JSON.load ... can create arbitrary objects" (create_additions) -> CWE-502
+#   Security/Open         "Kernel#open ... with a leading pipe runs a command"        -> CWE-78
+#   Security/IoMethods    "IO.read ... with a leading pipe runs a command"            -> CWE-78
+# Security/CompoundHash is about hash collisions, not an injection, and is left unmapped.
+[engines.rubocop-security]
+"Security/Eval" = 95
+"Security/MarshalLoad" = 502
+"Security/YAMLLoad" = 502
+"Security/JSONLoad" = 502
+"Security/Open" = 78
+"Security/IoMethods" = 78

@@ -14,6 +14,8 @@ from codekavach.analysis.engines.adapters.gosec import GosecAdapter
 from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
+from codekavach.analysis.engines.adapters.rubocop_security import CONFIG_FILE as RUBOCOP_CONFIG
+from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
 from codekavach.analysis.engines.base import EngineAdapter
 from codekavach.analysis.engines.manifest import load_manifest
@@ -130,17 +132,22 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
              "-mp", "thread", "."],
         ),
         (
+            RubocopSecurityAdapter(),
+            ["rubocop", "--config", str(RUBOCOP_CONFIG), "--only", "Security", "--force-exclusion",
+             "--cache", "false", "--format", "json", "--out", "{output_dir}/rubocop.json", "."],
+        ),
+        (
             DevskimAdapter(),
             ["devskim", "analyze", "-f", "sarif", "-O", "{output_dir}/devskim.sarif",
              "--ignore-default-rules=false", "-E", "."],
         ),
     ],
-    ids=["semgrep-ce", "njsscan", "mobsfscan", "devskim"],
+    ids=["semgrep-ce", "njsscan", "mobsfscan", "rubocop-security", "devskim"],
 )  # fmt: skip
 def test_the_argument_vector_names_no_registry_rules(
     adapter: EngineAdapter, argv: list[str], tmp_path: Path
 ) -> None:
-    for name in ("a.py", "a.js", "a.cs", "A.java"):
+    for name in ("a.py", "a.js", "a.cs", "A.java", "a.rb"):
         (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
     rules = tmp_path / "rules"
     settings = Settings.model_validate({"engines": {"rule_paths": [str(rules)]}})
@@ -154,7 +161,13 @@ def test_the_argument_vector_names_no_registry_rules(
 
 @pytest.mark.parametrize(
     "adapter",
-    [SemgrepCeAdapter(), NjsscanAdapter(), MobsfscanAdapter(), DevskimAdapter()],
+    [
+        SemgrepCeAdapter(),
+        NjsscanAdapter(),
+        MobsfscanAdapter(),
+        RubocopSecurityAdapter(),
+        DevskimAdapter(),
+    ],
     ids=lambda a: a.spec.id,
 )
 def test_repository_configuration_of_the_engine_is_hidden(

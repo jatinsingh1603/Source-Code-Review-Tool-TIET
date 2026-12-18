@@ -22,6 +22,7 @@ from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.opengrep import OpengrepAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
+from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
 from codekavach.analysis.engines.base import EngineAdapter
 from codekavach.analysis.engines.registry import get_adapter
@@ -53,6 +54,7 @@ def adapter_for(case: RecordedCase) -> EngineAdapter:
         "mobsfscan": MobsfscanAdapter,
         "njsscan": NjsscanAdapter,
         "psalm-taint": PsalmAdapter,
+        "rubocop-security": RubocopSecurityAdapter,
         "semgrep-ce": SemgrepCeAdapter,
     }
     if case.engine_id in known:

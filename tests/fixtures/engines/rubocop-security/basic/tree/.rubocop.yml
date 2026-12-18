@@ -1,0 +1,4 @@
+AllCops:
+  DisabledByDefault: true
+Security:
+  Enabled: false

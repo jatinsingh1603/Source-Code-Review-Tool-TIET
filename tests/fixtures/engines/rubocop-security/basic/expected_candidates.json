@@ -1,0 +1,187 @@
+[
+  {
+    "cwe": [
+      502
+    ],
+    "engine": "rubocop-security",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "1.69.2",
+    "fingerprint": "ckfp1:926757d3b6326a8acb14cc6ec840c118",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "ruby",
+    "locations": [
+      {
+        "end_col": 23,
+        "end_line": 6,
+        "path": "app/models/statement.rb",
+        "start_col": 13,
+        "start_line": 6,
+        "symbol": null
+      }
+    ],
+    "message": "Data is deserialised with Marshal.load, which can run arbitrary code.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "rubocop@unknown"
+      ]
+    ],
+    "rule_id": "Security/MarshalLoad",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      502
+    ],
+    "engine": "rubocop-security",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "1.69.2",
+    "fingerprint": "ckfp1:2b0d82dca8547009dbcd7989aac468b7",
+    "id": "cand-1",
+    "kind": "vulnerability",
+    "language": "ruby",
+    "locations": [
+      {
+        "end_col": 20,
+        "end_line": 10,
+        "path": "app/models/statement.rb",
+        "start_col": 10,
+        "start_line": 10,
+        "symbol": null
+      }
+    ],
+    "message": "YAML.load can create arbitrary objects; YAML.safe_load is safer.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "rubocop@unknown"
+      ]
+    ],
+    "rule_id": "Security/YAMLLoad",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      502
+    ],
+    "engine": "rubocop-security",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "1.69.2",
+    "fingerprint": "ckfp1:9af03cfb47698e9395c36ffd5e1b3b4e",
+    "id": "cand-2",
+    "kind": "vulnerability",
+    "language": "ruby",
+    "locations": [
+      {
+        "end_col": 20,
+        "end_line": 14,
+        "path": "app/models/statement.rb",
+        "start_col": 10,
+        "start_line": 14,
+        "symbol": null
+      }
+    ],
+    "message": "JSON.load can create arbitrary objects; JSON.parse is safer.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "rubocop@unknown"
+      ]
+    ],
+    "rule_id": "Security/JSONLoad",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      95
+    ],
+    "engine": "rubocop-security",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "1.69.2",
+    "fingerprint": "ckfp1:1337922dbc1c2ba820684898ef3c7cbe",
+    "id": "cand-3",
+    "kind": "vulnerability",
+    "language": "ruby",
+    "locations": [
+      {
+        "end_col": 21,
+        "end_line": 18,
+        "path": "app/models/statement.rb",
+        "start_col": 5,
+        "start_line": 18,
+        "symbol": null
+      }
+    ],
+    "message": "Code is evaluated from a string with eval.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "rubocop@unknown"
+      ]
+    ],
+    "rule_id": "Security/Eval",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      78
+    ],
+    "engine": "rubocop-security",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "1.69.2",
+    "fingerprint": "ckfp1:8987ebd481d1cc51b10c429c8a39bcb8",
+    "id": "cand-4",
+    "kind": "vulnerability",
+    "language": "ruby",
+    "locations": [
+      {
+        "end_col": 17,
+        "end_line": 22,
+        "path": "app/models/statement.rb",
+        "start_col": 5,
+        "start_line": 22,
+        "symbol": null
+      }
+    ],
+    "message": "Kernel#open can run a shell command when its argument starts with |.",
+    "properties": [
+      [
+        "cwe.source",
+        "fallback"
+      ],
+      [
+        "engine.run",
+        "rubocop@unknown"
+      ]
+    ],
+    "rule_id": "Security/Open",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

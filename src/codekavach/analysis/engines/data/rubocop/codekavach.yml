@@ -1,0 +1,11 @@
+# CodeKavach's own RuboCop configuration (E15-02). It replaces the repository's configuration,
+# which is hidden from the run: only the Security department runs, with no extensions, plugins or
+# inherited files, so a scanned repository cannot switch a cop off or load code into RuboCop.
+AllCops:
+  DisabledByDefault: true
+  NewCops: enable
+  SuggestExtensions: false
+  UseCache: false
+
+Security:
+  Enabled: true
