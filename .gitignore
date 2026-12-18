@@ -48,3 +48,6 @@ ui/dist/
 
 # Air-gapped bundle output (E39-02)
 deploy/bundle/out/
+
+# Documentation site build output (E41-01, make docs)
+/site/

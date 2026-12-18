@@ -55,6 +55,14 @@ NETWORK_DISTRIBUTIONS = {
     "requests": "requests",
     "urllib3": "urllib3",
     "rdflib": "rdflib",  # development only, through spdx-tools; loads URLs
+    # The ``docs`` group (E41-01): development only. Each of these can reach a remote host when
+    # asked to (a URL include, the catalogue behind ``mkdocs get-deps``, the push behind
+    # ``mkdocs gh-deploy``, the theme's privacy and social plugins), none of which the site uses;
+    # tests/integration/test_docs_site.py builds the site with the network refused.
+    "ghp-import": "ghp_import",
+    "mkdocs-get-deps": "mkdocs_get_deps",
+    "mkdocs-include-markdown-plugin": "mkdocs_include_markdown_plugin",
+    "mkdocs-material": "material",
 }
 # Reviewed and found not to open connections of their own in this product: they either run only
 # in development or never touch a remote host (``jeepney`` and ``secretstorage`` speak D-Bus on a
@@ -68,6 +76,8 @@ NETWORK_DISTRIBUTIONS = {
 # The ``reports`` extra adds ``xlsxwriter`` and ``python-docx`` (with its parser ``lxml``): they
 # write and read local Office files only. lxml parsers refuse network access by default
 # (``no_network=True``) and the report writers never hand them a URL.
+# The rest of the ``docs`` group (E41-01: MkDocs, mkdocstrings, griffe, Markdown and their
+# helpers) reads and writes local files only; ``mkdocs serve`` listens on loopback.
 REVIEWED_OFFLINE = frozenset(
     (
         "alembic",
@@ -76,8 +86,11 @@ REVIEWED_OFFLINE = frozenset(
         "arrow",  # SBOM validation, development only
         "ast-serialize",
         "attrs",
+        "babel",  # documentation site, development only
+        "backrefs",  # documentation site, development only
         "beartype",  # SBOM validation, development only
         "boolean-py",  # SBOM validation, development only
+        "bracex",  # documentation site, development only
         "brotli",
         "brotlicffi",
         "certifi",
@@ -99,6 +112,7 @@ REVIEWED_OFFLINE = frozenset(
         "filelock",
         "fonttools",
         "fqdn",  # SBOM validation, development only
+        "griffelib",  # documentation site, development only
         "grimp",
         "hypothesis",
         "identify",
@@ -120,9 +134,16 @@ REVIEWED_OFFLINE = frozenset(
         "license-expression",  # SBOM validation, development only
         "lxml",
         "mako",
+        "markdown",  # documentation site, development only
         "markdown-it-py",
         "markupsafe",
         "mdurl",
+        "mergedeep",  # documentation site, development only
+        "mkdocs",  # documentation site, development only
+        "mkdocs-autorefs",  # documentation site, development only
+        "mkdocs-material-extensions",  # documentation site, development only
+        "mkdocstrings",  # documentation site, development only
+        "mkdocstrings-python",  # documentation site, development only
         "more-itertools",
         "mypy",
         "mypy-extensions",
@@ -130,6 +151,7 @@ REVIEWED_OFFLINE = frozenset(
         "opentelemetry-api",
         "packageurl-python",  # SBOM validation, development only
         "packaging",
+        "paginate",  # documentation site, development only
         "pathspec",
         "pillow",
         "platformdirs",
@@ -143,6 +165,7 @@ REVIEWED_OFFLINE = frozenset(
         "pydantic-settings",
         "pydyf",
         "pygments",
+        "pymdown-extensions",  # documentation site, development only
         "pyparsing",  # SBOM validation, development only
         "pyphen",
         "pytest",
@@ -158,6 +181,7 @@ REVIEWED_OFFLINE = frozenset(
         "python-multipart",
         "pywin32-ctypes",
         "pyyaml",
+        "pyyaml-env-tag",  # documentation site, development only
         "referencing",
         "rfc3339-validator",  # SBOM validation, development only
         "rfc3986-validator",  # SBOM validation, development only
@@ -193,6 +217,8 @@ REVIEWED_OFFLINE = frozenset(
         "uritools",  # SBOM validation, development only
         "uvicorn",
         "virtualenv",
+        "watchdog",  # documentation site, development only
+        "wcmatch",  # documentation site, development only
         "weasyprint",
         "webcolors",  # SBOM validation, development only
         "webencodings",

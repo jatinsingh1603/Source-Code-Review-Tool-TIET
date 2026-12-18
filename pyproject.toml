@@ -105,6 +105,18 @@ typecheck = ["mypy>=2.3", "types-PyYAML", "types-jsonschema"]
 test = ["pytest>=9.1", "hypothesis", "pyyaml", "pytest-cov", "coverage[toml]", "pytest-xdist", "pytest-randomly", "pytest-timeout", "pytest-socket", "jsonschema"]
 hooks = ["pre-commit", "detect-secrets"]
 release = ["towncrier>=24.8"]  # changelog fragments (ADR-0004)
+# Documentation site (E41-01, make docs): MkDocs with the openly licensed Material theme (never a
+# subscriber-only build), mkdocstrings for the Python API reference, PyMdown extensions, and an
+# inclusion plugin so generated references are included, never copied. Pinned: the site build is
+# part of the air-gapped bundle (E39-02) and must be reproducible.
+docs = [
+  "mkdocs==1.6.1",
+  "mkdocs-material==9.8.3",
+  "mkdocstrings==1.0.8",
+  "mkdocstrings-python==2.0.11",
+  "pymdown-extensions==14.0",
+  "mkdocs-include-markdown-plugin==7.3.2",
+]
 dev = [
   { include-group = "lint" },
   { include-group = "typecheck" },
@@ -120,6 +132,21 @@ dev = [
 # reports the entry as stale (DOC003).
 [tool.codekavach.docs]
 pending = ["CODE_OF_CONDUCT.md"]
+# Pages the documentation site generates at build time (tools/docs/site.py generated_pages);
+# links to them are checked by the strict site build. tests/unit/docs keeps this list in step.
+generated = [
+  "docs/reference/api/index.md",
+  "docs/reference/api/codekavach.core.models.md",
+  "docs/reference/api/codekavach.core.pipeline.stage.md",
+  "docs/reference/api/codekavach.core.pipeline.context.md",
+  "docs/reference/api/codekavach.core.pipeline.orchestrator.md",
+  "docs/reference/api/codekavach.config.md",
+  "docs/reference/api/codekavach.privacy.levels.md",
+  "docs/reference/api/codekavach.privacy.attestation.md",
+  "docs/reference/api/codekavach.privacy.egress.guard.md",
+  "docs/reference/api/codekavach.privacy.egress.ledger.md",
+  "docs/reference/openapi.md",
+]
 exclude = ["fixtures/**", "tests/**/fixtures/**", "tests/**/golden/**"]
 
 # Changelog from fragments in changelog.d/ (ADR-0004). The six types are the categories of
@@ -197,6 +224,10 @@ show_error_codes = true
 pretty = true
 
 # Overrides for untyped third-party packages. Example:
+[[tool.mypy.overrides]]
+module = ["mkdocs", "mkdocs.*"]   # E41-01: tools/docs/hooks.py; the docs group is not in dev
+ignore_missing_imports = true
+
 # [[tool.mypy.overrides]]
 # module = ["some_untyped_pkg", "some_untyped_pkg.*"]   # added by E15-xx: engine wrapper without stubs
 # ignore_missing_imports = true

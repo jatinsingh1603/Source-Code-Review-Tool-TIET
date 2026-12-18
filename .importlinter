@@ -95,6 +95,10 @@ forbidden_modules =
     httplib2
     tornado
     paramiko
+    ghp_import
+    mkdocs_get_deps
+    mkdocs_include_markdown_plugin
+    material
 ignore_imports =
     codekavach.privacy.egress.transport -> httpx
     codekavach.privacy.egress.transport -> httpcore
