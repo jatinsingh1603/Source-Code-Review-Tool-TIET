@@ -26,8 +26,9 @@ from codekavach.analysis.taint.lowering import (
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
+from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
-from codekavach.core.models.enums import Language
+from codekavach.core.models.enums import EgressOutcome, Language
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
@@ -37,6 +38,8 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.levels import plan_for
+from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.report.model.control import (
     Classification,
     DistributionEntry,
@@ -96,6 +99,54 @@ class LedgerSummary:
     files: tuple[tuple[str, str, int], ...] = ()
     provider: str | None = None
     model: str | None = None
+    policy_hashes: tuple[str, ...] = ()
+    levels_by_provider: tuple[tuple[str, str], ...] = ()
+    comments_retained: bool = False
+    level_groups: tuple[tuple[str, str, int], ...] = ()
+    never_send: int = 0
+
+
+def _group_of(path: str) -> str:
+    """The glob of the top-level directory of ``path``; a file at the root is not named."""
+    head, sep, _ = path.partition("/")
+    return f"{head}/**" if sep else "(project root)"
+
+
+def _policy_groups(store: OnDiskArtefactStore) -> tuple[tuple[tuple[str, str, int], ...], int]:
+    """Candidates per (top-level directory, level), and the never-sent count (E25-03).
+
+    One row per group, never per file: the attestation is forwarded to regulators and must not
+    carry the repository tree.
+    """
+    if not store.has(keys.POLICY_DECISIONS) or not store.has(keys.CANDIDATES):
+        return (), 0
+    paths = {
+        str(candidate.id): candidate.locations[0].path
+        for candidate in store.get_list(keys.CANDIDATES, Candidate)
+        if candidate.locations
+    }
+    groups: Counter[tuple[str, str]] = Counter()
+    never_send = 0
+    for row in store.get_list(keys.POLICY_DECISIONS, PolicyDecisionRow):
+        if row.block_code == "policy_never_send":
+            never_send += 1
+            continue
+        path = paths.get(str(row.candidate_id))
+        if path is not None and not row.withheld:
+            groups[(_group_of(path), row.level.value)] += 1
+    rows = tuple((group, level, count) for (group, level), count in sorted(groups.items()))
+    return rows, never_send
+
+
+def _policy_figures(
+    records: Sequence[Any],
+) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...], bool]:
+    """Distinct policy hashes, (provider, level) per sent request, and whether comments went."""
+    hashes = {record.policy_hash for record in records if record.policy_hash is not None}
+    sent = [record for record in records if record.outcome is EgressOutcome.SENT]
+    levels = {(str(record.provider), record.level.value) for record in sent}
+    comments = any(plan_for(record.level).comments_retained for record in sent)
+    return tuple(sorted(hashes)), tuple(sorted(levels)), comments
 
 
 def _placeholder_counts(reader: Any, records: Sequence[Any]) -> tuple[tuple[str, int], ...] | None:
@@ -151,6 +202,7 @@ def summarise_ledger(
     sent = blocked = prompt = completion = 0
     placeholders: tuple[tuple[str, int], ...] | None = None
     endpoints: Counter[tuple[str, str]] = Counter()
+    policy: tuple[tuple[str, ...], tuple[tuple[str, str], ...], bool] = ((), (), False)
     try:
         reader = open_reader(state_dir, settings=settings)
         records = list(reader.records(scan_id))
@@ -173,13 +225,17 @@ def summarise_ledger(
         except Exception:  # noqa: BLE001 - an unverifiable chain is reported as such
             chain_ok, chain_detail = False, "the chain could not be read"
         placeholders = _placeholder_counts(reader, records)
+        policy = _policy_figures(records)
     except Exception:  # noqa: BLE001 - a scan that sent nothing has no ledger to read
         _log.info("report_ledger_unreadable")
     disclosure: tuple[tuple[str, str], ...] = ()
     failures: Counter[str] = Counter()
     files: tuple[tuple[str, str, int], ...] = ()
+    groups: tuple[tuple[str, str, int], ...] = ()
+    never_send = 0
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
+        groups, never_send = _policy_groups(store)
         if store.has(keys.DISCLOSURE):
             disclosure = store.get(keys.DISCLOSURE, DisclosureRows).rows
         if store.has(keys.ITEM_FAILURES):
@@ -209,6 +265,11 @@ def summarise_ledger(
         files=files,
         provider=endpoints.most_common(1)[0][0][0] if endpoints else None,
         model=endpoints.most_common(1)[0][0][1] if endpoints else None,
+        policy_hashes=policy[0],
+        levels_by_provider=policy[1],
+        comments_retained=policy[2],
+        level_groups=groups,
+        never_send=never_send,
     )
 
 
@@ -273,6 +334,12 @@ def _attestation(
         tokens_completion=summary.tokens_completion,
         placeholders_by_type=summary.placeholders_by_type,
         placeholders_counted=summary.placeholders_counted,
+        policy_hash=summary.policy_hashes[0] if len(summary.policy_hashes) == 1 else None,
+        policy_hashes_seen=len(summary.policy_hashes),
+        levels_by_path_group=summary.level_groups,
+        levels_by_provider=summary.levels_by_provider,
+        never_send_paths=summary.never_send,
+        comments_retained=summary.comments_retained,
     )
 
 

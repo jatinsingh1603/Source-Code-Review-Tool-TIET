@@ -3,13 +3,18 @@
 
  Explain the effective privacy level of a file or candidate, axis by axis.
 
+ For a path, --rule adds the rule axis (a CWE- value is matched as a CWE) and
+ --language replaces the detected language; a candidate id carries both already.
+
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │ *    subject      <str>  A project file path or a candidate id. [required]                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --project          <path>  Project directory. [default: .]                                       │
-│ --scan             <str>   Scan id, or latest. [default: latest]                                 │
-│ --help     -h              Show this message and exit.                                           │
+│ --project           <path>  Project directory. [default: .]                                      │
+│ --scan              <str>   Scan id, or latest. [default: latest]                                │
+│ --rule              <str>   Rule id or CWE to resolve a path for.                                │
+│ --language          <str>   Language of the path, if not detected.                               │
+│ --help      -h              Show this message and exit.                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

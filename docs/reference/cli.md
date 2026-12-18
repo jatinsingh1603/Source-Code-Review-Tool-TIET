@@ -855,6 +855,8 @@ Global options apply.
 
 Explain the effective privacy level of a file or candidate, axis by axis.
 
+For a path, --rule adds the rule axis (a CWE- value is matched as a CWE) and --language replaces the detected language; a candidate id carries both already.
+
 ```text
 Usage: codekavach privacy explain [OPTIONS] {subject}
 ```
@@ -871,6 +873,8 @@ Usage: codekavach privacy explain [OPTIONS] {subject}
 |---|---|---|---|
 | `--project` | PATH | . | Project directory. |
 | `--scan` | TEXT | latest | Scan id, or latest. |
+| `--rule` | TEXT |  | Rule id or CWE to resolve a path for. |
+| `--language` | TEXT |  | Language of the path, if not detected. |
 
 Global options apply.
 

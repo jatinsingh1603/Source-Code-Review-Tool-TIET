@@ -8,6 +8,7 @@
 |--------------|------|
 | Install it and run a first scan | [User guide](user-guide.md) |
 | Read a report and sign off | [Auditor guide](auditor-guide.md) |
+| Approve a privacy policy, or check why a file was sent at a level | [Privacy policy guide](privacy-policy.md) |
 | Deploy for a team, manage users and policy | [Admin guide](admin-guide.md) |
 | Connect AgentRouter, OpenAI, Anthropic or a local model | [Provider guide](providers.md) |
 | Understand the privacy approach and its limits | [Whitepaper](whitepaper.md) |

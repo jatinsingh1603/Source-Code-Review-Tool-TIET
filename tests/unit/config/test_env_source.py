@@ -227,6 +227,13 @@ _INT_KEYS = ["CODEKAVACH_SCAN__JOBS", "CODEKAVACH_SCAN__MAX_FILES", "CODEKAVACH_
     st.text(alphabet="abcdefghijklmnopqrstuvwxyz!@#%", min_size=4, max_size=30),
 )
 def test_failing_values_never_appear_in_messages(name: str, value: str) -> None:
+    """The text is the same for any failing value, so none of it echoes the value.
+
+    A plain substring check fails by chance when the value is a word of the fixed text (for
+    example ``expe`` in "expected an integer"), so the texts are compared with those of a
+    different failing value of the same length.
+    """
     error = error_of({name: value})
-    for issue in error.issues:
-        assert value not in (issue.message + (issue.hint or ""))
+    other = error_of({name: ("!" if value[0] != "!" else "@") * len(value)})
+    texts = [issue.message + (issue.hint or "") for issue in error.issues]
+    assert texts == [issue.message + (issue.hint or "") for issue in other.issues]

@@ -91,6 +91,22 @@ class PrivacyAttestation(KavachModel):
     tokens_completion: int = Field(default=0, ge=0)
     placeholders_by_type: tuple[tuple[str, int], ...] = ()
     placeholders_counted: bool = False
+    # E25-03: the policy that governed the run, grouped so that no file is listed.
+    policy_hash: str | None = None
+    policy_hashes_seen: int = Field(default=0, ge=0)
+    levels_by_path_group: tuple[tuple[str, str, int], ...] = ()
+    levels_by_provider: tuple[tuple[str, str], ...] = ()
+    never_send_paths: int = Field(default=0, ge=0)
+    comments_retained: bool = False
+
+    @property
+    def policy_text(self) -> str:
+        """One line on the policy hash: one policy, several, or none recorded."""
+        if self.policy_hash is not None:
+            return self.policy_hash
+        if self.policy_hashes_seen > 1:
+            return f"{self.policy_hashes_seen} different policies governed this run"
+        return "not recorded"
 
     @property
     def placeholders_total(self) -> int:

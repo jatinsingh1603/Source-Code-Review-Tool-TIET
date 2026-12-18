@@ -39,20 +39,50 @@ def _decision_json(path: str, decision: Any) -> dict[str, Any]:
     }
 
 
+def _path_inputs(
+    root: Path, subject: str, rule: str | None, language: str | None
+) -> tuple[str, str | None, tuple[str, ...]]:
+    """The language, rule id and CWEs to resolve a path with, from the options or the file."""
+    from codekavach.ingest.langdetect import detect_language  # noqa: PLC0415
+
+    rule_id: str | None = None
+    cwes: tuple[str, ...] = ()
+    if rule is not None:
+        if rule.upper().startswith("CWE-"):
+            cwes = (rule.upper(),)
+        else:
+            rule_id = rule
+    if language is None:
+        file = root / subject
+        head = file.read_bytes()[:4096] if file.is_file() else b""
+        language = detect_language(subject, head).value
+    return language, rule_id, cwes
+
+
 def explain_command(
     ctx: typer.Context,
     subject: Annotated[str, typer.Argument(help="A project file path or a candidate id.")],
+    *,
     target: Annotated[Path, typer.Option("--project", help="Project directory.")] = Path(),
     scan: Annotated[str, typer.Option("--scan", help="Scan id, or latest.")] = "latest",
+    rule: Annotated[
+        str | None, typer.Option("--rule", help="Rule id or CWE to resolve a path for.")
+    ] = None,
+    language: Annotated[
+        str | None, typer.Option("--language", help="Language of the path, if not detected.")
+    ] = None,
 ) -> None:
-    """Explain the effective privacy level of a file or candidate, axis by axis."""
+    """Explain the effective privacy level of a file or candidate, axis by axis.
+
+    For a path, --rule adds the rule axis (a CWE- value is matched as a CWE) and
+    --language replaces the detected language; a candidate id carries both already.
+    """
     from codekavach.cli.privacy import resolve_scan  # noqa: PLC0415
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
     from codekavach.core.models.candidate import Candidate  # noqa: PLC0415
     from codekavach.core.pipeline import keys  # noqa: PLC0415
     from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
-    from codekavach.ingest.langdetect import detect_language  # noqa: PLC0415
     from codekavach.privacy.policy.engine import PolicyEngine  # noqa: PLC0415
 
     if not target.is_dir():
@@ -63,11 +93,15 @@ def explain_command(
     engine = PolicyEngine.discover(settings, loaded.project_root)
     _, provider = settings.llm.selected_provider()
     tier = provider.effective_trust_tier
-    language: str | None = None
     rule_id: str | None = None
     cwes: tuple[str, ...] = ()
     path = subject
     if subject.startswith(("cand_", "find_")):
+        if rule is not None or language is not None:
+            raise UsageError(
+                "--rule and --language apply to a path; a candidate carries its own",
+                code="usage",
+            )
         state = StateLayout(
             resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir)
         )
@@ -79,9 +113,7 @@ def explain_command(
         path = cand.locations[0].path
         language, rule_id, cwes = cand.language.value, cand.rule_id, tuple(str(c) for c in cand.cwe)
     else:
-        file = loaded.project_root / subject
-        head = file.read_bytes()[:4096] if file.is_file() else b""
-        language = detect_language(subject, head).value
+        language, rule_id, cwes = _path_inputs(loaded.project_root, subject, rule, language)
     decision = engine.resolve(path, tier, language=language, rule_id=rule_id, cwes=cwes)
     data = _decision_json(path, decision)
 

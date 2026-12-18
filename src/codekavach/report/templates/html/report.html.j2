@@ -281,6 +281,11 @@
   <tr><th>Privacy level (default)</th><td>{{ att.default_level }}</td></tr>
   {% for pattern, level in att.levels %}<tr><th>Path pattern {{ pattern }}</th><td>{{ level }}</td></tr>{% endfor %}
   <tr><th>Provider and model</th><td>{{ att.provider or 'none' }} / {{ att.model or 'none' }} ({{ 'local' if att.provider_is_local else 'remote' }})</td></tr>
+  <tr><th>Policy hash</th><td class="hash">{{ att.policy_text }}</td></tr>
+  {% for group, level, count in att.levels_by_path_group %}<tr><th>Candidates under {{ group }}</th><td>{{ level }}: {{ count }}</td></tr>{% endfor %}
+  {% for provider, level in att.levels_by_provider %}<tr><th>Sent to {{ provider }}</th><td>{{ level }}</td></tr>{% endfor %}
+  <tr><th>Never-send candidates</th><td>{{ att.never_send_paths }}</td></tr>
+  <tr><th>Comments and literals sent</th><td>{{ 'yes, at L1' if att.comments_retained else 'no' }}</td></tr>
   <tr><th>Ledger entries</th><td>{{ att.ledger_entries }}{% for outcome, count in att.entries_by_outcome %}; {{ outcome }}: {{ count }}{% endfor %}</td></tr>
   <tr><th>Payloads sent / blocked</th><td>{{ att.requests_sent }} / {{ att.requests_blocked }}</td></tr>
   <tr><th>Tokens (prompt / completion)</th><td>{{ '{:,}'.format(att.tokens_prompt) }} / {{ '{:,}'.format(att.tokens_completion) }}</td></tr>

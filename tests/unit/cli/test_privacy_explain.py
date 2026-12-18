@@ -52,3 +52,34 @@ def test_json_returns_the_same_decision_in_the_envelope(project: Path) -> None:
     winners = [c for c in data["contributions"] if c["winner"]]
     assert [c["axis"] for c in winners] == ["never_send"]
     assert len(data["policy_hash"]) == 64
+
+
+POLICY = (
+    "policy_version = 1\n"
+    '[[rule]]\nmatch = "CWE-89"\nlevel = "L4"\n'
+    '[[language]]\nlanguage = "java"\nlevel = "L4"\n'
+)
+
+
+def test_rule_adds_the_rule_axis_for_a_path(project: Path) -> None:
+    (project / "codekavach.policy.toml").write_text(POLICY, encoding="utf-8")
+    plain = explain(project, "src/app.py")
+    assert "effective level L3" in plain.stdout
+    result = explain(project, "src/app.py", "--rule", "CWE-89")
+    assert result.exit_code == 0, result.stderr
+    assert "src/app.py: effective level L4" in result.stdout
+    assert "rule key rule:" in result.stdout
+
+
+def test_language_replaces_the_detected_language(project: Path) -> None:
+    (project / "codekavach.policy.toml").write_text(POLICY, encoding="utf-8")
+    result = explain(project, "src/app.py", "--language", "java")
+    assert result.exit_code == 0, result.stderr
+    assert "src/app.py: effective level L4" in result.stdout
+    assert "decided by language" in result.stdout
+
+
+def test_rule_is_refused_for_a_candidate_id(project: Path) -> None:
+    result = explain(project, "cand_0123456789abcdef", "--rule", "CWE-89")
+    assert result.exit_code != 0
+    assert "--rule and --language apply to a path" in result.stderr
