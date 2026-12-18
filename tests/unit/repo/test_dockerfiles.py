@@ -173,3 +173,24 @@ def test_the_slim_image_builds_and_reports_its_version() -> None:  # pragma: no 
     assert "HF_HUB_DISABLE_TELEMETRY=1" in config["Env"]
     for label in OCI_LABELS:
         assert f"org.opencontainers.image.{label}" in config["Labels"]
+
+
+def test_the_images_workflow_pins_every_action_and_pushes_on_tags_only() -> None:
+    import yaml  # noqa: PLC0415
+
+    path = ROOT / ".github" / "workflows" / "images.yml"
+    text = path.read_text(encoding="utf-8")
+    uses = re.findall(r"^\s*-?\s*uses: (\S+)", text, re.MULTILINE)
+    assert uses
+    for ref in uses:
+        assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", ref), ref
+    workflow = yaml.safe_load(text)
+    triggers = workflow[True]  # PyYAML reads the bare key `on` as True
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"] == {"tags": ["v*"]}
+    job = workflow["jobs"]["image"]
+    built = {(entry["image"], entry["variant"]) for entry in job["strategy"]["matrix"]["include"]}
+    assert built == {("cli", "standard"), ("full", "standard"), ("full", "hosted")}
+    build = next(step for step in job["steps"] if step.get("id") == "build")["with"]
+    assert build["platforms"] == "linux/amd64,linux/arm64"
+    assert build["sbom"] is True

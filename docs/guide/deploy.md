@@ -7,7 +7,8 @@ The dashboard, the REST API (`/api/v1`) and the CLI ship as one image built from
 ## Build the image
 
 ```console
-$ make images                                # = docker build -f deploy/docker/Dockerfile.server -t codekavach:local .
+$ make image-server                          # = docker build -f deploy/docker/Dockerfile.server -t codekavach:local .
+$ make images                                # the cli, full and server images (deploy/docker/build.sh)
 $ docker build -f deploy/docker/Dockerfile.server -t registry.example/codekavach:0.1.0 \
     --build-arg VERSION=0.1.0 --build-arg REVISION=$(git rev-parse --short HEAD) .
 ```

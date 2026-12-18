@@ -147,12 +147,15 @@ clean: ## Remove build artefacts and tool caches
 
 # --- E39-02: container image, compose stack, Helm chart and air-gapped bundle ----------------
 # These recipes drive docker and helm, which are not Python tools, so they do not go through uv.
-.PHONY: images up down logs bundle bundle-verify helm-lint
+.PHONY: images image-server up down logs bundle bundle-verify helm-lint
 IMAGE ?= codekavach:local
 # Host network for the build steps: the default bridge stalls npm on WSL 2 and some VPNs.
 DOCKER_BUILD_FLAGS ?= --network host
 
-images: ## Build the server image (dashboard, API, CLI): make images IMAGE=codekavach:local
+images: ## Build the cli, full and server images for this machine: make images [IMAGES="cli server"]
+	DOCKER_BUILD_FLAGS="$(DOCKER_BUILD_FLAGS)" deploy/docker/build.sh $(IMAGES)
+
+image-server: ## Build only the server image as $(IMAGE) (dashboard, API, CLI), as before
 	docker build $(DOCKER_BUILD_FLAGS) -f deploy/docker/Dockerfile.server -t $(IMAGE) \
 		--build-arg REVISION=$$(git rev-parse --short HEAD 2>/dev/null || echo unknown) .
 

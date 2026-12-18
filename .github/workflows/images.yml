@@ -1,0 +1,112 @@
+name: Images
+
+# Builds the slim CLI and full images (E39-02) for linux/amd64 and linux/arm64 with a cross-platform
+# builder, and publishes them on version tags only:
+#   ghcr.io/jatinsingh1603/codekavach-cli        slim CLI (what CI and the GitHub Action wrap)
+#   ghcr.io/jatinsingh1603/codekavach-full       CLI + report libraries + bundleable engines
+#   ghcr.io/jatinsingh1603/codekavach-full:<v>-hosted   the hosted variant (licence gate: hosted)
+# The server image (deploy/docker/Dockerfile.server) is published by container.yml.
+#
+# Every image gets a bill of materials (BuildKit's Syft-based SBOM scanner) and SLSA provenance,
+# and a signed build attestation. The licence gate is a build stage, so a component that may not
+# ship fails here. Every `uses:` is pinned to a 40-character commit SHA.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      push:
+        description: Push the images to GHCR (false = build only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: ${{ matrix.image }} (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: cli
+            variant: standard
+            suffix: ""
+          - image: full
+            variant: standard
+            suffix: ""
+          - image: full
+            variant: hosted
+            suffix: "-hosted"
+    env:
+      IMAGE: ghcr.io/jatinsingh1603/codekavach-${{ matrix.image }}
+      PUSH: ${{ github.event_name == 'push' || inputs.push }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        if: ${{ env.PUSH == 'true' }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            suffix=${{ matrix.suffix }},onlatest=true
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=sha,prefix=sha-,format=short
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/docker/Dockerfile.${{ matrix.image }}
+          platforms: linux/amd64,linux/arm64
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            REVISION=${{ github.sha }}
+            VARIANT=${{ matrix.variant }}
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.variant }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.variant }}
+          provenance: mode=max
+          sbom: true
+
+      - name: Attest build provenance
+        if: ${{ env.PUSH == 'true' }}
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
