@@ -283,6 +283,11 @@ def assert_safe_clone_url(
     return url
 
 
+# A quoted span and the blank run before it; starting only where a blank run starts keeps a long
+# run of blanks linear.
+_QUOTED: Final = re.compile(r"(?<!\s)\s*'[^']*'")
+
+
 def _git_reason(stderr: bytes | str | None) -> str:
     """Git's own ``fatal:`` line, without a URL (which could carry a token), cut to 160 chars."""
     text = stderr.decode("utf-8", "replace") if isinstance(stderr, bytes) else stderr or ""
@@ -290,7 +295,8 @@ def _git_reason(stderr: bytes | str | None) -> str:
         if line.startswith("fatal:") and "could not read Username" in line:
             return "the repository is private or does not exist (no credentials are sent)"
         if line.startswith("fatal:"):
-            reason = re.sub(r"\s*(?:'[^']*'|\S+://\S+)", "", line[6:].strip())
+            unquoted = _QUOTED.sub("", line[6:].strip())
+            reason = " ".join(word for word in unquoted.split() if "://" not in word)
             return reason[:160]
     return ""
 

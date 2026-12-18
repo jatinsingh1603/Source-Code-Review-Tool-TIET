@@ -100,7 +100,9 @@ _FAMILIES: Final[Mapping[SinkKind, str]] = {
     SinkKind.HTML_OUTPUT: "template.render",
     SinkKind.CRYPTO_OPERATION: "crypto.hash",
 }
-_CALL: Final = re.compile(r"([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(")
+# A callee starts only at the head of a dotted name, never inside one or after a member dot, so a
+# long chain with no call (minified code) is read once instead of once per character.
+_CALL: Final = re.compile(r"(?<![\w$])(?<![\w$]\.)([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\s*\(")
 
 _SOURCES: Final[tuple[tuple[SourceKind, re.Pattern[str]], ...]] = (
     (SourceKind.HTTP_COOKIE, re.compile(r"\bcookies?\b|getCookie", re.I)),

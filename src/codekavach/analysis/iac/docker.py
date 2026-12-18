@@ -11,7 +11,7 @@ _SECRET_NAME: Final = re.compile(
     r"(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL)", re.I
 )
 _FROM: Final = re.compile(r"^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?", re.I)
-_ENV_PAIR: Final = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)(?:=|\s+)(\S.*)")
+_ENV_PAIR: Final = re.compile(r"\A([A-Za-z_][A-Za-z0-9_]*)(?:=|\s+)(\S.*)")
 _PIPE_SHELL: Final = re.compile(r"(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z)?sh\b", re.I)
 
 

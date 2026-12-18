@@ -38,7 +38,7 @@ class ReportIdScheme(KavachModel):
         return "-".join(parts)
 
 
-_TRAILING = re.compile(r"(\d+)$")
+_TRAILING = re.compile(r"(?<!\d)(\d+)$")  # starts a run only once, so a long number is linear
 
 
 def assign_report_ids(

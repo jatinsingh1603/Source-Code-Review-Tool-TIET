@@ -68,11 +68,11 @@ def test_an_allowlist_entry_needs_a_rationale(tmp_path: Path) -> None:
 
 
 def test_every_pattern_in_the_product_is_linear_or_reviewed() -> None:
-    # The budget is generous on purpose: a regression to quadratic time costs seconds here.
+    # The audit's own budget: every pattern now stays under it, so a regression shows at once.
     rows = audit.audit(
         audit.collect_patterns("codekavach"),
         audit.load_allowlist(REPO_ROOT / "tools/dev/regex_allowlist.toml"),
-        budget_ms=1000 * perf_factor(),
+        budget_ms=audit.DEFAULT_BUDGET_MS * perf_factor(),
     )
     failed = [f"{row.ref.source}: {row.ref.pattern}" for row in rows if row.failed]
     assert len(rows) > 300

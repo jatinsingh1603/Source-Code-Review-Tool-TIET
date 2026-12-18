@@ -67,8 +67,9 @@ MIGRATION_HINT = "register the missing steps; see docs/reference/model-versionin
 
 def snake_name(class_name: str) -> str:
     """Convert a class name to snake case: ``LLMVerdict`` to ``llm_verdict``."""
-    spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1_\2", class_name)
-    return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", spaced).lower()
+    # Lookarounds insert the break without a repeat, so a long run of capitals stays linear.
+    spaced = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", "_", class_name)
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", spaced).lower()
 
 
 def schema_version(model: type[KavachModel]) -> int:
