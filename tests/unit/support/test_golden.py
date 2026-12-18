@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.golden import assert_matches_golden
+from tests.support.golden import assert_matches_golden, assert_report_matches_golden, mask_ids
 
 
 @pytest.fixture(autouse=True)
@@ -54,3 +54,31 @@ def test_update_refused_in_ci(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
 def test_missing_golden_fails_without_update(tmp_path: Path) -> None:
     with pytest.raises(pytest.fail.Exception, match="does not exist"):
         assert_matches_golden("x", tmp_path / "missing.txt")
+
+
+REPORT = (
+    "Generated 2026-10-05T04:30:00Z for scan_01JABCDEFGHJKMNPQRSTVWXYZ0\n"
+    "find_01JABCDEFGHJKMNPQRSTVWXYZ1 sha256 " + "a" * 64 + "\n"
+)
+
+
+def test_a_report_matches_once_times_ids_and_digests_are_masked(tmp_path: Path) -> None:
+    golden = tmp_path / "report.txt"
+    golden.write_text(
+        "Generated <timestamp> for scan_<id>\nfind_<id> sha256 <sha256>\n", encoding="utf-8"
+    )
+    assert_report_matches_golden(REPORT, golden)
+    assert_report_matches_golden(REPORT.encode("utf-8"), golden)
+    rendered = tmp_path / "out.txt"
+    rendered.write_text(REPORT, encoding="utf-8")
+    assert_report_matches_golden(rendered, golden)
+
+
+def test_only_the_normalisers_given_run(tmp_path: Path) -> None:
+    golden = tmp_path / "report.txt"
+    golden.write_text(REPORT.replace("2026-10-05T04:30:00Z", "<timestamp>"), encoding="utf-8")
+    assert_report_matches_golden(
+        REPORT, golden, normalisers=(lambda t: t.replace("2026-10-05T04:30:00Z", "<timestamp>"),)
+    )
+    with pytest.raises(pytest.fail.Exception):
+        assert_report_matches_golden(REPORT, golden, normalisers=(mask_ids,))

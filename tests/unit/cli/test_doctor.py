@@ -324,8 +324,14 @@ def test_everything_passes_or_is_skipped_on_a_clean_machine(cli: Cli, project: P
         *engines,
         "provider:mock:configured",
         "provider:mock:reachable",
+        "report:highlighting",
+        "report:templates",
+        "report:theme",
     ]
     assert {statuses[name] for name in engines} <= {"SKIP", "PASS"}
+    assert {statuses[f"report:{name}"] for name in ("highlighting", "templates", "theme")} == {
+        "PASS"
+    }
     assert statuses["provider:mock:configured"] == "PASS"
     assert statuses["provider:mock:reachable"] == "SKIP"  # needs --probe-providers
     assert statuses["storage:artefacts"] == "SKIP"

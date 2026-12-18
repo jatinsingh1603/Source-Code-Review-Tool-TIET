@@ -41,6 +41,9 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `engine:<name>` | engines | no | no | One check per external engine named in `engines.enabled`, `engines.disabled` or `engines.options`, and per installed engine when `engines.enabled` is empty. |
 | `provider:<id>:configured` | providers | no | no | One check per enabled provider: its secret reference resolves, by availability only. |
 | `provider:<id>:reachable` | providers | no | yes, for a remote provider | One check per enabled provider: a constant probe answers. Runs only with `--probe-providers`. |
+| `report:highlighting` | report | no | no | Pygments is installed, so code snippets in reports are coloured (the `reports` extra). |
+| `report:templates` | report | no | no | The shared report templates, and those in `reporting.template_dir` when it is set, load. |
+| `report:theme` | report | no | no | The theme named by `reporting.theme` passes its contrast, colour-vision and logo checks. |
 | `report:pdf` | report | no | no | The libraries WeasyPrint needs are present. Exists when `reporting.formats` includes `pdf`. |
 | `report:fonts` | report | no | no | A font that covers Devanagari is installed. Exists when `reporting.formats` includes `pdf`. |
 | `airgapped:grammars` | airgapped | yes | no | A tree-sitter grammar loads for every language in `project.languages`, or for the registered set when it is empty; `details` list each grammar version. |
@@ -91,6 +94,8 @@ A probe to a paid API costs a few tokens. A failed optional check is reported, a
 `tests/unit/cli/test_doctor_external.py` runs the combinations of `--probe-providers`, remote or local provider, stored grant, flag, variable or no consent, and `--offline`, and counts the calls of a fake probe.
 
 ## Reports
+
+`report:highlighting`, `report:templates` and `report:theme` always exist. `report:highlighting` is `WARN` when Pygments is missing, because snippets then print without colour. `report:templates` is `WARN` when a template does not parse or `reporting.template_dir` is not a directory; its `details` name each template. `report:theme` is `WARN` when the theme's text is below 4.5:1 contrast, a severity colour is below 3:1 against the page or two severity colours look alike under a simulated colour-vision deficiency, or the logo fails its checks; its `details` list each warning, and reports use the default value for each colour that failed.
 
 `report:pdf` and `report:fonts` exist when `reporting.formats` includes `pdf`. `report:pdf` is `WARN` with a hint for the platform when the libraries are missing (`apt install libpango-1.0-0 libpangoft2-1.0-0` on Linux, `brew install pango` on macOS). `report:fonts` is `WARN` when no font that covers Devanagari is found, because reports for Indian clients can contain such names; its `details` list the fonts that were found.
 

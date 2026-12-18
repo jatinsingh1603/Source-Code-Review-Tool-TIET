@@ -44,12 +44,14 @@ without control characters. The page ``docs/reference/cli-doctor.md`` lists ever
 
 import functools
 import importlib
+import importlib.util
 import platform
 import re
 import sys
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
 from pydantic import JsonValue
@@ -442,14 +444,93 @@ def _fonts_outcome(_ctx: CliContext) -> Outcome:
     return Outcome(CheckStatus.WARN, "no font covers Devanagari", details, remediation=FONT_HINT)
 
 
+HIGHLIGHT_HINT: Final = "install the reports extra: pip install 'codekavach[reports]'"
+
+
+def _highlighting_outcome(_ctx: CliContext) -> Outcome:
+    lexer_name = load_backend(
+        "codekavach.report.render.snippets",
+        "lexer_name",
+        feature="the snippet renderer",
+        epic="E31",
+    )
+    lexer_name("python")
+    if importlib.util.find_spec("pygments") is None:
+        return Outcome(
+            CheckStatus.WARN,
+            "Pygments is not installed; code snippets are shown without colour",
+            remediation=HIGHLIGHT_HINT,
+        )
+    return Outcome(CheckStatus.PASS, "Pygments colours the code snippets")
+
+
+def _templates_outcome(settings: "Settings") -> Probe:
+    def probe(_ctx: CliContext) -> Outcome:
+        check = load_backend(
+            "codekavach.report.render.env",
+            "check_templates",
+            feature="the report templates",
+            epic="E31",
+        )
+        template_dir = settings.reporting.template_dir
+        problems = [text for item in check(template_dir) if (text := _text(item))]
+        details: dict[str, JsonValue] = {
+            "template_dir": str(template_dir) if template_dir is not None else None,
+            "problems": [*problems],
+        }
+        if problems:
+            return Outcome(
+                CheckStatus.WARN,
+                f"{len(problems)} report template(s) do not load",
+                details,
+                remediation="fix the templates named in details, or unset reporting.template_dir",
+            )
+        return Outcome(CheckStatus.PASS, "the report templates load", details)
+
+    return probe
+
+
+def _theme_outcome(settings: "Settings") -> Probe:
+    def probe(ctx: CliContext) -> Outcome:
+        load = load_backend(
+            "codekavach.report.render.theme", "load_theme", feature="the report theme", epic="E31"
+        )
+        root = ctx.target_hint if ctx.target_hint is not None else Path.cwd()
+        theme, warnings = load(settings.reporting, project_root=root)
+        found = [text for item in warnings if (text := _text(item))]
+        details: dict[str, JsonValue] = {
+            "theme": _text(getattr(theme, "name", "")),
+            "warnings": [*found],
+        }
+        if found:
+            return Outcome(
+                CheckStatus.WARN,
+                f"the report theme has {len(found)} problem(s); defaults are used for them",
+                details,
+                remediation="fix the colours or logo named in details, or use reporting.theme",
+            )
+        return Outcome(CheckStatus.PASS, "the report theme passes its checks", details)
+
+    return probe
+
+
 def report_checks(settings: "Settings") -> list[Check]:
-    """``report:pdf`` and ``report:fonts``, when ``reporting.formats`` includes ``pdf``."""
-    if ReportFormat.pdf not in settings.reporting.formats:
-        return []
-    return [
-        _check("report:pdf", REPORT, _pdf_outcome),
-        _check("report:fonts", REPORT, _fonts_outcome),
+    """The report checks of ``settings``.
+
+    ``report:highlighting``, ``report:templates`` and ``report:theme`` always; ``report:pdf``
+    and ``report:fonts`` when ``reporting.formats`` includes ``pdf``.
+    """
+    checks: list[Check] = [
+        _check("report:highlighting", REPORT, _highlighting_outcome),
+        _check("report:templates", REPORT, _templates_outcome(settings)),
+        _check("report:theme", REPORT, _theme_outcome(settings)),
     ]
+    if ReportFormat.pdf in settings.reporting.formats:
+        checks += [
+            _check("report:pdf", REPORT, _pdf_outcome),
+            _check("report:fonts", REPORT, _fonts_outcome),
+        ]
+    return checks
 
 
 def external_checks(settings: "Settings", plan: ProbePlan | None = None) -> list[Check]:

@@ -1,5 +1,6 @@
 """The settings-driven checks of ``codekavach doctor``: engines, providers, reports (E05-21)."""
 
+import importlib.util
 import itertools
 import platform
 import subprocess
@@ -30,6 +31,7 @@ TRUST = "--trust-project-config"
 REGISTRY = "codekavach.core.plugins.registry.registry_from_environment"
 PROBE = "codekavach.llm.providers.probe_provider"
 PDF_PROBE = "codekavach.report.render.pdf.probe_pdf_prerequisites"
+SHARED_REPORT_CHECKS = ("report:highlighting", "report:templates", "report:theme")
 FONT_PROBE = "codekavach.report.render.fonts.find_fonts"
 RAW_ERROR = "503 upstream said: secret-looking-transport-text-0000"  # a planted transport message
 SECRET = "sk-test-PLANTEDSECRETVALUE1234"  # pragma: allowlist secret
@@ -153,6 +155,9 @@ def test_the_checks_follow_the_settings(cli: Cli, project: Path, engines: dict[s
         "provider:mock:reachable",
         "provider:primary:configured",
         "provider:primary:reachable",
+        "report:highlighting",
+        "report:templates",
+        "report:theme",
         "report:pdf",
         "report:fonts",
     ]
@@ -160,10 +165,10 @@ def test_the_checks_follow_the_settings(cli: Cli, project: Path, engines: dict[s
     assert names.index("plugins:pipeline") < names.index("engine:bandit")  # local checks first
 
 
-def test_without_pdf_there_are_no_report_checks(cli: Cli, project_dir: Path) -> None:
+def test_without_pdf_only_the_shared_report_checks_remain(cli: Cli, project_dir: Path) -> None:
     (project_dir / ".git").mkdir()
     names = [e["name"] for e in run(cli, project_dir, "--list").json["data"]["checks"]]
-    assert not [name for name in names if name.startswith("report:")]
+    assert [name for name in names if name.startswith("report:")] == [*SHARED_REPORT_CHECKS]
     assert "provider:mock:configured" in names  # mock is always present
 
 
@@ -177,7 +182,7 @@ def test_every_external_check_is_optional_and_the_categories_agree() -> None:
         reporting={"formats": ["pdf"]},
     )
     checks = doctor_checks.external_checks(sample)
-    assert len(checks) == 1 + 4 + 2  # one engine, mock and p with two checks each, two reports
+    assert len(checks) == 1 + 4 + 3 + 2  # one engine, mock and p with two each, 3 + 2 reports
     assert not any(check.required for check in checks)
 
 
@@ -188,7 +193,11 @@ def test_category_and_check_filters_reach_the_new_checks(
     assert set(selected) == {
         f"engine:{n}" for n in ("bandit", "ghost", "gitleaks", "semgrep", "trivy")
     }
-    assert set(rows(run(cli, project, "--category", "report"))) == {"report:pdf", "report:fonts"}
+    assert set(rows(run(cli, project, "--category", "report"))) == {
+        *SHARED_REPORT_CHECKS,
+        "report:pdf",
+        "report:fonts",
+    }
     bad = run(cli, project, "--check", "engine:nonexistent")
     assert bad.exit_code == 2
     assert "unknown check: engine:nonexistent" in bad.json["errors"][0]["message"]
@@ -708,9 +717,49 @@ def test_no_devanagari_font_is_a_warning_that_lists_what_was_found(
     assert entry["remediation"] == doctor_checks.FONT_HINT
 
 
-def test_report_checks_are_skipped_until_the_report_epic_lands(cli: Cli, project: Path) -> None:
+def test_pdf_checks_are_skipped_until_their_back_ends_land(cli: Cli, project: Path) -> None:
     found = rows(run(cli, project, "--category", "report"))
-    assert {entry["summary"] for entry in found.values()} == {doctor.NOT_IN_BUILD}
+    pdf = {name: entry for name, entry in found.items() if name not in SHARED_REPORT_CHECKS}
+    assert {entry["summary"] for entry in pdf.values()} == {doctor.NOT_IN_BUILD}
+    assert {found[name]["status"] for name in SHARED_REPORT_CHECKS} == {"pass"}
+
+
+def test_missing_pygments_is_a_warning_with_the_extra_to_install(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util, "find_spec", lambda name, *a: None if name == "pygments" else real(name, *a)
+    )
+    entry = only(cli, project, "report:highlighting")
+    assert entry["status"] == "warn"
+    assert entry["remediation"] == doctor_checks.HIGHLIGHT_HINT
+
+
+def test_a_broken_template_directory_is_a_warning_that_names_the_template(
+    cli: Cli, project_dir: Path
+) -> None:
+    (project_dir / ".git").mkdir()
+    templates = project_dir / "templates"
+    templates.mkdir()
+    (templates / "cover.html").write_text("{% if %}", encoding="utf-8")
+    (project_dir / "codekavach.toml").write_text(
+        '[reporting]\ntemplate_dir = "templates"\n', encoding="utf-8"
+    )
+    entry = only(cli, project_dir, "report:templates")
+    assert (entry["status"], entry["summary"]) == ("warn", "1 report template(s) do not load")
+    assert entry["details"]["problems"][0].startswith("cover.html: TemplateSyntaxError")
+
+
+def test_a_theme_that_fails_its_checks_is_a_warning(cli: Cli, project_dir: Path) -> None:
+    (project_dir / ".git").mkdir()
+    (project_dir / "pale.toml").write_text('ink = "#bbbbbb"\n', encoding="utf-8")
+    (project_dir / "codekavach.toml").write_text(
+        '[reporting]\ntheme = "pale.toml"\n', encoding="utf-8"
+    )
+    entry = only(cli, project_dir, "report:theme")
+    assert entry["status"] == "warn"
+    assert any(item.startswith("low_contrast_text") for item in entry["details"]["warnings"])
 
 
 # an unreadable configuration

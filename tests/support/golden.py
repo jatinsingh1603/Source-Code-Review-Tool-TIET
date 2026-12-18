@@ -2,6 +2,8 @@
 
 import difflib
 import os
+import re
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
@@ -45,3 +47,55 @@ def assert_matches_golden(actual: str | bytes, path: Path) -> None:
         f"binary output differs from golden file {path} at byte offset {offset} "
         f"(actual {len(data)} bytes, expected {len(expected)} bytes)"
     )
+
+
+Normaliser = Callable[[str], str]
+
+ISO_TIMESTAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?")
+"""An ISO 8601 date and time, as the report formats print a generation time."""
+
+ULID_ID = re.compile(r"\b(find|scan|rep|run)_[0-9A-HJKMNP-TV-Z]{26}\b")
+"""A prefixed ULID such as ``find_01J...``; the prefix is kept."""
+
+SHA256_HEX = re.compile(r"\b[0-9a-f]{64}\b")
+"""A SHA-256 digest in lower-case hex."""
+
+
+def mask_timestamps(text: str) -> str:
+    """``2026-10-05T04:30:00Z`` -> ``<timestamp>``."""
+    return ISO_TIMESTAMP.sub("<timestamp>", text)
+
+
+def mask_ids(text: str) -> str:
+    """``find_01J...`` -> ``find_<id>``, keeping the kind of id."""
+    return ULID_ID.sub(lambda match: f"{match.group(1)}_<id>", text)
+
+
+def mask_digests(text: str) -> str:
+    """A 64-character hex digest -> ``<sha256>``."""
+    return SHA256_HEX.sub("<sha256>", text)
+
+
+DEFAULT_REPORT_NORMALISERS: tuple[Normaliser, ...] = (mask_timestamps, mask_ids, mask_digests)
+"""What changes from run to run in a rendered report: times, generated ids and file digests."""
+
+
+def assert_report_matches_golden(
+    rendered: str | bytes | Path,
+    golden_path: Path,
+    *,
+    normalisers: Sequence[Normaliser] = DEFAULT_REPORT_NORMALISERS,
+) -> None:
+    """Assert that a rendered report equals its golden file once volatile parts are masked.
+
+    ``rendered`` is the text, its UTF-8 bytes, or the path of the rendered file. Each normaliser
+    runs in order on the text before the byte-exact comparison of ``assert_matches_golden``, so
+    the golden file holds the masked text and updates the same way (CODEKAVACH_UPDATE_GOLDEN=1).
+    Pass ``normalisers=()`` for a format that is already reproducible.
+    """
+    if isinstance(rendered, Path):
+        rendered = rendered.read_bytes()
+    text = rendered.decode("utf-8") if isinstance(rendered, bytes) else rendered
+    for normalise in normalisers:
+        text = normalise(text)
+    assert_matches_golden(text, golden_path)
