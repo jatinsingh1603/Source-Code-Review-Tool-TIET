@@ -540,6 +540,12 @@ jobs:
             --platform manylinux_2_28_x86_64 --python 3.12 --osv-mirror "${RUNNER_TEMP}/sca"
         env:
           UV_NO_SYNC: "1"
+      - name: Check the bundle against deploy/budgets.toml
+        run: |
+          export CODEKAVACH_BUNDLE_DIR="${RUNNER_TEMP}/bundle/codekavach-airgapped-$(uv version --short)"
+          uv run pytest -q -p no:randomly tests/unit/repo/test_size_budgets.py
+        env:
+          UV_NO_SYNC: "1"
       - name: Install and scan with no network
         run: |
           bundle="$(find "${RUNNER_TEMP}/bundle" -mindepth 1 -maxdepth 1 -type d -name 'codekavach-airgapped-*' -print -quit)"

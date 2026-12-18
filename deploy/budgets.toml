@@ -1,0 +1,17 @@
+# Size ceilings for the distribution artefacts (#288). tests/unit/repo/test_size_budgets.py checks
+# them when a measurement exists: a bundle directory named in CODEKAVACH_BUNDLE_DIR, or an image
+# tagged codekavach-<name>:local that a running Docker daemon can inspect. A ceiling only moves
+# up with a note in deploy/README.md saying why.
+
+[bundle]
+# One wheel set (cp312, manylinux x86_64) without the OSV mirror measured 61.9 MB on 2026-12-18.
+per_wheel_set_mb = 120
+# The OSV, KEV and EPSS mirror for the PyPI and npm ecosystems.
+sca_mb = 400
+
+[image]
+# Uncompressed sizes as `docker image inspect` reports them, per platform. The server image
+# measured 617 MB (2026-11-12) and 624 MB (2026-11-13) on linux/amd64.
+cli_mb = 450
+full_mb = 2500
+server_mb = 700

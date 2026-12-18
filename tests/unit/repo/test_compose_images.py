@@ -69,3 +69,12 @@ def test_every_named_volume_is_declared() -> None:
             source = volume.split(":", 1)[0]
             if not source.startswith(("$", ".", "/")):
                 assert source in declared, source
+
+
+def test_the_hosted_terraform_is_marked_as_a_sketch() -> None:
+    """deploy/hosted is a sketch (#288): the header says so and it pins no image tag."""
+    text = (ROOT / "deploy" / "hosted" / "main.tf").read_text(encoding="utf-8")
+    assert text.startswith("# SKETCH - NOT VALIDATED.")
+    assert "readonlyRootFilesystem = true" in text
+    assert "desired_count   = 1" in text
+    assert ":latest" not in text

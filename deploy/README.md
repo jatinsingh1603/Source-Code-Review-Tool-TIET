@@ -1,70 +1,97 @@
 # `deploy/`
 
-Deployment: Docker, Compose, Helm and the air-gapped bundle. Owning epic: E39 (issue E39-02). The step-by-step guide is [`docs/guide/deploy.md`](../docs/guide/deploy.md); this page is the inventory and the facts behind it.
+Deployment: images, Compose, Helm, the air-gapped bundle and a hosted sketch. Owning epics: E39 (E39-02) and #288. The step-by-step guides are [`docs/guide/deploy.md`](../docs/guide/deploy.md) and [`docs/guide/install.md`](../docs/guide/install.md); this page is the inventory and the facts behind it.
 
 | Path | What it is |
 |------|------------|
-| [`docker/Dockerfile.server`](docker/Dockerfile.server) | The server image: web dashboard, REST API and CLI in one image. Multi-stage (Node 22 builds `ui/`, uv installs the locked Python environment with the `server` and `reports` extras), runtime on `python:3.12-slim` with the WeasyPrint libraries, non-root user 10001, HTTP health check on `/api/v1/health`, `codekavach serve --host 0.0.0.0 --port 8080 --data-dir /data`. |
-| [`docker/refresh-digests.sh`](docker/refresh-digests.sh) | Re-pins the base images to the current digest of their tag. |
-| [`../docker-compose.yml`](../docker-compose.yml) | The local stack. Service `codekavach`; profile `local-llm` adds Ollama; profile `airgapped` runs a second instance on a network with no route out. |
-| [`../.env.example`](../.env.example) | The variables compose reads. No secret value is in it. |
-| [`helm/codekavach/`](helm/codekavach/) | Helm chart: Deployment, Service, PVC, ConfigMap, ServiceAccount, optional Ingress, default-deny egress NetworkPolicy. Secrets are read from an existing Secret. |
-| [`bundle/build-bundle.sh`](bundle/build-bundle.sh) | Builds the air-gapped bundle on a connected machine. |
-| [`bundle/install.sh`](bundle/install.sh) | Installs the bundle offline, in Docker mode or pip mode, after checking every file against `SHA256SUMS`. |
+| [`docker/Dockerfile.cli`](docker/Dockerfile.cli) | Slim CLI image: CodeKavach and the tree-sitter grammars only, no engine binaries, no report libraries. `ENTRYPOINT ["codekavach"]`, user 10001, state in `/state`. |
+| [`docker/Dockerfile.full`](docker/Dockerfile.full) | Full CLI image: the report extras and every engine that may be bundled, each in its own stage and each left out with an empty build argument. `--build-arg VARIANT=hosted` keeps only components whose licence allows hosting. |
+| [`docker/Dockerfile.server`](docker/Dockerfile.server) | The server image: web dashboard, REST API and CLI in one image, health check on `/api/v1/health`, `codekavach serve --data-dir /data`. |
+| [`docker/licences.toml`](docker/licences.toml), [`docker/licence_gate.py`](docker/licence_gate.py) | The licence manifest of every component and the build-time gate that reads it (below). |
+| [`docker/build.sh`](docker/build.sh) | `make images`: builds `codekavach-cli:local`, `codekavach-full:local` and `codekavach-server:local`, never pushes, prints each size. |
+| [`docker/refresh-digests.sh`](docker/refresh-digests.sh) | Re-pins every `ARG *_IMAGE` base image in `Dockerfile.*` to the current digest of its tag. |
+| [`compose/docker-compose.yml`](compose/docker-compose.yml) | The stack on the images: `server`; profile `scan` (a one-off CLI scan with `network_mode: none`); profile `local-llm` (Ollama); profile `airgapped` (a server on an internal network). |
+| [`../docker-compose.yml`](../docker-compose.yml) | The original one-service stack built from the checkout, kept for `make up`. |
+| [`helm/codekavach/`](helm/codekavach/) | Helm chart: Deployment, Service, PVC, ConfigMap, ServiceAccount, optional Ingress, default-deny egress NetworkPolicy, optional in-cluster model (`localModel`). Goldens in [`../tests/golden/helm/`](../tests/golden/helm/). |
+| [`bundle/`](bundle/) | `build-bundle.sh` (wraps `tools/bundle/build_bundle.py`), `install.sh` and `install.ps1` (offline installers), `MANIFEST.schema.json`, `models.json`. |
+| [`hosted/main.tf`](hosted/main.tf) | **Sketch, not validated**: one server on AWS ECS Fargate. |
+| [`budgets.toml`](budgets.toml) | Size ceilings for the bundle and the images. |
 
-`make images`, `make up`, `make down`, `make logs`, `make bundle` and `make helm-lint` wrap these.
+`make images`, `make image-server`, `make up`, `make down`, `make logs`, `make bundle`, `make helm-lint` and `make helm-goldens` wrap these.
 
 ## Modes
 
 | Mode | How | What leaves the machine |
 |------|-----|-------------------------|
-| Laptop | `uv run codekavach ...` or `docker compose up -d` | With `mock`, `replay` or a local Ollama model: no connection is opened by the review. With `agentrouter` (or another remote provider): the sanitised payloads recorded in the egress ledger of each scan, to that provider's host only. |
-| Self-hosted server | Helm chart or compose on a server | As for the laptop. The NetworkPolicy denies all egress except DNS and the CIDRs you list per provider host. |
-| Air-gapped | `make bundle` on a connected machine, `install.sh` on the offline one; compose profile `airgapped` | Nothing: the container sits on an internal Docker network with no default route, and the profile `airgapped` disables remote providers and integrations. |
+| Laptop | `uv run codekavach ...`, the CLI images, or `docker compose up -d` | With `mock`, `replay` or a local Ollama model: no connection is opened by the review. With a remote provider: the sanitised payloads recorded in each scan's egress ledger, to that provider's host only. `codekavach sca update` is the one other network action, and only when you run it. |
+| Self-hosted server | Helm chart or compose on a server | As for the laptop. The NetworkPolicy denies all egress except DNS, the CIDRs you list per provider host and, with `localModel.enabled`, the model pods. |
+| Air-gapped | `make bundle` on a connected machine, `install.sh` / `install.ps1` on the offline one; compose profile `airgapped` | Nothing. The installers make the `airgapped` profile the default, which disables remote providers and integrations; `codekavach --offline doctor --category airgapped` fails, naming the address, if a check tries to connect. |
+| Hosted | `hosted/main.tf` (sketch) or the Helm chart | As for the self-hosted server. Only components marked `hosted = true` in `licences.toml` may be in the image you run. |
 
-## What the image contains
+## Images
 
-- CodeKavach with the `server` and `reports` extras, from `uv.lock` (hash-checked by uv).
-- The rule packs in `rules/`, the mapping data in `data/`, the JSON schemas in `docs/schemas/` and the sample project `fixtures/kavachbank` (with its replay cassettes).
-- The dashboard, built from `ui/` (`npm ci && npm run build`, dependencies in their own cached layer), served by `codekavach serve` at `/`.
-- Engines, both run as separate processes:
-  - **Opengrep 1.33.1** (LGPL-2.1, unmodified release binary, sha256 checked at build time). Leave it out with `--build-arg OPENGREP_VERSION=`.
-  - **Bandit 1.9.4** (Apache-2.0, from PyPI). Leave it out with `--build-arg BANDIT_VERSION=`.
-  - **eslint-plugin-security** is not in the image: it needs a Node runtime in the final layer (about 150 MB). Mount or install it yourself; the engine is then reported as available by `codekavach doctor`.
-  - Engines that `docs/research/INSIGHTS.md` section 5 marks AVOID for bundling (CodeQL, Brakeman, TruffleHog, Bearer, SonarQube analysers, MobSF) are not in the image.
-- No compiler in the final layer; `git` (for projects with a git source) and `tini` as PID 1.
+All three images pin their base image by digest with the tag in a comment, run as user 10001, set `DO_NOT_TRACK=1` and `HF_HUB_DISABLE_TELEMETRY=1`, carry OCI labels, clear the apt lists, use BuildKit cache mounts, and declare their state and `/tmp` as volumes so they run with `--read-only`.
+
+- **cli**: `uv sync --locked --no-dev`, the grammars checked at build time. The vault key is a passphrase read from `CODEKAVACH_VAULT_PASSPHRASE`.
+- **full**: adds the `reports` extra and the engines: Bandit 1.9.4, detect-secrets 1.5.0, Checkov 3.4.15 and zizmor 1.33.1 (each in its own venv under `/opt/engines`); ESLint 9.39.5 with eslint-plugin-security 4.2.1 and eslint-plugin-no-unsanitized 4.1.5 (MPL-2.0) and the Node runtime; Opengrep 1.33.1, Gitleaks 8.28.0, OSV-Scanner 2.2.4, Syft 1.33.0 and Grype 0.100.0 as release binaries checked against their published sha256 for amd64 and arm64.
+- **server**: unchanged in scope; renamed from `Dockerfile` to `Dockerfile.server` and given a read-only root.
+
+The images keep the checkout layout under `/app`, because the default rule-pack root is found relative to the source tree.
+
+### Licence gate
+
+Every component in an image has an entry in `docker/licences.toml`: its SPDX id, a mode (`bundled`, `client-installed` or `evaluation-only`, from `docs/research/INSIGHTS.md` section 6.2 item 3) and whether it may be `hosted`. Each stage writes a marker for what it installed; the `licence-gate` stage runs `licence_gate.py` over the markers and fails the build when a present component is not `bundled`, when the `hosted` variant contains one with `hosted = false`, or (with `--require`) when a required component is missing. TruffleHog, Brakeman, Bearer, CodeQL and the Semgrep registry rules are `client-installed`; the OWASP Benchmark is `evaluation-only`; none of them is in an image.
+
+### Publishing
+
+`.github/workflows/images.yml` builds `cli` (standard) and `full` (standard and hosted) for linux/amd64 and linux/arm64 with an SBOM (BuildKit's Syft scanner) and provenance, attests them, and pushes only on a `v*` tag; a manual run builds without pushing. `.github/workflows/container.yml` still publishes the server image.
+
+## Air-gapped bundle
+
+`tools/bundle/build_bundle.py` stages one wheel set per interpreter and platform (hash-checked against `uv export`), the project wheel, `rules/`, `data/`, `fixtures/kavachbank`, the OSV, KEV and EPSS mirror, the profile, the compose files, optionally a `docker save` of the server image, the installers and the standard-library verifier, then writes `MANIFEST.json` (schema in `bundle/MANIFEST.schema.json`) and `SHA256SUMS`. `install.sh --pip` checks every file, installs from the wheels with `--no-index --require-hashes`, copies the rule packs and the KavachBank sample beside the other data, and writes a `config.toml` with the `airgapped` profile, the rule packs and a `replay` provider on the sample's cassettes, so the printed next steps work from a wheel install. `models.json` lists the permitted model weights by checksum; it is empty for now.
+
+The `airgapped` CI job builds the bundle, checks it against the budgets, then installs it in `python:3.12-slim` started with `--network none` and runs the airgapped doctor checks and a replay scan of KavachBank under `tools/bundle/no_egress.py`, which names any address the run tries to reach and fails the job on it.
+
+## Sizes and budgets
+
+Ceilings in [`budgets.toml`](budgets.toml), checked by `tests/unit/repo/test_size_budgets.py` when there is something to measure (a bundle named in `CODEKAVACH_BUNDLE_DIR`, or a `codekavach-<name>:local` image and a Docker daemon); the CI job checks the bundle on every run.
+
+| Artefact | Ceiling | Last measured |
+|----------|---------|---------------|
+| One wheel set of the bundle | 120 MB | 61.9 MB (cp312, manylinux x86-64, 2026-12-18) |
+| The bundle's OSV, KEV and EPSS mirror | 400 MB | not yet measured |
+| `codekavach-cli` image | 450 MB | not yet measured |
+| `codekavach-full` image | 2500 MB | not yet measured |
+| `codekavach-server` image | 700 MB | 617 MB (2026-11-12), 624 MB (2026-11-13), linux/amd64 |
+
+The 2026-11 server-image measurements were taken with Docker 28.5. On that build a `--network none --read-only` mock scan completed all stages and `codekavach demo` wrote `report.pdf`; `docker compose up` reached `(healthy)`, the dashboard and `admin` login worked, and scans, users and the vault passphrase survived a restart. On 2026-12-18 the bundle was built and verified, installed with `install.sh --pip` into a fresh home, and the printed next steps (doctor, then a replay scan of KavachBank) ran under the no-egress wrapper with no connection attempt; the OSV check failed only because that bundle was built with `--no-osv`.
+
+## Helm
+
+The chart targets Kubernetes 1.27 or later and Helm 3.17 (the `codekavach.dev/tested-helm-version` annotation). The golden renderings in `tests/golden/helm/` have not been recorded yet, because no Helm binary was available where this was written: run `make helm-goldens` with Helm 3.17 and commit the output, after which `test_helm_golden.py` compares every values set in `helm/codekavach/ci/`.
+
+## Engines: in the same container, Docker-in-Docker or a mounted socket
+
+Every engine CodeKavach runs today is a plain subprocess, so the images run them in the same container and need neither. If an engine ever has to run in its own container:
+
+- **Mounted Docker socket** (`/var/run/docker.sock`): simple and fast, but anything in the CodeKavach container can then start any container on the host as root, so a compromised scan of hostile code owns the host. Not acceptable for scanning untrusted repositories.
+- **Docker-in-Docker**: isolates the engines from the host daemon, but the DinD container needs `--privileged`, and its image cache starts empty unless it gets its own volume.
+- **Rootless alternatives** (rootless DinD, or a Kubernetes Job per engine): the safer route for the server; not built.
 
 ## Secrets
 
-Neither the image, the compose file nor the chart holds a secret value.
+Neither the images, the compose files, the chart nor the sketch holds a secret value.
 
 | Variable | Kind | Used for |
 |----------|------|----------|
-| `CODEKAVACH_ADMIN_PASSWORD` | plain value you choose | the built-in `admin` dashboard account (default `kavach-admin`; the server prints it at start only while it is the default, never a password you set) |
+| `CODEKAVACH_ADMIN_PASSWORD` | plain value you choose | the built-in `admin` dashboard account (default `kavach-admin`; the server prints it at start only while it is the default) |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | secret value | the `agentrouter` provider; empty means offline |
-| `CODEKAVACH_VAULT_PASSPHRASE` (compose) / `CODEKAVACH_SERVER_VAULT_PASSPHRASE` (in the container) | secret value, optional | the key of the pseudonym vault. A container has no OS keyring, so the image sets `privacy.vault.key_source = passphrase` and `privacy.vault.passphrase = env:CODEKAVACH_SERVER_VAULT_PASSPHRASE`. When it is empty, the wrapper `/usr/local/bin/codekavach` ([`docker/codekavach.sh`](docker/codekavach.sh)) generates `/data/vault.passphrase` (mode 0600) on first start and gives it to the server and to every CLI run in the container |
+| `CODEKAVACH_VAULT_PASSPHRASE` (compose, CLI images) / `CODEKAVACH_SERVER_VAULT_PASSPHRASE` (server container) | secret value, optional for the server | the key of the pseudonym vault. A container has no OS keyring, so the images set `privacy.vault.key_source = passphrase`. When the server's is empty, [`docker/codekavach.sh`](docker/codekavach.sh) generates `/data/vault.passphrase` (mode 0600) on first start. |
 
-## Measured
+## Not done yet
 
-Recorded on 2026-11-12, linux/amd64, Docker 28.5:
-
-| Item | Size |
-|------|------|
-| Server image `codekavach:local` (uncompressed, as listed by `docker images`) | 617 MB |
-| Build from a warm cache / from cold | about 1 min / about 4 min |
-| Air-gapped bundle `codekavach-airgapped-0.1.0.dev0.tar.gz` (image + 66 wheels for manylinux x86-64 / CPython 3.12 + rules, data, sample) | 247 MB |
-
-Verified on that build: `docker run --rm --network none --read-only ... codekavach:local scan /data/kb --provider mock` completes all stages offline with the vault on a passphrase key, and `codekavach demo` inside the container writes `report.pdf`. The bundle's `install.sh --pip` installs from the bundled wheels inside a `python:3.12-slim` container started with `--network none`, and a mock scan of the sample then completes.
-
-Re-verified on 2026-11-13 against commit `cc5bfb7` (image 624 MB): `docker compose up` reaches `(healthy)`, `/api/v1/health` answers `ok`, the dashboard is served at `/`, the `admin` login works, the sample project is seeded, a mock scan of KavachBank at L2 completes (66 findings) and the HTML, PDF, SARIF, XLSX and DOCX reports download; with `CODEKAVACH_AGENTROUTER_API_KEY` set, `agentrouter` is reported as configured and `POST /api/v1/providers/agentrouter/test` answers `ok` from `gpt-5.6-sol`. Scans, users and the vault passphrase survive a container restart (named volume).
-
-The pip mode installs the wheel, which does not carry `rules/`; the rule packs come from the bundle directory (`--rules <bundle>/rules/mit/packs/default`). The Docker mode keeps the checkout layout and needs no flag.
-
-## Not done yet (E39-02 follow-ups)
-
-- Separate slim CLI and full images; cosign signing with the E39-01 helpers.
-- The build-time licence gate that reads the engine manifest and fails the build.
-- Published images: `.github/workflows/container.yml` builds this Dockerfile for amd64 and arm64 and pushes `ghcr.io/jatinsingh1603/codekavach` with SBOM and provenance; a separate slim CLI image and the licence gate are still open.
-- The Python bundle tooling (`tools/bundle/build_bundle.py`, `verify_bundle.py`, a manifest schema), the PowerShell installer, OSV snapshots and the `airgapped` doctor checks.
-- A network-less CI job; size budget tests; the hosted-mode Terraform sketch.
-- Running engines inside the cluster with Docker-in-Docker versus a mounted socket: not needed for the current engines, which run as plain subprocesses in the same container.
+- Separate database, worker and UI services. The server runs the API, the dashboard and the workers in one process on SQLite (`data_dir/server.db`), so compose and Helm run one server; splitting them needs Postgres support and an out-of-process worker first.
+- The images, `docker compose config`, the Helm goldens and the hosted sketch were written where no Docker daemon, Helm or Terraform was available; their tests skip until those tools are present, and the image sizes above are unmeasured.
+- Cosign signing of the published images with the E39-01 helpers.
+- The permitted-model list in `bundle/models.json`.
+- Running engines in their own containers (above).
