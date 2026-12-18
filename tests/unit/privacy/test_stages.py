@@ -7,6 +7,7 @@ import pytest
 from codekavach.analysis.aggregate.stage import AggregateStage
 from codekavach.analysis.rules.stage import AnalyseRulesStage
 from codekavach.config import Settings
+from codekavach.core.models.enums import Confidence, Severity
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.plan import plan_from_stages
 from codekavach.core.pipeline.stage import Stage, StageCategory, describe_stage
@@ -22,6 +23,7 @@ from codekavach.privacy.stages import (
     _summaries,
     facts_of,
     prompt_rule,
+    review_rank,
 )
 from tests.support.factories import make_candidate, make_slice
 from tests.support.payload import segment, slice_of, stub
@@ -256,3 +258,24 @@ def test_auto_skips_offline_disabled_and_forbidden_remote_providers() -> None:
 def test_a_named_default_provider_wins() -> None:
     chosen, _ = settings_with(default_provider="mock").llm.selected_provider()
     assert chosen == "mock"
+
+
+def test_review_order_does_not_depend_on_engine_order() -> None:
+    """Ties end on confidence and the fingerprint, which the repository's file order cannot move."""
+    shapes = [
+        (Severity.HIGH, Confidence.LOW, 3),
+        (Severity.HIGH, Confidence.HIGH, 9),
+        (Severity.HIGH, Confidence.HIGH, 1),
+        (Severity.CRITICAL, None, 5),
+        (Severity.HIGH, None, 2),
+    ]
+    candidates = [
+        make_candidate(
+            engine_severity=severity, engine_confidence=confidence, fingerprint=f"ckfp1:{n:032x}"
+        )
+        for severity, confidence, n in shapes
+    ]
+    forward = sorted(candidates, key=review_rank)
+    backward = sorted(list(reversed(candidates)), key=review_rank)  # noqa: C414
+    assert [c.fingerprint for c in forward] == [c.fingerprint for c in backward]
+    assert [c.fingerprint[-1] for c in forward] == ["5", "1", "9", "2", "3"]

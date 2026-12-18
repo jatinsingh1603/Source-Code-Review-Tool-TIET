@@ -19,16 +19,16 @@ output only after every step succeeded, so a fault can never leave a half-redact
 because it may quote the code that is being protected.
 
 **Review order and quick review.** The payloads are published most severe first (engine severity,
-then the CWE family, then the engine's order), so the model's verdicts on critical and high findings
-arrive first, and each queued candidate is announced with an ``item.queued`` event. With a review
-limit (``llm.review_limit``, or the provider's ``options.review_limit``) only the N most severe
-candidates that policy lets leave are prepared at all; the rest keep their deterministic evidence
-and are recorded with ``llm_review_limit``, which the report lists as not reviewed by the model.
-A candidate with no code slice (a secret, a dependency, a configuration finding) is recorded as
-``privacy_slice_failed`` at any limit, so the limit counts only what it actually held back.
-``llm.review_only`` (finding fingerprints) restricts the scan's review to those candidates, for the
-on-demand review of one finding. Neither changes what one payload contains: every candidate's
-slice is still prepared, guarded and sent on its own.
+then the CWE family, then engine confidence, then the fingerprint), so the model's verdicts on
+critical and high findings arrive first, and each queued candidate is announced with an
+``item.queued`` event. With a review limit (``llm.review_limit``, or the provider's
+``options.review_limit``) only the N most severe candidates that policy lets leave are prepared at
+all; the rest keep their deterministic evidence and are recorded with ``llm_review_limit``, which
+the report lists as not reviewed by the model. A candidate with no code slice (a secret, a
+dependency, a configuration finding) is recorded as ``privacy_slice_failed`` at any limit, so the
+limit counts only what it actually held back. ``llm.review_only`` (finding fingerprints) restricts
+the scan's review to those candidates, for the on-demand review of one finding. Neither changes what
+one payload contains: every candidate's slice is still prepared, guarded and sent on its own.
 
 The original slices are published under ``slices`` (raw code, never readable by an LLM stage) so
 that the restore stage and ``privacy inspect`` can show them beside the payloads.
@@ -55,7 +55,7 @@ from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, RawCode
 from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
-from codekavach.core.models.enums import CandidateKind, PrivacyLevel, Severity
+from codekavach.core.models.enums import CandidateKind, Confidence, PrivacyLevel, Severity
 from codekavach.core.models.payload import (
     MAX_STUB_SUMMARIES,
     MAX_SUMMARY_LENGTH,
@@ -167,12 +167,20 @@ def _cwe_rank(cwes: tuple[int, ...]) -> int:
     return len(_CWE_PRIORITY)
 
 
-def review_rank(candidate: Candidate) -> tuple[int, int]:
-    """Sort key of the review order: engine severity (most severe first), then the CWE family."""
+def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
+    """Sort key of the review order: severity, CWE family, engine confidence, then fingerprint.
+
+    The fingerprint ends every tie, so the order does not depend on the order in which engines
+    reported (file order, which the repository controls): flooding a repository with look-alike
+    candidates cannot push one particular finding past ``llm.review_limit`` (E24-01).
+    """
     severity = candidate.engine_severity
+    confidence = candidate.engine_confidence
     return (
         -(severity.rank if severity is not None else Severity.MEDIUM.rank),
         _cwe_rank(tuple(int(c) for c in candidate.cwe)),
+        -(confidence.rank if confidence is not None else Confidence.MEDIUM.rank),
+        candidate.fingerprint,
     )
 
 
@@ -462,7 +470,7 @@ class PrivacyPrepareStage:
             limit = ctx.config.llm.effective_review_limit(provider)
             eligible = sorted(
                 (c for c, _, skip in resolved if not skip), key=review_rank
-            )  # stable: engine order breaks ties
+            )  # the fingerprint ends every tie
             # With a limit, candidates are prepared most severe first until ``limit`` payloads
             # exist, so a candidate that cannot be sliced (a secret, a dependency) takes no place.
             queue = resolved if limit is None else sorted(resolved, key=lambda r: review_rank(r[0]))
