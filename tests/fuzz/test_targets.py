@@ -41,7 +41,7 @@ def test_the_runner_names_its_engine() -> None:
 
 def test_a_broken_target_is_reported() -> None:
     def broken(data: bytes) -> None:
-        assert b"\x00" not in data
+        assert len(data) < 2  # every run draws a longer input, so this fails without luck
 
     with pytest.raises(AssertionError):
         run_hypothesis("placeholder", broken, examples=200)
