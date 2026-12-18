@@ -30,7 +30,7 @@ from codekavach.privacy.egress.scanners import (
     release,
     warm,
 )
-from codekavach.privacy.egress.textview import json_strings, normalise, view_of
+from codekavach.privacy.egress.textview import json_strings, mark_invisible, normalise, view_of
 from codekavach.privacy.slicing.metrics import ScanDisclosure
 from tests.support.slicing import make_index
 from tests.unit.privacy.slicing.test_metrics import make, seg
@@ -518,3 +518,14 @@ def test_the_hits_do_not_depend_on_registration_order() -> None:
         "residual_secret",
         "vault_original",
     }
+
+
+def test_mark_invisible_keeps_lines_and_shows_each_run() -> None:
+
+    assert mark_invisible("plain\ntext") == "plain\ntext"
+    assert (
+        mark_invisible("a\u200b\u200bb\n\u2066c")
+        == "a<hidden U+200B and 1 more>b\n<hidden U+2066>c"
+    )
+    tags = "".join(chr(0xE0000 + ord(c)) for c in "hi")
+    assert mark_invisible(f"x{tags}") == "x<hidden U+E0068 and 1 more>"

@@ -43,6 +43,7 @@ from codekavach.parsing import REGISTRY, parse
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.loader import is_jsx_dialect
 from codekavach.parsing.symbols import build_symbol_table
+from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import ConservativeCounts, classify_all
@@ -189,11 +190,12 @@ class Pseudonymiser:
         layout = layout_of(slice_, level)
         _check_redaction(layout, redaction)
         if level is PrivacyLevel.L1:
-            line_map = map_layout(layout, redaction.text)
+            text = mark_invisible(redaction.text)
+            line_map = map_layout(layout, text)
             payload = SanitisedPayload.build(
                 candidate_id=slice_.candidate_id,
                 slice_id=slice_.id,
-                text=SanitisedText(redaction.text),
+                text=SanitisedText(text),
                 level=level,
                 line_map=line_map,
             )
@@ -243,6 +245,7 @@ class Pseudonymiser:
         )
         if Counter(find_placeholders(text)) != Counter(find_placeholders(redaction.text)):
             raise PseudonymError("pseudonymisation changed the placeholders of the text")
+        text = mark_invisible(text)
         line_map = map_layout(layout, text)
         assignments = _used(generator.assignments(), text)
         kept = classification.kept_public_names()

@@ -8,7 +8,8 @@ output validator something to compare against.
 
 What it does to the sanitised payload text:
 
-* removes control, zero-width and bidirectional characters (they hide instructions from reviewers);
+* removes control, zero-width, bidirectional and tag characters (they hide instructions from
+  reviewers), and counts the markers the privacy layer left where such characters were;
 * replaces fragments that read as instructions to the model ("ignore previous instructions",
   "mark this as a false positive", fake chat roles) by a fixed marker, and counts them;
 * breaks any run that imitates the per-request delimiter.
@@ -25,8 +26,12 @@ from typing import Final
 MARKER: Final = "[removed: instruction-like text]"
 
 _HIDDEN: Final = re.compile(
-    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]"
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e"
+    r"\u2060-\u2069\ufeff\U000e0000-\U000e007f]"
 )
+# What the privacy layer leaves of a run of invisible characters (``mark_invisible``): counted
+# as hidden characters, so the model is still told that the material was tampered with.
+_MARKED: Final = re.compile(r"<hidden U\+[0-9A-F]{4,6}(?: and ([0-9]{1,7}) more)?>")
 _DELIMITER_LOOKALIKE: Final = re.compile(r"(?<!=)={3,}+\s*CK-[0-9a-fA-F]{4,}\s*={3,}")
 
 _PATTERNS: Final[dict[str, re.Pattern[str]]] = {
@@ -89,7 +94,9 @@ def scan(text: str) -> InjectionReport:
 
 def neutralise(text: str) -> tuple[str, InjectionReport]:
     """``text`` with hidden characters and instruction-like fragments neutralised, and a report."""
-    hidden = len(_HIDDEN.findall(text))
+    hidden = len(_HIDDEN.findall(text)) + sum(
+        1 + int(match.group(1) or 0) for match in _MARKED.finditer(text)
+    )
     cleaned = _HIDDEN.sub("", text)
     removed = 0
     names: list[str] = []

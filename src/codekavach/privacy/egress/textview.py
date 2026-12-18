@@ -12,6 +12,7 @@ scanner:
 * ``BodyView.strings``: when the body is JSON, the text of every string value and key joined by
   newlines, with any unicode escape that survived decoded; otherwise the raw text with the same
   escapes decoded;
+* ``mark_invisible``: what a payload keeps of invisible characters (a visible marker per run);
 * ``normalise``: Unicode compatibility folding (NFKC), removal of zero-width, bidirectional and
   other format characters, case folding, a fold of the Cyrillic and Greek letters that look like
   Latin ones, and runs of whitespace collapsed to one space.
@@ -82,6 +83,42 @@ def _strip_format(text: str) -> str:
     return "".join(
         char for char in text if unicodedata.category(char) != "Cf" and ord(char) not in _DROP
     )
+
+
+def is_invisible(char: str) -> bool:
+    """True for a character that renders as nothing: a format character or one of a few others."""
+    return unicodedata.category(char) == "Cf" or ord(char) in _DROP
+
+
+def mark_invisible(text: str) -> str:
+    """``text`` with every run of invisible characters replaced by a visible ASCII marker.
+
+    A payload is read by a model, which does see what a reviewer cannot: bidirectional overrides
+    (Trojan Source), zero-width characters and the Unicode tag block (``U+E0000``, which spells
+    ASCII text that no editor shows). Dropping them would hide the evidence, so each run becomes
+    ``<hidden U+202E>`` or ``<hidden U+E0069 and 36 more>``: the reviewer and the model see that
+    something was there, and no hidden instruction survives as text. Line breaks are untouched,
+    so line maps stay valid.
+    """
+    if text.isascii():
+        return text
+    out: list[str] = []
+    run: list[str] = []
+
+    def flush() -> None:
+        if run:
+            more = f" and {len(run) - 1} more" if len(run) > 1 else ""
+            out.append(f"<hidden U+{ord(run[0]):04X}{more}>")
+            run.clear()
+
+    for char in text:
+        if is_invisible(char):
+            run.append(char)
+        else:
+            flush()
+            out.append(char)
+    flush()
+    return "".join(out)
 
 
 def normalise(text: str) -> str:
