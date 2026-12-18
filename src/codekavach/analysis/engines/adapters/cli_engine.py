@@ -13,6 +13,7 @@ from collections.abc import Collection, Sequence
 from pathlib import Path
 from typing import ClassVar
 
+from codekavach.analysis.engines.adapters._build_inputs import build_allowed
 from codekavach.analysis.engines.adapters.common import (
     executable_for,
     extra_args,
@@ -21,6 +22,7 @@ from codekavach.analysis.engines.adapters.common import (
     telemetry_args,
 )
 from codekavach.analysis.engines.base import (
+    BuildTier,
     EngineInvocation,
     EngineProbe,
     EngineRun,
@@ -74,6 +76,8 @@ class CliAdapter:
         """The engine's process for this scan, or ``None`` when there is nothing to run."""
         if not files_in(files, self.spec.languages):
             return None
+        if self.spec.tier is BuildTier.BUILD and not build_allowed(settings):
+            return None
         planned = self.options(root, files, settings)
         if planned is None:
             return None
@@ -92,6 +96,19 @@ class CliAdapter:
             expect_exit_codes=self.spec.expect_exit_codes,
             read_only_paths=self.read_only_paths(settings),
         )
+
+    def skip_note(self, root: Path, files: Sequence[SourceFile], settings: Settings) -> str | None:
+        """Why no run was planned, for the scan's coverage notes; ``None`` when it needs none."""
+        del root
+        if not files_in(files, self.spec.languages):
+            return None
+        if self.spec.tier is BuildTier.BUILD and not build_allowed(settings):
+            languages = ", ".join(sorted(language.value for language in self.spec.languages))
+            return (
+                f"{self.spec.name} did not run because engines.allow_build is off; "
+                f"{languages} code was not analysed by it."
+            )
+        return None
 
     def read_only_paths(self, settings: Settings) -> tuple[str, ...]:
         """Host paths the argument vector names that a container run must mount read-only."""

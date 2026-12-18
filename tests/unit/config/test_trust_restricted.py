@@ -27,6 +27,7 @@ DOCUMENTED = (
     "engines.options.*.env_passthrough",
     "engines.options.*.options.tools_dir",
     "engines.sandbox.**",
+    "engines.allow_build",
     "reporting.template_dir",
     "integrations.**",
     "privacy.vault.**",

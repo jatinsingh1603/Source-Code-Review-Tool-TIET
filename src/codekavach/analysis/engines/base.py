@@ -152,6 +152,7 @@ class EngineRun:
     cached: bool = False
     error_code: str | None = None
     candidates: tuple[Candidate, ...] = ()
+    note: str | None = None
 
 
 @runtime_checkable

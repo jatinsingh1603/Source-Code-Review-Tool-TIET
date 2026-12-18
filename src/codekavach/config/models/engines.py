@@ -201,6 +201,14 @@ class EnginesSettings(SectionModel):
     rule_paths: list[Path] = Field(
         default_factory=list, description="Extra directories of native YAML rules."
     )
+    allow_build: bool = Field(
+        default=False,
+        description=(
+            "Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build "
+            "command or bytecode analyser runs."
+        ),
+        json_schema_extra=restricted(),
+    )
     native: NativeEngines = Field(default_factory=NativeEngines, description="Built-in analysers.")
     options: dict[EngineId, EngineOptions] = Field(
         default_factory=dict, description="Per-engine overrides keyed by engine id."

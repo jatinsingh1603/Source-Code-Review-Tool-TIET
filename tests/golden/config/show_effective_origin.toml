@@ -238,6 +238,7 @@ rule_packs = [
     "default",
 ]  # default
 rule_paths = []           # default
+allow_build = false       # default
 
 [engines.native]
 rules = true              # default

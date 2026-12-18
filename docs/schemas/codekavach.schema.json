@@ -496,6 +496,13 @@
       "additionalProperties": false,
       "description": "Which external engines and native analysers run, and how.",
       "properties": {
+        "allow_build": {
+          "default": false,
+          "description": "Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs.",
+          "title": "Allow Build",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "disabled": {
           "description": "External engine ids that are not run.",
           "items": {

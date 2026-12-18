@@ -400,6 +400,8 @@ level = "L3"
 # rule_packs = ["default"]
 #~ Extra directories of native YAML rules.
 # rule_paths = []
+#~ Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs.
+# allow_build = false
 
 #~ example: engines.options
 #~ Per-engine overrides keyed by engine id.

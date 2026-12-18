@@ -5,6 +5,7 @@
   },
   "config_version": 1,
   "engines": {
+    "allow_build": false,
     "disabled": [],
     "enabled": [],
     "native": {

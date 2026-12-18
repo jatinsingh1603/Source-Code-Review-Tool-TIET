@@ -271,6 +271,7 @@
         "default"
       ],
       "rule_paths": [],
+      "allow_build": false,
       "native": {
         "rules": true,
         "taint": true,
@@ -344,6 +345,12 @@
       "contributors": []
     },
     "config_version": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "engines.allow_build": {
       "layer": "default",
       "source": null,
       "line": null,

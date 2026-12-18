@@ -35,6 +35,7 @@ from codekavach.analysis.engines.install import verify_installed
 from codekavach.analysis.engines.manifest import ManifestEntry, effective_policy
 from codekavach.analysis.engines.runner import RunLimits, run_engine
 from codekavach.analysis.engines.sandbox import SandboxSet, limits_from_settings
+from codekavach.config import Settings
 from codekavach.config.snapshot import settings_fingerprint
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Language
@@ -117,14 +118,26 @@ def cache_key(
     )
 
 
-def _skipped(adapter: EngineAdapter, version: str) -> EngineRun:
+def _skipped(adapter: EngineAdapter, version: str, note: str | None = None) -> EngineRun:
     return EngineRun(
         engine=adapter.spec.id,
         version=version,
         exit_code=None,
         duration_seconds=0.0,
         status="skipped",
+        note=note,
     )
+
+
+def _skip_note(
+    adapter: EngineAdapter, view: Path, files: Sequence[SourceFile], settings: Settings
+) -> str | None:
+    """The coverage note of an adapter that planned no run, when it explains why."""
+    explain = getattr(adapter, "skip_note", None)
+    if not callable(explain):
+        return None
+    note = explain(view, files, settings)
+    return note if isinstance(note, str) and note else None
 
 
 def _unavailable(adapter: EngineAdapter, version: str) -> EngineRun:
@@ -173,7 +186,7 @@ def _run_one(
         return _skipped(adapter, version)
     invocation = adapter.build_invocation(view, files, ctx.config)
     if invocation is None:
-        return _skipped(adapter, version)
+        return _skipped(adapter, version, _skip_note(adapter, view, files, ctx.config))
     options = ctx.config.engines.options.get(spec.id)
     key = cache_key(
         engine_id=spec.id,
