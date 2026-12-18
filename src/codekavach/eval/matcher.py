@@ -1,11 +1,13 @@
 """Finding matcher: file + line window + CWE family (#278).
 
-A reported finding matches a labelled vulnerability when it is in the same file, within
-``window`` lines of the label (any line when the label is file-level, ``line == 0``), and its CWE
-is in the same family as the label's. Each label is matched by at most one finding (the closest);
-extra findings on the same label are *duplicates*, not false positives. A finding is a false
-positive when it is in scope (its CWE family is one the dataset labels) and matches nothing; a
-finding whose family the dataset never labels is *out of scope* and neither helps nor hurts.
+A reported finding matches a labelled vulnerability when it is in the same file, within ``window``
+lines of the label (any line when the label is file-level, ``line == 0``), and its CWE is in the
+same family as the label's. Each label is matched by at most one finding (the closest); extra
+findings on the same label are *duplicates*, not false positives. A pillar-level or very general
+CWE (``TOO_GENERAL``) matches only a label with the same CWE, never one in its family. A finding is
+a false positive when it is in scope (its CWE family is one the dataset labels) and matches
+nothing; a finding whose family the dataset never labels is *out of scope* and neither helps nor
+hurts.
 """
 
 from collections.abc import Iterable, Sequence
@@ -31,6 +33,13 @@ FAMILIES: Final[dict[str, frozenset[int]]] = {
     "trust-boundary": frozenset({501}),
     "memory": frozenset({119, 120, 121, 122, 125, 787, 415, 416, 476}),
 }
+
+
+# Pillar-level weaknesses and the most general classes. MITRE's mapping guidance discourages them
+# as answers, so they match a label only when the label is the very same CWE, never by family.
+TOO_GENERAL: Final[frozenset[int]] = frozenset(
+    {284, 435, 664, 682, 691, 693, 697, 703, 707, 710, 20, 74}
+)
 
 
 def family(cwe: int) -> str:
@@ -66,7 +75,7 @@ class MatchResult:
 
 def _same_family(item: TruthItem, cwes: Iterable[int]) -> bool:
     wanted = family(item.cwe)
-    return any(c == item.cwe or family(c) == wanted for c in cwes)
+    return any(c == item.cwe or (c not in TOO_GENERAL and family(c) == wanted) for c in cwes)
 
 
 def _near(item: TruthItem, rep: Reported, window: int) -> bool:
