@@ -19,7 +19,12 @@ repos:
         exclude: ^(fixtures/|tests/.*/golden/|tests/fixtures/|docs/samples/)
       - id: check-yaml
         # Helm chart templates are Go templates that render to YAML; `helm lint` checks them.
-        exclude: ^deploy/helm/.*/templates/
+        # mkdocs.yml names Python objects (`!!python/name:`), which only a syntax check accepts.
+        exclude: ^(deploy/helm/.*/templates/|mkdocs\.yml$)
+      - id: check-yaml
+        name: check yaml (syntax only, mkdocs.yml)
+        args: [--unsafe]
+        files: ^mkdocs\.yml$
       - id: check-toml
       - id: check-json
       - id: check-merge-conflict
