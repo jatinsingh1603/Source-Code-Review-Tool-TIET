@@ -228,6 +228,7 @@ nav:
           - Prompts: process/prompts.md
           - LLM red team: process/llm-red-team.md
           - Risk review: process/risk-review.md
+          - Releasing: process/releasing.md
       - Research:
           - Insights: research/INSIGHTS.md
           - Detector evaluation: research/DETECTOR_EVAL.md
