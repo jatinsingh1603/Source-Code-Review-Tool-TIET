@@ -87,7 +87,7 @@ A Git hook checks the message when you commit, and the CI job `commits` checks i
 ## 6. Coding standards
 
 - Python 3.12. Every public function has type hints; `ruff` and `mypy --strict` are clean (`make lint`, `make type`).
-- Docstrings in Google style.
+- Docstrings in Google style (`Args:`, `Returns:`, `Raises:` sections). The Python API pages of the documentation site are rendered from them on every build (`tools/docs/gen_api_pages.py`), so a public module listed there needs a module docstring.
 - British spelling in identifiers and prose: `pseudonymise`, `normalise`, `artefact`, and `licence` as a noun.
 - No `print`. Loggers come from `codekavach.core.log` only ([ADR-0005](docs/adr/0005-logging-and-no-telemetry.md)). Do not log code, payloads or secrets.
 - Module paths and interface names follow [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) section 3.

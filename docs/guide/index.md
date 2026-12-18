@@ -29,3 +29,10 @@ or, from a checkout, offline:
 $ uv sync --all-extras
 $ uv run codekavach demo --out demo-out
 ```
+
+## Adding a guide
+
+A guide is a page for one kind of reader with one goal, written as steps. Put it in `docs/guide/`,
+add it to the Guides section of `nav` in `mkdocs.yml` and to the table above, and link the terms it
+uses to the [glossary](../glossary.md). `make docs` fails if the page is missing from the
+navigation.

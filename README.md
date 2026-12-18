@@ -49,7 +49,7 @@ The sample project **KavachBank (sample)** is ready to scan in the dashboard. Wi
 | Commands and API | [CLI reference](docs/reference/cli.md), [REST API](docs/reference/rest-api.md) |
 | Demo day | [demo hub](docs/demo/README.md), [dashboard runbook](docs/demo/DEMO2.md) |
 
-Build the documentation site locally with `pip install -r docs/requirements.txt && mkdocs serve`.
+Build the documentation site locally with `make docs` (strict, offline build into `site/`) or preview it with `make docs-serve`; [tools/docs/README.md](tools/docs/README.md) describes how it is put together.
 
 ## The problem
 
@@ -92,6 +92,7 @@ Pseudonymisation is reversible only with a mapping vault that never leaves the c
 
 ### Known limits
 
+<!-- known-limits:start -->
 CodeKavach reduces and measures disclosure; it does not make disclosure impossible. Stated plainly:
 
 - A vulnerability-relevant slice is still real program structure. At L2 and L3 the control flow of the slice, the shapes of literals (for example the skeleton of an SQL string) and the names of public library APIs are visible to the provider. Public API names can reveal the technology stack and hint at the domain.
@@ -99,6 +100,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 - How much an adversarial provider can reconstruct (identifier recovery, business-logic summarisation, slice re-assembly, re-identification of the project) is an open research question that this project measures in its leakage evaluation rather than assumes. Until those measurements exist, treat the business-logic protection as a hypothesis under test.
 - Paths that must not be disclosed in any form should be assigned L4, L0 or `never-send` by policy.
 - What the tool does not defend against, beyond privacy (an insider, a compromised provider account, an engine the operator chose to install), is listed in [the threat model](docs/THREAT_MODEL.md#9-what-we-do-not-defend-against).
+<!-- known-limits:end -->
 
 ## Design goals
 

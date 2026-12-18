@@ -1,18 +1,41 @@
+# Documentation site (E41-01): `make docs` builds it, `make docs-serve` previews it, and
+# `make docs-check` checks that every page is in the navigation (tools/docs/check_nav.py).
+#
+# Two rules shape this file. The build is strict: a broken internal link, a missing anchor, an
+# orphan page or an unresolvable API reference fails it. And the site is self-contained: it ships
+# inside the air-gapped bundle (E39-02) and ADR-0005 says the tool does not phone home, so the
+# theme loads no web font, no hosted script and no analytics, Mermaid comes from the bundled copy
+# in docs/assets/javascripts/vendor/, and search works from a file:// copy (offline plugin).
+# tests/integration/test_docs_site.py asserts this over the built output rather than trusting it.
+#
+# Versioning: one current site; no version selector (see docs/about/index.md).
 site_name: CodeKavach
 site_description: Privacy-preserving, LLM-assisted secure source code review
-site_url: https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/
-repo_url: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
-repo_name: Source-Code-Review-Tool-TIET
-edit_uri: edit/main/docs/
+site_url: https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/docs/
 docs_dir: docs
 site_dir: site
-strict: false
+strict: true
+# No repo_url: with it the theme asks api.github.com for star and fork counts on every page view.
+# The repository is linked from the footer instead (extra.social), which is a plain link.
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+hooks:
+  # Generated-at-build-time pages (Python API reference, REST API page), the required-reference
+  # check, and links from a page to repository files outside docs/ (rewritten to the repository).
+  - tools/docs/hooks.py
 
 theme:
   name: material
   language: en
+  font: false
   features:
     - navigation.sections
+    - navigation.indexes
     - navigation.top
     - navigation.footer
     - search.suggest
@@ -35,62 +58,207 @@ theme:
         icon: material/weather-sunny
         name: Switch to light mode
 
+extra:
+  generator: false
+  # The offline plugin adds the iframe-worker shim (search on file://) from unpkg.com unless a
+  # polyfill already names it; this is the same shim, bundled (MIT, iframe-worker 1.0.4).
+  polyfills:
+    - assets/javascripts/vendor/iframe-worker-shim.js
+  social:
+    - icon: material/source-repository
+      link: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
+      name: Source repository
+
+# Defining window.mermaid before the theme script runs stops the theme fetching its hosted copy.
+extra_javascript:
+  - assets/javascripts/vendor/mermaid.min.js
+
+plugins:
+  - search
+  # Search from file:// as well: the index is embedded in the pages, nothing is fetched.
+  - offline
+  - include-markdown:
+      # Generated and shared pages are included, never copied.
+      rewrite_relative_urls: true
+  - mkdocstrings:
+      default_handler: python
+      handlers:
+        python:
+          paths: [src]
+          options:
+            # One docstring style for the documented modules (CONTRIBUTING.md).
+            docstring_style: google
+            show_source: false
+            show_root_heading: true
+            show_root_full_path: false
+            show_signature_annotations: true
+            separate_signature: true
+            members_order: source
+            show_if_no_docstring: false
+            filters: ["!^_"]
+
 markdown_extensions:
   - admonition
   - attr_list
+  - md_in_html
   - tables
   - toc:
       permalink: true
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.details
+  - pymdownx.superfences:
+      # "```python test" marks a block that tools/dev/check_docs.py runs; the extra word is not
+      # valid fence syntax, so let it through as a plain python block.
+      relaxed_headers: true
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.tabbed:
       alternate_style: true
 
 exclude_docs: |
-  schemas/
-  status/
-  examples/*.toml
+  samples/kavachbank/report.html
+
+# Every Markdown file under docs/ is in the navigation or listed here. tools/docs/check_nav.py
+# requires a "# reason:" line directly above each pattern.
+not_in_nav: |
+  # reason: dated sprint status notes and the risk log are working records of the team, kept in the repository, not user documentation
+  status/**
 
 nav:
-  - Home: guide/index.md
+  - Home: index.md
+  - Getting started:
+      - getting-started/index.md
+      - Installation: guide/install.md
+      - Demo hub: demo/README.md
+      - "Demo 1: offline CLI": demo/DEMO1.md
+      - "Demo 2: dashboard": demo/DEMO2.md
+      - Demo install: demo/install.md
+      - Command-line demo: demo/cli.md
+      - Command-line transcript: demo/cli-transcript.md
+      - Docker runbook: demo/docker.md
+      - CI demo: demo/ci.md
+      - GitHub Actions demo: demo/github-actions.md
+      - VS Code demo: demo/vscode.md
+      - Hand-over checklist: demo/handover.md
+      - Sample report: samples/README.md
+      - "Sample: KavachBank report": samples/kavachbank/report.md
   - Guides:
+      - guide/index.md
       - User guide: guide/user-guide.md
       - Auditor guide: guide/auditor-guide.md
       - Admin guide: guide/admin-guide.md
       - Provider guide: guide/providers.md
+      - Privacy policy guide: guide/privacy-policy.md
+      - Privacy whitepaper: guide/whitepaper.md
       - Evaluation guide: guide/evaluation.md
-      - Installation: guide/install.md
       - Deployment: guide/deploy.md
       - Command-line guide: guide/cli.md
       - Dependency scanning: guide/sca.md
-  - Privacy:
-      - Whitepaper: guide/whitepaper.md
       - Levels, policy and score: privacy/policy-levels-score.md
       - Organisation policy: configuration/organisation-policy.md
-      - Evaluation results: research/results/README.md
-  - Configuration:
-      - Overview: configuration/README.md
-      - Key reference: configuration/reference.md
-      - Error codes: configuration/error-codes.md
   - Reference:
-      - Command-line reference (generated): reference/cli.md
-      - Global options: reference/cli-global-options.md
-      - JSON output: reference/cli-json-output.md
-      - Exit codes: reference/exit-codes.md
-      - REST API: reference/rest-api.md
-      - REST API additions for the dashboard: reference/api.md
-      - Web dashboard: reference/dashboard.md
-      - Pipeline: reference/pipeline.md
-      - Domain model: reference/domain-model.md
-      - Rule coverage: reference/rule-coverage.md
-      - Privacy levels: reference/privacy-levels.md
-  - Demo:
-      - Demo hub: demo/README.md
-      - "Demo 1: offline CLI": demo/DEMO1.md
-      - "Demo 2: dashboard": demo/DEMO2.md
-      - Docker runbook: demo/docker.md
-      - Hand-over checklist: demo/handover.md
-  - Architecture:
+      - reference/index.md
+      - Command line:
+          - Command-line reference (generated): reference/cli.md
+          - Global options: reference/cli-global-options.md
+          - Exit codes: reference/exit-codes.md
+          - JSON output: reference/cli-json-output.md
+          - Shell completion: reference/cli-completion.md
+          - Consent: reference/cli-consent.md
+          - Doctor: reference/cli-doctor.md
+          - Network behaviour: reference/cli-network-behaviour.md
+          - Resume: reference/resume.md
+      - Configuration:
+          - Overview: configuration/README.md
+          - Key reference (generated): configuration/reference.md
+          - Error codes (generated): configuration/error-codes.md
+      - Data model:
+          - Schemas (generated): schemas/README.md
+          - Domain model: reference/domain-model.md
+          - Model versioning: reference/model-versioning.md
+          - Database: reference/database.md
+      - Pipeline:
+          - Pipeline: reference/pipeline.md
+          - Writing a stage: reference/writing-a-stage.md
+          - Parsing: reference/parsing.md
+      - Privacy:
+          - Privacy levels: reference/privacy-levels.md
+          - Level 4: reference/privacy-level-l4.md
+          - Detection extras: reference/detection-extras.md
+          - Risk rating: reference/risk-rating.md
+      - Rules:
+          - Rule metadata: reference/rule-metadata.md
+          - Rule coverage: reference/rule-coverage.md
+      - Providers: reference/providers.md
+      - REST API:
+          - REST API: reference/rest-api.md
+          - OpenAPI document (generated): reference/openapi.md
+          - Dashboard additions: reference/api.md
+          - Web dashboard: reference/dashboard.md
+      - Python API (generated):
+          - reference/api/index.md
+          - Domain models: reference/api/codekavach.core.models.md
+          - Stage protocol: reference/api/codekavach.core.pipeline.stage.md
+          - Run context: reference/api/codekavach.core.pipeline.context.md
+          - Orchestrator: reference/api/codekavach.core.pipeline.orchestrator.md
+          - Configuration: reference/api/codekavach.config.md
+          - Privacy levels: reference/api/codekavach.privacy.levels.md
+          - Privacy attestation: reference/api/codekavach.privacy.attestation.md
+          - Egress guard: reference/api/codekavach.privacy.egress.guard.md
+          - Egress ledger: reference/api/codekavach.privacy.egress.ledger.md
+  - Developer:
+      - developer/index.md
+      - How this project works: developer/how-this-project-works.md
       - Architecture: ARCHITECTURE.md
+      - Threat model: THREAT_MODEL.md
+      - Security: security/index.md
+      - Hostile input review: security/hostile-input-review.md
+      - Writing rules: developer/writing-rules.md
+      - Publishing a plugin: developer/publishing-a-plugin.md
+      - Process:
+          - process/README.md
+          - Sprint cadence: process/sprint-cadence.md
+          - Definition of ready: process/definition-of-ready.md
+          - Testing: process/testing.md
+          - Command-line conventions: process/cli-conventions.md
+          - Command-line snapshots: process/cli-snapshots.md
+          - Engine adapters: process/engine-adapters.md
+          - Prompts: process/prompts.md
+          - LLM red team: process/llm-red-team.md
+          - Risk review: process/risk-review.md
+      - Research:
+          - Insights: research/INSIGHTS.md
+          - Detector evaluation: research/DETECTOR_EVAL.md
+          - Taint evaluation: research/TAINT_EVAL.md
+          - Link verification: research/LINK_VERIFICATION.md
+          - "Note: adaptive local attacker": research/notes/adaptive-local-attacker.md
+          - "Note: cover traffic": research/notes/cover-traffic.md
+          - "Note: slice shape k-anonymity": research/notes/slice-shape-k-anonymity.md
+          - Evaluation results: research/results/README.md
+          - "Results: KavachBank, mock": research/results/kavachbank-mock/summary.md
+          - "Results: KavachBank, mock, leakage": research/results/kavachbank-mock/leakage/summary.md
+          - "Results: KavachBank, AgentRouter L3": research/results/kavachbank-agentrouter-L3/summary.md
+  - About:
+      - about/index.md
+      - Known limits: about/known-limits.md
+      - Known limitations (detail): KNOWN-LIMITATIONS.md
+      - Glossary: glossary.md
       - Plan: PLAN.md
-      - Decision records: adr/README.md
+      - Decision records:
+          - adr/README.md
+          - "ADR template": adr/0000-template.md
+          - "ADR-0001: technology stack": adr/0001-technology-stack.md
+          - "ADR-0002: external engines as subprocesses": adr/0002-external-engines-as-subprocesses.md
+          - "ADR-0003: single egress": adr/0003-single-egress.md
+          - "ADR-0003 exception: Google sign-in": adr/ADR-0003-exception-google-sso.md
+          - "ADR-0003 exception: KMS": adr/ADR-0003-exception-kms.md
+          - "ADR-0003 exception: SCA mirror": adr/ADR-0003-exception-sca-mirror.md
+          - "ADR-0004: changelog and versioning": adr/0004-changelog-and-versioning.md
+          - "ADR-0005: logging and no telemetry": adr/0005-logging-and-no-telemetry.md
+          - "ADR-0006: configuration layering": adr/0006-configuration-layering-secrets-and-trust.md
+          - "ADR-0007: pipeline contracts": adr/0007-pipeline-contracts.md
+          - "ADR-0008: CLI conventions": adr/0008-cli-conventions.md
+          - "ADR-0009: domain model conventions": adr/0009-domain-model-conventions.md
+          - "ADR-0010: privacy level semantics": adr/0010-privacy-level-semantics.md
