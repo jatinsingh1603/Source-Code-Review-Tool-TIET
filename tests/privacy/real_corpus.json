@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "note": "Permissively licensed packages for the nightly renamer run (E28-02). Fetched at test time from the official registries, checked against the pinned digest and never vendored.",
+  "archives": [
+    {
+      "name": "itsdangerous-2.2.0",
+      "language": "python",
+      "licence": "BSD-3-Clause",
+      "url": "https://files.pythonhosted.org/packages/9c/cb/8ac0172223afbccb63986cc25049b154ecfb5e85932587206f42317be31d/itsdangerous-2.2.0.tar.gz",
+      "sha256": "e0050c0b7da1eea53ffaf149c0cfbb5c6e2e2b69c4bef22c81fa6eb73e5f6173"
+    },
+    {
+      "name": "ms-2.1.3",
+      "language": "javascript",
+      "licence": "MIT",
+      "url": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+      "sha256": "f6616e15e530ed552f9daa2d3ce71963947c6bc7c98c9b64fd3e673fd02622c6"
+    },
+    {
+      "name": "escape-html-1.0.3",
+      "language": "javascript",
+      "licence": "MIT",
+      "url": "https://registry.npmjs.org/escape-html/-/escape-html-1.0.3.tgz",
+      "sha256": "a101155c3cbdfb1e4f98f2f83c8b5e392db6accfa606df0eba8b87a5762b0366"
+    }
+  ]
+}

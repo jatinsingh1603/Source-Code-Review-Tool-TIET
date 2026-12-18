@@ -6,6 +6,7 @@ import pytest
 
 from tests.support.canary import (
     ENCODED_PLACEMENTS,
+    PATH_LINE,
     Canary,
     assert_no_canaries,
     forms_of,
@@ -15,21 +16,39 @@ from tests.support.canary import (
     markers,
     materialise,
     materialised_line,
+    materialised_path,
     resolve,
     written,
 )
 
 PLACEMENTS = {
+    "annotation",
     "assignment",
     "base64",
     "comment",
     "concatenation",
     "docstring",
+    "file_name",
     "hex",
+    "identifier",
     "interpolation",
     "log_statement",
     "multiline_string",
     "structured_data",
+    "test_data",
+}
+# Heredoc has no form in Python or JavaScript; annotation has none in plain JavaScript.
+CORE_PLACEMENTS = {
+    "assignment",
+    "base64",
+    "comment",
+    "concatenation",
+    "file_name",
+    "hex",
+    "identifier",
+    "interpolation",
+    "log_statement",
+    "test_data",
 }
 
 
@@ -43,7 +62,7 @@ def test_an_encoded_marker_is_listed_with_its_placement() -> None:
     placement = {(e["file"], e["line"], e["value_ref"]): e["placement"] for e in manifest_entries()}
     for file, line, encoding, ref in markers():
         if encoding is not None:
-            assert placement[(file, line, ref)] == ENCODED_PLACEMENTS[encoding]
+            assert placement[(file, line, ref)] in ENCODED_PLACEMENTS[encoding]
 
 
 def test_every_entry_is_well_formed() -> None:
@@ -63,9 +82,28 @@ def test_python_and_javascript_cover_the_core_placements() -> None:
     by_file: dict[str, set[str]] = {}
     for canary in load_canaries():
         by_file.setdefault(canary.file.split("/")[0], set()).add(canary.placement)
-    core = {"assignment", "base64", "comment", "concatenation", "hex", "interpolation"}
-    assert core <= by_file["python"]
-    assert core <= by_file["javascript"]
+    assert CORE_PLACEMENTS | {"annotation", "docstring", "multiline_string"} <= by_file["python"]
+    assert by_file["javascript"] >= CORE_PLACEMENTS
+
+
+def test_a_path_marker_is_listed_at_line_zero_and_renamed_away(tmp_path: Path) -> None:
+    named = [c for c in load_canaries() if c.placement == "file_name"]
+    assert named
+    corpus = materialise(tmp_path)
+    for canary in named:
+        assert canary.line == PATH_LINE
+        target = materialised_path(canary.file)
+        assert "{{" not in target
+        assert (corpus / target).is_file()
+        assert canary.forms[-1] in target
+        assert ":" not in canary.file, "a colon cannot stand in a Windows file name"
+    assert not [p for p in corpus.rglob("*") if "{{" in p.name]
+
+
+def test_a_name_form_covers_the_snake_case_spelling() -> None:
+    assert forms_of("identifier", "kisan credit") == ("kisan credit", "kisan_credit")
+    value = resolve("secret:aws_access_key")
+    assert forms_of("identifier", value) == (value,)
 
 
 def test_the_forms_follow_the_placement() -> None:
@@ -106,9 +144,11 @@ def test_a_manifest_line_maps_to_the_materialised_line_that_holds_the_value(tmp_
     corpus = materialise(tmp_path)
     shifted = 0
     for canary in load_canaries():
-        lines = (corpus / canary.file).read_text(encoding="utf-8").splitlines()
+        if canary.line == PATH_LINE:
+            continue
+        lines = (corpus / materialised_path(canary.file)).read_text(encoding="utf-8").splitlines()
         number = materialised_line(canary.file, canary.line)
         shifted += number != canary.line
-        first = canary.forms[0].splitlines()[0]
-        assert first.casefold() in lines[number - 1].casefold(), canary.id
+        line = lines[number - 1].casefold()
+        assert any(form.splitlines()[0].casefold() in line for form in canary.forms), canary.id
     assert shifted, "no canary sits below a multi-line value, so the shift goes untested"

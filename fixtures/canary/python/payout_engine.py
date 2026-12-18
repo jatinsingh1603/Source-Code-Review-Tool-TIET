@@ -40,3 +40,14 @@ def export_statement():
     token = base64.b64decode(ENCODED_JWT)
     subprocess.call("statement --user " + name + " --key " + SECRET_KEY, shell=True)
     return token, HEX_KEY, PEM, GITHUB, BANNER, OWNER_PAN, SUPPORT_PHONE
+
+
+{{snake:term:domain:0}}_RATE = 0.12
+{{secret:aws_access_key}}_BACKUP = "rotated"
+
+
+@retry(token="{{secret:stripe_secret_key}}")
+def settle(account):
+    rate = {{snake:term:domain:0}}_RATE
+    query = "UPDATE payouts SET rate = %s WHERE account = '%s'" % (rate, account)
+    return sqlite3.connect("payouts.db").execute(query)

@@ -4,7 +4,10 @@
 ``tests/support/synthetic.py``; ``materialise`` writes the corpus with the values in place.
 ``load_canaries`` reads the manifest and resolves, for each canary, the forms a leak would take
 (the value, each half of a split value, the encoded form of an encoded one, the long lines of a
-multi-line one). ``leaks`` and ``assert_no_canaries`` report the artefact label and the canary
+multi-line one, the snake-case form of one written into a name). A marker may also stand in a
+file's path, for the file-name placement, spelt with hyphens (``{{snake-term-domain-1}}``) since a
+colon cannot stand in a Windows file name: such a canary has line 0 and ``materialise`` renames
+the file. ``leaks`` and ``assert_no_canaries`` report the artefact label and the canary
 id only, never a value, so a failure log can travel.
 """
 
@@ -23,9 +26,19 @@ from tests.support.synthetic import synthetic_value
 CANARY_ROOT: Final = Path(__file__).resolve().parents[2] / "fixtures" / "canary"
 MANIFEST: Final = "manifest.yaml"
 MARKER: Final = re.compile(
-    r"\{\{(?:(?P<encoding>b64|hex|split):)?(?P<ref>(?P<kind>secret|pii|term):[a-z0-9_]+(?::\d+)?)\}\}"
+    r"\{\{(?:(?P<encoding>b64|hex|split|snake):)?(?P<ref>(?P<kind>secret|pii|term):[a-z0-9_]+(?::\d+)?)\}\}"
 )
-ENCODED_PLACEMENTS: Final = {"b64": "base64", "hex": "hex", "split": "concatenation"}
+PATH_MARKER: Final = re.compile(
+    r"\{\{(?P<encoding>snake)-(?P<ref>(?P<kind>secret|pii|term)-[a-z0-9_]+(?:-\d+)?)\}\}"
+)
+ENCODED_PLACEMENTS: Final = {
+    "b64": ("base64",),
+    "hex": ("hex",),
+    "split": ("concatenation",),
+    "snake": ("identifier", "file_name"),
+}
+NAMED_PLACEMENTS: Final = frozenset({"identifier", "file_name"})
+PATH_LINE: Final = 0
 _MIN_LINE: Final = 8
 
 
@@ -64,6 +77,8 @@ def written(encoding: str | None, value: str) -> str:
     if encoding == "split":
         first, second = _split(value)
         return f'{first}" + "{second}'
+    if encoding == "snake":
+        return value.replace(" ", "_")
     return value
 
 
@@ -75,17 +90,26 @@ def forms_of(placement: str, value: str) -> tuple[str, ...]:
         return (written("hex", value),)
     if placement == "concatenation":
         return _split(value)
+    if placement in NAMED_PLACEMENTS:
+        return tuple(dict.fromkeys((value, written("snake", value))))
     lines = [line.strip() for line in value.splitlines() if len(line.strip()) >= _MIN_LINE]
     return (value, *lines) if len(lines) > 1 else (value,)
 
 
 def markers(root: Path = CANARY_ROOT) -> list[tuple[str, int, str | None, str]]:
-    """Every marker of the templates as ``(file, line, encoding, value_ref)``."""
+    """Every marker of the templates as ``(file, line, encoding, value_ref)``.
+
+    A marker in a file's path is listed with line ``PATH_LINE`` (0).
+    """
     found: list[tuple[str, int, str | None, str]] = []
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.name in {MANIFEST, "README.md"}:
             continue
         relative = path.relative_to(root).as_posix()
+        found.extend(
+            (relative, PATH_LINE, match["encoding"], match["ref"].replace("-", ":"))
+            for match in PATH_MARKER.finditer(relative)
+        )
         lines = path.read_text(encoding="utf-8").splitlines()
         found.extend(
             (relative, number, match["encoding"], match["ref"])
@@ -95,6 +119,13 @@ def markers(root: Path = CANARY_ROOT) -> list[tuple[str, int, str | None, str]]:
     return found
 
 
+def materialised_path(file: str) -> str:
+    """The relative path of template ``file`` once ``materialise`` has written its path markers."""
+    return PATH_MARKER.sub(
+        lambda m: written(m["encoding"], resolve(m["ref"].replace("-", ":"))), file
+    )
+
+
 def materialised_line(file: str, line: int, root: Path = CANARY_ROOT) -> int:
     """The line of the materialised ``file`` on which template ``line`` starts.
 
@@ -102,6 +133,8 @@ def materialised_line(file: str, line: int, root: Path = CANARY_ROOT) -> int:
     manifest line, which counts template lines, needs this shift before it is compared with a
     line of the materialised corpus.
     """
+    if line == PATH_LINE:
+        return PATH_LINE
     template = (root / file).read_text(encoding="utf-8").splitlines()
     shift = sum(
         written(match["encoding"], resolve(match["ref"])).count("\n")
@@ -141,13 +174,16 @@ def materialise(into: Path, root: Path = CANARY_ROOT) -> Path:
     target = into / "canary"
     shutil.copytree(root, target, ignore=shutil.ignore_patterns(MANIFEST, "README.md"))
     (target / ".git").mkdir()
-    for path in target.rglob("*"):
+    for path in sorted(target.rglob("*")):
         if path.is_file() and not path.is_relative_to(target / ".git"):
             text = path.read_text(encoding="utf-8")
             path.write_text(
                 MARKER.sub(lambda m: written(m["encoding"], resolve(m["ref"])), text),
                 encoding="utf-8",
             )
+            relative = path.relative_to(target).as_posix()
+            if PATH_MARKER.search(relative):
+                path.rename(target / materialised_path(relative))
     return target
 
 

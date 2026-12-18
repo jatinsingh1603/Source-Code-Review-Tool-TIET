@@ -24,4 +24,9 @@ public class Refunds {
         String out = new String(p.getInputStream().readAllBytes());
         return out + DSN + ENCODED + HEX_KEY + OWNER_PAN + PHONE;
     }
+
+    @SuppressWarnings("{{secret:razorpay_key_secret}}")
+    static String region() {
+        return "south";
+    }
 }

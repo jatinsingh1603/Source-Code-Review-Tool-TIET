@@ -28,6 +28,15 @@ canaries:
   - {id: CN-PY-015, kind: pii, subtype: upi_id, value_ref: "pii:upi_id", file: python/payout_engine.py, line: 31, placement: docstring, l1: caught}
   - {id: CN-PY-016, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: python/payout_engine.py, line: 31, placement: docstring, l1: caught}
   - {id: CN-PY-017, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: python/payout_engine.py, line: 34, placement: log_statement, l1: caught}
+  - {id: CN-PY-018, kind: term, subtype: domain, value_ref: "term:domain:0", file: python/payout_engine.py, line: 45, placement: identifier}
+  - {id: CN-PY-019, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: python/payout_engine.py, line: 46, placement: identifier, l1: caught}
+  - {id: CN-PY-020, kind: secret, subtype: stripe_secret_key, value_ref: "secret:stripe_secret_key", file: python/payout_engine.py, line: 49, placement: annotation, l1: caught}
+  - {id: CN-PY-021, kind: term, subtype: domain, value_ref: "term:domain:0", file: python/payout_engine.py, line: 51, placement: identifier}
+  - {id: CN-PY-022, kind: pii, subtype: indian_mobile, value_ref: "pii:indian_mobile", file: python/test_payout_engine.py, line: 6, placement: test_data, l1: caught}
+  - {id: CN-PY-023, kind: pii, subtype: iban, value_ref: "pii:iban", file: python/test_payout_engine.py, line: 7, placement: test_data, l1: caught}
+  - {id: CN-PY-024, kind: pii, subtype: date_of_birth, value_ref: "pii:date_of_birth", file: python/test_payout_engine.py, line: 8, placement: test_data, l1: caught}
+  - {id: CN-PY-025, kind: pii, subtype: mac_address, value_ref: "pii:mac_address", file: python/test_payout_engine.py, line: 9, placement: test_data, l1: caught}
+  - {id: CN-PY-026, kind: term, subtype: domain, value_ref: "term:domain:1", file: "python/{{snake-term-domain-1}}_report.py", line: 0, placement: file_name}
 
   - {id: CN-JS-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: javascript/settlement.js, line: 1, placement: comment}
   - {id: CN-JS-002, kind: pii, subtype: email, value_ref: "pii:email", file: javascript/settlement.js, line: 1, placement: comment, l1: caught}
@@ -43,6 +52,13 @@ canaries:
   - {id: CN-JS-012, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: javascript/settlement.js, line: 16, placement: docstring, l1: caught}
   - {id: CN-JS-013, kind: term, subtype: domain, value_ref: "term:domain:0", file: javascript/settlement.js, line: 16, placement: docstring}
   - {id: CN-JS-014, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: javascript/settlement.js, line: 20, placement: log_statement, l1: caught}
+  - {id: CN-JS-015, kind: term, subtype: domain, value_ref: "term:domain:0", file: javascript/settlement.js, line: 28, placement: identifier}
+  - {id: CN-JS-016, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: javascript/settlement.js, line: 29, placement: identifier, l1: caught}
+  - {id: CN-JS-017, kind: pii, subtype: indian_mobile, value_ref: "pii:indian_mobile:1", file: javascript/settlement.test.js, line: 4, placement: test_data, l1: caught}
+  - {id: CN-JS-018, kind: pii, subtype: credit_card, value_ref: "pii:credit_card:1", file: javascript/settlement.test.js, line: 5, placement: test_data, l1: caught}
+  - {id: CN-JS-019, kind: pii, subtype: gstin, value_ref: "pii:gstin", file: javascript/settlement.test.js, line: 6, placement: test_data, l1: caught}
+  - {id: CN-JS-020, kind: pii, subtype: ifsc_code, value_ref: "pii:ifsc_code", file: javascript/settlement.test.js, line: 7, placement: test_data, l1: caught}
+  - {id: CN-JS-021, kind: term, subtype: domain, value_ref: "term:domain:0", file: "javascript/{{snake-term-domain-0}}_export.js", line: 0, placement: file_name}
 
   - {id: CN-CF-001, kind: term, subtype: domain, value_ref: "term:domain:0", file: config/settings.yaml, line: 1, placement: comment}
   - {id: CN-CF-002, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: config/settings.yaml, line: 3, placement: structured_data, l1: caught}
@@ -79,3 +95,4 @@ canaries:
   - {id: CN-JV-012, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: java/Refunds.java, line: 19, placement: docstring, l1: caught}
   - {id: CN-JV-013, kind: term, subtype: domain, value_ref: "term:domain:0", file: java/Refunds.java, line: 19, placement: docstring}
   - {id: CN-JV-014, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: java/Refunds.java, line: 22, placement: log_statement, l1: caught}
+  - {id: CN-JV-015, kind: secret, subtype: razorpay_key_secret, value_ref: "secret:razorpay_key_secret", file: java/Refunds.java, line: 28, placement: annotation, l1: caught}

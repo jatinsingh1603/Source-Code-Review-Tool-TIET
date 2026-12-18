@@ -20,7 +20,13 @@ from codekavach.core.models import RawCode
 from codekavach.ingest.langdetect import detect_language
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.stages import detector_registry
-from tests.support.canary import Canary, load_canaries, materialise, materialised_line
+from tests.support.canary import (
+    Canary,
+    load_canaries,
+    materialise,
+    materialised_line,
+    materialised_path,
+)
 
 BASELINE = Path(__file__).resolve().parents[1] / "golden" / "privacy" / "canary_detection.json"
 DETECTED_KINDS = frozenset({"secret", "pii"})
@@ -46,7 +52,7 @@ def detected(corpus: Path, canaries: tuple[Canary, ...]) -> dict[str, bool]:
     registry = detector_registry(settings)
     covered: dict[str, set[int]] = {}
     for name in sorted({c.file for c in canaries}):
-        path = corpus / name
+        path = corpus / materialised_path(name)
         text = path.read_text(encoding="utf-8")
         starts = _line_starts(text)
         spans = detect_all(

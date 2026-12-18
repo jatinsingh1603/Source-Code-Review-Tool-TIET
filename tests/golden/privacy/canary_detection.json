@@ -1,12 +1,15 @@
 {
+  "annotation": 1.0,
   "assignment": 1.0,
   "base64": 1.0,
   "comment": 1.0,
   "concatenation": 1.0,
   "docstring": 1.0,
   "hex": 1.0,
+  "identifier": 1.0,
   "interpolation": 1.0,
   "log_statement": 1.0,
   "multiline_string": 1.0,
-  "structured_data": 1.0
+  "structured_data": 1.0,
+  "test_data": 1.0
 }

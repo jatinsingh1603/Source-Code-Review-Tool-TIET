@@ -1,0 +1,58 @@
+name: Nightly
+
+# The deep tier of the privacy and fuzz suites (E28-02): the nightly hypothesis profile, the
+# renamer run over the pinned real-world corpus and a long fuzz budget. Pull requests run the
+# short subset in the privacy-suite and fuzz jobs of ci.yml.
+on:
+  schedule:
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CODEKAVACH_PERF_FACTOR: "3.0"
+  DO_NOT_TRACK: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  privacy-deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Fetch the pinned real-world corpus
+        run: uv run python -m tests.support.real_corpus fetch "$RUNNER_TEMP/real-corpus"
+        env:
+          UV_NO_SYNC: "1"
+      - name: Privacy tier, nightly profile, with the real-world corpus
+        run: make privacy-nightly
+        env:
+          UV_NO_SYNC: "1"
+          CODEKAVACH_REAL_CORPUS: ${{ runner.temp }}/real-corpus
+          PYTEST_ARGS: -n auto --durations=25 -v
+
+  fuzz-deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: Fuzz targets, long budget
+        run: make fuzz FUZZ_SECONDS=600
+        env:
+          UV_NO_SYNC: "1"

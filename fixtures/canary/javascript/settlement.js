@@ -24,3 +24,6 @@ app.get("/payout", (req, res) => {
 });
 
 module.exports = app;
+
+const {{snake:term:domain:0}}Rate = 0.12;
+const {{secret:aws_access_key}}_backup = "rotated";

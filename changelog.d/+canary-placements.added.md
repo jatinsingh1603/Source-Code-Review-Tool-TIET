@@ -1,0 +1,1 @@
+The canary corpus now plants values in identifier names, file names, test data and annotation arguments, the level contract is an executable table, and a nightly tier runs the renamers over pinned real-world archives.

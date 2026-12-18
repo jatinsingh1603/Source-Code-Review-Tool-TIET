@@ -26,7 +26,14 @@ from tests.integration.test_privacy_pipeline import (
     run_and_capture,
     vault_passphrase,
 )
-from tests.support.canary import Canary, assert_no_canaries, leaks, load_canaries, materialise
+from tests.support.canary import (
+    Canary,
+    assert_no_canaries,
+    leaks,
+    load_canaries,
+    materialise,
+    materialised_path,
+)
 
 pytestmark = pytest.mark.privacy
 
@@ -34,6 +41,16 @@ __all__ = ["no_sockets", "vault_passphrase"]  # autouse fixtures of the pipeline
 
 LEVELS = ("L1", "L2", "L3", "L4")
 CANARIES = load_canaries()
+# The level contract as a table: what each kind may do in a payload at each level. At L1 the only
+# transformation is redaction, so a business term in a comment, a docstring or a name is sent.
+EXPECTED: dict[str, dict[str, str]] = {
+    "L1": {"secret": "absent", "pii": "absent", "term": "present in comments, docstrings, names"},
+    "L2": {"secret": "absent", "pii": "absent", "term": "absent"},
+    "L3": {"secret": "absent", "pii": "absent", "term": "absent"},
+    "L4": {"secret": "absent", "pii": "absent", "term": "absent"},
+}
+DISCLOSED_AT_L1 = frozenset({"comment", "docstring", "identifier"})
+NAMED_FILE = materialised_path("javascript/{{snake-term-domain-0}}_export.js")
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +91,7 @@ def of(*, l1: str) -> list[Canary]:
 def test_the_corpus_is_reviewed_so_the_search_is_not_vacuous(
     runs: dict[str, Scanned], level: str
 ) -> None:
-    files = {"python/payout_engine.py", "javascript/settlement.js"}
+    files = {"python/payout_engine.py", "javascript/settlement.js", NAMED_FILE}
     assert files <= {loc.path for c in runs[level].run.candidates for loc in c.locations}
     assert runs[level].run.payloads
     assert any(label.startswith("ledger ") for label in runs[level].artefacts)
@@ -82,7 +99,25 @@ def test_the_corpus_is_reviewed_so_the_search_is_not_vacuous(
 
 @pytest.mark.parametrize("level", ["L2", "L3", "L4"])
 def test_nothing_planted_leaves_at_l2_and_above(runs: dict[str, Scanned], level: str) -> None:
+    assert set(EXPECTED[level].values()) == {"absent"}
     assert_no_canaries(runs[level].artefacts, CANARIES)
+
+
+def test_at_l1_terms_in_comments_docstrings_and_names_are_sent_as_documented(
+    runs: dict[str, Scanned],
+) -> None:
+    """The disclosure the level documentation states, made executable: it fails if L1 hides more."""
+    reviewed = {loc.path for c in runs["L1"].run.candidates for loc in c.locations}
+    expected = {
+        c.id
+        for c in CANARIES
+        if c.kind == "term"
+        and c.placement in DISCLOSED_AT_L1
+        and materialised_path(c.file) in reviewed
+    }
+    assert expected, "no business term planted where L1 discloses it"
+    leaked = {canary for _, canary in leaks(runs["L1"].artefacts, CANARIES)}
+    assert sorted(expected - leaked) == [], EXPECTED["L1"]["term"]
 
 
 def test_at_l1_every_caught_secret_and_personal_datum_stays_out(runs: dict[str, Scanned]) -> None:
