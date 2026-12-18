@@ -340,9 +340,11 @@ def test_configuration_targets_ci_step_and_hook() -> None:
     assert "fixtures/**" in table["exclude"]
     makefile = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
     assert (
-        "docs-check: ## Check Markdown links, anchors and style offline, and the ADR index\n"
+        "docs-check: ## Check Markdown links, anchors and style offline, the ADR index and the "
+        "site navigation\n"
         "\tuv run python tools/dev/check_docs.py\n"
         "\tuv run python tools/dev/new_adr.py --check\n"
+        "\tuv run python tools/docs/check_nav.py\n"
     ) in makefile
     assert "\tuv run python tools/dev/check_docs.py --claims $(files)\n" in makefile
     lint = load_workflow(REPO_ROOT / ".github/workflows/ci.yml")["jobs"]["lint"]
@@ -352,3 +354,12 @@ def test_configuration_targets_ci_step_and_hook() -> None:
     assert "entry: uv run python tools/dev/check_docs.py\n" in block
     assert "files: \\.md$\n" in block
     assert "`check_docs.py`" in (REPO_ROOT / "tools/dev/README.md").read_text(encoding="utf-8")
+
+
+def test_a_link_to_a_generated_page_is_accepted(tmp_path: Path) -> None:
+    (tmp_path / "a.md").write_text("[api](site/api.md) and [gone](site/gone.md)\n", "utf-8")
+    generated = frozenset({"site/api.md"})
+    problems = docs.check_file(tmp_path / "a.md", tmp_path, NONE, generated)
+    assert [(p.code, p.message) for p in problems] == [
+        ("DOC001", "link target does not exist: site/gone.md")
+    ]

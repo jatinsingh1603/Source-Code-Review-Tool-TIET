@@ -19,12 +19,16 @@ are skipped.
 ``DOC000``  Informational: a link to a document on the ``pending`` list, which is not written yet.
 ==========  ====================================================================================
 
+A link to an entry of the ``generated`` list is accepted without a file: those pages exist only in
+the documentation site build (``tools/docs/site.py``), and the strict site build checks them.
+
 ``--claims`` is a reading aid for the pre-push review of ``AGENTS.md`` section 9: it prints the
 lines outside code blocks that contain one of the listed words and always exits 0.
 """
 
 import argparse
 import fnmatch
+import functools
 import importlib.util
 import json
 import re
@@ -147,7 +151,11 @@ def _relative(path: Path, repo_root: Path) -> str:
 
 
 def _link_problem(
-    target: str, source: Path, repo_root: Path, pending: frozenset[str]
+    target: str,
+    source: Path,
+    repo_root: Path,
+    pending: frozenset[str],
+    generated: frozenset[str] = frozenset(),
 ) -> tuple[str, str] | None:
     """``(code, message)`` for one link target, or ``None`` when it is fine or not checked."""
     if LOCAL_ABSOLUTE.match(target):
@@ -159,7 +167,9 @@ def _link_problem(
     relative = destination.relative_to(repo_root.resolve()).as_posix()
     found: tuple[str, str] | None = None
     if not destination.exists():
-        if relative in pending:
+        if relative in generated:
+            found = None
+        elif relative in pending:
             found = INFORMATIONAL, f"link to a document that is not written yet: {relative}"
         else:
             found = "DOC001", f"link target does not exist: {target}"
@@ -187,8 +197,15 @@ def _destination(path_part: str, source: Path, repo_root: Path) -> Path | None:
     return destination if destination == root or root in destination.parents else None
 
 
-def check_file(path: Path, repo_root: Path, pending: frozenset[str]) -> list[Problem]:
-    """The problems of one Markdown file."""
+def check_file(
+    path: Path,
+    repo_root: Path,
+    pending: frozenset[str],
+    generated: frozenset[str] | None = None,
+) -> list[Problem]:
+    """The problems of one Markdown file; ``generated`` defaults to ``pyproject.toml``'s list."""
+    if generated is None:
+        generated = load_generated(repo_root)
     patterns = _commit_patterns()
     name = _relative(path, repo_root)
     text = path.read_text(encoding="utf-8")
@@ -211,7 +228,7 @@ def check_file(path: Path, repo_root: Path, pending: frozenset[str]) -> list[Pro
         if definition:
             targets.append(definition.group(1))
         for target in targets:
-            found = _link_problem(target, path, repo_root, pending)
+            found = _link_problem(target, path, repo_root, pending, generated)
             if found is not None:
                 problems.append(Problem(name, number, found[0], found[1]))
     return problems
@@ -234,6 +251,17 @@ def load_config(repo_root: Path) -> tuple[frozenset[str], tuple[str, ...]]:
         return frozenset(), ()
     table = config.get("tool", {}).get("codekavach", {}).get("docs", {})
     return frozenset(table.get("pending", [])), tuple(table.get("exclude", []))
+
+
+@functools.lru_cache(maxsize=8)
+def load_generated(repo_root: Path) -> frozenset[str]:
+    """The ``generated`` list of ``[tool.codekavach.docs]``: pages only a site build has."""
+    try:
+        config = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError):
+        return frozenset()
+    table = config.get("tool", {}).get("codekavach", {}).get("docs", {})
+    return frozenset(table.get("generated", []))
 
 
 def tracked_markdown(repo_root: Path) -> list[Path]:
