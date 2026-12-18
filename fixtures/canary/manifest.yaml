@@ -50,3 +50,32 @@ canaries:
   - {id: CN-CF-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: config/settings.yaml, line: 6, placement: structured_data, l1: caught}
   - {id: CN-CF-005, kind: pii, subtype: email, value_ref: "pii:email", file: config/settings.yaml, line: 8, placement: structured_data, l1: caught}
   - {id: CN-CF-006, kind: pii, subtype: phone_intl, value_ref: "pii:phone_intl", file: config/settings.yaml, line: 9, placement: structured_data, l1: caught}
+
+  - {id: CN-GO-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: go/ledger.go, line: 1, placement: comment}
+  - {id: CN-GO-002, kind: pii, subtype: email, value_ref: "pii:email", file: go/ledger.go, line: 1, placement: comment, l1: caught}
+  - {id: CN-GO-003, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: go/ledger.go, line: 11, placement: assignment, l1: caught}
+  - {id: CN-GO-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: go/ledger.go, line: 12, placement: concatenation, l1: caught}
+  - {id: CN-GO-005, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: go/ledger.go, line: 14, placement: interpolation, l1: caught}
+  - {id: CN-GO-006, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: go/ledger.go, line: 16, placement: base64, l1: caught}
+  - {id: CN-GO-007, kind: secret, subtype: gcp_api_key, value_ref: "secret:gcp_api_key", file: go/ledger.go, line: 17, placement: hex, l1: caught}
+  - {id: CN-GO-008, kind: secret, subtype: basic_auth_url, value_ref: "secret:basic_auth_url", file: go/ledger.go, line: 19, placement: comment, l1: caught}
+  - {id: CN-GO-009, kind: pii, subtype: pan_number, value_ref: "pii:pan_number", file: go/ledger.go, line: 20, placement: assignment, l1: caught}
+  - {id: CN-GO-010, kind: pii, subtype: upi_id, value_ref: "pii:upi_id", file: go/ledger.go, line: 22, placement: docstring, l1: caught}
+  - {id: CN-GO-011, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: go/ledger.go, line: 22, placement: docstring, l1: caught}
+  - {id: CN-GO-012, kind: term, subtype: domain, value_ref: "term:domain:0", file: go/ledger.go, line: 22, placement: docstring}
+  - {id: CN-GO-013, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: go/ledger.go, line: 25, placement: log_statement, l1: caught}
+
+  - {id: CN-JV-001, kind: term, subtype: domain, value_ref: "term:domain:1", file: java/Refunds.java, line: 1, placement: comment}
+  - {id: CN-JV-002, kind: pii, subtype: email, value_ref: "pii:email", file: java/Refunds.java, line: 1, placement: comment, l1: caught}
+  - {id: CN-JV-003, kind: secret, subtype: aws_access_key, value_ref: "secret:aws_access_key", file: java/Refunds.java, line: 10, placement: assignment, l1: caught}
+  - {id: CN-JV-004, kind: secret, subtype: aws_secret_key, value_ref: "secret:aws_secret_key", file: java/Refunds.java, line: 11, placement: concatenation, l1: caught}
+  - {id: CN-JV-005, kind: secret, subtype: connection_string, value_ref: "secret:connection_string", file: java/Refunds.java, line: 12, placement: interpolation, l1: caught}
+  - {id: CN-JV-006, kind: secret, subtype: github_token, value_ref: "secret:github_token", file: java/Refunds.java, line: 13, placement: base64, l1: caught}
+  - {id: CN-JV-007, kind: secret, subtype: gcp_api_key, value_ref: "secret:gcp_api_key", file: java/Refunds.java, line: 14, placement: hex, l1: caught}
+  - {id: CN-JV-008, kind: secret, subtype: basic_auth_url, value_ref: "secret:basic_auth_url", file: java/Refunds.java, line: 15, placement: comment, l1: caught}
+  - {id: CN-JV-009, kind: pii, subtype: pan_number, value_ref: "pii:pan_number", file: java/Refunds.java, line: 16, placement: assignment, l1: caught}
+  - {id: CN-JV-010, kind: pii, subtype: phone_intl, value_ref: "pii:phone_intl", file: java/Refunds.java, line: 17, placement: assignment, l1: caught}
+  - {id: CN-JV-011, kind: pii, subtype: upi_id, value_ref: "pii:upi_id", file: java/Refunds.java, line: 19, placement: docstring, l1: caught}
+  - {id: CN-JV-012, kind: pii, subtype: credit_card, value_ref: "pii:credit_card", file: java/Refunds.java, line: 19, placement: docstring, l1: caught}
+  - {id: CN-JV-013, kind: term, subtype: domain, value_ref: "term:domain:0", file: java/Refunds.java, line: 19, placement: docstring}
+  - {id: CN-JV-014, kind: pii, subtype: aadhaar_number, value_ref: "pii:aadhaar_number", file: java/Refunds.java, line: 22, placement: log_statement, l1: caught}
