@@ -190,6 +190,10 @@ jobs:
           PYTEST_ARGS: >-
             -n auto --dist worksteal -m "not network and not perf" --durations=30
             --junitxml=junit-${{ matrix.os }}-${{ matrix.python }}.xml
+      - name: Privacy package coverage floor (95 per cent, on top of the repository floor)
+        run: make cov-privacy
+        env:
+          UV_NO_SYNC: "1"
       - name: Coverage total in the job summary
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: |

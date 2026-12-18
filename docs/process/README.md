@@ -11,4 +11,5 @@ Process guides for the team. Owning epic: E42.
 | [`cli-snapshots.md`](cli-snapshots.md) | Help-text snapshots of the CLI and how to update them |
 | [`cli-conventions.md`](cli-conventions.md) | Imports in the CLI, lazily mounted commands and the start-up tests |
 | [`prompts.md`](prompts.md) | How a prompt template changes, what may be interpolated, few-shot examples |
+| [`releasing.md`](releasing.md) | The release checklist and the privacy gate the release helper enforces |
 | [`llm-red-team.md`](llm-red-team.md) | Manual probe runs against the language-model reviewer and the evidence to keep |

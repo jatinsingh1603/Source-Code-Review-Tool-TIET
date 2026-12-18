@@ -15,7 +15,7 @@
 PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
-	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly cov perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
+	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
 	changelog-draft changelog-check docs-check docs docs-serve claims prepush
 
 help: ## Show this help
@@ -74,10 +74,20 @@ privacy: ## Run the privacy invariant tier with the ci hypothesis profile (the p
 privacy-nightly: ## Run the privacy invariant tier with the deep nightly hypothesis profile
 	HYPOTHESIS_PROFILE=nightly uv run pytest -m privacy $(PYTEST_ARGS)
 
+privacy-record: ## Run the privacy tier and record the result for a release (RUN_URL=where it ran)
+	HYPOTHESIS_PROFILE=ci uv run pytest -m privacy --junitxml=build/privacy-suite.xml $(PYTEST_ARGS)
+	uv run python tools/dev/release_gate.py record --junit build/privacy-suite.xml --run-url "$(RUN_URL)"
+
+release-tag: ## Tag TAG=vX.Y.Z, refused unless the privacy suite record is green at HEAD
+	uv run python tools/dev/release_gate.py tag "$(TAG)"
+
 # Coverage tracing slows the code the performance budgets time (E01-34: two budgets failed under
 # make cov on a clean Linux machine), so cov uses the factor CI uses unless one is already set.
 cov: ## Run the tests with branch coverage (terminal, XML and HTML reports)
 	CODEKAVACH_PERF_FACTOR=$${CODEKAVACH_PERF_FACTOR:-3.0} uv run pytest --cov --cov-report=term-missing --cov-report=xml --cov-report=html $(PYTEST_ARGS)
+
+cov-privacy: ## Check the 95 per cent floor of codekavach.privacy in the coverage.xml of make cov
+	uv run python tools/dev/check_package_coverage.py --xml coverage.xml --package codekavach/privacy --floor 95
 
 # The budgets are timed without coverage: tracing made CPU-bound code 6 to 7 times slower on the
 # Linux runners (detect 31 ms to 215 ms, classification 15 ms to 84 ms, 2026-11-05 and 2026-11-07),
