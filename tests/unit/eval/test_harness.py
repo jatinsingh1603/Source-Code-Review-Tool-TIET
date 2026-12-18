@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.eval.datasets import Canary, DatasetError, TruthItem, load_dataset, resolve_dataset
+from codekavach.eval.datasets.layouts import (
+    Canary,
+    DatasetError,
+    TruthItem,
+    load_dataset,
+    resolve_dataset,
+)
 from codekavach.eval.export import bar_chart_svg, detection_latex, detection_markdown
 from codekavach.eval.leakage import (
     canary_exposure,

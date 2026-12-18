@@ -1,5 +1,7 @@
 # ruff: noqa: PLW2901, PERF401, D102, E501
-"""Dataset manager for the evaluation harnesses (#278).
+"""Ground-truth layouts of the evaluation datasets, read from a directory (#278).
+
+Owning epic: E36.
 
 A dataset is a directory of source code plus a ground truth: the vulnerabilities that are really
 there, the safe controls next to them, and (for the leakage arm) the secrets, personal data and
@@ -137,7 +139,7 @@ def resolve_dataset(name_or_path: str, *, repo_root: Path | None = None) -> Data
     if candidate.is_dir():
         return load_dataset(candidate)
     roots = [repo_root] if repo_root else []
-    roots += [Path.cwd(), *Path.cwd().parents, Path(__file__).resolve().parents[3]]
+    roots += [Path.cwd(), *Path.cwd().parents, Path(__file__).resolve().parents[4]]
     for root in roots:
         for sub in ("fixtures", "datasets", "data/datasets"):
             found = root / sub / name_or_path

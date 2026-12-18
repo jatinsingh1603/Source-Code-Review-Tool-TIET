@@ -388,6 +388,12 @@
         "kill_grace_seconds": 2.0
       }
     },
+    "eval": {
+      "cache_dir": null,
+      "allow_download": false,
+      "download_hosts": [],
+      "offline_only": true
+    },
     "integrations": {
       "github": {
         "enabled": false,
@@ -562,6 +568,30 @@
       "contributors": []
     },
     "engines.timeout_seconds": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.allow_download": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.cache_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.download_hosts": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "eval.offline_only": {
       "layer": "default",
       "source": null,
       "line": null,

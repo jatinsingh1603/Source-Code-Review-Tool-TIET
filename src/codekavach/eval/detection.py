@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from codekavach.eval.datasets import Dataset, resolve_dataset
+from codekavach.eval.datasets.layouts import Dataset, resolve_dataset
 from codekavach.eval.export import write_detection_outputs
 from codekavach.eval.matcher import match
 from codekavach.eval.metrics import breakdowns, score_result, to_reported

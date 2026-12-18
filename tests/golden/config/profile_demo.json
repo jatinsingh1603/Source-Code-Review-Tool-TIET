@@ -32,6 +32,12 @@
     },
     "timeout_seconds": 600
   },
+  "eval": {
+    "allow_download": false,
+    "cache_dir": null,
+    "download_hosts": [],
+    "offline_only": true
+  },
   "ingest": {
     "excludes": [
       "node_modules",

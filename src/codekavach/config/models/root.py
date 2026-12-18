@@ -11,6 +11,7 @@ from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, Settings
 from codekavach.config.models.aggregate import AggregateSettings, SecretsSettings
 from codekavach.config.models.base import restricted
 from codekavach.config.models.engines import EnginesSettings
+from codekavach.config.models.eval import EvalSettings
 from codekavach.config.models.ingest import IngestSettings
 from codekavach.config.models.integrations import IntegrationsSettings
 from codekavach.config.models.llm import LLMSettings
@@ -88,6 +89,10 @@ class Settings(BaseSettings):
     )
     engines: EnginesSettings = Field(
         default_factory=EnginesSettings, description="Which analysers run and how."
+    )
+    eval: EvalSettings = Field(
+        default_factory=EvalSettings,
+        description="Where evaluation corpora are cached and whether any may be fetched.",
     )
     integrations: IntegrationsSettings = Field(
         default_factory=IntegrationsSettings,

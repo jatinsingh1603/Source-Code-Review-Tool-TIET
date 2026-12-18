@@ -19,7 +19,7 @@ _SCRIPT = """
 import hashlib, json, logging, sys
 logging.disable(logging.CRITICAL)
 import codekavach.eval.scanrun as scanrun
-from codekavach.eval.datasets import resolve_dataset
+from codekavach.eval.datasets.layouts import resolve_dataset
 scanrun.EVAL_SALT_HEX = sys.argv[1]
 art = scanrun.scan_dataset(resolve_dataset("kavachbank").limited(3), level="L3")
 print(json.dumps(sorted(hashlib.sha256(p.text.encode()).hexdigest() for p in art.payloads)))

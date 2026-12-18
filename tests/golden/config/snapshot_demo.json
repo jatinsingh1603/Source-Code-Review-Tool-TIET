@@ -142,6 +142,30 @@
       "line": null,
       "source": null
     },
+    "eval.allow_download": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "eval.cache_dir": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "eval.download_hosts": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "eval.offline_only": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "ingest.excludes": {
       "contributors": [
         "default"
@@ -1431,6 +1455,12 @@
         "pids_limit": 512
       },
       "timeout_seconds": 600
+    },
+    "eval": {
+      "allow_download": false,
+      "cache_dir": null,
+      "download_hosts": [],
+      "offline_only": true
     },
     "ingest": {
       "excludes": [

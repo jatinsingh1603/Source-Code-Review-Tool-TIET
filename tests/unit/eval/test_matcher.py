@@ -5,7 +5,7 @@ import random
 from hypothesis import given
 from hypothesis import strategies as st
 
-from codekavach.eval.datasets import TruthItem
+from codekavach.eval.datasets.layouts import TruthItem
 from codekavach.eval.matcher import TOO_GENERAL, Reported, family, match
 
 SQLI = TruthItem(id="T1", cwe=89, file="app/db.py", line=20)

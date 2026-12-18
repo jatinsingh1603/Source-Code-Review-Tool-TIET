@@ -76,6 +76,9 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "sca.online_lookup",
     "sca.exploit_index",
     "risk.cvss.allow_llm_vector",
+    "eval.allow_download",
+    "eval.download_hosts",
+    "eval.offline_only",
     "sca.public_registries",
 )
 CONTAINED_PATH_KEYS: tuple[str, ...] = (

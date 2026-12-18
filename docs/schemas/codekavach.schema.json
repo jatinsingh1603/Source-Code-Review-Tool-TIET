@@ -763,6 +763,51 @@
       "title": "EnginesSettings",
       "type": "object"
     },
+    "EvalSettings": {
+      "additionalProperties": false,
+      "description": "Evaluation corpora.",
+      "properties": {
+        "allow_download": {
+          "default": false,
+          "description": "Allow fetching a registered corpus; off refuses every download.",
+          "title": "Allow Download",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "cache_dir": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Directory of verified corpora; unset uses the user cache directory.",
+          "title": "Cache Dir"
+        },
+        "download_hosts": {
+          "description": "Hosts a corpus may be fetched from; empty refuses every host.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Download Hosts",
+          "type": "array",
+          "x-ck-restricted": true
+        },
+        "offline_only": {
+          "default": true,
+          "description": "Use only corpora already on disk, even when downloads are allowed.",
+          "title": "Offline Only",
+          "type": "boolean",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "EvalSettings",
+      "type": "object"
+    },
     "GitHubSettings": {
       "additionalProperties": false,
       "description": "Issue sync, Projects v2 sync, SARIF upload and check runs on GitHub.",
@@ -1503,6 +1548,10 @@
         "engines": {
           "$ref": "#/$defs/EnginesSettings",
           "description": "Which analysers run and how."
+        },
+        "eval": {
+          "$ref": "#/$defs/EvalSettings",
+          "description": "Where evaluation corpora are cached and whether any may be fetched."
         },
         "extends": {
           "description": "Name of the profile this profile builds on.",
@@ -3001,6 +3050,10 @@
     "engines": {
       "$ref": "#/$defs/EnginesSettings",
       "description": "Which analysers run and how."
+    },
+    "eval": {
+      "$ref": "#/$defs/EvalSettings",
+      "description": "Where evaluation corpora are cached and whether any may be fetched."
     },
     "ingest": {
       "$ref": "#/$defs/IngestSettings",

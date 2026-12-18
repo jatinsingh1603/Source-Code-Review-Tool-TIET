@@ -25,7 +25,7 @@ from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
-from codekavach.eval.datasets import Dataset
+from codekavach.eval.datasets.layouts import Dataset
 from codekavach.privacy.inspect_source import open_payload_source
 
 LOCAL_PROVIDERS: Final = frozenset({"mock", "replay"})

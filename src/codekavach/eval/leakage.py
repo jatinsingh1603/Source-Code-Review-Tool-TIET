@@ -37,7 +37,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Final
 
-from codekavach.eval.datasets import Canary, Dataset, resolve_dataset
+from codekavach.eval.datasets.layouts import Canary, Dataset, resolve_dataset
 from codekavach.eval.detection import evaluate_arm
 from codekavach.eval.export import bar_chart_svg
 from codekavach.eval.scanrun import PayloadView, ScanArtifacts, scan_dataset

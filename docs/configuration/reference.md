@@ -344,6 +344,17 @@ Which analysers run and how.
 | `engines.sandbox.cpus` | float | `2.0` | `CODEKAVACH_ENGINES__SANDBOX__CPUS` | restricted | CPUs an engine container may use. |
 | `engines.sandbox.kill_grace_seconds` | float | `2.0` | `CODEKAVACH_ENGINES__SANDBOX__KILL_GRACE_SECONDS` | restricted | Seconds between asking an engine to stop and killing its process group. |
 
+## `[eval]`
+
+Where evaluation corpora are cached and whether any may be fetched.
+
+| Key | Type | Default | Environment variable | Markers | Description |
+|-----|------|---------|----------------------|---------|-------------|
+| `eval.cache_dir` | path \| unset | unset | `CODEKAVACH_EVAL__CACHE_DIR` |  | Directory of verified corpora; unset uses the user cache directory. |
+| `eval.allow_download` | bool | `false` | `CODEKAVACH_EVAL__ALLOW_DOWNLOAD` | restricted | Allow fetching a registered corpus; off refuses every download. |
+| `eval.download_hosts` | list[str] | `[]` | `CODEKAVACH_EVAL__DOWNLOAD_HOSTS` | restricted | Hosts a corpus may be fetched from; empty refuses every host. |
+| `eval.offline_only` | bool | `true` | `CODEKAVACH_EVAL__OFFLINE_ONLY` | restricted | Use only corpora already on disk, even when downloads are allowed. |
+
 ## `[integrations]`
 
 External systems that receive findings.

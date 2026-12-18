@@ -153,6 +153,8 @@ nav:
       - Privacy policy guide: guide/privacy-policy.md
       - Privacy whitepaper: guide/whitepaper.md
       - Evaluation guide: guide/evaluation.md
+      - Evaluation datasets: eval/DATASETS.md
+      - Evaluation data hygiene: eval/DATA_HYGIENE.md
       - Deployment: guide/deploy.md
       - Command-line guide: guide/cli.md
       - Dependency scanning: guide/sca.md

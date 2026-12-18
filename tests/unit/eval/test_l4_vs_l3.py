@@ -2,7 +2,7 @@
 
 import pytest
 
-from codekavach.eval.datasets import resolve_dataset
+from codekavach.eval.datasets.layouts import resolve_dataset
 from codekavach.eval.detection import L4_VS_L3, compare_levels
 
 

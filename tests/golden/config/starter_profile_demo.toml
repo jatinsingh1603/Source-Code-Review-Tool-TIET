@@ -577,6 +577,18 @@ level = "L3"
 #~ Seconds between asking an engine to stop and killing its process group.
 # kill_grace_seconds = 2.0
 
+#~ Evaluation corpora; nothing is downloaded unless allow_download is set.
+#~ Where evaluation corpora are cached and whether any may be fetched.
+[eval]
+#~ Directory of verified corpora; unset uses the user cache directory.
+#? cache_dir = ""
+#~ Allow fetching a registered corpus; off refuses every download.
+# allow_download = false
+#~ Hosts a corpus may be fetched from; empty refuses every host.
+# download_hosts = []
+#~ Use only corpora already on disk, even when downloads are allowed.
+# offline_only = true
+
 #~ External systems that receive findings; all are off by default.
 #~ External systems that receive findings.
 [integrations]

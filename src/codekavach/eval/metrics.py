@@ -12,7 +12,7 @@ from collections import defaultdict
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 
-from codekavach.eval.datasets import TruthItem
+from codekavach.eval.datasets.layouts import TruthItem
 from codekavach.eval.matcher import MatchResult, Reported, family
 
 Interval = tuple[float, float]

@@ -60,4 +60,4 @@ Datasets are read from local directories; nothing is downloaded.
 
 ## Adding an attacker or a dataset
 
-Attackers are plain functions over `PayloadView` objects in `codekavach/eval/leakage.py`; add one and register its name in `ATTACKERS`. A dataset needs a loader in `codekavach/eval/datasets.py` that returns a `Dataset`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or a canary leaks at L2 or above.
+Attackers are plain functions over `PayloadView` objects in `codekavach/eval/leakage.py`; add one and register its name in `ATTACKERS`. A dataset needs a loader in `codekavach/eval/datasets/layouts.py` that returns a `Dataset`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or a canary leaks at L2 or above.

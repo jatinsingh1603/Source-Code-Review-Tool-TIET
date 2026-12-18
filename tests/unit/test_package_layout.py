@@ -88,6 +88,7 @@ EXPECTED_PACKAGES: frozenset[str] = frozenset(
         "codekavach.server.jobs",
         "codekavach.server.routers",
         "codekavach.eval",
+        "codekavach.eval.datasets",
     }
 )
 
@@ -407,6 +408,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.config.models.privacy",
         "codekavach.config.models.project",
         "codekavach.config.models.reporting",
+        "codekavach.config.models.eval",
         "codekavach.config.models.risk",
         "codekavach.config.models.root",
         "codekavach.config.models.sca",
@@ -626,9 +628,13 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.taint.summary",
         "codekavach.cli.privacy_policy",
         "codekavach.cli.sca",
-        "codekavach.eval.datasets",
+        "codekavach.eval.datasets.__main__",
+        "codekavach.eval.datasets.cache",
+        "codekavach.eval.datasets.layouts",
+        "codekavach.eval.datasets.registry",
         "codekavach.eval.detection",
         "codekavach.eval.export",
+        "codekavach.eval.groundtruth",
         "codekavach.eval.leakage",
         "codekavach.eval.matcher",
         "codekavach.eval.metrics",

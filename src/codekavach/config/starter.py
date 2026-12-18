@@ -45,6 +45,7 @@ SECTION_INTROS: Mapping[str, str] = MappingProxyType(
         "privacy": "What may leave the machine. L3 sends a redacted, pseudonymised minimal slice.",
         "llm": "Language models. Keys are references, never values.",
         "risk": "How findings are rated; the asset profile stays local and is never sent.",
+        "eval": "Evaluation corpora; nothing is downloaded unless allow_download is set.",
         "reporting": "Report formats, destination and cover details.",
         "engines": "Deterministic analysers and their options.",
         "integrations": "External systems that receive findings; all are off by default.",
