@@ -600,6 +600,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.sca.reachability",
         "codekavach.analysis.sca.reconcile",
         "codekavach.analysis.sca.internal",
+        "codekavach.analysis.sca.online",
         "codekavach.cli.baseline",
         "codekavach.cli.diff",
         "codekavach.cli.secrets",

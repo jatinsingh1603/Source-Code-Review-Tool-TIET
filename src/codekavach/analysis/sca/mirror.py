@@ -5,11 +5,21 @@ exception, recorded in ``docs/adr/``): it fetches public vulnerability data only
 about the project (no package names, no versions), refuses any host outside ``ALLOWED_HOSTS`` and
 any non-HTTPS URL, follows redirects only to allow-listed hosts, and never runs when
 ``offline`` is set. Nothing here imports a provider or the LLM layer.
+
+The same exception covers the optional online advisory lookup of E19-02
+(``codekavach.analysis.sca.online``, setting ``sca.online_lookup``, off by default):
+``online_request`` sends a batched OSV query to ``ONLINE_HOST`` only, HTTPS only, follows
+redirects only within ``ONLINE_HOSTS``, and caps time and response size. Its request bodies are
+built solely from ``online.public_components``, so no internal component name is sent. The update
+path keeps its own allow-list; neither list admits the other's hosts.
+
+Owning epic: E19.
 """
 
 import hashlib
 import json
 import urllib.request  # I1 exception: see the module docstring and pyproject per-file ignores
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -34,6 +44,13 @@ ALLOWED_HOSTS: Final = frozenset(
         "epss.empiricalsecurity.com",
     }
 )
+# The online lookup (E19-02) has its own list, so the update path cannot reach the query API and
+# the lookup cannot reach the snapshot buckets.
+ONLINE_HOST: Final = "api.osv.dev"
+ONLINE_HOSTS: Final = frozenset({ONLINE_HOST})
+ONLINE_METHODS: Final = frozenset({"GET", "POST"})
+ONLINE_TIMEOUT: Final = 30
+ONLINE_MAX_BYTES: Final = 16 * 1024 * 1024
 DEFAULT_ECOSYSTEMS: Final = ("PyPI", "npm", "Maven", "Go", "RubyGems", "Packagist", "crates.io")
 MAX_BYTES: Final = 600 * 1024 * 1024
 TIMEOUT: Final = 120
@@ -52,18 +69,50 @@ class OfflineError(RuntimeError):
     """An update was requested while ``--offline`` is in force."""
 
 
-def _check_url(url: str) -> None:
+def _check_url(url: str, hosts: frozenset[str] = ALLOWED_HOSTS) -> None:
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+    if parsed.scheme != "https" or parsed.hostname not in hosts:
         raise ValueError(
             f"refusing to fetch from a host that is not allow-listed: {parsed.hostname}"
         )
 
 
 class _AllowListRedirects(urllib.request.HTTPRedirectHandler):
+    hosts: frozenset[str] = ALLOWED_HOSTS
+
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[no-untyped-def]
-        _check_url(newurl)
+        _check_url(newurl, self.hosts)
         return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class _OnlineRedirects(_AllowListRedirects):
+    hosts = ONLINE_HOSTS
+
+
+def online_request(method: str, url: str, body: bytes | None) -> bytes:
+    """One request of the online lookup to ``ONLINE_HOST``; refused before connecting otherwise.
+
+    Only GET and POST, only HTTPS, only ``ONLINE_HOSTS`` (redirects included), a timeout of
+    ``ONLINE_TIMEOUT`` seconds and at most ``ONLINE_MAX_BYTES`` of response.
+    """
+    if method not in ONLINE_METHODS:
+        raise ValueError(f"refusing HTTP method {method!r} on the online lookup path")
+    _check_url(url, ONLINE_HOSTS)
+    opener = urllib.request.build_opener(_OnlineRedirects)
+    headers = {"User-Agent": "codekavach-sca-online", "Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    request = urllib.request.Request(url, data=body, headers=headers, method=method)  # noqa: S310
+    with opener.open(request, timeout=ONLINE_TIMEOUT) as response:
+        data: bytes = response.read(ONLINE_MAX_BYTES + 1)
+    if len(data) > ONLINE_MAX_BYTES:
+        raise ValueError("online lookup response exceeds the size limit")
+    return data
+
+
+def default_transport() -> Callable[[str, str, bytes | None], bytes]:
+    """The allow-listed transport of the online lookup (``online_request``)."""
+    return online_request
 
 
 def _fetch(url: str, dest: Path) -> int:
