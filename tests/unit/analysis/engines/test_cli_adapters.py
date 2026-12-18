@@ -11,6 +11,7 @@ from codekavach.analysis.engines.adapters.detekt import DetektAdapter
 from codekavach.analysis.engines.adapters.devskim import DevskimAdapter
 from codekavach.analysis.engines.adapters.flawfinder import FlawfinderAdapter
 from codekavach.analysis.engines.adapters.gosec import GosecAdapter
+from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
@@ -124,17 +125,22 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
         ),
         (NjsscanAdapter(), ["njsscan", "--sarif", "-o", "{output_dir}/njsscan.sarif", "."]),
         (
+            MobsfscanAdapter(),
+            ["mobsfscan", "--type", "android", "--sarif", "-o", "{output_dir}/mobsfscan.sarif",
+             "-mp", "thread", "."],
+        ),
+        (
             DevskimAdapter(),
             ["devskim", "analyze", "-f", "sarif", "-O", "{output_dir}/devskim.sarif",
              "--ignore-default-rules=false", "-E", "."],
         ),
     ],
-    ids=["semgrep-ce", "njsscan", "devskim"],
+    ids=["semgrep-ce", "njsscan", "mobsfscan", "devskim"],
 )  # fmt: skip
 def test_the_argument_vector_names_no_registry_rules(
     adapter: EngineAdapter, argv: list[str], tmp_path: Path
 ) -> None:
-    for name in ("a.py", "a.js", "a.cs"):
+    for name in ("a.py", "a.js", "a.cs", "A.java"):
         (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
     rules = tmp_path / "rules"
     settings = Settings.model_validate({"engines": {"rule_paths": [str(rules)]}})
@@ -147,7 +153,9 @@ def test_the_argument_vector_names_no_registry_rules(
 
 
 @pytest.mark.parametrize(
-    "adapter", [SemgrepCeAdapter(), NjsscanAdapter(), DevskimAdapter()], ids=lambda a: a.spec.id
+    "adapter",
+    [SemgrepCeAdapter(), NjsscanAdapter(), MobsfscanAdapter(), DevskimAdapter()],
+    ids=lambda a: a.spec.id,
 )
 def test_repository_configuration_of_the_engine_is_hidden(
     adapter: EngineAdapter, tmp_path: Path

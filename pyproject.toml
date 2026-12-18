@@ -50,6 +50,7 @@ psalm-taint = "codekavach.analysis.engines.adapters.psalm:PsalmAdapter"
 brakeman = "codekavach.analysis.engines.adapters.brakeman:BrakemanAdapter"
 semgrep-ce = "codekavach.analysis.engines.adapters.semgrep_ce:SemgrepCeAdapter"
 njsscan = "codekavach.analysis.engines.adapters.njsscan:NjsscanAdapter"
+mobsfscan = "codekavach.analysis.engines.adapters.mobsfscan:MobsfscanAdapter"
 devskim = "codekavach.analysis.engines.adapters.devskim:DevskimAdapter"
 
 [project.entry-points."codekavach.stages"]

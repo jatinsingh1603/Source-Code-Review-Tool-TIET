@@ -139,6 +139,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.engines.adapters.devskim",
         "codekavach.analysis.engines.adapters.flawfinder",
         "codekavach.analysis.engines.adapters.gosec",
+        "codekavach.analysis.engines.adapters.mobsfscan",
         "codekavach.analysis.engines.adapters.njsscan",
         "codekavach.analysis.engines.adapters.psalm",
         "codekavach.analysis.engines.adapters.semgrep_ce",

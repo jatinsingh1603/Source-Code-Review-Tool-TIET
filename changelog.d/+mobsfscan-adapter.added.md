@@ -1,0 +1,1 @@
+An optional mobsfscan adapter scans Java and Kotlin with mobsfscan's Android rules, reads its SARIF, and marks each candidate with `engine.domain = android`. It is off by default and needs `semgrep` on the PATH.

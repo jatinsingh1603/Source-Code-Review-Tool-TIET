@@ -1,0 +1,330 @@
+[
+  {
+    "cwe": [
+      330
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "medium",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:a92720e2b31828bb31f437a5699be09f",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 24,
+        "end_line": 7,
+        "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+        "start_col": 1,
+        "start_line": 7,
+        "symbol": null
+      }
+    ],
+    "message": "The App uses an insecure Random Number Generator.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "java_insecure_random",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      73
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "medium",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:977f2e2791a7abf0f7d84092c1fc315c",
+    "id": "cand-1",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 53,
+        "end_line": 16,
+        "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+        "start_col": 9,
+        "start_line": 16,
+        "symbol": null
+      }
+    ],
+    "message": "WebView File System Access is enabled. An attacker able to inject script into a WebView, could exploit the opportunity to access local resources.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "webview_set_allow_file_access",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      327
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "critical",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:69beb5c4b836213fa6936344d65ce881",
+    "id": "cand-2",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 67,
+        "end_line": 26,
+        "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+        "start_col": 25,
+        "start_line": 26,
+        "symbol": null
+      }
+    ],
+    "message": "The App uses ECB mode in Cryptographic encryption algorithm. ECB mode is known to be weak as it results in the same ciphertext for identical blocks of plaintext.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "aes_ecb_mode",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      532
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "medium",
+    "engine_severity": "low",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:c9b051c36bd1dedfbf178364c06a020f",
+    "id": "cand-3",
+    "kind": "vulnerability",
+    "language": "java",
+    "locations": [
+      {
+        "end_col": 62,
+        "end_line": 27,
+        "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+        "start_col": 9,
+        "start_line": 27,
+        "symbol": null
+      }
+    ],
+    "message": "The App logs information. Please ensure that sensitive information is never logged.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "android_logging",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      921
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "medium",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:f5d6898393a19565bf73594b4aaf09ca",
+    "id": "cand-4",
+    "kind": "vulnerability",
+    "language": "xml",
+    "locations": [
+      {
+        "end_col": 1,
+        "end_line": 1,
+        "path": "app/src/main/AndroidManifest.xml",
+        "start_col": 1,
+        "start_line": 1,
+        "symbol": null
+      }
+    ],
+    "message": "This flag allows anyone to backup your application data via adb. It allows users who have enabled USB debugging to copy application data off of the device.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "android_manifest_allow_backup",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      319
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "critical",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:fddd5c7a7abd052be20000434031612c",
+    "id": "cand-5",
+    "kind": "vulnerability",
+    "language": "xml",
+    "locations": [
+      {
+        "end_col": 1,
+        "end_line": 1,
+        "path": "app/src/main/AndroidManifest.xml",
+        "start_col": 1,
+        "start_line": 1,
+        "symbol": null
+      }
+    ],
+    "message": "The app intends to use cleartext network traffic, such as cleartext HTTP, FTP stacks, DownloadManager, and MediaPlayer. The default value for apps that target API level 27 or lower is \"true\". Apps that target API level 28 or higher default to \"false\". The key reason for avoiding cleartext traffic is the lack of confidentiality, authenticity, and protections against tampering; a network attacker can eavesdrop on transmitted data and also modify it without being detected.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "android_manifest_usescleartext",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      489
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "critical",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:1aee6f24b22f07980d6901fccfb25113",
+    "id": "cand-6",
+    "kind": "vulnerability",
+    "language": "xml",
+    "locations": [
+      {
+        "end_col": 1,
+        "end_line": 1,
+        "path": "app/src/main/AndroidManifest.xml",
+        "start_col": 1,
+        "start_line": 1,
+        "symbol": null
+      }
+    ],
+    "message": "Debugging was enabled on the app which makes it easier for reverse engineers to hook a debugger to it. This allows dumping a stack trace and accessing debugging helper classes.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "android_manifest_debugging_enabled",
+    "schema_version": 1,
+    "taint_path": null
+  },
+  {
+    "cwe": [
+      1021
+    ],
+    "engine": "mobsfscan",
+    "engine_confidence": "high",
+    "engine_severity": "critical",
+    "engine_version": "1.2.0",
+    "fingerprint": "ckfp1:ee6c2df890d181dd5f5b60bec74299ea",
+    "id": "cand-7",
+    "kind": "vulnerability",
+    "language": "xml",
+    "locations": [
+      {
+        "end_col": 1,
+        "end_line": 1,
+        "path": "app/src/main/AndroidManifest.xml",
+        "start_col": 1,
+        "start_line": 1,
+        "symbol": null
+      }
+    ],
+    "message": "Activity is found to be vulnerable to StrandHogg 2.0 task hijacking vulnerability. When vulnerable, it is possible for other applications to place a malicious activity on top of the activity stack of the vulnerable application. This makes the application an easy target for phishing attacks. The vulnerability can be remediated by setting the launch mode attribute to \"singleInstance\" and by setting an empty taskAffinity (taskAffinity=\"\"). You can also update the target SDK version (26) of the app to 29 or higher to fix this issue at platform level.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.domain",
+        "android"
+      ],
+      [
+        "engine.run",
+        "mobsfscan@1.2.0"
+      ]
+    ],
+    "rule_id": "android_task_hijacking2",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

@@ -18,6 +18,7 @@ from codekavach.analysis.engines.adapters.devskim import DevskimAdapter
 from codekavach.analysis.engines.adapters.eslint_security import EslintSecurityAdapter
 from codekavach.analysis.engines.adapters.flawfinder import FlawfinderAdapter
 from codekavach.analysis.engines.adapters.gosec import GosecAdapter
+from codekavach.analysis.engines.adapters.mobsfscan import MobsfscanAdapter
 from codekavach.analysis.engines.adapters.njsscan import NjsscanAdapter
 from codekavach.analysis.engines.adapters.opengrep import OpengrepAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
@@ -49,6 +50,7 @@ def adapter_for(case: RecordedCase) -> EngineAdapter:
         "devskim": DevskimAdapter,
         "flawfinder": FlawfinderAdapter,
         "gosec": GosecAdapter,
+        "mobsfscan": MobsfscanAdapter,
         "njsscan": NjsscanAdapter,
         "psalm-taint": PsalmAdapter,
         "semgrep-ce": SemgrepCeAdapter,

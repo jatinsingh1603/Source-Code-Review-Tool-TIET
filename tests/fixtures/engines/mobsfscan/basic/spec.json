@@ -1,0 +1,9 @@
+{
+  "engine_version": "1.2.0",
+  "output_file": "output.sarif",
+  "languages": [
+    "java"
+  ],
+  "planted_secrets": [],
+  "recording": "Captured from a real run of mobsfscan 1.2.0 (pip, with Semgrep 1.172.0) on the synthetic tree via --engines-live."
+}
