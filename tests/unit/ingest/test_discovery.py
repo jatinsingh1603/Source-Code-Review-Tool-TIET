@@ -206,3 +206,11 @@ def test_symlink_loop_does_not_hang_the_walk() -> None:
     (loop_dir / "self").symlink_to(loop_dir, target_is_directory=True)
     files = discover(root, _settings())  # must return, not hang
     assert [f.path for f in files] == ["a.py"]
+
+
+def test_a_directory_past_the_depth_limit_is_skipped_and_counted() -> None:
+    root = make_tree({"a.py": "x = 1\n", "d1/d2/d3/deep.py": "y = 2\n"})
+    report = DiscoveryReport()
+    files = discover(root, _settings(max_depth=2), report=report)
+    assert [f.path for f in files] == ["a.py"]
+    assert report.skipped == {SkipReason.TOO_DEEP: 1}

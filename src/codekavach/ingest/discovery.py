@@ -117,6 +117,7 @@ def _walk(
                 continue
             if is_dir:
                 if depth + 1 > limits.max_depth:
+                    report.record(SkipReason.TOO_DEEP)  # counted, so the cut is visible
                     continue
                 stack.append((Path(entry.path), depth + 1))
                 continue

@@ -29,6 +29,7 @@ class SkipReason(StrEnum):
 
     BINARY = "binary"
     TOO_LARGE = "too_large"
+    TOO_DEEP = "too_deep"
     EXCLUDED = "excluded"
     IGNORED = "ignored"
     SYMLINK = "symlink"
