@@ -93,9 +93,16 @@ Write-Host '==> configuring'
 New-Item -ItemType Directory -Force -Path $ConfigHome | Out-Null
 # The Windows equivalent of mode 0700: inheritance off, full control for the current user only.
 & icacls $ConfigHome /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
+# An installed wheel has no checkout next to it, so the rule packs are copied beside the other
+# data and named in the new config.toml (engines.rule_paths).
+$Rules = Join-Path $DataHome 'rules'
+New-Item -ItemType Directory -Force -Path $Rules | Out-Null
+Copy-Item -Recurse -Force -Path (Join-Path $Here 'rules\*') -Destination $Rules
+Write-Host "    rule packs copied to $Rules"
 $config = Join-Path $ConfigHome 'config.toml'
 if (-not (Test-Path -LiteralPath $config)) {
-    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`""
+    $toml = ($Rules -replace '\\', '/') + '/mit'
+    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`"`n`n[engines]`nrule_paths = [`"$toml`"]"
     Write-Host "    $config makes the airgapped profile the default"
 } elseif (-not (Select-String -LiteralPath $config -Pattern '^\s*profile\s*=' -Quiet)) {
     Write-Host "    $config exists; add  profile = `"airgapped`"  to make it the default"
@@ -112,7 +119,7 @@ Installed $Prefix\Scripts\codekavach.exe. Next steps:
   `$env:Path = "$Prefix\Scripts;`$env:Path"
   codekavach --offline doctor --category airgapped
   Copy-Item -Recurse $Here\fixtures\kavachbank `$HOME\kavachbank
-  codekavach --offline scan `$HOME\kavachbank --provider replay --rules $Here\rules\mit\packs\default
+  cd `$HOME; codekavach --offline scan kavachbank --provider replay
 Without the Windows credential store, keep the vault key on a passphrase:
   `$env:CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE = 'passphrase'
   `$env:CODEKAVACH_PRIVACY__VAULT__PASSPHRASE = 'env:CODEKAVACH_VAULT_PASSPHRASE'

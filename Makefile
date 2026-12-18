@@ -147,7 +147,7 @@ clean: ## Remove build artefacts and tool caches
 
 # --- E39-02: container image, compose stack, Helm chart and air-gapped bundle ----------------
 # These recipes drive docker and helm, which are not Python tools, so they do not go through uv.
-.PHONY: images image-server up down logs bundle bundle-verify helm-lint
+.PHONY: images image-server up down logs bundle bundle-verify helm-lint helm-goldens
 IMAGE ?= codekavach:local
 # Host network for the build steps: the default bridge stalls npm on WSL 2 and some VPNs.
 DOCKER_BUILD_FLAGS ?= --network host
@@ -174,6 +174,9 @@ bundle: ## Build the air-gapped bundle in deploy/bundle/out (server image, wheel
 
 bundle-verify: ## Verify an unpacked bundle: make bundle-verify BUNDLE=deploy/bundle/out/codekavach-airgapped-<v>
 	uv run python tools/bundle/verify_bundle.py $(BUNDLE)
+
+helm-goldens: ## Record the Helm golden renderings in tests/golden/helm (read the diff)
+	CODEKAVACH_UPDATE_SNAPSHOTS=1 uv run pytest -q tests/unit/repo/test_helm_golden.py
 
 helm-lint: ## Lint and render the Helm chart
 	helm lint deploy/helm/codekavach

@@ -1,0 +1,12 @@
+# Values for the second golden rendering (tests/unit/repo/test_helm_golden.py): ingress on and the
+# local-model egress rule on.
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: codekavach.example.internal
+      paths:
+        - path: /
+          pathType: Prefix
+localModel:
+  enabled: true

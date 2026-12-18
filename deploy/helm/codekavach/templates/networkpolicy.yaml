@@ -42,6 +42,16 @@ spec:
         - port: 53
           protocol: TCP
     {{- end }}
+    {{- if .Values.localModel.enabled }}
+    # local model server in this namespace
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml .Values.localModel.podSelector | nindent 14 }}
+      ports:
+        - port: {{ .Values.localModel.port }}
+          protocol: TCP
+    {{- end }}
     {{- range .Values.networkPolicy.providerEgress }}
     {{- if .cidrs }}
     # provider host: {{ .host }}

@@ -117,8 +117,13 @@ echo "==> creating ${PREFIX} with ${PY} from ${WHEELS}"
 
 echo "==> configuring"
 mkdir -p "${CONFIG_HOME}" && chmod 0700 "${CONFIG_HOME}"
+# An installed wheel has no checkout next to it, so the rule packs are copied beside the other
+# data and named in the new config.toml (engines.rule_paths).
+RULES="${DATA_HOME}/rules"
+mkdir -p "${RULES}" && cp -r rules/. "${RULES}/"
+echo "    rule packs copied to ${RULES}"
 if [ ! -e "${CONFIG_HOME}/config.toml" ]; then
-    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n' > "${CONFIG_HOME}/config.toml" )
+    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n\n[engines]\nrule_paths = ["%s/mit"]\n' "${RULES}" > "${CONFIG_HOME}/config.toml" )
     echo "    ${CONFIG_HOME}/config.toml makes the airgapped profile the default"
 elif ! grep -Eq '^[[:space:]]*profile[[:space:]]*=' "${CONFIG_HOME}/config.toml"; then
     echo "    ${CONFIG_HOME}/config.toml exists; add  profile = \"airgapped\"  to make it the default"
@@ -134,7 +139,7 @@ Installed ${PREFIX}/bin/codekavach. Next steps:
   export PATH=${PREFIX}/bin:\$PATH
   codekavach --offline doctor --category airgapped
   cp -r ${HERE}/fixtures/kavachbank ~/kavachbank
-  codekavach --offline scan ~/kavachbank --provider replay --rules ${HERE}/rules/mit/packs/default
+  cd ~ && codekavach --offline scan kavachbank --provider replay
 Without an OS keyring, keep the vault key on a passphrase:
   export CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase
   export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CODEKAVACH_VAULT_PASSPHRASE

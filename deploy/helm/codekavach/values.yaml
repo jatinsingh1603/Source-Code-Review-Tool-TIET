@@ -108,6 +108,17 @@ networkPolicy:
   # Allow DNS lookups (kube-dns) so provider hosts resolve.
   allowDns: true
 
+# A local model server (Ollama) running in the same namespace, deployed separately. When enabled
+# the pod gets OLLAMA_HOST and one egress rule to the selected pods on the model port; nothing
+# else is opened. Tags ending in -cloud or :cloud run on the vendor's servers (INSIGHTS.md
+# section 7): start the model server with OLLAMA_NO_CLOUD=1.
+localModel:
+  enabled: false
+  url: http://ollama:11434
+  port: 11434
+  podSelector:
+    app.kubernetes.io/name: ollama
+
 nodeSelector: {}
 tolerations: []
 affinity: {}

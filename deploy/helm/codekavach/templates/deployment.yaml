@@ -50,6 +50,10 @@ spec:
                   key: {{ .name }}
                   optional: {{ .optional }}
             {{- end }}
+            {{- if .Values.localModel.enabled }}
+            - name: OLLAMA_HOST
+              value: {{ .Values.localModel.url | quote }}
+            {{- end }}
           readinessProbe:
             httpGet:
               path: /api/v1/health
