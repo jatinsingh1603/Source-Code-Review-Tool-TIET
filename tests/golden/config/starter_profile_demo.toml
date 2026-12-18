@@ -247,6 +247,15 @@ level = "L3"
 #~ How many times the model may ask for one more definition for a single candidate. Each round discloses more code, is counted against the aggregation budget and is recorded in the ledger. 0 turns the loop off.
 # max_needs_context_rounds = 2
 
+#~ What the L4 abstract facts may say.
+[privacy.ir]
+#~ Most facts in one L4 bundle. Beyond it, type facts, then guard facts, then string shapes are dropped, and the bundle records that it was truncated.
+# max_facts = 64
+#~ Describe the checks and branches between source and sink at L4.
+# include_guard_facts = true
+#~ Describe the coarse types of values on the path at L4.
+# include_type_facts = true
+
 #~ Language models. Keys are references, never values.
 #~ Language models and their providers.
 [llm]

@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "85798bebc81eff891c74498394bb8ba68d447a5bd326a45455a55b335ade8039",
+  "fingerprint": "422d4247cba056ef6df5461929beb7fa9c359471b86f508d79fe842beb283174",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -696,6 +696,24 @@
       "line": null,
       "source": null
     },
+    "privacy.ir.include_guard_facts": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.ir.include_type_facts": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.ir.max_facts": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.level": {
       "contributors": [],
       "layer": "profile",
@@ -1333,6 +1351,11 @@
         "rate_per_minute": 60,
         "scanner_timeout_seconds": 5.0,
         "ticket_ttl_seconds": 60
+      },
+      "ir": {
+        "include_guard_facts": true,
+        "include_type_facts": true,
+        "max_facts": 64
       },
       "level": "L3",
       "min_level": "L1",

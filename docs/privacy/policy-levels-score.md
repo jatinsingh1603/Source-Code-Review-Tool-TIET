@@ -14,6 +14,12 @@ The strictness order is `L1 < L2 < L3 < L4 < L0`. A level is a pipeline mode, de
 | L3 | L2 on the minimal slice around the candidate | slice | The default. |
 | L4 | Abstract facts only | none | Not delivered yet: candidates at L4 are withheld (fail closed), never downgraded. |
 
+### What an L4 payload says
+
+The L4 payload is a bundle of facts built by `codekavach.privacy.ir` (E27-01): where untrusted data enters, which kind of sink it reaches, which sanitisers and guards sit on the way and where, the path's length and number of string concatenations, the framework context and the statement kind of each string on the path (`sql_select`, `shell_command`, `opaque`). Every value comes from a closed, versioned vocabulary, counts are capped at 32, and the bundle is checked against the vocabulary before it is rendered, so it cannot spell a table, a column, a variable or a comment (`tests/privacy/test_l4_no_client_text.py`). The rendered text starts with `# codekavach abstract facts v1`; a stored bundle of another version is refused, never reinterpreted.
+
+L4 does not leak nothing. A sink called through a public library keeps its name (`subprocess.run`, `pickle.loads`), because a reviewer cannot judge a sink it cannot name; any other callee becomes a family token such as `db.execute`. The set of library names across a scan therefore describes the technology stack, and the leakage measurement counts it. `privacy.ir.max_facts`, `privacy.ir.include_guard_facts` and `privacy.ir.include_type_facts` limit what a bundle may say; all three are restricted.
+
 Deviation from the original issue: whole-file units for L1 and L2 are not implemented; the unit is the enclosing function, the largest unit the slicer produces.
 
 A run at a level less strict than the one last consented to asks again (`codekavach privacy consent`); a non-interactive run is refused. `levels.needs_reconsent` states the rule; the consent store already applies it.

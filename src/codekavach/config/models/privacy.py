@@ -401,6 +401,33 @@ class SliceSettings(SectionModel):
     )
 
 
+class IrSettings(SectionModel):
+    """What the L4 abstract facts may say about a candidate (E27-01).
+
+    Restricted: more facts describe more of the code, so a project file may not widen them unless
+    it is trusted.
+    """
+
+    max_facts: Annotated[int, in_range(16, 256, "privacy.ir.max_facts")] = Field(
+        default=64,
+        description=(
+            "Most facts in one L4 bundle. Beyond it, type facts, then guard facts, then string "
+            "shapes are dropped, and the bundle records that it was truncated."
+        ),
+        json_schema_extra=bounds(16, 256) | restricted(),
+    )
+    include_guard_facts: bool = Field(
+        default=True,
+        description="Describe the checks and branches between source and sink at L4.",
+        json_schema_extra=restricted(),
+    )
+    include_type_facts: bool = Field(
+        default=True,
+        description="Describe the coarse types of values on the path at L4.",
+        json_schema_extra=restricted(),
+    )
+
+
 class PrivacySettings(SectionModel):
     """What may leave the machine, at which privacy level."""
 
@@ -458,6 +485,9 @@ class PrivacySettings(SectionModel):
     )
     slice: SliceSettings = Field(
         default_factory=SliceSettings, description="How much code is cut out around a candidate."
+    )
+    ir: IrSettings = Field(
+        default_factory=IrSettings, description="What the L4 abstract facts may say."
     )
 
     @field_validator("provider_tier_levels", mode="before")

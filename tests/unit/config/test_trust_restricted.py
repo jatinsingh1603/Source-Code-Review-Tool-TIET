@@ -36,6 +36,7 @@ DOCUMENTED = (
     "privacy.egress.**",
     "privacy.pseudonym.role_hints",
     "privacy.slice.**",
+    "privacy.ir.**",
     "plugins.**",
     "ingest.follow_symlinks",
     "sca.offline",

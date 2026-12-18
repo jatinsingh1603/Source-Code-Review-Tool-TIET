@@ -775,6 +775,37 @@
       "title": "IntegrationsSettings",
       "type": "object"
     },
+    "IrSettings": {
+      "additionalProperties": false,
+      "description": "What the L4 abstract facts may say about a candidate (E27-01).\n\nRestricted: more facts describe more of the code, so a project file may not widen them unless\nit is trusted.",
+      "properties": {
+        "include_guard_facts": {
+          "default": true,
+          "description": "Describe the checks and branches between source and sink at L4.",
+          "title": "Include Guard Facts",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "include_type_facts": {
+          "default": true,
+          "description": "Describe the coarse types of values on the path at L4.",
+          "title": "Include Type Facts",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "max_facts": {
+          "default": 64,
+          "description": "Most facts in one L4 bundle. Beyond it, type facts, then guard facts, then string shapes are dropped, and the bundle records that it was truncated.",
+          "maximum": 256,
+          "minimum": 16,
+          "title": "Max Facts",
+          "type": "integer",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "IrSettings",
+      "type": "object"
+    },
     "KmsSettings": {
       "additionalProperties": false,
       "description": "The external key-management source of the vault (E10-03, ADR-0003 exception).\n\nUsed only when ``privacy.vault.key_source`` is ``kms``. The only thing that crosses the\nconnection is the vault's wrapped 32-byte data key. The client refuses any host that is not in\n``host_allowlist`` (an empty list refuses every host), plain HTTP and redirects.",
@@ -1375,6 +1406,10 @@
         "egress": {
           "$ref": "#/$defs/EgressSettings",
           "description": "Limits the egress guard applies."
+        },
+        "ir": {
+          "$ref": "#/$defs/IrSettings",
+          "description": "What the L4 abstract facts may say."
         },
         "level": {
           "$ref": "#/$defs/PrivacyLevel",

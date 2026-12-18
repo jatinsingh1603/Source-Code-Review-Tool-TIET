@@ -153,6 +153,11 @@ defuse_depth = 20         # default
 callee_depth = 1          # default
 max_needs_context_rounds = 2  # default
 
+[privacy.ir]
+max_facts = 64            # default
+include_guard_facts = true  # default
+include_type_facts = true  # default
+
 [llm]
 enabled = true            # default
 default_provider = "auto"  # default

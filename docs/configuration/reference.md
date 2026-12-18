@@ -177,6 +177,9 @@ What may leave the machine.
 | `privacy.slice.defuse_depth` | int | `20` | `CODEKAVACH_PRIVACY__SLICE__DEFUSE_DEPTH` | restricted | How many def-use steps the backward and forward strategies follow from the sink or the source. A longer chain is cut at the cap, and the slice records that it was. |
 | `privacy.slice.callee_depth` | int | `1` | `CODEKAVACH_PRIVACY__SLICE__CALLEE_DEPTH` | restricted | How many function hops of a taint path beyond the candidate's own function are cut as code. Each extra function is a disclosure decision; beyond the cap the function is a signature stub. 0 sends only the candidate's function. |
 | `privacy.slice.max_needs_context_rounds` | int | `2` | `CODEKAVACH_PRIVACY__SLICE__MAX_NEEDS_CONTEXT_ROUNDS` | restricted | How many times the model may ask for one more definition for a single candidate. Each round discloses more code, is counted against the aggregation budget and is recorded in the ledger. 0 turns the loop off. |
+| `privacy.ir.max_facts` | int | `64` | `CODEKAVACH_PRIVACY__IR__MAX_FACTS` | restricted | Most facts in one L4 bundle. Beyond it, type facts, then guard facts, then string shapes are dropped, and the bundle records that it was truncated. |
+| `privacy.ir.include_guard_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_GUARD_FACTS` | restricted | Describe the checks and branches between source and sink at L4. |
+| `privacy.ir.include_type_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_TYPE_FACTS` | restricted | Describe the coarse types of values on the path at L4. |
 
 Defaults too long for the table:
 

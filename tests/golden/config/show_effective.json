@@ -160,6 +160,11 @@
         "defuse_depth": 20,
         "callee_depth": 1,
         "max_needs_context_rounds": 2
+      },
+      "ir": {
+        "max_facts": 64,
+        "include_guard_facts": true,
+        "include_type_facts": true
       }
     },
     "llm": {
@@ -1026,6 +1031,24 @@
       "contributors": []
     },
     "privacy.egress.ticket_ttl_seconds": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.ir.include_guard_facts": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.ir.include_type_facts": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.ir.max_facts": {
       "layer": "default",
       "source": null,
       "line": null,
