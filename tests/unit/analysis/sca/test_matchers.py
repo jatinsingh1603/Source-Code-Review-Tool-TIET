@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.analysis.sca.adapters import osv_scanner, trivy_fs
-from codekavach.analysis.sca.adapters.base import MatcherUnavailable
+from codekavach.analysis.sca.adapters.base import MatcherUnavailable, load_matchers
 from codekavach.analysis.sca.advisories import AdvisoryMatch
 from codekavach.analysis.sca.enrich import cvss4_valid
 from codekavach.analysis.sca.model import Dependency, make_purl
@@ -142,3 +142,19 @@ def test_cvss4_vector_validation() -> None:
     assert not cvss4_valid(good.replace("VC:H", "VC:X"))
     assert not cvss4_valid("CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H")
     assert not cvss4_valid("CVSS:4.0/AV:N")
+
+
+def test_the_matcher_record_lists_every_matcher_with_its_licence() -> None:
+    rows = load_matchers()
+    assert {k: v["spdx_licence"] for k, v in rows.items()} == {
+        "osv-scanner": "Apache-2.0",
+        "trivy": "Apache-2.0",
+        "grype": "Apache-2.0",
+        "syft": "Apache-2.0",
+        "dep-scan": "MIT",
+    }
+    assert {k for k, v in rows.items() if v["required"]} == {osv_scanner.SOURCE, trivy_fs.SOURCE}
+    assert {k for k, v in rows.items() if not v["implemented"]} == {"grype", "syft", "dep-scan"}
+    assert "GHSA-69fq-xp46-6x23" in rows["trivy"]["notes"]
+    assert "never by tag" in rows["trivy"]["notes"]
+    assert all("recall gain" in rows[k]["notes"] for k in ("grype", "dep-scan"))

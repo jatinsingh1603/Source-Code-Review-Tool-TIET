@@ -4,17 +4,48 @@ Each matcher runs through the engine sandbox (:class:`SubprocessSandbox`: scrubb
 resource limits, own network namespace where the platform allows it, output cap, timeout). A matcher
 whose executable is absent raises :class:`MatcherUnavailable`, which callers treat as "skipped", not
 as a failure: the native matcher always runs.
+
+``load_matchers`` reads ``data/matchers.toml``, the record of the matchers (licence, distribution,
+pinning rule, whether required and implemented), kept beside the engine manifest's format.
 """
 
 import json
 import tempfile
+import tomllib
 from collections.abc import Mapping, Sequence
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
 from codekavach.analysis.engines.errors import EngineSandboxError, EngineUnavailable
 from codekavach.analysis.engines.sandbox import SandboxLimits, SandboxRequest, SubprocessSandbox
 from codekavach.analysis.sca.model import Dependency
+
+MATCHER_KEYS = frozenset(
+    {
+        "pinned_version",
+        "spdx_licence",
+        "distribution",
+        "hosted_allowed",
+        "scans_proprietary_code",
+        "install",
+        "required",
+        "implemented",
+        "notes",
+    }
+)
+
+
+def load_matchers() -> dict[str, dict[str, Any]]:
+    """The recorded matchers by id; raises ``ValueError`` when a row has missing or extra keys."""
+    text = (resources.files("codekavach.analysis.sca") / "data" / "matchers.toml").read_text(
+        "utf-8"
+    )
+    rows = tomllib.loads(text).get("matchers", {})
+    for ident, row in rows.items():
+        if not isinstance(row, dict) or set(row) != MATCHER_KEYS:
+            raise ValueError(f"matcher {ident!r} must have exactly the keys {sorted(MATCHER_KEYS)}")
+    return {str(k): dict(v) for k, v in rows.items()}
 
 
 class MatcherUnavailable(RuntimeError):  # noqa: N818 - a skip signal, not an error

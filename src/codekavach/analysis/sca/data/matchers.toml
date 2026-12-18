@@ -1,0 +1,69 @@
+# Dependency matchers of the SCA analyser (E19-02, issue #238).
+#
+# One table per matcher, [matchers.<id>], with the engine manifest's licence and distribution
+# fields (src/codekavach/analysis/engines/data/manifest.toml). These tools are not engine-registry
+# adapters: they run through codekavach.analysis.sca.adapters and feed the native matcher's
+# reconciliation, so they are recorded here rather than in the engine manifest, whose schema
+# requires a confirmed release version and a documented telemetry opt-out for every row.
+#
+# pinned_version is "unpinned" until a release has been recorded with a conformance case; the
+# Trivy row is pinned by content digest instead of a version (see its notes).
+#
+# Keys: pinned_version, spdx_licence, distribution (client_installed | bundled | evaluation_only),
+#       hosted_allowed, scans_proprietary_code, install, required (true for the two adapters the
+#       issue requires), implemented (false for a recorded but not yet built adapter), notes.
+
+[matchers.osv-scanner]
+pinned_version = "unpinned"
+spdx_licence = "Apache-2.0"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "download the release binary from https://github.com/google/osv-scanner/releases and put it on PATH"
+required = true
+implemented = true
+notes = "Runs with --offline against the local advisory mirror, in the engine sandbox, so no package name or version leaves the machine."
+
+[matchers.trivy]
+pinned_version = "unpinned"
+spdx_licence = "Apache-2.0"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "download the release binary from https://github.com/aquasecurity/trivy/releases, verify its signature, and set CODEKAVACH_TRIVY_SHA256 to its SHA-256"
+required = true
+implemented = true
+notes = "Pinned by binary SHA-256 or image digest and signature-checked, never by tag: docs/research/INSIGHTS.md section 5.3 records a malicious v0.69.4 release with rewritten action tags (GHSA-69fq-xp46-6x23). Unpinned or mismatched binaries are skipped. Runs with --skip-db-update --offline-scan."
+
+[matchers.grype]
+pinned_version = "unpinned"
+spdx_licence = "Apache-2.0"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "optional, not yet used: https://github.com/anchore/grype with https://github.com/anchore/syft"
+required = false
+implemented = false
+notes = "Optional further matcher, used with Syft (Apache-2.0) as the SBOM producer; not yet implemented (a separate checkbox after the two required adapters). Scanners disagree widely on the same application (docs/research/INSIGHTS.md section 2.1), so a third matcher is a recall gain rather than a redundancy."
+
+[matchers.syft]
+pinned_version = "unpinned"
+spdx_licence = "Apache-2.0"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "optional, not yet used: https://github.com/anchore/syft"
+required = false
+implemented = false
+notes = "SBOM producer for the optional Grype matcher; not yet implemented."
+
+[matchers.dep-scan]
+pinned_version = "unpinned"
+spdx_licence = "MIT"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "optional, not yet used: https://github.com/owasp-dep-scan/dep-scan"
+required = false
+implemented = false
+notes = "OWASP dep-scan: optional further matcher with multi-language reachability; not yet implemented (a separate checkbox after the two required adapters). Scanners disagree widely (docs/research/INSIGHTS.md section 2.1), so a third matcher is a recall gain rather than a redundancy."
