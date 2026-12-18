@@ -276,6 +276,15 @@ Which reports are written and how.
 | `reporting.xlsx.tracker_columns` | list[str] | `["owner", "due_date", "target_sprint", "notes"]` | `CODEKAVACH_REPORTING__XLSX__TRACKER_COLUMNS` |  | Writable columns added to the Findings sheet for a tracking team. |
 | `reporting.xlsx.include_compliance_sheet` | bool | `true` | `CODEKAVACH_REPORTING__XLSX__INCLUDE_COMPLIANCE_SHEET` |  | Write the Compliance sheet of clauses and findings. |
 | `reporting.markdown.max_bytes` | int | `60000` | `CODEKAVACH_REPORTING__MARKDOWN__MAX_BYTES` |  | Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit. |
+| `reporting.docx.template` | path \| unset | unset | `CODEKAVACH_REPORTING__DOCX__TEMPLATE` | restricted | Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically. |
+| `reporting.docx.template_fallback` | bool | `false` | `CODEKAVACH_REPORTING__DOCX__TEMPLATE_FALLBACK` |  | Build the document programmatically when the template extra is not installed, instead of failing the docx format. |
+| `reporting.docx.include_toc_field` | bool | `true` | `CODEKAVACH_REPORTING__DOCX__INCLUDE_TOC_FIELD` |  | Insert a table-of-contents field that Word fills when the document opens. |
+| `reporting.annex.standalone` | bool | `false` | `CODEKAVACH_REPORTING__ANNEX__STANDALONE` |  | Also write the annex as its own document beside the report. |
+| `reporting.annex.frameworks` | list[ComplianceFramework] | `[]` | `CODEKAVACH_REPORTING__ANNEX__FRAMEWORKS` |  | Frameworks the annex covers; empty uses reporting.compliance. |
+| `reporting.delta.previous_scan` | str \| unset | unset | `CODEKAVACH_REPORTING__DELTA__PREVIOUS_SCAN` | volatile | Scan id of the earlier scan the delta compares against; --baseline overrides it. |
+| `reporting.integrity.write_manifest` | bool | `true` | `CODEKAVACH_REPORTING__INTEGRITY__WRITE_MANIFEST` |  | Write report.manifest.json and SHA256SUMS over every rendered file. |
+| `reporting.integrity.sign_pdf` | bool | `false` | `CODEKAVACH_REPORTING__INTEGRITY__SIGN_PDF` | restricted | Sign the PDF report through the optional report-signing extra; needs certificate_ref. |
+| `reporting.integrity.certificate_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__CERTIFICATE_REF` | restricted | Secret reference to the signing certificate bundle (PKCS#12), never a path. |
 
 Defaults too long for the table:
 

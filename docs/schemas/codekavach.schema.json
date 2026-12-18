@@ -20,6 +20,28 @@
       "title": "AggregateSettings",
       "type": "object"
     },
+    "AnnexSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.annex]``: the compliance annex (E31-04).",
+      "properties": {
+        "frameworks": {
+          "description": "Frameworks the annex covers; empty uses reporting.compliance.",
+          "items": {
+            "$ref": "#/$defs/ComplianceFramework"
+          },
+          "title": "Frameworks",
+          "type": "array"
+        },
+        "standalone": {
+          "default": false,
+          "description": "Also write the annex as its own document beside the report.",
+          "title": "Standalone",
+          "type": "boolean"
+        }
+      },
+      "title": "AnnexSettings",
+      "type": "object"
+    },
     "BudgetSettings": {
       "additionalProperties": false,
       "description": "Limits for one scan; ``None`` means unlimited.",
@@ -211,6 +233,28 @@
       "title": "DefenceSettings",
       "type": "object"
     },
+    "DeltaSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.delta]``: the retest delta report (E31-04).",
+      "properties": {
+        "previous_scan": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Scan id of the earlier scan the delta compares against; --baseline overrides it.",
+          "title": "Previous Scan",
+          "x-ck-volatile": true
+        }
+      },
+      "title": "DeltaSettings",
+      "type": "object"
+    },
     "DetectSettings": {
       "additionalProperties": false,
       "description": "How the secret, PII and domain-term detectors run (E08).",
@@ -223,6 +267,41 @@
         }
       },
       "title": "DetectSettings",
+      "type": "object"
+    },
+    "DocxSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.docx]``: the Word document (E31-04).",
+      "properties": {
+        "include_toc_field": {
+          "default": true,
+          "description": "Insert a table-of-contents field that Word fills when the document opens.",
+          "title": "Include Toc Field",
+          "type": "boolean"
+        },
+        "template": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.",
+          "title": "Template",
+          "x-ck-restricted": true
+        },
+        "template_fallback": {
+          "default": false,
+          "description": "Build the document programmatically when the template extra is not installed, instead of failing the docx format.",
+          "title": "Template Fallback",
+          "type": "boolean"
+        }
+      },
+      "title": "DocxSettings",
       "type": "object"
     },
     "EgressSettings": {
@@ -850,6 +929,42 @@
         }
       },
       "title": "IntegrationsSettings",
+      "type": "object"
+    },
+    "IntegritySettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.integrity]``: the SHA-256 manifest and the optional PDF signature (E31-04).",
+      "properties": {
+        "certificate_ref": {
+          "anyOf": [
+            {
+              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Secret reference to the signing certificate bundle (PKCS#12), never a path.",
+          "title": "Certificate Ref",
+          "x-ck-restricted": true
+        },
+        "sign_pdf": {
+          "default": false,
+          "description": "Sign the PDF report through the optional report-signing extra; needs certificate_ref.",
+          "title": "Sign Pdf",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "write_manifest": {
+          "default": true,
+          "description": "Write report.manifest.json and SHA256SUMS over every rendered file.",
+          "title": "Write Manifest",
+          "type": "boolean"
+        }
+      },
+      "title": "IntegritySettings",
       "type": "object"
     },
     "IrSettings": {
@@ -1925,6 +2040,10 @@
       "additionalProperties": false,
       "description": "Which reports are written, where, and how much context they show.",
       "properties": {
+        "annex": {
+          "$ref": "#/$defs/AnnexSettings",
+          "description": "The compliance annex."
+        },
         "auditor": {
           "anyOf": [
             {
@@ -1956,6 +2075,14 @@
           "$ref": "#/$defs/CsvSettings",
           "description": "CSV export options."
         },
+        "delta": {
+          "$ref": "#/$defs/DeltaSettings",
+          "description": "The retest delta report."
+        },
+        "docx": {
+          "$ref": "#/$defs/DocxSettings",
+          "description": "The Word document."
+        },
         "formats": {
           "description": "Report formats to write.",
           "items": {
@@ -1969,6 +2096,10 @@
           "description": "Include the section showing what left the environment.",
           "title": "Include Privacy Attestation",
           "type": "boolean"
+        },
+        "integrity": {
+          "$ref": "#/$defs/IntegritySettings",
+          "description": "The integrity manifest and the optional PDF signature."
         },
         "logo": {
           "anyOf": [

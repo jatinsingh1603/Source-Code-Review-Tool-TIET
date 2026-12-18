@@ -926,6 +926,18 @@
       "line": null,
       "source": null
     },
+    "reporting.annex.frameworks": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.annex.standalone": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.auditor": {
       "contributors": [],
       "layer": "default",
@@ -956,6 +968,30 @@
       "line": null,
       "source": null
     },
+    "reporting.delta.previous_scan": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.docx.include_toc_field": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.docx.template": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.docx.template_fallback": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.formats": {
       "contributors": [],
       "layer": "profile",
@@ -963,6 +999,24 @@
       "source": "builtin:demo"
     },
     "reporting.include_privacy_attestation": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.integrity.certificate_ref": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.integrity.sign_pdf": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.integrity.write_manifest": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1515,6 +1569,10 @@
       "state_dir": ".codekavach"
     },
     "reporting": {
+      "annex": {
+        "frameworks": [],
+        "standalone": false
+      },
       "auditor": null,
       "classification": "Confidential",
       "compliance": [
@@ -1557,6 +1615,14 @@
           "scan_id"
         ]
       },
+      "delta": {
+        "previous_scan": null
+      },
+      "docx": {
+        "include_toc_field": true,
+        "template": null,
+        "template_fallback": false
+      },
       "formats": [
         "html",
         "pdf",
@@ -1564,6 +1630,11 @@
         "json"
       ],
       "include_privacy_attestation": true,
+      "integrity": {
+        "certificate_ref": null,
+        "sign_pdf": false,
+        "write_manifest": true
+      },
       "logo": null,
       "markdown": {
         "max_bytes": 60000

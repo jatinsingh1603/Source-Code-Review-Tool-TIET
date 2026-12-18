@@ -317,6 +317,23 @@
       },
       "markdown": {
         "max_bytes": 60000
+      },
+      "docx": {
+        "template": null,
+        "template_fallback": false,
+        "include_toc_field": true
+      },
+      "annex": {
+        "standalone": false,
+        "frameworks": []
+      },
+      "delta": {
+        "previous_scan": null
+      },
+      "integrity": {
+        "write_manifest": true,
+        "sign_pdf": false,
+        "certificate_ref": null
       }
     },
     "engines": {
@@ -1336,6 +1353,18 @@
       "line": null,
       "contributors": []
     },
+    "reporting.annex.frameworks": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.annex.standalone": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.auditor": {
       "layer": "default",
       "source": null,
@@ -1366,6 +1395,30 @@
       "line": null,
       "contributors": []
     },
+    "reporting.delta.previous_scan": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.docx.include_toc_field": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.docx.template": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.docx.template_fallback": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.formats": {
       "layer": "default",
       "source": null,
@@ -1373,6 +1426,24 @@
       "contributors": []
     },
     "reporting.include_privacy_attestation": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.certificate_ref": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.sign_pdf": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.write_manifest": {
       "layer": "default",
       "source": null,
       "line": null,

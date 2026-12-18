@@ -78,6 +78,12 @@ def test_enum_member_names_follow_values() -> None:
         {"classification": "x" * 61},
         {"title": "x" * 201},
         {"auditor": ""},
+        # annex and delta are renderer names, reachable with --format, not settings values (E31-04)
+        {"formats": ["annex"]},
+        {"formats": ["delta"]},
+        {"docx": {"template": "client.dotm"}},
+        {"annex": {"frameworks": ["gdpr"]}},
+        {"delta": {"previous_scan": ""}},
     ],
 )
 def test_invalid_values(data: dict[str, Any]) -> None:
@@ -106,6 +112,29 @@ def test_markers_in_json_schema() -> None:
     properties = schema["$defs"]["ReportingSettings"]["properties"]
     assert properties["template_dir"]["x-ck-restricted"] is True
     assert properties["output_dir"]["x-ck-volatile"] is True
+
+
+def test_report_extras_defaults_and_markers() -> None:
+    reporting = Settings().reporting
+    assert reporting.docx.template is None and reporting.docx.template_fallback is False
+    assert reporting.docx.include_toc_field is True
+    assert reporting.annex.standalone is False and reporting.annex.frameworks == []
+    assert reporting.delta.previous_scan is None
+    assert reporting.integrity.write_manifest is True and reporting.integrity.sign_pdf is False
+    assert reporting.integrity.certificate_ref is None
+    defs = Settings.model_json_schema()["$defs"]
+    assert defs["DocxSettings"]["properties"]["template"]["x-ck-restricted"] is True
+    integrity = defs["IntegritySettings"]["properties"]
+    assert integrity["certificate_ref"]["x-ck-restricted"] is True
+    assert integrity["sign_pdf"]["x-ck-restricted"] is True
+    assert defs["DeltaSettings"]["properties"]["previous_scan"]["x-ck-volatile"] is True
+
+
+def test_certificate_ref_is_a_secret_reference_not_a_path() -> None:
+    ok = ReportingSettings.model_validate({"integrity": {"certificate_ref": "env:CK_SIGNING_P12"}})
+    assert ok.integrity.certificate_ref is not None
+    with pytest.raises(ValidationError):
+        ReportingSettings.model_validate({"integrity": {"certificate_ref": "/home/me/key.p12"}})
 
 
 def test_no_image_evidence_fields() -> None:

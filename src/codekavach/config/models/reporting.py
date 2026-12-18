@@ -14,6 +14,7 @@ from typing import Annotated, Any
 
 from pydantic import BeforeValidator, Field, field_validator
 
+from codekavach.config.keys import SecretRef
 from codekavach.config.models.base import (
     INVALID,
     SectionModel,
@@ -194,6 +195,92 @@ class MarkdownSettings(SectionModel):
     )
 
 
+class DocxSettings(SectionModel):
+    """``[reporting.docx]``: the Word document (E31-04)."""
+
+    template: Path | None = Field(
+        default=None,
+        description=(
+            "Client Word template (.docx) filled through the optional report-docx-template extra; "
+            "unset builds the document programmatically."
+        ),
+        json_schema_extra=restricted(),
+    )
+    template_fallback: bool = Field(
+        default=False,
+        description=(
+            "Build the document programmatically when the template extra is not installed, "
+            "instead of failing the docx format."
+        ),
+    )
+    include_toc_field: bool = Field(
+        default=True,
+        description="Insert a table-of-contents field that Word fills when the document opens.",
+    )
+
+    @field_validator("template")
+    @classmethod
+    def _check_template(cls, value: Path | None) -> Path | None:
+        if value is not None and value.suffix.lower() != ".docx":
+            raise ValueError(f"{INVALID} reporting.docx.template must be a .docx file")
+        return value
+
+
+class AnnexSettings(SectionModel):
+    """``[reporting.annex]``: the compliance annex (E31-04)."""
+
+    standalone: bool = Field(
+        default=False,
+        description="Also write the annex as its own document beside the report.",
+    )
+    frameworks: Annotated[
+        list[ComplianceFramework], _enum_list(ComplianceFramework, "reporting.annex.frameworks")
+    ] = Field(
+        default_factory=list,
+        description="Frameworks the annex covers; empty uses reporting.compliance.",
+    )
+
+
+class DeltaSettings(SectionModel):
+    """``[reporting.delta]``: the retest delta report (E31-04)."""
+
+    previous_scan: str | None = Field(
+        default=None,
+        description=(
+            "Scan id of the earlier scan the delta compares against; --baseline overrides it."
+        ),
+        json_schema_extra=volatile(),
+    )
+
+    @field_validator("previous_scan")
+    @classmethod
+    def _check_previous(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _check_length("reporting.delta.previous_scan", value, MAX_TEXT_LENGTH)
+
+
+class IntegritySettings(SectionModel):
+    """``[reporting.integrity]``: the SHA-256 manifest and the optional PDF signature (E31-04)."""
+
+    write_manifest: bool = Field(
+        default=True,
+        description="Write report.manifest.json and SHA256SUMS over every rendered file.",
+    )
+    sign_pdf: bool = Field(
+        default=False,
+        description=(
+            "Sign the PDF report through the optional report-signing extra; needs certificate_ref."
+        ),
+        json_schema_extra=restricted(),
+    )
+    certificate_ref: SecretRef | None = Field(
+        default=None,
+        description="Secret reference to the signing certificate bundle (PKCS#12), never a path.",
+        json_schema_extra=restricted(),
+    )
+
+
 class ReportingSettings(SectionModel):
     """Which reports are written, where, and how much context they show."""
 
@@ -256,6 +343,15 @@ class ReportingSettings(SectionModel):
     xlsx: XlsxSettings = Field(default_factory=XlsxSettings, description="XLSX workbook options.")
     markdown: MarkdownSettings = Field(
         default_factory=MarkdownSettings, description="Markdown summary options."
+    )
+    docx: DocxSettings = Field(default_factory=DocxSettings, description="The Word document.")
+    annex: AnnexSettings = Field(default_factory=AnnexSettings, description="The compliance annex.")
+    delta: DeltaSettings = Field(
+        default_factory=DeltaSettings, description="The retest delta report."
+    )
+    integrity: IntegritySettings = Field(
+        default_factory=IntegritySettings,
+        description="The integrity manifest and the optional PDF signature.",
     )
 
     @field_validator("formats")

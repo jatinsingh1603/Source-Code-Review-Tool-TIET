@@ -286,6 +286,20 @@ include_compliance_sheet = true  # default
 [reporting.markdown]
 max_bytes = 60000         # default
 
+[reporting.docx]
+template_fallback = false  # default
+include_toc_field = true  # default
+
+[reporting.annex]
+standalone = false        # default
+frameworks = []           # default
+
+[reporting.delta]
+
+[reporting.integrity]
+write_manifest = true     # default
+sign_pdf = false          # default
+
 [engines]
 enabled = []              # default
 disabled = []             # default

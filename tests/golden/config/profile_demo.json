@@ -244,6 +244,10 @@
     "name": null
   },
   "reporting": {
+    "annex": {
+      "frameworks": [],
+      "standalone": false
+    },
     "auditor": null,
     "classification": "Confidential",
     "compliance": [
@@ -286,6 +290,14 @@
         "scan_id"
       ]
     },
+    "delta": {
+      "previous_scan": null
+    },
+    "docx": {
+      "include_toc_field": true,
+      "template": null,
+      "template_fallback": false
+    },
     "formats": [
       "html",
       "pdf",
@@ -293,6 +305,11 @@
       "json"
     ],
     "include_privacy_attestation": true,
+    "integrity": {
+      "certificate_ref": null,
+      "sign_pdf": false,
+      "write_manifest": true
+    },
     "logo": null,
     "markdown": {
       "max_bytes": 60000

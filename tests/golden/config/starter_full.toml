@@ -427,6 +427,36 @@ level = "L3"
 #~ Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit.
 # max_bytes = 60000
 
+#~ The Word document.
+[reporting.docx]
+#~ Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.
+#? template = ""
+#~ Build the document programmatically when the template extra is not installed, instead of failing the docx format.
+# template_fallback = false
+#~ Insert a table-of-contents field that Word fills when the document opens.
+# include_toc_field = true
+
+#~ The compliance annex.
+[reporting.annex]
+#~ Also write the annex as its own document beside the report.
+# standalone = false
+#~ Frameworks the annex covers; empty uses reporting.compliance.
+# frameworks = []
+
+#~ The retest delta report.
+[reporting.delta]
+#~ Scan id of the earlier scan the delta compares against; --baseline overrides it.
+#? previous_scan = ""
+
+#~ The integrity manifest and the optional PDF signature.
+[reporting.integrity]
+#~ Write report.manifest.json and SHA256SUMS over every rendered file.
+# write_manifest = true
+#~ Sign the PDF report through the optional report-signing extra; needs certificate_ref.
+# sign_pdf = false
+#~ Secret reference to the signing certificate bundle (PKCS#12), never a path.
+#? certificate_ref = ""
+
 #~ Deterministic analysers and their options.
 #~ Which analysers run and how.
 [engines]
