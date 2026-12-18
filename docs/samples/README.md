@@ -21,7 +21,7 @@ reports only as masked values or typed placeholders.
 | `report.xlsx` | Tracker workbook: summary, findings with owner and due date, roadmap, compliance, privacy |
 | `report.md` | Size-capped Markdown summary for pull requests |
 | `report.compliance.html` | Compliance annex: controls against the findings that are evidence for them |
-| `manifest.json`, `SHA256SUMS` | Integrity manifest over every file above |
+| `manifest.json`, `SHA256SUMS` | Integrity manifest over every file above (version 1; reports written now name it `report.manifest.json`) |
 
 Check the files against the manifest with `sha256sum -c SHA256SUMS` in this directory.
 

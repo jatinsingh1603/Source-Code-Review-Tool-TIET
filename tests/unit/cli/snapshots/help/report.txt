@@ -13,11 +13,13 @@
 │ --name                              <str>   File name without extension. [default: report]       │
 │ --overwrite       --no-overwrite            Replace existing files. [default: overwrite]         │
 │ --fail-fast                                 Stop at the first format that fails.                 │
-│ --baseline                          <str>   Earlier scan id: also write a retest delta report.   │
+│ --baseline                          <str>   Earlier scan id: also write a retest delta report    │
+│                                             (default for --format delta:                         │
+│                                             reporting.delta.previous_scan).                      │
 │ --org                               <str>   Organisation that prepared the report.               │
 │ --client                            <str>   Organisation the report is prepared for.             │
-│ --manifest        --no-manifest             Write a SHA-256 integrity manifest.                  │
-│                                             [default: manifest]                                  │
+│ --manifest        --no-manifest             Write a SHA-256 integrity manifest (default:         │
+│                                             reporting.integrity.write_manifest).                 │
 │ --terms                             <path>  Zero-leak terms file (one confidential term per      │
 │                                             line) checked against every recorded payload for the │
 │                                             attestation; defaults to .codekavach-terms.txt if    │

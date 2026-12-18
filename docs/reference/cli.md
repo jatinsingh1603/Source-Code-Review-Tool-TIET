@@ -1119,10 +1119,10 @@ Usage: codekavach report [OPTIONS] [target]
 | `--name` | TEXT | report | File name without extension. |
 | `--overwrite / --no-overwrite` | flag | on | Replace existing files. |
 | `--fail-fast` | flag | off | Stop at the first format that fails. |
-| `--baseline` | TEXT |  | Earlier scan id: also write a retest delta report. |
+| `--baseline` | TEXT |  | Earlier scan id: also write a retest delta report (default for --format delta: reporting.delta.previous_scan). |
 | `--org` | TEXT |  | Organisation that prepared the report. |
 | `--client` | TEXT |  | Organisation the report is prepared for. |
-| `--manifest / --no-manifest` | flag | on | Write a SHA-256 integrity manifest. |
+| `--manifest / --no-manifest` | flag | off | Write a SHA-256 integrity manifest (default: reporting.integrity.write_manifest). |
 | `--terms` | PATH |  | Zero-leak terms file (one confidential term per line) checked against every recorded payload for the attestation; defaults to .codekavach-terms.txt if present. |
 
 Global options apply.

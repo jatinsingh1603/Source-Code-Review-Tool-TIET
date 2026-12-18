@@ -1,0 +1,150 @@
+{
+  "schema": "codekavach.delta-report/v2",
+  "baseline_scan": "scan_01ARYZ6S410000000000000000",
+  "current_scan": "scan_01ARYZ6S410000000000000000",
+  "baseline_date": "2026-10-05T04:30:00Z",
+  "current_date": "2026-10-05T04:30:00Z",
+  "baseline_report_id": "CK-RPT-2026-00000000",
+  "current_report_id": "CK-RPT-2026-00000000",
+  "new": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000006",
+      "report_id": "CK-2026-006",
+      "previous_report_id": null,
+      "title": "CWE-601 in web/forms.py",
+      "location": "web/forms.py:10",
+      "path": "web/forms.py",
+      "severity": "high",
+      "previous_severity": null,
+      "status": "open",
+      "previous_status": null,
+      "reason": null
+    }
+  ],
+  "fixed": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000001",
+      "report_id": "CK-2026-001",
+      "previous_report_id": "CK-2026-001",
+      "title": "CWE-89 in services/api/accounts.py",
+      "location": "services/api/accounts.py:10",
+      "path": "services/api/accounts.py",
+      "severity": "high",
+      "previous_severity": null,
+      "status": "open",
+      "previous_status": null,
+      "reason": null
+    }
+  ],
+  "unchanged": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000002",
+      "report_id": "CK-2026-005",
+      "previous_report_id": "CK-2026-005",
+      "title": "CWE-798 in services/api/config.py",
+      "location": "services/api/config.py:10",
+      "path": "services/api/config.py",
+      "severity": "high",
+      "previous_severity": "medium",
+      "status": "open",
+      "previous_status": "open",
+      "reason": null
+    },
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000005",
+      "report_id": "CK-2026-004",
+      "previous_report_id": "CK-2026-004",
+      "title": "CWE-352 in web/views.py",
+      "location": "web/views.py:10",
+      "path": "web/views.py",
+      "severity": "high",
+      "previous_severity": "high",
+      "status": "false_positive",
+      "previous_status": "open",
+      "reason": null
+    }
+  ],
+  "regressed": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000004",
+      "report_id": "CK-2026-003",
+      "previous_report_id": "CK-2026-003",
+      "title": "CWE-79 in web/app.py",
+      "location": "web/app.py:10",
+      "path": "web/app.py",
+      "severity": "high",
+      "previous_severity": "high",
+      "status": "open",
+      "previous_status": "fixed",
+      "reason": null
+    }
+  ],
+  "not_reassessed": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000003",
+      "report_id": "CK-2026-002",
+      "previous_report_id": "CK-2026-002",
+      "title": "CWE-862 in services/api/admin.py",
+      "location": "services/api/admin.py:10",
+      "path": "services/api/admin.py",
+      "severity": "high",
+      "previous_severity": null,
+      "status": "open",
+      "previous_status": null,
+      "reason": "path_excluded"
+    }
+  ],
+  "status_changed": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000004",
+      "report_id": "CK-2026-003",
+      "previous_report_id": "CK-2026-003",
+      "title": "CWE-79 in web/app.py",
+      "location": "web/app.py:10",
+      "path": "web/app.py",
+      "severity": "high",
+      "previous_severity": "high",
+      "status": "open",
+      "previous_status": "fixed",
+      "reason": null
+    },
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000005",
+      "report_id": "CK-2026-004",
+      "previous_report_id": "CK-2026-004",
+      "title": "CWE-352 in web/views.py",
+      "location": "web/views.py:10",
+      "path": "web/views.py",
+      "severity": "high",
+      "previous_severity": "high",
+      "status": "false_positive",
+      "previous_status": "open",
+      "reason": null
+    }
+  ],
+  "severity_changed": [
+    {
+      "fingerprint": "ckfp1:00000000000000000000000000000002",
+      "report_id": "CK-2026-005",
+      "previous_report_id": "CK-2026-005",
+      "title": "CWE-798 in services/api/config.py",
+      "location": "services/api/config.py:10",
+      "path": "services/api/config.py",
+      "severity": "high",
+      "previous_severity": "medium",
+      "status": "open",
+      "previous_status": "open",
+      "reason": "rating_policy_changed"
+    }
+  ],
+  "coverage_known": true,
+  "counts": {
+    "new": 1,
+    "fixed": 1,
+    "unchanged": 2,
+    "regressed": 1,
+    "not_reassessed": 1,
+    "status_changed": 2,
+    "severity_changed": 1
+  }
+}

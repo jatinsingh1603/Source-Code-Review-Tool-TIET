@@ -40,6 +40,7 @@ REPORT_DIR_MODE: Final = 0o750
 REPORT_FILE_MODE: Final = 0o640
 DOCTOR_HINT: Final = "run 'codekavach doctor --category report'"
 DEFAULT_REASON: Final = "render_error"
+DELTA_FORMAT: Final = "delta"
 _KILO: Final = 1000
 
 
@@ -238,7 +239,7 @@ def _render_delta(
     destination: Path,
     stem: str,
 ) -> list[RenderedFile]:
-    """Write ``<stem>.delta.html`` and ``<stem>.delta.json`` against the baseline scan."""
+    """Write ``<stem>.delta.html``, ``.delta.md`` and ``.delta.json`` against the baseline scan."""
     previous = lookup.get(baseline)
     previous_findings = lookup.findings(baseline) if previous is not None else None
     if previous is None or previous_findings is None:
@@ -246,27 +247,44 @@ def _render_delta(
     build_document = load_backend(
         "codekavach.report.model", "build_report_document", feature="report content", epic="E30"
     )
-    module = "codekavach.report.render.bundle"
-    build_delta = load_backend(module, "build_delta", feature="delta report", epic="E31")
+    model, module = "codekavach.report.model.delta", "codekavach.report.render.delta"
+    build_delta = load_backend(model, "build_delta", feature="delta report", epic="E31")
     render_delta = load_backend(module, "render_delta_html", feature="delta report", epic="E31")
     delta_json = load_backend(module, "delta_json", feature="delta report", epic="E31")
+    delta_md = load_backend(module, "delta_markdown", feature="delta report", epic="E31")
     before = build_document(previous, previous_findings, settings, None)
-    delta = build_delta(document, before)
+    delta = build_delta(before, document)
     html_path = render_delta(delta, document, destination / f"{stem}.delta.html")
+    md_path = destination / f"{stem}.delta.md"
+    md_path.write_text(delta_md(delta, document), encoding="utf-8", newline="\n")
     json_path = destination / f"{stem}.delta.json"
-    json_path.write_text(delta_json(delta), encoding="utf-8")
-    return [_written("delta", Path(html_path)), _written("delta-json", json_path)]
+    json_path.write_text(delta_json(delta), encoding="utf-8", newline="\n")
+    return [
+        _written("delta", Path(html_path)),
+        _written("delta-md", md_path),
+        _written("delta-json", json_path),
+    ]
 
 
 def _write_manifest(
     document: Any, files: Sequence[RenderedFile], destination: Path
 ) -> list[RenderedFile]:
-    """Write the integrity manifest over every written file."""
+    """Write the integrity manifest over every written file, naming the formats that failed."""
     write = load_backend(
-        "codekavach.report.render.bundle", "write_manifest", feature="manifest", epic="E31"
+        "codekavach.report.render.manifest", "write_manifest", feature="manifest", epic="E31"
     )
-    written = [item.path for item in files if item.status == "written"]
-    manifest_path, sums = write(written, destination, doc=document)
+    written = [item for item in files if item.status == "written"]
+    manifest_path, sums = write(
+        [item.path for item in written],
+        destination,
+        doc=document,
+        formats={item.path.name: item.format for item in written},
+        failed={
+            item.format: item.reason_code or DEFAULT_REASON
+            for item in files
+            if item.status != "written"
+        },
+    )
     return [_written("manifest", Path(manifest_path)), _written("sha256sums", Path(sums))]
 
 
@@ -314,7 +332,11 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ] = False,
     baseline: Annotated[
         str | None,
-        typer.Option("--baseline", help="Earlier scan id: also write a retest delta report."),
+        typer.Option(
+            "--baseline",
+            help="Earlier scan id: also write a retest delta report "
+            "(default for --format delta: reporting.delta.previous_scan).",
+        ),
     ] = None,
     organisation: Annotated[
         str | None, typer.Option("--org", help="Organisation that prepared the report.")
@@ -323,9 +345,14 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         str | None, typer.Option("--client", help="Organisation the report is prepared for.")
     ] = None,
     manifest: Annotated[
-        bool,
-        typer.Option("--manifest/--no-manifest", help="Write a SHA-256 integrity manifest."),
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--manifest/--no-manifest",
+            help="Write a SHA-256 integrity manifest "
+            "(default: reporting.integrity.write_manifest).",
+            show_default=False,
+        ),
+    ] = None,
     terms: Annotated[
         Path | None,
         typer.Option(
@@ -396,22 +423,35 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         prepared_for=client,
         project_name=settings.project.name or loaded.project_root.name,
     )
+    # The delta needs the earlier scan, so it is written beside the other formats, not by them.
+    previous = baseline or settings.reporting.delta.previous_scan
     files = render_all(
         registry,
-        requested,
+        [item for item in requested if item != DELTA_FORMAT],
         document,
         output_dir=destination,
         stem=name,
         overwrite=overwrite,
         fail_fast=fail_fast,
     )
-    if baseline is not None:
+    if previous is not None and (baseline is not None or DELTA_FORMAT in requested):
         files.extend(
             _render_delta(
-                lookup, baseline, document, settings=settings, destination=destination, stem=name
+                lookup, previous, document, settings=settings, destination=destination, stem=name
+            )
+        )
+    elif DELTA_FORMAT in requested:
+        files.append(
+            RenderedFile(
+                DELTA_FORMAT,
+                destination / f"{name}.delta.html",
+                status="failed",
+                reason_code="missing_baseline",
             )
         )
     data: dict[str, Any] = {"scan_id": str(stored.id), "files": [item.to_json() for item in files]}
+    if manifest is None:
+        manifest = settings.reporting.integrity.write_manifest
     if manifest and any(item.status == "written" for item in files):
         data["manifest"] = [
             item.to_json() for item in _write_manifest(document, files, destination)

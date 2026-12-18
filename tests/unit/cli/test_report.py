@@ -35,7 +35,7 @@ SNIPPET = "cur.execute('SELECT * FROM accounts WHERE owner = ' + owner)"
 SCAN_ID = "scan_01ARYZ6S410000000000000000"
 LOOKUP = "codekavach.core.store.repositories.open_scan_lookup"
 DOCUMENT = "codekavach.report.model.build_report_document"
-MANIFEST = "codekavach.report.render.bundle.write_manifest"
+MANIFEST = "codekavach.report.render.manifest.write_manifest"
 REGISTRY = "codekavach.report.render.renderer_registry"
 
 
@@ -117,8 +117,10 @@ def backends_installed(
     fake_backend(monkeypatch, MANIFEST, fake_manifest)
 
 
-def fake_manifest(files: list[Path], out_dir: Path, *, doc: object) -> tuple[Path, Path]:
-    manifest, sums = out_dir / "manifest.json", out_dir / "SHA256SUMS"
+def fake_manifest(
+    files: list[Path], out_dir: Path, *, doc: object, **_kw: object
+) -> tuple[Path, Path]:
+    manifest, sums = out_dir / "report.manifest.json", out_dir / "SHA256SUMS"
     manifest.write_text(json.dumps([path.name for path in files]), encoding="utf-8")
     sums.write_text("", encoding="utf-8")
     return manifest, sums
@@ -375,11 +377,29 @@ def test_a_manifest_lists_every_written_file(
 ) -> None:
     result = report(cli, project, "--format", "html,pdf", "--output-dir", "out", "--json")
     assert result.exit_code == 0, result.stderr
-    manifest = project / "out" / "manifest.json"
+    manifest = project / "out" / "report.manifest.json"
     assert json.loads(manifest.read_text(encoding="utf-8")) == ["report.html", "report.pdf"]
     assert [item["format"] for item in result.json["data"]["manifest"]] == [
         "manifest",
         "sha256sums",
     ]
     skipped = report(cli, project, "--format", "html", "--output-dir", "o2", "--no-manifest")
-    assert skipped.exit_code == 0 and not (project / "o2" / "manifest.json").exists()
+    assert skipped.exit_code == 0 and not (project / "o2" / "report.manifest.json").exists()
+
+
+# the delta format (E31-04)
+
+
+def test_delta_format_without_a_baseline_fails_with_its_reason(
+    cli: Cli, project: Path, backends_installed: None, renderers: dict[str, FakeRenderer]
+) -> None:
+    renderers["delta"] = FakeRenderer("delta.html")
+    result = report(cli, project, "--format", "html,delta", "--output-dir", "out", "--json")
+    assert result.exit_code != 0
+    entries = {item["format"]: item for item in result.json["data"]["files"]}
+    assert entries["html"]["status"] == "written"
+    assert entries["delta"]["reason_code"] == "missing_baseline"
+    # the delta is never handed to the registry, which has no previous document to give it
+    assert renderers["delta"].calls == 0
+    manifest = json.loads((project / "out" / "report.manifest.json").read_text("utf-8"))
+    assert manifest == ["report.html"]

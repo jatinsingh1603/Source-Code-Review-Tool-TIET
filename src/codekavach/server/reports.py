@@ -175,13 +175,13 @@ def render_manifest(
     files: "Sequence[Path]",
     project_name: str | None = None,
 ) -> Path:
-    """Write ``manifest.json`` (SHA-256 and size of every rendered report file) into ``out_dir``."""
+    """Write ``report.manifest.json`` (SHA-256 and size of every report file) into ``out_dir``."""
     from codekavach.core.models.scan import Scan  # noqa: PLC0415
     from codekavach.report.model.build import (  # noqa: PLC0415
         build_report_document,
         summarise_ledger,
     )
-    from codekavach.report.render.bundle import write_manifest  # noqa: PLC0415
+    from codekavach.report.render.manifest import write_manifest  # noqa: PLC0415
 
     scan = Scan.model_validate(json.loads(scan_json.read_text(encoding="utf-8")))
     document = build_report_document(
@@ -204,7 +204,7 @@ def render_delta(
     out: Path,
     project_name: str | None = None,
 ) -> Path:
-    """Write the retest delta (new, regressed, still open, fixed) of two scans as HTML.
+    """Write the retest delta (new, regressed, still present, fixed, not reassessed) as HTML.
 
     ``current`` and ``baseline`` are each ``(scan_json, state_dir, findings)``; findings are
     matched by fingerprint.
@@ -214,7 +214,8 @@ def render_delta(
         build_report_document,
         summarise_ledger,
     )
-    from codekavach.report.render.bundle import build_delta, render_delta_html  # noqa: PLC0415
+    from codekavach.report.model.delta import build_delta  # noqa: PLC0415
+    from codekavach.report.render.delta import render_delta_html  # noqa: PLC0415
 
     def document(scan_json: Path, state_dir: Path, findings: "Sequence[Finding]") -> Any:
         scan = Scan.model_validate(json.loads(scan_json.read_text(encoding="utf-8")))
@@ -229,7 +230,7 @@ def render_delta(
 
     now = document(*current)
     before = document(*baseline)
-    delta = build_delta(now, before)
+    delta = build_delta(before, now)
     # Name each scan by the id the dashboard shows, with the pipeline id beside it.
     labels = {
         "baseline_scan": (before.scan_reference, delta.baseline_scan),

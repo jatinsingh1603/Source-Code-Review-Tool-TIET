@@ -16,17 +16,14 @@ from codekavach.core.models.finding import Finding
 from codekavach.core.models.ids import new_finding_id
 from codekavach.core.models.text import RawCode
 from codekavach.report.model import build_report_document
+from codekavach.report.model.delta import DeltaCoverage, build_delta
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
 from codekavach.report.model.masking import mask_lines, mask_text
 from codekavach.report.render import renderer_registry
-from codekavach.report.render.bundle import (
-    build_delta,
-    render_delta_html,
-    verify_manifest,
-    write_manifest,
-)
+from codekavach.report.render.bundle import verify_manifest, write_manifest
 from codekavach.report.render.csv import CSV_COLUMNS
+from codekavach.report.render.delta import render_delta_html
 from codekavach.report.render.exports import build_markdown, build_sarif, safe_cell
 from codekavach.report.render.html import render_html
 from tests.support.factories import make_finding as _make_finding
@@ -254,13 +251,17 @@ def test_html_has_charts_filters_and_no_remote_fetch() -> None:
     assert "https://" not in page.split("<main>")[0].replace("http://www.w3.org", "")
 
 
-def test_delta_sorts_new_fixed_and_regressed(tmp_path: Path) -> None:
+def test_delta_sorts_new_fixed_and_severity_changes(tmp_path: Path) -> None:
     kept = make_finding(severity=Severity.LOW, title="Kept")
     gone = make_finding(title="Gone")
     raised = kept.evolve(severity=Severity.HIGH)
     added = make_finding(title="Added")
-    delta = build_delta(_doc(raised, added), _doc(kept, gone))
-    assert delta.counts == {"new": 1, "fixed": 1, "regressed": 1, "unchanged": 0}
+    paths = {v.primary_path for d in (_doc(kept, gone), _doc(added)) for v in d.views}
+    coverage = DeltaCoverage(analysed_paths=tuple(sorted(paths)))
+    delta = build_delta(_doc(kept, gone), _doc(raised, added), coverage=coverage)
+    counts = {k: delta.counts[k] for k in ("new", "fixed", "regressed", "unchanged")}
+    assert counts == {"new": 1, "fixed": 1, "regressed": 0, "unchanged": 1}
+    assert len(delta.severity_changed) == 1 and delta.not_reassessed == ()
     out = render_delta_html(delta, _doc(raised, added), tmp_path / "delta.html")
     page = out.read_text(encoding="utf-8")
     assert "Retest delta report" in page
@@ -272,7 +273,7 @@ def test_delta_still_present_splits_open_from_triaged(tmp_path: Path) -> None:
     open_one = make_finding(title="Still open")
     accepted = make_finding(title="Accepted", status=FindingStatus.ACCEPTED_RISK)
     current = _doc(open_one, accepted)
-    delta = build_delta(current, _doc(open_one, accepted))
+    delta = build_delta(_doc(open_one, accepted), current)
     assert delta.counts["unchanged"] == 2
     page = render_delta_html(delta, current, tmp_path / "delta.html").read_text(encoding="utf-8")
     # the dashboard counts open findings; the delta says how its 2 relate to that number

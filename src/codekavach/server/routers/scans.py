@@ -858,7 +858,7 @@ def download_report(
     return _report_response(request, state, session, row, principal, fmt, target, inline)
 
 
-MANIFEST: Final = "manifest.json"
+MANIFEST: Final = "report.manifest.json"
 
 
 def _project_name(session: Session, row: ScanRow) -> str | None:
@@ -874,7 +874,7 @@ def _manifest(
     core_id: str,
     formats: list[str],
 ) -> Path:
-    """Render every missing or stale format, then hash them all into ``manifest.json``."""
+    """Render every missing or stale format, then hash them all into ``report.manifest.json``."""
     changed = as_utc(row.triage_updated_at)
     statuses = {
         item.id: item.status

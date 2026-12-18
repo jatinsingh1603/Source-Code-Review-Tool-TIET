@@ -16,7 +16,7 @@ The PDF and HTML reports are generated from one document model, so every format 
 | **Privacy attestation** | What was prepared, what left the machine, and the checks that were run on it, see section 4. |
 | **Appendix** | Tool and rule versions, ledger head hash, integrity manifest (SHA-256 of every report file). |
 
-The retest (delta) report compares two scans and lists findings as new, fixed or unchanged.
+The retest (delta) report compares two scans by finding fingerprint and lists each finding as new, fixed, still present, regressed (fixed before, present again) or not reassessed. A finding that is gone counts as fixed only when the current scan analysed the file that held it: a file the current scan excluded, skipped, could not parse or did not analyse puts the finding under **Not reassessed**, with the reason. Severity and status changes are listed beside, and a severity change after a change of rating settings is marked as such rather than as a code change. Write it with `codekavach report --format delta --baseline <earlier scan id>`, or set `reporting.delta.previous_scan`.
 
 ## 2. Reading a finding
 
@@ -41,7 +41,7 @@ The model's text is advice. The code, the path and the engine are the evidence.
 
 ## 3. Verifying what the report says about itself
 
-- **Integrity manifest.** The report bundle includes `SHA256SUMS`. Verify with `sha256sum -c SHA256SUMS` in the report directory. This detects a file altered after generation.
+- **Integrity manifest.** The report bundle includes `report.manifest.json` and `SHA256SUMS`. Verify with `sha256sum -c SHA256SUMS` in the report directory. This detects a file altered after generation. The manifest also names the scan, the repository commit, the CodeKavach version, the rule packs and engines, the privacy level, the model, the prompt template hashes, the ledger head hash and any format that was not written, with its reason. Neither file is signed, so a sender who alters a report can rewrite both: compare the hash against a copy received by another route.
 - **Reproducibility.** The scan records the version, the settings fingerprint and the rule set. A retest with the same inputs on the same version produces the same candidates.
 - **Triage trail.** Status changes are stored with user and time and are visible in a finding's history.
 

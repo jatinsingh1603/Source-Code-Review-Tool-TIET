@@ -39,7 +39,7 @@ from codekavach.privacy.inspect_source import open_payload_source
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ZeroLeak
 from codekavach.report.render.base import renderer_registry
-from codekavach.report.render.bundle import write_manifest
+from codekavach.report.render.manifest import write_manifest
 from codekavach.report.render.pdf import PdfUnavailableError
 
 LOCAL_PROVIDERS: Final = frozenset({"mock", "replay"})

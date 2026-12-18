@@ -124,7 +124,7 @@ Not fixed:
   hash; `verify_chain`, the dashboard's **Verify again** and the attestation's "chain intact" all
   pass (reproduced: 5 entries cut to 3, a deleted chain, and a 4-entry chain resealed without
   entry 2). What does detect it: the head hash kept outside the directory (the report, its
-  `manifest.json` and the verification file print it) checked with `--expect-head`, and, for a cut
+  `report.manifest.json` and the verification file print it) checked with `--expect-head`, and, for a cut
   at the end only, the orphan warning, unless the payload files are removed too. The dashboard
   does not show the orphan warning and has no expected-head field. A keyed chain (HMAC under the
   ledger data key) or a signed, externally stored head is the real fix.
@@ -132,7 +132,7 @@ Not fixed:
   from the end, the next append continues from the new last entry. Only a partial last line stops
   the writer. The index is rebuilt silently when it is ahead of the chain, so it keeps no trace.
 - **The attestation digest and the report manifest are unkeyed (medium).** `Attestation.digest()`
-  is SHA-256 of the attestation and `manifest.json` / `SHA256SUMS` are SHA-256 of the report
+  is SHA-256 of the attestation and `report.manifest.json` / `SHA256SUMS` are SHA-256 of the report
   files. They show accidental change and let a recipient compare against a copy received by
   another route; anyone who alters a report can regenerate both. `Attestation.sign()` (HMAC)
   exists but nothing calls it, and no command verifies a signature.

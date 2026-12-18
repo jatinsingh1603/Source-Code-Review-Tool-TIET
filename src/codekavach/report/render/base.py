@@ -24,6 +24,9 @@ REASON_CODES: Final = frozenset(
         "asset_not_found",
         "output_too_large",
         "unsupported_language",
+        "missing_baseline",
+        "missing_certificate",
+        "endpoint_not_allowed",
     }
 )
 
