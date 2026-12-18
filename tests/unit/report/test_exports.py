@@ -185,6 +185,13 @@ def test_markdown_neutralises_mentions_and_html() -> None:
     assert "@octocat" not in text and "<b>" not in text and "\\|" in text
 
 
+def test_markdown_breaks_issue_references() -> None:
+    text = build_markdown(_doc(make_finding(title="closes #12 and GH-7, see o/r#3")))
+    for ref in ("#12", "GH-7", "r#3"):
+        assert ref not in text
+    assert "#\u200b12" in text and "GH-\u200b7" in text
+
+
 def test_markdown_names_the_dashboard_scan_id() -> None:
     doc = _doc()
     assert "**Scan**" not in build_markdown(doc)

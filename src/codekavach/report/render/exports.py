@@ -453,14 +453,15 @@ class CsvRenderer:
 
 
 def md(text: object) -> str:
-    """``text`` safe inside Markdown: no mentions, no HTML, no table breaks, one line."""
+    """``text`` safe inside Markdown: no mentions or issue references, no HTML, one line."""
     value = "" if text is None else str(text)
     value = value.replace("\r", " ").replace("\n", " ")
     value = (
         value.replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
     )
     value = value.replace("`", "'")
-    return re.sub(r"@(?=\w)", "@\u200b", value)
+    value = re.sub(r"@(?=\w)", "@\u200b", value)
+    return re.sub(r"(#|\bGH-)(?=[0-9])", "\\1\u200b", value)
 
 
 def md_prose(text: object) -> str:

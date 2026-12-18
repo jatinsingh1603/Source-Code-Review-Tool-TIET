@@ -226,6 +226,20 @@ def test_issue_body_escapes_untrusted_text_and_markers_cannot_be_spoofed() -> No
     assert (result["created"], result["updated"], result["closed"]) == (1, 0, 0)
 
 
+def test_issue_body_breaks_issue_references() -> None:
+    repo = FakeRepo()
+    sync_findings(
+        {"findings": [finding(1, description="duplicate of #1, see GH-2 and o/r#3")]},
+        "o/r",
+        None,
+        False,
+        client=client(repo),
+    )
+    body = repo.issues[0]["body"]
+    assert "#1," not in body and "GH-2" not in body and "r#3" not in body
+    assert "#\u200b1" in body and "GH-\u200b2" in body
+
+
 def test_markers_are_read_from_the_end_of_an_issue_body() -> None:
     real, spoof = f"ckfp1:{1:032x}", f"ckfp1:{2:032x}"
     repo = FakeRepo()

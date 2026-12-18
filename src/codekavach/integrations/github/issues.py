@@ -73,16 +73,20 @@ def render_title(finding: FindingView) -> str:
 
 
 def md_text(value: str) -> str:
-    """Untrusted free text shown literally: no links, images, HTML, comments or @mentions.
+    """Untrusted free text shown literally: no links, images, HTML, comments, mentions or refs.
 
     Descriptions and remediation can come from model output that scanned code may steer, so
     every Markdown control character is escaped, ``&``, ``<`` and ``>`` become entities (which
-    also removes any ``<!--`` marker look-alike) and ``@`` is broken with a zero-width space.
+    also removes any ``<!--`` marker look-alike), and ``@`` and issue references (``#12``,
+    ``GH-12``) are broken with a zero-width space.
     """
     value = value.replace("\r", "")
     value = value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     value = _INLINE_MARKUP.sub(r"\\\1", value)
-    return re.sub(r"@(?=\w)", "@\u200b", value)
+    value = re.sub(r"@(?=\w)", "@\u200b", value)
+    # GitHub links #123, owner/repo#123 and GH-123 even when the # is escaped: break them too,
+    # so a model-steered sentence cannot cross-reference (and so notify) another issue.
+    return re.sub(r"(#|\bGH-)(?=[0-9])", "\\1\u200b", value)
 
 
 def md_code(value: str) -> str:
