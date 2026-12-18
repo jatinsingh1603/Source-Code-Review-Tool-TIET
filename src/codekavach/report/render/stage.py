@@ -7,6 +7,12 @@ group); the stage never imports one. A format that is configured but has no inst
 recorded as a failed item named for the format, so the gap is visible in the scan's failures and
 the other formats are still written (policy ``DEGRADE``). A format name the configuration does not
 know is refused at the start of the stage.
+
+Before a format is rendered its prerequisites are checked (``check_prerequisites``, E31-01): a
+renderer that reports something missing, such as WeasyPrint for the PDF, is a failed item with the
+same ``renderer_unavailable`` code and a log line naming what is missing. A ``RenderError`` raised
+while rendering fails that format with the error's own reason code; any other exception fails it
+as ``render_failed``. Every written file is recorded as a ``RenderedFile`` with its SHA-256.
 """
 
 import hashlib
@@ -30,7 +36,8 @@ from codekavach.core.pipeline.items import guard_item
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ReportOutput
-from codekavach.report.render.base import renderer_registry
+from codekavach.report.render.base import RenderError, check_prerequisites, rendered_file
+from codekavach.report.render.registry import renderer_registry
 
 _log = get_logger(__name__)
 RENDER_FAILED = "render_failed"
@@ -92,24 +99,36 @@ class ReportStage:
         outputs: list[ReportOutput] = []
         for name in wanted:
             ctx.check_cancelled()
-            if name not in registry.names():
+            renderer = _available(registry, name)
+            if renderer is None:
+                ctx.fail_item(name, RENDERER_UNAVAILABLE)
+                continue
+            missing = check_prerequisites(renderer)
+            if missing:
+                _log.warning("renderer_prerequisites_missing", format=name, missing=list(missing))
                 ctx.fail_item(name, RENDERER_UNAVAILABLE)
                 continue
             with guard_item(ctx, name, RENDER_FAILED):
-                renderer = registry.get(name)
                 target = out_dir / f"report.{renderer.extension}"
-                written = _render(renderer, document, target, ctx.config.reporting)
-                data = Path(written).read_bytes()
-                outputs.append(
-                    ReportOutput(
-                        format=name,
-                        path=str(written),
-                        size_bytes=len(data),
-                        sha256=hashlib.sha256(data).hexdigest(),
-                    )
-                )
+                try:
+                    written = _render(renderer, document, target, ctx.config.reporting)
+                except RenderError as error:
+                    _log.warning("render_failed", format=name, reason_code=error.reason_code)
+                    ctx.fail_item(name, error.reason_code)
+                    continue
+                outputs.append(rendered_file(name, written))
         _log.info("report_written", formats=[item.format for item in outputs])
         ctx.artefacts.put(keys.REPORT_OUTPUTS, outputs)
+
+
+def _available(registry: Any, name: str) -> Any:
+    """The renderer of format ``name``, or None when none is installed or it cannot be created."""
+    if name not in registry.names():
+        return None
+    try:
+        return registry.get(name)
+    except KeyError:
+        return None
 
 
 def _render(renderer: Any, document: Any, target: Path, settings: Any) -> Any:

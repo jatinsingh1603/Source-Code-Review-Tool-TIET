@@ -1,20 +1,47 @@
-"""The renderer protocol and the registry that finds renderers by format name.
+"""The renderer protocol, the render context and the record of a written file.
 
-Owning epic: E13. MVP; extended by E31, which adds DOCX, SARIF, JSON, CSV, XLSX and Markdown.
+Owning epic: E13. MVP; extended by E31 (E31-01), which adds DOCX, SARIF, JSON, CSV, XLSX and
+Markdown, the ``FullRenderer`` protocol with declared prerequisites, ``RenderContext`` and
+``RenderedFile``.
 
 A renderer receives a finished ``ReportDocument`` and never a ``CodeSlice``, a ``SanitisedPayload``
 or a vault value, so no renderer can send or write anything that the document does not already
 hold. Renderers are registered in the ``codekavach.renderers`` entry-point group; a further format
-arrives as a registration, not as an edit to the report stage.
+arrives as a registration, not as an edit to the report stage. The registry itself lives in
+``codekavach.report.render.registry``; ``RendererRegistry`` and ``renderer_registry`` stay
+importable from here.
+
+A plugin renderer needs only ``format``, ``extension`` and ``render(doc, out)``. Everything else a
+``FullRenderer`` declares is optional and read through ``renderer_requires`` and
+``check_prerequisites``, which fall back to defaults.
 """
 
-from collections.abc import Mapping, Sequence
+import hashlib
+import importlib.util
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final, Protocol, runtime_checkable
+from typing import Any, ClassVar, Final, Protocol, runtime_checkable
 
-from codekavach.config import Settings
-from codekavach.core.plugins.registry import registry_from_environment
-from codekavach.report.model.document import ReportDocument
+from codekavach.core.log import get_logger
+from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.report.model.document import ReportDocument, ReportOutput
+from codekavach.report.render.registry import RendererRegistry, renderer_registry
+
+__all__ = [
+    "REASON_CODES",
+    "FullRenderer",
+    "RenderContext",
+    "RenderError",
+    "RenderedFile",
+    "Renderer",
+    "RendererRegistry",
+    "check_prerequisites",
+    "rendered_file",
+    "renderer_registry",
+    "renderer_requires",
+]
+
+_log = get_logger(__name__)
 
 REASON_CODES: Final = frozenset(
     {
@@ -29,6 +56,7 @@ REASON_CODES: Final = frozenset(
         "endpoint_not_allowed",
     }
 )
+PREREQUISITE_CHECK_FAILED: Final = "prerequisite check failed"
 
 
 class RenderError(Exception):
@@ -41,7 +69,7 @@ class RenderError(Exception):
 
 @runtime_checkable
 class Renderer(Protocol):
-    """One output format.
+    """One output format: the minimum every renderer, built-in or plugin, provides.
 
     Built-in renderers also set ``binary: bool`` and accept keyword-only ``theme`` and
     ``context`` arguments with defaults, so the call ``renderer.render(doc, out)`` always works.
@@ -54,28 +82,96 @@ class Renderer(Protocol):
         """Write ``doc`` to the file ``out`` and return the path written."""
 
 
-class RendererRegistry:
-    """The installed renderers by format name."""
+@runtime_checkable
+class FullRenderer(Renderer, Protocol):
+    """A renderer that also declares what it needs; every member beyond ``Renderer`` is optional.
 
-    def __init__(self, renderers: Mapping[str, Renderer]) -> None:
-        self._renderers = dict(sorted(renderers.items()))
+    ``requires`` names importable modules (``"weasyprint"``, ``"docx"``) the format needs, and
+    ``check_prerequisites()`` returns what is missing without raising, empty when the format can be
+    written. A renderer without them is treated as needing nothing (see ``renderer_requires`` and
+    ``check_prerequisites``).
+    """
 
-    def names(self) -> Sequence[str]:
-        """The format names that can be rendered, sorted."""
-        return tuple(self._renderers)
+    binary: bool
+    requires: tuple[str, ...]
 
-    def get(self, name: str) -> Renderer:
-        """The renderer of format ``name``.
-
-        Raises:
-            KeyError: no renderer provides it.
-        """
-        return self._renderers[name]
+    def check_prerequisites(self) -> tuple[str, ...]:
+        """What is missing for this format, empty when it can render; never raises."""
 
 
-def renderer_registry(settings: Settings | None = None) -> RendererRegistry:
-    """The renderers installed in this environment, built-in and plugin, filtered by policy."""
-    found = registry_from_environment(settings).renderers()
-    return RendererRegistry(
-        {name: item for name, item in found.items() if isinstance(item, Renderer)}
+class RenderContext(KavachModel):
+    """What a renderer may use besides the document: assets, helpers and a fixed clock.
+
+    ``source_date_epoch`` (the reproducible-builds convention) wins over ``now``, so two renders
+    of one document with the same epoch are byte-identical.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    assets_dir: Path | None = None
+    snippet_renderer: Any = None
+    chart_renderer: Any = None
+    now: datetime | None = None
+    source_date_epoch: int | None = None
+
+    @property
+    def timestamp(self) -> datetime | None:
+        """The moment to print in the report: the epoch when set, else ``now``, else None."""
+        if self.source_date_epoch is not None:
+            return datetime.fromtimestamp(self.source_date_epoch, tz=UTC)
+        return self.now
+
+
+RenderedFile = ReportOutput
+"""One written report file (format, path, size, SHA-256): the ``report.outputs`` record."""
+
+
+def rendered_file(format: str, path: Path | str) -> RenderedFile:  # noqa: A002 - the field name
+    """The record of the file at ``path`` written for ``format``, with its size and SHA-256."""
+    data = Path(path).read_bytes()
+    return RenderedFile(
+        format=format,
+        path=str(path),
+        size_bytes=len(data),
+        sha256=hashlib.sha256(data).hexdigest(),
     )
+
+
+def renderer_requires(renderer: object) -> tuple[str, ...]:
+    """The modules ``renderer`` declares it needs; empty when it declares none."""
+    declared = getattr(renderer, "requires", ())
+    if isinstance(declared, str):
+        return (declared,)
+    try:
+        return tuple(str(name) for name in declared)
+    except TypeError:
+        return ()
+
+
+def _module_missing(name: str) -> bool:
+    top = name.split(".", 1)[0]
+    try:
+        return importlib.util.find_spec(top) is None
+    except (ImportError, ValueError):
+        return True
+
+
+def check_prerequisites(renderer: object) -> tuple[str, ...]:
+    """What ``renderer`` is missing, empty when it can render; never raises.
+
+    A renderer's own ``check_prerequisites()`` is used when it has one; otherwise each module named
+    in ``requires`` is looked up without being imported.
+    """
+    check = getattr(renderer, "check_prerequisites", None)
+    if callable(check):
+        try:
+            result = check()
+        except Exception as error:  # noqa: BLE001 - a broken check is a missing prerequisite
+            _log.debug("prerequisite_check_failed", error_type=type(error).__name__)
+            return (PREREQUISITE_CHECK_FAILED,)
+        if not result:
+            return ()
+        if isinstance(result, str):
+            return (result,)
+        return tuple(str(item) for item in result)
+    return tuple(name for name in renderer_requires(renderer) if _module_missing(name))

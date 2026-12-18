@@ -5,9 +5,11 @@ page numbers, running header with the classification, footer with the report id 
 and PDF bookmarks from the headings.
 
 WeasyPrint is an optional dependency (the ``reports`` extra) and needs the Pango system libraries.
-When either is missing the renderer raises ``PdfUnavailableError`` and the report command lists the
-format as not written; the HTML report is the same document and stays available. The fetcher given
-to WeasyPrint refuses every URL, so rendering can never make a network request or read a file.
+When either is missing the renderer raises ``PdfUnavailableError`` (a ``RenderError`` with reason
+code ``missing_optional_extra`` or ``missing_system_library``) and the report command lists the
+format as not written; ``PdfRenderer.check_prerequisites()`` says so beforehand without raising; the
+HTML report is the same document and stays available. The fetcher given to WeasyPrint refuses every
+URL, so rendering can never make a network request or read a file.
 """
 
 import contextlib
@@ -19,16 +21,18 @@ from typing import Any
 from codekavach.core.log import get_logger
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.annex import annex_for
+from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import render_html
 from codekavach.report.render.theme import Theme
 
 _log = get_logger("codekavach.report")
 
 
-class PdfUnavailableError(RuntimeError):
+class PdfUnavailableError(RenderError, RuntimeError):
     """The PDF engine or its system libraries are not installed."""
 
-    reason_code = "missing_system_library"
+    def __init__(self, message: str, *, reason_code: str = "missing_system_library") -> None:
+        super().__init__(message, reason_code=reason_code)
 
 
 def _refuse(url: str, *args: Any, **kwargs: Any) -> Any:
@@ -71,6 +75,11 @@ class PdfRenderer:
     format = "pdf"
     extension = "pdf"
     binary = True
+    requires: tuple[str, ...] = ("weasyprint",)
+
+    def check_prerequisites(self) -> tuple[str, ...]:
+        """What is missing to write a PDF, empty when it can; never raises."""
+        return check_prerequisites()
 
     def render(
         self, doc: ReportDocument, out: Path, *, theme: Theme | None = None, context: Any = None
@@ -82,8 +91,15 @@ class PdfRenderer:
         """
         try:
             weasyprint = _import_weasyprint()
-        except (ImportError, OSError) as error:
-            raise PdfUnavailableError("the PDF engine is not available") from error
+        except ImportError as error:
+            raise PdfUnavailableError(
+                "the PDF engine is not installed", reason_code="missing_optional_extra"
+            ) from error
+        except OSError as error:
+            raise PdfUnavailableError(
+                "the PDF engine's system libraries are missing",
+                reason_code="missing_system_library",
+            ) from error
         out.parent.mkdir(parents=True, exist_ok=True)
         weasyprint.HTML(
             string=render_html(doc, pdf=True, theme=theme, annex=annex_for(doc, context)),
