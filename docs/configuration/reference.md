@@ -263,6 +263,8 @@ Which reports are written and how.
 | `reporting.classification` | str | `"Confidential"` | `CODEKAVACH_REPORTING__CLASSIFICATION` |  | Classification printed in header and footer. |
 | `reporting.auditor` | str \| unset | unset | `CODEKAVACH_REPORTING__AUDITOR` |  | Reviewing person or firm, for document control. |
 | `reporting.logo` | path \| unset | unset | `CODEKAVACH_REPORTING__LOGO` |  | PNG or SVG image for the cover. |
+| `reporting.theme` | str | `"codekavach"` | `CODEKAVACH_REPORTING__THEME` |  | Report theme: a built-in name (codekavach, high-contrast) or a path to a TOML theme file inside the project or the template directory. |
+| `reporting.chart_style` | colour \| monochrome | `"colour"` | `CODEKAVACH_REPORTING__CHART_STYLE` |  | Chart palette: colour, or monochrome for print and fax-quality copies. |
 | `reporting.template_dir` | path \| unset | unset | `CODEKAVACH_REPORTING__TEMPLATE_DIR` | restricted | Override directory for report templates. |
 | `reporting.min_severity` | info \| low \| medium \| high \| critical | `"info"` | `CODEKAVACH_REPORTING__MIN_SEVERITY` |  | Findings below this are summarised, not detailed. |
 | `reporting.snippet_context_lines` | int | `3` | `CODEKAVACH_REPORTING__SNIPPET_CONTEXT_LINES` |  | Lines shown around each evidence line. |

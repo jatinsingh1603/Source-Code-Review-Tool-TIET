@@ -120,6 +120,13 @@ TRACKER_COLUMN_NAMES: tuple[str, ...] = ("owner", "due_date", "target_sprint", "
 """The writable tracker columns the XLSX ``Findings`` sheet can add."""
 
 
+class ChartStyle(StrEnum):
+    """How report charts are coloured."""
+
+    colour = "colour"
+    monochrome = "monochrome"
+
+
 class SarifSettings(SectionModel):
     """GitHub code scanning limits and snippet text of the SARIF export."""
 
@@ -305,6 +312,19 @@ class ReportingSettings(SectionModel):
         default=None, description="Reviewing person or firm, for document control."
     )
     logo: Path | None = Field(default=None, description="PNG or SVG image for the cover.")
+    theme: str = Field(
+        default="codekavach",
+        min_length=1,
+        max_length=4096,
+        description=(
+            "Report theme: a built-in name (codekavach, high-contrast) or a path to a TOML theme "
+            "file inside the project or the template directory."
+        ),
+    )
+    chart_style: ChartStyle = Field(
+        default=ChartStyle.colour,
+        description="Chart palette: colour, or monochrome for print and fax-quality copies.",
+    )
     template_dir: Path | None = Field(
         default=None,
         description="Override directory for report templates.",

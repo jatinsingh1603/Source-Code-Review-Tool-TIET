@@ -222,6 +222,8 @@ formats = [
 ]
 output_dir = "codekavach-report"
 classification = "Internal"
+theme = "codekavach"
+chart_style = "colour"
 min_severity = "info"
 snippet_context_lines = 3
 include_privacy_attestation = true

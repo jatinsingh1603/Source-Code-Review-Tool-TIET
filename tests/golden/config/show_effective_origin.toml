@@ -225,6 +225,8 @@ formats = [
 ]  # default
 output_dir = "codekavach-report"  # default
 classification = "Internal"  # profile: /home/u/config.toml#profiles.team
+theme = "codekavach"      # default
+chart_style = "colour"    # default
 min_severity = "info"     # default
 snippet_context_lines = 3  # default
 include_privacy_attestation = true  # default

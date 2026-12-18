@@ -944,6 +944,12 @@
       "line": null,
       "source": null
     },
+    "reporting.chart_style": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.classification": {
       "contributors": [],
       "layer": "default",
@@ -1071,6 +1077,12 @@
       "source": null
     },
     "reporting.template_dir": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.theme": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1574,6 +1586,7 @@
         "standalone": false
       },
       "auditor": null,
+      "chart_style": "colour",
       "classification": "Confidential",
       "compliance": [
         "owasp-top10",
@@ -1648,6 +1661,7 @@
       },
       "snippet_context_lines": 3,
       "template_dir": null,
+      "theme": "codekavach",
       "title": null,
       "xlsx": {
         "include_compliance_sheet": true,

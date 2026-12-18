@@ -257,6 +257,8 @@
       "classification": "Internal",
       "auditor": null,
       "logo": null,
+      "theme": "codekavach",
+      "chart_style": "colour",
       "template_dir": null,
       "min_severity": "info",
       "snippet_context_lines": 3,
@@ -1371,6 +1373,12 @@
       "line": null,
       "contributors": []
     },
+    "reporting.chart_style": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.classification": {
       "layer": "profile",
       "source": "/home/u/config.toml#profiles.team",
@@ -1498,6 +1506,12 @@
       "contributors": []
     },
     "reporting.template_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.theme": {
       "layer": "default",
       "source": null,
       "line": null,

@@ -115,6 +115,15 @@
       "title": "BudgetSettings",
       "type": "object"
     },
+    "ChartStyle": {
+      "description": "How report charts are coloured.",
+      "enum": [
+        "colour",
+        "monochrome"
+      ],
+      "title": "ChartStyle",
+      "type": "string"
+    },
     "ComplianceFramework": {
       "description": "Frameworks a report maps findings to.",
       "enum": [
@@ -2057,6 +2066,11 @@
           "description": "Reviewing person or firm, for document control.",
           "title": "Auditor"
         },
+        "chart_style": {
+          "$ref": "#/$defs/ChartStyle",
+          "default": "colour",
+          "description": "Chart palette: colour, or monochrome for print and fax-quality copies."
+        },
         "classification": {
           "default": "Confidential",
           "description": "Classification printed in header and footer.",
@@ -2158,6 +2172,14 @@
           "description": "Override directory for report templates.",
           "title": "Template Dir",
           "x-ck-restricted": true
+        },
+        "theme": {
+          "default": "codekavach",
+          "description": "Report theme: a built-in name (codekavach, high-contrast) or a path to a TOML theme file inside the project or the template directory.",
+          "maxLength": 4096,
+          "minLength": 1,
+          "title": "Theme",
+          "type": "string"
         },
         "title": {
           "anyOf": [

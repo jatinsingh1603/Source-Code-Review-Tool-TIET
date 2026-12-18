@@ -388,6 +388,10 @@ level = "L3"
 #? auditor = ""
 #~ PNG or SVG image for the cover.
 #? logo = ""
+#~ Report theme: a built-in name (codekavach, high-contrast) or a path to a TOML theme file inside the project or the template directory.
+# theme = "codekavach"
+#~ Chart palette: colour, or monochrome for print and fax-quality copies.
+# chart_style = "colour"
 #~ Override directory for report templates.
 #? template_dir = ""
 #~ Findings below this are summarised, not detailed.

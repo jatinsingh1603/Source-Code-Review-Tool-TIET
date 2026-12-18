@@ -249,6 +249,7 @@
       "standalone": false
     },
     "auditor": null,
+    "chart_style": "colour",
     "classification": "Confidential",
     "compliance": [
       "owasp-top10",
@@ -323,6 +324,7 @@
     },
     "snippet_context_lines": 3,
     "template_dir": null,
+    "theme": "codekavach",
     "title": null,
     "xlsx": {
       "include_compliance_sheet": true,
