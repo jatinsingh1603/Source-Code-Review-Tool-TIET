@@ -512,9 +512,53 @@ jobs:
         env:
           UV_NO_SYNC: "1"
 
+  airgapped:
+    # The air-gapped bundle end to end (#288): built here with the network, then installed and run
+    # in a container with no network at all. tools/bundle/no_egress.py names any address the run
+    # tries to reach, and the job fails on it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHON_IMAGE: python:3.12-slim-bookworm@sha256:935c3c5b12357a7e10caa9c1e6ca5692344d97cf229832ef584be2cec9fc03df
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked
+      - name: Mirror the OSV, KEV and EPSS data (the one connected step)
+        run: uv run codekavach sca update -e PyPI -e npm
+        env:
+          UV_NO_SYNC: "1"
+          CODEKAVACH_SCA_MIRROR: ${{ runner.temp }}/sca
+      - name: Build the bundle for cp312 on x86_64
+        run: |
+          uv run --with pip python tools/bundle/build_bundle.py --out "${RUNNER_TEMP}/bundle" \
+            --platform manylinux_2_28_x86_64 --python 3.12 --osv-mirror "${RUNNER_TEMP}/sca"
+        env:
+          UV_NO_SYNC: "1"
+      - name: Install and scan with no network
+        run: |
+          bundle="$(find "${RUNNER_TEMP}/bundle" -mindepth 1 -maxdepth 1 -type d -name 'codekavach-airgapped-*' -print -quit)"
+          test -n "${bundle}" || { echo "no bundle was built"; exit 1; }
+          docker run --rm --network none \
+            -v "${bundle}:/bundle:ro" -v "${PWD}/tools/bundle/no_egress.py:/guard/no_egress.py:ro" \
+            -e CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase \
+            -e CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CODEKAVACH_VAULT_PASSPHRASE \
+            -e CODEKAVACH_VAULT_PASSPHRASE="$(openssl rand -hex 24)" \
+            "${PYTHON_IMAGE}" bash -ec '
+              cp -r /bundle /tmp/b && cd /tmp/b && PYTHON=python3 ./install.sh --pip /opt/ck
+              cd ~ && cp -r ~/.local/share/codekavach/kavachbank kavachbank
+              /opt/ck/bin/python -I /guard/no_egress.py --offline doctor --category airgapped
+              /opt/ck/bin/python -I /guard/no_egress.py --offline --no-input scan kavachbank \
+                --provider replay --fail-on none'
+
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance, docs]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance, docs, airgapped]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

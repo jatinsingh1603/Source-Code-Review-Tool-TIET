@@ -2,9 +2,11 @@
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import zipfile
 from datetime import date
 from pathlib import Path
@@ -15,6 +17,8 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from tools.bundle import build_bundle as bb
 from tools.bundle import verify_bundle as vb
+
+from codekavach.config.models.root import Settings
 
 REPO = Path(__file__).resolve().parents[3]
 SCHEMA = json.loads((REPO / "deploy/bundle/MANIFEST.schema.json").read_text(encoding="utf-8"))
@@ -399,3 +403,23 @@ def test_any_single_character_change_of_a_hash_fails(
     assert vb.verify_bundle(bundle).problems == [
         f"part{index}.txt: sha256 does not match the manifest"
     ]
+
+
+def test_the_installer_config_loads_the_rule_packs_and_the_replay_answers(tmp_path: Path) -> None:
+    """install.sh writes a valid config.toml naming the copied rules and cassettes (#288)."""
+    script = (REPO / "deploy" / "bundle" / "install.sh").read_text(encoding="utf-8")
+    found = re.search(r"printf '(# Written by the air-gapped installer\.[^']*)'", script)
+    assert found is not None
+    rules, sample = tmp_path / "rules", tmp_path / "kavachbank"
+    text = found.group(1).replace("\\n", "\n") % (rules, sample)
+    data = tomllib.loads(text)
+    settings = Settings.model_validate({k: v for k, v in data.items() if k != "profile"})
+    assert data["profile"] == "airgapped"
+    assert [Path(p) for p in settings.engines.rule_paths] == [rules / "mit"]
+    replay = settings.llm.providers["replay"]
+    assert replay.kind.value == "replay"
+    ps1 = (REPO / "deploy" / "bundle" / "install.ps1").read_text(encoding="utf-8")
+    assert "[llm.providers.replay]" in ps1 and "cassette_dir" in ps1
+    assert (
+        "--provider replay --fail-on none" in script and "--provider replay --fail-on none" in ps1
+    )

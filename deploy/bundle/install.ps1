@@ -99,10 +99,15 @@ $Rules = Join-Path $DataHome 'rules'
 New-Item -ItemType Directory -Force -Path $Rules | Out-Null
 Copy-Item -Recurse -Force -Path (Join-Path $Here 'rules\*') -Destination $Rules
 Write-Host "    rule packs copied to $Rules"
+# The KavachBank fixture and its recorded answers, for the replay provider named below.
+$Sample = Join-Path $DataHome 'kavachbank'
+New-Item -ItemType Directory -Force -Path $Sample | Out-Null
+Copy-Item -Recurse -Force -Path (Join-Path $Here 'fixtures\kavachbank\*') -Destination $Sample
 $config = Join-Path $ConfigHome 'config.toml'
 if (-not (Test-Path -LiteralPath $config)) {
     $toml = ($Rules -replace '\\', '/') + '/mit'
-    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`"`n`n[engines]`nrule_paths = [`"$toml`"]"
+    $tapes = ($Sample -replace '\\', '/') + '/cassettes'
+    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`"`n`n[engines]`nrule_paths = [`"$toml`"]`n`n[llm.providers.replay]`nkind = `"replay`"`ncassette_dir = `"$tapes`""
     Write-Host "    $config makes the airgapped profile the default"
 } elseif (-not (Select-String -LiteralPath $config -Pattern '^\s*profile\s*=' -Quiet)) {
     Write-Host "    $config exists; add  profile = `"airgapped`"  to make it the default"
@@ -118,8 +123,8 @@ if (Test-Path -LiteralPath (Join-Path $Here 'sca\snapshot.json')) {
 Installed $Prefix\Scripts\codekavach.exe. Next steps:
   `$env:Path = "$Prefix\Scripts;`$env:Path"
   codekavach --offline doctor --category airgapped
-  Copy-Item -Recurse $Here\fixtures\kavachbank `$HOME\kavachbank
-  cd `$HOME; codekavach --offline scan kavachbank --provider replay
+  Copy-Item -Recurse $Sample `$HOME\kavachbank
+  cd `$HOME; codekavach --offline scan kavachbank --provider replay --fail-on none
 Without the Windows credential store, keep the vault key on a passphrase:
   `$env:CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE = 'passphrase'
   `$env:CODEKAVACH_PRIVACY__VAULT__PASSPHRASE = 'env:CODEKAVACH_VAULT_PASSPHRASE'

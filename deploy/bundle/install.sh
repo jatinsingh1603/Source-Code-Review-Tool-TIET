@@ -122,8 +122,11 @@ mkdir -p "${CONFIG_HOME}" && chmod 0700 "${CONFIG_HOME}"
 RULES="${DATA_HOME}/rules"
 mkdir -p "${RULES}" && cp -r rules/. "${RULES}/"
 echo "    rule packs copied to ${RULES}"
+# The KavachBank fixture and its recorded answers, for the replay provider named below.
+SAMPLE="${DATA_HOME}/kavachbank"
+mkdir -p "${SAMPLE}" && cp -r fixtures/kavachbank/. "${SAMPLE}/"
 if [ ! -e "${CONFIG_HOME}/config.toml" ]; then
-    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n\n[engines]\nrule_paths = ["%s/mit"]\n' "${RULES}" > "${CONFIG_HOME}/config.toml" )
+    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n\n[engines]\nrule_paths = ["%s/mit"]\n\n[llm.providers.replay]\nkind = "replay"\ncassette_dir = "%s/cassettes"\n' "${RULES}" "${SAMPLE}" > "${CONFIG_HOME}/config.toml" )
     echo "    ${CONFIG_HOME}/config.toml makes the airgapped profile the default"
 elif ! grep -Eq '^[[:space:]]*profile[[:space:]]*=' "${CONFIG_HOME}/config.toml"; then
     echo "    ${CONFIG_HOME}/config.toml exists; add  profile = \"airgapped\"  to make it the default"
@@ -138,8 +141,8 @@ cat <<EOF
 Installed ${PREFIX}/bin/codekavach. Next steps:
   export PATH=${PREFIX}/bin:\$PATH
   codekavach --offline doctor --category airgapped
-  cp -r ${HERE}/fixtures/kavachbank ~/kavachbank
-  cd ~ && codekavach --offline scan kavachbank --provider replay
+  cp -r ${DATA_HOME}/kavachbank ~/kavachbank
+  cd ~ && codekavach --offline scan kavachbank --provider replay --fail-on none
 Without an OS keyring, keep the vault key on a passphrase:
   export CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase
   export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CODEKAVACH_VAULT_PASSPHRASE
