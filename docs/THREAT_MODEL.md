@@ -9,7 +9,7 @@ key or ADR that implements it, so a claim here can be checked against the code.
 language-model reviewer (E24-01, issue #248), the data-flow diagrams, the STRIDE table per element
 and data flow, the LINDDUN privacy threats and what the tool does not defend against (E40-01,
 issue #289). The executable hostile corpus, the fuzzing targets and the hostile-input review that
-E40-01 also asks for are tracked there and are not all built yet; section 9 says which.
+E40-01 also asks for are listed in section 9; the review says what is still open.
 
 ## 1. Scope and assets
 
@@ -302,8 +302,10 @@ The README section "Known limits" states the privacy side of the same list.
 - **Denial of service by a determined repository.** Limits make a hostile repository fail rather
   than hang, which ends the scan without a result for the affected files.
 
-Built so far for E40-01 (issue #289): this document, the regular-expression audit
-(`tools/dev/audit_regexes.py`), the hostile archive and git builders in `tests/support/hostile.py`
-with `tests/integration/test_hostile_repository.py`, and the renamer fuzzing of E28-02
-(`tests/privacy/test_renamer_fuzz.py`). Not yet built: the `security` and `fuzz` test tiers, the
-remaining hostile builders, the sandbox verification suite and the hostile-input review document.
+Built for E40-01 (issue #289): this document, the regular-expression audit
+(`tools/dev/audit_regexes.py`) with `tests/security/test_regex_budget.py`, the `security` and
+`fuzz` test tiers, the hostile builders in `tests/support/hostile.py` with
+`tests/security/test_hostile_inputs.py` and `tests/integration/test_hostile_repository.py`, the
+fuzzing targets in `tests/fuzz/`, and the engine isolation checks in
+`tests/privacy/test_engine_isolation.py`. What these tests reach and what is still open is in
+`docs/security/hostile-input-review.md`.

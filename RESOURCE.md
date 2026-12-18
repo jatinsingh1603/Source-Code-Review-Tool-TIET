@@ -1188,11 +1188,12 @@ Runtime dependencies of the `codekavach` package itself (`[project.dependencies]
 | tzdata | Apache-2.0 | [GitHub: python/tzdata](https://github.com/python/tzdata) | [integrated] | Time zone database for `zoneinfo` on Windows, which ships none (server extra, Windows only). Added by #337. |
 | cryptography | Apache-2.0 OR BSD-3-Clause | [GitHub: pyca/cryptography](https://github.com/pyca/cryptography); [cryptography.io](https://cryptography.io/) | [integrated] | Ed25519 verification of detached organisation policy signatures (ADR decision D7) and signing for `config policy sign`. Imported lazily, only when a policy public key is configured. Added by E03-31. |
 
-Development-only libraries are not shipped in the wheel. The following one is recorded here because its issue asked for it:
+Development-only libraries are not shipped in the wheel. The following ones are recorded here because their issues asked for them:
 
 | Library | Licence | Link | Role tag | Notes |
 |---|---|---|---|---|
 | jsonschema | MIT | [GitHub: python-jsonschema/jsonschema](https://github.com/python-jsonschema/jsonschema); [python-jsonschema.readthedocs.io](https://python-jsonschema.readthedocs.io/) | [integrated] | `test` dependency group only. It checks that model dumps conform to their JSON Schema (property P5 of `tests/support/model_properties.py`). Its stubs (`types-jsonschema`) are in the `typecheck` group. Added by E02-27. |
+| Atheris | Apache-2.0 | [PyPI: atheris](https://pypi.org/project/atheris/) | [integrated] | Coverage-guided fuzzing engine for `tests/fuzz/runner.py` (E40-01, issue #289). Not a dependency of any group: the runner imports it when it is installed and falls back to hypothesis otherwise, and says which engine it used. Licence read from the 3.1.0 wheel. |
 
 ## 4. LLM provider and open-model documentation
 
