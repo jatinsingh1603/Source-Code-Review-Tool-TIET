@@ -142,6 +142,10 @@
         "max_payload_bytes": 262144,
         "aggregation_budget_pct": 100.0,
         "lifetime_budget_pct": null,
+        "aggregation_scope": "scan",
+        "aggregation_unit": "symbol",
+        "provider_budget_pct": {},
+        "exposure_retention_days": null,
         "rate_per_minute": 60,
         "provider_host_allowlist": [],
         "encrypt_at_rest": true,
@@ -990,7 +994,25 @@
       "line": null,
       "contributors": []
     },
+    "privacy.egress.aggregation_scope": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.egress.aggregation_unit": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "privacy.egress.encrypt_at_rest": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.egress.exposure_retention_days": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1003,6 +1025,12 @@
       "contributors": []
     },
     "privacy.egress.max_payload_bytes": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.egress.provider_budget_pct": {
       "layer": "default",
       "source": null,
       "line": null,

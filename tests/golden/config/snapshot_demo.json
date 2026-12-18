@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "377e2ae3b1abf05f2a7db2a2118efbccea65518a46719ad60de09519d672fbb8",
+  "fingerprint": "c1d09c736762df9cfbf68112368a5ee2324deb6bf68e8b2e92e85d6e111089c7",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -648,7 +648,25 @@
       "line": null,
       "source": null
     },
+    "privacy.egress.aggregation_scope": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.egress.aggregation_unit": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.egress.encrypt_at_rest": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.egress.exposure_retention_days": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -661,6 +679,12 @@
       "source": null
     },
     "privacy.egress.max_payload_bytes": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.egress.provider_budget_pct": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1355,9 +1379,13 @@
       "domain_terms_file": null,
       "egress": {
         "aggregation_budget_pct": 100.0,
+        "aggregation_scope": "scan",
+        "aggregation_unit": "symbol",
         "encrypt_at_rest": true,
+        "exposure_retention_days": null,
         "lifetime_budget_pct": null,
         "max_payload_bytes": 262144,
+        "provider_budget_pct": {},
         "provider_host_allowlist": [],
         "proxy_trust": "none",
         "proxy_url": null,

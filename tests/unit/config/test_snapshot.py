@@ -143,7 +143,7 @@ EXTRA_CANDIDATES: dict[str, list[Any]] = {
 }
 
 
-def _candidates(value: Any, annotation: Any) -> list[Any]:
+def _candidates(value: Any, annotation: Any) -> list[Any]:  # noqa: PLR0911 - one case per type
     choices = [c for c in _choices(annotation) if c != value]
     stripped = _strip(annotation)
     if isinstance(value, bool):
@@ -159,6 +159,8 @@ def _candidates(value: Any, annotation: Any) -> list[Any]:
             + [[c] for c in item_choices if [c] != value]
             + [["extra/**"]]
         )
+    if isinstance(value, dict):
+        return [{"extra": 50}]
     if value is None:
         return [*choices, "extra-value", 100, 10.0, True]
     return [*choices, f"{value}-changed"] if isinstance(value, str) else choices

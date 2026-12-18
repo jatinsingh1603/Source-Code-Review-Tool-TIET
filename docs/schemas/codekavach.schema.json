@@ -216,11 +216,50 @@
           "type": "number",
           "x-ck-restricted": true
         },
+        "aggregation_scope": {
+          "default": "scan",
+          "description": "Window aggregation_budget_pct and provider_budget_pct are measured over: this scan, or every scan kept in the local exposure account.",
+          "enum": [
+            "scan",
+            "engagement"
+          ],
+          "title": "Aggregation Scope",
+          "type": "string",
+          "x-ck-restricted": true
+        },
+        "aggregation_unit": {
+          "default": "symbol",
+          "description": "What the exposure budgets count: distinct files, functions and methods, or lines. Vendored, generated and minified files count in neither numerator nor denominator.",
+          "enum": [
+            "file",
+            "symbol",
+            "line"
+          ],
+          "title": "Aggregation Unit",
+          "type": "string",
+          "x-ck-restricted": true
+        },
         "encrypt_at_rest": {
           "default": true,
           "description": "Encrypt the stored payloads of the egress ledger.",
           "title": "Encrypt At Rest",
           "type": "boolean",
+          "x-ck-restricted": true
+        },
+        "exposure_retention_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Days a scan's record is kept in the local exposure account; older records are pruned when the account is opened. Unset keeps every record.",
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Exposure Retention Days",
           "x-ck-restricted": true
         },
         "lifetime_budget_pct": {
@@ -246,6 +285,15 @@
           "minimum": 1024,
           "title": "Max Payload Bytes",
           "type": "integer",
+          "x-ck-restricted": true
+        },
+        "provider_budget_pct": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "A further ceiling per provider name, in percent of the aggregation unit, over the aggregation_scope window.",
+          "title": "Provider Budget Pct",
+          "type": "object",
           "x-ck-restricted": true
         },
         "provider_host_allowlist": {

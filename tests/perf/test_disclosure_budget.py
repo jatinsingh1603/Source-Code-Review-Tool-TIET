@@ -10,6 +10,8 @@ from pathlib import Path
 import pytest
 
 from codekavach.core.models import ContextKind, ContextRequest
+from codekavach.privacy.egress.aggregation import AggregationBudget as Ceiling
+from codekavach.privacy.egress.aggregation import Denominators, ExposureAccount
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.restore.engine import RestoreEngine
@@ -19,6 +21,7 @@ from codekavach.privacy.slicing.metrics import ScanDisclosure, measure
 from codekavach.privacy.slicing.strategies.enclosing import EnclosingFunctionStrategy
 from codekavach.privacy.vault.keys import KeySource, SecretBytes
 from codekavach.privacy.vault.store import Vault
+from tests.support.payload import segment, slice_of
 from tests.support.perf import assert_within_budget
 from tests.support.perf import measure as time_best
 from tests.support.slicing import candidate_at
@@ -74,3 +77,21 @@ def test_resolve_stays_within_the_slice_budget_plus_one_lookup(engine: RestoreEn
 
     once()
     assert_within_budget(time_best(once, repeat=20), RESOLVE_BUDGET_SECONDS)
+
+
+@pytest.mark.perf
+def test_a_warm_exposure_check_stays_under_two_milliseconds() -> None:
+    """The per-candidate budget check against an account of 500 recorded functions (#252)."""
+    account = ExposureAccount(
+        100_000, unit="symbol", denominators=Denominators(files=500, symbols=5_000, lines=100_000)
+    )
+    for n in range(500):
+        account.record("s", "p", slice_of(segment(f"m{n}.py", 1, ["x"] * 20)), [(f"m{n}.py", "f")])
+    nxt = slice_of(segment("new.py", 1, ["x"] * 20))
+    budget = Ceiling(scan_pct=50.0, engagement_pct=50.0, provider_pct=50.0)
+    assert_within_budget(
+        time_best(
+            lambda: account.would_exceed(budget, "s", "p", nxt, [("new.py", "g")]), repeat=50
+        ),
+        0.002,
+    )

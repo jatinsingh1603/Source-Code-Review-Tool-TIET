@@ -212,6 +212,14 @@ level = "L3"
 # aggregation_budget_pct = 100.0
 #~ Share of a repository that may be disclosed to one provider across every scan of the engagement (the union kept in the local exposure account), in percent. Unset applies aggregation_budget_pct to the engagement as well.
 #? lifetime_budget_pct = 0.0
+#~ Window aggregation_budget_pct and provider_budget_pct are measured over: this scan, or every scan kept in the local exposure account.
+# aggregation_scope = "scan"
+#~ What the exposure budgets count: distinct files, functions and methods, or lines. Vendored, generated and minified files count in neither numerator nor denominator.
+# aggregation_unit = "symbol"
+#~ A further ceiling per provider name, in percent of the aggregation unit, over the aggregation_scope window.
+# provider_budget_pct = {}
+#~ Days a scan's record is kept in the local exposure account; older records are pruned when the account is opened. Unset keeps every record.
+#? exposure_retention_days = 0
 #~ Most requests the guard lets out in any one minute.
 # rate_per_minute = 60
 #~ Hosts a remote provider may be reached on (exact, or *.example.com for subdomains). Empty allows no remote host.

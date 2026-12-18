@@ -20,7 +20,7 @@ from typing import Any, Final
 from tree_sitter import Node
 
 from codekavach.config import Settings
-from codekavach.core.models import Location, RawCode, RepoPath
+from codekavach.core.models import Language, Location, RawCode, RepoPath
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.functions import FunctionRange, function_ranges
 from codekavach.parsing.models import ParsedFile
@@ -41,6 +41,11 @@ def never_send_matcher(settings: Settings) -> NeverSend:
     rules with ``never_send = true`` count.
     """
     return PolicyResolver(settings).is_never_send
+
+
+def _not_counted(file: SourceFile) -> bool:
+    """Third-party or machine-written code: in no exposure numerator or denominator."""
+    return bool(file.is_vendored or file.is_generated or file.is_minified)
 
 
 class ParseIndex:
@@ -73,6 +78,23 @@ class ParseIndex:
     def total_lines(self) -> int:
         """Lines over every file of the inventory: the denominator of a repository fraction."""
         return sum(file.line_count for file in self._files.values())
+
+    def exposure_inventory(self) -> tuple[int, int, int]:
+        """Files with a detected language, their functions and methods, and their lines.
+
+        The denominators of the exposure budget (E26-01): vendored, generated and minified files
+        and files of no detected language count in none of the three. Functions are counted only
+        in parsed files.
+        """
+        files = symbols = lines = 0
+        for path, file in self._files.items():
+            if file.language is Language.UNKNOWN or _not_counted(file):
+                continue
+            files += 1
+            lines += file.line_count
+            if path in self._ast:
+                symbols += len(self.function_ranges_of(path))
+        return files, symbols, lines
 
     def line_count_of(self, path: str) -> int:
         """Lines of ``path`` according to the inventory; ``0`` for a path the scan did not see."""

@@ -76,6 +76,15 @@ def request_timeout(settings: Settings, provider: ProviderSettings) -> Settings:
     return settings.model_copy(update={"llm": llm})
 
 
+def _cache_state(enabled: bool, *, no_send: bool, fresh_names: bool) -> str:
+    """The verdict cache as the run summary states it."""
+    if not enabled:
+        return "off"
+    if fresh_names:
+        return "off: link mode per_request"
+    return "off: nothing sent" if no_send else "on"
+
+
 def _open_session(
     ctx: RunContext, settings: Settings | None = None
 ) -> AbstractContextManager[EgressSession]:
@@ -239,7 +248,11 @@ class LlmReviewStage:
             # per_request pseudonyms make every payload unique, so a cached verdict never matches
             fresh_names = ctx.config.privacy.pseudonym.link_mode == "per_request"
             if fresh_names and llm.cache:
-                _log.info("llm_cache_disabled", reason="link_mode_per_request")
+                _log.info(
+                    "llm_cache_disabled",
+                    reason="link_mode_per_request",
+                    cost="every payload is sent and paid for, even on a rerun of the same scan",
+                )
             managed = ManagedSession.for_settings(
                 egress,
                 provider_settings,
@@ -331,6 +344,7 @@ class LlmReviewStage:
             **counts.as_dict(),
             usage=managed.budget.summary(),
             retries=managed.retries,
+            cache=_cache_state(llm.cache, no_send=ctx.no_send, fresh_names=fresh_names),
         )
         _write_usage(ctx, provider.id, managed.budget.summary(), managed.retries)
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)

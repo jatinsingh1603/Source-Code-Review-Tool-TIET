@@ -241,6 +241,43 @@ class EgressSettings(SectionModel):
         ),
         json_schema_extra={"minimum": 0.1, "maximum": 100.0} | restricted(),
     )
+    aggregation_scope: Literal["scan", "engagement"] = Field(
+        default="scan",
+        description=(
+            "Window aggregation_budget_pct and provider_budget_pct are measured over: this scan, "
+            "or every scan kept in the local exposure account."
+        ),
+        json_schema_extra=restricted(),
+    )
+    aggregation_unit: Literal["file", "symbol", "line"] = Field(
+        default="symbol",
+        description=(
+            "What the exposure budgets count: distinct files, functions and methods, or lines. "
+            "Vendored, generated and minified files count in neither numerator nor denominator."
+        ),
+        json_schema_extra=restricted(),
+    )
+    provider_budget_pct: dict[
+        str,
+        Annotated[float, float_in_range(0.1, 100.0, "privacy.egress.provider_budget_pct")],
+    ] = Field(
+        default_factory=dict,
+        description=(
+            "A further ceiling per provider name, in percent of the aggregation unit, over the "
+            "aggregation_scope window."
+        ),
+        json_schema_extra=restricted(),
+    )
+    exposure_retention_days: (
+        Annotated[int, in_range(1, 3_650, "privacy.egress.exposure_retention_days")] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Days a scan's record is kept in the local exposure account; older records are pruned "
+            "when the account is opened. Unset keeps every record."
+        ),
+        json_schema_extra={"minimum": 1, "maximum": 3_650} | restricted(),
+    )
     rate_per_minute: Annotated[int, in_range(1, 100_000, "privacy.egress.rate_per_minute")] = Field(
         default=60,
         description="Most requests the guard lets out in any one minute.",

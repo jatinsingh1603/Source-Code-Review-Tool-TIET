@@ -76,7 +76,7 @@ DEFECT_EXPECTATIONS: Final[Mapping[PrivacyDefect, frozenset[str]]] = {
         {"tests/unit/privacy/policy/test_engine.py::test_path_axis_tightens"}
     ),
     PrivacyDefect.EXPOSURE_NEVER_INCREMENTS: frozenset(
-        {"tests/unit/privacy/test_aggregation.py::test_union_not_sum"}
+        {"tests/unit/privacy/egress/test_aggregation.py::test_union_not_sum"}
     ),
     PrivacyDefect.SCANNER_REMOVED_RESIDUAL_SECRET: frozenset(
         {f"{_SCANNERS}::test_the_six_scanners_register_with_stable_ids"}

@@ -107,6 +107,11 @@ class IntervalSet:
         return gained
 
 
+def function_keys(slice_: CodeSlice, index: ParseIndex) -> frozenset[tuple[str, str]]:
+    """The functions whose full range a segment of the slice overlaps, as ``(path, name)``."""
+    return _function_keys(slice_, index)
+
+
 def _function_keys(slice_: CodeSlice, index: ParseIndex) -> frozenset[tuple[str, str]]:
     """The functions whose full range a segment of the slice overlaps, as ``(path, name)``."""
     keys: set[tuple[str, str]] = set()

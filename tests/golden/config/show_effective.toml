@@ -132,12 +132,16 @@ timeout_seconds = 5.0
 [privacy.egress]
 max_payload_bytes = 262144
 aggregation_budget_pct = 100.0
+aggregation_scope = "scan"
+aggregation_unit = "symbol"
 rate_per_minute = 60
 provider_host_allowlist = []
 encrypt_at_rest = true
 ticket_ttl_seconds = 60
 scanner_timeout_seconds = 5.0
 proxy_trust = "none"
+
+[privacy.egress.provider_budget_pct]
 
 [privacy.pseudonym]
 link_mode = "per_scan"

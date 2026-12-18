@@ -90,7 +90,13 @@ from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
 from codekavach.privacy.detect.terms import register_term_detector
-from codekavach.privacy.egress.aggregation import AggregationBudget, ExposureAccount
+from codekavach.privacy.egress.aggregation import (
+    ACCOUNT_FILE,
+    AggregationBudget,
+    Denominators,
+    ExposureAccount,
+    key_from_salt,
+)
 from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.ir.extract import FactExtractor
@@ -105,6 +111,7 @@ from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.linkage import (
     SALT_MODES,
     LinkMode,
+    measure_linkability,
     request_nonce,
     requires_fresh_mappings,
     salt_for,
@@ -114,7 +121,7 @@ from codekavach.privacy.redact.redactor import Redactor
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.index import ParseIndex
-from codekavach.privacy.slicing.metrics import ScanDisclosure
+from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
 from codekavach.privacy.slicing.select import StrategySelector
 from codekavach.privacy.slicing.stubs import is_valid_summary
 from codekavach.privacy.vault.errors import VaultError
@@ -437,17 +444,21 @@ class PrivacyPrepareStage:
             never_send=policy.is_never_send,
         )
         disclosure = ScanDisclosure.for_index(index)
-        ceiling = ctx.config.privacy.egress.aggregation_budget_pct
-        lifetime = ctx.config.privacy.egress.lifetime_budget_pct
+        egress = ctx.config.privacy.egress
+        ceiling = egress.aggregation_budget_pct
+        provider_id, _ = ctx.config.llm.selected_provider()
         budget_limit = AggregationBudget(
-            scan_pct=ceiling, engagement_pct=ceiling if lifetime is None else lifetime
+            scan_pct=ceiling,
+            engagement_pct=ceiling
+            if egress.lifetime_budget_pct is None
+            else egress.lifetime_budget_pct,
+            provider_pct=egress.provider_budget_pct.get(provider_id, 100.0),
+            scope=egress.aggregation_scope,
         )
         over_budget: set[str] = set()
-        provider_id, _ = ctx.config.llm.selected_provider()
-        account = (
-            ExposureAccount(index.total_lines, path=ctx.state_dir / "exposure.json")
-            if ctx.state_dir is not None
-            else ExposureAccount(index.total_lines)
+        counted_files, counted_symbols, counted_lines = index.exposure_inventory()
+        denominators = Denominators(
+            files=counted_files, symbols=counted_symbols, lines=counted_lines
         )
         registry = detector_registry(ctx.config)
         numbering = PlaceholderNumbering(ctx.scan_salt)
@@ -473,6 +484,14 @@ class PrivacyPrepareStage:
             settings=ctx.config,
             create=True,
         ) as vault:
+            account = ExposureAccount(
+                index.total_lines,
+                path=ctx.state_dir / ACCOUNT_FILE,
+                key=key_from_salt(vault.salt()),  # the project salt stays in the vault
+                unit=egress.aggregation_unit,
+                denominators=denominators,
+                retention_days=egress.exposure_retention_days,
+            )
             if SALT_MODES[link_mode] == "project":  # per_engagement: one name in every scan
                 generator = PseudonymGenerator(
                     salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
@@ -510,10 +529,16 @@ class PrivacyPrepareStage:
                 key = str(outcome.payload.candidate_id)
                 if outcome.record is not None:
                     records.append(outcome.record)  # L4: no code line leaves, none disclosed
-                elif account.would_exceed(budget_limit, ctx.scan_id, provider_id, outcome.slice_):
+                elif account.would_exceed(
+                    budget_limit,
+                    ctx.scan_id,
+                    provider_id,
+                    outcome.slice_,
+                    shown := function_keys(outcome.slice_, index),
+                ):
                     over_budget.add(key)  # not disclosed; the guard blocks and ledgers it
                 else:
-                    account.record(ctx.scan_id, provider_id, outcome.slice_)
+                    account.record(ctx.scan_id, provider_id, outcome.slice_, shown)
                     disclosure.record(outcome.slice_, index)
                 payloads.append(outcome.payload)
 
@@ -600,7 +625,21 @@ class PrivacyPrepareStage:
         _POLICIES[ctx.scan_id] = {
             str(row.candidate_id): (row.policy_hash, row.rule_key) for row in decisions
         }
-        ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=disclosure.as_attestation_rows()))
+        exposure = account.attestation_rows(provider_id, ctx.scan_id)
+        linkability = measure_linkability(payloads)
+        exposure = (
+            *exposure,
+            ("link_mode", link_mode.value),
+            ("linkability_shared_pct", f"{100 * linkability.shared_fraction:.2f}"),
+            ("linkability_linked_pairs", str(linkability.linked_pairs)),
+            ("linkability_co_occurrences", str(linkability.co_occurrences)),
+        )
+        rows = (
+            *disclosure.as_attestation_rows(),
+            *exposure,
+            ("budget_blocked", str(len(over_budget))),
+        )
+        ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=rows))
         ctx.artefacts.put(keys.POLICY_DECISIONS, decisions)
         ctx.artefacts.put(keys.SLICES, slices)
         ctx.artefacts.put(keys.FACT_RECORDS, records)

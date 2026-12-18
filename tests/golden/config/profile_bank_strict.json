@@ -167,9 +167,13 @@
     "domain_terms_file": null,
     "egress": {
       "aggregation_budget_pct": 100.0,
+      "aggregation_scope": "scan",
+      "aggregation_unit": "symbol",
       "encrypt_at_rest": true,
+      "exposure_retention_days": null,
       "lifetime_budget_pct": null,
       "max_payload_bytes": 262144,
+      "provider_budget_pct": {},
       "provider_host_allowlist": [],
       "proxy_trust": "none",
       "proxy_url": null,
