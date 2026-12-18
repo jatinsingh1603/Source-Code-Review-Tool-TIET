@@ -2,8 +2,9 @@
 
 Dispatches each file by name and content to a checker (Dockerfile, docker-compose, Kubernetes,
 Terraform, GitHub Actions, application config) and publishes one ``misconfiguration`` candidate per
-issue as this stage's part of ``candidates.raw``. Messages are fixed text: they never quote the
-file's values. ``engines.native.iac = false`` disables the stage.
+issue as this stage's part of ``candidates.raw``. Every file is also checked for text addressed to a
+language model and for hidden or bidirectional Unicode (``directives``, E24-01). Messages are fixed
+text: they never quote the file's values. ``engines.native.iac = false`` disables the stage.
 """
 
 import re
@@ -14,6 +15,7 @@ from typing import Final
 from codekavach.analysis.iac.actions import check_workflow
 from codekavach.analysis.iac.appconfig import check_appconfig, is_config_path
 from codekavach.analysis.iac.common import Issue
+from codekavach.analysis.iac.directives import check_directives
 from codekavach.analysis.iac.docker import check_compose, check_dockerfile, compose_like
 from codekavach.analysis.iac.k8s import check_k8s, is_manifest
 from codekavach.analysis.iac.terraform import check_terraform
@@ -132,4 +134,7 @@ class AnalyseIacStage:
                     ctx.fail_item(f"file:{file.sha256[:16]}", "check_failed")
                     continue
                 found.extend(candidates_for(file.path, file.language, text, issues))
+            directives = check_directives(file.path, file.language, text)
+            if directives:
+                found.extend(candidates_for(file.path, file.language, text, directives))
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, found)

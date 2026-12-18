@@ -561,6 +561,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.iac.actions",
         "codekavach.analysis.iac.appconfig",
         "codekavach.analysis.iac.common",
+        "codekavach.analysis.iac.directives",
         "codekavach.analysis.iac.docker",
         "codekavach.analysis.iac.k8s",
         "codekavach.analysis.iac.stage",
