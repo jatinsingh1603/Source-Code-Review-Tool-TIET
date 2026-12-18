@@ -1,0 +1,2389 @@
+{
+  "coverage": {
+    "by_language": [
+      [
+        "Python",
+        1
+      ]
+    ],
+    "candidates_reviewed_by_llm": 1,
+    "candidates_total": 1,
+    "files_analysed": 12,
+    "files_discovered": 12,
+    "files_reviewed": [],
+    "lines_analysed": 900,
+    "not_reviewed": []
+  },
+  "executive_summary": [
+    {
+      "bullets": [],
+      "facts_used": [
+        "total",
+        "by_severity",
+        "files_analysed",
+        "lines_analysed",
+        "posture"
+      ],
+      "heading": "Overview",
+      "id": "overview",
+      "paragraphs": [
+        "Example Bank commissioned a secure source code review of KavachBank. The review was performed on 05 October 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 12 files and 900 lines of Python code were analysed.",
+        "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one was closed by the reviewers (fixed, false positive or accepted risk). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
+      ],
+      "provenance": "template",
+      "template_version": "v1"
+    },
+    {
+      "bullets": [
+        "CK-2026-001 (Critical): SQL built from request input. An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
+        "CK-2026-002 (High): Hard-coded credential. Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
+        "CK-2026-003 (High): Vulnerable dependency requests 2.19.0. Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
+        "CK-2026-004 (High): -rm -rf / reaches a shell. An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
+        "CK-2026-005 (High): Path traversal in download handler. An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents."
+      ],
+      "facts_used": [
+        "views"
+      ],
+      "heading": "Most significant findings",
+      "id": "key_findings",
+      "paragraphs": [],
+      "provenance": "template",
+      "template_version": "v1"
+    },
+    {
+      "bullets": [],
+      "facts_used": [
+        "top_cwes",
+        "top_owasp"
+      ],
+      "heading": "Where the weaknesses concentrate",
+      "id": "concentration",
+      "paragraphs": [
+        "The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of Hard-coded Credentials (1); CWE-1395 Dependency on Vulnerable Third-Party Component (1). By OWASP Top 10 category the largest group is A03 Injection (12 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance."
+      ],
+      "provenance": "template",
+      "template_version": "v1"
+    },
+    {
+      "bullets": [
+        "Immediate (within 7 days): Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text. [CK-2026-001]",
+        "Short term (within 30 days): Upgrade the component to a fixed version, or remove it if it is not needed. [CK-2026-003]",
+        "Short term (within 30 days): Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list. [CK-2026-004]",
+        "Medium term (within 90 days): Require an anti-CSRF token or SameSite cookies on state-changing requests. [CK-2026-008]",
+        "Medium term (within 90 days): Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent. [CK-2026-006]",
+        "Planned (next release cycle): Return generic error messages and log the details server-side. [CK-2026-011]",
+        "Planned (next release cycle): Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login. [CK-2026-010]",
+        "Opportunistic (as part of routine hardening): Disable debug mode and remove debug endpoints from production builds. [CK-2026-012]",
+        "Embed the deterministic rules in CI so that the weakness classes found here are blocked at pull-request time, and schedule a retest once the fixes are deployed."
+      ],
+      "facts_used": [
+        "roadmap"
+      ],
+      "heading": "Strategic recommendations",
+      "id": "recommendations",
+      "paragraphs": [],
+      "provenance": "template",
+      "template_version": "v1"
+    }
+  ],
+  "findings": [
+    {
+      "asvs": [
+        "V5.3.4",
+        "V5.3.5"
+      ],
+      "audit": {
+        "cause": "A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value.",
+        "condition": "SQL built from request input (src/bank/accounts.py:88)",
+        "consequence": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
+        "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
+      },
+      "capec": [
+        "CAPEC-66"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        89
+      ],
+      "cwe_names": [
+        "SQL Injection"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000001",
+      "fingerprint": "ckfp1:00000000000000000000000000000001",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Immediate",
+      "lane_window": "within 7 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P1",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
+      "remediation_short_term": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+      "report_id": "CK-2026-001",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "critical",
+      "severity_rank": 5,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "SQL built from request input",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V2.10.4",
+        "V6.4.1"
+      ],
+      "audit": {
+        "cause": "A credential such as a password, API key or token is embedded in the source code.",
+        "condition": "Hard-coded credential (config/settings.py:2)",
+        "consequence": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
+        "corrective_action": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.10.4; OWASP ASVS V6.4.1; CWE-798"
+      },
+      "capec": [
+        "CAPEC-191"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        798
+      ],
+      "cwe_names": [
+        "Use of Hard-coded Credentials"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 2,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 1,
+              "text": "x = 1"
+            },
+            {
+              "marked": true,
+              "number": 2,
+              "text": "aws_key = \"AK********\""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 1,
+          "path": "config/settings.py",
+          "role": "primary",
+          "start_line": 2
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000010",
+      "fingerprint": "ckfp1:0000000000000000000000000000000a",
+      "first_seen_scan_id": null,
+      "flow": [],
+      "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "config/settings.py:2"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 2,
+      "primary_path": "config/settings.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-798: Use of Hard-coded Credentials",
+          "https://cwe.mitre.org/data/definitions/798.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
+      "remediation_short_term": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.",
+      "report_id": "CK-2026-002",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": null,
+      "title": "Hard-coded credential",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V14.2.1"
+      ],
+      "audit": {
+        "cause": "The project depends on a third-party component version with a published vulnerability.",
+        "condition": "Vulnerable dependency requests 2.19.0 (requirements.txt:3)",
+        "consequence": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
+        "corrective_action": "Upgrade the component to a fixed version, or remove it if it is not needed.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.2.1; CWE-1395"
+      },
+      "capec": [
+        "CAPEC-673"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        1395
+      ],
+      "cwe_names": [
+        "Dependency on Vulnerable Third-Party Component"
+      ],
+      "cwe_top25": false,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "osv:GHSA-x84v-xcm2-53pg"
+      ],
+      "engine": "osv",
+      "evidence": [],
+      "finding_id": "find_01ARYZ6S410000000000000011",
+      "fingerprint": "ckfp1:0000000000000000000000000000000b",
+      "first_seen_scan_id": null,
+      "flow": [],
+      "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "requirements.txt:3"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 3,
+      "primary_path": "requirements.txt",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-1395: Dependency on Vulnerable Third-Party Component",
+          "https://cwe.mitre.org/data/definitions/1395.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Run software composition analysis in CI, keep an SBOM, and automate dependency updates.",
+      "remediation_short_term": "Upgrade the component to a fixed version, or remove it if it is not needed.",
+      "report_id": "CK-2026-003",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "GHSA-x84v-xcm2-53pg",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Vulnerable dependency requests 2.19.0",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V5.3.8"
+      ],
+      "audit": {
+        "cause": "The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
+        "condition": "-rm -rf / reaches a shell (src/bank/accounts.py:88)",
+        "consequence": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
+        "corrective_action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.8; CWE-78"
+      },
+      "capec": [
+        "CAPEC-88"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        78
+      ],
+      "cwe_names": [
+        "OS Command Injection"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000002",
+      "fingerprint": "ckfp1:00000000000000000000000000000002",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-78: OS Command Injection",
+          "https://cwe.mitre.org/data/definitions/78.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
+      "remediation_short_term": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
+      "report_id": "CK-2026-004",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "-rm -rf / reaches a shell",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V12.3.1"
+      ],
+      "audit": {
+        "cause": "A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory.",
+        "condition": "Path traversal in download handler (src/bank/accounts.py:88)",
+        "consequence": "An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents.",
+        "corrective_action": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V12.3.1; CWE-22"
+      },
+      "capec": [
+        "CAPEC-126"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        22
+      ],
+      "cwe_names": [
+        "Path Traversal"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000003",
+      "fingerprint": "ckfp1:00000000000000000000000000000003",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Short term",
+      "lane_window": "within 30 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P2",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-22: Path Traversal",
+          "https://cwe.mitre.org/data/definitions/22.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Centralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs.",
+      "remediation_short_term": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
+      "report_id": "CK-2026-005",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "high",
+      "severity_rank": 4,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Path traversal in download handler",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V5.3.3"
+      ],
+      "audit": {
+        "cause": "Data from the request is written into an HTML response without context-aware output encoding, so a browser may interpret it as markup or script.",
+        "condition": "=HYPERLINK title from a crafted rule (src/bank/accounts.py:88)",
+        "consequence": "An attacker can execute script in a victim's browser session, steal session tokens, perform actions as the victim and deface or phish from a trusted origin.",
+        "corrective_action": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.3; CWE-79"
+      },
+      "capec": [
+        "CAPEC-63"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        79
+      ],
+      "cwe_names": [
+        "Cross-site Scripting"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000004",
+      "fingerprint": "ckfp1:00000000000000000000000000000004",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can execute script in a victim's browser session, steal session tokens, perform actions as the victim and deface or phish from a trusted origin.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Medium term",
+      "lane_window": "within 90 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P3",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-79: Cross-site Scripting",
+          "https://cwe.mitre.org/data/definitions/79.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Adopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies.",
+      "remediation_short_term": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
+      "report_id": "CK-2026-006",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "medium",
+      "severity_rank": 3,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "=HYPERLINK title from a crafted rule",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V5.1.5"
+      ],
+      "audit": {
+        "cause": "The application redirects to a URL taken from the request without validation.",
+        "condition": "Open redirect after login (src/bank/accounts.py:88)",
+        "consequence": "Attackers can use the trusted domain to redirect victims to phishing pages.",
+        "corrective_action": "Redirect only to relative paths or allow-listed destinations.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.1.5; CWE-601"
+      },
+      "capec": [
+        "CAPEC-194"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        601
+      ],
+      "cwe_names": [
+        "Open Redirect"
+      ],
+      "cwe_top25": false,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000005",
+      "fingerprint": "ckfp1:00000000000000000000000000000005",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "Attackers can use the trusted domain to redirect victims to phishing pages.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Medium term",
+      "lane_window": "within 90 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P3",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-601: Open Redirect",
+          "https://cwe.mitre.org/data/definitions/601.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Replace URL parameters with server-side redirect identifiers.",
+      "remediation_short_term": "Redirect only to relative paths or allow-listed destinations.",
+      "report_id": "CK-2026-007",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "medium",
+      "severity_rank": 3,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Open redirect after login",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V4.2.2"
+      ],
+      "audit": {
+        "cause": "A state-changing request is accepted without verifying that the user intended it.",
+        "condition": "Ping @octocat about #42 | pipes (src/bank/accounts.py:88)",
+        "consequence": "An attacker can cause a logged-in user's browser to perform actions on their behalf.",
+        "corrective_action": "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V4.2.2; CWE-352"
+      },
+      "capec": [
+        "CAPEC-62"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        352
+      ],
+      "cwe_names": [
+        "Cross-Site Request Forgery"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000006",
+      "fingerprint": "ckfp1:00000000000000000000000000000006",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can cause a logged-in user's browser to perform actions on their behalf.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Medium term",
+      "lane_window": "within 90 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P3",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-352: Cross-Site Request Forgery",
+          "https://cwe.mitre.org/data/definitions/352.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Enable framework CSRF protection globally.",
+      "remediation_short_term": "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
+      "report_id": "CK-2026-008",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "medium",
+      "severity_rank": 3,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Ping @octocat about #42 | pipes",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V5.3.4",
+        "V5.3.5"
+      ],
+      "audit": {
+        "cause": "A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value.",
+        "condition": "Suppressed SQL string (src/bank/accounts.py:88)",
+        "consequence": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
+        "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
+      },
+      "capec": [
+        "CAPEC-66"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        89
+      ],
+      "cwe_names": [
+        "SQL Injection"
+      ],
+      "cwe_top25": true,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000012",
+      "fingerprint": "ckfp1:0000000000000000000000000000000c",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Medium term",
+      "lane_window": "within 90 days",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P3",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
+      "remediation_short_term": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+      "report_id": "CK-2026-009",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "medium",
+      "severity_rank": 3,
+      "status": "suppressed",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Suppressed SQL string",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V2.4.1",
+        "V6.2.2"
+      ],
+      "audit": {
+        "cause": "The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
+        "condition": "Weak hash for session tokens (src/bank/accounts.py:88)",
+        "consequence": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
+        "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.4.1; OWASP ASVS V6.2.2; CWE-327"
+      },
+      "capec": [
+        "CAPEC-97"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        327
+      ],
+      "cwe_names": [
+        "Use of a Broken or Risky Cryptographic Algorithm"
+      ],
+      "cwe_top25": false,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000007",
+      "fingerprint": "ckfp1:00000000000000000000000000000007",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Planned",
+      "lane_window": "next release cycle",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P4",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-327: Use of a Broken or Risky Cryptographic Algorithm",
+          "https://cwe.mitre.org/data/definitions/327.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "medium",
+      "remediation_long_term": "Maintain an approved-algorithms list, wrap cryptography in a small vetted internal library, and add a CI check that rejects deprecated primitives.",
+      "remediation_short_term": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
+      "report_id": "CK-2026-010",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "low",
+      "severity_rank": 2,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Weak hash for session tokens",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V7.4.1"
+      ],
+      "audit": {
+        "cause": "Error responses include stack traces or internal details.",
+        "condition": "Verbose error page (src/bank/accounts.py:88)",
+        "consequence": "Attackers learn internal structure, versions and paths that ease further attacks.",
+        "corrective_action": "Return generic error messages and log the details server-side.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V7.4.1; CWE-209"
+      },
+      "capec": [
+        "CAPEC-54"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        209
+      ],
+      "cwe_names": [
+        "Information Exposure Through an Error Message"
+      ],
+      "cwe_top25": false,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000008",
+      "fingerprint": "ckfp1:00000000000000000000000000000008",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "Attackers learn internal structure, versions and paths that ease further attacks.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Planned",
+      "lane_window": "next release cycle",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P4",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-209: Information Exposure Through an Error Message",
+          "https://cwe.mitre.org/data/definitions/209.html"
+        ],
+        [
+          "OWASP Cheat Sheet Series",
+          "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Install a global error handler that sanitises responses.",
+      "remediation_short_term": "Return generic error messages and log the details server-side.",
+      "report_id": "CK-2026-011",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "low",
+      "severity_rank": 2,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Verbose error page",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    },
+    {
+      "asvs": [
+        "V14.3.2"
+      ],
+      "audit": {
+        "cause": "Debug features or debug mode are left enabled in deployable code.",
+        "condition": "Debug flag left on (src/bank/accounts.py:88)",
+        "consequence": "Debug endpoints and verbose errors disclose internals and can allow code execution.",
+        "corrective_action": "Disable debug mode and remove debug endpoints from production builds.",
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.3.2; CWE-489"
+      },
+      "capec": [
+        "CAPEC-121"
+      ],
+      "compliance": [
+        {
+          "clause": "6.2.4",
+          "derived": false,
+          "framework": "PCI DSS 4.0",
+          "title": null
+        }
+      ],
+      "confidence": "high",
+      "cwe": [
+        489
+      ],
+      "cwe_names": [
+        "Active Debug Code"
+      ],
+      "cwe_top25": false,
+      "description": "The query string is built by concatenating the owner parameter.",
+      "detected_by": [
+        "codekavach-rules:python.sqli.string-concat"
+      ],
+      "engine": "codekavach-rules",
+      "evidence": [
+        {
+          "caption": null,
+          "clipped": false,
+          "end_line": 88,
+          "language": "python",
+          "lines": [
+            {
+              "marked": false,
+              "number": 86,
+              "text": "    def find_by_owner(self, owner):"
+            },
+            {
+              "marked": false,
+              "number": 87,
+              "text": "        cur = self.conn.cursor()"
+            },
+            {
+              "marked": true,
+              "number": 88,
+              "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")"
+            },
+            {
+              "marked": false,
+              "number": 89,
+              "text": "        return cur.fetchall()"
+            },
+            {
+              "marked": false,
+              "number": 90,
+              "text": ""
+            }
+          ],
+          "masked_at_source": false,
+          "masked_values": 0,
+          "path": "src/bank/accounts.py",
+          "role": "primary",
+          "start_line": 88
+        }
+      ],
+      "finding_id": "find_01ARYZ6S410000000000000009",
+      "fingerprint": "ckfp1:00000000000000000000000000000009",
+      "first_seen_scan_id": null,
+      "flow": [
+        {
+          "index": 1,
+          "line": 86,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "source",
+          "symbol": "AccountRepo.find_by_owner"
+        },
+        {
+          "index": 2,
+          "line": 88,
+          "note": null,
+          "path": "src/bank/accounts.py",
+          "role": "sink",
+          "symbol": "AccountRepo.find_by_owner"
+        }
+      ],
+      "impact": "Debug endpoints and verbose errors disclose internals and can allow code execution.",
+      "impact_level": 4,
+      "kind": "vulnerability",
+      "lane": "Opportunistic",
+      "lane_window": "as part of routine hardening",
+      "language": "python",
+      "likelihood": 4,
+      "likelihood_rationale": "The owner parameter comes from a request.",
+      "locations": [
+        "src/bank/accounts.py:88"
+      ],
+      "origin": "deterministic",
+      "owasp": [
+        {
+          "clause": "A03",
+          "derived": false,
+          "framework": "OWASP Top 10",
+          "title": "Injection"
+        }
+      ],
+      "primary_line": 88,
+      "primary_path": "src/bank/accounts.py",
+      "priority": "P5",
+      "rating": {
+        "adjustments": [],
+        "cvss31_score": null,
+        "cvss31_vector": null,
+        "cvss4_nomenclature": null,
+        "cvss4_score": 9.3,
+        "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+        "epss": null,
+        "kev": null,
+        "matrix_label": null,
+        "owasp_impact_band": null,
+        "owasp_likelihood_band": null,
+        "owasp_overall": null,
+        "severity_source": null,
+        "top25_rank": null
+      },
+      "references": [
+        [
+          "CWE-89",
+          "https://cwe.mitre.org/data/definitions/89.html"
+        ],
+        [
+          "MITRE CWE-489: Active Debug Code",
+          "https://cwe.mitre.org/data/definitions/489.html"
+        ]
+      ],
+      "remediation_effort": "low",
+      "remediation_long_term": "Make production configuration the default and check it in CI.",
+      "remediation_short_term": "Disable debug mode and remove debug endpoints from production builds.",
+      "report_id": "CK-2026-012",
+      "risk_band": "high",
+      "risk_score": 16,
+      "rule_id": "python.sqli.string-concat",
+      "severity": "info",
+      "severity_rank": 1,
+      "status": "open",
+      "symbol": "AccountRepo.find_by_owner",
+      "title": "Debug flag left on",
+      "verdict": {
+        "confidence": "high",
+        "is_vulnerable": true,
+        "ledger_seq": 1,
+        "level": "L3",
+        "model": "mock-1",
+        "provider": "mock",
+        "reasoning": "owner flows into cur.execute through string concatenation.",
+        "task": "triage"
+      }
+    }
+  ],
+  "format_version": 1,
+  "limitations": [
+    {
+      "id": "L-1",
+      "kind": "technique",
+      "statement": "Static analysis only: the application was not executed, so runtime configuration, deployed infrastructure and third-party services were not tested."
+    },
+    {
+      "id": "L-2",
+      "kind": "coverage",
+      "statement": "Rule and taint coverage is limited to the languages and frameworks the rule packs model; business-logic flaws that do not match a rule may be missed."
+    },
+    {
+      "id": "L-3",
+      "kind": "model",
+      "statement": "Model-assisted assessments are probabilistic and advisory. They lower or raise confidence but never remove a deterministic finding from this report."
+    },
+    {
+      "id": "L-4",
+      "kind": "dependencies",
+      "statement": "Known-vulnerable third-party components are reported only where an engine for dependency analysis was enabled for the run."
+    },
+    {
+      "id": "L-5",
+      "kind": "model",
+      "statement": "No live language model was used in this run; model verdicts, where shown, come from the offline provider."
+    }
+  ],
+  "privacy_attestation": {
+    "chain_detail": null,
+    "chain_ok": null,
+    "comments_retained": false,
+    "default_level": "L3",
+    "disclosure": [],
+    "entries_by_outcome": [],
+    "ledger_entries": 0,
+    "ledger_head_hash": null,
+    "levels": [],
+    "levels_by_path_group": [],
+    "levels_by_provider": [],
+    "model": "mock-1",
+    "never_send_paths": 0,
+    "not_covered": "What this attestation does not cover. The zero-leak check is verbatim: it looks for the listed terms as written and does not detect a term that was paraphrased, split or encoded. The structure of the code, its control flow, the libraries it uses and the technology stack are still disclosed to the model whatever the privacy level. Structural leakage, meaning what an observer could infer from that structure, is measured separately by the evaluation harness and is not part of this check.",
+    "offline_notice": "This run used the mock provider, which answers locally. The ledger therefore shows what would have left the environment, not what did: no connection to any model was made.",
+    "placeholders_by_type": [],
+    "placeholders_counted": false,
+    "policy_hash": null,
+    "policy_hashes_seen": 0,
+    "provider": "mock",
+    "provider_is_local": true,
+    "requests_blocked": 0,
+    "requests_sent": 0,
+    "retention": "kept until the vault is destroyed",
+    "tokens_completion": 0,
+    "tokens_prompt": 0,
+    "zero_leak": {
+      "checked": false,
+      "occurrences": 0,
+      "passed": false,
+      "terms_checked": 0
+    }
+  },
+  "report": {
+    "classification": "Confidential",
+    "generated_at": "2026-10-05T04:30:00+00:00",
+    "id": "CK-RPT-2026-00000000",
+    "prepared_by": "CodeKavach Security Review",
+    "prepared_for": "Example Bank",
+    "project": "KavachBank",
+    "title": "Secure Source Code Review",
+    "version": "1.0"
+  },
+  "roadmap": [
+    {
+      "action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+      "effort": "low",
+      "lane": "Immediate",
+      "priority": "P1",
+      "report_ids": [
+        "CK-2026-001"
+      ],
+      "severity": "critical",
+      "theme": "SQL Injection",
+      "window": "within 7 days"
+    },
+    {
+      "action": "Upgrade the component to a fixed version, or remove it if it is not needed.",
+      "effort": "low",
+      "lane": "Short term",
+      "priority": "P2",
+      "report_ids": [
+        "CK-2026-003"
+      ],
+      "severity": "high",
+      "theme": "Dependency on Vulnerable Third-Party Component",
+      "window": "within 30 days"
+    },
+    {
+      "action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
+      "effort": "low",
+      "lane": "Short term",
+      "priority": "P2",
+      "report_ids": [
+        "CK-2026-004"
+      ],
+      "severity": "high",
+      "theme": "OS Command Injection",
+      "window": "within 30 days"
+    },
+    {
+      "action": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
+      "effort": "low",
+      "lane": "Short term",
+      "priority": "P2",
+      "report_ids": [
+        "CK-2026-005"
+      ],
+      "severity": "high",
+      "theme": "Path Traversal",
+      "window": "within 30 days"
+    },
+    {
+      "action": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.",
+      "effort": "low",
+      "lane": "Short term",
+      "priority": "P2",
+      "report_ids": [
+        "CK-2026-002"
+      ],
+      "severity": "high",
+      "theme": "Use of Hard-coded Credentials",
+      "window": "within 30 days"
+    },
+    {
+      "action": "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
+      "effort": "low",
+      "lane": "Medium term",
+      "priority": "P3",
+      "report_ids": [
+        "CK-2026-008"
+      ],
+      "severity": "medium",
+      "theme": "Cross-Site Request Forgery",
+      "window": "within 90 days"
+    },
+    {
+      "action": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
+      "effort": "low",
+      "lane": "Medium term",
+      "priority": "P3",
+      "report_ids": [
+        "CK-2026-006"
+      ],
+      "severity": "medium",
+      "theme": "Cross-site Scripting",
+      "window": "within 90 days"
+    },
+    {
+      "action": "Redirect only to relative paths or allow-listed destinations.",
+      "effort": "low",
+      "lane": "Medium term",
+      "priority": "P3",
+      "report_ids": [
+        "CK-2026-007"
+      ],
+      "severity": "medium",
+      "theme": "Open Redirect",
+      "window": "within 90 days"
+    },
+    {
+      "action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
+      "effort": "low",
+      "lane": "Medium term",
+      "priority": "P3",
+      "report_ids": [
+        "CK-2026-009"
+      ],
+      "severity": "medium",
+      "theme": "SQL Injection",
+      "window": "within 90 days"
+    },
+    {
+      "action": "Return generic error messages and log the details server-side.",
+      "effort": "low",
+      "lane": "Planned",
+      "priority": "P4",
+      "report_ids": [
+        "CK-2026-011"
+      ],
+      "severity": "low",
+      "theme": "Information Exposure Through an Error Message",
+      "window": "next release cycle"
+    },
+    {
+      "action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
+      "effort": "medium",
+      "lane": "Planned",
+      "priority": "P4",
+      "report_ids": [
+        "CK-2026-010"
+      ],
+      "severity": "low",
+      "theme": "Use of a Broken or Risky Cryptographic Algorithm",
+      "window": "next release cycle"
+    },
+    {
+      "action": "Disable debug mode and remove debug endpoints from production builds.",
+      "effort": "low",
+      "lane": "Opportunistic",
+      "priority": "P5",
+      "report_ids": [
+        "CK-2026-012"
+      ],
+      "severity": "info",
+      "theme": "Active Debug Code",
+      "window": "as part of routine hardening"
+    }
+  ],
+  "scan": {
+    "codekavach_version": "0.1.0.dev0",
+    "config_hash": "abababababababababababababababababababababababababababababababab",
+    "finished_at": "2026-10-05T04:30:04+00:00",
+    "git_branch": null,
+    "git_commit": null,
+    "id": "scan_01ARYZ6S410000000000000000",
+    "model": "mock-1",
+    "privacy_level": "L3",
+    "provider": "mock",
+    "reference": null,
+    "started_at": "2026-10-05T04:30:00+00:00"
+  },
+  "schema": "codekavach.report/v1",
+  "summary": {
+    "by_severity": [
+      [
+        "critical",
+        1
+      ],
+      [
+        "high",
+        4
+      ],
+      [
+        "medium",
+        4
+      ],
+      [
+        "low",
+        2
+      ],
+      [
+        "info",
+        1
+      ]
+    ],
+    "closed": 1,
+    "confirmed_by_model": 12,
+    "files_analysed": 12,
+    "languages": [
+      "Python"
+    ],
+    "lines_analysed": 900,
+    "posture": "Critical",
+    "privacy_level": "L3",
+    "reviewed_by_model": 12,
+    "taint_confirmed": 10,
+    "top_cwes": [
+      [
+        "CWE-89 SQL Injection",
+        2
+      ],
+      [
+        "CWE-798 Use of Hard-coded Credentials",
+        1
+      ],
+      [
+        "CWE-1395 Dependency on Vulnerable Third-Party Component",
+        1
+      ],
+      [
+        "CWE-78 OS Command Injection",
+        1
+      ],
+      [
+        "CWE-22 Path Traversal",
+        1
+      ]
+    ],
+    "top_owasp": [
+      [
+        "A03 Injection",
+        12
+      ]
+    ],
+    "total": 12
+  },
+  "tools": [
+    {
+      "configuration_digest": "abababababababab",
+      "distribution_mode": "local",
+      "licence": "MIT",
+      "name": "CodeKavach",
+      "role": "Orchestration, rules, taint analysis, privacy layer, reporting",
+      "version": "0.1.0.dev0"
+    },
+    {
+      "configuration_digest": null,
+      "distribution_mode": "local",
+      "licence": "",
+      "name": "codekavach-rules",
+      "role": "Detection engine",
+      "version": "n/a"
+    },
+    {
+      "configuration_digest": null,
+      "distribution_mode": "local",
+      "licence": "",
+      "name": "osv",
+      "role": "Detection engine",
+      "version": "n/a"
+    },
+    {
+      "configuration_digest": null,
+      "distribution_mode": "local",
+      "licence": "",
+      "name": "mock / mock-1",
+      "role": "Model-assisted triage (advisory)",
+      "version": "n/a"
+    }
+  ]
+}

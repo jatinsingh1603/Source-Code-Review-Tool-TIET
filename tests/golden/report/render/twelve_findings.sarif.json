@@ -1,0 +1,1535 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "CodeKavach",
+          "version": "0.1.0.dev0",
+          "semanticVersion": "0.1.0",
+          "informationUri": "https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET",
+          "rules": [
+            {
+              "id": "python.sqli.string-concat",
+              "name": "SqlInjection",
+              "shortDescription": {
+                "text": "SQL built from request input"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/89.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-89",
+                  "OWASP-A03",
+                  "security"
+                ],
+                "security-severity": "9.3",
+                "precision": "high"
+              },
+              "fullDescription": {
+                "text": "The query string is built by concatenating the owner parameter."
+              },
+              "help": {
+                "text": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\nStandardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
+                "markdown": "**Fix now.** Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\n**Prevent recurrence.** Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-89",
+                    "index": 3,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "GHSA-x84v-xcm2-53pg",
+              "name": "DependencyOnVulnerableThirdPartyComponent",
+              "shortDescription": {
+                "text": "Vulnerable dependency requests 2.19.0"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1395.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-1395",
+                  "OWASP-A03",
+                  "security"
+                ],
+                "security-severity": "9.3",
+                "precision": "high"
+              },
+              "fullDescription": {
+                "text": "The query string is built by concatenating the owner parameter."
+              },
+              "help": {
+                "text": "Upgrade the component to a fixed version, or remove it if it is not needed.\n\nRun software composition analysis in CI, keep an SBOM, and automate dependency updates.",
+                "markdown": "**Fix now.** Upgrade the component to a fixed version, or remove it if it is not needed.\n\n**Prevent recurrence.** Run software composition analysis in CI, keep an SBOM, and automate dependency updates."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-1395",
+                    "index": 10,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            }
+          ],
+          "supportedTaxonomies": [
+            {
+              "name": "CWE",
+              "index": 0
+            },
+            {
+              "name": "OWASP Top 10",
+              "index": 1
+            }
+          ]
+        }
+      },
+      "taxonomies": [
+        {
+          "name": "CWE",
+          "version": "4.15",
+          "organization": "MITRE",
+          "informationUri": "https://cwe.mitre.org/",
+          "shortDescription": {
+            "text": "Common Weakness Enumeration"
+          },
+          "taxa": [
+            {
+              "id": "CWE-22",
+              "name": "Path Traversal",
+              "helpUri": "https://cwe.mitre.org/data/definitions/22.html"
+            },
+            {
+              "id": "CWE-78",
+              "name": "OS Command Injection",
+              "helpUri": "https://cwe.mitre.org/data/definitions/78.html"
+            },
+            {
+              "id": "CWE-79",
+              "name": "Cross-site Scripting",
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html"
+            },
+            {
+              "id": "CWE-89",
+              "name": "SQL Injection",
+              "helpUri": "https://cwe.mitre.org/data/definitions/89.html"
+            },
+            {
+              "id": "CWE-209",
+              "name": "Information Exposure Through an Error Message",
+              "helpUri": "https://cwe.mitre.org/data/definitions/209.html"
+            },
+            {
+              "id": "CWE-327",
+              "name": "Use of a Broken or Risky Cryptographic Algorithm",
+              "helpUri": "https://cwe.mitre.org/data/definitions/327.html"
+            },
+            {
+              "id": "CWE-352",
+              "name": "Cross-Site Request Forgery",
+              "helpUri": "https://cwe.mitre.org/data/definitions/352.html"
+            },
+            {
+              "id": "CWE-489",
+              "name": "Active Debug Code",
+              "helpUri": "https://cwe.mitre.org/data/definitions/489.html"
+            },
+            {
+              "id": "CWE-601",
+              "name": "Open Redirect",
+              "helpUri": "https://cwe.mitre.org/data/definitions/601.html"
+            },
+            {
+              "id": "CWE-798",
+              "name": "Use of Hard-coded Credentials",
+              "helpUri": "https://cwe.mitre.org/data/definitions/798.html"
+            },
+            {
+              "id": "CWE-1395",
+              "name": "Dependency on Vulnerable Third-Party Component",
+              "helpUri": "https://cwe.mitre.org/data/definitions/1395.html"
+            }
+          ]
+        },
+        {
+          "name": "OWASP Top 10",
+          "version": "2021",
+          "organization": "OWASP",
+          "informationUri": "https://owasp.org/Top10/",
+          "shortDescription": {
+            "text": "OWASP Top 10 Web Application Risks"
+          },
+          "taxa": [
+            {
+              "id": "A03",
+              "name": "A03"
+            }
+          ]
+        }
+      ],
+      "automationDetails": {
+        "id": "codekavach/scan_01ARYZ6S410000000000000000/"
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "Project root"
+          }
+        }
+      },
+      "results": [
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-001: SQL built from request input"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000001",
+            "codekavachReportId/v1": "CK-2026-001"
+          },
+          "properties": {
+            "report_id": "CK-2026-001",
+            "severity": "critical",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-89",
+              "index": 3,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-002: Hard-coded credential"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "config/settings.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "endLine": 2,
+                  "snippet": {
+                    "text": "aws_key = \"AK********\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:0000000000000000000000000000000a",
+            "codekavachReportId/v1": "CK-2026-002"
+          },
+          "properties": {
+            "report_id": "CK-2026-002",
+            "severity": "high",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-798",
+              "index": 9,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-x84v-xcm2-53pg",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-003: Vulnerable dependency requests 2.19.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:0000000000000000000000000000000b",
+            "codekavachReportId/v1": "CK-2026-003"
+          },
+          "properties": {
+            "report_id": "CK-2026-003",
+            "severity": "high",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "osv:GHSA-x84v-xcm2-53pg"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-1395",
+              "index": 10,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-004: -rm -rf / reaches a shell"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000002",
+            "codekavachReportId/v1": "CK-2026-004"
+          },
+          "properties": {
+            "report_id": "CK-2026-004",
+            "severity": "high",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-78",
+              "index": 1,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-005: Path traversal in download handler"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000003",
+            "codekavachReportId/v1": "CK-2026-005"
+          },
+          "properties": {
+            "report_id": "CK-2026-005",
+            "severity": "high",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-22",
+              "index": 0,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-006: =HYPERLINK title from a crafted rule"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000004",
+            "codekavachReportId/v1": "CK-2026-006"
+          },
+          "properties": {
+            "report_id": "CK-2026-006",
+            "severity": "medium",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-79",
+              "index": 2,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-007: Open redirect after login"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000005",
+            "codekavachReportId/v1": "CK-2026-007"
+          },
+          "properties": {
+            "report_id": "CK-2026-007",
+            "severity": "medium",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-601",
+              "index": 8,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-008: Ping @octocat about #42 | pipes"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000006",
+            "codekavachReportId/v1": "CK-2026-008"
+          },
+          "properties": {
+            "report_id": "CK-2026-008",
+            "severity": "medium",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-352",
+              "index": 6,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-009: Suppressed SQL string"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:0000000000000000000000000000000c",
+            "codekavachReportId/v1": "CK-2026-009"
+          },
+          "properties": {
+            "report_id": "CK-2026-009",
+            "severity": "medium",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "suppressed",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-89",
+              "index": 3,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suppressions": [
+            {
+              "kind": "external",
+              "status": "accepted",
+              "justification": "Status set to suppressed by a reviewer or policy in CodeKavach; the finding is kept, not dropped"
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "CK-2026-010: Weak hash for session tokens"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000007",
+            "codekavachReportId/v1": "CK-2026-010"
+          },
+          "properties": {
+            "report_id": "CK-2026-010",
+            "severity": "low",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-327",
+              "index": 5,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "CK-2026-011: Verbose error page"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000008",
+            "codekavachReportId/v1": "CK-2026-011"
+          },
+          "properties": {
+            "report_id": "CK-2026-011",
+            "severity": "low",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-209",
+              "index": 4,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "python.sqli.string-concat",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "CK-2026-012: Debug flag left on"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bank/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 88,
+                  "endLine": 88,
+                  "snippet": {
+                    "text": "        cur.execute(\"SELECT * FROM accounts WHERE owner = '\" + owner + \"'\")\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "AccountRepo.find_by_owner",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:00000000000000000000000000000009",
+            "codekavachReportId/v1": "CK-2026-012"
+          },
+          "properties": {
+            "report_id": "CK-2026-012",
+            "severity": "info",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-rules:python.sqli.string-concat"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true
+          },
+          "taxa": [
+            {
+              "id": "CWE-489",
+              "index": 7,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A03",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 86
+                          }
+                        },
+                        "message": {
+                          "text": "source"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "src/bank/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 88
+                          }
+                        },
+                        "message": {
+                          "text": "sink"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "report_id": "CK-RPT-2026-00000000",
+        "scan_id": "scan_01ARYZ6S410000000000000000",
+        "scan_reference": null,
+        "truncated": false,
+        "limitations": []
+      }
+    }
+  ]
+}

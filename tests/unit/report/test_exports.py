@@ -26,6 +26,7 @@ from codekavach.report.render.bundle import (
     verify_manifest,
     write_manifest,
 )
+from codekavach.report.render.csv import CSV_COLUMNS
 from codekavach.report.render.exports import build_markdown, build_sarif, safe_cell
 from codekavach.report.render.html import render_html
 from tests.support.factories import make_finding as _make_finding
@@ -176,8 +177,8 @@ def test_csv_neutralises_formulas(tmp_path: Path) -> None:
     doc = _doc(make_finding(title="=cmd|' /C calc'!A0"))
     out = renderer_registry().get("csv").render(doc, tmp_path / "r.csv")
     with out.open(encoding="utf-8") as handle:
-        rows = list(csv.reader(handle))
-    assert rows[1][2].startswith("'=")
+        rows = list(csv.DictReader(handle))
+    assert rows[0]["title"].startswith("'=")
 
 
 def test_markdown_neutralises_mentions_and_html() -> None:
@@ -303,7 +304,8 @@ def test_xlsx_writes_cvss_scores_as_numbers(tmp_path: Path) -> None:
     out = renderer_registry().get("xlsx").render(doc, tmp_path / "r.xlsx")
     with zipfile.ZipFile(out) as archive:
         sheet = archive.read("xl/worksheets/sheet2.xml").decode()
-    cell = re.search(r'<c r="I2"([^>]*)>(.*?)</c>', sheet)
+    column = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[CSV_COLUMNS.index("cvss4_score")]
+    cell = re.search(rf'<c r="{column}2"([^>]*)>(.*?)</c>', sheet)
     assert cell is not None
     assert 't="s"' not in cell.group(1)
     value = re.search(r"<v>(.*?)</v>", cell.group(2))
