@@ -14,6 +14,7 @@ from codekavach.risk.matrix import MATRIX_SEVERITY, impact_level, likelihood_lev
 from codekavach.risk.owasp import OVERALL, band, rate_owasp, technical_impact_from
 from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import (
+    DEFAULT_BANDS,
     DEFAULT_POLICY,
     SeverityBand,
     SeverityPolicy,
@@ -153,6 +154,8 @@ def test_policy_bands_downgrades_and_model_opt_in(tmp_path: Path) -> None:
         bands=(
             SeverityBand(severity=Severity.CRITICAL, min_score=9.5),
             SeverityBand(severity=Severity.HIGH, min_score=6.0),
+            SeverityBand(severity=Severity.MEDIUM, min_score=3.0),
+            SeverityBand(severity=Severity.LOW, min_score=0.1),
             SeverityBand(severity=Severity.INFO, min_score=0.0),
         )
     )
@@ -261,3 +264,26 @@ def test_engine_rated_kinds_keep_the_engine_severity_and_a_matching_vector() -> 
         confidence=Confidence.HIGH,
     )
     assert kev.cvss4.get("E") == "A" and kev.nomenclature == "CVSS-BT"
+
+
+@pytest.mark.parametrize(
+    "bands",
+    [
+        pytest.param((*DEFAULT_BANDS[:4], SeverityBand(severity=Severity.LOW, min_score=0.0)),
+                     id="a severity twice"),
+        pytest.param(DEFAULT_BANDS[:3] + DEFAULT_BANDS[4:], id="fewer than five"),
+        pytest.param(
+            (SeverityBand(severity=Severity.CRITICAL, min_score=7.0),
+             SeverityBand(severity=Severity.HIGH, min_score=9.0), *DEFAULT_BANDS[2:]),
+            id="out of order",
+        ),
+        pytest.param(
+            (DEFAULT_BANDS[0], SeverityBand(severity=Severity.HIGH, min_score=9.0),
+             *DEFAULT_BANDS[2:]),
+            id="overlapping",
+        ),
+    ],
+)  # fmt: skip
+def test_malformed_severity_bands_are_rejected(bands: tuple[SeverityBand, ...]) -> None:
+    with pytest.raises(ValueError, match="severity bands"):
+        SeverityPolicy(bands=bands)

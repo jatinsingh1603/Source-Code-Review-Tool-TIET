@@ -18,6 +18,7 @@ the defaults below (FIRST qualitative bands) apply.
 
 import math
 import os
+from itertools import pairwise
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Final, Literal
 
@@ -102,6 +103,11 @@ class SeverityPolicy(KavachModel):
     def _check_bands(self) -> "SeverityPolicy":
         if not self.bands or min(band.min_score for band in self.bands) != 0.0:
             raise ValueError("severity bands must include one starting at 0.0")
+        if sorted((band.severity for band in self.bands), key=_ORDER.index) != list(_ORDER):
+            raise ValueError("severity bands must give each of the five severities exactly once")
+        ranked = sorted(self.bands, key=lambda band: _ORDER.index(band.severity))
+        if any(low.min_score >= high.min_score for low, high in pairwise(ranked)):
+            raise ValueError("severity bands must rise with severity, with no overlap")
         return self
 
     def from_score(self, score: float) -> Severity:

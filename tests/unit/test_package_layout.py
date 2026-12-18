@@ -322,6 +322,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.risk.cvss._v4_tables",
         "codekavach.risk.taxonomy.loader",
         "codekavach.risk.context",
+        "codekavach.risk.posture",
         "codekavach.risk.templates",
         "codekavach.risk.owasp",
         "codekavach.risk.matrix",

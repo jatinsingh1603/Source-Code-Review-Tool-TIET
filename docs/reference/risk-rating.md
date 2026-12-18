@@ -89,6 +89,29 @@ severity:
 Every policy step applied is listed in `risk.adjustments` (`policy:test_code_downgrade`,
 `policy:engine_severity`, `policy:model_downgrade`, ...).
 
+A band set must give each of the five severities exactly once, start at 0.0 and rise with severity
+with no two bands sharing a threshold. A policy file that fails this check is not used: the scan
+logs `risk_policy_invalid` and rates with the default policy, so a configuration mistake never
+drops a finding.
+
+## Risk posture
+
+`risk/posture.py`, `compute_posture(summary, findings, weights=...)`, method `ckposture1`. It is a
+pure function: the same summary and findings always give the same result.
+
+1. Count the findings that are still a risk by severity. Fixed, false-positive and suppressed
+   findings do not count; an accepted risk still does.
+2. Weigh them: critical 40, high 15, medium 5, low 1, info 0 (`PostureWeights`; a weight may not
+   rise as severity falls).
+3. Divide the sum by `max(1, files_scanned / 100)`, so a large repository is not punished for its
+   size.
+4. Score = 100 minus that value, floored at 0 and rounded to one decimal place.
+5. Grade: A at 90 or above, B at 75, C at 60, D at 40, E below 40.
+
+`drivers` lists, in severity order, the counts that moved the score. The score summarises what
+this scan found with the method stated beside it; it is not a measure of the organisation's
+security.
+
 ## Compliance mapping
 
 `data/compliance/controls.yaml` maps control groups to framework clauses; each weakness family
@@ -100,7 +123,7 @@ evidence for an auditor to consider, not a compliance opinion.
 
 ## Not implemented yet
 
-EPSS, LEV and SSVC signals beyond the KEV flag, the overall risk posture score, the per-path asset
-profile (`[risk]` settings section), the MITRE XML catalogue build tool and the OpenCRE snapshot
-from the issue texts; the knowledge base is curated by hand for the CWEs we emit, the 2024 Top 25
-and the OWASP Top 10 2021 categories.
+EPSS, LEV and SSVC signals beyond the KEV flag, the posture score on the report document (it is
+computed, not yet printed), the per-path asset profile (`[risk]` settings section), the MITRE XML
+catalogue build tool and the OpenCRE snapshot from the issue texts; the knowledge base is curated
+by hand for the CWEs we emit, the 2024 Top 25 and the OWASP Top 10 2021 categories.
