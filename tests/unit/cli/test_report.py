@@ -6,7 +6,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
@@ -16,6 +16,7 @@ from codekavach.cli.report import (
     REPORT_FILE_MODE,
     human_size,
     parse_formats,
+    render_one,
 )
 from codekavach.config import load_settings
 from codekavach.core.models import ScanStatus
@@ -28,6 +29,9 @@ from tests.support.cli import CliResult
 from tests.support.factories import FIXED_NOW, make_finding, make_project, make_scan, make_summary
 from tests.support.fakes import fake_backend
 from tests.support.golden import assert_matches_golden
+
+if TYPE_CHECKING:
+    from codekavach.cli.report import Renderer
 
 Cli = Callable[..., CliResult]
 GOLDEN = Path(__file__).parent / "golden" / "report_table.txt"
@@ -403,3 +407,34 @@ def test_delta_format_without_a_baseline_fails_with_its_reason(
     assert renderers["delta"].calls == 0
     manifest = json.loads((project / "out" / "report.manifest.json").read_text("utf-8"))
     assert manifest == ["report.html"]
+
+
+class _TwoArgument:
+    format, extension = "plain", "txt"
+
+    def render(self, doc: Any, out: Path) -> Path:
+        out.write_text("plain", encoding="utf-8")
+        return out
+
+
+class _WithContext:
+    format, extension = "ctx", "txt"
+    seen: Any = None
+
+    def render(self, doc: Any, out: Path, *, theme: Any = None, context: Any = None) -> Path:
+        type(self).seen = context
+        out.write_text("ctx", encoding="utf-8")
+        return out
+
+
+def test_render_one_hands_the_settings_only_to_a_renderer_that_takes_them(tmp_path: Path) -> None:
+    reporting = load_settings(target=tmp_path, env={}).settings.reporting
+    options: dict[str, Any] = {"overwrite": True, "context": reporting}
+    plain = render_one(
+        cast("Renderer", _TwoArgument()), "plain", object(), tmp_path / "a.txt", **options
+    )
+    ctx = render_one(
+        cast("Renderer", _WithContext()), "ctx", object(), tmp_path / "b.txt", **options
+    )
+    assert plain.status == ctx.status == "written"
+    assert _WithContext.seen is reporting

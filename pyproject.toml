@@ -99,6 +99,7 @@ xlsx = "codekavach.report.render.xlsx:XlsxRenderer"
 docx = "codekavach.report.render.docx:DocxRenderer"
 compliance = "codekavach.report.render.bundle:ComplianceRenderer"
 delta = "codekavach.report.render.delta:DeltaRenderer"
+annex = "codekavach.report.render.annex:ComplianceAnnexRenderer"
 
 [dependency-groups]
 lint = ["ruff>=0.16", "import-linter"]

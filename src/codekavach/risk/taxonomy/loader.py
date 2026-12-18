@@ -107,6 +107,8 @@ class Framework(_Data):
     title: str
     version: str
     source: str
+    review: Literal["reviewed", "draft"] = "reviewed"
+    """``draft`` while an overlay awaits its review; the annex then omits clause numbers."""
 
 
 class Control(_Data):
@@ -133,6 +135,7 @@ class KnowledgeBase(_Data):
     """Every table, validated and cross-checked."""
 
     catalogue_version: str
+    controls_version: str = "1"
     weaknesses: dict[int, CweEntry]
     families: dict[str, Family]
     owasp: dict[str, OwaspCategory]
@@ -237,6 +240,7 @@ def parse_knowledge_base(directory: Path) -> KnowledgeBase:
         sources = _read(directory / "SOURCES.yaml")
         return KnowledgeBase(
             catalogue_version=str(catalogue["catalogue_version"]),
+            controls_version=str(compliance.get("schema_version", 1)),
             weaknesses={int(row["id"]): CweEntry(**row) for row in catalogue["weaknesses"]},
             families={key: Family(key=key, **value) for key, value in families["families"].items()},
             owasp={

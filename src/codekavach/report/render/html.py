@@ -24,8 +24,10 @@ from markupsafe import Markup, escape
 
 from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
+from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.scope import not_reviewed_label
+from codekavach.report.render.annex import STATUS_SEVERITY, annex_for
 from codekavach.report.render.charts import bar_chart, donut, risk_matrix, severity_chart
 from codekavach.report.render.snippets import css_rules, token_rows
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
@@ -216,8 +218,18 @@ def report_environment() -> Environment:
     return env
 
 
-def render_html(document: ReportDocument, *, pdf: bool = False, theme: Theme | None = None) -> str:
-    """The audit report page for ``document`` as one string; ``pdf`` selects the paged layout."""
+def render_html(
+    document: ReportDocument,
+    *,
+    pdf: bool = False,
+    theme: Theme | None = None,
+    annex: ComplianceAnnex | None = None,
+) -> str:
+    """The audit report page for ``document`` as one string; ``pdf`` selects the paged layout.
+
+    ``annex`` is the compliance annex of the appendix; without it the default frameworks of
+    ``reporting.compliance`` are used.
+    """
     chosen = theme or DEFAULT_THEME
     header = running_header(document.classification).upper()
     footer = running_header(f"{document.report_id} {document.project_name}")
@@ -239,6 +251,8 @@ def render_html(document: ReportDocument, *, pdf: bool = False, theme: Theme | N
         "statuses": sorted({view.status for view in views}),
         "cwes": sorted({c for view in views for c in view.cwe}),
         "compliance": compliance_rows(document),
+        "annex": annex if annex is not None else build_annex(document),
+        "status_severity": STATUS_SEVERITY,
     }
     return report_environment().get_template(REPORT_TEMPLATE).render(**context)
 
@@ -255,5 +269,6 @@ class HtmlRenderer:
     ) -> Path:
         """Write ``doc`` to ``out``."""
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(render_html(doc, theme=theme), encoding="utf-8", newline="\n")
+        page = render_html(doc, theme=theme, annex=annex_for(doc, context))
+        out.write_text(page, encoding="utf-8", newline="\n")
         return out

@@ -15,6 +15,7 @@ does not open the vault (I3): a scan without readable findings is refused as ``s
 """
 
 import hashlib
+import inspect
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -41,6 +42,7 @@ REPORT_FILE_MODE: Final = 0o640
 DOCTOR_HINT: Final = "run 'codekavach doctor --category report'"
 DEFAULT_REASON: Final = "render_error"
 DELTA_FORMAT: Final = "delta"
+ANNEX_FORMAT: Final = "annex"
 _KILO: Final = 1000
 
 
@@ -154,14 +156,35 @@ def display_path(path: Path) -> str:
         return str(path)
 
 
+def _takes_context(renderer: Renderer) -> bool:
+    """Whether ``renderer.render`` accepts the ``context`` keyword of the built-in renderers."""
+    try:
+        return "context" in inspect.signature(renderer.render).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 def render_one(
-    renderer: Renderer, name: str, document: object, destination: Path, *, overwrite: bool
+    renderer: Renderer,
+    name: str,
+    document: object,
+    destination: Path,
+    *,
+    overwrite: bool,
+    context: object = None,
 ) -> RenderedFile:
-    """Render one format; a failure becomes an entry with a reason code and no error text."""
+    """Render one format; a failure becomes an entry with a reason code and no error text.
+
+    ``context`` (the ``reporting`` settings) is handed to a renderer that takes it, so the annex
+    follows ``reporting.annex.frameworks``; a two-argument plugin renderer keeps working.
+    """
     if destination.exists() and not overwrite:
         return RenderedFile(name, destination, status="failed", reason_code="file_exists")
     try:
-        renderer.render(document, destination)
+        if context is not None and _takes_context(renderer):
+            renderer.render(document, destination, context=context)  # type: ignore[call-arg]
+        else:
+            renderer.render(document, destination)
         data = destination.read_bytes()
         if os.name != "nt":
             destination.chmod(REPORT_FILE_MODE)
@@ -181,6 +204,7 @@ def render_all(
     stem: str,
     overwrite: bool,
     fail_fast: bool,
+    context: object = None,
 ) -> list[RenderedFile]:
     """Render ``formats`` in order; continue after a failure unless ``fail_fast``."""
     output_dir.mkdir(mode=REPORT_DIR_MODE, parents=True, exist_ok=True)
@@ -188,7 +212,9 @@ def render_all(
     for name in formats:
         renderer = registry.get(name)
         destination = output_dir / f"{stem}.{renderer.extension.lstrip('.')}"
-        files.append(render_one(renderer, name, document, destination, overwrite=overwrite))
+        files.append(
+            render_one(renderer, name, document, destination, overwrite=overwrite, context=context)
+        )
         if fail_fast and files[-1].status != "written":
             break
     return files
@@ -385,6 +411,8 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         for fmt in (item for item in requested if item not in available):
             out.warn("format_unavailable", f"no renderer for configured format {fmt}")
         requested = tuple(item for item in requested if item in available)
+        if settings.reporting.annex.standalone and ANNEX_FORMAT in available:
+            requested = tuple(dict.fromkeys((*requested, ANNEX_FORMAT)))
     check_formats(requested, registry)
 
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
@@ -433,6 +461,7 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         stem=name,
         overwrite=overwrite,
         fail_fast=fail_fast,
+        context=settings.reporting,
     )
     if previous is not None and (baseline is not None or DELTA_FORMAT in requested):
         files.extend(

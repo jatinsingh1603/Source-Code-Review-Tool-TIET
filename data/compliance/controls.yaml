@@ -7,6 +7,9 @@
 # at a numbered requirement, the row says so in its title. A finding mapped here is evidence for an
 # auditor to consider, not a compliance opinion.
 #
+# The India overlays (rbi, rbi-itgrca, sebi, cert-in) are marked "review: draft" until their
+# E29-02 review lands; the compliance annex then shows their section titles without clause numbers.
+#
 # "baseline" applies to every finding (the code review itself); the other groups are selected by
 # the "compliance" list of the weakness family in data/cwe/families.yaml.
 schema_version: 1
@@ -14,10 +17,10 @@ frameworks:
   pci-dss: {title: PCI DSS, version: "4.0.1", source: pci-dss-4.0.1}
   iso27001: {title: ISO/IEC 27001:2022 Annex A, version: "2022", source: iso-27001-2022}
   nist-ssdf: {title: NIST SSDF (SP 800-218), version: "1.1", source: nist-sp-800-218}
-  rbi: {title: RBI Cyber Security Framework in Banks, version: "2016", source: rbi-csf-2016}
-  rbi-itgrca: {title: "RBI Master Direction on IT Governance, Risk, Controls and Assurance Practices", version: "2023", source: rbi-md-itgrca-2023}
-  sebi: {title: SEBI CSCRF, version: "2024", source: sebi-cscrf-2024}
-  cert-in: {title: CERT-In Directions and Guidelines, version: "2022", source: cert-in-directions-2022}
+  rbi: {title: RBI Cyber Security Framework in Banks, version: "2016", source: rbi-csf-2016, review: draft}
+  rbi-itgrca: {title: "RBI Master Direction on IT Governance, Risk, Controls and Assurance Practices", version: "2023", source: rbi-md-itgrca-2023, review: draft}
+  sebi: {title: SEBI CSCRF, version: "2024", source: sebi-cscrf-2024, review: draft}
+  cert-in: {title: CERT-In Directions and Guidelines, version: "2022", source: cert-in-directions-2022, review: draft}
 groups:
   baseline:
     pci-dss:

@@ -15,9 +15,11 @@ import re
 from pathlib import Path
 from typing import Any, Final
 
+from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import FindingView
-from codekavach.report.render.html import compliance_rows, disclosure_label
+from codekavach.report.render.annex import add_annex_docx, annex_for
+from codekavach.report.render.html import disclosure_label
 from codekavach.report.render.snippets import token_rows
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
 
@@ -305,8 +307,10 @@ def _fill_contents(b: _Builder, toc: Any) -> None:
         result.add_text(name)
 
 
-def build_docx(doc: ReportDocument, out: Path, theme: Theme) -> None:  # noqa: PLR0912, PLR0915
-    """Write the Word document for ``doc`` to ``out``."""
+def build_docx(  # noqa: PLR0912, PLR0915
+    doc: ReportDocument, out: Path, theme: Theme, *, annex: ComplianceAnnex | None = None
+) -> None:
+    """Write the Word document for ``doc`` to ``out``; ``annex`` defaults to the default set."""
     b = _Builder(theme)
     section = b.doc.sections[0]
     header = section.header.paragraphs[0]
@@ -474,16 +478,8 @@ def build_docx(doc: ReportDocument, out: Path, theme: Theme) -> None:  # noqa: P
         [[t.name, t.version, t.role] for t in doc.methodology.tools],
         [50, 30, 94],
     )
-    b.doc.add_heading("B. Compliance annex", level=2)
-    b.para(
-        "Findings listed against a control are evidence against it, not an opinion of compliance.",
-        size=8.5,
-        colour=theme.muted,
-    )
-    b.table(
-        ["Framework", "Control", "Title", "Findings"],
-        [[r.framework, r.clause, r.title or "", ", ".join(r.ids)] for r in compliance_rows(doc)],
-        [34, 22, 50, 68],
+    add_annex_docx(
+        b, annex if annex is not None else build_annex(doc), heading="B. Compliance annex", level=2
     )
     if doc.coverage.files_reviewed:
         b.doc.add_heading("C. Files reviewed", level=2)
@@ -521,5 +517,5 @@ class DocxRenderer:
             import docx  # noqa: F401, PLC0415 - optional extra
         except ImportError as error:
             raise DocxUnavailableError("install the reports extra for DOCX output") from error
-        build_docx(doc, out, theme or DEFAULT_THEME)
+        build_docx(doc, out, theme or DEFAULT_THEME, annex=annex_for(doc, context))
         return out

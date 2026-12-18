@@ -18,6 +18,7 @@ from typing import Any
 
 from codekavach.core.log import get_logger
 from codekavach.report.model.document import ReportDocument
+from codekavach.report.render.annex import annex_for
 from codekavach.report.render.html import render_html
 from codekavach.report.render.theme import Theme
 
@@ -85,6 +86,7 @@ class PdfRenderer:
             raise PdfUnavailableError("the PDF engine is not available") from error
         out.parent.mkdir(parents=True, exist_ok=True)
         weasyprint.HTML(
-            string=render_html(doc, pdf=True, theme=theme), url_fetcher=_refuse
+            string=render_html(doc, pdf=True, theme=theme, annex=annex_for(doc, context)),
+            url_fetcher=_refuse,
         ).write_pdf(str(out))
         return out

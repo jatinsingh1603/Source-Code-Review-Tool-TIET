@@ -12,11 +12,17 @@ The PDF and HTML reports are generated from one document model, so every format 
 | **Scope and methodology** | What was scanned (files, languages), when, with which engines, privacy level, provider and model. Anything not scanned (skipped files, unsupported languages) is listed here. |
 | **Risk matrix** | Findings placed by likelihood and impact. |
 | **Findings** | One entry per finding, see section 2. |
-| **Compliance mapping** | Findings mapped to OWASP Top 10, ASVS, CWE and the compliance clauses configured for the engagement. |
+| **Compliance annex** | One table per framework selected in `reporting.annex.frameworks` (else `reporting.compliance`): each clause, its title, what the review contributed, the findings that are evidence against it and a status of evidence provided, no findings or not assessed. See section 1.1. |
 | **Privacy attestation** | What was prepared, what left the machine, and the checks that were run on it, see section 4. |
 | **Appendix** | Tool and rule versions, ledger head hash, integrity manifest (SHA-256 of every report file). |
 
 The retest (delta) report compares two scans by finding fingerprint and lists each finding as new, fixed, still present, regressed (fixed before, present again) or not reassessed. A finding that is gone counts as fixed only when the current scan analysed the file that held it: a file the current scan excluded, skipped, could not parse or did not analyse puts the finding under **Not reassessed**, with the reason. Severity and status changes are listed beside, and a severity change after a change of rating settings is marked as such rather than as a code change. Write it with `codekavach report --format delta --baseline <earlier scan id>`, or set `reporting.delta.previous_scan`.
+
+### 1.1 The compliance annex
+
+The annex presents evidence against a clause; it does not state that the client complies, and its wording (the disclaimer, the status labels, the sentence about each row) is fixed in the document model, so every format says the same. **No findings** means that no finding of this review maps to the clause in the analysed code. It does not mean the control was tested or is met. **Not assessed** means CodeKavach has no complete clause table for the framework (OWASP ASVS and CAPEC are shown only by the clauses findings name), or the scan analysed no file. Every framework names its mapping table and version. The India overlays (RBI, the RBI IT governance direction, SEBI CSCRF and CERT-In) are still in draft review, so their rows show the section title without a clause number and must not be cited as a reviewed mapping. A framework that was not selected is not shown.
+
+The annex is part of the HTML, PDF and Word reports, and `codekavach report --format annex` writes it on its own as `report.annex.html` (the renderer writes a PDF or Word file when the target ends in `.pdf` or `.docx`). `annex` and `delta` are renderer names, accepted by `--format` because the command checks formats against the installed renderers. `reporting.formats` cannot list them yet: that setting is typed by the `ReportFormat` enum, whose values are part of the configuration file format, so adding them is a follow-up that needs a `config_version` change.
 
 ## 2. Reading a finding
 

@@ -324,11 +324,7 @@
 </tbody></table>
 {% endif %}
 <h3 id="appendix-compliance">{{ 'D' if doc.coverage.files_reviewed else 'C' }}. Compliance annex</h3>
-<p class="small">Each row lists the findings that are evidence against a control. This is not an opinion of compliance; controls without findings were not necessarily tested.</p>
-<table id="annex-table"><thead><tr><th>Framework</th><th>Control</th><th>Title</th><th>Findings</th></tr></thead><tbody>
-{% for row in compliance %}<tr><td>{{ row.framework }}</td><td class="mono">{{ row.clause }}</td><td>{{ row.title or '' }}</td><td class="mono small">{{ row.ids|join(', ') }}</td></tr>
-{% else %}<tr><td colspan="4">No mappings.</td></tr>{% endfor %}
-</tbody></table>
+{% include "html/annex_section.html.j2" %}
 <h3 id="appendix-limitations">{{ 'E' if doc.coverage.files_reviewed else 'D' }}. Limitations</h3>
 <table><thead><tr><th>ID</th><th>Kind</th><th>Statement</th></tr></thead><tbody>
 {% for l in doc.limitations %}<tr><td>{{ l.id }}</td><td>{{ l.kind }}</td><td>{{ l.statement }}</td></tr>{% endfor %}

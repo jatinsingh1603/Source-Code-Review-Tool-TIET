@@ -2,8 +2,9 @@
 
 Owning epic: E31 (E31-04).
 
-* ``ComplianceRenderer`` writes the control-versus-finding matrix as its own HTML document. It
-  presents findings as evidence against a clause, never as an opinion of compliance.
+* ``ComplianceRenderer`` keeps the annex reachable under its earlier name ``compliance``; the
+  annex itself is ``report.render.annex``, which presents findings as evidence against a clause,
+  never as an opinion of compliance.
 * The delta report between two scans lives in ``report.model.delta`` and ``report.render.delta``.
 * ``render_bundle`` renders several formats at once and records them, and every format that
   failed, in the integrity manifest of ``report.render.manifest``.
@@ -11,20 +12,10 @@ Owning epic: E31 (E31-04).
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Final
-
-from jinja2 import FunctionLoader, StrictUndefined, select_autoescape
-from jinja2.sandbox import SandboxedEnvironment
-from markupsafe import Markup
+from typing import Final
 
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.render.html import (
-    REPORT_CSP,
-    _css_source,
-    _template_source,
-    compliance_rows,
-    running_header,
-)
+from codekavach.report.render.annex import ComplianceAnnexRenderer
 from codekavach.report.render.manifest import (
     MANIFEST_NAME,
     SUMS_NAME,
@@ -32,61 +23,17 @@ from codekavach.report.render.manifest import (
     verify_manifest,
     write_manifest,
 )
-from codekavach.report.render.theme import DEFAULT_THEME, Theme
+from codekavach.report.render.theme import Theme
 
 
-def _env() -> SandboxedEnvironment:
-    return SandboxedEnvironment(
-        loader=FunctionLoader(_template_source),
-        autoescape=select_autoescape(default=True, default_for_string=True),
-        undefined=StrictUndefined,
-        trim_blocks=True,
-        lstrip_blocks=True,
-    )
+class ComplianceRenderer(ComplianceAnnexRenderer):
+    """The annex under its earlier registry name ``compliance``, as ``report.compliance.html``.
 
-
-def _css(theme: Theme) -> Markup:
-    return Markup(  # noqa: S704 - generated from validated theme values
-        _css_source("html/report.css", theme) + _css_source("html/screen.css", theme)
-    )
-
-
-class ComplianceRenderer:
-    """Writes the compliance annex as a standalone HTML document."""
+    It renders the same ``ComplianceAnnex`` model as ``annex``, so the two cannot disagree.
+    """
 
     format = "compliance"
     extension = "compliance.html"
-    binary = False
-
-    def render(
-        self, doc: ReportDocument, out: Path, *, theme: Theme | None = None, context: Any = None
-    ) -> Path:
-        """Write the annex of ``doc`` to ``out``."""
-        rows = compliance_rows(doc)
-        frameworks = sorted({row.framework for row in rows})
-        views = {view.report_id: view for view in doc.views}
-        tops = {
-            row.clause + row.framework: max(
-                (views[rid] for rid in row.ids), key=lambda v: v.severity_rank
-            ).severity
-            for row in rows
-        }
-        page = (
-            _env()
-            .get_template("html/annex.html.j2")
-            .render(
-                doc=doc,
-                rows=rows,
-                frameworks=frameworks,
-                tops=tops,
-                csp=REPORT_CSP,
-                css=_css(theme or DEFAULT_THEME),
-                header=running_header(doc.classification),
-            )
-        )
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(page, encoding="utf-8", newline="\n")
-        return out
 
 
 DEFAULT_BUNDLE: Final = (
