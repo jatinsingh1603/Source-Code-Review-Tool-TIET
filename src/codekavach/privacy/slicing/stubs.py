@@ -257,7 +257,8 @@ class StubSet:
 
 
 def _source_of(file: ParsedFile) -> bytes:
-    return (file.tree.root_node.text or b"") if file.tree is not None else b""
+    # The whole parsed text: node offsets count from its first byte, not from the root's.
+    return file.parsed_text().encode("utf-8") if file.tree is not None else b""
 
 
 def _redactions(nodes: Iterable[Node], marker: str = NEUTRAL_DEFAULT) -> list[tuple[int, int, str]]:

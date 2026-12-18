@@ -1,0 +1,68 @@
+{
+  "c": {
+    "abi_version": 14,
+    "fields": 39,
+    "node_kinds": 363,
+    "pin": "0.9.0"
+  },
+  "cpp": {
+    "abi_version": 14,
+    "fields": 53,
+    "node_kinds": 555,
+    "pin": "0.9.0"
+  },
+  "csharp": {
+    "abi_version": 15,
+    "fields": 26,
+    "node_kinds": 533,
+    "pin": "0.9.0"
+  },
+  "go": {
+    "abi_version": 14,
+    "fields": 35,
+    "node_kinds": 219,
+    "pin": "0.9.0"
+  },
+  "java": {
+    "abi_version": 14,
+    "fields": 40,
+    "node_kinds": 321,
+    "pin": "0.9.0"
+  },
+  "javascript": {
+    "abi_version": 14,
+    "fields": 36,
+    "node_kinds": 263,
+    "pin": "0.9.0"
+  },
+  "kotlin": {
+    "abi_version": 14,
+    "fields": 4,
+    "node_kinds": 360,
+    "pin": "0.9.0"
+  },
+  "php": {
+    "abi_version": 14,
+    "fields": 31,
+    "node_kinds": 432,
+    "pin": "0.9.0"
+  },
+  "python": {
+    "abi_version": 14,
+    "fields": 32,
+    "node_kinds": 275,
+    "pin": "0.9.0"
+  },
+  "ruby": {
+    "abi_version": 14,
+    "fields": 32,
+    "node_kinds": 351,
+    "pin": "0.9.0"
+  },
+  "typescript": {
+    "abi_version": 14,
+    "fields": 40,
+    "node_kinds": 383,
+    "pin": "0.9.0"
+  }
+}

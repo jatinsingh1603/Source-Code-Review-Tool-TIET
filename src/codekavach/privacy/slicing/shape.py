@@ -108,7 +108,7 @@ def node_for_lines(parsed: ParsedFile, start: int, end: int) -> Node | None:
     if parsed.tree is None:
         return None
     root = parsed.tree.root_node
-    lines = (root.text or b"").split(b"\n")
+    lines = parsed.parsed_text().encode("utf-8").split(b"\n")  # from byte 0, not the root's
     if not 1 <= start <= end <= len(lines):
         return None
     first_text = lines[start - 1]

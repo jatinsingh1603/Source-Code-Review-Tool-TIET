@@ -19,7 +19,7 @@ Rules:
 | I3 | The vault and the salt stay local. | `test_vault_locality.py`, `test_exposure_no_plaintext.py`, `test_pipeline_salt_locality.py`, `test_state_file_modes.py`, `test_log_redaction_properties.py`, `test_ingest_remote_url.py` |
 | I4 | A broken privacy step fails closed, for that candidate only. | `test_i4_fail_closed.py`, `test_fail_closed_pipeline.py`, `test_timeout_fail_closed.py`, `test_egress_guard.py`, `test_redaction_invariants.py`, `test_context_loop.py` |
 | I5 | The same salt and input give the same payloads; another salt changes every pseudonym. | `test_i5_determinism.py`, `test_pseudonym_determinism.py` |
-| I6 | No original of four or more characters reaches the ledger or a payload. | `test_i6_ledger.py`, `test_pseudonymise_survival.py`, `test_canary_zero_leak.py`, `test_l4_no_client_text.py` |
+| I6 | No original of four or more characters reaches the ledger or a payload. | `test_i6_ledger.py`, `test_pseudonymise_survival.py`, `test_canary_zero_leak.py`, `test_l4_no_client_text.py`, `test_renamer_fuzz.py` |
 
 ## Other privacy controls
 
@@ -30,6 +30,8 @@ Rules:
 | The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
 | Minimisation does not quietly cost findings | `test_level_differential.py` |
 | The tier itself (marker and hypothesis profiles) | `test_tier_marker.py`, `test_hypothesis_profile.py` |
+| Detection recall on the canary corpus does not fall below its record, per placement class | `test_canary_detection.py` |
+| The renamers' grammars are the recorded ones | `test_grammar_pins.py` |
 
 ## Not yet here
 

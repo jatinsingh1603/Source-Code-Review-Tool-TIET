@@ -15,3 +15,7 @@ example code.
   To add a language, add a directory with the same placement classes.
 - Python, JavaScript and configuration files are covered so far. The other supported languages
   are not yet.
+- Detection recall per placement class is recorded in
+  `tests/golden/privacy/canary_detection.json` and checked by
+  `tests/privacy/test_canary_detection.py`; the Python and JavaScript files are also the
+  mutated input of `tests/privacy/test_renamer_fuzz.py`.

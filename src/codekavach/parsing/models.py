@@ -25,7 +25,11 @@ from typing import ClassVar, Literal
 from tree_sitter import Tree
 
 from codekavach.core.models import DataClassification, Language, Location, RawCode
-from codekavach.parsing.normalise import EMPTY_HIDDEN_CHAR_REPORT, HiddenCharReport
+from codekavach.parsing.normalise import (
+    EMPTY_HIDDEN_CHAR_REPORT,
+    HiddenCharReport,
+    normalise_source,
+)
 from codekavach.parsing.positions import LineIndex
 
 # The timeout sentinel: a parse that exceeded parsing.timeout_seconds reports this error_count,
@@ -86,6 +90,15 @@ class ParsedFile:
     def comments(self) -> tuple[Location, ...]:
         """Every comment location found while parsing, in source order."""
         return self.comment_locations
+
+    def parsed_text(self) -> str:
+        """The text the tree was parsed from: ``source`` with its hidden characters normalised.
+
+        Node byte offsets index the UTF-8 encoding of this text from its first byte. The root
+        node's own text is not that: it starts at the root's first token, so a file that begins
+        with blank lines or whitespace would shift every offset taken against it.
+        """
+        return normalise_source(self.source.expose(), self.path)[0]
 
     @property
     def timed_out(self) -> bool:

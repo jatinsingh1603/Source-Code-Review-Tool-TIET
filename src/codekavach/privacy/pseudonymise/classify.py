@@ -362,9 +362,9 @@ class _TreeContext:
 
     __slots__ = ("_line_starts", "_lines", "root")
 
-    def __init__(self, root: Node) -> None:
+    def __init__(self, root: Node, data: bytes) -> None:
         self.root = root
-        self._lines = (root.text or b"").split(b"\n")
+        self._lines = data.split(b"\n")
         starts: list[int] = []
         offset = 0
         for line in self._lines:
@@ -402,9 +402,9 @@ class _Run:
         tree = parsed.tree if parsed is not None else None
         self._root: Node | None = None if tree is None else tree.root_node
         self._tree_context: _TreeContext | None = None
-        self._source = (
-            "" if self._root is None else (self._root.text or b"").decode("utf-8", errors="replace")
-        )
+        # The whole parsed text, not the root's: the root starts at the first token, so a file
+        # that begins with whitespace would shift every offset (found by the renamer fuzz suite).
+        self._source = "" if self._root is None or parsed is None else parsed.parsed_text()
         self._incomplete = parsed is None or tree is None or parsed.error_count != 0
         self._refs: dict[tuple[str, int], ImportRef] = {}
         for ref in table.imports:
@@ -910,7 +910,7 @@ class _Run:
         if self._root is None:
             return None
         if self._tree_context is None:
-            self._tree_context = _TreeContext(self._root)
+            self._tree_context = _TreeContext(self._root, self._source.encode("utf-8"))
         return self._tree_context
 
     def _serialised(self, index: int, symbol: Symbol) -> frozenset[ClassificationNote]:

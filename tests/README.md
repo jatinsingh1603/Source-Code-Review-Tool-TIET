@@ -118,6 +118,15 @@ The `detect-secrets` pre-commit hook compares every commit against the audited `
 
 Never exclude `tests/` or `fixtures/` from the scanner: a real key pasted into a fixture is exactly the accident the hook exists for. The baseline should stay close to empty; a growing baseline is a review signal.
 
+## Canary corpus
+
+`fixtures/canary/` plants synthetic secrets, personal data and business terms in the placements that defeat naive detectors (comments, docstrings, interpolation, concatenation, base64 and hex, log statements, structured data). `fixtures/canary/manifest.yaml` is the source of truth: one entry per planted marker, with its placement class and, for secrets and personal data, the recorded L1 baseline. The files hold markers, never values; `tests/support/canary.py` writes the values from `tests/support/synthetic.py` into a temporary copy, so every planted value is synthetic and listed.
+
+- To add a placement class: plant the marker in a corpus file, add its manifest entry in the same change, and run `tests/privacy/test_canary_detection.py` with `CODEKAVACH_UPDATE_GOLDEN=1` to record the new class's recall.
+- To add a language: add `fixtures/canary/<language>/` with the same placement classes, its manifest entries, and the language's mutated input in `tests/privacy/test_renamer_fuzz.py`.
+- A failing canary test names the canary id, the placement class or the file, never the value. `test_renamer_fuzz.py` writes a failing source and its diff to a temporary directory and prints only the path.
+- Recall per placement class (`tests/golden/privacy/canary_detection.json`) may only rise; a fall fails with the class named. The grammar record (`tests/golden/privacy/grammar_pins.json`) changes only after the fuzz suite has been rerun under the `nightly` profile.
+
 ## Golden files
 
 Expected outputs live in a `golden/` directory next to the test that uses them and are compared byte for byte with `tests.support.golden.assert_matches_golden(actual, path)`. Text differences are shown as a unified diff, binary ones by the offset of the first differing byte. To create or update expectations, run the test with `CODEKAVACH_UPDATE_GOLDEN=1` and review the diff before committing. The update is refused when `CI` is set, so a pipeline can never rewrite its own expectations.
