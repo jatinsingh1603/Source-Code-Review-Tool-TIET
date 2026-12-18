@@ -39,24 +39,41 @@ def import_names(dep: Dependency) -> set[str]:
     return {dep.name}
 
 
-def python_modules(text: str) -> set[str]:
-    """Top-level module names imported by Python source."""
-    found: set[str] = set()
+def _python_sites(text: str) -> list[tuple[str, int]]:
+    """``(module, offset of its import statement)`` for each module Python source imports."""
+    found: list[tuple[str, int]] = []
     for m in _PY_IMPORT.finditer(text):
+        at = m.start() + len(m[0]) - len(m[0].lstrip())  # ``^\s*`` can take blank lines
         if m[1]:
-            found.add(m[1].split(".")[0])
-            found.add(m[1])
+            found.append((m[1].split(".")[0], at))
+            found.append((m[1], at))
         else:
             for part in m[2].split(","):
                 token = part.strip().split(" ")[0]
                 if token:
-                    found.add(token.split(".")[0])
+                    found.append((token.split(".")[0], at))
     return found
+
+
+def python_modules(text: str) -> set[str]:
+    """Top-level module names imported by Python source."""
+    return {name for name, _ in _python_sites(text)}
 
 
 def js_modules(text: str) -> set[str]:
     """Package names imported or required by JavaScript or TypeScript source."""
     return {m[1] for m in _JS_IMPORT.finditer(text)}
+
+
+def _with_lines(text: str, sites: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """Offsets turned into 1-based line numbers in one forward pass over ``text``."""
+    out: list[tuple[str, int]] = []
+    line, cursor = 1, 0
+    for name, offset in sorted(sites, key=lambda site: site[1]):
+        line += text.count("\n", cursor, offset)
+        cursor = offset
+        out.append((name, line))
+    return out
 
 
 class ReachIndex:
@@ -68,15 +85,16 @@ class ReachIndex:
         self._any = False
 
     def add_file(self, path: str, language: str, text: str) -> None:
-        """Record the imports of one source file."""
+        """Record the imports of one source file, each with the line of its first import."""
         if language == "python":
             self._any = True
-            for mod in python_modules(text):
-                self._py.setdefault(mod, (path, _line(text, mod.split(".")[-1])))
+            for mod, line in _with_lines(text, _python_sites(text)):
+                self._py.setdefault(mod, (path, line))
         elif language in {"javascript", "typescript"}:
             self._any = True
-            for mod in js_modules(text):
-                self._js.setdefault(mod, (path, _line(text, mod)))
+            sites = [(m[1], m.start()) for m in _JS_IMPORT.finditer(text)]
+            for mod, line in _with_lines(text, sites):
+                self._js.setdefault(mod, (path, line))
 
     def reach(self, dep: Dependency) -> Reach:
         """The hint for ``dep``."""
@@ -90,8 +108,3 @@ class ReachIndex:
                 return Reach("imported", *self._js[dep.name])
             return Reach("not_imported") if self._js else Reach("unknown")
         return Reach("unknown")
-
-
-def _line(text: str, needle: str) -> int:
-    index = text.find(needle)
-    return text.count("\n", 0, index) + 1 if index >= 0 else 1

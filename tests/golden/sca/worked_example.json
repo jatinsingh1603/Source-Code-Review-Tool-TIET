@@ -1,0 +1,34 @@
+{
+  "confidence": "high",
+  "cwe": [
+    1395,
+    502
+  ],
+  "location": [
+    "requirements.txt",
+    1
+  ],
+  "properties": {
+    "cvss31_score": "9.8",
+    "sca.advisories": "GHSA-synt-heti-c001",
+    "sca.advisory": "GHSA-synt-heti-c001",
+    "sca.aliases": "CVE-2099-0001",
+    "sca.cve": "CVE-2099-0001",
+    "sca.cvss.provenance": "source=ghsa; snapshot_date=none; confidence_note=score recomputed locally from the advisory's vector; fallback after: nvd snapshot absent, cna snapshot absent, vulnrichment snapshot absent",
+    "sca.cvss_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+    "sca.ecosystem": "PyPI",
+    "sca.epss.provenance": "source=first-epss; snapshot_date=none; confidence_note=no EPSS snapshot installed; unavailable",
+    "sca.exploit.provenance": "source=exploit-db; snapshot_date=none; confidence_note=no index configured (sca.exploit_index); unavailable",
+    "sca.fixed": "2.3.2",
+    "sca.kev.provenance": "source=cisa-kev; snapshot_date=none; confidence_note=no KEV snapshot installed; unavailable",
+    "sca.matchers": "codekavach-native,osv-scanner",
+    "sca.package": "serialkit",
+    "sca.published_score": "3.1",
+    "sca.reachability": "called",
+    "sca.reachability_basis": "advisory-named symbol in the call graph",
+    "sca.severity_basis": "cvss31-recomputed:ghsa",
+    "sca.version": "2.3.1"
+  },
+  "rule_id": "sca.vulnerable-dependency",
+  "severity": "critical"
+}
