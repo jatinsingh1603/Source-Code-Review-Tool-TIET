@@ -98,9 +98,14 @@ def test_a_precondition_that_leaks_the_canary_is_dropped_alone() -> None:
 
     session = ScriptedSession(tamper)
     rv = Reviewer(
-        MockProvider(), session,  # type: ignore[arg-type]
-        tasks=frozenset(), consensus=1, wait_seconds=0.0, build_task=build_task, canary="CANARY-123456",
-    )  # fmt: skip
+        MockProvider(),
+        session,  # type: ignore[arg-type]
+        tasks=frozenset(),
+        consensus=1,
+        wait_seconds=0.0,
+        build_task=build_task,
+        canary="CANARY-123456",
+    )
     outcome = rv.review(vulnerable_payload())
     assert outcome.verdict is not None
     assert outcome.preconditions == ("fn_1 is public.",)
