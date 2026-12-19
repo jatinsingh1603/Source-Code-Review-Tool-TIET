@@ -1,0 +1,6 @@
+# Progpilot configuration supplied by CodeKavach (E15-03). The repository's own configuration is
+# never used: the sources, sinks and sanitisers below are CodeKavach's lists.
+inputs:
+  setSources: "./sources.json"
+  setSinks: "./sinks.json"
+  setSanitizers: "./sanitizers.json"

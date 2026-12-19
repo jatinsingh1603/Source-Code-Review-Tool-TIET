@@ -1,0 +1,20 @@
+{
+  "sinks": [
+    {"name": "echo", "language": "php", "attack": "xss", "cwe": "CWE_79"},
+    {"name": "print", "language": "php", "attack": "xss", "cwe": "CWE_79"},
+    {"name": "mysqli_query", "language": "php", "attack": "sql_injection", "cwe": "CWE_89"},
+    {"name": "mysql_query", "language": "php", "attack": "sql_injection", "cwe": "CWE_89"},
+    {"name": "pg_query", "language": "php", "attack": "sql_injection", "cwe": "CWE_89"},
+    {"name": "query", "language": "php", "attack": "sql_injection", "cwe": "CWE_89"},
+    {"name": "exec", "language": "php", "attack": "command_injection", "cwe": "CWE_78"},
+    {"name": "system", "language": "php", "attack": "command_injection", "cwe": "CWE_78"},
+    {"name": "shell_exec", "language": "php", "attack": "command_injection", "cwe": "CWE_78"},
+    {"name": "passthru", "language": "php", "attack": "command_injection", "cwe": "CWE_78"},
+    {"name": "include", "language": "php", "attack": "file_inclusion", "cwe": "CWE_98"},
+    {"name": "require", "language": "php", "attack": "file_inclusion", "cwe": "CWE_98"},
+    {"name": "file_put_contents", "language": "php", "attack": "file_disclosure", "cwe": "CWE_22"},
+    {"name": "fopen", "language": "php", "attack": "file_disclosure", "cwe": "CWE_22"},
+    {"name": "unserialize", "language": "php", "attack": "object_injection", "cwe": "CWE_502"},
+    {"name": "header", "language": "php", "attack": "header_injection", "cwe": "CWE_113"}
+  ]
+}

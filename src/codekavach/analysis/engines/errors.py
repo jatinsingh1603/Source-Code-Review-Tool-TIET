@@ -8,6 +8,9 @@ an engine quotes client code in its stderr, so the message is built from fixed p
 that ``RunContext.fail_item`` receives as the item error code.
 """
 
+import tomllib
+from functools import cache
+from pathlib import Path
 from typing import ClassVar, Final, Literal
 
 CODE_UNAVAILABLE: Final = "engine_unavailable"
@@ -31,6 +34,25 @@ ERROR_CODES: Final = frozenset(
 LICENCE_ATTESTATION_SENTENCE: Final = (
     "I confirm that my licence for this engine permits scanning proprietary code."
 )
+
+ATTESTATIONS_PATH: Final = Path(__file__).parent / "data" / "attestations.toml"
+
+
+@cache
+def _attestations() -> dict[str, str]:
+    """The per-engine sentences of ``data/attestations.toml``, read once."""
+    table = tomllib.loads(ATTESTATIONS_PATH.read_text(encoding="utf-8")).get("attestations", {})
+    return {
+        str(engine): str(entry["sentence"])
+        for engine, entry in table.items()
+        if isinstance(entry, dict) and isinstance(entry.get("sentence"), str)
+    }
+
+
+def attestation_sentence(engine_id: str) -> str:
+    """The sentence the operator confirms for ``engine_id``; the generic one when it has none."""
+    return _attestations().get(engine_id, LICENCE_ATTESTATION_SENTENCE)
+
 
 BlockReason = Literal["licence_attestation", "hosted"]
 
@@ -82,8 +104,8 @@ class EngineLicenceBlocked(EngineError):  # noqa: N818
         if reason == "licence_attestation":
             detail = (
                 "its licence does not clearly allow scanning proprietary code; set "
-                "engines.options.<id>.options.licence_attestation to confirm: "
-                f'"{LICENCE_ATTESTATION_SENTENCE}"'
+                f"engines.options.{engine_id}.options.licence_attestation to confirm: "
+                f'"{attestation_sentence(engine_id)}"'
             )
         else:
             detail = "this engine is never run in a hosted deployment"

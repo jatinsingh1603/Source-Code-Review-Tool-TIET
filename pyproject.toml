@@ -57,6 +57,12 @@ spotbugs-fsb = "codekavach.analysis.engines.adapters.spotbugs:SpotbugsAdapter"
 mobsfscan = "codekavach.analysis.engines.adapters.mobsfscan:MobsfscanAdapter"
 rubocop-security = "codekavach.analysis.engines.adapters.rubocop_security:RubocopSecurityAdapter"
 devskim = "codekavach.analysis.engines.adapters.devskim:DevskimAdapter"
+clang-tidy = "codekavach.analysis.engines.adapters.clang_tidy:ClangTidyAdapter"
+clang-sa = "codekavach.analysis.engines.adapters.clang_sa:ClangSaAdapter"
+progpilot = "codekavach.analysis.engines.adapters.progpilot:ProgpilotAdapter"
+joern = "codekavach.analysis.engines.adapters.joern:JoernAdapter"
+external-sarif = "codekavach.analysis.engines.adapters.external_sarif:ExternalSarifAdapter"
+codeql = "codekavach.analysis.engines.adapters.codeql_sarif:CodeqlSarifAdapter"
 
 [project.entry-points."codekavach.stages"]
 ingest = "codekavach.ingest.stage:IngestStage"

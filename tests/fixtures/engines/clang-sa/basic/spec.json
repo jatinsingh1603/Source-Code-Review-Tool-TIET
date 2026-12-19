@@ -1,0 +1,14 @@
+{
+  "engine_version": "18.1.3",
+  "output_file": "output.plist",
+  "languages": [
+    "c"
+  ],
+  "planted_secrets": [],
+  "recording": "Captured from a real run of Ubuntu LLVM 18.1.3 on the tree, with the tree's path rewritten to the container mount /src. The compilation database is synthetic: one entry outside the root and one loading a plugin are there to be dropped.",
+  "settings": {
+    "engines": {
+      "allow_build": true
+    }
+  }
+}

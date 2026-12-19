@@ -1,0 +1,16 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {"driver": {"name": "client-scanner", "rules": [{"id": "sql-injection", "properties": {"cwe": 89}}]}},
+      "results": [
+        {
+          "ruleId": "sql-injection",
+          "level": "error",
+          "message": {"text": "A request argument is formatted into a query."},
+          "locations": [{"physicalLocation": {"artifactLocation": {"uri": "app/views.py"}, "region": {"startLine": 6}}}]
+        }
+      ]
+    }
+  ]
+}

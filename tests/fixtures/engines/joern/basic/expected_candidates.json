@@ -1,0 +1,66 @@
+[
+  {
+    "cwe": [
+      78
+    ],
+    "engine": "joern",
+    "engine_confidence": null,
+    "engine_severity": "high",
+    "engine_version": "4.0.0",
+    "fingerprint": "ckfp1:188dfef8a81ea5a2a7ee4e78b384aef3",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "c",
+    "locations": [
+      {
+        "end_col": null,
+        "end_line": 7,
+        "path": "src/run.c",
+        "start_col": null,
+        "start_line": 7,
+        "symbol": null
+      }
+    ],
+    "message": "Data from a source reaches a sink",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.run",
+        "joern@unknown"
+      ]
+    ],
+    "rule_id": "joern.command-injection",
+    "schema_version": 1,
+    "taint_path": {
+      "steps": [
+        {
+          "location": {
+            "end_col": null,
+            "end_line": 6,
+            "path": "src/run.c",
+            "start_col": null,
+            "start_line": 6,
+            "symbol": null
+          },
+          "note": null,
+          "role": "source"
+        },
+        {
+          "location": {
+            "end_col": null,
+            "end_line": 7,
+            "path": "src/run.c",
+            "start_col": null,
+            "start_line": 7,
+            "symbol": null
+          },
+          "note": null,
+          "role": "sink"
+        }
+      ]
+    }
+  }
+]

@@ -9,6 +9,13 @@ autoload directory (``vendor/autoload.php``) so that it can resolve the classes 
 adapter plans no run without both and the scheduler records the reason; it never runs ``composer``
 or reaches a network. The repository's configuration is the one Psalm needs, so unlike the
 pattern engines it is not hidden.
+
+A chain that cannot satisfy the ``TaintPath`` validators (fewer than two steps, or no sink in the
+candidate's files) keeps its candidate without a path rather than losing the finding.
+
+There is deliberately no adapter for the PHP_CodeSniffer security ruleset: it is GPL-3.0,
+unmaintained, and its output carries neither a CWE nor a data flow, so the recorded verdict
+(docs/research/INSIGHTS.md section 5.2) is not to ship one, not even as a stub.
 """
 
 from collections.abc import Sequence

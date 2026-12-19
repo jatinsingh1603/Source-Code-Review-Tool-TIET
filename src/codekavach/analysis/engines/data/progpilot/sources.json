@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {"name": "_GET", "is_array": true, "language": "php"},
+    {"name": "_POST", "is_array": true, "language": "php"},
+    {"name": "_COOKIE", "is_array": true, "language": "php"},
+    {"name": "_REQUEST", "is_array": true, "language": "php"},
+    {"name": "_FILES", "is_array": true, "language": "php"},
+    {"name": "_SERVER", "is_array": true, "language": "php"},
+    {"name": "file_get_contents", "is_function": true, "language": "php"},
+    {"name": "getenv", "is_function": true, "language": "php"}
+  ]
+}

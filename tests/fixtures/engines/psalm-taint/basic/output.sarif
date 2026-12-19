@@ -35,7 +35,68 @@
           ],
           "properties": {
             "cwe": "CWE-79"
-          }
+          },
+          "codeFlows": [
+            {
+              "message": {
+                "text": "$_GET"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "index.php"
+                          },
+                          "region": {
+                            "startLine": 2,
+                            "startColumn": 9
+                          }
+                        },
+                        "message": {
+                          "text": "$_GET"
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "index.php"
+                          },
+                          "region": {
+                            "startLine": 2,
+                            "startColumn": 1
+                          }
+                        },
+                        "message": {
+                          "text": "$name"
+                        }
+                      }
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "index.php"
+                          },
+                          "region": {
+                            "startLine": 3,
+                            "startColumn": 6
+                          }
+                        },
+                        "message": {
+                          "text": "echo"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ]
     }

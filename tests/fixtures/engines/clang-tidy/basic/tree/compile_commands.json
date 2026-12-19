@@ -1,0 +1,17 @@
+[
+  {
+    "directory": "/work/acme/build",
+    "file": "/work/acme/src/copy.c",
+    "arguments": ["cc", "-I/work/acme/src", "-DPORTAL=1", "-std=c11", "-c", "/work/acme/src/copy.c", "-o", "copy.o"]
+  },
+  {
+    "directory": "/work/acme/build",
+    "file": "/etc/outside.c",
+    "command": "cc -c /etc/outside.c"
+  },
+  {
+    "directory": "/work/acme/build",
+    "file": "/work/acme/src/copy.c",
+    "arguments": ["cc", "-fplugin=/tmp/evil.so", "-c", "/work/acme/src/copy.c"]
+  }
+]

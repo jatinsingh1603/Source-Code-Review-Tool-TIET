@@ -34,6 +34,45 @@
     ],
     "rule_id": "TaintedHtml",
     "schema_version": 1,
-    "taint_path": null
+    "taint_path": {
+      "steps": [
+        {
+          "location": {
+            "end_col": 23,
+            "end_line": 2,
+            "path": "index.php",
+            "start_col": 9,
+            "start_line": 2,
+            "symbol": null
+          },
+          "note": "$_GET",
+          "role": "source"
+        },
+        {
+          "location": {
+            "end_col": 23,
+            "end_line": 2,
+            "path": "index.php",
+            "start_col": 1,
+            "start_line": 2,
+            "symbol": null
+          },
+          "note": "$name",
+          "role": "propagator"
+        },
+        {
+          "location": {
+            "end_col": 23,
+            "end_line": 3,
+            "path": "index.php",
+            "start_col": 6,
+            "start_line": 3,
+            "symbol": null
+          },
+          "note": "echo",
+          "role": "sink"
+        }
+      ]
+    }
   }
 ]

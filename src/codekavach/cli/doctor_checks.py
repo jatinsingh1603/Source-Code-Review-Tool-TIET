@@ -209,7 +209,7 @@ def _not_runnable(mode: str, result: object) -> Outcome:
     )
 
 
-def _engine_outcome(
+def _engine_outcome(  # noqa: PLR0911 - one return per documented state of an engine
     settings: "Settings", name: str, mode: str, adapters: Callable[[], Mapping[str, object]]
 ) -> Outcome:
     if mode in {"disabled", "unselected"}:
@@ -225,11 +225,55 @@ def _engine_outcome(
             {"adapter": False},
             remediation=ENGINE_MISSING_HINT,
         )
+    gate = _attestation_gate(settings, name, adapter)
+    if gate is not None and gate.status is CheckStatus.WARN:
+        if mode == "enabled":
+            return gate
+        return Outcome(
+            CheckStatus.SKIP, "left out: its licence attestation is not set", gate.details
+        )
     result = probe(settings)
     if getattr(result, "available", False) is not True:
         return _not_runnable(mode, result)
     details, summary = _engine_details(result)
+    if gate is not None and gate.status is CheckStatus.PASS:
+        details.update(gate.details)
+        summary = f"{summary}; {gate.summary}"
     return Outcome(CheckStatus.PASS, summary, details)
+
+
+def _attestation_gate(settings: "Settings", name: str, adapter: object) -> Outcome | None:
+    """For an engine whose licence needs the operator's attestation: its sentence, set or not.
+
+    ``None`` for every other engine. The sentence is shown verbatim (E15-03), both when the
+    attestation is missing (as the remediation) and when it is set (in the details).
+    """
+    spec = getattr(adapter, "spec", None)
+    if spec is None or getattr(spec, "scans_proprietary_code", True) is not False:
+        return None
+    from codekavach.analysis.engines.errors import attestation_sentence  # noqa: PLC0415
+    from codekavach.analysis.engines.registry import (  # noqa: PLC0415
+        ATTESTATION_OPTION,
+        is_attested,
+    )
+
+    sentence = attestation_sentence(name)
+    option = settings.engines.options.get(name)
+    value = None if option is None else option.options.get(ATTESTATION_OPTION)
+    if is_attested(value):
+        return Outcome(
+            CheckStatus.PASS,
+            "enabled under the client's own licence (attested)",
+            {"attestation": sentence},
+        )
+    return Outcome(
+        CheckStatus.WARN,
+        "enabled, but its licence attestation is not set",
+        {"adapter": True, "attestation": sentence},
+        remediation=(
+            f"set engines.options.{name}.options.{ATTESTATION_OPTION} to confirm: {sentence}"
+        ),
+    )
 
 
 def _engine_check(

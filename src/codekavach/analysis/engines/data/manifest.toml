@@ -253,3 +253,81 @@ install = "dotnet tool install --global Microsoft.CST.DevSkim.CLI"
 weight = 1
 no_documented_opt_out = true
 notes = "Runs offline. Off by default."
+
+# --- E15-03 (#229): the Clang family, Progpilot, Joern and the external-SARIF engines ----------
+# clang-tidy and the Clang Static Analyzer were recorded from real runs of LLVM 18.1.3; Progpilot,
+# Joern and the external-SARIF cases were written from the documented output shape.
+
+[engines.clang-tidy]
+pinned_version = "18.1.3"
+min_version = "18.1.3"
+spdx_licence = "Apache-2.0 WITH LLVM-exception"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "apt install clang-tidy  (or the LLVM release for your platform)"
+weight = 4
+no_documented_opt_out = true
+notes = "Build tier: needs a compile_commands.json, which the adapter checks and rewrites (entries outside the scan root or loading plugins are dropped); it never reads the database itself. LLVM makes no network request."
+
+[engines.clang-sa]
+pinned_version = "18.1.3"
+min_version = "18.1.3"
+spdx_licence = "Apache-2.0 WITH LLVM-exception"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "apt install clang  (or the LLVM release for your platform)"
+weight = 6
+timeout_seconds = 3600
+no_documented_opt_out = true
+notes = "clang --analyze with plist output and the security checkers; build tier, needs a compile_commands.json. The deeper and slower of the two Clang engines."
+
+[engines.progpilot]
+pinned_version = "1.1.0"
+min_version = "1.1.0"
+spdx_licence = "MIT"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "download progpilot.phar from https://github.com/designsecurity/progpilot/releases"
+weight = 2
+no_documented_opt_out = true
+notes = "Off by default: sporadic upstream maintenance. Sources, sinks and sanitisers are CodeKavach's own (data/progpilot)."
+
+[engines.joern]
+pinned_version = "4.0.0"
+min_version = "4.0.0"
+spdx_licence = "Apache-2.0"
+distribution = "client_installed"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "install Joern from https://github.com/joernio/joern/releases (needs a JDK)"
+weight = 8
+timeout_seconds = 3600
+no_documented_opt_out = true
+notes = "A JVM side-car: off by default, a one-hour ceiling and a high scheduler weight. Queries are CodeKavach's own (data/joern/taint.sc)."
+
+[engines.external-sarif]
+pinned_version = "2.1.0"
+min_version = "2.1.0"
+spdx_licence = "MIT"
+distribution = "bundled"
+hosted_allowed = true
+scans_proprietary_code = true
+install = "nothing to install: list the client's SARIF files in engines.options.external-sarif.options.paths and name the tool in options.sub_id"
+weight = 1
+no_documented_opt_out = true
+notes = "Runs no process. Files outside the scan root or the reports directory, over the size limit, or with a location that escapes the root are refused."
+
+[engines.codeql]
+pinned_version = "2.1.0"
+min_version = "2.1.0"
+spdx_licence = "LicenseRef-CodeQL-Terms"
+distribution = "evaluation_only"
+hosted_allowed = false
+scans_proprietary_code = false
+install = "CodeKavach never runs CodeQL: the client produces the SARIF log under their own licence and lists it in engines.options.codeql.options.paths"
+weight = 1
+no_documented_opt_out = true
+notes = "The CodeQL CLI terms permit analysing open-source code and academic research only; the adapter reads a client-produced SARIF file and is attestation-gated."

@@ -1,0 +1,39 @@
+[
+  {
+    "cwe": [
+      119
+    ],
+    "engine": "clang-tidy",
+    "engine_confidence": null,
+    "engine_severity": "medium",
+    "engine_version": "18.1.3",
+    "fingerprint": "ckfp1:36c0f7e900b3e7db9329a27b7cb1d3d6",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "c",
+    "locations": [
+      {
+        "end_col": 31,
+        "end_line": 9,
+        "path": "src/copy.c",
+        "start_col": 9,
+        "start_line": 9,
+        "symbol": null
+      }
+    ],
+    "message": "Call to function 'strcpy' is insecure as it does not provide bounding of the memory buffer. Replace unbounded copy functions with analogous functions that support length arguments such as 'strlcpy'. CWE-119",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.run",
+        "clang-tidy@unknown"
+      ]
+    ],
+    "rule_id": "clang-analyzer-security.insecureAPI.strcpy",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

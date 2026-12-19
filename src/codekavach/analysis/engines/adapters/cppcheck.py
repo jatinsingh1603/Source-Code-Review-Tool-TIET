@@ -13,7 +13,7 @@ declaration is refused before parsing and a report over the size limit is refuse
 
 import json
 import xml.etree.ElementTree as ET
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any, Final
 
@@ -58,21 +58,52 @@ SPEC: Final = EngineSpec(
 )
 
 
+_CHUNK: Final = 64 * 1024
+
+
+def _errors(raw: bytes) -> Iterator[ET.Element]:
+    """Each complete ``error`` element of the report, read with an incremental parser.
+
+    The report is attacker-influenced (the tool has just read the repository), so a document type
+    declaration is refused before parsing (CWE-611, CWE-776), and elements are cleared as soon as
+    they are converted so a 20,000-error report never sits in memory as a whole tree.
+    """
+    parser: ET.XMLPullParser[ET.Element] = ET.XMLPullParser(events=("start", "end"))
+    depth = 0
+    seen_root = seen_errors = False
+    try:
+        for offset in range(0, max(len(raw), 1), _CHUNK):
+            parser.feed(raw[offset : offset + _CHUNK])
+            queued: Iterator[tuple[str, Any]] = parser.read_events()  # type: ignore[assignment]
+            for event, element in queued:
+                if not isinstance(element, ET.Element):
+                    continue
+                if event == "start":
+                    depth += 1
+                    if depth == 1 and element.tag != "results":
+                        raise SarifFormatError(["the cppcheck report has no errors element"])
+                    seen_root = True
+                    seen_errors = seen_errors or (depth == 2 and element.tag == "errors")
+                    continue
+                depth -= 1
+                if element.tag == "error" and depth == 2:
+                    yield element
+                    element.clear()
+        parser.close()
+    except ET.ParseError:
+        raise SarifFormatError(["the cppcheck report is not valid XML"]) from None
+    if not (seen_root and seen_errors):
+        raise SarifFormatError(["the cppcheck report has no errors element"])
+
+
 def report_to_sarif(raw: bytes) -> bytes:
     """A cppcheck version 2 XML report as a SARIF 2.1.0 log."""
     head = raw[:4096].lower()
     if b"<!doctype" in head or b"<!entity" in raw.lower():
         raise SarifFormatError(["the cppcheck report declares a document type"])
-    try:
-        root = ET.fromstring(raw)  # noqa: S314 - DTD refused above
-    except ET.ParseError:
-        raise SarifFormatError(["the cppcheck report is not valid XML"]) from None
-    errors = root.find("errors")
-    if root.tag != "results" or errors is None:
-        raise SarifFormatError(["the cppcheck report has no errors element"])
     rules: dict[str, dict[str, Any]] = {}
     results: list[dict[str, Any]] = []
-    for item in errors.findall("error"):
+    for item in _errors(raw):
         rule_id = item.get("id")
         locations = [loc for loc in item.findall("location") if loc.get("file")]
         if not rule_id or not locations:

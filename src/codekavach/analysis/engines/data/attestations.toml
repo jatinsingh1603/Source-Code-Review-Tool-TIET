@@ -1,0 +1,13 @@
+# Licence attestations for the restricted engines (E15-03).
+#
+# One table per engine whose manifest row has scans_proprietary_code = false. The sentence is what
+# the operator confirms by setting engines.options.<id>.options.licence_attestation; it is shown
+# word for word in the EngineLicenceBlocked message, in `codekavach doctor` and in the report's
+# list of tools, never summarised. The licence positions behind them are recorded in
+# docs/research/INSIGHTS.md sections 5.1, 5.2 and 6.1 and are not re-opened here.
+
+[attestations.brakeman]
+sentence = "I confirm that the client installed Brakeman themselves and that their use of it in this engagement is permitted by the Brakeman Public Use License, which restricts its use as a component of a value-added service or product."
+
+[attestations.codeql]
+sentence = "I confirm that the client produced this CodeQL SARIF log themselves, under a licence that permits analysing this code; CodeKavach does not run CodeQL, and its terms allow analysis of open-source code and academic research only."

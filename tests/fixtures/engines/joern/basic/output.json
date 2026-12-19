@@ -1,0 +1,1 @@
+[{"rule":"joern.command-injection","cwe":78,"steps":[{"file":"src/run.c","line":6},{"file":"src/run.c","line":7}]}]

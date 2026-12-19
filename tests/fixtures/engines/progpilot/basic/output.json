@@ -1,0 +1,1 @@
+[{"source_name":["$term"],"source_line":[3],"source_column":[1],"source_file":["search.php"],"sink_name":"mysqli_query","sink_line":5,"sink_column":11,"sink_file":"search.php","vuln_rule":"","vuln_name":"sql_injection","vuln_cwe":"CWE_89","vuln_id":"a6c1f4d2","vuln_type":"taint-style"}]

@@ -1,0 +1,11 @@
+{
+  "sanitizers": [
+    {"name": "htmlspecialchars", "language": "php", "prevent": ["xss"]},
+    {"name": "htmlentities", "language": "php", "prevent": ["xss"]},
+    {"name": "intval", "language": "php", "prevent": ["xss", "sql_injection", "command_injection"]},
+    {"name": "escapeshellarg", "language": "php", "prevent": ["command_injection"]},
+    {"name": "escapeshellcmd", "language": "php", "prevent": ["command_injection"]},
+    {"name": "mysqli_real_escape_string", "language": "php", "prevent": ["sql_injection"]},
+    {"name": "basename", "language": "php", "prevent": ["file_inclusion", "file_disclosure"]}
+  ]
+}

@@ -51,7 +51,8 @@ def is_hosted_deployment(environ: Mapping[str, str] | None = None) -> bool:
     return source.get(HOSTED_VARIABLE, "").strip().lower() == HOSTED_VALUE
 
 
-def _attested(value: object) -> bool:
+def is_attested(value: object) -> bool:
+    """Whether a ``licence_attestation`` value counts as set; ``"false"`` and ``""`` do not."""
     if value is None or isinstance(value, bool):
         return bool(value)
     if isinstance(value, str):
@@ -80,7 +81,7 @@ def _block_reason(
     if hosted and not policy.hosted_allowed:
         return "hosted"
     attestation = None if options is None else options.options.get(ATTESTATION_OPTION)
-    if not policy.scans_proprietary_code and not _attested(attestation):
+    if not policy.scans_proprietary_code and not is_attested(attestation):
         return "licence_attestation"
     return None
 

@@ -274,12 +274,16 @@ def run_adapter_contract(
     declared = {language.value for language in spec.languages}
     assert set(case.spec["languages"]) <= declared, f"{case.label}: languages not declared"
     invocation = adapter.build_invocation(case.tree, tree_files(case.tree), settings or Settings())
-    assert invocation is not None, f"{case.label}: no invocation for the recorded project"
-    assert invocation.argv, f"{case.label}: empty argument vector"
-    assert invocation.argv[0] and not invocation.argv[0].startswith("-")
-    for argument in invocation.argv:
-        assert isinstance(argument, str)
-        assert not SHELL_METACHARACTERS & set(argument), f"{case.label}: shell metacharacter"
+    if getattr(adapter, "ingest_only", False):
+        # An ingest-only engine runs no process (external SARIF): there is no argument vector.
+        assert invocation is None, f"{case.label}: an ingest-only engine planned a process"
+    else:
+        assert invocation is not None, f"{case.label}: no invocation for the recorded project"
+        assert invocation.argv, f"{case.label}: empty argument vector"
+        assert invocation.argv[0] and not invocation.argv[0].startswith("-")
+        for argument in invocation.argv:
+            assert isinstance(argument, str)
+            assert not SHELL_METACHARACTERS & set(argument), f"{case.label}: shell metacharacter"
     run = EngineRun(
         engine=spec.id,
         version=str(case.spec["engine_version"]),

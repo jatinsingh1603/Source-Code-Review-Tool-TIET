@@ -1,0 +1,9 @@
+{
+  "engine_version": "1.1.0",
+  "output_file": "output.json",
+  "languages": [
+    "php"
+  ],
+  "planted_secrets": [],
+  "recording": "NOT captured from a run: written from the documented Progpilot result fields (source_name, source_line, sink_name, sink_line, vuln_name, vuln_cwe) against the synthetic sample. Re-record with --engines-live when Progpilot is installed."
+}

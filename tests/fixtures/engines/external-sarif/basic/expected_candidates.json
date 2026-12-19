@@ -1,0 +1,43 @@
+[
+  {
+    "cwe": [
+      89
+    ],
+    "engine": "external-sarif.recorded",
+    "engine_confidence": null,
+    "engine_severity": "high",
+    "engine_version": null,
+    "fingerprint": "ckfp1:ef974b929265c50155a0720c665a434f",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "python",
+    "locations": [
+      {
+        "end_col": null,
+        "end_line": 6,
+        "path": "app/views.py",
+        "start_col": null,
+        "start_line": 6,
+        "symbol": null
+      }
+    ],
+    "message": "A request argument is formatted into a query.",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.run",
+        "client-scanner@unknown"
+      ],
+      [
+        "sarif.external_source",
+        "output.sarif"
+      ]
+    ],
+    "rule_id": "sql-injection",
+    "schema_version": 1,
+    "taint_path": null
+  }
+]

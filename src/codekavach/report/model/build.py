@@ -429,6 +429,39 @@ def _limitations(
     return tuple(items)
 
 
+def _engine_record(name: str, version: str) -> ToolRecord:
+    """The report row of one engine, with its licence row from the engine manifest.
+
+    An engine whose manifest row says it may not scan proprietary code ran only because the
+    operator set its licence attestation, so the row says the client enabled it under their own
+    licence and repeats the attestation sentence verbatim (E15-03). ``external-sarif.<tool>`` is
+    looked up as ``external-sarif``.
+    """
+    from codekavach.analysis.engines.errors import attestation_sentence  # noqa: PLC0415
+    from codekavach.analysis.engines.manifest import ManifestError, load_manifest  # noqa: PLC0415
+
+    try:
+        manifest = load_manifest()
+    except (ManifestError, OSError):
+        manifest = {}
+    entry = manifest.get(name) or manifest.get(name.split(".", 1)[0])
+    if entry is None:
+        return ToolRecord(name=name, version=version, role="Detection engine")
+    role = "Detection engine"
+    if not entry.scans_proprietary_code:
+        role = (
+            "Detection engine, enabled by the client under their own licence. "
+            f"Attestation: {attestation_sentence(entry.engine_id)}"
+        )
+    return ToolRecord(
+        name=name,
+        version=version,
+        role=role,
+        licence=entry.spdx_licence,
+        distribution_mode=entry.distribution.value,
+    )
+
+
 def _tools(scan: Scan, findings: Sequence[Finding]) -> tuple[ToolRecord, ...]:
     tools: dict[str, ToolRecord] = {
         "CodeKavach": ToolRecord(
@@ -443,11 +476,7 @@ def _tools(scan: Scan, findings: Sequence[Finding]) -> tuple[ToolRecord, ...]:
         for engine in finding.provenance.engines:
             name = engine.engine
             if name not in tools:
-                tools[name] = ToolRecord(
-                    name=name,
-                    version=engine.engine_version or "n/a",
-                    role="Detection engine",
-                )
+                tools[name] = _engine_record(name, engine.engine_version or "n/a")
     if scan.provider:
         tools[f"model:{scan.provider}"] = ToolRecord(
             name=f"{scan.provider} / {scan.model or 'default model'}",

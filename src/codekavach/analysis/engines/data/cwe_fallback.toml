@@ -108,3 +108,22 @@
 "SCS0005" = 330
 "SCS0010" = 327
 "SCS0029" = 79
+
+# clang-tidy and the Clang Static Analyzer state the CWE in some messages ("CWE-119"), which the
+# adapters read first. These rows cover the security checkers whose messages state none.
+[engines.clang-tidy]
+"clang-analyzer-security.insecureAPI.gets" = 242
+"clang-analyzer-security.insecureAPI.rand" = 338
+"clang-analyzer-security.insecureAPI.vfork" = 676
+"bugprone-use-after-move" = 416
+"cert-msc30-c" = 338
+"cert-msc50-cpp" = 338
+"cert-env33-c" = 78
+
+[engines.clang-sa]
+"security.insecureAPI.gets" = 242
+"security.insecureAPI.rand" = 338
+"security.insecureAPI.vfork" = 676
+"unix.Malloc" = 401
+"core.NullDereference" = 476
+"core.uninitialized" = 457

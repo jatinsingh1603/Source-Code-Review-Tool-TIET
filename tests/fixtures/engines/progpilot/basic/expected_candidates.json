@@ -1,0 +1,66 @@
+[
+  {
+    "cwe": [
+      89
+    ],
+    "engine": "progpilot",
+    "engine_confidence": null,
+    "engine_severity": "high",
+    "engine_version": "1.1.0",
+    "fingerprint": "ckfp1:fafa62132dc021f0c0e4aeaded395b70",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "php",
+    "locations": [
+      {
+        "end_col": 93,
+        "end_line": 5,
+        "path": "search.php",
+        "start_col": 11,
+        "start_line": 5,
+        "symbol": null
+      }
+    ],
+    "message": "Tainted data reaches a sql_injection sink",
+    "properties": [
+      [
+        "cwe.source",
+        "properties"
+      ],
+      [
+        "engine.run",
+        "progpilot@unknown"
+      ]
+    ],
+    "rule_id": "progpilot.sql_injection",
+    "schema_version": 1,
+    "taint_path": {
+      "steps": [
+        {
+          "location": {
+            "end_col": 23,
+            "end_line": 3,
+            "path": "search.php",
+            "start_col": 1,
+            "start_line": 3,
+            "symbol": null
+          },
+          "note": null,
+          "role": "source"
+        },
+        {
+          "location": {
+            "end_col": 93,
+            "end_line": 5,
+            "path": "search.php",
+            "start_col": 11,
+            "start_line": 5,
+            "symbol": null
+          },
+          "note": null,
+          "role": "sink"
+        }
+      ]
+    }
+  }
+]

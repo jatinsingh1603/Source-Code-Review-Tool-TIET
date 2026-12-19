@@ -164,7 +164,26 @@ def _timeout(ctx: RunContext, adapter: EngineAdapter, policy_timeout: int | None
     return seconds
 
 
-def _run_one(
+def _ingest_only(adapter: EngineAdapter, ctx: RunContext, view: Path, version: str) -> EngineRun:
+    """An engine that runs nothing and reads files the client produced (``external-sarif``).
+
+    Its notes (a refused path, a rejected file) name files and reasons, never content.
+    """
+    started = time.monotonic()
+    ingest = getattr(adapter, "ingest")  # noqa: B009 - the optional method of an ingest-only adapter
+    found, notes = ingest(view, ctx.config)
+    return EngineRun(
+        engine=adapter.spec.id,
+        version=version,
+        exit_code=0,
+        duration_seconds=time.monotonic() - started,
+        status="ok",
+        candidates=tuple(found),
+        note="; ".join(notes)[:1000] if notes else None,
+    )
+
+
+def _run_one(  # noqa: PLR0911 - one return per way an engine can end
     adapter: EngineAdapter,
     ctx: RunContext,
     *,
@@ -184,6 +203,8 @@ def _run_one(
         return _unavailable(adapter, version)
     if not adapter.applies_to(languages, files):
         return _skipped(adapter, version)
+    if getattr(adapter, "ingest_only", False):
+        return _ingest_only(adapter, ctx, view, version)
     invocation = adapter.build_invocation(view, files, ctx.config)
     if invocation is None:
         return _skipped(adapter, version, _skip_note(adapter, view, files, ctx.config))

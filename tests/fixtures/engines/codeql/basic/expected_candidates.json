@@ -1,0 +1,70 @@
+[
+  {
+    "cwe": [
+      89
+    ],
+    "engine": "codeql",
+    "engine_confidence": null,
+    "engine_severity": "high",
+    "engine_version": "2.19.0",
+    "fingerprint": "ckfp1:f1c3c15011437100069fc59a8ec8982b",
+    "id": "cand-0",
+    "kind": "vulnerability",
+    "language": "python",
+    "locations": [
+      {
+        "end_col": 72,
+        "end_line": 6,
+        "path": "app/views.py",
+        "start_col": 20,
+        "start_line": 6,
+        "symbol": null
+      }
+    ],
+    "message": "This SQL query depends on a user-provided value.",
+    "properties": [
+      [
+        "cwe.source",
+        "tags"
+      ],
+      [
+        "engine.run",
+        "CodeQL@2.19.0"
+      ],
+      [
+        "sarif.external_source",
+        "output.sarif"
+      ]
+    ],
+    "rule_id": "py/sql-injection",
+    "schema_version": 1,
+    "taint_path": {
+      "steps": [
+        {
+          "location": {
+            "end_col": 36,
+            "end_line": 5,
+            "path": "app/views.py",
+            "start_col": 12,
+            "start_line": 5,
+            "symbol": null
+          },
+          "note": null,
+          "role": "source"
+        },
+        {
+          "location": {
+            "end_col": 72,
+            "end_line": 6,
+            "path": "app/views.py",
+            "start_col": 20,
+            "start_line": 6,
+            "symbol": null
+          },
+          "note": null,
+          "role": "sink"
+        }
+      ]
+    }
+  }
+]

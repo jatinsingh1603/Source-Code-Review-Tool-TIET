@@ -1,0 +1,9 @@
+{
+  "engine_version": "2.1.0",
+  "output_file": "output.sarif",
+  "languages": [
+    "python"
+  ],
+  "planted_secrets": [],
+  "recording": "A synthetic client-produced SARIF file written for this case; nothing runs for this engine."
+}

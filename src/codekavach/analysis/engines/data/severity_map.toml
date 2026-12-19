@@ -44,3 +44,16 @@ default_level_map = { error = "high", warning = "medium", note = "low" }
 
 [engines.flawfinder]
 default_level_map = { error = "high", warning = "medium", note = "low" }
+
+# The Clang family reports warnings for real defects; Joern and Progpilot report taint flows.
+[engines.clang-tidy]
+default_level_map = { error = "high", warning = "medium", note = "low" }
+
+[engines.clang-sa]
+default_level_map = { error = "high", warning = "medium", note = "low" }
+
+[engines.progpilot]
+default_level_map = { error = "high", warning = "medium", note = "low" }
+
+[engines.joern]
+default_level_map = { error = "high", warning = "medium", note = "low" }

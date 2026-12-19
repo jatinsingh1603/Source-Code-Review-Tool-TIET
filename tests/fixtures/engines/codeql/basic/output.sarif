@@ -1,0 +1,20 @@
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {"driver": {"name": "CodeQL", "semanticVersion": "2.19.0", "rules": [{"id": "py/sql-injection", "properties": {"tags": ["security", "external/cwe/cwe-089"]}}]}},
+      "results": [
+        {
+          "ruleId": "py/sql-injection",
+          "level": "error",
+          "message": {"text": "This SQL query depends on a user-provided value."},
+          "locations": [{"physicalLocation": {"artifactLocation": {"uri": "app/views.py", "uriBaseId": "%SRCROOT%"}, "region": {"startLine": 6, "startColumn": 20}}}],
+          "codeFlows": [{"threadFlows": [{"locations": [
+            {"location": {"physicalLocation": {"artifactLocation": {"uri": "app/views.py", "uriBaseId": "%SRCROOT%"}, "region": {"startLine": 5, "startColumn": 12}}}},
+            {"location": {"physicalLocation": {"artifactLocation": {"uri": "app/views.py", "uriBaseId": "%SRCROOT%"}, "region": {"startLine": 6, "startColumn": 20}}}}
+          ]}]}]
+        }
+      ]
+    }
+  ]
+}

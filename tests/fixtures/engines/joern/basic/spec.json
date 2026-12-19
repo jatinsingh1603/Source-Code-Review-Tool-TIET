@@ -1,0 +1,9 @@
+{
+  "engine_version": "4.0.0",
+  "output_file": "output.json",
+  "languages": [
+    "c"
+  ],
+  "planted_secrets": [],
+  "recording": "NOT captured from a run: written in the shape data/joern/taint.sc writes (rule, cwe, steps of file and line) against the synthetic sample. Re-record with --engines-live when Joern is installed."
+}

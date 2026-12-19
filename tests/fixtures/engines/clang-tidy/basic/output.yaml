@@ -1,0 +1,25 @@
+---
+MainSourceFile:  '/src/src/copy.c'
+Diagnostics:
+  - DiagnosticName:  clang-analyzer-security.insecureAPI.strcpy
+    DiagnosticMessage:
+      Message:         'Call to function ''strcpy'' is insecure as it does not provide bounding of the memory buffer. Replace unbounded copy functions with analogous functions that support length arguments such as ''strlcpy''. CWE-119'
+      FilePath:        '/src/src/copy.c'
+      FileOffset:      193
+      Replacements:    []
+      Ranges:
+        - FilePath:        '/src/src/copy.c'
+          FileOffset:      193
+          Length:          6
+    Notes:
+      - Message:         'Call to function ''strcpy'' is insecure as it does not provide bounding of the memory buffer. Replace unbounded copy functions with analogous functions that support length arguments such as ''strlcpy''. CWE-119'
+        FilePath:        '/src/src/copy.c'
+        FileOffset:      193
+        Replacements:    []
+        Ranges:
+          - FilePath:        '/src/src/copy.c'
+            FileOffset:      193
+            Length:          6
+    Level:           Warning
+    BuildDirectory:  '/src'
+...
