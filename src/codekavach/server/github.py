@@ -77,7 +77,7 @@ def sync_scan(
         raise ApiError(
             502, "github_sync_failed", f"the GitHub sync failed: {type(error).__name__}"
         ) from None
-    out = dict(result)
+    out: dict[str, Any] = dict(result)
     # sync_findings opens issues from medium up; say so, or the counts look short of the scan's.
     below = sum(1 for item in items if str(item.get("severity", "")).lower() in {"low", "info"})
     if below:

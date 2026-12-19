@@ -167,6 +167,7 @@ REVIEWED_OFFLINE = frozenset(
         "pygments",
         "pymdown-extensions",  # documentation site, development only
         "pyparsing",  # SBOM validation, development only
+        "pypdf",  # PDF report structure checks in tests, development only; no network code
         "pyphen",
         "pytest",
         "pytest-cov",
