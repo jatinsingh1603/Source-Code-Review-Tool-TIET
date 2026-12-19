@@ -11,7 +11,7 @@ not compute them (E29), and does not cross-check severity against CVSS or the ri
 """
 
 import re
-from typing import ClassVar, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -111,6 +111,10 @@ class ModelDiscovery(KavachModel):
     reason: str = Field(default="", max_length=300)
     cwe: CweId
     location: Location
+    task: Literal["discover", "authz"] = Field(
+        default="discover",
+        description="The review task that suggested it: discovery or the authorisation review.",
+    )
 
 
 class LLMReviewRef(KavachModel):

@@ -12,12 +12,12 @@ from codekavach.core.models.enums import (
     PlaceholderKind,
     SegmentRole,
 )
+from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.ids import CandidateId, SliceId
 from codekavach.core.models.location import CodeRegion, Location
 from codekavach.core.models.payload import LineMapEntry, SanitisedPayload
 from codekavach.core.models.slice import CodeSlice, SliceSegment
 from codekavach.core.models.text import RawCode, SanitisedText
-from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.verdict import ContextRequest, DiscoveredHotspot, LLMVerdict
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry

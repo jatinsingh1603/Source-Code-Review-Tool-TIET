@@ -90,10 +90,13 @@ class MockProvider:
 
     @staticmethod
     def _metadata(name: str, cwe: tuple[int, ...], payload: SanitisedPayload) -> dict[str, object]:
-        """What the mock answers from. A discovery also names the first payload line that maps
-        to a file line, so its suggestion can be restored; other tasks' bodies are unchanged."""
+        """What the mock answers from; other tasks' bodies are unchanged by the discovery line.
+
+        A discovery also names the first payload line that maps to a file line, so its
+        suggestion can be restored.
+        """
         metadata: dict[str, object] = {"cwe": list(cwe), "task": name}
-        if name == "discover":
+        if name in {"discover", "authz"}:
             metadata["line"] = payload.line_map[0].payload_start_line if payload.line_map else 1
         return metadata
 

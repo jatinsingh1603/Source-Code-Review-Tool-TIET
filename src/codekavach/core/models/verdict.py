@@ -16,7 +16,7 @@ permission to drop a candidate.
 
 import copy
 import re
-from typing import Annotated, Any, ClassVar, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
@@ -184,6 +184,7 @@ class DiscoveredHotspot(KavachModel):
     cwe: CweId
     title: Annotated[UntrustedText, Field(max_length=120)]
     reason: Annotated[UntrustedText, Field(max_length=300)]
+    task: Literal["discover", "authz"] = "discover"
 
 
 class CandidateVerdict(KavachModel):

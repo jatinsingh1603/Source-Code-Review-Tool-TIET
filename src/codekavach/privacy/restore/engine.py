@@ -363,7 +363,11 @@ class RestoreEngine:
             check_restored_text(reason)
             out.append(
                 ModelDiscovery(
-                    title=title[:120], reason=reason[:300], cwe=item.cwe, location=places[0]
+                    title=title[:120],
+                    reason=reason[:300],
+                    cwe=item.cwe,
+                    location=places[0],
+                    task=item.task,
                 )
             )
         return tuple(out)

@@ -156,3 +156,45 @@ def test_a_spent_discovery_share_never_blocks_the_triage() -> None:
     outcome = rv.review(hotspot_payload())
     assert outcome.verdict is not None and outcome.discovered == ()
     assert rv.counts.task_share_spent == 1
+
+
+def access_control_payload() -> SanitisedPayload:
+    plain = vulnerable_payload()
+    assert plain.facts is not None
+    return plain.model_copy(update={"facts": plain.facts.model_copy(update={"cwe": (639,)})})
+
+
+def test_the_authorisation_review_runs_on_an_access_control_candidate_only() -> None:
+    def tamper(task: str, content: dict[str, object]) -> dict[str, object]:
+        if task != "authz":
+            return content
+        findings = [
+            {
+                "route_token": "fn_1",
+                "missing_guard": True,
+                "broken_object_level": False,
+                "cwe": [],
+                "confidence": "medium",
+                "cited_lines": [2],
+            },
+            {
+                "route_token": "fn_2",
+                "missing_guard": False,
+                "broken_object_level": False,
+                "cwe": [863],
+                "confidence": "high",
+                "cited_lines": [1],
+            },
+        ]
+        return {**content, "findings": findings}
+
+    session = ScriptedSession(tamper)
+    rv = reviewer(session, {"authz"})
+    outcome = rv.review(access_control_payload())
+    assert "authz" in session.tasks
+    assert [(d.task, d.cwe, d.line) for d in outcome.discovered] == [("authz", 862, 2)]
+    assert "fn_1 reaches its handler without an authorisation guard" in outcome.discovered[0].title
+    assert rv.counts.authz_flagged == 1
+    other = ScriptedSession()
+    assert reviewer(other, {"authz"}).review(vulnerable_payload()).discovered == ()
+    assert "authz" not in other.tasks

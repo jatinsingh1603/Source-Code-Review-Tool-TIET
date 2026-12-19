@@ -833,7 +833,10 @@ def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
         target=root,
         env={"CODEKAVACH_HOME": str(root.parent / "home-discover"), **ENV},
         cli_overrides={
-            "llm": {"tasks": ["triage", "discover"], "task_shares": {"discover": 1.0}},
+            "llm": {
+                "tasks": ["triage", "discover", "authz"],
+                "task_shares": {"discover": 1.0, "authz": 1.0},
+            },
             "reporting": {"formats": ["json"]},
         },
     )
@@ -849,6 +852,7 @@ def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
     discovered = [d for f in findings for r in f.provenance.llm_reviews for d in r.discovered]
     hotspots = [f for f in findings if f.kind is CandidateKind.HOTSPOT]
     assert hotspots and discovered
+    assert {d.task for d in discovered} == {"discover", "authz"}
     summary = store_of(outcome).get(keys.SCAN_SUMMARY, ScanSummary)
     assert summary.discovered_by_model == len(discovered)
     document = json.loads((root / "codekavach-report" / "report.json").read_text("utf-8"))

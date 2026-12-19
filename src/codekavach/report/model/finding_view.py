@@ -218,6 +218,12 @@ class DiscoveryView(KavachModel):
     cwe: int
     path: str
     line: int
+    task: str = "discover"
+
+    @property
+    def source(self) -> str:
+        """Which review suggested it, in words."""
+        return "authorisation review" if self.task == "authz" else "discovery"
 
     @classmethod
     def all_of(cls, finding: Finding, report_id: str) -> tuple["DiscoveryView", ...]:
@@ -230,6 +236,7 @@ class DiscoveryView(KavachModel):
                 cwe=item.cwe,
                 path=str(item.location.path),
                 line=item.location.start_line,
+                task=item.task,
             )
             for review in finding.provenance.llm_reviews
             for item in review.discovered

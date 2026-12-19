@@ -66,6 +66,7 @@ from codekavach.llm.providers.base import (
     unwrap_json,
 )
 from codekavach.llm.schema.tasks import (
+    AuthzAnswer,
     ClassifyAnswer,
     DiscoverAnswer,
     ExplainAnswer,
@@ -118,6 +119,9 @@ class _Bound:
 MAX_CWES: Final = 5  # the length limit of LLMVerdict.cwe
 DISCOVERY_STRATEGY: Final = "hotspot"  # the slice strategy of a discovery slice (E11-03)
 MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
+# Authorisation weaknesses (CWE-284 and its access-control children): a candidate of one of these
+# classes also gets the authorisation review when ``authz`` is enabled (E23-02).
+AUTHZ_CWES: Final = frozenset({284, 285, 425, 566, 639, 862, 863, 1220})
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
 
 
@@ -166,6 +170,7 @@ class ReviewCounts:
     classification_rejected: int = 0
     task_share_spent: int = 0
     discovered: int = 0
+    authz_flagged: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -591,8 +596,48 @@ class Reviewer:
             verdict=merged,
             consensus=combined,
             preconditions=preconditions,
-            discovered=self._discover(payload, facts, merged),
+            discovered=(
+                self._discover(payload, facts, merged) + self._authz(payload, facts, merged)
+            )[:MAX_DISCOVERED],
         )
+
+    def _authz(
+        self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict
+    ) -> tuple[DiscoveredHotspot, ...]:
+        """The authorisation review of an access-control candidate, as unconfirmed suggestions.
+
+        Only a candidate whose CWE is an authorisation class is asked, and only with ``authz``
+        enabled and within its quota. A route reached without a guard, or an object identifier
+        used without an ownership check, becomes one suggestion on its first cited line; the route
+        token is a stand-in that restoration turns back into the real name.
+        """
+        if "authz" not in self._enabled or not AUTHZ_CWES.intersection(facts.cwe):
+            return ()
+        prior = f"is_vulnerable: {verdict.is_vulnerable}\nreasoning: {verdict.reasoning}"
+        answer = self._enrich_call("authz", AuthzAnswer, payload, facts, prior)
+        if answer is None:
+            return ()
+        found: list[DiscoveredHotspot] = []
+        for item in answer.findings:
+            if not (item.missing_guard or item.broken_object_level):
+                continue
+            cwe = next((c for c in item.cwe if c > 0), 862 if item.missing_guard else 639)
+            title = (
+                f"{item.route_token} reaches its handler without an authorisation guard"
+                if item.missing_guard
+                else f"{item.route_token} uses a request object id without an ownership check"
+            )
+            found.append(
+                DiscoveredHotspot(
+                    line=item.cited_lines[0],
+                    cwe=cwe,
+                    title=scrub_text(title)[:120],
+                    reason=f"Model confidence: {item.confidence.value}.",
+                    task="authz",
+                )
+            )
+        self.counts.authz_flagged += len(found)
+        return tuple(found[:MAX_DISCOVERED])
 
     def _discover(
         self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict

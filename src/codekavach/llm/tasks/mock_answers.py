@@ -106,8 +106,17 @@ def mock_answer(
             ],
         },
         "authz": {
-            "analysis": f"Mock analysis {tag}: every route in the map passes a guard.",
-            "findings": [],
+            "analysis": f"Mock analysis {tag}: the object id from the request is not checked.",
+            "findings": [
+                {
+                    "route_token": "/{id}",
+                    "missing_guard": False,
+                    "broken_object_level": True,
+                    "cwe": [639],
+                    "confidence": "low",
+                    "cited_lines": [line],
+                }
+            ],
         },
         "abstract_triage": {
             "analysis": f"Mock analysis {tag}: judged from the facts, not from code.",
