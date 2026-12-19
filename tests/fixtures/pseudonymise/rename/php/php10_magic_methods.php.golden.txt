@@ -1,0 +1,19 @@
+<?php
+class cls_1
+{
+    private array $field_2 = [];
+
+    public function __construct(private string $field_1)
+    {
+    }
+
+    public function __get(string $param_1)
+    {
+        return $this->field_2[$param_1] ?? $this->field_1;
+    }
+
+    public function __toString(): string
+    {
+        return $this->field_1;
+    }
+}

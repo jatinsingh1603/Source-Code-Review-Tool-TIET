@@ -58,9 +58,13 @@ def words_of(text: str) -> set[str]:
     return set(re.findall(r"\w+", text))
 
 
-def test_each_language_has_at_least_five_fixtures_with_goldens() -> None:
-    for language in LANGUAGES.values():
-        assert len([c for c in CASES if c[0] is language]) >= 5, language
+def test_each_language_has_at_least_fifteen_fixtures_with_goldens() -> None:
+    for language in [*LANGUAGES.values(), Language.JAVA, Language.GO]:
+        folder = language.value
+        fixtures = [
+            p for p in (FIXTURES / folder).glob("*.*") if not p.name.endswith(".golden.txt")
+        ]
+        assert len(fixtures) >= 15, language
     for _, path in CASES:
         assert path.with_name(path.name + ".golden.txt").is_file(), path.name
 

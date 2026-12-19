@@ -1,0 +1,9 @@
+#include <vector>
+
+using cls_1 = std::vector<int>;
+
+int fn_1(const cls_1& param_1) {
+  int var_2 = 0;
+  for (int var_1 : param_1) var_2 = var_1 > var_2 ? var_1 : var_2;
+  return var_2;
+}

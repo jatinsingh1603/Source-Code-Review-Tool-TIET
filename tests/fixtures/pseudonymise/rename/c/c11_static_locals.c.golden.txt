@@ -1,0 +1,6 @@
+int fn_1(void)
+{
+    static int var_1 = 0;
+    var_1++;
+    return var_1;
+}

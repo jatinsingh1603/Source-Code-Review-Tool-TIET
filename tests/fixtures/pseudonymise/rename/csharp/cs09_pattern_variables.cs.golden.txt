@@ -1,0 +1,15 @@
+public static class cls_1
+{
+    public static string Route(object param_1)
+    {
+        if (param_1 is decimal var_1 && var_1 > 1000)
+        {
+            return "const_1";
+        }
+        return param_1 switch
+        {
+            string var_2 => var_2.Trim(),
+            _ => "const_2",
+        };
+    }
+}

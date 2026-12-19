@@ -1,0 +1,12 @@
+public class cls_1
+{
+    private int field_1;
+
+    public void fn_1(int param_1)
+    {
+        if (param_1 > field_1)
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(param_1), nameof(field_1));
+        }
+    }
+}

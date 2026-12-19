@@ -1,0 +1,9 @@
+class Cls_1
+  def initialize(field_1)
+    @field_1 = field_1
+  end
+
+  def fn_1
+    @field_1&.fn_2&.last(4)&.join
+  end
+end

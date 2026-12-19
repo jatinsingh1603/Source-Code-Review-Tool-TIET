@@ -38,6 +38,7 @@ from hypothesis import strategies as st
 
 from codekavach.core.models import Language, RawCode
 from codekavach.parsing import parse
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import IdentifierClass
 from codekavach.privacy.pseudonymise.plan import EditReason, RenamePlan
 from codekavach.privacy.pseudonymise.renamers.registry import default_registry
@@ -179,6 +180,82 @@ def test_generated_java_keeps_the_four_properties(names: list[str]) -> None:
 @given(names=internal_names(GO_ALLOWLIST, 9))
 def test_generated_go_keeps_the_four_properties(names: list[str]) -> None:
     assert_renames_well(Language.GO, _go(names))
+
+
+# The E09-07 languages: one template each, filled with names that no allowlist keeps.
+MORE_TEMPLATES: dict[Language, tuple[str, str]] = {
+    Language.KOTLIN: (
+        "a.kt",
+        "package {p}\n\n"
+        "class {C}(val {a}: Long) {{\n"
+        "    fun {f}({x}: Long): Long = {a} + {x}\n"
+        "}}\n\n"
+        "fun {g}({y}: List<{C}>): Long = {y}.map {{ it.{f}(1) }}.sumOf {{ {z} -> {z} }}\n",
+    ),
+    Language.PHP: (
+        "a.php",
+        "<?php\n"
+        "class {C}\n{{\n"
+        "    private int ${a} = 0;\n"
+        "    public function {f}(int ${x}): int {{ return $this->{a} + ${x}; }}\n"
+        "}}\n\n"
+        "function {g}(array ${y}): array {{ return array_map(fn(${z}) => ${z} * 2, ${y}); }}\n",
+    ),
+    Language.CSHARP: (
+        "A.cs",
+        "namespace {P}\n{{\n"
+        "    public class {C}\n    {{\n"
+        "        private long {a};\n"
+        "        public long {F}(long {x}) => {a} + {x};\n"
+        "        public static int {G}(int[] {y})\n"
+        "        {{ var {z} = 0; foreach (var {w} in {y}) {{ {z} += {w}; }} return {z}; }}\n"
+        "    }}\n}}\n",
+    ),
+    Language.RUBY: (
+        "a.rb",
+        "class {C}\n"
+        "  attr_accessor :{a}\n\n"
+        "  def {f}({x})\n    @{a} = {x}\n    [{x}].map {{ |{z}| {z} * 2 }}\n  end\nend\n\n"
+        "def {g}({y})\n  {y}.{f}(1)\nend\n",
+    ),
+    Language.C: (
+        "a.c",
+        "struct {a} {{ int {x}; }};\n\n"
+        "static int {f}(const struct {a} *{y}, int {z})\n{{\n"
+        "    int {w} = {y}->{x};\n    for (int {v} = 0; {v} < {z}; {v}++) {{ {w} += {v}; }}\n"
+        "    return {w};\n}}\n",
+    ),
+    Language.CPP: (
+        "a.cpp",
+        "namespace {p} {{\n"
+        "class {C} {{\n public:\n  explicit {C}(int {x}) : {a}({x}) {{}}\n"
+        "  int {f}() const {{ return {a}; }}\n private:\n  int {a};\n}};\n"
+        "int {g}(int {y}) {{ auto {z} = [{y}](int {w}) {{ return {y} + {w}; }}; return {z}(1); }}\n"
+        "}}  // namespace {p}\n",
+    ),
+}
+MORE_LANGUAGES = sorted(MORE_TEMPLATES, key=lambda language: language.value)
+
+
+def _more_source(language: Language, names: list[str]) -> str:
+    p, c, a, f, g, x, y, z, w, v = names
+    template = MORE_TEMPLATES[language][1]
+    return template.format(
+        p=p, P=p.capitalize(), C=c.capitalize(), a=a, f=f, F=f.capitalize(), g=g,
+        G=g.capitalize(), x=x, y=y, z=z, w=w, v=v,
+    )  # fmt: skip
+
+
+@pytest.mark.parametrize("language", MORE_LANGUAGES, ids=lambda language: language.value)
+@settings(max_examples=15, deadline=None)
+@given(data=st.data())
+def test_generated_e09_07_languages_keep_the_four_properties(
+    language: Language, data: st.DataObject
+) -> None:
+    allowlist = PublicAllowlist.bundled(language)
+    names = data.draw(internal_names(allowlist, 10))
+    path, _ = MORE_TEMPLATES[language]
+    assert_renames_well(language, _more_source(language, names), path=path)
 
 
 # Mutated corpus input ------------------------------------------------------------------------

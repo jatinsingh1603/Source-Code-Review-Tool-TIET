@@ -1,0 +1,13 @@
+#include <stdarg.h>
+
+int fn_1(int param_1, ...)
+{
+    va_list var_3;
+    int var_1 = 0;
+    va_start(var_3, param_1);
+    for (int var_2 = 0; var_2 < param_1; var_2++) {
+        var_1 += va_arg(var_3, int);
+    }
+    va_end(var_3);
+    return var_1;
+}

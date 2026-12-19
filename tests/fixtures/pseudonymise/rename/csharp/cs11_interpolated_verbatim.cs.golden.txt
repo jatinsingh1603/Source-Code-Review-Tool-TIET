@@ -1,0 +1,8 @@
+public static class cls_1
+{
+    public static string fn_1(string param_1, decimal param_2)
+    {
+        var var_1 = @"C:\file_1\file_2";
+        return $"{param_1} xxxx {param_2:F2} xxxxx in {var_1}";
+    }
+}

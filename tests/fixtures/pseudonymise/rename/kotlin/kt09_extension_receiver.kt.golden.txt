@@ -1,0 +1,7 @@
+package mod_3.mod_2.mod_1
+
+class cls_1(val field_1: Int, val field_2: Int)
+
+fun cls_1.fn_2(): Double = field_1 * 100.0 / field_2
+
+fun cls_1.fn_1(param_1: Double): Boolean = this.fn_2() < param_1

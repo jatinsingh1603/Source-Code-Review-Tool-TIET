@@ -1,0 +1,10 @@
+<?php
+class cls_1
+{
+    public string $field_1 = '';
+
+    public function fn_1(string $param_1): string
+    {
+        return $this->$param_1;
+    }
+}

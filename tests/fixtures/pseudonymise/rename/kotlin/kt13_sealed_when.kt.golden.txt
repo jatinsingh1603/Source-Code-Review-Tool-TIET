@@ -1,0 +1,11 @@
+package mod_3.mod_2.mod_1
+
+sealed class cls_3 {
+    data class cls_1(val field_2: String) : cls_3()
+    data class cls_2(val field_1: String) : cls_3()
+}
+
+fun fn_1(param_1: cls_3): String = when (param_1) {
+    is cls_3.cls_1 -> param_1.field_2
+    is cls_3.cls_2 -> param_1.field_1
+}

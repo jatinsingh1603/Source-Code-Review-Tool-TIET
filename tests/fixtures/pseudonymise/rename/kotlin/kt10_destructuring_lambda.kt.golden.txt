@@ -1,0 +1,4 @@
+package mod_3.mod_1.mod_2
+
+fun fn_1(param_1: Map<String, Int>): List<String> =
+    param_1.map { (var_2, var_1) -> "$var_2=$var_1" }

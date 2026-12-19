@@ -1,0 +1,6 @@
+<?php
+function fn_1(array $param_3, float $param_1): array
+{
+    $var_1 = 2;
+    return array_map(fn($param_2) => $param_2 * $param_1 + $var_1, $param_3);
+}

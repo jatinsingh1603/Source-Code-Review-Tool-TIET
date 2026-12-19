@@ -1,0 +1,11 @@
+class Cls_1
+  %i[const_1 const_2].each_with_index do |param_2, param_1|
+    define_method(param_2) { param_1 }
+  end
+
+  define_method(:var_1) { 'const_3' }
+
+  def fn_1
+    var_1
+  end
+end

@@ -1,0 +1,10 @@
+using System;
+using mod_1 = mod_2.field_2.mod_1;
+
+namespace mod_2.field_2
+{
+    public class cls_1
+    {
+        public string fn_1(mod_1.field_1 param_1) => param_1.ToString();
+    }
+}

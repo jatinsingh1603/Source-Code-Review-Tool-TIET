@@ -1,0 +1,6 @@
+#define const_1 12
+
+class cls_1 {
+ public:
+  int fn_1() const { return const_1; }
+};

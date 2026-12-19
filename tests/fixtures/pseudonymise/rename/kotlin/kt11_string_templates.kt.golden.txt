@@ -1,0 +1,6 @@
+package mod_3.mod_1.mod_2
+
+fun fn_1(param_3: String, param_2: Long, param_1: String): String {
+    val var_1 = "xxxx $param_3"
+    return "$var_1, xxxxxx xxx ${param_2 / 100} xxxxxx xxxxxx ${param_1.uppercase()}"
+}

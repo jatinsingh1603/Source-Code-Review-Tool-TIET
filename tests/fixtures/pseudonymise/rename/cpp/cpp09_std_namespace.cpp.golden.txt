@@ -1,0 +1,7 @@
+#include <map>
+#include <string>
+
+std::string fn_1(const std::map<std::string, std::string>& param_1, const std::string& param_2) {
+  auto var_1 = param_1.find(param_2);
+  return var_1 == param_1.end() ? std::string("const_1") : var_1->field_1;
+}

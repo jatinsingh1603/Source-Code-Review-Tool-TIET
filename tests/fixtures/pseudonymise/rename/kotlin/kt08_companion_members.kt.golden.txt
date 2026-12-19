@@ -1,0 +1,10 @@
+package mod_2.mod_1.mod_3
+
+class cls_1 private constructor(val field_1: String) {
+    companion object {
+        private const val const_1 = "const_2"
+        fun fn_2(field_1: String?): cls_1 = cls_1(field_1 ?: const_1)
+    }
+}
+
+fun fn_1(): String = cls_1.fn_2(null).field_1

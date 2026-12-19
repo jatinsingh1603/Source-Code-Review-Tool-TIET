@@ -1,0 +1,10 @@
+using System;
+
+[Serializable]
+public class cls_1
+{
+    [Obsolete("xxx xxxxxxxxxxx")]
+    public int field_2 { get; set; }
+
+    public int field_1 { get; init; }
+}

@@ -1,0 +1,10 @@
+class cls_2 {
+ public:
+  virtual ~cls_2() = default;
+  virtual long fn_1(long param_1) const { return param_1; }
+};
+
+class cls_1 : public cls_2 {
+ public:
+  long fn_1(long param_1) const override { return param_1 / 2; }
+};

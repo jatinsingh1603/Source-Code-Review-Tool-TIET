@@ -1,0 +1,7 @@
+package mod_2.mod_1.mod_3
+
+class cls_2<cls_1 : Any> {
+    private val field_1 = mutableListOf<cls_1>()
+    fun fn_1(param_1: cls_1) { field_1.add(param_1) }
+    fun <cls_3> fn_2(param_2: (cls_1) -> cls_3): List<cls_3> = field_1.map(param_2)
+}

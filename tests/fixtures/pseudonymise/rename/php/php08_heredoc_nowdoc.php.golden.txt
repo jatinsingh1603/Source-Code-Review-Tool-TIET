@@ -1,0 +1,12 @@
+<?php
+function fn_1(string $param_2, int $param_1): string
+{
+    $var_2 = <<<CARD
+    xxxxxxxxx: $param_2
+    xxxx: {$param_1}
+    CARD;
+    $var_1 = <<<'NOTE'
+    xxxxx this xxxx.
+    NOTE;
+    return $var_2 . $var_1;
+}

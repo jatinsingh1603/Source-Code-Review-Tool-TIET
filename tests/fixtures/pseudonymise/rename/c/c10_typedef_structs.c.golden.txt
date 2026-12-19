@@ -1,0 +1,13 @@
+typedef struct {
+    int field_1;
+    float field_2;
+} cls_1;
+
+float fn_1(const cls_1 *param_1, int param_2)
+{
+    float var_1 = 0;
+    for (int var_2 = 0; var_2 < param_2; var_2++) {
+        var_1 += param_1[var_2].field_2;
+    }
+    return param_2 ? var_1 / param_2 : 0;
+}

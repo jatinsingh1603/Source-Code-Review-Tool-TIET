@@ -1,0 +1,7 @@
+#include <stdio.h>
+#include "file_1/file_2/file_3.h"
+
+int fn_1(int param_1)
+{
+    return printf("%d\n", param_1);
+}

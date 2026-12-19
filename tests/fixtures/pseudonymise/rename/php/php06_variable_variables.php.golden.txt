@@ -1,0 +1,7 @@
+<?php
+function fn_1(array $param_1, string $param_2)
+{
+    $var_1 = 'const_1';
+    $var_2 = $param_1[$param_2] ?? null;
+    return $$var_1;
+}

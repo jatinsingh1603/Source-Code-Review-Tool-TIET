@@ -1,0 +1,9 @@
+package mod_3.mod_1.mod_2
+
+data class cls_1(val field_1: Long) {
+    operator fun plus(param_3: cls_1) = cls_1(field_1 + param_3.field_1)
+    operator fun compareTo(param_3: cls_1): Int = field_1.compareTo(param_3.field_1)
+    operator fun get(param_4: Int): Long = if (param_4 == 0) field_1 / 100 else field_1 % 100
+}
+
+fun fn_1(param_2: cls_1, param_1: cls_1): Long = (param_2 + param_1)[0]

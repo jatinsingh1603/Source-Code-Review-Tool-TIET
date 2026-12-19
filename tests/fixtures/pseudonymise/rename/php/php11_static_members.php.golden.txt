@@ -1,0 +1,12 @@
+<?php
+class cls_1
+{
+    public const const_1 = 10;
+    private static int $field_1 = 0;
+
+    public static function fn_1(int $param_1): bool
+    {
+        self::$field_1++;
+        return $param_1 >= static::const_1;
+    }
+}

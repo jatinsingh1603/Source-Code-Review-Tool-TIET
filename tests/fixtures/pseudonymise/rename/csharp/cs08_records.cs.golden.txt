@@ -1,0 +1,9 @@
+public record cls_2(string param_1, int field_1)
+{
+    public bool field_2 => field_1 >= 10;
+}
+
+public static class cls_1
+{
+    public static cls_2 fn_1(cls_2 param_2) => param_2 with { field_1 = param_2.field_1 + 1 };
+}

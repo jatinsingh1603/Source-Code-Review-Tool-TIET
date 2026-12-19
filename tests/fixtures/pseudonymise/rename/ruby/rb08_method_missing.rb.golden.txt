@@ -1,0 +1,9 @@
+class Cls_1
+  def method_missing(param_3, *param_2)
+    param_3 == :var_1 ? 'A' : super
+  end
+
+  def respond_to_missing?(param_3, param_1 = false)
+    param_3 == :var_1 || super
+  end
+end

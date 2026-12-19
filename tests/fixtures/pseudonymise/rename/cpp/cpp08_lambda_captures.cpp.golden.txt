@@ -1,0 +1,10 @@
+#include <vector>
+
+int fn_1(const std::vector<int>& param_1, int param_2) {
+  int var_1 = 0;
+  auto var_2 = [&var_1, param_2](int param_3) {
+    if (param_3 >= param_2) ++var_1;
+  };
+  for (int param_3 : param_1) var_2(param_3);
+  return var_1;
+}

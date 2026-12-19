@@ -1,0 +1,13 @@
+module Cls_2
+  def fn_2
+    @fn_2 ||= []
+  end
+
+  def fn_1(param_1)
+    fn_2 << param_1
+  end
+end
+
+class Cls_1
+  include Cls_2
+end

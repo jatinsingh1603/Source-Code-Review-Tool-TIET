@@ -1,0 +1,9 @@
+class cls_1 {
+ public:
+  cls_1(int param_1, int param_2)
+      : field_2(param_1), field_1(param_2) {}
+  int fn_1() const { return field_2 / field_1; }
+ private:
+  int field_2;
+  int field_1;
+};

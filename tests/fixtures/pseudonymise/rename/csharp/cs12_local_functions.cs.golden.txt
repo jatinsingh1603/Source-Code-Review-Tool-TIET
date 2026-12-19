@@ -1,0 +1,13 @@
+public static class cls_1
+{
+    public static double fn_1(int[] param_1, double[] param_3)
+    {
+        double fn_2(int param_2) => param_1[param_2] * param_3[param_2];
+        double var_2 = 0;
+        for (var var_1 = 0; var_1 < param_1.Length; var_1++)
+        {
+            var_2 += fn_2(var_1);
+        }
+        return var_2;
+    }
+}

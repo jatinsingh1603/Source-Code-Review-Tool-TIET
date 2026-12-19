@@ -1,0 +1,11 @@
+package mod_2.mod_1.mod_3
+
+class cls_1 {
+    var field_2: String = ""
+    var field_1: Int = 0
+}
+
+fun fn_1(param_1: Int): cls_1 = cls_1().apply {
+    field_2 = "const_1"
+    field_1 = param_1
+}.also { println(it.field_1) }

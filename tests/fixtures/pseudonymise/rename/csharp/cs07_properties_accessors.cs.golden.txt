@@ -1,0 +1,12 @@
+public class cls_1
+{
+    private decimal field_2;
+
+    public decimal field_1
+    {
+        get => field_2;
+        set { field_2 = value < 0 ? 0 : value; }
+    }
+
+    public bool field_3 => field_1 == 0;
+}

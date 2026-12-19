@@ -1,0 +1,7 @@
+namespace mod_1 {
+namespace mod_2 {
+int fn_1(int param_1) { return 1000 + param_1; }
+}                     
+}                     
+
+int fn_2() { return mod_1::mod_2::fn_1(3); }

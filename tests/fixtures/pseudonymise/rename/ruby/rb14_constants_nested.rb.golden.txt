@@ -1,0 +1,11 @@
+module Cls_2
+  class Cls_1
+    Const_1 = 4
+
+    def fn_1(param_1)
+      Const_1 - param_1
+    end
+  end
+end
+
+Cls_2::Cls_1.new.fn_1(1)

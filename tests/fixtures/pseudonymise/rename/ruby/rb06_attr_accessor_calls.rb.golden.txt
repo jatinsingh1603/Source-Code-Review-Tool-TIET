@@ -1,0 +1,11 @@
+class Cls_1
+  attr_accessor :fn_1
+
+  def initialize(fn_1)
+    @fn_1 = fn_1
+  end
+
+  def fn_2
+    self.fn_1 * 2 + fn_1
+  end
+end

@@ -1,0 +1,3 @@
+int fn_1(int param_1) {
+  return param_1 < 100 ? var_1(param_1) : 0;
+}

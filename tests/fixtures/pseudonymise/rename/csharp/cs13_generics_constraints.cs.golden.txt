@@ -1,0 +1,10 @@
+using System.Collections.Generic;
+
+public class cls_1<cls_2> where cls_2 : class
+{
+    private readonly List<cls_2> field_1 = new List<cls_2>();
+
+    public void fn_1(cls_2 param_1) => field_1.Add(param_1);
+
+    public int Count => field_1.Count;
+}

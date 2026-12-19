@@ -1,0 +1,11 @@
+class Cls_1
+  @@field_1 = 0
+
+  def self.fn_2
+    @@field_1 += 1
+  end
+
+  def self.fn_1
+    @@field_1
+  end
+end

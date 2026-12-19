@@ -1,0 +1,11 @@
+public delegate void var_1(string param_1);
+
+public class cls_1
+{
+    public event var_1 field_1;
+
+    public void fn_1(string param_1)
+    {
+        field_1?.Invoke(param_1);
+    }
+}

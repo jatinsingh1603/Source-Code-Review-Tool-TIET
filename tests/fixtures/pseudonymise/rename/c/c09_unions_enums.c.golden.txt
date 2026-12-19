@@ -1,0 +1,11 @@
+enum cls_2 { const_1, const_2 };
+
+union cls_1 {
+    long field_2;
+    double field_1;
+};
+
+long fn_1(enum cls_2 param_1, union cls_1 param_2)
+{
+    return param_1 == const_1 ? param_2.field_2 : (long)param_2.field_1;
+}
