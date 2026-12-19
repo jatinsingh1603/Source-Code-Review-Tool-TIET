@@ -1,0 +1,8 @@
+cwe = 22
+language = "python"
+secure_example = '''
+base = Path(UPLOAD_ROOT).resolve()
+target = (base / requested_name).resolve()
+if not target.is_relative_to(base):
+    raise PermissionError("path outside the upload directory")
+'''

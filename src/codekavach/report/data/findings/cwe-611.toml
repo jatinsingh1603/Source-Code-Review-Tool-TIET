@@ -1,0 +1,7 @@
+cwe = 611
+language = "python"
+secure_example = '''
+from defusedxml.ElementTree import fromstring
+
+root = fromstring(xml_bytes)  # entities and external DTDs refused
+'''

@@ -1,0 +1,5 @@
+cwe = 502
+language = "python"
+secure_example = '''
+data = json.loads(body)  # plain data only; never pickle.loads on untrusted input
+'''

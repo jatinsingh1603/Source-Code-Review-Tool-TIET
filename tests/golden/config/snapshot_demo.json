@@ -1034,6 +1034,12 @@
       "line": null,
       "source": null
     },
+    "reporting.include_secure_examples": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.integrity.certificate_ref": {
       "contributors": [],
       "layer": "default",
@@ -1745,6 +1751,7 @@
         "json"
       ],
       "include_privacy_attestation": true,
+      "include_secure_examples": true,
       "integrity": {
         "certificate_ref": null,
         "sign_pdf": false,

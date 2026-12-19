@@ -1,0 +1,8 @@
+cwe = 89
+language = "python"
+secure_example = '''
+cursor.execute(
+    "UPDATE accounts SET payee = %s WHERE id = %s",
+    (payee, account_id),
+)
+'''

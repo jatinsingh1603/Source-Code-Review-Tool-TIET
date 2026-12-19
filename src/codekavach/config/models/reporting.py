@@ -333,6 +333,10 @@ class ReportingSettings(SectionModel):
     min_severity: Severity = Field(
         default=Severity.INFO, description="Findings below this are summarised, not detailed."
     )
+    include_secure_examples: bool = Field(
+        default=True,
+        description="Show CodeKavach's secure code example for each weakness class.",
+    )
     profile: Literal["full", "lean", "assurance", "cert_in"] = Field(
         default="full",
         description=(

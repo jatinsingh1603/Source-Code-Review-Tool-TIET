@@ -26,6 +26,7 @@ from codekavach.core.models.finding import Finding
 from codekavach.core.models.taxonomy import TaxonomyRef
 from codekavach.report.model.library import OWASP_2021, CweEntry, cwe_name, cwe_url, lookup
 from codekavach.report.model.masking import mask_lines, mask_text
+from codekavach.report.model.templates import template_for
 
 RiskBand = Literal["critical", "high", "medium", "low", "info"]
 
@@ -282,6 +283,10 @@ class FindingView(KavachModel):
     remediation_short_term: str
     remediation_long_term: str
     remediation_effort: str = "medium"
+    secure_example: str = ""
+    secure_example_language: str = ""
+    # The client's business impact, from the local asset profile; never sent to a model.
+    business_impact: str = ""
     priority: str = "P3"
     lane: str = "Medium term"
     lane_window: str = "within 90 days"
@@ -322,8 +327,10 @@ class FindingView(KavachModel):
         *,
         report_id: str,
         context_lines: int | None = None,
+        include_secure_example: bool = True,
+        business_impact: str = "",
     ) -> "FindingView":
-        """The view of ``finding``."""
+        """The view of ``finding``; ``business_impact`` comes from the local asset profile."""
         entry = lookup(tuple(finding.cwe))
         rating = RatingDetails.from_finding(finding)
         owasp = _owasp(finding, entry)
@@ -353,7 +360,8 @@ class FindingView(KavachModel):
         else:
             short, long_ = _remediation(finding, entry)
         evidence = tuple(_evidence(item, context_lines) for item in finding.evidence)
-        flow = _flow(finding)
+        flow = build_flow_table(finding)
+        template = template_for(tuple(finding.cwe)) if include_secure_example else None
         title = mask_text(finding.title)
         return cls(
             report_id=report_id,
@@ -395,6 +403,9 @@ class FindingView(KavachModel):
             remediation_short_term=short,
             remediation_long_term=long_,
             remediation_effort=entry.effort,
+            secure_example=template.secure_example if template else "",
+            secure_example_language=template.language if template else "",
+            business_impact=business_impact,
             priority=priority,
             lane=lane,
             lane_window=window,
@@ -597,7 +608,8 @@ def _evidence(item: Any, context_lines: int | None) -> EvidenceView:
     )
 
 
-def _flow(finding: Finding) -> tuple[FlowStep, ...]:
+def build_flow_table(finding: Finding) -> tuple[FlowStep, ...]:
+    """The taint path as numbered rows in path order; empty when the finding has no path."""
     if finding.taint_path is None:
         return ()
     return tuple(
@@ -623,3 +635,17 @@ def _criteria(owasp: tuple[ComplianceItem, ...], asvs: tuple[str, ...], finding:
 def severity_order() -> tuple[str, ...]:
     """Severity values, most severe first."""
     return tuple(item.value for item in sorted(Severity, key=lambda s: -s.rank))
+
+
+def build_summary_table(views: Iterable["FindingView"]) -> tuple[tuple[str, str, str, str], ...]:
+    """One ``(report id, severity, title, location)`` row per view, most severe first."""
+    ordered = sorted(views, key=lambda v: (-v.severity_rank, v.report_id))
+    return tuple((v.report_id, v.severity, v.title, v.location_label) for v in ordered)
+
+
+def severity_series(views: Iterable["FindingView"]) -> tuple[tuple[str, int], ...]:
+    """``(severity, count)`` for every severity, most severe first, including zeros."""
+    counts: dict[str, int] = {}
+    for view in views:
+        counts[view.severity] = counts.get(view.severity, 0) + 1
+    return tuple((name, counts.get(name, 0)) for name in severity_order())

@@ -558,6 +558,7 @@ def build_report_document(
             finding,
             report_id=ids.get(str(finding.id)) or ids[finding.fingerprint],
             context_lines=context,
+            include_secure_example=reporting.include_secure_examples if reporting else True,
         )
         for finding in ordered
         if finding.severity.rank >= min_rank

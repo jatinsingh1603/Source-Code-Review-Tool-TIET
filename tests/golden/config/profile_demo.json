@@ -312,6 +312,7 @@
       "json"
     ],
     "include_privacy_attestation": true,
+    "include_secure_examples": true,
     "integrity": {
       "certificate_ref": null,
       "sign_pdf": false,

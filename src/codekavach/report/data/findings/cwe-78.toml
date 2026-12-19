@@ -1,0 +1,5 @@
+cwe = 78
+language = "python"
+secure_example = '''
+subprocess.run(["convert", source_path, target_path], check=True, shell=False)
+'''

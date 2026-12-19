@@ -1,0 +1,5 @@
+cwe = 798
+language = "python"
+secure_example = '''
+api_key = os.environ["PAYMENTS_API_KEY"]  # injected at deploy time from a secret store
+'''

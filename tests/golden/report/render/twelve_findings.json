@@ -99,6 +99,7 @@
         "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-66"
       ],
@@ -240,6 +241,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "cursor.execute(\n    \"UPDATE accounts SET payee = %s WHERE id = %s\",\n    (payee, account_id),\n)",
+      "secure_example_language": "python",
       "severity": "critical",
       "severity_rank": 5,
       "status": "open",
@@ -268,6 +271,7 @@
         "corrective_action": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.10.4; OWASP ASVS V6.4.1; CWE-798"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-191"
       ],
@@ -381,6 +385,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "api_key = os.environ[\"PAYMENTS_API_KEY\"]  # injected at deploy time from a secret store",
+      "secure_example_language": "python",
       "severity": "high",
       "severity_rank": 4,
       "status": "open",
@@ -408,6 +414,7 @@
         "corrective_action": "Upgrade the component to a fixed version, or remove it if it is not needed.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.2.1; CWE-1395"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-673"
       ],
@@ -497,6 +504,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "GHSA-x84v-xcm2-53pg",
+      "secure_example": "",
+      "secure_example_language": "",
       "severity": "high",
       "severity_rank": 4,
       "status": "open",
@@ -524,6 +533,7 @@
         "corrective_action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.8; CWE-78"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-88"
       ],
@@ -669,6 +679,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "subprocess.run([\"convert\", source_path, target_path], check=True, shell=False)",
+      "secure_example_language": "python",
       "severity": "high",
       "severity_rank": 4,
       "status": "open",
@@ -696,6 +708,7 @@
         "corrective_action": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V12.3.1; CWE-22"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-126"
       ],
@@ -841,6 +854,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "base = Path(UPLOAD_ROOT).resolve()\ntarget = (base / requested_name).resolve()\nif not target.is_relative_to(base):\n    raise PermissionError(\"path outside the upload directory\")",
+      "secure_example_language": "python",
       "severity": "high",
       "severity_rank": 4,
       "status": "open",
@@ -868,6 +883,7 @@
         "corrective_action": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.3; CWE-79"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-63"
       ],
@@ -1013,6 +1029,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "from markupsafe import escape\n\nreturn f\"<p>Hello {escape(name)}</p>\"",
+      "secure_example_language": "python",
       "severity": "medium",
       "severity_rank": 3,
       "status": "open",
@@ -1040,6 +1058,7 @@
         "corrective_action": "Redirect only to relative paths or allow-listed destinations.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.1.5; CWE-601"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-194"
       ],
@@ -1185,6 +1204,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "target = request.args.get(\"next\", \"/\")\nif urlsplit(target).netloc or not target.startswith(\"/\"):\n    target = \"/\"\nreturn redirect(target)",
+      "secure_example_language": "python",
       "severity": "medium",
       "severity_rank": 3,
       "status": "open",
@@ -1212,6 +1233,7 @@
         "corrective_action": "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V4.2.2; CWE-352"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-62"
       ],
@@ -1357,6 +1379,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "",
+      "secure_example_language": "",
       "severity": "medium",
       "severity_rank": 3,
       "status": "open",
@@ -1385,6 +1409,7 @@
         "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-66"
       ],
@@ -1526,6 +1551,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "cursor.execute(\n    \"UPDATE accounts SET payee = %s WHERE id = %s\",\n    (payee, account_id),\n)",
+      "secure_example_language": "python",
       "severity": "medium",
       "severity_rank": 3,
       "status": "suppressed",
@@ -1554,6 +1581,7 @@
         "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.4.1; OWASP ASVS V6.2.2; CWE-327"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-97"
       ],
@@ -1699,6 +1727,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\nkey = AESGCM.generate_key(bit_length=256)\nciphertext = AESGCM(key).encrypt(os.urandom(12), plaintext, associated_data)",
+      "secure_example_language": "python",
       "severity": "low",
       "severity_rank": 2,
       "status": "open",
@@ -1726,6 +1756,7 @@
         "corrective_action": "Return generic error messages and log the details server-side.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V7.4.1; CWE-209"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-54"
       ],
@@ -1871,6 +1902,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "",
+      "secure_example_language": "",
       "severity": "low",
       "severity_rank": 2,
       "status": "open",
@@ -1898,6 +1931,7 @@
         "corrective_action": "Disable debug mode and remove debug endpoints from production builds.",
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.3.2; CWE-489"
       },
+      "business_impact": "",
       "capec": [
         "CAPEC-121"
       ],
@@ -2039,6 +2073,8 @@
       "risk_band": "high",
       "risk_score": 16,
       "rule_id": "python.sqli.string-concat",
+      "secure_example": "",
+      "secure_example_language": "",
       "severity": "info",
       "severity_rank": 1,
       "status": "open",

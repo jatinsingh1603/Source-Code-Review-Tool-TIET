@@ -2204,6 +2204,12 @@
           "title": "Include Privacy Attestation",
           "type": "boolean"
         },
+        "include_secure_examples": {
+          "default": true,
+          "description": "Show CodeKavach's secure code example for each weakness class.",
+          "title": "Include Secure Examples",
+          "type": "boolean"
+        },
         "integrity": {
           "$ref": "#/$defs/IntegritySettings",
           "description": "The integrity manifest and the optional PDF signature."

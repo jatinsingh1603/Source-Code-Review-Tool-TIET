@@ -260,6 +260,7 @@
   <h4>Remediation</h4>
   <div class="callout ok"><div class="head">Fix now</div><p>{{ v.remediation_short_term }}</p></div>
   <div class="callout"><div class="head">Prevent recurrence</div><p>{{ v.remediation_long_term }}</p><div class="small muted">Estimated effort: {{ v.remediation_effort }} · target {{ v.lane_window }}</div></div>
+  {% if v.secure_example %}<div class="code"><div class="cap">Secure example{% if v.secure_example_language %} ({{ v.secure_example_language }}){% endif %}, written by CodeKavach</div><pre>{{ v.secure_example }}</pre></div>{% endif %}
   {% if v.compliance %}<h4>Compliance mapping</h4><p>{% for c in v.compliance %}<span class="chip{{ ' derived' if c.derived }}" title="{{ c.title or '' }}">{{ c.framework }} {{ c.clause }}</span>{% endfor %}</p>{% if v.compliance|selectattr('derived')|list %}<p class="small muted">Dashed: mapping derived from the weakness class; evidence against the clause, not an opinion of compliance.</p>{% endif %}{% endif %}
   {% if v.references %}<h4>References</h4><ul class="small">{% for title, url in v.references %}<li>{{ title }}{% if url %} <span class="mono muted">{{ url }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}
   <p class="small muted mono">Finding {{ v.finding_id }} · fingerprint {{ v.fingerprint }}</p>

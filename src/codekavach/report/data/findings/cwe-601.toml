@@ -1,0 +1,8 @@
+cwe = 601
+language = "python"
+secure_example = '''
+target = request.args.get("next", "/")
+if urlsplit(target).netloc or not target.startswith("/"):
+    target = "/"
+return redirect(target)
+'''

@@ -1,0 +1,7 @@
+cwe = 918
+language = "python"
+secure_example = '''
+if urlsplit(url).hostname not in ALLOWED_HOSTS:
+    raise ValueError("host not allowed")
+response = session.get(url, allow_redirects=False, timeout=5)
+'''
