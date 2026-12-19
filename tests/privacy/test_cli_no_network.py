@@ -41,8 +41,24 @@ OK = 0
 PROBLEMS = 1
 USAGE = 2
 
+
+def _engine_executables() -> frozenset[str]:
+    """The executables of the registered engine adapters, whose version command doctor runs."""
+    from importlib.metadata import entry_points  # noqa: PLC0415
+
+    found = (
+        getattr(e.load()(), "executable", None) for e in entry_points(group="codekavach.engines")
+    )
+    return frozenset(name for name in found if isinstance(name, str))
+
+
 # Programs a command may start, by executable base name. Adding one is a reviewed change.
-ALLOWED_SUBPROCESSES: dict[str, frozenset[str]] = {"scan": frozenset({"git"})}
+# `doctor` probes each installed engine with its own version command (a local process, no socket);
+# which of them start depends on what the machine has installed, so all are allowed.
+ALLOWED_SUBPROCESSES: dict[str, frozenset[str]] = {
+    "scan": frozenset({"git"}),
+    "doctor": _engine_executables(),
+}
 
 
 @dataclass(frozen=True)
@@ -173,7 +189,8 @@ def test_the_skip_list_is_empty_once_every_command_has_landed() -> None:
 def test_case_list_covers_the_documented_commands() -> None:
     assert len(CASES) == 21
     assert len({case.name for case in CASES}) == len(CASES)
-    assert set(ALLOWED_SUBPROCESSES) == {"scan"}
+    assert set(ALLOWED_SUBPROCESSES) == {"scan", "doctor"}
+    assert "git" not in ALLOWED_SUBPROCESSES["doctor"]
 
 
 # the guard is seen to fail

@@ -232,9 +232,19 @@ def test_the_shipped_tables_load() -> None:
         "spotbugs-fsb",
         "dotnet-analysers",
         "security-code-scan",
+        "clang-tidy",
+        "clang-sa",
     }
     assert set(default_cwe_fallback().engines) == shipped
-    assert set(default_severity_table().engines) == {"detekt", "cppcheck", "flawfinder"}
+    assert set(default_severity_table().engines) == {
+        "detekt",
+        "cppcheck",
+        "flawfinder",
+        "clang-tidy",
+        "clang-sa",
+        "progpilot",
+        "joern",
+    }
 
 
 @pytest.mark.parametrize(

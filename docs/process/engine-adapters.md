@@ -111,11 +111,63 @@ says so, and `--engines-live` re-records them.
 | `security-code-scan` | `adapters/security_code_scan.py` | C# | LGPL-3.0+ | Build tier (loading a project evaluates MSBuild); cross-check only; manifest `unmaintained_since = "2022"` prints a "not current" notice in the tools appendix; off by default |
 | `devskim` | `adapters/devskim.py` | C#, C, C++, Java, JS, Python, Go, PHP, Ruby, Kotlin | MIT | off by default |
 
+### C, C++, PHP, the graph platform and the restricted engines (E15-03)
+
+| Engine id | Module | Languages | Licence | Notes |
+|-----------|--------|-----------|---------|-------|
+| `clang-tidy` | `adapters/clang_tidy.py` | C, C++ | Apache-2.0 WITH LLVM-exception | Build tier; needs a compile database; only `clang-analyzer-security.*`, `bugprone-*`, `cert-*`; YAML fixes converted to SARIF |
+| `clang-sa` | `adapters/clang_sa.py` | C, C++ | Apache-2.0 WITH LLVM-exception | Build tier; the deeper, slower Clang engine; `clang --analyze` plist output with the bug path as a code flow |
+| `progpilot` | `adapters/progpilot.py` | PHP | MIT | CodeKavach's own source, sink and sanitiser lists; upstream maintenance is sporadic; off by default |
+| `joern` | `adapters/joern.py` | many | Apache-2.0 | JVM side-car; CodeKavach's query script in `data/joern/`; 1 hour timeout, weight 8, 8 GiB; off by default |
+| `external-sarif` | `adapters/external_sarif.py` | any | MIT (adapter only) | runs nothing; reads the client's own SARIF files; engine is `external-sarif.<sub_id>` |
+| `codeql` | `adapters/codeql_sarif.py` | any | CodeQL Terms and Conditions | never runs the CLI; reads a log the client produced; attestation required; off by default |
+
+**Compile databases.** Both Clang engines read `compile_commands.json` at the root, under
+`build/`, `out/` or a `cmake-build-*` directory, or at `engines.options.<id>.options.compile_db`.
+The database is attacker-influenced: it is size-capped, parsed as JSON and never executed; the
+`arguments` form is preferred, and the `command` form is split with `shlex` only to read it.
+Entries whose file resolves outside the scan root, or whose arguments would load a compiler
+plugin, are dropped. Only include, define and language-standard flags are passed on, rebased
+onto the read-only copy of the source. Without a database the engine does not run, the coverage
+note says how to generate one (CMake `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` or Bear), and
+`cppcheck` and `flawfinder` remain the floor. CodeChecker is not used: it needs the database on
+disk with its original paths, which the sandbox does not have, so `clang-sa` reads the analyser's
+plist output directly.
+
+**External SARIF.** List the client's files in `engines.options.external-sarif.options.paths`
+(comma-separated, relative to the scan root or `reporting.output_dir`) and name the producing tool
+in `options.sub_id`. `tool.driver.name` in the file is never trusted. A path outside both
+directories is refused; a file over 64 MiB is refused unread; the log is checked with
+`validate_log`; a log with any location outside the scan root is rejected whole. Every candidate
+records its file in `properties["sarif.external_source"]`.
+
+### Licence and distribution
+
+| Engine | CodeKavach bundles it | The client installs it | Attestation |
+|--------|-----------------------|------------------------|-------------|
+| `cppcheck`, `flawfinder` | no | yes | none; copyleft, so run as a separate process and never linked |
+| `clang-tidy`, `clang-sa` | no | yes (LLVM) | none |
+| `psalm-taint`, `progpilot` | no | yes (Composer) | none |
+| `joern` | no | yes | none; the query script is CodeKavach's own |
+| `external-sarif` | the adapter only | the client runs their own scanner | none |
+| `codeql` | no, and the CLI is never run | the client produces the log under their own licence | required; refused when hosted |
+| `brakeman` | no, and never in a hosted image | yes | required; refused when hosted |
+
+An engine whose manifest row sets `scans_proprietary_code = false` needs
+`engines.options.<id>.options.licence_attestation` set. The sentence the operator confirms is in
+`data/attestations.toml`, one per engine, and is shown word for word in the
+`EngineLicenceBlocked` message, in `codekavach doctor`, and in the report's tools row, which
+records that the client enabled the engine under their own licence. Setting the attestation is
+the operator's statement, not CodeKavach's: CodeQL's terms allow analysis of open-source code and
+academic research only, and the Brakeman Public Use License restricts use as a component of a
+value-added service, which an audit engagement is.
+
 ### Engines documented but not shipped as adapters
 
 * **MobSF** (Android/iOS, GPL-3.0): a server with an API, not a command-line scanner; it fits the E20 container tier. No adapter.
-* **PHPCS security audit** (PHP, MIT/GPL): `phpcs --standard=Security --report=json`; the JSON has no CWE or taint
-  path, so it is a lead for review only. No adapter exists yet; Psalm taint analysis is the shipped PHP engine.
+* **PHPCS security audit** (PHP, GPL-3.0 ruleset): unmaintained, and its JSON has no CWE or
+  taint path. Per the recorded verdict (docs/research/INSIGHTS.md section 5.2) there is no
+  adapter and no stub; Psalm taint analysis and Progpilot are the PHP engines.
 
 ## Build-tier engines
 

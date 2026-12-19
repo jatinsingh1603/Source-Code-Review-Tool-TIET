@@ -11,6 +11,8 @@ whole call, parsing included, takes under 600 ms, the budget of the symbol table
 in the part that was cached still shows. Both scale with the performance factor.
 """
 
+from typing import Any
+
 import pytest
 
 import codekavach.privacy.pseudonymise.engine as engine_module
@@ -75,9 +77,9 @@ def test_the_pseudonymisers_own_work_is_within_budget_once_the_parse_is_cached(
     parse_cache: dict[str, object] = {}
     real_parse, real_table, real_attach = parse, build_symbol_table, attach_imports
 
-    def parse_cached(path: str, lang: Language, text: str) -> object:
+    def parse_cached(path: str, lang: Language, text: str, **kwargs: Any) -> object:
         if text not in parse_cache:
-            parse_cache[text] = real_parse(path, lang, text)
+            parse_cache[text] = real_parse(path, lang, text, **kwargs)
         return parse_cache[text]
 
     tables: dict[int, object] = {}
