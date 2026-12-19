@@ -41,6 +41,12 @@ PASS  parsing:grammar:javascript  grammar loads, version 0.9.0
 PASS  parsing:grammar:typescript  grammar loads, version 0.9.0
 PASS  parsing:grammar:java        grammar loads, version 0.9.0
 PASS  parsing:grammar:go          grammar loads, version 0.9.0
+PASS  parsing:grammar:kotlin      grammar loads, version 0.9.0
+PASS  parsing:grammar:php         grammar loads, version 0.9.0
+PASS  parsing:grammar:csharp      grammar loads, version 0.9.0
+PASS  parsing:grammar:ruby        grammar loads, version 0.9.0
+PASS  parsing:grammar:c           grammar loads, version 0.9.0
+PASS  parsing:grammar:cpp         grammar loads, version 0.9.0
 WARN  privacy:ner-model           name recognition is off: library missing
 WARN  secrets:keyring             the keyring backend is insecure and is refused
 PASS  plugins:load                every allowed plugin loads
@@ -61,7 +67,7 @@ PASS  provider:mock:configured    kind mock
 SKIP  provider:mock:reachable     use --probe-providers
 hint  privacy:ner-model           optional: install spaCy and a model such as en_core_web_sm offline
 hint  secrets:keyring             install a keyring backend or use passphrase mode
-14 passed, 2 warnings, 0 failed, 14 skipped
+20 passed, 2 warnings, 0 failed, 14 skipped
   proves: every prerequisite is verified up front; optional parts are warnings with an install hint, never silent gaps
 
 == Step 3: Providers: who could review the code ==

@@ -70,7 +70,9 @@ STATE_DIR_MODE: Final = 0o700
 REQUIRED_GRAMMARS: Final = ("python", "javascript")
 # Languages with a registered spec whose grammar is checked too; a missing one is a warning, since
 # a scan skips the files of that language and says so.
-OPTIONAL_GRAMMARS: Final = ("typescript", "java", "go")
+OPTIONAL_GRAMMARS: Final = (
+    "typescript", "java", "go", "kotlin", "php", "csharp", "ruby", "c", "cpp",
+)  # fmt: skip
 EXTERNAL_CATEGORIES: Final = ("engines", "providers", "report", "airgapped")  # from the settings
 # Built only when asked for (``--category airgapped`` or an ``airgapped:`` check name), because a
 # connected development machine is not expected to pass them.

@@ -54,6 +54,12 @@ LOCAL_NAMES = [
     "parsing:grammar:typescript",
     "parsing:grammar:java",
     "parsing:grammar:go",
+    "parsing:grammar:kotlin",
+    "parsing:grammar:php",
+    "parsing:grammar:csharp",
+    "parsing:grammar:ruby",
+    "parsing:grammar:c",
+    "parsing:grammar:cpp",
     "privacy:ner-model",
     "secrets:keyring",
     "plugins:load",
@@ -447,7 +453,10 @@ def test_grammar_checks(cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
     assert broken.exit_code == 1
     assert "FAIL  parsing:grammar:javascript  grammar could not be loaded" in broken.stdout
     assert "alice" not in broken.stdout + broken.stderr
-    assert loaded == ["python", "python", "javascript", "typescript", "java", "go"]
+    assert loaded == [
+        "python", "python", "javascript", "typescript", "java", "go",
+        "kotlin", "php", "csharp", "ruby", "c", "cpp",
+    ]  # fmt: skip
 
 
 def test_the_ner_model_check_warns_when_absent_and_passes_when_installed(
