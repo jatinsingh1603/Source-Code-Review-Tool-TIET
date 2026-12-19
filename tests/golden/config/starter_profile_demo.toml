@@ -495,6 +495,11 @@ level = "L3"
 #~ Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit.
 # max_bytes = 60000
 
+#~ HTML report options.
+[reporting.html]
+#~ Byte cap of the HTML report. Over it, snippet context, flow notes and secure examples are dropped in that order, each recorded as a limitation; a finding is never dropped, and the render fails only if the cap is still exceeded.
+# max_bytes = 50000000
+
 #~ The Word document.
 [reporting.docx]
 #~ Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.

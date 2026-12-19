@@ -202,6 +202,20 @@ class MarkdownSettings(SectionModel):
     )
 
 
+class HtmlSettings(SectionModel):
+    """``[reporting.html]``: the interactive HTML report (E31-02)."""
+
+    max_bytes: Annotated[int, in_range(1_000_000, 500_000_000, "reporting.html.max_bytes")] = Field(
+        default=50_000_000,
+        description=(
+            "Byte cap of the HTML report. Over it, snippet context, flow notes and secure "
+            "examples are dropped in that order, each recorded as a limitation; a finding is "
+            "never dropped, and the render fails only if the cap is still exceeded."
+        ),
+        json_schema_extra=bounds(1_000_000, 500_000_000),
+    )
+
+
 class DocxSettings(SectionModel):
     """``[reporting.docx]``: the Word document (E31-04)."""
 
@@ -398,6 +412,7 @@ class ReportingSettings(SectionModel):
     markdown: MarkdownSettings = Field(
         default_factory=MarkdownSettings, description="Markdown summary options."
     )
+    html: HtmlSettings = Field(default_factory=HtmlSettings, description="HTML report options.")
     docx: DocxSettings = Field(default_factory=DocxSettings, description="The Word document.")
     annex: AnnexSettings = Field(default_factory=AnnexSettings, description="The compliance annex.")
     narrative: NarrativeSettings = Field(

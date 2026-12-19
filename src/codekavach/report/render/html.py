@@ -12,6 +12,7 @@ report template runs in a sandboxed environment; its only inline script reads da
 and never builds markup. A snippet is text with line numbers and marked lines, never an image.
 """
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 from importlib import resources
@@ -22,12 +23,14 @@ from jinja2 import Environment, FunctionLoader, StrictUndefined, select_autoesca
 from jinja2.sandbox import SandboxedEnvironment
 from markupsafe import Markup, escape
 
+from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
-from codekavach.report.model.scope import not_reviewed_label
+from codekavach.report.model.scope import Limitation, not_reviewed_label
 from codekavach.report.render.annex import STATUS_SEVERITY, annex_for
+from codekavach.report.render.base import RenderError
 from codekavach.report.render.charts import bar_chart, donut, risk_matrix, severity_chart
 from codekavach.report.render.snippets import css_rules, token_rows
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
@@ -208,6 +211,23 @@ def _toc(document: ReportDocument) -> list[tuple[str, str]]:
     ]
 
 
+# Bidirectional controls (Trojan Source): marks, embeddings, overrides and isolates.
+_BIDI: Final = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def visible_bidi(value: Any) -> Any:
+    """``value`` with every bidirectional control shown as ``[U+XXXX]`` (strings only).
+
+    Applied to every expression the report template outputs, so a finding title holding U+202E
+    cannot reorder the surrounding text in the HTML or the PDF made from it.
+    """
+    if isinstance(value, str) and _BIDI.search(value):
+        text = _BIDI.sub(lambda match: f"[U+{ord(match.group()):04X}]", value)
+        # The replacement holds no markup character, so safe markup stays safe.
+        return Markup(text) if isinstance(value, Markup) else text  # noqa: S704
+    return value
+
+
 def report_environment() -> Environment:
     """The sandboxed, autoescaping environment of the audit report template."""
     env = SandboxedEnvironment(
@@ -216,6 +236,7 @@ def report_environment() -> Environment:
         undefined=StrictUndefined,
         trim_blocks=True,
         lstrip_blocks=True,
+        finalize=visible_bidi,
     )
     env.globals["snippet_rows"] = token_rows
     env.globals["zip"] = zip
@@ -277,6 +298,65 @@ class HtmlRenderer:
     ) -> Path:
         """Write ``doc`` to ``out``."""
         out.parent.mkdir(parents=True, exist_ok=True)
-        page = render_html(doc, theme=theme, annex=annex_for(doc, context))
+        limit = context.html.max_bytes if isinstance(context, ReportingSettings) else MAX_BYTES
+        page = render_within(doc, limit, theme=theme, annex=annex_for(doc, context))
         out.write_text(page, encoding="utf-8", newline="\n")
         return out
+
+
+MAX_BYTES: Final = 50_000_000
+# What is dropped, in order, when the page is over the cap; a finding is never dropped.
+SHEDDING: Final = (
+    ("context", "Snippet context lines were left out to keep the report under its size cap."),
+    ("flow_notes", "Data-flow step notes were left out to keep the report under its size cap."),
+    ("examples", "Secure code examples were left out to keep the report under its size cap."),
+)
+
+
+def _shed(document: ReportDocument, step: str) -> ReportDocument:
+    views = []
+    for view in document.views:
+        if step == "context":
+            evidence = tuple(
+                e.model_copy(
+                    update={"lines": tuple(line for line in e.lines if line.marked) or e.lines[:1]}
+                )
+                for e in view.evidence
+            )
+            views.append(view.model_copy(update={"evidence": evidence}))
+        elif step == "flow_notes":
+            flow = tuple(f.model_copy(update={"note": None}) for f in view.flow)
+            views.append(view.model_copy(update={"flow": flow}))
+        else:
+            views.append(
+                view.model_copy(update={"secure_example": "", "secure_example_language": ""})
+            )
+    return document.model_copy(update={"views": tuple(views)})
+
+
+def render_within(
+    document: ReportDocument,
+    limit: int,
+    *,
+    theme: Theme | None = None,
+    annex: ComplianceAnnex | None = None,
+) -> str:
+    """The page, shedding detail step by step while it is over ``limit`` bytes.
+
+    Each step taken adds one limitation to the document. ``RenderError("output_too_large")`` is
+    raised only when every step has been taken and the page is still too large.
+    """
+    page = render_html(document, theme=theme, annex=annex)
+    for step, statement in SHEDDING:
+        if len(page.encode("utf-8")) <= limit:
+            return page
+        document = _shed(document, step)
+        limitation = Limitation(id=f"html-size-{step}", kind="output_size", statement=statement)
+        document = document.model_copy(update={"limitations": (*document.limitations, limitation)})
+        page = render_html(document, theme=theme, annex=annex)
+    if len(page.encode("utf-8")) > limit:
+        raise RenderError(
+            f"the HTML report is over reporting.html.max_bytes ({limit}) after every reduction",
+            reason_code="output_too_large",
+        )
+    return page

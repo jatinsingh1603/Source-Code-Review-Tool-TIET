@@ -933,6 +933,22 @@
       "title": "GitHubSettings",
       "type": "object"
     },
+    "HtmlSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.html]``: the interactive HTML report (E31-02).",
+      "properties": {
+        "max_bytes": {
+          "default": 50000000,
+          "description": "Byte cap of the HTML report. Over it, snippet context, flow notes and secure examples are dropped in that order, each recorded as a limitation; a finding is never dropped, and the render fails only if the cap is still exceeded.",
+          "maximum": 500000000,
+          "minimum": 1000000,
+          "title": "Max Bytes",
+          "type": "integer"
+        }
+      },
+      "title": "HtmlSettings",
+      "type": "object"
+    },
     "IngestSettings": {
       "additionalProperties": false,
       "description": "Resource guards and exclusions applied while discovering repository files.",
@@ -2228,6 +2244,10 @@
           },
           "title": "Formats",
           "type": "array"
+        },
+        "html": {
+          "$ref": "#/$defs/HtmlSettings",
+          "description": "HTML report options."
         },
         "include_privacy_attestation": {
           "default": true,

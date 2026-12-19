@@ -311,6 +311,9 @@
       "sarif",
       "json"
     ],
+    "html": {
+      "max_bytes": 50000000
+    },
     "include_privacy_attestation": true,
     "include_secure_examples": true,
     "integrity": {

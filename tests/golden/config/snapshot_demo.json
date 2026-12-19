@@ -1028,6 +1028,12 @@
       "line": null,
       "source": "builtin:demo"
     },
+    "reporting.html.max_bytes": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.include_privacy_attestation": {
       "contributors": [],
       "layer": "default",
@@ -1762,6 +1768,9 @@
         "sarif",
         "json"
       ],
+      "html": {
+        "max_bytes": 50000000
+      },
       "include_privacy_attestation": true,
       "include_secure_examples": true,
       "integrity": {
