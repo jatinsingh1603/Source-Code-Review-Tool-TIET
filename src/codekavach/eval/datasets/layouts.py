@@ -263,7 +263,10 @@ def _dedupe(items: list[Canary]) -> list[Canary]:
 def _load_owasp_benchmark(root: Path) -> Dataset:
     truth: list[TruthItem] = []
     csv_file = sorted(root.glob("expectedresults-*.csv"))[0]
-    sources = {p.stem: p for p in root.rglob("BenchmarkTest*.java")}
+    sources: dict[str, Path] = {}
+    for path in sorted(root.rglob("BenchmarkTest*")):
+        if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES:
+            sources.setdefault(path.stem, path)
     with csv_file.open(encoding="utf-8") as handle:
         for row in csv.reader(handle):
             if not row or row[0].startswith("#") or len(row) < 4:

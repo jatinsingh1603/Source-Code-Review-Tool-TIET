@@ -110,5 +110,6 @@ sources:
 tables:
   data/cwe/catalogue.yaml: [cwe, cwe-top25-2024, capec, owasp-top10-2021, owasp-asvs-4.0.3]
   data/cwe/families.yaml: [cvss-v4.0, cvss-v3.1, owasp-risk-rating, owasp-cheat-sheets]
+  data/cwe/research-view.yaml: [cwe]
   data/taxonomy/owasp-top10-2021.yaml: [owasp-top10-2021]
   data/compliance/controls.yaml: [pci-dss-4.0.1, iso-27001-2022, nist-sp-800-218, rbi-csf-2016, rbi-md-itgrca-2023, sebi-cscrf-2024, cert-in-directions-2022]

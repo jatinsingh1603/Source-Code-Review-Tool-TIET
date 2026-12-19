@@ -365,3 +365,40 @@ def make_scan(**overrides: Any) -> Scan:
         summary=make_summary(),
     )
     return base.evolve(**overrides) if overrides else base
+
+
+def make_ground_truth(*items: tuple[str, int, int | None], dataset: str = "synthetic") -> Any:
+    """A ``GroundTruthSet`` from ``(path, line, cwe)`` triples; line 0 is a file-level label.
+
+    Every item is ``vulnerable``; ids are ``GT-1``, ``GT-2`` and so on, in argument order.
+    """
+    from codekavach.eval.groundtruth import GroundTruthItem, GroundTruthSet  # noqa: PLC0415
+
+    return GroundTruthSet(
+        GroundTruthItem(
+            id=f"GT-{n}",
+            dataset=dataset,
+            path=path,
+            region=CodeRegion(start_line=line, end_line=line) if line > 0 else None,
+            cwe=cwe,
+            label="vulnerable",
+            language=Language.PYTHON,
+        )
+        for n, (path, line, cwe) in enumerate(items, start=1)
+    )
+
+
+def make_match_case(
+    *,
+    path: str = "app/db.py",
+    truth_line: int = 10,
+    finding_line: int = 10,
+    truth_cwe: int = 89,
+    finding_cwe: int = 89,
+) -> tuple[Finding, Any]:
+    """One finding and a one-item ground truth, for matcher tests."""
+    finding = make_finding(
+        cwe=(finding_cwe,),
+        locations=(make_location(path=path, start_line=finding_line, end_line=finding_line),),
+    )
+    return finding, make_ground_truth((path, truth_line, truth_cwe))

@@ -1,0 +1,105 @@
+# CWE Research View (CWE-1000) hierarchy for the weaknesses the evaluation matcher compares.
+#
+# Owning epic: E36. Provenance: data/SOURCES.yaml, source "cwe" (MITRE CWE List v4.15, view 1000).
+# Each entry gives the abstraction and the primary ChildOf parent within the Research View. Only
+# the CWEs the rule packs, the engines and the benchmark ground truths commonly name are listed,
+# with their ancestors up to the pillar; a CWE that is not listed matches only itself.
+# basis: official (identifiers and relationships transcribed from the published view).
+schema_version: 1
+view: 1000
+nodes:
+  # Pillars
+  - {id: 284, abstraction: pillar}
+  - {id: 435, abstraction: pillar}
+  - {id: 664, abstraction: pillar}
+  - {id: 682, abstraction: pillar}
+  - {id: 691, abstraction: pillar}
+  - {id: 693, abstraction: pillar}
+  - {id: 697, abstraction: pillar}
+  - {id: 703, abstraction: pillar}
+  - {id: 707, abstraction: pillar}
+  - {id: 710, abstraction: pillar}
+  # Injection (707)
+  - {id: 20, abstraction: class, parent: 707}
+  - {id: 74, abstraction: class, parent: 707}
+  - {id: 116, abstraction: class, parent: 707}
+  - {id: 117, abstraction: base, parent: 116}
+  - {id: 77, abstraction: class, parent: 74}
+  - {id: 78, abstraction: base, parent: 77}
+  - {id: 88, abstraction: base, parent: 77}
+  - {id: 917, abstraction: base, parent: 77}
+  - {id: 94, abstraction: base, parent: 74}
+  - {id: 95, abstraction: variant, parent: 94}
+  - {id: 1336, abstraction: base, parent: 94}
+  - {id: 79, abstraction: base, parent: 74}
+  - {id: 80, abstraction: variant, parent: 79}
+  - {id: 83, abstraction: variant, parent: 79}
+  - {id: 93, abstraction: base, parent: 74}
+  - {id: 113, abstraction: variant, parent: 93}
+  - {id: 91, abstraction: base, parent: 74}
+  - {id: 943, abstraction: class, parent: 74}
+  - {id: 89, abstraction: base, parent: 943}
+  - {id: 564, abstraction: variant, parent: 89}
+  - {id: 90, abstraction: base, parent: 943}
+  - {id: 643, abstraction: base, parent: 943}
+  # Resource control (664)
+  - {id: 706, abstraction: class, parent: 664}
+  - {id: 22, abstraction: base, parent: 706}
+  - {id: 23, abstraction: base, parent: 22}
+  - {id: 36, abstraction: base, parent: 22}
+  - {id: 59, abstraction: base, parent: 706}
+  - {id: 610, abstraction: class, parent: 664}
+  - {id: 441, abstraction: class, parent: 610}
+  - {id: 918, abstraction: base, parent: 441}
+  - {id: 611, abstraction: base, parent: 610}
+  - {id: 601, abstraction: base, parent: 610}
+  - {id: 913, abstraction: class, parent: 664}
+  - {id: 502, abstraction: base, parent: 913}
+  - {id: 915, abstraction: base, parent: 913}
+  - {id: 1321, abstraction: variant, parent: 915}
+  - {id: 668, abstraction: class, parent: 664}
+  - {id: 134, abstraction: base, parent: 668}
+  - {id: 200, abstraction: class, parent: 668}
+  - {id: 203, abstraction: base, parent: 200}
+  - {id: 208, abstraction: base, parent: 203}
+  - {id: 209, abstraction: base, parent: 200}
+  - {id: 669, abstraction: class, parent: 664}
+  - {id: 434, abstraction: base, parent: 669}
+  - {id: 400, abstraction: class, parent: 664}
+  - {id: 770, abstraction: base, parent: 400}
+  - {id: 118, abstraction: class, parent: 664}
+  - {id: 119, abstraction: class, parent: 118}
+  - {id: 120, abstraction: base, parent: 119}
+  - {id: 125, abstraction: base, parent: 119}
+  - {id: 787, abstraction: base, parent: 119}
+  - {id: 121, abstraction: variant, parent: 787}
+  - {id: 122, abstraction: variant, parent: 787}
+  - {id: 666, abstraction: class, parent: 664}
+  - {id: 672, abstraction: class, parent: 666}
+  - {id: 825, abstraction: base, parent: 672}
+  - {id: 416, abstraction: variant, parent: 825}
+  # Protection mechanism failure (693)
+  - {id: 311, abstraction: class, parent: 693}
+  - {id: 312, abstraction: base, parent: 311}
+  - {id: 319, abstraction: base, parent: 311}
+  - {id: 614, abstraction: variant, parent: 319}
+  - {id: 326, abstraction: class, parent: 693}
+  - {id: 327, abstraction: class, parent: 693}
+  - {id: 330, abstraction: class, parent: 693}
+  - {id: 338, abstraction: base, parent: 330}
+  - {id: 345, abstraction: class, parent: 693}
+  - {id: 352, abstraction: compound, parent: 345}
+  # Access control (284)
+  - {id: 285, abstraction: class, parent: 284}
+  - {id: 862, abstraction: class, parent: 285}
+  - {id: 863, abstraction: class, parent: 285}
+  - {id: 639, abstraction: base, parent: 863}
+  - {id: 287, abstraction: class, parent: 284}
+  - {id: 306, abstraction: base, parent: 287}
+  - {id: 269, abstraction: class, parent: 284}
+  - {id: 250, abstraction: base, parent: 269}
+  # Calculation (682) and exceptional conditions (703)
+  - {id: 190, abstraction: base, parent: 682}
+  - {id: 754, abstraction: class, parent: 703}
+  - {id: 252, abstraction: base, parent: 754}
+  - {id: 476, abstraction: base, parent: 754}

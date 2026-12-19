@@ -9,15 +9,17 @@ homepage and whether the corpus may appear in a published artefact).
 
 * An ``in_repo`` corpus is used where it is; its checksum is the digest of its file tree.
 * An ``access_controlled`` corpus is refused with its agreement named; nothing is fetched.
-* A ``fetch`` corpus is used only from archives already in ``<cache_dir>/<id>/downloads/``. Each
+* A ``fetch`` corpus is used from archives in ``<cache_dir>/<id>/downloads/``. A missing archive is
+  downloaded by ``codekavach.eval.datasets.fetch.DatasetFetcher`` only when ``eval.allow_download``
+  is true, ``eval.offline_only`` is false and the host is in ``eval.download_hosts``. Each
   archive's SHA-256 is checked against the registry before anything is unpacked, and a mismatch
   leaves the cache untouched. Unpacking goes through ``codekavach.ingest.sources.archive``'s
   ``safe_extract`` with the ``[ingest]`` limits (no absolute or ``..`` names, no links, bounded
   count, size, depth and compression ratio), into a temporary directory that is renamed into place
   only once every archive has been unpacked. When an archive is missing, ``ensure`` refuses with
-  the reason: ``eval.allow_download`` is off, ``eval.offline_only`` is on, no checksum is pinned
-  for the corpus, or, when all three allow it, that this version does not download, with the path
-  to place the archive at. No module here opens a socket.
+  the reason: ``eval.allow_download`` is off, ``eval.offline_only`` is on, or no checksum is pinned
+  for the corpus, with the path to place the archive at. No module here opens a socket; the
+  fetcher does.
 
 ``load_truth`` reads the corpus's ground truth through the layouts of ``codekavach.eval.datasets``
 and caches it as ``ground-truth.jsonl`` plus a ``.sha256`` that also names the adapter version, so a
@@ -28,10 +30,11 @@ import hashlib
 import json
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import platformdirs
 
@@ -46,12 +49,15 @@ from codekavach.eval.groundtruth import GroundTruthItem, GroundTruthSet
 from codekavach.ingest.limits import IngestLimits
 from codekavach.ingest.sources.archive import safe_extract
 
+if TYPE_CHECKING:
+    from codekavach.eval.datasets.fetch import DatasetFetcher
+
 _log = get_logger(__name__)
 
 SOURCE_FILE: Final = "SOURCE.json"
 LICENCE_FILE: Final = "LICENCE.txt"
 TRUTH_CACHE: Final = "ground-truth.jsonl"
-ADAPTER_VERSION: Final = "1"
+ADAPTER_VERSION: Final = "2"
 _CHUNK: Final = 1 << 20
 _SKIPPED_PARTS: Final = frozenset({".git", "node_modules", "__pycache__"})
 
@@ -68,6 +74,7 @@ class CorpusRoot:
     path: Path
     meta: Path
     sha256: str
+    cache_hit: bool = False
 
     @property
     def source_file(self) -> Path:
@@ -117,7 +124,13 @@ def _repo_root() -> Path:
     return Path(__file__).resolve().parents[4]
 
 
-def ensure(spec: DatasetSpec, *, settings: Settings, repo_root: Path | None = None) -> CorpusRoot:
+def ensure(
+    spec: DatasetSpec,
+    *,
+    settings: Settings,
+    repo_root: Path | None = None,
+    fetcher: "DatasetFetcher | None" = None,
+) -> CorpusRoot:
     """The verified corpus of ``spec``; see the module docstring for what each mode does.
 
     Raises:
@@ -129,7 +142,7 @@ def ensure(spec: DatasetSpec, *, settings: Settings, repo_root: Path | None = No
         )
     if spec.distribution == "in_repo":
         return _ensure_in_repo(spec, settings, repo_root or _repo_root())
-    return _ensure_fetched(spec, settings)
+    return _ensure_fetched(spec, settings, fetcher)
 
 
 def _ensure_in_repo(spec: DatasetSpec, settings: Settings, repo_root: Path) -> CorpusRoot:
@@ -140,19 +153,29 @@ def _ensure_in_repo(spec: DatasetSpec, settings: Settings, repo_root: Path) -> C
         raise CorpusError(f"{spec.id} is not in this checkout (expected {spec.in_repo_path})")
     sha = tree_sha256(path)
     meta = cache_root(settings) / spec.id / sha[:12]
-    root = CorpusRoot(spec.id, path, meta, sha)
+    root = CorpusRoot(spec.id, path, meta, sha, cache_hit=(meta / SOURCE_FILE).is_file())
     _write_records(root, spec, source=spec.in_repo_path)
     return root
 
 
-def _ensure_fetched(spec: DatasetSpec, settings: Settings) -> CorpusRoot:
+def _ensure_fetched(
+    spec: DatasetSpec, settings: Settings, fetcher: "DatasetFetcher | None"
+) -> CorpusRoot:
+    from codekavach.eval.datasets.fetch import DatasetFetcher  # noqa: PLC0415
+
     base = cache_root(settings) / spec.id
     downloads = base / "downloads"
-    present = bool(spec.artefacts) and all(
-        (downloads / artefact.filename).is_file() for artefact in spec.artefacts
-    )
-    if not present:
+    missing = [a for a in spec.artefacts if not (downloads / a.filename).is_file()]
+    if not spec.artefacts or (
+        missing and (not settings.eval.allow_download or settings.eval.offline_only)
+    ):
         raise CorpusError(_missing_reason(spec, settings, downloads))
+    pull = fetcher or DatasetFetcher.from_settings(settings)
+    for artefact in missing:
+        try:
+            pull.fetch(artefact, downloads / artefact.filename)
+        except DatasetError as error:
+            raise CorpusError(f"{spec.id}: {error}") from None
     for artefact in spec.artefacts:
         archive = downloads / artefact.filename
         actual = file_sha256(archive)
@@ -164,9 +187,10 @@ def _ensure_fetched(spec: DatasetSpec, settings: Settings) -> CorpusRoot:
     sha = hashlib.sha256("".join(a.sha256 for a in spec.artefacts).encode("ascii")).hexdigest()
     meta = base / sha[:12]
     corpus = meta / "corpus"
-    if not corpus.is_dir():
+    hit = corpus.is_dir()
+    if not hit:
         _unpack(spec, downloads, meta, settings)
-    root = CorpusRoot(spec.id, corpus, meta, sha)
+    root = CorpusRoot(spec.id, corpus, meta, sha, cache_hit=hit and not missing)
     _write_records(root, spec, source=", ".join(a.url for a in spec.artefacts))
     return root
 
@@ -182,11 +206,9 @@ def _missing_reason(spec: DatasetSpec, settings: Settings, downloads: Path) -> s
             f"{spec.id} is not in the cache and eval.offline_only is true; "
             f"place the archive in {downloads}"
         )
-    if not spec.artefacts:
-        return f"{spec.id} has no pinned archive checksum in the registry yet, so it is refused"
     return (
-        f"this version does not download corpora; fetch {spec.artefacts[0].url} yourself and place "
-        f"it in {downloads}, where its checksum is checked before use"
+        f"{spec.id} has no pinned archive checksum in the registry yet, so it is refused; "
+        f"place a verified copy in {downloads}"
     )
 
 
@@ -268,14 +290,28 @@ def truth_from_dataset(dataset: Dataset, *, dataset_id: str) -> GroundTruthSet:
     return GroundTruthSet(items)
 
 
-def load_truth(root: CorpusRoot) -> GroundTruthSet:
-    """The corpus's ground truth, from ``ground-truth.jsonl`` when that cache is still valid."""
+def load_truth(
+    root: CorpusRoot,
+    *,
+    parse: "Callable[[CorpusRoot], GroundTruthSet] | None" = None,
+    adapter: str = "layouts",
+) -> GroundTruthSet:
+    """The corpus's ground truth, from ``ground-truth.jsonl`` when that cache is still valid.
+
+    ``parse`` is the dataset's adapter (``codekavach.eval.datasets.truth.parser_for``); without it
+    the generic layouts are used. The stamp names the corpus checksum, the adapter and its version,
+    so a changed corpus or adapter invalidates the cache.
+    """
     cached = root.meta / TRUTH_CACHE
     stamp = root.meta / f"{TRUTH_CACHE}.sha256"
-    expected = f"{root.sha256} adapter={ADAPTER_VERSION}\n"
+    name = getattr(parse, "adapter_name", adapter) if parse else "layouts"
+    expected = f"{root.sha256} adapter={name}@{ADAPTER_VERSION}\n"
     if cached.is_file() and stamp.is_file() and stamp.read_text(encoding="utf-8") == expected:
         return GroundTruthSet.load_jsonl(cached)
-    truth = truth_from_dataset(load_dataset(root.path), dataset_id=root.dataset_id)
+    if parse is not None:
+        truth = parse(root)
+    else:
+        truth = truth_from_dataset(load_dataset(root.path), dataset_id=root.dataset_id)
     root.meta.mkdir(parents=True, exist_ok=True)
     truth.save_jsonl(cached)
     stamp.write_text(expected, encoding="utf-8")

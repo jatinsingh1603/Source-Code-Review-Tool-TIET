@@ -63,3 +63,4 @@ An amendment record extends a decision under the exception procedure of that dec
 |--------|--------|-------|
 | [ADR-0003 exception: key management](ADR-0003-exception-kms.md) | [0003](0003-single-egress.md) | #213 (E10-03) |
 | [ADR-0003 exception: Google sign-in](ADR-0003-exception-google-sso.md) | [0003](0003-single-egress.md) | #337 |
+| [ADR-0003 exception: evaluation dataset fetch](ADR-0003-exception-dataset-fetch.md) | [0003](0003-single-egress.md) | #278 (E36-01) |

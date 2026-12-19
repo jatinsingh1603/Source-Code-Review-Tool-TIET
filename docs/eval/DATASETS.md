@@ -34,17 +34,52 @@ python -m codekavach.eval.datasets ensure kavachbank
 python -m codekavach.eval.datasets truth kavachbank
 ```
 
-`ensure` never opens a socket. For a `fetch` corpus it uses only archives already placed in
-`<cache>/<id>/downloads/`, checks each one against the SHA-256 pinned in the registry before
-unpacking it, and unpacks it with the same limits as a scan's archive input (no absolute or `..`
-names, no links, bounded size, count, depth and compression ratio). A mismatch leaves the cache as it
-was. With nothing placed, it refuses and names the reason: `eval.allow_download` is off,
-`eval.offline_only` is on, the registry has no pinned checksum yet, or this version does not
-download. An `access_controlled` corpus such as `secretbench` is refused with its data agreement
-named.
+For a `fetch` corpus `ensure` uses the archives in `<cache>/<id>/downloads/`. A missing archive is
+downloaded by `codekavach.eval.datasets.fetch` only when `eval.allow_download` is true,
+`eval.offline_only` is false and the archive host is listed in `eval.download_hosts` (the
+[ADR-0003 exception for dataset fetch](../adr/ADR-0003-exception-dataset-fetch.md)); with the
+defaults nothing is downloaded and no socket is opened. Each archive is checked against the
+SHA-256 pinned in the registry before it is unpacked, and it is unpacked with the same limits as a
+scan's archive input (no absolute or `..` names, no links, bounded size, count, depth and
+compression ratio). A mismatch leaves the cache as it was. A second `ensure` of a materialised
+corpus is a cache hit: nothing is downloaded or unpacked. An `access_controlled` corpus such as
+`secretbench` is refused with its data agreement named.
+
+Corpora are fetched, never vendored: no benchmark file is added to version control, and the cache
+lives in the user cache directory unless `eval.cache_dir` names another place.
+
+## Adapters
+
+`load_ground_truth(dataset_id)` (`codekavach.eval.datasets.truth`) parses a corpus with the adapter
+its registry entry names (`codekavach.eval.datasets.adapters`) and caches the result as
+`ground-truth.jsonl` beside it. Every adapter returns the same `GroundTruthSet` and yields
+`EvalTarget` units, so the runner never special-cases a dataset.
+
+| Adapter | Shape | What it reads |
+|---|---|---|
+| `kavachbank` | point labels | `ground-truth/manifest.yaml`, `planted_vulnerabilities` only |
+| `owasp-benchmark` | per-file labels | `expectedresults-*.csv` and the `BenchmarkTest*` files (Java and Python) |
+| `juliet` | good and bad files | the CWE in the file name; the sink after the `POTENTIAL FLAW` comment |
+| `ossf-cve-benchmark` | pre-patch and post-patch pairs | `CVEs/*.json`; revisions under `checkouts/<CVE>/pre` and `post` |
+| `cvefixes` | function-level pairs | the published `CVEfixes.db` SQLite database |
+| `primevul` | function-level pairs | the paired `*.jsonl` files |
+| `cwe-bench-java` | project-level CVE | `data/fix_info.csv`; projects under `project-sources/<slug>` |
+| `reality-check` | real projects | each project's `truth.sarif` |
+| `castle` | per-program labels | the JSON label comment that opens each program |
+| `eyeballvul` | revision-level, after a cutoff | `data/revisions/*.json` and `data/vulns/*.json` |
+
+The layouts of `ossf-cve-benchmark`, `cvefixes`, `primevul`, `cwe-bench-java`, `castle` and
+`eyeballvul` follow the published repositories as documented in each module; check them against a
+fetched copy before a published run, because no archive is pinned yet.
+
+## Matching
+
+`codekavach.eval.matching.Matcher` assigns findings to vulnerable items one to one under a
+`MatchPolicy` (three lines of tolerance, region overlap, CWE family within two edges of the CWE
+Research View in `data/cwe/research-view.yaml`, no pillar or class answer for a base item). The
+policy is stored in every `MatchReport`.
 
 ## What is not built yet
 
 No corpus except KavachBank has a pinned archive checksum, so every `fetch` entry is refused until
-one is recorded. The network fetcher, its ADR-0003 exception and the per-corpus adapters other than
-the existing KavachBank, codekavach-json, OWASP Benchmark and Juliet layouts are still open in #278.
+one is recorded.

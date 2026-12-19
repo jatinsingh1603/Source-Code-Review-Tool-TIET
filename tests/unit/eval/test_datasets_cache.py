@@ -96,10 +96,12 @@ def test_offline_only_and_a_missing_pin_are_named_in_turn(tmp_path: Path) -> Non
         ensure(spec, settings=_settings(tmp_path, allow_download=True, offline_only=False))
 
 
-def test_with_every_switch_on_the_archive_must_still_be_placed_by_hand(tmp_path: Path) -> None:
+def test_with_every_switch_on_a_host_outside_the_allow_list_is_still_refused(
+    tmp_path: Path,
+) -> None:
     data, sha = _archive(tmp_path)
     settings = _settings(tmp_path, allow_download=True, offline_only=False)
-    with pytest.raises(CorpusError, match="does not download"):
+    with pytest.raises(CorpusError, match=r"not in eval\.download_hosts"):
         ensure(_spec(sha, len(data)), settings=settings)
 
 
@@ -120,7 +122,8 @@ def test_a_placed_archive_is_verified_unpacked_and_cached(tmp_path: Path) -> Non
     assert [item.label for item in truth.items] == ["vulnerable", "safe"]
     assert truth.items[0].region is not None and truth.items[0].region.start_line == 4
     again = ensure(_spec(sha, len(data)), settings=_settings(tmp_path))
-    assert again == root
+    assert again.cache_hit and not root.cache_hit
+    assert (again.path, again.meta, again.sha256) == (root.path, root.meta, root.sha256)
 
 
 def test_a_checksum_mismatch_unpacks_nothing(tmp_path: Path) -> None:
@@ -161,7 +164,7 @@ def test_the_truth_cache_is_reused_and_invalidated_by_the_adapter_version(
     monkeypatch.setattr(cache, "load_dataset", counting)
     load_truth(root)
     assert calls == []
-    monkeypatch.setattr(cache, "ADAPTER_VERSION", "2")
+    monkeypatch.setattr(cache, "ADAPTER_VERSION", "3")
     load_truth(root)
     assert calls == [root.path]
 

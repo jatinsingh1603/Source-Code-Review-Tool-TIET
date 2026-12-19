@@ -358,6 +358,8 @@ ignore = [
 "tools/llm_live_check.py" = ["TID251"]
 # E19-01: the one allow-listed, non-LLM outbound path (public advisory data only), see the module docstring.
 "src/codekavach/analysis/sca/mirror.py" = ["TID251"]
+# E36-01: the allow-listed dataset fetch (ADR-0003-exception-dataset-fetch.md), pull only.
+"src/codekavach/eval/datasets/fetch.py" = ["TID251"]
 "src/codekavach/analysis/sca/**" = ["E501", "PLR0912", "PLR0917", "PLW2901", "PERF401", "SIM105", "SIM108", "D415"]  # parsers and messages: long literals, many format branches
 "src/codekavach/cli/sca.py" = ["E501", "B008"]
 "src/codekavach/cli/**" = ["B008"]   # Typer uses function calls as argument defaults

@@ -22,6 +22,7 @@ from codekavach.config.models.root import Settings
 from codekavach.eval.datasets.cache import CorpusError, ensure, load_truth, verify
 from codekavach.eval.datasets.layouts import DatasetError
 from codekavach.eval.datasets.registry import DATASETS, DatasetSpec, UnknownDatasetError, resolve
+from codekavach.eval.datasets.truth import parser_for
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -63,13 +64,14 @@ def run(argv: Sequence[str], *, settings: Settings, out: TextIO, err: TextIO) ->
         spec = _spec(args.dataset)
         root = ensure(spec, settings=settings)
         if args.command == "ensure":
-            out.write(f"{spec.id}: {root.path}\n{spec.id}: records in {root.meta}\n")
+            hit = "cache hit, nothing downloaded or unpacked" if root.cache_hit else "materialised"
+            out.write(f"{spec.id}: {root.path} ({hit})\n{spec.id}: records in {root.meta}\n")
             return 0
         if args.command == "verify":
             ok = verify(root)
             out.write(f"{spec.id}: {'checksum matches' if ok else 'checksum does not match'}\n")
             return 0 if ok else 1
-        truth = load_truth(root)
+        truth = load_truth(root, parse=parser_for(spec))
     except (CorpusError, DatasetError, UnknownDatasetError) as error:
         err.write(f"error: {error}\n")
         return 1

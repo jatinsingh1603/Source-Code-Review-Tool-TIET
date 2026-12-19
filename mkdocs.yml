@@ -259,6 +259,7 @@ nav:
           - "ADR-0003 exception: Google sign-in": adr/ADR-0003-exception-google-sso.md
           - "ADR-0003 exception: KMS": adr/ADR-0003-exception-kms.md
           - "ADR-0003 exception: SCA mirror": adr/ADR-0003-exception-sca-mirror.md
+          - "ADR-0003 exception: dataset fetch": adr/ADR-0003-exception-dataset-fetch.md
           - "ADR-0004: changelog and versioning": adr/0004-changelog-and-versioning.md
           - "ADR-0005: logging and no telemetry": adr/0005-logging-and-no-telemetry.md
           - "ADR-0006: configuration layering": adr/0006-configuration-layering-secrets-and-trust.md
