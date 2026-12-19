@@ -313,6 +313,10 @@ max_bytes = 60000
 [reporting.html]
 max_bytes = 50000000
 
+[reporting.pdf]
+tagged = true
+page_size = "A4"
+
 [reporting.docx]
 template_fallback = false
 include_toc_field = true

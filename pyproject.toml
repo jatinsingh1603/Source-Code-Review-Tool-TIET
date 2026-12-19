@@ -110,7 +110,7 @@ annex = "codekavach.report.render.annex:ComplianceAnnexRenderer"
 [dependency-groups]
 lint = ["ruff>=0.16", "import-linter"]
 typecheck = ["mypy>=2.3", "types-PyYAML", "types-jsonschema"]
-test = ["pytest>=9.1", "hypothesis", "pyyaml", "pytest-cov", "coverage[toml]", "pytest-xdist", "pytest-randomly", "pytest-timeout", "pytest-socket", "jsonschema"]
+test = ["pytest>=9.1", "hypothesis", "pyyaml", "pytest-cov", "coverage[toml]", "pytest-xdist", "pytest-randomly", "pytest-timeout", "pytest-socket", "jsonschema", "pypdf>=5"]
 hooks = ["pre-commit", "detect-secrets"]
 release = ["towncrier>=24.8"]  # changelog fragments (ADR-0004)
 # Documentation site (E41-01, make docs): MkDocs with the openly licensed Material theme (never a

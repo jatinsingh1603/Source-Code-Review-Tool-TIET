@@ -12,8 +12,10 @@ report template runs in a sandboxed environment; its only inline script reads da
 and never builds markup. A snippet is text with line numbers and marked lines, never an image.
 """
 
+import json
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -246,24 +248,65 @@ def report_environment() -> Environment:
     return env
 
 
+def finding_data(views: Sequence[Any]) -> str:
+    """The JSON the report script filters, sorts and searches: one record per finding.
+
+    Every string goes through ``visible_bidi`` first, and ``<``, ``>`` and ``&`` are written as
+    JSON unicode escapes, so the block can never close its script element or hide a control
+    character.
+    """
+    records = [
+        {
+            "id": view.report_id,
+            "severity": view.severity,
+            "rank": view.severity_rank,
+            "status": view.status,
+            "cwe": view.cwe_label,
+            "file": visible_bidi(view.primary_path),
+            "line": view.primary_line,
+            "search": visible_bidi(
+                " ".join(
+                    (
+                        view.report_id,
+                        view.title,
+                        view.cwe_label,
+                        view.primary_path,
+                        view.owasp_label,
+                    )
+                )
+            ).lower(),
+        }
+        for view in views
+    ]
+    text = json.dumps(records, ensure_ascii=True, separators=(",", ":"), sort_keys=True)
+    return text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+
 def render_html(
     document: ReportDocument,
     *,
     pdf: bool = False,
     theme: Theme | None = None,
     annex: ComplianceAnnex | None = None,
+    page_size: str = "A4",
+    created: str | None = None,
 ) -> str:
     """The audit report page for ``document`` as one string; ``pdf`` selects the paged layout.
 
     ``annex`` is the compliance annex of the appendix; without it the default frameworks of
-    ``reporting.compliance`` are used.
+    ``reporting.compliance`` are used. ``page_size`` (``A4`` or ``Letter``) and ``created`` (an
+    ISO date-time for the PDF metadata) apply to the paged layout only.
     """
+    if page_size not in ("A4", "Letter"):
+        raise RenderError(f"unknown page size {page_size!r}", reason_code="template_error")
     chosen = theme or DEFAULT_THEME
     header = running_header(document.classification).upper()
     footer = running_header(f"{document.report_id} {document.project_name}")
     css = _css_source("html/report.css", chosen)
     if pdf:
-        css += _css_source("html/pdf.css", chosen, header=header, footer=footer)
+        css += _css_source(
+            "html/pdf.css", chosen, header=header, footer=footer, page_size=page_size
+        )
     else:
         css += _css_source("html/screen.css", chosen)
     views = document.views
@@ -274,6 +317,7 @@ def render_html(
         "csp": REPORT_CSP,
         "css": Markup(css),  # noqa: S704 - generated from validated theme values
         "script": Markup(_template_source("html/report.js")),  # noqa: S704 - packaged script
+        "data_block": Markup(finding_data(views)),  # noqa: S704 - JSON with <, > and & escaped
         "charts": chart_set(document, chosen),
         "toc": _toc(document),
         "num": {anchor: index for index, (anchor, _) in enumerate(_toc(document), start=1)},
@@ -282,6 +326,7 @@ def render_html(
         "compliance": compliance_rows(document),
         "annex": annex if annex is not None else build_annex(document),
         "status_severity": STATUS_SEVERITY,
+        "created": created,
     }
     return report_environment().get_template(REPORT_TEMPLATE).render(**context)
 

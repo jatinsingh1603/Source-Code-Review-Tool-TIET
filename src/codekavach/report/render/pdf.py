@@ -2,7 +2,11 @@
 
 Owning epic: E13. MVP; extended by E31 (E31-02): full-bleed cover, linked table of contents with
 page numbers, running header with the classification, footer with the report id and page x of y,
-and PDF bookmarks from the headings.
+and PDF bookmarks from the headings. ``reporting.pdf.tagged`` asks for tagged PDF/UA-1 output;
+when the installed engine cannot produce it the PDF is written untagged, with a note on the
+renderer and a limitation in the document. ``SOURCE_DATE_EPOCH`` fixes the metadata dates, so
+two untagged renders of the same document are byte-identical; WeasyPrint does not yet write the
+PDF/UA structure tree in a reproducible order, so tagged renders agree in text and pages only.
 
 WeasyPrint is an optional dependency (the ``reports`` extra) and needs the Pango system libraries.
 When either is missing the renderer raises ``PdfUnavailableError`` (a ``RenderError`` with reason
@@ -13,13 +17,17 @@ URL, so rendering can never make a network request or read a file.
 """
 
 import contextlib
+import datetime as dt
 import io
+import os
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
+from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.log import get_logger
 from codekavach.report.model.document import ReportDocument
+from codekavach.report.model.scope import Limitation
 from codekavach.report.render.annex import annex_for
 from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import render_html
@@ -78,6 +86,9 @@ class PdfRenderer:
     binary = True
     requires: tuple[str, ...] = ("weasyprint",)
 
+    def __init__(self) -> None:
+        self.notes: list[str] = []
+
     def check_prerequisites(self) -> tuple[str, ...]:
         """What is missing to write a PDF, empty when it can; never raises."""
         return check_prerequisites()
@@ -104,8 +115,50 @@ class PdfRenderer:
                 reason_code="missing_system_library",
             ) from error
         out.parent.mkdir(parents=True, exist_ok=True)
-        weasyprint.HTML(
-            string=render_html(doc, pdf=True, theme=theme, annex=annex_for(doc, context)),
-            url_fetcher=_refuse,
-        ).write_pdf(str(out))
+        settings = context if isinstance(context, ReportingSettings) else ReportingSettings()
+        created = source_date()
+        annex = annex_for(doc, context)
+
+        def page(document: ReportDocument) -> Any:
+            html = render_html(
+                document, pdf=True, theme=theme, annex=annex,
+                page_size=settings.pdf.page_size, created=created,
+            )  # fmt: skip
+            return weasyprint.HTML(string=html, url_fetcher=_refuse)
+
+        self.notes = []
+        if settings.pdf.tagged:
+            try:
+                page(doc).write_pdf(str(out), pdf_variant=PDF_UA, pdf_tags=True)
+                return out
+            except (ValueError, TypeError, KeyError, NotImplementedError, AttributeError) as error:
+                _log.warning("report_pdf_untagged", reason=type(error).__name__)
+                self.notes.append(UNTAGGED_NOTE)
+                doc = doc.model_copy(
+                    update={"limitations": (*doc.limitations, UNTAGGED_LIMITATION)}
+                )
+        page(doc).write_pdf(str(out))
         return out
+
+
+PDF_UA = "pdf/ua-1"
+UNTAGGED_NOTE = "the PDF engine could not produce tagged PDF/UA output; the PDF is untagged"
+UNTAGGED_LIMITATION = Limitation(
+    id="pdf-untagged",
+    kind="accessibility",
+    statement=(
+        "The PDF is untagged: the installed PDF engine could not produce PDF/UA output, so "
+        "screen readers get less structure than the HTML report offers."
+    ),
+)
+
+
+def source_date() -> str | None:
+    """``SOURCE_DATE_EPOCH`` as an ISO date-time for the PDF metadata, or ``None``.
+
+    With it set, two renders of the same document produce byte-identical files.
+    """
+    raw = os.environ.get("SOURCE_DATE_EPOCH", "").strip()
+    if not raw.isdigit():
+        return None
+    return dt.datetime.fromtimestamp(int(raw), tz=dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

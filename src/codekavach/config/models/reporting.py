@@ -216,6 +216,19 @@ class HtmlSettings(SectionModel):
     )
 
 
+class PdfSettings(SectionModel):
+    """``[reporting.pdf]``: the paginated PDF report (E31-02)."""
+
+    tagged: bool = Field(
+        default=True,
+        description=(
+            "Ask the PDF engine for tagged, accessible output (PDF/UA-1). When the installed "
+            "engine cannot produce it, the PDF is written untagged and the report says so."
+        ),
+    )
+    page_size: Literal["A4", "Letter"] = Field(default="A4", description="Paper size of the PDF.")
+
+
 class DocxSettings(SectionModel):
     """``[reporting.docx]``: the Word document (E31-04)."""
 
@@ -413,6 +426,7 @@ class ReportingSettings(SectionModel):
         default_factory=MarkdownSettings, description="Markdown summary options."
     )
     html: HtmlSettings = Field(default_factory=HtmlSettings, description="HTML report options.")
+    pdf: PdfSettings = Field(default_factory=PdfSettings, description="PDF report options.")
     docx: DocxSettings = Field(default_factory=DocxSettings, description="The Word document.")
     annex: AnnexSettings = Field(default_factory=AnnexSettings, description="The compliance annex.")
     narrative: NarrativeSettings = Field(

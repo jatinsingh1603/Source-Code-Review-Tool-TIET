@@ -1,6 +1,7 @@
 """Time budgets of the report renderers and of the Demo 1 run (E13-03).
 
-A report of 50 findings renders as HTML in under 5 s and as a PDF in under 20 s; the whole demo
+A report of 50 findings renders as HTML in under 5 s and as a PDF in under 20 s, and one of 500
+findings (E31-02) as HTML in under 5 s within 12 MB and as a PDF in under 25 s; the whole demo
 runs in under 3 minutes on a CI runner. The budgets scale with ``CODEKAVACH_PERF_FACTOR`` and the
 PDF case is skipped where WeasyPrint's system libraries are absent. Skipped with
 ``CODEKAVACH_SKIP_PERF=1``.
@@ -34,8 +35,14 @@ PDF_SECONDS = 20.0
 DEMO_SECONDS = 180.0
 
 
-def _document() -> ReportDocument:
-    findings = [make_finding(id=new_finding_id()) for _ in range(FINDINGS)]
+LARGE = 500
+LARGE_HTML_SECONDS = 5.0
+LARGE_PDF_SECONDS = 25.0
+LARGE_HTML_BYTES = 12_000_000
+
+
+def _document(count: int = FINDINGS) -> ReportDocument:
+    findings = [make_finding(id=new_finding_id()) for _ in range(count)]
     return build_report_document(make_scan(), findings)
 
 
@@ -54,6 +61,26 @@ def test_fifty_findings_render_as_pdf_within_budget(tmp_path: Path) -> None:
     except PdfUnavailableError:
         pytest.skip("WeasyPrint or its system libraries are not installed")
     assert_within_budget(time.perf_counter() - started, PDF_SECONDS, label="50-finding PDF")
+
+
+def test_five_hundred_findings_stay_within_the_html_time_and_size_budget(tmp_path: Path) -> None:
+    document = _document(LARGE)
+    started = time.perf_counter()
+    out = HtmlRenderer().render(document, tmp_path / "report.html")
+    assert_within_budget(
+        time.perf_counter() - started, LARGE_HTML_SECONDS, label="500-finding HTML"
+    )
+    assert out.stat().st_size < LARGE_HTML_BYTES
+
+
+def test_five_hundred_findings_render_as_pdf_within_budget(tmp_path: Path) -> None:
+    document = _document(LARGE)
+    started = time.perf_counter()
+    try:
+        PdfRenderer().render(document, tmp_path / "report.pdf")
+    except PdfUnavailableError:
+        pytest.skip("WeasyPrint or its system libraries are not installed")
+    assert_within_budget(time.perf_counter() - started, LARGE_PDF_SECONDS, label="500-finding PDF")
 
 
 def test_the_demo_runs_within_budget(tmp_path: Path) -> None:

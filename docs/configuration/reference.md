@@ -302,6 +302,8 @@ Which reports are written and how.
 | `reporting.xlsx.include_compliance_sheet` | bool | `true` | `CODEKAVACH_REPORTING__XLSX__INCLUDE_COMPLIANCE_SHEET` |  | Write the Compliance sheet of clauses and findings. |
 | `reporting.markdown.max_bytes` | int | `60000` | `CODEKAVACH_REPORTING__MARKDOWN__MAX_BYTES` |  | Byte cap of the summary: below the 65,536-character pull-request comment limit and the one-mebibyte job summary limit. |
 | `reporting.html.max_bytes` | int | `50000000` | `CODEKAVACH_REPORTING__HTML__MAX_BYTES` |  | Byte cap of the HTML report. Over it, snippet context, flow notes and secure examples are dropped in that order, each recorded as a limitation; a finding is never dropped, and the render fails only if the cap is still exceeded. |
+| `reporting.pdf.tagged` | bool | `true` | `CODEKAVACH_REPORTING__PDF__TAGGED` |  | Ask the PDF engine for tagged, accessible output (PDF/UA-1). When the installed engine cannot produce it, the PDF is written untagged and the report says so. |
+| `reporting.pdf.page_size` | A4 \| Letter | `"A4"` | `CODEKAVACH_REPORTING__PDF__PAGE_SIZE` |  | Paper size of the PDF. |
 | `reporting.docx.template` | path \| unset | unset | `CODEKAVACH_REPORTING__DOCX__TEMPLATE` | restricted | Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically. |
 | `reporting.docx.template_fallback` | bool | `false` | `CODEKAVACH_REPORTING__DOCX__TEMPLATE_FALLBACK` |  | Build the document programmatically when the template extra is not installed, instead of failing the docx format. |
 | `reporting.docx.include_toc_field` | bool | `true` | `CODEKAVACH_REPORTING__DOCX__INCLUDE_TOC_FIELD` |  | Insert a table-of-contents field that Word fills when the document opens. |

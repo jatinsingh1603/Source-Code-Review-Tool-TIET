@@ -1732,6 +1732,30 @@
       "title": "PathRule",
       "type": "object"
     },
+    "PdfSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.pdf]``: the paginated PDF report (E31-02).",
+      "properties": {
+        "page_size": {
+          "default": "A4",
+          "description": "Paper size of the PDF.",
+          "enum": [
+            "A4",
+            "Letter"
+          ],
+          "title": "Page Size",
+          "type": "string"
+        },
+        "tagged": {
+          "default": true,
+          "description": "Ask the PDF engine for tagged, accessible output (PDF/UA-1). When the installed engine cannot produce it, the PDF is written untagged and the report says so.",
+          "title": "Tagged",
+          "type": "boolean"
+        }
+      },
+      "title": "PdfSettings",
+      "type": "object"
+    },
     "PluginsSettings": {
       "additionalProperties": false,
       "description": "Plugin allow-list and disable-list.",
@@ -2332,6 +2356,10 @@
           "title": "Output Dir",
           "type": "string",
           "x-ck-volatile": true
+        },
+        "pdf": {
+          "$ref": "#/$defs/PdfSettings",
+          "description": "PDF report options."
         },
         "profile": {
           "default": "full",

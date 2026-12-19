@@ -500,6 +500,13 @@ level = "L3"
 #~ Byte cap of the HTML report. Over it, snippet context, flow notes and secure examples are dropped in that order, each recorded as a limitation; a finding is never dropped, and the render fails only if the cap is still exceeded.
 # max_bytes = 50000000
 
+#~ PDF report options.
+[reporting.pdf]
+#~ Ask the PDF engine for tagged, accessible output (PDF/UA-1). When the installed engine cannot produce it, the PDF is written untagged and the report says so.
+# tagged = true
+#~ Paper size of the PDF.
+# page_size = "A4"
+
 #~ The Word document.
 [reporting.docx]
 #~ Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.

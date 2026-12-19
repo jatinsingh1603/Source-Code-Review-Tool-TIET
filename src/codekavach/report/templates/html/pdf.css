@@ -1,6 +1,6 @@
 /* Paged-media rules for the WeasyPrint PDF. Only properties WeasyPrint supports are used. */
 @page {
-  size: A4; margin: 22mm 16mm 20mm 16mm;
+  size: {{ page_size }}; margin: 22mm 16mm 20mm 16mm;
   @top-left { content: "{{ header }}"; font-family: Helvetica, Arial, sans-serif; font-size: 8pt; font-weight: 700; letter-spacing: 1.5pt; color: {{ theme.critical }}; }
   @top-right { content: string(doctitle); font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: {{ theme.muted }}; }
   @bottom-left { content: "{{ footer }}"; font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: {{ theme.muted }}; }

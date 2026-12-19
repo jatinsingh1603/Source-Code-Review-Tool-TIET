@@ -350,6 +350,10 @@
       "html": {
         "max_bytes": 50000000
       },
+      "pdf": {
+        "tagged": true,
+        "page_size": "A4"
+      },
       "docx": {
         "template": null,
         "template_fallback": false,
@@ -1599,6 +1603,18 @@
       "contributors": []
     },
     "reporting.output_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.pdf.page_size": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.pdf.tagged": {
       "layer": "default",
       "source": null,
       "line": null,

@@ -344,6 +344,10 @@
       "sla_days": {}
     },
     "output_dir": "codekavach-report",
+    "pdf": {
+      "page_size": "A4",
+      "tagged": true
+    },
     "profile": "full",
     "sarif": {
       "include_snippets": true,

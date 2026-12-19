@@ -68,7 +68,11 @@ def test_the_page_has_no_remote_resource_and_a_content_security_policy() -> None
     assert not EXTERNAL.search(page)
     assert 'http-equiv="Content-Security-Policy"' in page
     assert "default-src &#39;none&#39;" in page and "form-action &#39;none&#39;" in page
-    assert page.count("<script") == 1  # the one inline, packaged script
+    # The finding data as a JSON block, and the one inline, packaged script.
+    assert (
+        page.count("<script") == 2
+        and page.count('<script type="application/json" id="ck-data">') == 1
+    )
     script = page[page.index("<script>") : page.index("</script>")]
     for banned in ("innerHTML", "eval(", "Function(", "document.write", "outerHTML"):
         assert banned not in script

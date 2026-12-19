@@ -17,6 +17,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="generator" content="CodeKavach {{ doc.scan.codekavach_version }}">
+{% if pdf %}<meta name="author" content="CodeKavach">
+<meta name="description" content="{{ doc.title }}">
+<meta name="keywords" content="security review, {{ doc.report_id }}">
+{% if created %}<meta name="dcterms.created" content="{{ created }}">
+<meta name="dcterms.modified" content="{{ created }}">{% endif %}{% endif %}
 <title>{{ doc.title }}: {{ doc.project_name }}</title>
 <style>{{ css }}</style>
 </head>
@@ -224,7 +229,7 @@
 {% for v in views %}
 {% if pdf %}<article class="finding {{ v.severity }}" id="{{ v.report_id }}">
 <div class="fhead"><span class="rid">{{ v.report_id }}</span> <span class="sev sev-{{ v.severity }}">{{ v.severity }}</span> <span class="status muted">· {{ v.status|replace('_',' ') }}</span><span class="ttl">{{ v.title }}</span></div>
-{% else %}<details open class="finding {{ v.severity }}" id="{{ v.report_id }}" data-severity="{{ v.severity }}" data-rank="{{ v.severity_rank }}" data-status="{{ v.status }}" data-cwe="{{ v.cwe_label }}" data-file="{{ v.primary_path }}" data-line="{{ v.primary_line }}" data-search="{{ (v.report_id ~ ' ' ~ v.title ~ ' ' ~ v.cwe_label ~ ' ' ~ v.primary_path ~ ' ' ~ v.owasp_label)|lower }}">
+{% else %}<details open class="finding {{ v.severity }}" id="{{ v.report_id }}">
 <summary><span class="rid">{{ v.report_id }}</span><span class="ttl">{{ v.title }}</span><span class="loc">{{ v.location_label }}</span><span class="sev sev-{{ v.severity }}">{{ v.severity }}</span></summary>
 {% endif %}
 <div class="fbody">
@@ -356,6 +361,7 @@
 </section>
 {% endif %}
 </main>
-{% if not pdf %}<script>{{ script }}</script>{% endif %}
+{% if not pdf %}<script type="application/json" id="ck-data">{{ data_block }}</script>
+<script>{{ script }}</script>{% endif %}
 </body>
 </html>

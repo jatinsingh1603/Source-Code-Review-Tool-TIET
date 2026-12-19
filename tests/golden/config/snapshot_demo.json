@@ -1130,6 +1130,18 @@
       "line": null,
       "source": null
     },
+    "reporting.pdf.page_size": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.pdf.tagged": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.profile": {
       "contributors": [],
       "layer": "default",
@@ -1823,6 +1835,10 @@
         "sla_days": {}
       },
       "output_dir": "codekavach-report",
+      "pdf": {
+        "page_size": "A4",
+        "tagged": true
+      },
       "profile": "full",
       "sarif": {
         "include_snippets": true,
