@@ -98,6 +98,21 @@ class EngineRef(KavachModel):
     engine_version: str | None = None
 
 
+class ModelDiscovery(KavachModel):
+    """An issue the discover task suggested near a hotspot, restored to a real line (E23-02).
+
+    Discoveries are lower-precision suggestions with no deterministic evidence: they are listed
+    in their own report section and counted apart, and never become findings by themselves.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    title: str = Field(min_length=1, max_length=120)
+    reason: str = Field(default="", max_length=300)
+    cwe: CweId
+    location: Location
+
+
 class LLMReviewRef(KavachModel):
     """One LLM review of the finding, shown to the auditor; it never changes the status."""
 
@@ -125,6 +140,11 @@ class LLMReviewRef(KavachModel):
         default=(),
         max_length=9,
         description="At L4, the fact kinds the model said it would need: an abstention (E27-02).",
+    )
+    discovered: tuple[ModelDiscovery, ...] = Field(
+        default=(),
+        max_length=5,
+        description="Issues the discover task suggested near this hotspot; reported apart.",
     )
 
     @property

@@ -104,7 +104,11 @@ class RestoreStage:
                         raise RestoreError("a verdict has no payload or no slice")
                     restored.append(
                         engine.restore(
-                            item.verdict, payload, slice_, preconditions=item.exploit_preconditions
+                            item.verdict,
+                            payload,
+                            slice_,
+                            preconditions=item.exploit_preconditions,
+                            discovered=item.discovered,
                         )
                     )
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))

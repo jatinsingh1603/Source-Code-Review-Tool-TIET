@@ -15,12 +15,19 @@ from typing import ClassVar, Literal
 
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import Confidence, ContextKind
+from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.location import Location
 from codekavach.core.models.taxonomy import CweId
 
 DroppedSection = Literal[
-    "reasoning", "impact", "remediation", "needs_context", "cited_lines", "exploit_preconditions"
+    "reasoning",
+    "impact",
+    "remediation",
+    "needs_context",
+    "cited_lines",
+    "exploit_preconditions",
+    "discovered",
 ]
 DropReason = Literal["unknown_pseudonym", "unmappable_line"]
 
@@ -82,6 +89,8 @@ class RestoredVerdict(KavachModel):
     exploit_preconditions: tuple[str, ...] = ()
     needs_context: tuple[RestoredContext, ...] = ()
     cited_locations: tuple[Location, ...] = ()
+    # Issues the discover task suggested, each restored to a real line; reported apart (E23-02).
+    discovered: tuple[ModelDiscovery, ...] = ()
     dropped_claims: tuple[DroppedClaim, ...] = ()
     restore_stats: RestoreStats = RestoreStats()
 

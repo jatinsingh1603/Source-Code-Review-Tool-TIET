@@ -57,7 +57,7 @@ from codekavach.report.model.document import (
     ZeroLeak,
     compute_content_hash,
 )
-from codekavach.report.model.finding_view import FindingView
+from codekavach.report.model.finding_view import DiscoveryView, FindingView
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
 from codekavach.report.model.method import (
     Methodology,
@@ -728,6 +728,14 @@ def build_report_document(
         methodology=methodology,
         rating_method=default_rating_method(),
         views=views,
+        discoveries=tuple(
+            item
+            for finding in ordered
+            if finding.severity.rank >= min_rank
+            for item in DiscoveryView.all_of(
+                finding, ids.get(str(finding.id)) or ids[finding.fingerprint]
+            )
+        ),
         facts=facts,
         executive=executive,
         roadmap=roadmap,

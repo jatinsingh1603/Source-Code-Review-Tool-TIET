@@ -17,7 +17,8 @@ from codekavach.core.models.location import CodeRegion, Location
 from codekavach.core.models.payload import LineMapEntry, SanitisedPayload
 from codekavach.core.models.slice import CodeSlice, SliceSegment
 from codekavach.core.models.text import RawCode, SanitisedText
-from codekavach.core.models.verdict import ContextRequest, LLMVerdict
+from codekavach.core.models.finding import ModelDiscovery
+from codekavach.core.models.verdict import ContextRequest, DiscoveredHotspot, LLMVerdict
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.restore.engine import RestoreEngine, check_restored_text
@@ -489,5 +490,36 @@ def test_exploit_preconditions_are_restored_and_an_unknown_one_is_dropped(vault:
         "accrue_premium_interest is reachable without authentication.",
     )
     assert DroppedClaim(section="exploit_preconditions", reason="unknown_pseudonym") in (
+        restored.dropped_claims
+    )
+
+
+# --- discoveries (E23-02) ---------------------------------------------------------------------
+
+
+def test_a_discovery_is_restored_to_a_real_line_and_a_hallucinated_one_is_dropped(
+    vault: Vault,
+) -> None:
+    payload, slice_ = two_segment_pair()
+    restored = RestoreEngine(vault, scan_id=SCAN).restore(
+        verdict(reasoning="Fine.", is_vulnerable=False),
+        payload,
+        slice_,
+        discovered=(
+            DiscoveredHotspot(line=6, cwe=862, title="fn_1 has no guard", reason="Open route."),
+            DiscoveredHotspot(line=9, cwe=89, title="Out of range", reason="No such line."),
+            DiscoveredHotspot(line=2, cwe=89, title="fn_9 is unknown", reason="x"),
+        ),
+    )
+    assert restored.discovered == (
+        ModelDiscovery(
+            title="accrue_premium_interest has no guard",
+            reason="Open route.",
+            cwe=862,
+            location=Location(path="b.py", start_line=101, end_line=101),
+        ),
+    )
+    assert DroppedClaim(section="discovered", reason="unmappable_line") in restored.dropped_claims
+    assert DroppedClaim(section="discovered", reason="unknown_pseudonym") in (
         restored.dropped_claims
     )

@@ -55,7 +55,9 @@ def _mock_review(payload_hash: str, cwe: tuple[int, ...]) -> dict[str, object]:
     }
 
 
-def mock_answer(task: str, payload_hash: str, cwe: tuple[int, ...]) -> dict[str, object]:
+def mock_answer(
+    task: str, payload_hash: str, cwe: tuple[int, ...], *, line: int = 1
+) -> dict[str, object]:
     """The mock's JSON answer for ``task``.
 
     Raises:
@@ -93,8 +95,15 @@ def mock_answer(task: str, payload_hash: str, cwe: tuple[int, ...]) -> dict[str,
             "confidence": ("low", "medium", "high")[digest % 3],
         },
         "discover": {
-            "analysis": f"Mock analysis {tag}: nothing stands out.",
-            "hotspots": [],
+            "analysis": f"Mock analysis {tag}: one region near the start looks sensitive.",
+            "hotspots": [
+                {
+                    "line": line,
+                    "cwe": primary,
+                    "title": "Mock suggestion near the hotspot",
+                    "reason": "Mock reason: this line handles untrusted input.",
+                }
+            ],
         },
         "authz": {
             "analysis": f"Mock analysis {tag}: every route in the map passes a guard.",

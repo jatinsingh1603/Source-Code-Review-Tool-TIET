@@ -54,6 +54,7 @@ def build_json(doc: ReportDocument) -> dict[str, Any]:
         "executive_summary": [block.model_dump(mode="json") for block in doc.executive],
         "roadmap": [item.model_dump(mode="json") for item in doc.roadmap],
         "findings": [view.model_dump(mode="json") for view in doc.views],
+        "discoveries": [item.model_dump(mode="json") for item in doc.discoveries],
         "coverage": doc.coverage.model_dump(mode="json"),
         "privacy_attestation": None
         if att is None

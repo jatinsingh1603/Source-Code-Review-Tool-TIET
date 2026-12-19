@@ -819,3 +819,56 @@ def _with_report_stage() -> PluginRegistry:
         dist_version=specs[0].dist_version,
     )
     return PluginRegistry([*specs, report])
+
+
+def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
+    tmp_path: Path,
+) -> None:
+    """E23-02: with ``discover`` enabled, hotspot slices also get the discover task. Each
+    suggestion is restored to a real line and listed in its own report section and counter; the
+    set of finding fingerprints is the one a triage-only scan produces."""
+    root = copy_fixture(tmp_path)
+    baseline = run_and_capture(root, home="home-baseline")
+    loaded = load_settings(
+        target=root,
+        env={"CODEKAVACH_HOME": str(root.parent / "home-discover"), **ENV},
+        cli_overrides={
+            "llm": {"tasks": ["triage", "discover"], "task_shares": {"discover": 1.0}},
+            "reporting": {"formats": ["json"]},
+        },
+    )
+    outcome = run_scan(
+        loaded,
+        str(root),
+        salt=ScanSalt.from_hex(SALT_HEX),
+        registry=_with_report_stage(),
+        persist=False,
+    )
+    findings = read(outcome, keys.FINDINGS, Finding)
+    assert {f.fingerprint for f in findings} == {f.fingerprint for f in baseline.findings}
+    discovered = [d for f in findings for r in f.provenance.llm_reviews for d in r.discovered]
+    hotspots = [f for f in findings if f.kind is CandidateKind.HOTSPOT]
+    assert hotspots and discovered
+    summary = store_of(outcome).get(keys.SCAN_SUMMARY, ScanSummary)
+    assert summary.discovered_by_model == len(discovered)
+    document = json.loads((root / "codekavach-report" / "report.json").read_text("utf-8"))
+    listed = _find_key(document, "discoveries")
+    assert len(listed) == len(discovered)
+    assert all(item["path"] and item["line"] >= 1 for item in listed)
+
+
+def _find_key(node: object, key: str) -> list[dict[str, Any]]:
+    """The first list stored under ``key`` anywhere in a JSON document."""
+    if isinstance(node, dict):
+        if isinstance(node.get(key), list):
+            return list(node[key])
+        for value in node.values():
+            found = _find_key(value, key)
+            if found:
+                return found
+    if isinstance(node, list):
+        for value in node:
+            found = _find_key(value, key)
+            if found:
+                return found
+    return []

@@ -168,6 +168,24 @@ def _close_objects(node: Any) -> None:
             _close_objects(item)
 
 
+MAX_DISCOVERED = 5
+
+
+class DiscoveredHotspot(KavachModel):
+    """One issue the discover task suggested in a hotspot slice (E23-02), in pseudonym space.
+
+    ``line`` is a payload line; restoration maps it to a real file line or drops the item as a
+    hallucination. A discovery is never a finding: it is reported apart, unconfirmed.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
+
+    line: int = Field(ge=1, le=100_000)
+    cwe: CweId
+    title: Annotated[UntrustedText, Field(max_length=120)]
+    reason: Annotated[UntrustedText, Field(max_length=300)]
+
+
 class CandidateVerdict(KavachModel):
     """One model answer for one candidate, as ``verdicts.raw`` carries it (pseudonym space)."""
 
@@ -182,6 +200,11 @@ class CandidateVerdict(KavachModel):
             "What the triage answer said must already be true for the flow to be exploitable "
             "(E23-02); pseudonym space until restored."
         ),
+    )
+    discovered: tuple[DiscoveredHotspot, ...] = Field(
+        default=(),
+        max_length=MAX_DISCOVERED,
+        description="Issues the discover task suggested in this hotspot slice (E23-02).",
     )
 
     def __repr__(self) -> str:

@@ -3,6 +3,7 @@
 import threading
 from collections.abc import Callable
 
+from codekavach.core.models.payload import SanitisedPayload
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.review import Reviewer, TaskQuota
 from codekavach.llm.tasks import build_task
@@ -109,3 +110,49 @@ def test_a_precondition_that_leaks_the_canary_is_dropped_alone() -> None:
     outcome = rv.review(vulnerable_payload())
     assert outcome.verdict is not None
     assert outcome.preconditions == ("fn_1 is public.",)
+
+
+def hotspot_payload() -> SanitisedPayload:
+    plain = vulnerable_payload()
+    assert plain.facts is not None
+    return plain.model_copy(
+        update={"facts": plain.facts.model_copy(update={"strategy": "hotspot"})}
+    )
+
+
+def test_discovery_runs_on_a_hotspot_slice_and_keeps_only_issues_with_a_cwe() -> None:
+    def tamper(task: str, content: dict[str, object]) -> dict[str, object]:
+        if task != "discover":
+            return content
+        hotspots = [
+            {"line": 2, "cwe": 862, "title": "fn_1 has no guard", "reason": "Open route."},
+            {"line": 1, "cwe": 0, "title": "No class", "reason": "Unclassified."},
+        ]
+        return {**content, "hotspots": hotspots}
+
+    session = ScriptedSession(tamper)
+    rv = reviewer(session, {"discover"})
+    outcome = rv.review(hotspot_payload())
+    assert "discover" in session.tasks
+    assert [(item.line, item.cwe, item.title) for item in outcome.discovered] == [
+        (2, 862, "fn_1 has no guard")
+    ]
+    assert rv.counts.discovered == 1
+
+
+def test_discovery_is_not_asked_on_a_triage_slice_or_when_disabled() -> None:
+    session = ScriptedSession()
+    assert reviewer(session, {"discover"}).review(vulnerable_payload()).discovered == ()
+    assert "discover" not in session.tasks
+    other = ScriptedSession()
+    assert reviewer(other, set()).review(hotspot_payload()).discovered == ()
+    assert "discover" not in other.tasks
+
+
+def test_a_spent_discovery_share_never_blocks_the_triage() -> None:
+    quota = TaskQuota({"discover": 0.0}, candidates=4)
+    session = ScriptedSession()
+    rv = reviewer(session, {"discover"}, quota)
+    outcome = rv.review(hotspot_payload())
+    assert outcome.verdict is not None and outcome.discovered == ()
+    assert rv.counts.task_share_spent == 1

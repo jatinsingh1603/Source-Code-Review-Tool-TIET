@@ -290,6 +290,7 @@ def build_finding(
                 reasoning=usable.reasoning[:4000],
                 exploit_preconditions=usable.exploit_preconditions[:5],
                 missing_facts=missing,
+                discovered=usable.discovered[:5],
             ),
         )
     impact_narrative = (usable.impact if usable else "") or (

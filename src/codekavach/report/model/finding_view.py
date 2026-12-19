@@ -207,6 +207,35 @@ class FlowStep(KavachModel):
     note: str | None = None
 
 
+class DiscoveryView(KavachModel):
+    """An issue the discover task suggested near a hotspot: unconfirmed and reported apart."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    near: str  # the report id of the hotspot finding whose slice it came from
+    title: str
+    reason: str = ""
+    cwe: int
+    path: str
+    line: int
+
+    @classmethod
+    def all_of(cls, finding: Finding, report_id: str) -> tuple["DiscoveryView", ...]:
+        """The discoveries recorded on ``finding``'s reviews, masked like other model text."""
+        return tuple(
+            cls(
+                near=report_id,
+                title=mask_text(item.title),
+                reason=mask_text(item.reason),
+                cwe=item.cwe,
+                path=str(item.location.path),
+                line=item.location.start_line,
+            )
+            for review in finding.provenance.llm_reviews
+            for item in review.discovered
+        )
+
+
 class VerdictView(KavachModel):
     """The model's review of the finding, restored to real names."""
 

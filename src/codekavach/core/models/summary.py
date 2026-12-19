@@ -125,6 +125,11 @@ class ScanSummary(KavachModel):
     abstained_fact_kinds: tuple[tuple[str, int], ...] = Field(
         default=(), description="The fact kinds those abstentions asked for, with their counts."
     )
+    discovered_by_model: int = Field(
+        default=0,
+        ge=0,
+        description="Issues the discover task suggested near hotspots; counted apart (E23-02).",
+    )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
 
@@ -195,6 +200,9 @@ class ScanSummary(KavachModel):
             candidates_reviewed_by_llm=candidates_reviewed_by_llm,
             candidates_abstained=len(abstained),
             abstained_fact_kinds=tuple(sorted(kinds.items())),
+            discovered_by_model=sum(
+                len(review.discovered) for f in items for review in f.provenance.llm_reviews
+            ),
             egress=egress,
             duration_seconds=duration_seconds,
         )

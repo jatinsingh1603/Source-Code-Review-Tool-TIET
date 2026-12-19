@@ -118,6 +118,7 @@
 </div>
 {% for block in doc.executive[1:] %}
   <h3>{{ block.heading }}</h3>
+  {% if block.provenance == 'llm' %}<p class="small muted">Written by a language model from aggregated counts only{% if block.ledger_seq %} (ledger entry {{ block.ledger_seq }}){% endif %}, and checked against those counts before use.</p>{% endif %}
   {% for paragraph in block.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
   {% if block.bullets %}<ul>{% for item in block.bullets %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
 {% endfor %}
@@ -282,6 +283,13 @@
 <p>No findings were identified by the techniques applied.</p>
 {% endfor %}
 </div>
+{% if doc.discoveries %}
+<h3 id="discoveries">Issues suggested by the model (unconfirmed)</h3>
+<p>The language model suggested these issues while reviewing security-relevant code that no rule flagged. They have no deterministic evidence, are not counted as findings and are expected to be less precise; each needs a manual check.</p>
+<table id="discoveries-table"><thead><tr><th scope="col">Near</th><th scope="col">Suggested issue</th><th scope="col">CWE</th><th scope="col">Location</th></tr></thead><tbody>
+{% for d in doc.discoveries %}<tr><td class="mono small">{{ d.near }}</td><td>{{ d.title }}{% if d.reason %}<div class="small muted">{{ d.reason }}</div>{% endif %}</td><td>CWE-{{ d.cwe }}</td><td class="mono small">{{ d.path }}:{{ d.line }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
 </section>
 {% endif %}
 

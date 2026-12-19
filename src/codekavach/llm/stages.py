@@ -341,6 +341,7 @@ class LlmReviewStage:
                                         candidate_id=payload.candidate_id,
                                         verdict=outcome.verdict,
                                         exploit_preconditions=outcome.preconditions,
+                                        discovered=outcome.discovered,
                                     )
                                 )
                                 _announce(ctx, item, outcome, done, len(payloads))

@@ -22,7 +22,7 @@ from codekavach.core.models.finding import Finding
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import ScanSummary
 from codekavach.report.model.control import DocumentControl
-from codekavach.report.model.finding_view import FindingView
+from codekavach.report.model.finding_view import DiscoveryView, FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
 from codekavach.report.model.scope import Coverage, EngagementScope, Limitation
 from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock, RoadmapItem
@@ -222,6 +222,8 @@ class ReportDocument(KavachModel):
     methodology: Methodology = Methodology()
     rating_method: RatingMethod = RatingMethod()
     views: tuple[FindingView, ...] = ()
+    # Issues the discover task suggested near hotspots: unconfirmed, listed apart (E23-02).
+    discoveries: tuple[DiscoveryView, ...] = ()
     facts: AggregatedFacts | None = None
     executive: tuple[NarrativeBlock, ...] = ()
     roadmap: tuple[RoadmapItem, ...] = ()

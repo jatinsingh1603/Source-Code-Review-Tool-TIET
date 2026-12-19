@@ -36,7 +36,7 @@ from pydantic import BaseModel, ValidationError
 from codekavach.core.log import get_logger
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.core.models.verdict import LLMVerdict
+from codekavach.core.models.verdict import DiscoveredHotspot, LLMVerdict
 from codekavach.llm.consensus import ConsensusResult, calibrate, vote
 from codekavach.llm.defence.injection import new_canary
 from codekavach.llm.defence.output import (
@@ -67,6 +67,7 @@ from codekavach.llm.providers.base import (
 )
 from codekavach.llm.schema.tasks import (
     ClassifyAnswer,
+    DiscoverAnswer,
     ExplainAnswer,
     RemediateAnswer,
     ReviewAnswer,
@@ -115,6 +116,8 @@ class _Bound:
 
 
 MAX_CWES: Final = 5  # the length limit of LLMVerdict.cwe
+DISCOVERY_STRATEGY: Final = "hotspot"  # the slice strategy of a discovery slice (E11-03)
+MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
 
 
@@ -162,6 +165,7 @@ class ReviewCounts:
     classified: int = 0
     classification_rejected: int = 0
     task_share_spent: int = 0
+    discovered: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -176,6 +180,7 @@ class Outcome:
     consensus: ConsensusResult | None = None
     notes: list[str] = field(default_factory=list)
     preconditions: tuple[str, ...] = ()
+    discovered: tuple[DiscoveredHotspot, ...] = ()
 
 
 def _resolver() -> Callable[..., str | None] | None:
@@ -582,7 +587,43 @@ class Reviewer:
             merged = self._carry_enrichment(merged, verdicts)
         if merged.is_vulnerable and not (self._first == COMBINED_TASK and _enriched(merged)):
             merged = self._enrich(payload, facts, merged)
-        return Outcome(verdict=merged, consensus=combined, preconditions=preconditions)
+        return Outcome(
+            verdict=merged,
+            consensus=combined,
+            preconditions=preconditions,
+            discovered=self._discover(payload, facts, merged),
+        )
+
+    def _discover(
+        self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict
+    ) -> tuple[DiscoveredHotspot, ...]:
+        """The discover task over a hotspot slice: at most five issues on lines the payload has.
+
+        Only a discovery slice (strategy ``hotspot``) is asked, and only when ``discover`` is
+        enabled; the call takes its share of the per-scan quota, so it cannot starve triage. A
+        hotspot with no CWE is dropped here; restoration drops one whose line cannot be anchored
+        to a real file line (the LLM layer never reads the payload text, I2).
+        """
+        if "discover" not in self._enabled or payload.facts is None:
+            return ()
+        if payload.facts.strategy != DISCOVERY_STRATEGY:
+            return ()
+        prior = f"is_vulnerable: {verdict.is_vulnerable}\nreasoning: {verdict.reasoning}"
+        answer = self._enrich_call("discover", DiscoverAnswer, payload, facts, prior)
+        if answer is None:
+            return ()
+        found = tuple(
+            DiscoveredHotspot(
+                line=item.line,
+                cwe=item.cwe,
+                title=scrub_text(item.title),
+                reason=scrub_text(item.reason)[:300],
+            )
+            for item in answer.hotspots
+            if item.cwe > 0
+        )[:MAX_DISCOVERED]
+        self.counts.discovered += len(found)
+        return found
 
     def _carry_enrichment(self, merged: LLMVerdict, verdicts: list[LLMVerdict]) -> LLMVerdict:
         """Combined mode: keep the impact and remediation one vulnerable sample already wrote."""

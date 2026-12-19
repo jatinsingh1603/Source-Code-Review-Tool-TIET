@@ -75,7 +75,7 @@ def build_markdown(
         f"{md(v.title)} | {md(v.cwe_label)} | `{md(v.location_label)}` | {md(v.status)} |"
         for v in doc.views
     ]
-    middle = "\n".join(_roadmap_lines(doc))
+    middle = "\n".join(_discovery_lines(doc) + _roadmap_lines(doc))
     tail_text = "\n".join(_tail_lines(doc))
     marker = f"\n{TRUNCATION_MARKER} See the [full report]({report_link}).\n"
     fixed = (
@@ -156,6 +156,26 @@ def _roadmap_lines(doc: ReportDocument) -> list[str]:
             f"| {r.priority} | {md(r.lane)} ({md(r.window)}) | {md(r.action)} | "
             f"{md(', '.join(r.report_ids))} |"
             for r in doc.roadmap
+        ),
+        "",
+    ]
+
+
+def _discovery_lines(doc: ReportDocument) -> list[str]:
+    """Issues the discover task suggested: unconfirmed, apart from the findings (E23-02)."""
+    if not doc.discoveries:
+        return []
+    return [
+        "## Issues suggested by the model (unconfirmed)",
+        "",
+        "No deterministic evidence supports these; they are not findings and each needs a manual "
+        "check.",
+        "",
+        "| Near | Suggested issue | CWE | Location |",
+        "|---|---|---|---|",
+        *(
+            f"| {md(d.near)} | {md(d.title)} | CWE-{d.cwe} | `{md(d.path)}:{d.line}` |"
+            for d in doc.discoveries
         ),
         "",
     ]

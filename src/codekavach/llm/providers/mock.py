@@ -72,7 +72,7 @@ class MockProvider:
             schema=task.output_schema(),
             temperature=0.0,
             max_tokens=1024,
-            extra={"metadata": {"cwe": list(facts.cwe), "task": task.name}},
+            extra={"metadata": self._metadata(task.name, facts.cwe, payload)},
         )
         return PreparedRequest(
             provider=self.id,
@@ -88,6 +88,15 @@ class MockProvider:
             candidate_id=str(payload.candidate_id),
         )
 
+    @staticmethod
+    def _metadata(name: str, cwe: tuple[int, ...], payload: SanitisedPayload) -> dict[str, object]:
+        """What the mock answers from. A discovery also names the first payload line that maps
+        to a file line, so its suggestion can be restored; other tasks' bodies are unchanged."""
+        metadata: dict[str, object] = {"cwe": list(cwe), "task": name}
+        if name == "discover":
+            metadata["line"] = payload.line_map[0].payload_start_line if payload.line_map else 1
+        return metadata
+
     def respond(self, request: PreparedRequest) -> RawResponse:
         """The mock's answer to ``request``, computed from the metadata it carries."""
         try:
@@ -98,7 +107,9 @@ class MockProvider:
                     mode="json", exclude={"schema_version"}
                 )
             else:
-                content = mock_answer(metadata["task"], request.payload_hash, cwe)
+                content = mock_answer(
+                    metadata["task"], request.payload_hash, cwe, line=int(metadata.get("line", 1))
+                )
         except (KeyError, TypeError, ValueError):
             raise ProviderError("mock_request_malformed") from None
         body = json.dumps({"content": content})

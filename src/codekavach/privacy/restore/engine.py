@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Final
 
 from codekavach.core.models.enums import Confidence, PlaceholderKind
+from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.location import Location
 from codekavach.core.models.payload import (
     PLACEHOLDER_PATTERN,
@@ -32,7 +33,7 @@ from codekavach.core.models.payload import (
     parse_placeholder,
 )
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import LLMVerdict
+from codekavach.core.models.verdict import DiscoveredHotspot, LLMVerdict
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.models import (
     DroppedClaim,
@@ -204,6 +205,7 @@ class RestoreEngine:
         slice_: CodeSlice,
         *,
         preconditions: Sequence[str] = (),
+        discovered: Sequence[DiscoveredHotspot] = (),
     ) -> RestoredVerdict:
         """Restore one verdict. One vault query is issued for all its distinct tokens.
 
@@ -215,7 +217,8 @@ class RestoreEngine:
             raise RestoreError("the payload and the slice describe different candidates")
         if payload.slice_id is not None and payload.slice_id != slice_.id:
             raise RestoreError("the payload and the slice describe different slices")
-        found = self._lookup(_keys_of(verdict, preconditions))
+        texts = [part for item in discovered for part in (item.title, item.reason)]
+        found = self._lookup(_keys_of(verdict, (*preconditions, *texts)))
         scope = _Scope(found=found)
         reasoning, primary_dropped = self._prose("reasoning", verdict.reasoning, scope)
         impact, _ = self._prose("impact", verdict.impact, scope)
@@ -227,6 +230,7 @@ class RestoreEngine:
         )
         needs = self._needs(verdict, scope)
         locations = self._locations(verdict.cited_lines, payload, slice_, scope)
+        restored_discovered = self._discoveries(discovered, payload, slice_, scope)
         stats = RestoreStats(
             pseudonyms=scope.pseudonyms,
             secret_placeholders=scope.secret,
@@ -242,6 +246,7 @@ class RestoreEngine:
                 verdict_dropped=True,
                 is_vulnerable=None,
                 confidence=Confidence.LOW,
+                discovered=restored_discovered,
                 dropped_claims=claims,
                 restore_stats=stats,
             )
@@ -265,6 +270,7 @@ class RestoreEngine:
             exploit_preconditions=restored_preconditions,
             needs_context=tuple(needs),
             cited_locations=tuple(locations),
+            discovered=restored_discovered,
             dropped_claims=claims,
             restore_stats=stats,
         )
@@ -334,12 +340,42 @@ class RestoreEngine:
         suffix = match.group("possessive") or ""
         return scope.found[_token_key(match)] + suffix
 
+    def _discoveries(
+        self,
+        discovered: Sequence[DiscoveredHotspot],
+        payload: SanitisedPayload,
+        slice_: CodeSlice,
+        scope: _Scope,
+    ) -> tuple[ModelDiscovery, ...]:
+        """Each discovery restored to real names and a real line; one that cannot be is dropped.
+
+        A discovery whose line maps to no file line, or whose title names an unknown pseudonym,
+        is a hallucination and is dropped with a claim (section ``discovered``).
+        """
+        out: list[ModelDiscovery] = []
+        for item in discovered:
+            title = self._unit(item.title, "discovered", scope)
+            reason, _ = self._prose("discovered", item.reason, scope)
+            places = self._locations((item.line,), payload, slice_, scope, section="discovered")
+            if title is None or not title.strip() or not places:
+                continue
+            check_restored_text(title)
+            check_restored_text(reason)
+            out.append(
+                ModelDiscovery(
+                    title=title[:120], reason=reason[:300], cwe=item.cwe, location=places[0]
+                )
+            )
+        return tuple(out)
+
     def _locations(
         self,
         cited: tuple[int, ...],
         payload: SanitisedPayload,
         slice_: CodeSlice,
         scope: _Scope,
+        *,
+        section: DroppedSection = "cited_lines",
     ) -> list[Location]:
         """Map each cited payload line to a real file line; an unmappable one is dropped."""
         locations: list[Location] = []
@@ -350,7 +386,7 @@ class RestoreEngine:
                 segment = slice_.segments[mapped[0]]
             if mapped is None or segment is None or not segment.region.contains_line(mapped[1]):
                 scope.unmappable += 1
-                scope.claims.append(DroppedClaim(section="cited_lines", reason="unmappable_line"))
+                scope.claims.append(DroppedClaim(section=section, reason="unmappable_line"))
                 continue
             file_line = mapped[1]
             locations.append(Location(path=segment.path, start_line=file_line, end_line=file_line))
