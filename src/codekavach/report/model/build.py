@@ -581,7 +581,9 @@ def build_report_document(
         privacy_level=str(scan.privacy_level.value),
     )
     narrative = reporting.narrative if reporting else None
-    roadmap = build_roadmap(views, sla_days=narrative.sla_days if narrative else None)
+    roadmap = build_roadmap(
+        views, sla_days={str(k): v for k, v in narrative.sla_days.items()} if narrative else None
+    )
     maturity = (
         build_maturity(views, files_analysed=files_analysed)
         if narrative is None or narrative.include_maturity

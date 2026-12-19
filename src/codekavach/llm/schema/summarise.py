@@ -11,11 +11,9 @@ serialised facts still go through the guard and the leak scanners as a request b
 other.
 """
 
-from typing import Annotated, Final, Literal, cast, get_args
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-
-from codekavach.core.models.summary import ScanSummary
 
 SeverityName = Literal["critical", "high", "medium", "low", "info"]
 LanguageName = Literal[
@@ -83,44 +81,3 @@ class SummaryFacts(BaseModel):
             f"dismissed by model: {self.dismissed_by_model}",
         ]
         return tuple(lines)
-
-
-_LANGUAGES: Final = frozenset(get_args(LanguageName))
-
-
-def build_summary_facts(
-    summary: ScanSummary,
-    *,
-    privacy_level: PrivacyLevelName,
-    tool_version: str,
-    discovered: int = 0,
-    dismissed: int = 0,
-) -> SummaryFacts:
-    """The facts of ``summary`` that the summarise task may see: counts, ratios and metadata.
-
-    Built after restoration from the scan summary the report already holds; a language outside
-    the closed vocabulary is counted as ``other``.
-    """
-    languages: dict[LanguageName, int] = {}
-    for language, count in summary.by_language:
-        key = cast("LanguageName", language.value if language.value in _LANGUAGES else "other")
-        languages[key] = languages.get(key, 0) + count
-    reviewed = (
-        100.0 * summary.candidates_reviewed_by_llm / summary.candidates_total
-        if summary.candidates_total
-        else 0.0
-    )
-    return SummaryFacts(
-        findings_by_severity={severity.value: count for severity, count in summary.by_severity},
-        findings_by_cwe=tuple(
-            CweCount(cwe=cwe, count=count) for cwe, count in summary.top_cwes[:MAX_CWE_ROWS] if cwe
-        ),
-        files_by_language=languages,
-        coverage_percent={"candidates_reviewed": round(min(reviewed, 100.0), 1)},
-        discovered_by_model=discovered,
-        dismissed_by_model=dismissed,
-        privacy_level=privacy_level,
-        files_scanned=summary.files_scanned,
-        duration_seconds=summary.duration_seconds,
-        tool_version=tool_version,
-    )

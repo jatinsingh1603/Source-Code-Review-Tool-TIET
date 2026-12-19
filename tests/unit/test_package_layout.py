@@ -698,6 +698,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.report.narrative.executive",
         "codekavach.report.narrative.roadmap",
         "codekavach.report.narrative.maturity",
+        "codekavach.report.narrative.summary_facts",
         "codekavach.report.narrative.validate",
         "codekavach.report.render.bundle",
         "codekavach.report.render.cells",

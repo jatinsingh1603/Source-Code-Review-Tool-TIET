@@ -234,6 +234,9 @@ max_snapshot_age_days = 30
 
 [risk.posture.weights]
 
+[risk.confidence]
+llm_weight = 0.4
+
 [reporting]
 formats = [
     "html",
@@ -245,6 +248,8 @@ classification = "Internal"
 theme = "codekavach"
 chart_style = "colour"
 min_severity = "info"
+include_secure_examples = true
+profile = "full"
 snippet_context_lines = 3
 include_privacy_attestation = true
 compliance = [
@@ -305,6 +310,9 @@ include_compliance_sheet = true
 [reporting.markdown]
 max_bytes = 60000
 
+[reporting.html]
+max_bytes = 50000000
+
 [reporting.docx]
 template_fallback = false
 include_toc_field = true
@@ -312,6 +320,11 @@ include_toc_field = true
 [reporting.annex]
 standalone = false
 frameworks = []
+
+[reporting.narrative]
+include_maturity = true
+
+[reporting.narrative.sla_days]
 
 [reporting.delta]
 

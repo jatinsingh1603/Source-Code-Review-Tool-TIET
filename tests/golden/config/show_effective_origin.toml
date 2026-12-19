@@ -237,6 +237,9 @@ max_snapshot_age_days = 30  # default
 
 [risk.posture.weights]
 
+[risk.confidence]
+llm_weight = 0.4          # default
+
 [reporting]
 formats = [
     "html",
@@ -248,6 +251,8 @@ classification = "Internal"  # profile: /home/u/config.toml#profiles.team
 theme = "codekavach"      # default
 chart_style = "colour"    # default
 min_severity = "info"     # default
+include_secure_examples = true  # default
+profile = "full"          # default
 snippet_context_lines = 3  # default
 include_privacy_attestation = true  # default
 compliance = [
@@ -308,6 +313,9 @@ include_compliance_sheet = true  # default
 [reporting.markdown]
 max_bytes = 60000         # default
 
+[reporting.html]
+max_bytes = 50000000      # default
+
 [reporting.docx]
 template_fallback = false  # default
 include_toc_field = true  # default
@@ -315,6 +323,11 @@ include_toc_field = true  # default
 [reporting.annex]
 standalone = false        # default
 frameworks = []           # default
+
+[reporting.narrative]
+include_maturity = true   # default
+
+[reporting.narrative.sla_days]
 
 [reporting.delta]
 

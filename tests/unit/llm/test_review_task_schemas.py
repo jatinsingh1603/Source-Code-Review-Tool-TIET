@@ -8,7 +8,7 @@ import pytest
 from codekavach.config.models.llm import TaskName
 from codekavach.core.models.enums import Language
 from codekavach.core.models.verdict import LLMVerdict
-from codekavach.llm.schema.summarise import SummaryFacts, build_summary_facts
+from codekavach.llm.schema.summarise import SummaryFacts
 from codekavach.llm.schema.tasks import (
     AuthzAnswer,
     AuthzMapEntry,
@@ -19,6 +19,7 @@ from codekavach.llm.schema.triage import ParsedAnswer, TriageExtras
 from codekavach.llm.tasks import build_task
 from codekavach.llm.tasks.mock_answers import mock_answer
 from codekavach.llm.tasks.templated import ReviewTaskBase
+from codekavach.report.narrative.summary_facts import build_summary_facts
 from tests.support.factories import make_summary
 
 VERDICT: dict[str, Any] = {

@@ -265,3 +265,4 @@ nav:
           - "ADR-0008: CLI conventions": adr/0008-cli-conventions.md
           - "ADR-0009: domain model conventions": adr/0009-domain-model-conventions.md
           - "ADR-0010: privacy level semantics": adr/0010-privacy-level-semantics.md
+          - "ADR-0011: privacy score components": adr/0011-privacy-score-components.md

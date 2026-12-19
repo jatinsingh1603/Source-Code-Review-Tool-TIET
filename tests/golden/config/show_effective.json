@@ -266,6 +266,9 @@
       "posture": {
         "weights": {}
       },
+      "confidence": {
+        "llm_weight": 0.4
+      },
       "assets": []
     },
     "reporting": {
@@ -283,6 +286,8 @@
       "chart_style": "colour",
       "template_dir": null,
       "min_severity": "info",
+      "include_secure_examples": true,
+      "profile": "full",
       "snippet_context_lines": 3,
       "include_privacy_attestation": true,
       "compliance": [
@@ -342,6 +347,9 @@
       "markdown": {
         "max_bytes": 60000
       },
+      "html": {
+        "max_bytes": 50000000
+      },
       "docx": {
         "template": null,
         "template_fallback": false,
@@ -350,6 +358,10 @@
       "annex": {
         "standalone": false,
         "frameworks": []
+      },
+      "narrative": {
+        "include_maturity": true,
+        "sla_days": {}
       },
       "delta": {
         "previous_scan": null
@@ -1485,7 +1497,19 @@
       "line": null,
       "contributors": []
     },
+    "reporting.html.max_bytes": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.include_privacy_attestation": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.include_secure_examples": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1527,7 +1551,25 @@
       "line": null,
       "contributors": []
     },
+    "reporting.narrative.include_maturity": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.narrative.sla_days": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "reporting.output_dir": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.profile": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1588,6 +1630,12 @@
       "contributors": []
     },
     "risk.assets": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.confidence.llm_weight": {
       "layer": "default",
       "source": null,
       "line": null,

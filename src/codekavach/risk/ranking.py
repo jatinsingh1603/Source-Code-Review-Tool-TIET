@@ -31,10 +31,14 @@ class VerdictLike(Protocol):
     """The verdict fields ``apply_verdict`` reads (``LLMVerdict`` and ``RestoredVerdict`` fit)."""
 
     @property
-    def is_vulnerable(self) -> bool | None: ...
+    def is_vulnerable(self) -> bool | None:
+        """The verdict: true, false, or None for an abstention."""
+        ...
 
     @property
-    def reasoning(self) -> str: ...
+    def reasoning(self) -> str:
+        """The model's justification, kept with a dismissal."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
