@@ -368,6 +368,8 @@
         "frameworks": []
       },
       "narrative": {
+        "mode": "template",
+        "max_words": 250,
         "include_maturity": true,
         "sla_days": {}
       },
@@ -1607,6 +1609,18 @@
       "contributors": []
     },
     "reporting.narrative.include_maturity": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.narrative.max_words": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.narrative.mode": {
       "layer": "default",
       "source": null,
       "line": null,

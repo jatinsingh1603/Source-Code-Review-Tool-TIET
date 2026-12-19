@@ -337,6 +337,8 @@
     "min_severity": "info",
     "narrative": {
       "include_maturity": true,
+      "max_words": 250,
+      "mode": "template",
       "sla_days": {}
     },
     "output_dir": "codekavach-report",

@@ -52,6 +52,8 @@ class NarrativeBlock(KavachModel):
     facts_used: tuple[str, ...] = ()
     template_version: str | None = TEMPLATE_VERSION
     template_hash: str | None = TEMPLATE_HASH
+    # The ledger entry of the request that wrote a model block (provenance "llm"); None otherwise.
+    ledger_seq: int | None = None
 
     @property
     def text(self) -> str:

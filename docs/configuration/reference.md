@@ -310,6 +310,8 @@ Which reports are written and how.
 | `reporting.docx.include_toc_field` | bool | `true` | `CODEKAVACH_REPORTING__DOCX__INCLUDE_TOC_FIELD` |  | Insert a table-of-contents field that Word fills when the document opens. |
 | `reporting.annex.standalone` | bool | `false` | `CODEKAVACH_REPORTING__ANNEX__STANDALONE` |  | Also write the annex as its own document beside the report. |
 | `reporting.annex.frameworks` | list[ComplianceFramework] | `[]` | `CODEKAVACH_REPORTING__ANNEX__FRAMEWORKS` |  | Frameworks the annex covers; empty uses reporting.compliance. |
+| `reporting.narrative.mode` | template \| llm_assisted | `"template"` | `CODEKAVACH_REPORTING__NARRATIVE__MODE` |  | template composes every sentence locally with no model; llm_assisted also asks the summarise task for an executive summary of code-free counts, sent through the egress guard and ledger, and keeps the template summary when the answer fails a check. |
+| `reporting.narrative.max_words` | int | `250` | `CODEKAVACH_REPORTING__NARRATIVE__MAX_WORDS` |  | Longest model-assisted executive summary, in words, before it is rejected. |
 | `reporting.narrative.include_maturity` | bool | `true` | `CODEKAVACH_REPORTING__NARRATIVE__INCLUDE_MATURITY` |  | Include the security-maturity table in the executive summary. |
 | `reporting.narrative.sla_days` | table | `{}` | `CODEKAVACH_REPORTING__NARRATIVE__SLA_DAYS` |  | Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default. |
 | `reporting.delta.previous_scan` | str \| unset | unset | `CODEKAVACH_REPORTING__DELTA__PREVIOUS_SCAN` | volatile | Scan id of the earlier scan the delta compares against; --baseline overrides it. |

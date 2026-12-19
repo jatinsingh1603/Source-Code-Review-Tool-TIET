@@ -330,6 +330,8 @@ standalone = false
 frameworks = []
 
 [reporting.narrative]
+mode = "template"
+max_words = 250
 include_maturity = true
 
 [reporting.narrative.sla_days]

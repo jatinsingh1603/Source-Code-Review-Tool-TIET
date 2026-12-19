@@ -25,6 +25,7 @@ import queue
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from typing import Final, cast
 
 from pydantic import BaseModel
@@ -47,11 +48,23 @@ from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.llm.budget import estimate_scan
 from codekavach.llm.cache import CACHE_DIR, ResponseCache
+from codekavach.llm.defence.output import OutputRejected, check_text, prompt_shingles
 from codekavach.llm.lifecycle import ManagedSession
-from codekavach.llm.providers.base import OfflineProvider
+from codekavach.llm.providers.base import OfflineProvider, ProviderError, RawResponse
 from codekavach.llm.providers.factory import build_provider
-from codekavach.llm.review import Outcome, ReviewCounts, ReviewDefence, Reviewer, TaskQuota
+from codekavach.llm.review import (
+    Outcome,
+    ReviewCounts,
+    ReviewDefence,
+    Reviewer,
+    TaskQuota,
+    answer_text,
+    strings_of,
+)
+from codekavach.llm.schema.summarise import SummaryFacts
+from codekavach.llm.schema.tasks import SummariseAnswer
 from codekavach.llm.tasks import build_task
+from codekavach.privacy.egress.facts_payload import FactLineRejectedError, facts_payload
 from codekavach.privacy.egress.session import EgressSession
 
 _log = get_logger("codekavach.llm.stages")
@@ -356,3 +369,88 @@ class LlmReviewStage:
         )
         _write_usage(ctx, provider.id, managed.budget.summary(), managed.retries)
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
+
+
+SUMMARY_NOT_SENT = "summary_not_sent"  # dry run, or the request was never answered
+SUMMARY_LLM_DISABLED = "llm_disabled"
+
+
+@dataclass(frozen=True)
+class SummaryOutcome:
+    """What one summarise call came to: an answer, or a closed reason code and no answer.
+
+    ``block_code`` is the guard's own code when the request was blocked; ``ledger_seq`` is the
+    ledger entry of the request (sent or blocked), so a reader can find exactly which request
+    wrote a model paragraph.
+    """
+
+    answer: SummariseAnswer | None
+    failure: str | None = None
+    block_code: str | None = None
+    ledger_seq: int | None = None
+
+
+def summarise_scan(ctx: RunContext, facts: SummaryFacts) -> SummaryOutcome:  # noqa: PLR0911
+    """Ask the selected provider for the executive summary of ``facts`` (E23-02, E30-03).
+
+    The material is the closed lines of ``facts`` and nothing else, wrapped by the privacy layer
+    (``facts_payload``) and sent through the scan's egress session, so the guard scans the final
+    request body and the ledger records a ``sent`` or ``blocked`` entry as for a triage call. Every
+    failure is a reason code, never an exception: the caller falls back to the template summary.
+    """
+    llm = ctx.config.llm
+    if not llm.enabled:
+        return SummaryOutcome(None, SUMMARY_LLM_DISABLED)
+    if ctx.state_dir is None:
+        raise RuntimeError("the summarise call needs the state directory of the ledger")
+    try:
+        payload = facts_payload(facts.as_lines())
+    except FactLineRejectedError as error:
+        return SummaryOutcome(None, str(error))
+    provider_id, provider_settings = llm.selected_provider()
+    provider = build_provider(provider_id, provider_settings, model=llm.model)
+    task = build_task("summarise", version=llm.prompt_version)
+    shingles = prompt_shingles(task.rubric_text())
+    with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as egress:
+        managed = ManagedSession.for_settings(
+            egress,
+            provider_settings,
+            limits=llm.budget,
+            cache=None,
+            max_retries=llm.max_retries,
+            state_dir=ctx.state_dir,
+        )
+        request = provider.prepare(task, payload)
+        respond = (
+            (lambda r=request: provider.respond(r))
+            if isinstance(provider, OfflineProvider)
+            else None
+        )
+        result = cast("EgressSession", managed).dispatch(
+            request,
+            provider=provider.id,
+            model=request.model,
+            task="summarise",
+            payload=payload,
+            respond=respond,
+            static_text=task.static_text(payload),
+            wait_seconds=float(llm.timeout_seconds),
+        )
+    if result.kind == "blocked":
+        return SummaryOutcome(None, EGRESS_BLOCKED, result.block_code, result.ledger_seq)
+    if result.kind != "answered":
+        return SummaryOutcome(None, SUMMARY_NOT_SENT, ledger_seq=result.ledger_seq)
+    try:
+        answer = task.parse_text(
+            answer_text(provider, RawResponse(result.status or 0, result.body))
+        )
+        for piece in strings_of(answer):
+            check_text(piece, shingles=shingles)
+    except OutputRejected as rejected:
+        return SummaryOutcome(None, rejected.reason, ledger_seq=result.ledger_seq)
+    except (ProviderError, ValueError):
+        return SummaryOutcome(None, LLM_OUTPUT_INVALID, ledger_seq=result.ledger_seq)
+    if not isinstance(answer, SummariseAnswer):
+        return SummaryOutcome(None, LLM_OUTPUT_INVALID, ledger_seq=result.ledger_seq)
+    _log.info("llm_summary_done", provider=provider.id, ledger_seq=result.ledger_seq)
+    return SummaryOutcome(answer, ledger_seq=result.ledger_seq)

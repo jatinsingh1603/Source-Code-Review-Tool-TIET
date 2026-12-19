@@ -7,6 +7,7 @@ confirmed candidate, E23-02), a ledger entry per request, no raw text in a paylo
 isolated from the rest.
 """
 
+import json
 import re
 import shutil
 import socket
@@ -23,6 +24,7 @@ from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from pydantic import BaseModel
 
+from codekavach.cli.term_check import load_terms
 from codekavach.config import load_settings
 from codekavach.core.models import Candidate, CandidateKind, ScanStatus
 from codekavach.core.models.egress import EgressRecord
@@ -36,9 +38,12 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.plugins.discovery import PluginSpec, discover
+from codekavach.core.plugins.registry import PluginRegistry
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.llm.cache import CACHE_DIR
+from codekavach.privacy.egress.facts_payload import FACT_LINE
 from codekavach.privacy.egress.guard import EgressGuard
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.egress.models import EgressDecision
@@ -57,7 +62,7 @@ from codekavach.privacy.stages import (
 from codekavach.privacy.vault.salt import vault_path
 from codekavach.report.model.build import summarise_ledger
 from tests.support.ingest import SALT_HEX, stages_registry
-from tests.support.kavachbank import FIXTURE_ROOT
+from tests.support.kavachbank import FIXTURE_ROOT, TERMS_PATH
 
 STAGES = (
     "ingest",
@@ -749,3 +754,68 @@ def test_the_combined_review_sends_one_request_per_payload(tmp_path: Path) -> No
     hashes = {p.payload_hash for p in run.payloads}
     assert {r.payload_hash for r in sent_entries} == hashes
     assert run.verdicts and any(v.verdict.remediation for v in run.verdicts)
+
+
+def test_the_model_assisted_narrative_sends_only_the_fact_lines_through_the_guard(
+    tmp_path: Path,
+) -> None:
+    """E23-02 and E30-03: in ``llm_assisted`` mode the report stage makes one summarise request
+    whose ledgered payload is the closed fact lines alone (no client term, path or code line), and
+    the report shows the model's block with the ledger sequence of that request."""
+    root = copy_fixture(tmp_path)
+    loaded = load_settings(
+        target=root,
+        env={"CODEKAVACH_HOME": str(root.parent / "home"), **ENV},
+        cli_overrides={
+            "llm": {"tasks": ["triage"]},
+            "reporting": {"formats": ["json"], "narrative": {"mode": "llm_assisted"}},
+        },
+    )
+    outcome = run_scan(
+        loaded,
+        str(root),
+        salt=ScanSalt.from_hex(SALT_HEX),
+        registry=_with_report_stage(),
+        persist=False,
+    )
+    reader = open_reader(StateLayout(outcome.state_dir), settings=loaded.settings)
+    summary = [r for r in reader.records(outcome.scan.id) if r.task == "summarise"]
+    assert [r.outcome for r in summary] == [EgressOutcome.SENT, EgressOutcome.COMPLETED]
+    text = reader.payload_text(summary[0].payload_hash)
+    assert text is not None
+    lines = text.expose().splitlines()
+    assert lines and all(FACT_LINE.fullmatch(line) for line in lines)
+    assert not any(
+        term in text.expose() for term in (term.text for term in load_terms(TERMS_PATH).terms)
+    )
+    document = json.loads((root / "codekavach-report" / "report.json").read_text("utf-8"))
+    blocks = {block["id"]: block for block in _find_blocks(document)}
+    assert blocks["model_summary"]["provenance"] == "llm"
+    assert blocks["model_summary"]["ledger_seq"] == summary[0].seq
+    assert blocks["overview"]["provenance"] == "template"
+
+
+def _find_blocks(node: object) -> list[dict[str, Any]]:
+    """Every narrative block in a JSON document, wherever the export nests them."""
+    if isinstance(node, dict):
+        if "provenance" in node and "heading" in node:
+            return [node]
+        return [block for value in node.values() for block in _find_blocks(value)]
+    if isinstance(node, list):
+        return [block for value in node for block in _find_blocks(value)]
+    return []
+
+
+def _with_report_stage() -> PluginRegistry:
+    """The eight stages plus the report stage, which ships without an entry point for now."""
+    specs = [
+        spec for spec in discover() if spec.group == "codekavach.stages" and spec.name in STAGES
+    ]
+    report = PluginSpec(
+        group="codekavach.stages",
+        name="report",
+        target="codekavach.report.render.stage:ReportStage",
+        dist_name="codekavach",
+        dist_version=specs[0].dist_version,
+    )
+    return PluginRegistry([*specs, report])

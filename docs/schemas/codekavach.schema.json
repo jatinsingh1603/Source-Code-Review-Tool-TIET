@@ -1533,6 +1533,24 @@
           "title": "Include Maturity",
           "type": "boolean"
         },
+        "max_words": {
+          "default": 250,
+          "description": "Longest model-assisted executive summary, in words, before it is rejected.",
+          "maximum": 1000,
+          "minimum": 50,
+          "title": "Max Words",
+          "type": "integer"
+        },
+        "mode": {
+          "default": "template",
+          "description": "template composes every sentence locally with no model; llm_assisted also asks the summarise task for an executive summary of code-free counts, sent through the egress guard and ledger, and keeps the template summary when the answer fails a check.",
+          "enum": [
+            "template",
+            "llm_assisted"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
         "sla_days": {
           "additionalProperties": {
             "type": "integer"

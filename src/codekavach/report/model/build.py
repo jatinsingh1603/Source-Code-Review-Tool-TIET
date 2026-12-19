@@ -74,6 +74,7 @@ from codekavach.report.model.scope import (
     not_reviewed_label,
 )
 from codekavach.report.narrative import AggregatedFacts, build_roadmap, executive_summary
+from codekavach.report.narrative.llm import ModelSummary, apply_model_summary
 from codekavach.report.narrative.maturity import build_maturity
 from codekavach.risk.posture import compute_posture
 
@@ -515,8 +516,13 @@ def build_report_document(
     previous_ids: dict[str, str] | None = None,
     id_scheme: ReportIdScheme | None = None,
     scan_reference: str | None = None,
+    model_summary: ModelSummary | None = None,
 ) -> ReportDocument:
     """The document for ``scan``: control, narrative, findings, attestation and appendices.
+
+    ``model_summary`` is the summarise task's answer in the model-assisted narrative mode; it is
+    added only when it passes the checks of ``apply_model_summary``, and a fallback is stated as a
+    limitation.
 
     The summary is the scan's own when it stored one, otherwise it is aggregated from ``findings``.
     """
@@ -604,6 +610,15 @@ def build_report_document(
         model=scan.model,
         offline=offline,
     )
+    narrative_fallback = None
+    if model_summary is not None:
+        executive, narrative_fallback = apply_model_summary(
+            executive,
+            model_summary,
+            facts,
+            report_ids=[view.report_id for view in views],
+            max_words=narrative.max_words if narrative else 250,
+        )
     report_id = f"CK-RPT-{year}-{str(scan.id)[-8:].upper()}"
     issue_date = now.strftime("%d %B %Y")
     control = DocumentControl(
@@ -716,7 +731,8 @@ def build_report_document(
         facts=facts,
         executive=executive,
         roadmap=roadmap,
-        limitations=_limitations(scan, settings, ledger_summary, summary),
+        limitations=_limitations(scan, settings, ledger_summary, summary)
+        + ((narrative_fallback,) if narrative_fallback else ()),
         profile=profile,
         summarised_only=len(ordered) - len(views),
         sections=SECTION_ORDER[profile],

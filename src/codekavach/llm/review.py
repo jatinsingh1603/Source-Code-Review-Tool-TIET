@@ -187,17 +187,17 @@ def _resolver() -> Callable[..., str | None] | None:
     return found if callable(found) else None
 
 
-def _strings(value: Any) -> Iterator[str]:
+def strings_of(value: Any) -> Iterator[str]:
     if isinstance(value, str):
         yield value
     elif isinstance(value, BaseModel):
-        yield from _strings(value.model_dump())
+        yield from strings_of(value.model_dump())
     elif isinstance(value, dict):
         for item in value.values():
-            yield from _strings(item)
+            yield from strings_of(item)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            yield from _strings(item)
+            yield from strings_of(item)
 
 
 def answer_text(provider: LLMProvider, raw: RawResponse) -> str:
@@ -523,7 +523,7 @@ class Reviewer:
         try:
             text = answer_text(self._provider, RawResponse(result.status or 0, result.body))
             answer = task.parse_text(text)
-            for piece in _strings(answer):
+            for piece in strings_of(answer):
                 check_text(piece, canaries=(self._canary,), shingles=self._shingles[name])
         except OutputRejected as rejected:
             if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():

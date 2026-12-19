@@ -278,6 +278,20 @@ class AnnexSettings(SectionModel):
 class NarrativeSettings(SectionModel):
     """``[reporting.narrative]``: the executive summary, maturity table and roadmap (E30-03)."""
 
+    mode: Literal["template", "llm_assisted"] = Field(
+        default="template",
+        description=(
+            "template composes every sentence locally with no model; llm_assisted also asks the "
+            "summarise task for an executive summary of code-free counts, sent through the egress "
+            "guard and ledger, and keeps the template summary when the answer fails a check."
+        ),
+    )
+    max_words: int = Field(
+        default=250,
+        ge=50,
+        le=1000,
+        description="Longest model-assisted executive summary, in words, before it is rejected.",
+    )
     include_maturity: bool = Field(
         default=True, description="Include the security-maturity table in the executive summary."
     )

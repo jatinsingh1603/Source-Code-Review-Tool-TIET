@@ -527,6 +527,10 @@ level = "L3"
 
 #~ The executive summary, maturity table and roadmap.
 [reporting.narrative]
+#~ template composes every sentence locally with no model; llm_assisted also asks the summarise task for an executive summary of code-free counts, sent through the egress guard and ledger, and keeps the template summary when the answer fails a check.
+# mode = "template"
+#~ Longest model-assisted executive summary, in words, before it is rejected.
+# max_words = 250
 #~ Include the security-maturity table in the executive summary.
 # include_maturity = true
 #~ Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default.
