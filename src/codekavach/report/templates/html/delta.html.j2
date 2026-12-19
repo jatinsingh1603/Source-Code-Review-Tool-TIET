@@ -26,14 +26,14 @@
 {% if not delta.coverage_known %}<p class="muted">The current scan recorded no file coverage, so no finding of the baseline can be shown to be fixed; each one that is absent now is listed as not reassessed.</p>{% endif %}
 {% for name, items, key in sections %}
 <h3>{{ name }} ({{ items|length }})</h3>
-<table><thead><tr><th>ID</th><th>Severity</th><th>Title</th><th>Location</th><th>Status</th>{% if key == 'not_reassessed' %}<th>Why</th>{% endif %}</tr></thead><tbody>
+<table><thead><tr><th scope="col">ID</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col">Location</th><th scope="col">Status</th>{% if key == 'not_reassessed' %}<th scope="col">Why</th>{% endif %}</tr></thead><tbody>
 {% for e in items %}<tr><td class="mono nowrap">{{ e.report_id }}{% if key in ('fixed', 'not_reassessed') %} <span class="small muted">baseline</span>{% endif %}</td><td><span class="sev sev-{{ e.severity }}">{{ e.severity }}</span>{% if e.previous_severity and e.previous_severity != e.severity %} <span class="small muted">was {{ e.previous_severity }}</span>{% endif %}</td><td>{{ e.title }}</td><td class="mono small">{{ e.location }}</td><td class="status">{{ e.status|replace('_',' ') }}</td>{% if key == 'not_reassessed' %}<td class="small">{{ e.reason_label }}</td>{% endif %}</tr>
 {% else %}<tr><td colspan="{{ 6 if key == 'not_reassessed' else 5 }}" class="muted">None.</td></tr>{% endfor %}
 </tbody></table>
 {% endfor %}
 {% for name, items, key in changes %}{% if items %}
 <h3>{{ name }} ({{ items|length }})</h3>
-<table><thead><tr><th>ID</th><th>Before</th><th>Now</th><th>Title</th>{% if key == 'severity_changed' %}<th>Cause</th>{% endif %}</tr></thead><tbody>
+<table><thead><tr><th scope="col">ID</th><th scope="col">Before</th><th scope="col">Now</th><th scope="col">Title</th>{% if key == 'severity_changed' %}<th scope="col">Cause</th>{% endif %}</tr></thead><tbody>
 {% for e in items %}<tr><td class="mono nowrap">{{ e.report_id }}</td>{% if key == 'severity_changed' %}<td>{{ e.previous_severity }}</td><td>{{ e.severity }}</td>{% else %}<td>{{ e.previous_status|replace('_',' ') }}</td><td>{{ e.status|replace('_',' ') }}</td>{% endif %}<td>{{ e.title }}</td>{% if key == 'severity_changed' %}<td class="small">{{ e.reason_label }}</td>{% endif %}</tr>{% endfor %}
 </tbody></table>
 {% endif %}{% endfor %}

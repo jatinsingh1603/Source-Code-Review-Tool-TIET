@@ -29,6 +29,11 @@
   if (printBtn) { printBtn.addEventListener("click", function () { window.print(); }); }
   var list = byId("ck-list");
   var items = list ? Array.prototype.slice.call(list.querySelectorAll("details.finding")) : [];
+  // Without JavaScript every finding is open and the filter bar stays hidden; with it, the
+  // findings start collapsed and the bar is shown.
+  items.forEach(function (d) { d.open = false; });
+  var bar = document.querySelector(".toolbar");
+  if (bar) { bar.hidden = false; }
   var expand = byId("ck-expand");
   if (expand) {
     expand.addEventListener("click", function () {

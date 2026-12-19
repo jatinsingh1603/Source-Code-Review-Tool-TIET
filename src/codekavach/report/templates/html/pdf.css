@@ -59,7 +59,7 @@ td.status { white-space: nowrap; }
 .posture { display: block; }
 .posture .word { display: inline-block; }
 /* Compact finding blocks: fewer pages, faster layout. */
-.fbody h4 { margin: 8px 0 3px; font-size: 7.5pt; }
+.fbody h4, .fbody h3.sub { margin: 8px 0 3px; font-size: 7.5pt; }
 .fbody p { margin: 0 0 5px; }
 .fact { padding: 4px 6px; }
 .fact .v { font-size: 8.5pt; }

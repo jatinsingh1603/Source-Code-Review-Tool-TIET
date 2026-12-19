@@ -65,3 +65,16 @@ def test_over_the_cap_detail_is_shed_step_by_step_and_no_finding_is_dropped() ->
     assert doc.views[0].report_id in trimmed
     assert "under its size cap" in trimmed
     assert len(SHEDDING) == 3
+
+
+def test_every_table_header_has_a_scope_and_findings_are_open_without_script() -> None:
+    page = render_html(document())
+    headers = re.findall(r"<th(?=[ >])[^>]*>", page)
+    assert headers and all('scope="' in header for header in headers)
+    assert re.search(r'<details open class="finding', page)
+    assert '<div class="toolbar" role="search" hidden>' in page
+
+
+def test_heading_levels_never_skip() -> None:
+    levels = [int(n) for n in re.findall(r"<h([1-6])[ >]", render_html(document()))]
+    assert all(later - earlier <= 1 for earlier, later in zip(levels, levels[1:], strict=False))

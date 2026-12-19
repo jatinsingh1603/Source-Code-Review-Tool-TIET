@@ -16,7 +16,7 @@ h1, h2, h3, h4 { line-height: 1.25; color: var(--ink); font-weight: 700; }
 h2 { font-size: 24px; margin: 56px 0 16px; padding-bottom: 10px; border-bottom: 3px solid var(--brand); }
 h2 .num { color: var(--brand); margin-right: 10px; }
 h3 { font-size: 17px; margin: 28px 0 10px; }
-h4 { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+h4, h3.sub { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 p { margin: 0 0 10px; }
 a { color: var(--brand); }
 code, .mono { font-family: {{ theme.font_mono }}; font-size: 12.5px; }
@@ -58,7 +58,7 @@ tr.row-link:hover td { background: var(--panel); }
 .split { display: flex; flex-wrap: wrap; margin: 0 -10px; align-items: flex-start; }
 .split > div { flex: 1 1 300px; margin: 0 10px; }
 .chart-card { background: var(--panel); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
-.chart-card h4 { margin-top: 0; }
+.chart-card h4, .chart-card h3.sub { margin-top: 0; }
 .ck-chart { max-width: 100%; height: auto; }
 
 /* Severity pills */

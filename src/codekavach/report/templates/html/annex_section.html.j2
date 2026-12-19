@@ -4,7 +4,7 @@
 <h4 id="annex-{{ framework.key }}">{{ framework.title }}{% if framework.version != '-' %} {{ framework.version }}{% endif %}</h4>
 <p class="small muted">Mapping table {{ framework.mapping_table }}, version {{ framework.mapping_version }}.{% if framework.review == 'draft' %} Draft overlay.{% endif %}</p>
 {% if framework.note %}<p class="small">{{ framework.note }}</p>{% endif %}
-<table class="annex" data-framework="{{ framework.key }}"><thead><tr><th>Clause</th><th>Title</th><th>Status</th><th>Findings</th><th>What CodeKavach contributed</th></tr></thead><tbody>
+<table class="annex" data-framework="{{ framework.key }}"><thead><tr><th scope="col">Clause</th><th scope="col">Title</th><th scope="col">Status</th><th scope="col">Findings</th><th scope="col">What CodeKavach contributed</th></tr></thead><tbody>
 {% for row in framework.rows %}<tr data-status="{{ row.status }}"><td class="mono nowrap">{{ row.clause or '(section)' }}</td><td>{{ row.title }}</td><td><span class="sev sev-{{ status_severity[row.status] }}">{{ row.status_label }}</span></td><td>{% for rid in row.report_ids %}<span class="chip">{{ rid }}</span>{% endfor %}</td><td class="small">{{ row.contribution }}</td></tr>
 {% endfor %}
 </tbody></table>
