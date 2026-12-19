@@ -1,0 +1,37 @@
+identifiers:
+  namespaces.cpp.txt:5:11 'fs'
+  namespaces.cpp.txt:5:16 'std'
+  namespaces.cpp.txt:5:21 'filesystem'
+  namespaces.cpp.txt:6:7 'std'
+  namespaces.cpp.txt:6:12 'string'
+  namespaces.cpp.txt:8:11 'bank'
+  namespaces.cpp.txt:9:11 'detail'
+  namespaces.cpp.txt:10:5 'helper'
+  namespaces.cpp.txt:10:16 'value'
+  namespaces.cpp.txt:10:32 'value'
+  namespaces.cpp.txt:14:5 'hidden'
+  namespaces.cpp.txt:17:18 'v2'
+  namespaces.cpp.txt:18:1 'string'
+  namespaces.cpp.txt:18:8 'version'
+  namespaces.cpp.txt:21:5 'report'
+  namespaces.cpp.txt:21:18 'fs'
+  namespaces.cpp.txt:21:22 'path'
+  namespaces.cpp.txt:21:28 'root'
+  namespaces.cpp.txt:22:21 'detail'
+  namespaces.cpp.txt:23:5 'std'
+  namespaces.cpp.txt:23:10 'cout'
+  namespaces.cpp.txt:23:18 'root'
+  namespaces.cpp.txt:23:23 'string'
+  namespaces.cpp.txt:23:35 'version'
+  namespaces.cpp.txt:24:12 'helper'
+  namespaces.cpp.txt:24:19 'hidden'
+  namespaces.cpp.txt:24:31 'bank'
+  namespaces.cpp.txt:24:37 'detail'
+  namespaces.cpp.txt:24:45 'helper'
+strings:
+  namespaces.cpp.txt:3:11 path 'bank/ledger.hpp'
+  namespaces.cpp.txt:18:28 natural '2'
+comments:
+  namespaces.cpp.txt:11:4
+  namespaces.cpp.txt:27:4
+error_count: 0

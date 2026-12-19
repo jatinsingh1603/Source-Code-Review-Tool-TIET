@@ -1,0 +1,43 @@
+identifiers:
+  strings.kt.txt:1:9 'bank'
+  strings.kt.txt:1:14 'text'
+  strings.kt.txt:4:11 'GREETING'
+  strings.kt.txt:8:5 'render'
+  strings.kt.txt:8:12 'user'
+  strings.kt.txt:8:18 'String'
+  strings.kt.txt:8:26 'balance'
+  strings.kt.txt:8:35 'Double'
+  strings.kt.txt:8:44 'String'
+  strings.kt.txt:9:9 'plain'
+  strings.kt.txt:10:9 'template'
+  strings.kt.txt:10:27 'user'
+  strings.kt.txt:10:58 'format'
+  strings.kt.txt:10:65 'balance'
+  strings.kt.txt:11:9 'raw'
+  strings.kt.txt:13:25 'user'
+  strings.kt.txt:14:9 'trimIndent'
+  strings.kt.txt:15:9 'escaped'
+  strings.kt.txt:16:9 'ch'
+  strings.kt.txt:17:12 'plain'
+  strings.kt.txt:17:20 'template'
+  strings.kt.txt:17:31 'raw'
+  strings.kt.txt:17:37 'escaped'
+  strings.kt.txt:17:47 'ch'
+  strings.kt.txt:24:5 'documented'
+  strings.kt.txt:24:16 'user'
+  strings.kt.txt:24:22 'String'
+  strings.kt.txt:24:32 'render'
+  strings.kt.txt:24:39 'user'
+strings:
+  strings.kt.txt:4:23 natural 'hello'
+  strings.kt.txt:9:18 natural 'plain text'
+  strings.kt.txt:10:21 natural 'Dear '
+  strings.kt.txt:10:31 natural ', your balance is '
+  strings.kt.txt:10:52 format '%.2f'
+  strings.kt.txt:11-13 sql "\n        SELECT * FROM accounts\n        WHERE owner = '"
+  strings.kt.txt:13-14 natural "'\n    "
+comments:
+  strings.kt.txt:3:1
+  strings.kt.txt:6-7
+  strings.kt.txt:20-23
+error_count: 0

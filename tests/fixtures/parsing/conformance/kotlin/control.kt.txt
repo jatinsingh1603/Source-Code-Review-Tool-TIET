@@ -1,0 +1,30 @@
+package bank.control
+
+fun classify(code: Int, flags: Set<String>): String {
+    val kind = when {
+        code < 0 -> "negative"
+        code in 1..9 -> "digit"
+        else -> "other"
+    }
+    val label = when (code) {
+        0, 1 -> "low"
+        is Int -> "int"
+    }
+    var count = 0
+    while (count < 3) {
+        count++
+        if (count == 2) continue
+    }
+    do {
+        count--
+    } while (count > 0)
+    outer@ for (flag in flags) {
+        for (index in flag.indices) {
+            if (flag[index] == 'x') break@outer
+        }
+    }
+    val parsed = try { code.toString().toInt() } catch (e: NumberFormatException) { -1 } finally { count = 0 }
+    return kind + label + parsed
+}
+
+fun nullable(value: String?): Int = value?.length ?: throw IllegalStateException("empty")

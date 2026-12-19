@@ -1,0 +1,45 @@
+#include <string>
+#include <utility>
+
+namespace bank::model {
+
+/// An account holder.
+class Holder {
+public:
+    static constexpr int kDefaultTier = 1;
+
+    explicit Holder(std::string name, int tier = kDefaultTier)
+        : name_(std::move(name)), tier_(tier) {
+        ++count_;
+    }
+
+    virtual ~Holder() = default;
+
+    virtual std::string label() const { return name_ + ":" + std::to_string(tier_); }
+
+    int tier() const noexcept { return tier_; }
+
+    static int count() { return count_; }
+
+protected:
+    std::string name_;
+
+private:
+    int tier_;
+    static inline int count_ = 0;
+};
+
+class Premium final : public Holder {
+public:
+    using Holder::Holder;
+
+    std::string label() const override { return "premium " + Holder::label(); }
+};
+
+struct Point {
+    int x = 0;
+    int y = 0;
+    bool operator==(const Point& other) const = default;
+};
+
+}  // namespace bank::model

@@ -1,0 +1,42 @@
+namespace Bank.Model
+{
+    /// <summary>An account holder.</summary>
+    public abstract class Holder
+    {
+        public const int DefaultTier = 1;
+        private static int count;
+        private readonly string name;
+
+        protected Holder(string name, int tier = DefaultTier)
+        {
+            this.name = name;
+            Tier = tier;
+            count++;
+        }
+
+        public int Tier { get; protected set; }
+
+        public string Name => name;
+
+        public abstract string Label();
+
+        public static int Count() => count;
+    }
+
+    public sealed class Premium : Holder, IComparable<Premium>
+    {
+        public Premium(string name) : base(name, 3) { }
+
+        public override string Label() => $"premium {Name}";
+
+        public int CompareTo(Premium other) => Tier.CompareTo(other.Tier);
+    }
+
+    public record Deposit(long Amount, string Reference);
+
+    public struct Point
+    {
+        public int X;
+        public int Y;
+    }
+}

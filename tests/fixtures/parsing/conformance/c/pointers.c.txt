@@ -1,0 +1,29 @@
+#include <stdlib.h>
+
+typedef int (*compare_fn)(const void *, const void *);
+
+static int by_value(const void *left, const void *right)
+{
+    const int *a = left;
+    const int *b = right;
+    return (*a > *b) - (*a < *b);
+}
+
+int *sorted_copy(const int *values, size_t count, compare_fn compare)
+{
+    int *copy = malloc(count * sizeof *copy);
+    if (copy == NULL) {
+        return NULL;
+    }
+    for (size_t index = 0; index < count; ++index) {
+        copy[index] = values[index];
+    }
+    qsort(copy, count, sizeof *copy, compare ? compare : by_value);
+    return copy;
+}
+
+void release(int **slot)
+{
+    free(*slot);
+    *slot = NULL;
+}

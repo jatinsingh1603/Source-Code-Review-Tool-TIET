@@ -1,0 +1,115 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+  4 parent=1 class
+  5 parent=4 function
+  6 parent=0 class
+  7 parent=6 function
+  8 parent=6 class
+  9 parent=8 function
+  10 parent=0 class
+  11 parent=10 function
+  12 parent=0 class
+  13 parent=0 class
+symbols:
+  classes.kt.txt:1:9 'bank' module scope=-1 ref
+  classes.kt.txt:1:14 'model' module scope=-1 ref
+  classes.kt.txt:4:12 'Holder' class scope=0 def
+  classes.kt.txt:4:23 'name' field scope=1 def
+  classes.kt.txt:4:29 'String' variable scope=-1 ref
+  classes.kt.txt:4:51 'tier' field scope=1 def
+  classes.kt.txt:4:57 'Int' variable scope=-1 ref
+  classes.kt.txt:6:9 'require' variable scope=-1 ref
+  classes.kt.txt:6:17 'name' field scope=1 ref
+  classes.kt.txt:6:22 'isNotBlank' field scope=-1 ref
+  classes.kt.txt:9:17 'name' parameter scope=2 def
+  classes.kt.txt:9:23 'String' variable scope=-1 ref
+  classes.kt.txt:9:38 'name' parameter scope=2 ref
+  classes.kt.txt:11:14 'label' method scope=1 def
+  classes.kt.txt:11:23 'String' variable scope=-1 ref
+  classes.kt.txt:11:34 'name' field scope=1 ref
+  classes.kt.txt:11:40 'tier' field scope=1 ref
+  classes.kt.txt:13:22 'Factory' variable scope=-1 ref
+  classes.kt.txt:14:19 'DEFAULT_TIER' constant scope=4 def
+  classes.kt.txt:15:13 'create' method scope=4 def
+  classes.kt.txt:15:20 'name' parameter scope=5 def
+  classes.kt.txt:15:26 'String' variable scope=-1 ref
+  classes.kt.txt:15:35 'Holder' class scope=0 ref
+  classes.kt.txt:15:44 'Holder' class scope=0 ref
+  classes.kt.txt:15:51 'name' parameter scope=5 ref
+  classes.kt.txt:15:57 'DEFAULT_TIER' constant scope=4 ref
+  classes.kt.txt:19:7 'Premium' class scope=0 def
+  classes.kt.txt:19:15 'name' field scope=6 def
+  classes.kt.txt:19:21 'String' variable scope=-1 ref
+  classes.kt.txt:19:31 'Holder' class scope=0 ref
+  classes.kt.txt:19:38 'name' field scope=6 ref
+  classes.kt.txt:20:18 'label' method scope=6 def
+  classes.kt.txt:20:27 'String' variable scope=-1 ref
+  classes.kt.txt:20:53 'label' field scope=-1 ref
+  classes.kt.txt:22:17 'Card' class scope=6 def
+  classes.kt.txt:22:26 'number' field scope=8 def
+  classes.kt.txt:22:34 'String' variable scope=-1 ref
+  classes.kt.txt:23:13 'owner' method scope=8 def
+  classes.kt.txt:23:23 'name' field scope=6 ref
+  classes.kt.txt:27:8 'Registry' class scope=0 def
+  classes.kt.txt:28:17 'holders' field scope=10 def
+  classes.kt.txt:28:27 'mutableListOf' variable scope=-1 ref
+  classes.kt.txt:28:41 'Holder' class scope=0 ref
+  classes.kt.txt:29:9 'add' method scope=10 def
+  classes.kt.txt:29:13 'holder' parameter scope=11 def
+  classes.kt.txt:29:21 'Holder' class scope=0 ref
+  classes.kt.txt:29:31 'holders' field scope=10 ref
+  classes.kt.txt:29:39 'add' field scope=-1 ref
+  classes.kt.txt:29:43 'holder' parameter scope=11 ref
+  classes.kt.txt:32:18 'Event' class scope=0 def
+  classes.kt.txt:33:12 'Deposit' class scope=0 def
+  classes.kt.txt:33:24 'amount' field scope=13 def
+  classes.kt.txt:33:32 'Long' variable scope=-1 ref
+  classes.kt.txt:33:40 'Event' class scope=0 ref
+extents:
+  'Holder' classes.kt.txt:4-17
+  'label' classes.kt.txt:11:5
+  'create' classes.kt.txt:15:9
+  'Premium' classes.kt.txt:19-25
+  'label' classes.kt.txt:20:5
+  'Card' classes.kt.txt:22-24
+  'owner' classes.kt.txt:23:9
+  'Registry' classes.kt.txt:27-30
+  'add' classes.kt.txt:29:5
+  'Event' classes.kt.txt:32:1
+  'Deposit' classes.kt.txt:33:1
+references:
+  'bank' scope=-1: 1
+  'model' scope=-1: 1
+  'Holder' scope=0: 4, 15, 15, 19, 28, 29
+  'name' scope=1: 4, 6, 11
+  'String' scope=-1: 4, 9, 11, 15, 19, 20, 22
+  'tier' scope=1: 4, 11
+  'Int' scope=-1: 4
+  'require' scope=-1: 6
+  'isNotBlank' scope=-1: 6
+  'name' scope=2: 9, 9
+  'label' scope=1: 11
+  'Factory' scope=-1: 13
+  'DEFAULT_TIER' scope=4: 14, 15
+  'create' scope=4: 15
+  'name' scope=5: 15, 15
+  'Premium' scope=0: 19
+  'name' scope=6: 19, 19, 23
+  'label' scope=6: 20
+  'label' scope=-1: 20
+  'Card' scope=6: 22
+  'number' scope=8: 22
+  'owner' scope=8: 23
+  'Registry' scope=0: 27
+  'holders' scope=10: 28, 29
+  'mutableListOf' scope=-1: 28
+  'add' scope=10: 29
+  'holder' scope=11: 29, 29
+  'add' scope=-1: 29
+  'Event' scope=0: 32, 33
+  'Deposit' scope=0: 33
+  'amount' scope=13: 33
+  'Long' scope=-1: 33

@@ -1,0 +1,32 @@
+using System;
+using System.Linq;
+
+namespace Bank.Flow
+{
+    public static class Totals
+    {
+        public static long Sum(long[] amounts, int factor)
+        {
+            var doubled = amounts.Select(a => a * factor);
+            var filtered = doubled.Where((value, index) => value > index);
+            Func<long, long, long> adder = (left, right) => left + right;
+            long total = 0;
+            foreach (var item in filtered)
+            {
+                total = adder(total, item);
+            }
+            Action<string> log = message =>
+            {
+                var stamp = DateTime.UtcNow;
+                Console.WriteLine($"{stamp}: {message}");
+            };
+            log("done");
+            return Local(total);
+
+            static long Local(long value) => value + 1;
+        }
+
+        public static string Masked(this string text, int keep = 4) =>
+            new string('*', text.Length - keep) + text[^keep..];
+    }
+}

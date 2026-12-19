@@ -1,0 +1,24 @@
+package bank.text
+
+// A line comment with "quotes" inside.
+const val GREETING = "hello"
+
+/* A block comment
+   spanning lines. */
+fun render(user: String, balance: Double): String {
+    val plain = "plain text"
+    val template = "Dear $user, your balance is ${"%.2f".format(balance)}"
+    val raw = """
+        SELECT * FROM accounts
+        WHERE owner = '$user'
+    """.trimIndent()
+    val escaped = "tab\tnewline\n quote\" dollar\$"
+    val ch = 'x'
+    return plain + template + raw + escaped + ch
+}
+
+/**
+ * Documentation for [render].
+ * @param user the account holder
+ */
+fun documented(user: String) = render(user, 0.0)

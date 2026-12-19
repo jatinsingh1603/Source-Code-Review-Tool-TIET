@@ -111,3 +111,123 @@ def java_program(order: list[int]) -> str:
 def go_program(order: list[int]) -> str:
     """A valid Go file combining the snippet pool in ``order`` (a permutation of 0..7)."""
     return "package generated\n\n" + "\n".join(_GO_SNIPPETS[i] for i in order)
+
+
+# --- E07-05b: Kotlin, PHP, C#, Ruby, C and C++ ---------------------------------------------
+# Each pool holds eight statements that are valid at the top level of a file in any order, so a
+# permutation of 0..7 is always a valid program.
+
+_KOTLIN_SNIPPETS = [
+    "fun topLevel(a: Int, b: Int): Int = a + b\n",
+    "class Widget(val size: Int) {\n    fun grow(x: Int) = size + x\n}\n",
+    'val greeting = "hello " + "name"\n',
+    'fun query(id: String) = "SELECT * FROM t WHERE id = $id"\n',
+    "fun each(xs: List<Int>) {\n    for ((i, x) in xs.withIndex()) println(i + x)\n}\n",
+    "fun lambdas(xs: List<Int>) = xs.map { it * 2 }.filter { v -> v > 1 }\n",
+    "object Holder {\n    const val LIMIT = 3\n    fun get() = LIMIT\n}\n",
+    '/** Documented. */\nfun documented(): String = """raw\ntext"""\n',
+]
+
+_PHP_SNIPPETS = [
+    "function top_level($a, $b) { return $a + $b; }\n",
+    (
+        "class Widget {\n    private $size = 1;\n"
+        "    public function grow($x) { return $this->size + $x; }\n}\n"
+    ),
+    '$greeting = "hello " . $name;\n',
+    '$query = "SELECT * FROM t WHERE id = $id";\n',
+    "foreach ($items as $index => $value) { echo $index . $value; }\n",
+    "$closure = function ($x) use ($factor) { return $x * $factor; };\n",
+    "$arrow = fn($v) => $v + 1;\n",
+    "/** Documented. */\nfunction documented(): string { return 'single'; }\n",
+]
+
+_CSHARP_SNIPPETS = [
+    "class TopLevel { int Add(int a, int b) => a + b; }\n",
+    "class Widget {\n    private int size;\n    public int Grow(int x) { return size + x; }\n}\n",
+    'class Greeting { string Text = "hello " + "name"; }\n',
+    'class Query { string Of(string id) => $"SELECT * FROM t WHERE id = {id}"; }\n',
+    "class Each { void Run(int[] xs) { foreach (var x in xs) { System.Console.Write(x); } } }\n",
+    "class Lambdas { System.Func<int, int> F = v => v * 2; }\n",
+    "record Point(int X, int Y);\n",
+    '/// <summary>Documented.</summary>\nclass Documented { string V = @"verbatim"; }\n',
+]
+
+_RUBY_SNIPPETS = [
+    "def top_level(a, b)\n  a + b\nend\n",
+    (
+        "class Widget\n  def initialize(size)\n    @size = size\n  end\n\n"
+        "  def grow(x)\n    @size + x\n  end\nend\n"
+    ),
+    'greeting = "hello " + "name"\n',
+    'query = "SELECT * FROM t WHERE id = #{1}"\n',
+    "[1, 2].each_with_index { |x, i| puts x + i }\n",
+    "adder = ->(a, b) { a + b }\n",
+    "module Holder\n  LIMIT = 3\nend\n",
+    "# Documented.\ndef documented\n  'single'\nend\n",
+]
+
+_C_SNIPPETS = [
+    "int top_level(int a, int b) { return a + b; }\n",
+    "struct widget { int size; };\n",
+    'static const char *greeting = "hello " "name";\n',
+    "static int counter = 0;\n",
+    "void each(const int *xs, int n) { for (int i = 0; i < n; i++) { counter += xs[i]; } }\n",
+    "int shadow(int x) { { int x = 2; counter = x; } return x; }\n",
+    "enum level { LOW, HIGH };\n",
+    "/** Documented. */\nchar documented(void) { return 'c'; }\n",
+]
+
+_CPP_SNIPPETS = [
+    "int top_level(int a, int b) { return a + b; }\n",
+    (
+        "class Widget {\n  int size_ = 1;\n public:\n"
+        "  int grow(int x) const { return size_ + x; }\n};\n"
+    ),
+    'static const char* greeting = "hello";\n',
+    "namespace ns { int helper(int v) { return v + 1; } }\n",
+    "int lambdas(int a) { auto f = [a](int b) { return a + b; }; return f(1); }\n",
+    "template <typename T> T twice(T v) { return v + v; }\n",
+    "struct Point { int x = 0; int y = 0; };\n",
+    '/// Documented.\nconst char* documented() { return R"(raw)"; }\n',
+]
+
+
+def kotlin_program(order: list[int]) -> str:
+    """A valid Kotlin file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "package generated\n\n" + "\n".join(_KOTLIN_SNIPPETS[i] for i in order)
+
+
+def php_program(order: list[int]) -> str:
+    """A valid PHP file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "<?php\n" + "\n".join(_PHP_SNIPPETS[i] for i in order)
+
+
+def csharp_program(order: list[int]) -> str:
+    """A valid C# file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "\n".join(_CSHARP_SNIPPETS[i] for i in order)
+
+
+def ruby_program(order: list[int]) -> str:
+    """A valid Ruby file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "\n".join(_RUBY_SNIPPETS[i] for i in order)
+
+
+def c_program(order: list[int]) -> str:
+    """A valid C file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "\n".join(_C_SNIPPETS[i] for i in order)
+
+
+def cpp_program(order: list[int]) -> str:
+    """A valid C++ file combining the snippet pool in ``order`` (a permutation of 0..7)."""
+    return "\n".join(_CPP_SNIPPETS[i] for i in order)
+
+
+MORE_PROGRAMS = {
+    "kotlin": kotlin_program,
+    "php": php_program,
+    "csharp": csharp_program,
+    "ruby": ruby_program,
+    "c": c_program,
+    "cpp": cpp_program,
+}

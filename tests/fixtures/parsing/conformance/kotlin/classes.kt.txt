@@ -1,0 +1,33 @@
+package bank.model
+
+/** An account holder. */
+open class Holder(val name: String, protected var tier: Int = 1) {
+    init {
+        require(name.isNotBlank())
+    }
+
+    constructor(name: String) : this(name, 0)
+
+    open fun label(): String = "$name:$tier"
+
+    companion object Factory {
+        const val DEFAULT_TIER = 2
+        fun create(name: String): Holder = Holder(name, DEFAULT_TIER)
+    }
+}
+
+class Premium(name: String) : Holder(name, 3) {
+    override fun label(): String = "premium ${super.label()}"
+
+    inner class Card(val number: String) {
+        fun owner() = name
+    }
+}
+
+object Registry {
+    private val holders = mutableListOf<Holder>()
+    fun add(holder: Holder) { holders.add(holder) }
+}
+
+sealed interface Event
+data class Deposit(val amount: Long) : Event

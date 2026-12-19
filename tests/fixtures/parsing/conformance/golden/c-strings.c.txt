@@ -1,0 +1,42 @@
+identifiers:
+  strings.c.txt:6:20 'GREETING'
+  strings.c.txt:12:5 'render'
+  strings.c.txt:12:18 'buffer'
+  strings.c.txt:12:33 'size'
+  strings.c.txt:12:51 'user'
+  strings.c.txt:12:64 'balance'
+  strings.c.txt:14:17 'plain'
+  strings.c.txt:15:17 'escaped'
+  strings.c.txt:16:17 'joined'
+  strings.c.txt:17:11 'wchar_t'
+  strings.c.txt:17:20 'wide'
+  strings.c.txt:18:10 'letter'
+  strings.c.txt:19:10 'newline'
+  strings.c.txt:20:12 'snprintf'
+  strings.c.txt:20:21 'buffer'
+  strings.c.txt:20:29 'size'
+  strings.c.txt:20:64 'GREETING'
+  strings.c.txt:20:74 'plain'
+  strings.c.txt:20:81 'escaped'
+  strings.c.txt:20:90 'joined'
+  strings.c.txt:21:21 'wide'
+  strings.c.txt:21:27 'letter'
+  strings.c.txt:21:35 'newline'
+  strings.c.txt:21:44 'balance'
+  strings.c.txt:21:56 'user'
+strings:
+  strings.c.txt:6:32 natural 'hello'
+  strings.c.txt:14:26 natural 'plain text'
+  strings.c.txt:15:28 natural 'tab'
+  strings.c.txt:15:33 natural ' newline'
+  strings.c.txt:15:43 natural ' quote'
+  strings.c.txt:15:51 natural ' backslash'
+  strings.c.txt:16:27 natural 'first '
+  strings.c.txt:16:36 natural 'second'
+  strings.c.txt:17:29 natural 'wide'
+  strings.c.txt:20:36 format '%s %s %s %s %ls %c%c %.2f'
+comments:
+  strings.c.txt:3:1
+  strings.c.txt:4-5
+  strings.c.txt:8-11
+error_count: 0

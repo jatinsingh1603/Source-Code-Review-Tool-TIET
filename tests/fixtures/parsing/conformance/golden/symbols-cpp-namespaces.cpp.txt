@@ -1,0 +1,56 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+  3 parent=0 function
+symbols:
+  namespaces.cpp.txt:5:11 'fs' variable scope=-1 ref
+  namespaces.cpp.txt:5:16 'std' variable scope=-1 ref
+  namespaces.cpp.txt:5:21 'filesystem' variable scope=-1 ref
+  namespaces.cpp.txt:6:7 'std' variable scope=-1 ref
+  namespaces.cpp.txt:6:12 'string' field scope=-1 ref
+  namespaces.cpp.txt:8:11 'bank' module scope=0 def
+  namespaces.cpp.txt:9:11 'detail' module scope=0 def
+  namespaces.cpp.txt:10:5 'helper' function scope=0 def
+  namespaces.cpp.txt:10:16 'value' parameter scope=1 def
+  namespaces.cpp.txt:10:32 'value' parameter scope=1 ref
+  namespaces.cpp.txt:14:5 'hidden' variable scope=0 def
+  namespaces.cpp.txt:17:18 'v2' module scope=0 def
+  namespaces.cpp.txt:18:1 'string' variable scope=-1 ref
+  namespaces.cpp.txt:18:8 'version' function scope=0 def
+  namespaces.cpp.txt:21:5 'report' function scope=0 def
+  namespaces.cpp.txt:21:18 'fs' variable scope=-1 ref
+  namespaces.cpp.txt:21:22 'path' field scope=-1 ref
+  namespaces.cpp.txt:21:28 'root' parameter scope=3 def
+  namespaces.cpp.txt:22:21 'detail' module scope=0 ref
+  namespaces.cpp.txt:23:5 'std' variable scope=-1 ref
+  namespaces.cpp.txt:23:10 'cout' field scope=-1 ref
+  namespaces.cpp.txt:23:18 'root' parameter scope=3 ref
+  namespaces.cpp.txt:23:23 'string' field scope=-1 ref
+  namespaces.cpp.txt:23:35 'version' function scope=0 ref
+  namespaces.cpp.txt:24:12 'helper' function scope=0 ref
+  namespaces.cpp.txt:24:19 'hidden' variable scope=0 ref
+  namespaces.cpp.txt:24:31 'bank' module scope=0 ref
+  namespaces.cpp.txt:24:37 'detail' module scope=0 ref
+  namespaces.cpp.txt:24:45 'helper' field scope=-1 ref
+extents:
+  'helper' namespaces.cpp.txt:10:1
+  'version' namespaces.cpp.txt:18:1
+  'report' namespaces.cpp.txt:21-25
+references:
+  'fs' scope=-1: 5, 21
+  'std' scope=-1: 5, 6, 23
+  'filesystem' scope=-1: 5
+  'string' scope=-1: 6, 18, 23
+  'bank' scope=0: 8, 24
+  'detail' scope=0: 9, 22, 24
+  'helper' scope=0: 10, 24
+  'value' scope=1: 10, 10
+  'hidden' scope=0: 14, 24
+  'v2' scope=0: 17
+  'version' scope=0: 18, 23
+  'report' scope=0: 21
+  'path' scope=-1: 21
+  'root' scope=3: 21, 23
+  'cout' scope=-1: 23
+  'helper' scope=-1: 24

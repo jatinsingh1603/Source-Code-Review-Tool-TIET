@@ -1,0 +1,46 @@
+identifiers:
+  strings.php.txt:6:10 'render'
+  strings.php.txt:6:25 'user'
+  strings.php.txt:6:38 'balance'
+  strings.php.txt:8:6 'single'
+  strings.php.txt:9:6 'double'
+  strings.php.txt:9:22 'user'
+  strings.php.txt:9:38 'balance'
+  strings.php.txt:10:6 'complex'
+  strings.php.txt:10:26 'this'
+  strings.php.txt:10:32 'owner'
+  strings.php.txt:10:39 'name'
+  strings.php.txt:10:51 'user'
+  strings.php.txt:11:6 'heredoc'
+  strings.php.txt:12:44 'user'
+  strings.php.txt:14:6 'nowdoc'
+  strings.php.txt:17:6 'escaped'
+  strings.php.txt:18:13 'single'
+  strings.php.txt:18:23 'double'
+  strings.php.txt:18:33 'complex'
+  strings.php.txt:18:44 'heredoc'
+  strings.php.txt:18:55 'nowdoc'
+  strings.php.txt:18:65 'escaped'
+  strings.php.txt:25:10 'documented'
+  strings.php.txt:25:29 'user'
+  strings.php.txt:27:12 'render'
+  strings.php.txt:27:20 'user'
+strings:
+  strings.php.txt:8:16 natural 'plain $user'
+  strings.php.txt:9:16 natural 'Dear '
+  strings.php.txt:9:26 natural ', balance '
+  strings.php.txt:10:17 natural 'Owner: '
+  strings.php.txt:10:44 natural ' and '
+  strings.php.txt:12:1 sql "    SELECT * FROM accounts WHERE owner = '"
+  strings.php.txt:12:48 natural "'"
+  strings.php.txt:15:1 natural '    raw $text stays'
+  strings.php.txt:17:17 natural 'tab'
+  strings.php.txt:17:22 natural ' newline'
+  strings.php.txt:17:32 natural ' quote'
+  strings.php.txt:17:40 natural ' dollar'
+comments:
+  strings.php.txt:2:1
+  strings.php.txt:3:1
+  strings.php.txt:4-5
+  strings.php.txt:21-24
+error_count: 0

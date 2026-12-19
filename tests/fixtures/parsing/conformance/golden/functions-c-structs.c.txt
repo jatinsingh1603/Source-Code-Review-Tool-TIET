@@ -1,0 +1,8 @@
+function 'find' ('find')
+  header 23:1-23:69
+  body   24:1-31:2
+  full   23:1-31:2
+function 'shift' ('shift')
+  header 33:1-33:38
+  body   34:1-39:2
+  full   33:1-39:2

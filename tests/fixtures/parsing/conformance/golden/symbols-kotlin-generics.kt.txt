@@ -1,0 +1,126 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=0 class
+  4 parent=3 function
+  5 parent=3 function
+  6 parent=0 function
+  7 parent=0 function
+  8 parent=0 class
+  9 parent=8 function
+symbols:
+  generics.kt.txt:1:9 'bank' module scope=-1 ref
+  generics.kt.txt:1:14 'generic' module scope=-1 ref
+  generics.kt.txt:3:11 'Repository' class scope=0 def
+  generics.kt.txt:3:22 'T' class scope=1 def
+  generics.kt.txt:3:26 'Any' variable scope=-1 ref
+  generics.kt.txt:3:34 'K' class scope=1 def
+  generics.kt.txt:4:9 'find' method scope=1 def
+  generics.kt.txt:4:14 'key' parameter scope=2 def
+  generics.kt.txt:4:19 'K' class scope=1 ref
+  generics.kt.txt:4:23 'T' class scope=1 ref
+  generics.kt.txt:7:7 'MemoryRepository' class scope=0 def
+  generics.kt.txt:7:24 'T' class scope=3 def
+  generics.kt.txt:7:28 'Any' variable scope=-1 ref
+  generics.kt.txt:7:35 'Repository' class scope=0 ref
+  generics.kt.txt:7:46 'T' class scope=3 ref
+  generics.kt.txt:7:49 'String' variable scope=-1 ref
+  generics.kt.txt:8:17 'store' field scope=3 def
+  generics.kt.txt:8:25 'HashMap' variable scope=-1 ref
+  generics.kt.txt:8:33 'String' variable scope=-1 ref
+  generics.kt.txt:8:41 'T' class scope=3 ref
+  generics.kt.txt:10:18 'find' method scope=3 def
+  generics.kt.txt:10:23 'key' parameter scope=4 def
+  generics.kt.txt:10:28 'String' variable scope=-1 ref
+  generics.kt.txt:10:37 'T' class scope=3 ref
+  generics.kt.txt:10:42 'store' field scope=3 ref
+  generics.kt.txt:10:48 'key' parameter scope=4 ref
+  generics.kt.txt:12:10 'R' class scope=5 def
+  generics.kt.txt:12:13 'mapAll' method scope=3 def
+  generics.kt.txt:12:20 'transform' parameter scope=5 def
+  generics.kt.txt:12:32 'T' class scope=3 ref
+  generics.kt.txt:12:38 'R' class scope=5 ref
+  generics.kt.txt:12:42 'List' variable scope=-1 ref
+  generics.kt.txt:12:47 'R' class scope=5 ref
+  generics.kt.txt:12:52 'store' field scope=3 ref
+  generics.kt.txt:12:58 'values' field scope=-1 ref
+  generics.kt.txt:12:65 'map' field scope=-1 ref
+  generics.kt.txt:12:69 'transform' parameter scope=5 ref
+  generics.kt.txt:15:6 'T' class scope=6 def
+  generics.kt.txt:15:9 'firstOrDefault' function scope=0 def
+  generics.kt.txt:15:24 'items' parameter scope=6 def
+  generics.kt.txt:15:31 'List' variable scope=-1 ref
+  generics.kt.txt:15:40 'T' class scope=6 ref
+  generics.kt.txt:15:44 'fallback' parameter scope=6 def
+  generics.kt.txt:15:54 'T' class scope=6 ref
+  generics.kt.txt:15:58 'T' class scope=6 ref
+  generics.kt.txt:15:66 'T' class scope=6 ref
+  generics.kt.txt:15:70 'Comparable' variable scope=-1 ref
+  generics.kt.txt:15:81 'T' class scope=6 ref
+  generics.kt.txt:16:5 'items' parameter scope=6 ref
+  generics.kt.txt:16:11 'minOrNull' field scope=-1 ref
+  generics.kt.txt:16:26 'fallback' parameter scope=6 ref
+  generics.kt.txt:18:21 'T' class scope=7 def
+  generics.kt.txt:18:24 'typeName' function scope=0 def
+  generics.kt.txt:18:36 'String' variable scope=-1 ref
+  generics.kt.txt:18:45 'T' class scope=7 ref
+  generics.kt.txt:18:54 'simpleName' field scope=-1 ref
+  generics.kt.txt:20:12 'Currency' class scope=0 def
+  generics.kt.txt:20:25 'symbol' field scope=8 def
+  generics.kt.txt:20:33 'String' variable scope=-1 ref
+  generics.kt.txt:21:5 'INR' constant scope=8 def
+  generics.kt.txt:21:15 'USD' constant scope=8 def
+  generics.kt.txt:23:9 'format' method scope=8 def
+  generics.kt.txt:23:16 'amount' parameter scope=9 def
+  generics.kt.txt:23:24 'Long' variable scope=-1 ref
+  generics.kt.txt:23:34 'symbol' field scope=8 ref
+  generics.kt.txt:23:41 'amount' parameter scope=9 ref
+extents:
+  'Repository' generics.kt.txt:3-5
+  'find' generics.kt.txt:4:5
+  'MemoryRepository' generics.kt.txt:7-13
+  'find' generics.kt.txt:10:5
+  'mapAll' generics.kt.txt:12:5
+  'firstOrDefault' generics.kt.txt:15-16
+  'typeName' generics.kt.txt:18:1
+  'Currency' generics.kt.txt:20-24
+  'format' generics.kt.txt:23:5
+references:
+  'bank' scope=-1: 1
+  'generic' scope=-1: 1
+  'Repository' scope=0: 3, 7
+  'T' scope=1: 3, 4
+  'Any' scope=-1: 3, 7
+  'K' scope=1: 3, 4
+  'find' scope=1: 4
+  'key' scope=2: 4
+  'MemoryRepository' scope=0: 7
+  'T' scope=3: 7, 7, 8, 10, 12
+  'String' scope=-1: 7, 8, 10, 18, 20
+  'store' scope=3: 8, 10, 12
+  'HashMap' scope=-1: 8
+  'find' scope=3: 10
+  'key' scope=4: 10, 10
+  'R' scope=5: 12, 12, 12
+  'mapAll' scope=3: 12
+  'transform' scope=5: 12, 12
+  'List' scope=-1: 12, 15
+  'values' scope=-1: 12
+  'map' scope=-1: 12
+  'T' scope=6: 15, 15, 15, 15, 15, 15
+  'firstOrDefault' scope=0: 15
+  'items' scope=6: 15, 16
+  'fallback' scope=6: 15, 16
+  'Comparable' scope=-1: 15
+  'minOrNull' scope=-1: 16
+  'T' scope=7: 18, 18
+  'typeName' scope=0: 18
+  'simpleName' scope=-1: 18
+  'Currency' scope=0: 20
+  'symbol' scope=8: 20, 23
+  'INR' scope=8: 21
+  'USD' scope=8: 21
+  'format' scope=8: 23
+  'amount' scope=9: 23, 23
+  'Long' scope=-1: 23

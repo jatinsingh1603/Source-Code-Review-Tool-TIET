@@ -1,0 +1,73 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+  4 parent=0 class
+  5 parent=4 function
+  6 parent=0 class
+  7 parent=6 function
+  8 parent=6 function
+symbols:
+  traits.php.txt:2:11 'Bank' module scope=-1 ref
+  traits.php.txt:2:16 'Support' module scope=-1 ref
+  traits.php.txt:4:7 'Loggable' class scope=0 def
+  traits.php.txt:6:20 'entries' field scope=1 def
+  traits.php.txt:8:21 'log' method scope=1 def
+  traits.php.txt:8:33 'message' parameter scope=2 def
+  traits.php.txt:8:53 'context' parameter scope=2 def
+  traits.php.txt:10:10 'this' variable scope=-1 ref
+  traits.php.txt:10:16 'entries' field scope=-1 ref
+  traits.php.txt:10:28 'sprintf' variable scope=-1 ref
+  traits.php.txt:10:46 'message' parameter scope=2 ref
+  traits.php.txt:10:55 'implode' variable scope=-1 ref
+  traits.php.txt:10:69 'context' parameter scope=2 ref
+  traits.php.txt:13:33 'channel' method scope=1 def
+  traits.php.txt:16:7 'Timestamps' class scope=0 def
+  traits.php.txt:18:21 'touch' method scope=4 def
+  traits.php.txt:20:17 'this' variable scope=-1 ref
+  traits.php.txt:20:23 'updated' field scope=-1 ref
+  traits.php.txt:20:33 'time' variable scope=-1 ref
+  traits.php.txt:24:7 'Audit' class scope=0 def
+  traits.php.txt:26:9 'Loggable' class scope=0 ref
+  traits.php.txt:26:19 'Timestamps' class scope=0 ref
+  traits.php.txt:27:9 'Loggable' class scope=0 ref
+  traits.php.txt:27:19 'log' constant scope=-1 ref
+  traits.php.txt:27:36 'writeLog' variable scope=-1 ref
+  traits.php.txt:30:24 'channel' method scope=6 def
+  traits.php.txt:35:21 '__get' method scope=6 def
+  traits.php.txt:35:35 'name' parameter scope=8 def
+  traits.php.txt:37:17 'this' variable scope=-1 ref
+  traits.php.txt:37:24 'name' parameter scope=8 ref
+extents:
+  'Loggable' traits.php.txt:4-14
+  'log' traits.php.txt:8-11
+  'channel' traits.php.txt:13:5
+  'Timestamps' traits.php.txt:16-22
+  'touch' traits.php.txt:18-21
+  'Audit' traits.php.txt:24-39
+  'channel' traits.php.txt:30-33
+  '__get' traits.php.txt:35-38
+references:
+  'Bank' scope=-1: 2
+  'Support' scope=-1: 2
+  'Loggable' scope=0: 4, 26, 27
+  'entries' scope=1: 6
+  'log' scope=1: 8
+  'message' scope=2: 8, 10
+  'context' scope=2: 8, 10
+  'this' scope=-1: 10, 20, 37
+  'entries' scope=-1: 10
+  'sprintf' scope=-1: 10
+  'implode' scope=-1: 10
+  'channel' scope=1: 13
+  'Timestamps' scope=0: 16, 26
+  'touch' scope=4: 18
+  'updated' scope=-1: 20
+  'time' scope=-1: 20
+  'Audit' scope=0: 24
+  'log' scope=-1: 27
+  'writeLog' scope=-1: 27
+  'channel' scope=6: 30
+  '__get' scope=6: 35
+  'name' scope=8: 35, 37

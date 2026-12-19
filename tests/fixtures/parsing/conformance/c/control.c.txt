@@ -1,0 +1,32 @@
+int classify(int code, const int *flags, int count)
+{
+    int total = 0;
+    switch (code) {
+    case 0:
+    case 1:
+        total = 1;
+        break;
+    default:
+        total = 2;
+    }
+    while (total < 10) {
+        total++;
+        if (total == 5) {
+            continue;
+        }
+    }
+    do {
+        total--;
+    } while (total > 0);
+    for (int i = 0; i < count; i++) {
+        if (flags[i] < 0) {
+            goto done;
+        } else if (flags[i] == 0) {
+            total += 2;
+        } else {
+            total -= 1;
+        }
+    }
+done:
+    return total > 0 ? total : -total;
+}

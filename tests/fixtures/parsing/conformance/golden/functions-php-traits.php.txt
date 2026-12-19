@@ -1,0 +1,16 @@
+method 'Loggable.log' ('log')
+  header 8:5-8:67
+  body   9:5-11:6
+  full   8:5-11:6
+method 'Timestamps.touch' ('touch')
+  header 18:5-18:33
+  body   19:5-21:6
+  full   18:5-21:6
+method 'Audit.channel' ('channel')
+  header 30:5-30:41
+  body   31:5-33:6
+  full   30:5-33:6
+method 'Audit.__get' ('__get')
+  header 35:5-35:47
+  body   36:5-38:6
+  full   35:5-38:6

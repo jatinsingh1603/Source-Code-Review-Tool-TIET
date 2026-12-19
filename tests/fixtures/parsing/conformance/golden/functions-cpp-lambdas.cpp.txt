@@ -1,0 +1,4 @@
+function 'totals' ('totals')
+  header 6:1-6:58
+  body   6:59-18:2
+  full   6:1-18:2

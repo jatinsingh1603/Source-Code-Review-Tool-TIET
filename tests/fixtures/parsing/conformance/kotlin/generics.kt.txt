@@ -1,0 +1,24 @@
+package bank.generic
+
+interface Repository<T : Any, in K> {
+    fun find(key: K): T?
+}
+
+class MemoryRepository<T : Any> : Repository<T, String> {
+    private val store = HashMap<String, T>()
+
+    override fun find(key: String): T? = store[key]
+
+    fun <R> mapAll(transform: (T) -> R): List<R> = store.values.map(transform)
+}
+
+fun <T> firstOrDefault(items: List<out T>, fallback: T): T where T : Comparable<T> =
+    items.minOrNull() ?: fallback
+
+inline fun <reified T> typeName(): String = T::class.simpleName ?: "unknown"
+
+enum class Currency(val symbol: String) {
+    INR("₹"), USD("$");
+
+    fun format(amount: Long) = "$symbol$amount"
+}

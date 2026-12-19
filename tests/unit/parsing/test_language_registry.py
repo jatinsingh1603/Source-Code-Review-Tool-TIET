@@ -86,6 +86,12 @@ def _doc_comment_cases() -> list[tuple[Language, str, str]]:
     return [
         (Language.JAVA, "case.java", "/** Docs about the thing. */\nclass A {}\n"),
         (Language.GO, "case.go", "package p\n\n// Docs about the thing.\nfunc F() {}\n"),
+        (Language.KOTLIN, "case.kt", "/** Docs about the thing. */\nclass A\n"),
+        (Language.PHP, "case.php", "<?php\n/** Docs about the thing. */\nclass A {}\n"),
+        (Language.CSHARP, "case.cs", "/// <summary>Docs about the thing.</summary>\nclass A {}\n"),
+        (Language.RUBY, "case.rb", "# Docs about the thing.\nclass A\nend\n"),
+        (Language.C, "case.c", "/** Docs about the thing. */\nint f(void);\n"),
+        (Language.CPP, "case.cpp", "/// Docs about the thing.\nint f();\n"),
     ]
 
 
@@ -152,3 +158,55 @@ def test_a_go_url_and_path_are_classified() -> None:
     text = 'package p\n\nvar u = "https://example.invalid/x"\nvar p = "/etc/passwd"\n'
     parsed = parse("a.go", Language.GO, text)
     assert [span.kind for span in parsed.string_literals()] == ["url", "path"]
+
+
+# --- E07-05b: the own string forms of Kotlin, PHP, C#, Ruby, C and C++ --------------------------
+
+
+def _strings(language: Language, path: str, text: str) -> list[tuple[str, int, int]]:
+    parsed = parse(path, language, text)
+    assert parsed.error_count == 0
+    return [
+        (span.raw_text, span.location.start_line, span.location.end_line)
+        for span in parsed.string_literals()
+    ]
+
+
+def test_a_kotlin_raw_string_is_one_string_and_a_char_is_not_a_string() -> None:
+    text = 'val s = """\none\ntwo"""\nval c = \'"\'\n'
+    assert _strings(Language.KOTLIN, "a.kt", text) == [("\none\ntwo", 1, 3)]
+
+
+def test_a_kotlin_template_keeps_its_expressions_out_of_the_string() -> None:
+    parsed = parse("a.kt", Language.KOTLIN, 'fun f(user: String) = "Dear $user!"\n')
+    assert "user" in [name for _, name in parsed.identifiers()]
+    assert all("$" not in span.raw_text for span in parsed.string_literals())
+
+
+def test_php_heredoc_lines_and_a_nowdoc_are_strings_without_overlap() -> None:
+    text = "<?php\n$h = <<<SQL\none\ntwo\nSQL;\n$n = <<<'T'\nraw\nT;\n"
+    spans = _strings(Language.PHP, "a.php", text)
+    assert spans == [("one", 3, 3), ("two", 4, 4), ("raw", 7, 7)]
+
+
+def test_csharp_verbatim_and_raw_strings_cover_their_content_only() -> None:
+    text = 'class A { string v = @"C:\\x"; string r = """\n  one\n  """; char c = \'"\'; }\n'
+    spans = _strings(Language.CSHARP, "a.cs", text)
+    assert [raw for raw, _, _ in spans] == ["C:\\x", "\n  one\n  "]
+
+
+def test_a_ruby_heredoc_and_a_percent_literal_are_strings() -> None:
+    text = "h = <<~SQL\n  one\n  two\nSQL\np = %q(a b)\n"
+    spans = _strings(Language.RUBY, "a.rb", text)
+    assert spans[0][1:] == (1, 4) and "one" in spans[0][0]
+    assert spans[1] == ("a b", 5, 5)
+
+
+def test_c_adjacent_literals_are_two_strings_and_a_char_is_not_one() -> None:
+    text = 'const char *s = "a" "b"; char c = \'"\';\n'
+    assert _strings(Language.C, "a.c", text) == [("a", 1, 1), ("b", 1, 1)]
+
+
+def test_a_cpp_raw_string_is_one_string_without_its_delimiters() -> None:
+    text = 'auto r = R"x(one\ntwo)x";\n'
+    assert _strings(Language.CPP, "a.cpp", text) == [("one\ntwo", 1, 2)]

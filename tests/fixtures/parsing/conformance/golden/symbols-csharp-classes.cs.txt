@@ -1,0 +1,98 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+  4 parent=1 function
+  5 parent=1 function
+  6 parent=1 function
+  7 parent=0 class
+  8 parent=7 function
+  9 parent=7 function
+  10 parent=7 function
+  11 parent=0 class
+  12 parent=0 class
+symbols:
+  classes.cs.txt:1:11 'Bank' module scope=-1 ref
+  classes.cs.txt:1:16 'Model' field scope=-1 ref
+  classes.cs.txt:4:27 'Holder' class scope=0 def
+  classes.cs.txt:6:26 'DefaultTier' field scope=1 def
+  classes.cs.txt:7:28 'count' field scope=1 def
+  classes.cs.txt:8:33 'name' field scope=1 def
+  classes.cs.txt:10:19 'Holder' class scope=0 ref
+  classes.cs.txt:10:33 'name' parameter scope=2 def
+  classes.cs.txt:10:43 'tier' parameter scope=2 def
+  classes.cs.txt:10:50 'DefaultTier' field scope=1 ref
+  classes.cs.txt:12:18 'name' field scope=-1 ref
+  classes.cs.txt:12:25 'name' parameter scope=2 ref
+  classes.cs.txt:13:13 'Tier' field scope=1 ref
+  classes.cs.txt:13:20 'tier' parameter scope=2 ref
+  classes.cs.txt:14:13 'count' field scope=1 ref
+  classes.cs.txt:17:20 'Tier' field scope=1 def
+  classes.cs.txt:19:23 'Name' field scope=1 def
+  classes.cs.txt:19:31 'name' field scope=1 ref
+  classes.cs.txt:21:32 'Label' method scope=1 def
+  classes.cs.txt:23:27 'Count' method scope=1 def
+  classes.cs.txt:23:38 'count' field scope=1 ref
+  classes.cs.txt:26:25 'Premium' class scope=0 def
+  classes.cs.txt:26:35 'Holder' class scope=0 ref
+  classes.cs.txt:26:43 'IComparable' variable scope=-1 ref
+  classes.cs.txt:26:55 'Premium' class scope=0 ref
+  classes.cs.txt:28:16 'Premium' class scope=0 ref
+  classes.cs.txt:28:31 'name' parameter scope=8 def
+  classes.cs.txt:28:44 'name' parameter scope=8 ref
+  classes.cs.txt:30:32 'Label' method scope=7 def
+  classes.cs.txt:30:54 'Name' variable scope=-1 ref
+  classes.cs.txt:32:20 'CompareTo' method scope=7 def
+  classes.cs.txt:32:30 'Premium' class scope=0 ref
+  classes.cs.txt:32:38 'other' parameter scope=10 def
+  classes.cs.txt:32:48 'Tier' variable scope=-1 ref
+  classes.cs.txt:32:53 'CompareTo' field scope=-1 ref
+  classes.cs.txt:32:63 'other' parameter scope=10 ref
+  classes.cs.txt:32:69 'Tier' field scope=-1 ref
+  classes.cs.txt:35:19 'Deposit' class scope=0 def
+  classes.cs.txt:35:32 'Amount' parameter scope=11 def
+  classes.cs.txt:35:47 'Reference' parameter scope=11 def
+  classes.cs.txt:37:19 'Point' class scope=0 def
+  classes.cs.txt:39:20 'X' field scope=12 def
+  classes.cs.txt:40:20 'Y' field scope=12 def
+extents:
+  'Holder' classes.cs.txt:4-24
+  'Holder' classes.cs.txt:10-15
+  'Label' classes.cs.txt:21:9
+  'Count' classes.cs.txt:23:9
+  'Premium' classes.cs.txt:26-33
+  'Premium' classes.cs.txt:28:9
+  'Label' classes.cs.txt:30:9
+  'CompareTo' classes.cs.txt:32:9
+  'Deposit' classes.cs.txt:35:5
+  'Point' classes.cs.txt:37-41
+references:
+  'Bank' scope=-1: 1
+  'Model' scope=-1: 1
+  'Holder' scope=0: 4, 10, 26
+  'DefaultTier' scope=1: 6, 10
+  'count' scope=1: 7, 14, 23
+  'name' scope=1: 8, 19
+  'name' scope=2: 10, 12
+  'tier' scope=2: 10, 13
+  'name' scope=-1: 12
+  'Tier' scope=1: 13, 17
+  'Name' scope=1: 19
+  'Label' scope=1: 21
+  'Count' scope=1: 23
+  'Premium' scope=0: 26, 26, 28, 32
+  'IComparable' scope=-1: 26
+  'name' scope=8: 28, 28
+  'Label' scope=7: 30
+  'Name' scope=-1: 30
+  'CompareTo' scope=7: 32
+  'other' scope=10: 32, 32
+  'Tier' scope=-1: 32, 32
+  'CompareTo' scope=-1: 32
+  'Deposit' scope=0: 35
+  'Amount' scope=11: 35
+  'Reference' scope=11: 35
+  'Point' scope=0: 37
+  'X' scope=12: 39
+  'Y' scope=12: 40

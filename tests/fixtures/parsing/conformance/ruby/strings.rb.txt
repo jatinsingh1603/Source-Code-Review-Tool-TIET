@@ -1,0 +1,22 @@
+# A line comment with "quotes".
+=begin
+A block comment.
+=end
+def render(user, balance)
+  single = 'plain #{user}'
+  double = "Dear #{user}, balance #{format('%.2f', balance)}"
+  heredoc = <<~SQL
+    SELECT * FROM accounts
+    WHERE owner = '#{user}'
+  SQL
+  raw = <<~'TXT'
+    raw #{text} stays
+  TXT
+  percent = %q(a 'quoted' string)
+  interpolated = %Q(owner #{user})
+  symbol = :"dynamic #{user}"
+  plain_symbol = :status
+  escaped = "tab\t newline\n quote\""
+  regex = /owner=(\w+)/
+  [single, double, heredoc, raw, percent, interpolated, symbol, plain_symbol, escaped, regex]
+end

@@ -1,0 +1,23 @@
+def totals(amounts, factor)
+  base = 10
+  doubled = amounts.map { |amount| amount * factor }
+  filtered = doubled.select do |value|
+    value > base
+  end
+  sum = 0
+  filtered.each_with_index { |item, index| sum += item + index }
+  adder = lambda { |left, right| left + right }
+  arrow = ->(x, y = 1) { x * y }
+  reduced = filtered.reduce(0) { |acc, (first, *rest)| adder.call(acc, first) }
+  proc_obj = proc { |a| a.to_s }
+  yielded = block_given? ? yield(sum) : sum
+  [sum, reduced, arrow.(2), proc_obj.call(1), yielded]
+end
+
+def each_pair(hash, &block)
+  hash.each { |key, value| block.call(key, value) }
+end
+
+[1, 2].each do |n; shadow|
+  shadow = n
+end

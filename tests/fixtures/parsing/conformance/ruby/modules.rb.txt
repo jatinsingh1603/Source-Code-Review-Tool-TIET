@@ -1,0 +1,35 @@
+module Bank
+  VERSION = '1.0'
+
+  module Loggable
+    def self.included(base)
+      base.extend(ClassMethods)
+    end
+
+    module ClassMethods
+      def channel(name = nil)
+        @channel = name if name
+        @channel
+      end
+    end
+
+    def log(message, *context, **options)
+      $stderr.puts("#{self.class.channel} #{message} #{context.join(',')} #{options}")
+    end
+  end
+
+  class Audit
+    include Loggable
+    channel 'audit'
+
+    define_method(:touch) { @updated_at = Time.now }
+
+    def method_missing(name, *args)
+      name.to_s.start_with?('find_') ? args.first : super
+    end
+
+    def respond_to_missing?(name, include_private = false)
+      name.to_s.start_with?('find_') || super
+    end
+  end
+end

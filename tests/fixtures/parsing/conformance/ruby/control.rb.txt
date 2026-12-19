@@ -1,0 +1,37 @@
+def classify(code, flags)
+  kind = case code
+         when ..-1 then 'negative'
+         when 0..9 then 'digit'
+         else 'other'
+         end
+  label = if code.zero?
+            'zero'
+          elsif code.positive?
+            'positive'
+          else
+            'negative'
+          end
+  count = 0
+  while count < 3
+    count += 1
+    next if count == 2
+  end
+  until count.zero?
+    count -= 1
+  end
+  for flag in flags
+    break if flag == 'x'
+  end
+  begin
+    Integer(kind)
+  rescue ArgumentError => error
+    count = error.message.length
+  ensure
+    count += 1
+  end
+  value = flags.first || 'none'
+  unless value.empty?
+    value = value.upcase
+  end
+  "#{kind}#{label}#{value}#{count}"
+end

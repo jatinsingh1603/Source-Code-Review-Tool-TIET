@@ -1,0 +1,51 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+symbols:
+  strings.cs.txt:1:11 'Bank' module scope=-1 ref
+  strings.cs.txt:1:16 'Text' field scope=-1 ref
+  strings.cs.txt:4:25 'Render' class scope=0 def
+  strings.cs.txt:8:29 'Greeting' field scope=1 def
+  strings.cs.txt:10:30 'Line' method scope=1 def
+  strings.cs.txt:10:42 'user' parameter scope=2 def
+  strings.cs.txt:10:56 'balance' parameter scope=2 def
+  strings.cs.txt:12:17 'plain' variable scope=2 def
+  strings.cs.txt:13:17 'interpolated' variable scope=2 def
+  strings.cs.txt:13:40 'user' parameter scope=2 ref
+  strings.cs.txt:13:56 'balance' parameter scope=2 ref
+  strings.cs.txt:14:17 'verbatim' variable scope=2 def
+  strings.cs.txt:15:17 'raw' variable scope=2 def
+  strings.cs.txt:19:17 'escaped' variable scope=2 def
+  strings.cs.txt:20:17 'ch' variable scope=2 def
+  strings.cs.txt:21:20 'plain' variable scope=2 ref
+  strings.cs.txt:21:28 'interpolated' variable scope=2 ref
+  strings.cs.txt:21:43 'verbatim' variable scope=2 ref
+  strings.cs.txt:21:54 'raw' variable scope=2 ref
+  strings.cs.txt:21:60 'escaped' variable scope=2 ref
+  strings.cs.txt:21:70 'ch' variable scope=2 ref
+  strings.cs.txt:26:30 'Documented' method scope=1 def
+  strings.cs.txt:26:48 'user' parameter scope=3 def
+  strings.cs.txt:26:57 'Line' method scope=1 ref
+  strings.cs.txt:26:62 'user' parameter scope=3 ref
+extents:
+  'Render' strings.cs.txt:4-27
+  'Line' strings.cs.txt:10-22
+  'Documented' strings.cs.txt:26:9
+references:
+  'Bank' scope=-1: 1
+  'Text' scope=-1: 1
+  'Render' scope=0: 4
+  'Greeting' scope=1: 8
+  'Line' scope=1: 10, 26
+  'user' scope=2: 10, 13
+  'balance' scope=2: 10, 13
+  'plain' scope=2: 12, 21
+  'interpolated' scope=2: 13, 21
+  'verbatim' scope=2: 14, 21
+  'raw' scope=2: 15, 21
+  'escaped' scope=2: 19, 21
+  'ch' scope=2: 20, 21
+  'Documented' scope=1: 26
+  'user' scope=3: 26, 26

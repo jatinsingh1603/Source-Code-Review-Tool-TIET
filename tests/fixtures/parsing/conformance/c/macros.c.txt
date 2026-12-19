@@ -1,0 +1,25 @@
+#include <stdio.h>
+#include "bank/ledger.h"
+
+#define MAX_ACCOUNTS 128
+#define SQUARE(value) ((value) * (value))
+#ifndef LEDGER_NAME
+#define LEDGER_NAME "default"
+#endif
+
+#if defined(DEBUG)
+static int verbose = 1;
+#else
+static int verbose = 0;
+#endif
+
+static int ledger_size = MAX_ACCOUNTS;
+
+int report(int count)
+{
+    int squared = SQUARE(count);
+    if (verbose) {
+        printf("%s %d\n", LEDGER_NAME, squared);
+    }
+    return squared < ledger_size;
+}

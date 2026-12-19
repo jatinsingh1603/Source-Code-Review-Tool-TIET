@@ -1,0 +1,24 @@
+package bank.flow
+
+fun totals(amounts: List<Long>): Long {
+    val doubled = amounts.map { it * 2 }
+    val filtered = doubled.filter { amount -> amount > 10 }
+    var sum = 0L
+    filtered.forEach { sum += it }
+    val adder: (Long, Long) -> Long = { a, b -> a + b }
+    val reduced = filtered.fold(0L) { acc, next -> adder(acc, next) }
+    val (first, second) = Pair(sum, reduced)
+    val pairs = mapOf(1 to "a").map { (key, value) -> "$key=$value" }
+    return first + second + pairs.size
+}
+
+fun String.masked(keep: Int = 4): String = takeLast(keep).padStart(length, '*')
+
+inline fun <T> retry(times: Int, block: () -> T): T {
+    repeat(times - 1) {
+        runCatching(block).onSuccess { result -> return result }
+    }
+    return block()
+}
+
+val anonymous = fun(x: Int): Int { return x + 1 }

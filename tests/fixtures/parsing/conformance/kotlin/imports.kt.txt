@@ -1,0 +1,18 @@
+package bank.service
+
+import java.util.UUID
+import java.time.Instant as Moment
+import kotlinx.coroutines.*
+import bank.model.Holder
+import io.ktor.server.application.Application
+
+typealias Handler = (Holder) -> Unit
+
+fun handle(app: Application, handler: Handler): String {
+    val id = UUID.randomUUID()
+    val now = Moment.now()
+    runBlocking {
+        launch { handler(Holder.create(id.toString())) }
+    }
+    return "$id@$now"
+}

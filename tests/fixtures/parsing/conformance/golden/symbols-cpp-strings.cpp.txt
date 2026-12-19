@@ -1,0 +1,66 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+symbols:
+  strings.cpp.txt:7:11 'bank' module scope=0 def
+  strings.cpp.txt:7:17 'text' module scope=0 def
+  strings.cpp.txt:9:23 'kGreeting' variable scope=0 def
+  strings.cpp.txt:15:1 'std' variable scope=-1 ref
+  strings.cpp.txt:15:6 'string' field scope=-1 ref
+  strings.cpp.txt:15:13 'render' function scope=0 def
+  strings.cpp.txt:15:26 'std' variable scope=-1 ref
+  strings.cpp.txt:15:31 'string' field scope=-1 ref
+  strings.cpp.txt:15:39 'user' parameter scope=1 def
+  strings.cpp.txt:15:52 'balance' parameter scope=1 def
+  strings.cpp.txt:16:5 'std' variable scope=-1 ref
+  strings.cpp.txt:16:10 'string' field scope=-1 ref
+  strings.cpp.txt:16:17 'plain' variable scope=1 def
+  strings.cpp.txt:17:5 'std' variable scope=-1 ref
+  strings.cpp.txt:17:10 'string' field scope=-1 ref
+  strings.cpp.txt:17:17 'escaped' variable scope=1 def
+  strings.cpp.txt:18:5 'std' variable scope=-1 ref
+  strings.cpp.txt:18:10 'string' field scope=-1 ref
+  strings.cpp.txt:18:17 'raw' variable scope=1 def
+  strings.cpp.txt:19:10 'utf8' variable scope=1 def
+  strings.cpp.txt:20:10 'wide' variable scope=1 def
+  strings.cpp.txt:21:10 'letter' variable scope=1 def
+  strings.cpp.txt:22:21 'std' variable scope=-1 ref
+  strings.cpp.txt:22:26 'string_literals' field scope=-1 ref
+  strings.cpp.txt:23:10 'suffixed' variable scope=1 def
+  strings.cpp.txt:24:12 'std' variable scope=-1 ref
+  strings.cpp.txt:24:17 'format' field scope=-1 ref
+  strings.cpp.txt:24:39 'kGreeting' variable scope=0 ref
+  strings.cpp.txt:24:50 'plain' variable scope=1 ref
+  strings.cpp.txt:24:57 'escaped' variable scope=1 ref
+  strings.cpp.txt:24:66 'raw' variable scope=1 ref
+  strings.cpp.txt:24:73 'suffixed' variable scope=1 ref
+  strings.cpp.txt:24:84 'letter' variable scope=1 ref
+  strings.cpp.txt:25:12 'user' parameter scope=1 ref
+  strings.cpp.txt:25:19 'std' variable scope=-1 ref
+  strings.cpp.txt:25:24 'to_string' field scope=-1 ref
+  strings.cpp.txt:25:34 'balance' parameter scope=1 ref
+  strings.cpp.txt:25:46 'wide' variable scope=1 ref
+  strings.cpp.txt:25:69 'reinterpret_cast' variable scope=-1 ref
+  strings.cpp.txt:25:99 'utf8' variable scope=1 ref
+extents:
+  'render' strings.cpp.txt:15-26
+references:
+  'bank' scope=0: 7
+  'text' scope=0: 7
+  'kGreeting' scope=0: 9, 24
+  'std' scope=-1: 15, 15, 16, 17, 18, 22, 24, 25
+  'string' scope=-1: 15, 15, 16, 17, 18
+  'render' scope=0: 15
+  'user' scope=1: 15, 25
+  'balance' scope=1: 15, 25
+  'plain' scope=1: 16, 24
+  'escaped' scope=1: 17, 24
+  'raw' scope=1: 18, 24
+  'utf8' scope=1: 19, 25
+  'wide' scope=1: 20, 25
+  'letter' scope=1: 21, 24
+  'string_literals' scope=-1: 22
+  'suffixed' scope=1: 23, 24
+  'format' scope=-1: 24
+  'to_string' scope=-1: 25
+  'reinterpret_cast' scope=-1: 25

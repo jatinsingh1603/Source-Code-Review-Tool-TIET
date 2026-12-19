@@ -1,0 +1,12 @@
+method 'MemoryRepository.Find' ('Find')
+  header 16:9-16:35
+  body   16:36-16:92
+  full   16:9-16:92
+method 'MemoryRepository.MapAll' ('MapAll')
+  header 18:9-18:80
+  body   19:9-24:10
+  full   18:9-24:10
+method 'Wallet.Raise' ('Raise')
+  header 33:9-33:28
+  body   33:29-33:71
+  full   33:9-33:71

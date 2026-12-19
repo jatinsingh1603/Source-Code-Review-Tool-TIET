@@ -1,0 +1,12 @@
+method 'MemoryRepository.find' ('find')
+  header 10:5-10:48
+  body   10:49-16:6
+  full   10:5-16:6
+method 'MemoryRepository.map_all' ('map_all')
+  header 19:5-19:37
+  body   19:38-25:6
+  full   19:5-25:6
+function 'twice' ('twice')
+  header 35:1-35:17
+  body   35:18-35:43
+  full   35:1-35:43

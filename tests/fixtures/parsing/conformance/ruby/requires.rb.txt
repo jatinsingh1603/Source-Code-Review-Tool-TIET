@@ -1,0 +1,18 @@
+require 'json'
+require 'net/http'
+require_relative 'lib/ledger'
+require_relative '../shared/config'
+require 'rails'
+
+module Bank
+  module Service
+    class Transfer
+      def call(from, to, amount)
+        payload = JSON.generate(from: from, to: to, amount: amount)
+        uri = URI('https://example.invalid/transfer')
+        Net::HTTP.post(uri, payload)
+        Ledger.record(amount)
+      end
+    end
+  end
+end

@@ -1,0 +1,42 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+  3 parent=2 block
+  4 parent=3 block
+symbols:
+  macros.c.txt:4:9 'MAX_ACCOUNTS' constant scope=0 def
+  macros.c.txt:5:9 'SQUARE' function scope=0 def
+  macros.c.txt:5:16 'value' parameter scope=1 def
+  macros.c.txt:6:9 'LEDGER_NAME' constant scope=0 ref
+  macros.c.txt:7:9 'LEDGER_NAME' constant scope=0 def
+  macros.c.txt:10:13 'DEBUG' variable scope=-1 ref
+  macros.c.txt:11:12 'verbose' variable scope=0 def
+  macros.c.txt:13:12 'verbose' variable scope=0 def
+  macros.c.txt:16:12 'ledger_size' variable scope=0 def
+  macros.c.txt:16:26 'MAX_ACCOUNTS' constant scope=0 ref
+  macros.c.txt:18:5 'report' function scope=0 def
+  macros.c.txt:18:16 'count' parameter scope=2 def
+  macros.c.txt:20:9 'squared' variable scope=2 def
+  macros.c.txt:20:19 'SQUARE' function scope=0 ref
+  macros.c.txt:20:26 'count' parameter scope=2 ref
+  macros.c.txt:21:9 'verbose' variable scope=0 ref
+  macros.c.txt:22:9 'printf' variable scope=-1 ref
+  macros.c.txt:22:27 'LEDGER_NAME' constant scope=0 ref
+  macros.c.txt:22:40 'squared' variable scope=2 ref
+  macros.c.txt:24:12 'squared' variable scope=2 ref
+  macros.c.txt:24:22 'ledger_size' variable scope=0 ref
+extents:
+  'report' macros.c.txt:18-25
+references:
+  'MAX_ACCOUNTS' scope=0: 4, 16
+  'SQUARE' scope=0: 5, 20
+  'value' scope=1: 5
+  'LEDGER_NAME' scope=0: 6, 7, 22
+  'DEBUG' scope=-1: 10
+  'verbose' scope=0: 11, 13, 21
+  'ledger_size' scope=0: 16, 24
+  'report' scope=0: 18
+  'count' scope=2: 18, 20
+  'squared' scope=2: 20, 22, 24
+  'printf' scope=-1: 22

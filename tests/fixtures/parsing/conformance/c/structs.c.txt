@@ -1,0 +1,39 @@
+#include <stdint.h>
+#include <string.h>
+
+/* An account record. */
+struct account {
+    char owner[32];
+    int64_t balance;
+    struct account *next;
+};
+
+union amount {
+    int64_t cents;
+    double units;
+};
+
+typedef struct {
+    int x;
+    int y;
+} point_t;
+
+enum tier { TIER_LOW = 1, TIER_HIGH = 2 };
+
+static struct account *find(struct account *head, const char *owner)
+{
+    for (struct account *cursor = head; cursor != NULL; cursor = cursor->next) {
+        if (strcmp(cursor->owner, owner) == 0) {
+            return cursor;
+        }
+    }
+    return NULL;
+}
+
+point_t shift(point_t origin, int dx)
+{
+    point_t moved = { .x = origin.x + dx, .y = origin.y };
+    union amount value;
+    value.cents = (int64_t)dx;
+    return moved;
+}

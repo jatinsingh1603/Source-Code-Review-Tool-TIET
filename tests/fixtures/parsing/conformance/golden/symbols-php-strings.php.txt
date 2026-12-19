@@ -1,0 +1,49 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+symbols:
+  strings.php.txt:6:10 'render' function scope=0 def
+  strings.php.txt:6:25 'user' parameter scope=1 def
+  strings.php.txt:6:38 'balance' parameter scope=1 def
+  strings.php.txt:8:6 'single' variable scope=1 def
+  strings.php.txt:9:6 'double' variable scope=1 def
+  strings.php.txt:9:22 'user' parameter scope=1 ref
+  strings.php.txt:9:38 'balance' parameter scope=1 ref
+  strings.php.txt:10:6 'complex' variable scope=1 def
+  strings.php.txt:10:26 'this' variable scope=-1 ref
+  strings.php.txt:10:32 'owner' field scope=-1 ref
+  strings.php.txt:10:39 'name' field scope=-1 ref
+  strings.php.txt:10:51 'user' parameter scope=1 ref
+  strings.php.txt:11:6 'heredoc' variable scope=1 def
+  strings.php.txt:12:44 'user' parameter scope=1 ref
+  strings.php.txt:14:6 'nowdoc' variable scope=1 def
+  strings.php.txt:17:6 'escaped' variable scope=1 def
+  strings.php.txt:18:13 'single' variable scope=1 ref
+  strings.php.txt:18:23 'double' variable scope=1 ref
+  strings.php.txt:18:33 'complex' variable scope=1 ref
+  strings.php.txt:18:44 'heredoc' variable scope=1 ref
+  strings.php.txt:18:55 'nowdoc' variable scope=1 ref
+  strings.php.txt:18:65 'escaped' variable scope=1 ref
+  strings.php.txt:25:10 'documented' function scope=0 def
+  strings.php.txt:25:29 'user' parameter scope=2 def
+  strings.php.txt:27:12 'render' function scope=0 ref
+  strings.php.txt:27:20 'user' parameter scope=2 ref
+extents:
+  'render' strings.php.txt:6-19
+  'documented' strings.php.txt:25-28
+references:
+  'render' scope=0: 6, 27
+  'user' scope=1: 6, 9, 10, 12
+  'balance' scope=1: 6, 9
+  'single' scope=1: 8, 18
+  'double' scope=1: 9, 18
+  'complex' scope=1: 10, 18
+  'this' scope=-1: 10
+  'owner' scope=-1: 10
+  'name' scope=-1: 10
+  'heredoc' scope=1: 11, 18
+  'nowdoc' scope=1: 14, 18
+  'escaped' scope=1: 17, 18
+  'documented' scope=0: 25
+  'user' scope=2: 25, 27

@@ -1,0 +1,42 @@
+<?php
+namespace Bank\Model;
+
+/** An account holder. */
+abstract class Holder implements \JsonSerializable
+{
+    public const DEFAULT_TIER = 1;
+    protected static int $count = 0;
+    private array $tags = [];
+
+    public function __construct(private string $name, protected int $tier = self::DEFAULT_TIER)
+    {
+        static::$count++;
+    }
+
+    abstract public function label(): string;
+
+    public function jsonSerialize(): mixed
+    {
+        return ['name' => $this->name, 'tier' => $this->tier];
+    }
+
+    public static function count(): int
+    {
+        return self::$count;
+    }
+}
+
+final class Premium extends Holder
+{
+    use \Bank\Support\Loggable;
+
+    public function label(): string
+    {
+        return "premium " . parent::DEFAULT_TIER;
+    }
+}
+
+interface Repository
+{
+    public function find(string $key): ?Holder;
+}

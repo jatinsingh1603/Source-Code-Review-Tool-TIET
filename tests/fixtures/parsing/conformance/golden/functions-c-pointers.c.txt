@@ -1,0 +1,12 @@
+function 'by_value' ('by_value')
+  header 5:1-5:57
+  body   6:1-10:2
+  full   5:1-10:2
+function 'sorted_copy' ('sorted_copy')
+  header 12:1-12:70
+  body   13:1-23:2
+  full   12:1-23:2
+function 'release' ('release')
+  header 25:1-25:25
+  body   26:1-29:2
+  full   25:1-29:2

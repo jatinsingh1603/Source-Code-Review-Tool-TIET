@@ -1,0 +1,37 @@
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+std::string classify(int code, const std::vector<std::string>& flags) {
+    std::string kind;
+    switch (code) {
+    case 0:
+    case 1:
+        kind = "low";
+        break;
+    default:
+        kind = "high";
+    }
+    int count = 0;
+    while (count < 3) {
+        ++count;
+        if (count == 2) continue;
+    }
+    do {
+        --count;
+    } while (count > 0);
+    for (const auto& flag : flags) {
+        if (flag == "x") break;
+    }
+    if (auto found = flags.empty() ? -1 : 0; found >= 0) {
+        kind += flags[static_cast<size_t>(found)];
+    }
+    try {
+        count = std::stoi(kind);
+    } catch (const std::invalid_argument& error) {
+        count = static_cast<int>(std::string(error.what()).size());
+    } catch (...) {
+        throw;
+    }
+    return kind + std::to_string(count);
+}

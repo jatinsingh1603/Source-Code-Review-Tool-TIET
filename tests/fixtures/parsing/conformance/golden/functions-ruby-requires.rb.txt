@@ -1,0 +1,4 @@
+method 'Bank.Service.Transfer.call' ('call')
+  header 10:7-10:33
+  body   11:9-15:10
+  full   10:7-15:10

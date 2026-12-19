@@ -1,0 +1,8 @@
+function 'render' ('render')
+  header 8:1-8:50
+  body   8:51-18:2
+  full   8:1-18:2
+function 'documented' ('documented')
+  header 24:1-24:29
+  body   24:30-24:49
+  full   24:1-24:49

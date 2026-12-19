@@ -1,0 +1,55 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+symbols:
+  strings.kt.txt:1:9 'bank' module scope=-1 ref
+  strings.kt.txt:1:14 'text' module scope=-1 ref
+  strings.kt.txt:4:11 'GREETING' constant scope=0 def
+  strings.kt.txt:8:5 'render' function scope=0 def
+  strings.kt.txt:8:12 'user' parameter scope=1 def
+  strings.kt.txt:8:18 'String' variable scope=-1 ref
+  strings.kt.txt:8:26 'balance' parameter scope=1 def
+  strings.kt.txt:8:35 'Double' variable scope=-1 ref
+  strings.kt.txt:8:44 'String' variable scope=-1 ref
+  strings.kt.txt:9:9 'plain' variable scope=1 def
+  strings.kt.txt:10:9 'template' variable scope=1 def
+  strings.kt.txt:10:27 'user' parameter scope=1 ref
+  strings.kt.txt:10:58 'format' field scope=-1 ref
+  strings.kt.txt:10:65 'balance' parameter scope=1 ref
+  strings.kt.txt:11:9 'raw' variable scope=1 def
+  strings.kt.txt:13:25 'user' parameter scope=1 ref
+  strings.kt.txt:14:9 'trimIndent' field scope=-1 ref
+  strings.kt.txt:15:9 'escaped' variable scope=1 def
+  strings.kt.txt:16:9 'ch' variable scope=1 def
+  strings.kt.txt:17:12 'plain' variable scope=1 ref
+  strings.kt.txt:17:20 'template' variable scope=1 ref
+  strings.kt.txt:17:31 'raw' variable scope=1 ref
+  strings.kt.txt:17:37 'escaped' variable scope=1 ref
+  strings.kt.txt:17:47 'ch' variable scope=1 ref
+  strings.kt.txt:24:5 'documented' function scope=0 def
+  strings.kt.txt:24:16 'user' parameter scope=2 def
+  strings.kt.txt:24:22 'String' variable scope=-1 ref
+  strings.kt.txt:24:32 'render' function scope=0 ref
+  strings.kt.txt:24:39 'user' parameter scope=2 ref
+extents:
+  'render' strings.kt.txt:8-18
+  'documented' strings.kt.txt:24:1
+references:
+  'bank' scope=-1: 1
+  'text' scope=-1: 1
+  'GREETING' scope=0: 4
+  'render' scope=0: 8, 24
+  'user' scope=1: 8, 10, 13
+  'String' scope=-1: 8, 8, 24
+  'balance' scope=1: 8, 10
+  'Double' scope=-1: 8
+  'plain' scope=1: 9, 17
+  'template' scope=1: 10, 17
+  'format' scope=-1: 10
+  'raw' scope=1: 11, 17
+  'trimIndent' scope=-1: 14
+  'escaped' scope=1: 15, 17
+  'ch' scope=1: 16, 17
+  'documented' scope=0: 24
+  'user' scope=2: 24, 24

@@ -1,0 +1,4 @@
+method 'Classifier.Classify' ('Classify')
+  header 5:9-5:64
+  body   6:9-48:10
+  full   5:9-48:10

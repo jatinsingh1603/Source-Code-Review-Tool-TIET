@@ -1,0 +1,76 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+  3 parent=0 function
+  4 parent=3 block
+  5 parent=4 block
+  6 parent=0 function
+  7 parent=6 block
+  8 parent=0 function
+  9 parent=8 function
+symbols:
+  functions.c.txt:3:12 'counter' variable scope=0 def
+  functions.c.txt:5:5 'increment' function scope=0 def
+  functions.c.txt:6:19 'twice' function scope=0 def
+  functions.c.txt:6:29 'value' parameter scope=2 def
+  functions.c.txt:6:45 'value' parameter scope=2 ref
+  functions.c.txt:8:5 'sum' function scope=0 def
+  functions.c.txt:8:13 'count' parameter scope=3 def
+  functions.c.txt:10:5 'va_list' variable scope=-1 ref
+  functions.c.txt:10:13 'args' variable scope=3 def
+  functions.c.txt:11:9 'total' variable scope=3 def
+  functions.c.txt:12:5 'va_start' variable scope=-1 ref
+  functions.c.txt:12:14 'args' variable scope=3 ref
+  functions.c.txt:12:20 'count' parameter scope=3 ref
+  functions.c.txt:13:14 'index' variable scope=4 def
+  functions.c.txt:13:25 'index' variable scope=4 ref
+  functions.c.txt:13:33 'count' parameter scope=3 ref
+  functions.c.txt:13:40 'index' variable scope=4 ref
+  functions.c.txt:14:9 'total' variable scope=3 ref
+  functions.c.txt:14:18 'va_arg' variable scope=-1 ref
+  functions.c.txt:14:25 'args' variable scope=3 ref
+  functions.c.txt:14:31 'int' variable scope=-1 ref
+  functions.c.txt:16:5 'va_end' variable scope=-1 ref
+  functions.c.txt:16:12 'args' variable scope=3 ref
+  functions.c.txt:17:12 'total' variable scope=3 ref
+  functions.c.txt:20:5 'increment' function scope=0 def
+  functions.c.txt:22:16 'calls' variable scope=6 def
+  functions.c.txt:23:5 'calls' variable scope=6 ref
+  functions.c.txt:24:5 'counter' variable scope=0 ref
+  functions.c.txt:24:16 'twice' function scope=0 ref
+  functions.c.txt:24:22 'calls' variable scope=6 ref
+  functions.c.txt:26:13 'counter' variable scope=7 def
+  functions.c.txt:26:23 'calls' variable scope=6 ref
+  functions.c.txt:27:9 'calls' variable scope=6 ref
+  functions.c.txt:27:17 'counter' variable scope=7 ref
+  functions.c.txt:29:12 'counter' variable scope=0 ref
+  functions.c.txt:32:7 'pick' function scope=0 def
+  functions.c.txt:32:16 'which' parameter scope=9 def
+  functions.c.txt:34:11 'which' variable scope=-1 ref
+  functions.c.txt:35:12 'increment' function scope=0 ref
+extents:
+  'twice' functions.c.txt:6:1
+  'sum' functions.c.txt:8-18
+  'increment' functions.c.txt:20-30
+  'pick' functions.c.txt:32-36
+references:
+  'counter' scope=0: 3, 24, 29
+  'increment' scope=0: 5, 20, 35
+  'twice' scope=0: 6, 24
+  'value' scope=2: 6, 6
+  'sum' scope=0: 8
+  'count' scope=3: 8, 12, 13
+  'va_list' scope=-1: 10
+  'args' scope=3: 10, 12, 14, 16
+  'total' scope=3: 11, 14, 17
+  'va_start' scope=-1: 12
+  'index' scope=4: 13, 13, 13
+  'va_arg' scope=-1: 14
+  'int' scope=-1: 14
+  'va_end' scope=-1: 16
+  'calls' scope=6: 22, 23, 24, 26, 27
+  'counter' scope=7: 26, 27
+  'pick' scope=0: 32
+  'which' scope=9: 32
+  'which' scope=-1: 34

@@ -1,0 +1,50 @@
+namespace Bank.Control
+{
+    public static class Classifier
+    {
+        public static string Classify(int code, string[] flags)
+        {
+            var kind = code switch
+            {
+                < 0 => "negative",
+                >= 0 and < 10 => "digit",
+                _ => "other",
+            };
+            string label;
+            switch (code)
+            {
+                case 0:
+                case 1:
+                    label = "low";
+                    break;
+                default:
+                    label = "high";
+                    break;
+            }
+            var count = 0;
+            while (count < 3)
+            {
+                count++;
+                if (count == 2) continue;
+            }
+            do { count--; } while (count > 0);
+            for (var i = 0; i < flags.Length; i++)
+            {
+                if (flags[i] == "x") break;
+            }
+            try
+            {
+                count = int.Parse(kind);
+            }
+            catch (System.FormatException error) when (error.Message.Length > 0)
+            {
+                count = -1;
+            }
+            finally
+            {
+                count++;
+            }
+            return kind + label + (flags.Length > 0 ? flags[0] : "none") + count;
+        }
+    }
+}

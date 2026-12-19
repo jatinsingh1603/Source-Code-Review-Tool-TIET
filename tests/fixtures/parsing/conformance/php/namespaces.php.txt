@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+
+namespace Bank\Service;
+
+use Bank\Model\Holder;
+use Bank\Model\{Premium, Repository as Repo};
+use Psr\Log\LoggerInterface;
+use function Bank\Support\format_amount;
+use const Bank\Support\CURRENCY;
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+final class TransferService
+{
+    public function __construct(private Repo $repo, private LoggerInterface $logger)
+    {
+    }
+
+    public function transfer(string $from, string $to, int $amount): string
+    {
+        $source = $this->repo->find($from) ?? throw new \RuntimeException('missing');
+        $this->logger->info(format_amount($amount) . CURRENCY);
+        return $source instanceof Premium ? 'fast' : 'normal';
+    }
+}

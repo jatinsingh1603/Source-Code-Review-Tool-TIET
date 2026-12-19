@@ -1,0 +1,27 @@
+#include <filesystem>
+#include <iostream>
+#include "bank/ledger.hpp"
+
+namespace fs = std::filesystem;
+using std::string;
+
+namespace bank {
+namespace detail {
+int helper(int value) { return value + 1; }
+}  // namespace detail
+
+namespace {
+int hidden = 3;
+}
+
+inline namespace v2 {
+string version() { return "2"; }
+}
+
+int report(const fs::path& root) {
+    using namespace detail;
+    std::cout << root.string() << version() << '\n';
+    return helper(hidden) + ::bank::detail::helper(0);
+}
+
+}  // namespace bank

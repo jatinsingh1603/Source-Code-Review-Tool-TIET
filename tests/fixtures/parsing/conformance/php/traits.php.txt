@@ -1,0 +1,39 @@
+<?php
+namespace Bank\Support;
+
+trait Loggable
+{
+    private array $entries = [];
+
+    public function log(string $message, string ...$context): void
+    {
+        $this->entries[] = sprintf('%s %s', $message, implode(',', $context));
+    }
+
+    abstract protected function channel(): string;
+}
+
+trait Timestamps
+{
+    public function touch(): int
+    {
+        return $this->updated = time();
+    }
+}
+
+class Audit
+{
+    use Loggable, Timestamps {
+        Loggable::log as protected writeLog;
+    }
+
+    protected function channel(): string
+    {
+        return 'audit';
+    }
+
+    public function __get(string $name): mixed
+    {
+        return $this->$name ?? null;
+    }
+}

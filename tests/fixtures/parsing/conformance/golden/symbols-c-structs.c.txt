@@ -1,0 +1,116 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 class
+  3 parent=0 class
+  4 parent=0 class
+  5 parent=0 class
+  6 parent=0 function
+  7 parent=6 class
+  8 parent=6 function
+  9 parent=8 class
+  10 parent=6 block
+  11 parent=10 class
+  12 parent=10 block
+  13 parent=12 block
+  14 parent=13 block
+  15 parent=0 function
+  16 parent=15 class
+symbols:
+  structs.c.txt:5:8 'account' class scope=0 def
+  structs.c.txt:6:10 'owner' field scope=1 def
+  structs.c.txt:7:13 'balance' field scope=1 def
+  structs.c.txt:8:12 'account' class scope=1 def
+  structs.c.txt:8:21 'next' field scope=1 def
+  structs.c.txt:11:7 'amount' class scope=0 def
+  structs.c.txt:12:13 'cents' field scope=3 def
+  structs.c.txt:13:12 'units' field scope=3 def
+  structs.c.txt:17:9 'x' field scope=4 def
+  structs.c.txt:18:9 'y' field scope=4 def
+  structs.c.txt:19:3 'point_t' class scope=0 def
+  structs.c.txt:21:6 'tier' class scope=0 def
+  structs.c.txt:21:13 'TIER_LOW' constant scope=5 def
+  structs.c.txt:21:27 'TIER_HIGH' constant scope=5 def
+  structs.c.txt:23:15 'account' class scope=6 def
+  structs.c.txt:23:24 'find' function scope=0 def
+  structs.c.txt:23:36 'account' class scope=8 def
+  structs.c.txt:23:45 'head' parameter scope=8 def
+  structs.c.txt:23:63 'owner' parameter scope=8 def
+  structs.c.txt:25:17 'account' class scope=10 def
+  structs.c.txt:25:26 'cursor' variable scope=10 def
+  structs.c.txt:25:35 'head' variable scope=-1 ref
+  structs.c.txt:25:41 'cursor' variable scope=10 ref
+  structs.c.txt:25:57 'cursor' variable scope=10 ref
+  structs.c.txt:25:66 'cursor' variable scope=10 ref
+  structs.c.txt:25:74 'next' field scope=-1 ref
+  structs.c.txt:26:13 'strcmp' variable scope=-1 ref
+  structs.c.txt:26:20 'cursor' variable scope=10 ref
+  structs.c.txt:26:28 'owner' field scope=-1 ref
+  structs.c.txt:26:35 'owner' variable scope=-1 ref
+  structs.c.txt:27:20 'cursor' variable scope=10 ref
+  structs.c.txt:33:1 'point_t' class scope=0 ref
+  structs.c.txt:33:9 'shift' function scope=0 def
+  structs.c.txt:33:15 'point_t' class scope=0 ref
+  structs.c.txt:33:23 'origin' parameter scope=15 def
+  structs.c.txt:33:35 'dx' parameter scope=15 def
+  structs.c.txt:35:5 'point_t' class scope=0 ref
+  structs.c.txt:35:13 'moved' variable scope=15 def
+  structs.c.txt:35:24 'x' variable scope=-1 ref
+  structs.c.txt:35:28 'origin' parameter scope=15 ref
+  structs.c.txt:35:35 'x' field scope=-1 ref
+  structs.c.txt:35:39 'dx' parameter scope=15 ref
+  structs.c.txt:35:44 'y' variable scope=-1 ref
+  structs.c.txt:35:48 'origin' parameter scope=15 ref
+  structs.c.txt:35:55 'y' field scope=-1 ref
+  structs.c.txt:36:11 'amount' class scope=15 def
+  structs.c.txt:36:18 'value' variable scope=15 def
+  structs.c.txt:37:5 'value' variable scope=15 ref
+  structs.c.txt:37:11 'cents' field scope=-1 ref
+  structs.c.txt:37:28 'dx' parameter scope=15 ref
+  structs.c.txt:38:12 'moved' variable scope=15 ref
+extents:
+  'account' structs.c.txt:5-9
+  'account' structs.c.txt:8:5
+  'amount' structs.c.txt:11-14
+  'tier' structs.c.txt:21:1
+  'find' structs.c.txt:23-31
+  'account' structs.c.txt:23:8
+  'account' structs.c.txt:23:29
+  'account' structs.c.txt:25:10
+  'shift' structs.c.txt:33-39
+  'amount' structs.c.txt:36:5
+references:
+  'account' scope=0: 5
+  'owner' scope=1: 6
+  'balance' scope=1: 7
+  'account' scope=1: 8
+  'next' scope=1: 8
+  'amount' scope=0: 11
+  'cents' scope=3: 12
+  'units' scope=3: 13
+  'x' scope=4: 17
+  'y' scope=4: 18
+  'point_t' scope=0: 19, 33, 33, 35
+  'tier' scope=0: 21
+  'TIER_LOW' scope=5: 21
+  'TIER_HIGH' scope=5: 21
+  'account' scope=6: 23
+  'find' scope=0: 23
+  'account' scope=8: 23
+  'head' scope=8: 23
+  'owner' scope=8: 23
+  'account' scope=10: 25
+  'cursor' scope=10: 25, 25, 25, 25, 26, 27
+  'head' scope=-1: 25
+  'next' scope=-1: 25
+  'strcmp' scope=-1: 26
+  'owner' scope=-1: 26, 26
+  'shift' scope=0: 33
+  'origin' scope=15: 33, 35, 35
+  'dx' scope=15: 33, 35, 37
+  'moved' scope=15: 35, 38
+  'x' scope=-1: 35, 35
+  'y' scope=-1: 35, 35
+  'amount' scope=15: 36
+  'value' scope=15: 36, 37
+  'cents' scope=-1: 37

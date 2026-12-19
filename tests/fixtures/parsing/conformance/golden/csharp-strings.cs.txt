@@ -1,0 +1,42 @@
+identifiers:
+  strings.cs.txt:1:11 'Bank'
+  strings.cs.txt:1:16 'Text'
+  strings.cs.txt:4:25 'Render'
+  strings.cs.txt:8:29 'Greeting'
+  strings.cs.txt:10:30 'Line'
+  strings.cs.txt:10:42 'user'
+  strings.cs.txt:10:56 'balance'
+  strings.cs.txt:12:17 'plain'
+  strings.cs.txt:13:17 'interpolated'
+  strings.cs.txt:13:40 'user'
+  strings.cs.txt:13:56 'balance'
+  strings.cs.txt:14:17 'verbatim'
+  strings.cs.txt:15:17 'raw'
+  strings.cs.txt:19:17 'escaped'
+  strings.cs.txt:20:17 'ch'
+  strings.cs.txt:21:20 'plain'
+  strings.cs.txt:21:28 'interpolated'
+  strings.cs.txt:21:43 'verbatim'
+  strings.cs.txt:21:54 'raw'
+  strings.cs.txt:21:60 'escaped'
+  strings.cs.txt:21:70 'ch'
+  strings.cs.txt:26:30 'Documented'
+  strings.cs.txt:26:48 'user'
+  strings.cs.txt:26:57 'Line'
+  strings.cs.txt:26:62 'user'
+strings:
+  strings.cs.txt:8:41 natural 'hello'
+  strings.cs.txt:12:26 natural 'plain text'
+  strings.cs.txt:13:34 natural 'Dear '
+  strings.cs.txt:13:45 natural ', balance '
+  strings.cs.txt:14:30 path 'C:\\accounts\\{user}'
+  strings.cs.txt:15-18 sql "\n                SELECT * FROM accounts\n                WHERE owner = 'x'\n                "
+  strings.cs.txt:19:28 natural 'tab'
+  strings.cs.txt:19:33 natural ' newline'
+  strings.cs.txt:19:43 natural ' quote'
+comments:
+  strings.cs.txt:3:5
+  strings.cs.txt:6-7
+  strings.cs.txt:24:9
+  strings.cs.txt:25:9
+error_count: 0

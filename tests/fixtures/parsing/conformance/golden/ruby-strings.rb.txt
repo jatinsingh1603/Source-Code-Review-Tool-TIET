@@ -1,0 +1,51 @@
+identifiers:
+  strings.rb.txt:5:5 'render'
+  strings.rb.txt:5:12 'user'
+  strings.rb.txt:5:18 'balance'
+  strings.rb.txt:6:3 'single'
+  strings.rb.txt:7:3 'double'
+  strings.rb.txt:7:20 'user'
+  strings.rb.txt:7:37 'format'
+  strings.rb.txt:7:52 'balance'
+  strings.rb.txt:8:3 'heredoc'
+  strings.rb.txt:10:22 'user'
+  strings.rb.txt:12:3 'raw'
+  strings.rb.txt:15:3 'percent'
+  strings.rb.txt:16:3 'interpolated'
+  strings.rb.txt:16:29 'user'
+  strings.rb.txt:17:3 'symbol'
+  strings.rb.txt:17:24 'user'
+  strings.rb.txt:18:3 'plain_symbol'
+  strings.rb.txt:18:18 ':status'
+  strings.rb.txt:19:3 'escaped'
+  strings.rb.txt:20:3 'regex'
+  strings.rb.txt:21:4 'single'
+  strings.rb.txt:21:12 'double'
+  strings.rb.txt:21:20 'heredoc'
+  strings.rb.txt:21:29 'raw'
+  strings.rb.txt:21:34 'percent'
+  strings.rb.txt:21:43 'interpolated'
+  strings.rb.txt:21:57 'symbol'
+  strings.rb.txt:21:65 'plain_symbol'
+  strings.rb.txt:21:79 'escaped'
+  strings.rb.txt:21:88 'regex'
+strings:
+  strings.rb.txt:6:13 format 'plain #{user}'
+  strings.rb.txt:7:13 natural 'Dear '
+  strings.rb.txt:7:25 natural ', balance '
+  strings.rb.txt:7:45 format '%.2f'
+  strings.rb.txt:8-10 sql "\n    SELECT * FROM accounts\n    WHERE owner = '"
+  strings.rb.txt:10-11 natural "'\n  "
+  strings.rb.txt:12-14 format '\n    raw #{text} stays\n  '
+  strings.rb.txt:15:16 natural "a 'quoted' string"
+  strings.rb.txt:16:21 natural 'owner '
+  strings.rb.txt:17:14 natural 'dynamic '
+  strings.rb.txt:19:14 natural 'tab'
+  strings.rb.txt:19:19 natural ' newline'
+  strings.rb.txt:19:29 natural ' quote'
+  strings.rb.txt:20:12 natural 'owner=('
+  strings.rb.txt:20:21 natural '+)'
+comments:
+  strings.rb.txt:1:1
+  strings.rb.txt:2-4
+error_count: 0

@@ -1,0 +1,12 @@
+method 'Totals.Sum' ('Sum')
+  header 8:9-8:59
+  body   9:9-27:10
+  full   8:9-27:10
+function 'Totals.Sum.Local' ('Local')
+  header 26:13-26:42
+  body   26:43-26:56
+  full   26:13-26:56
+method 'Totals.Masked' ('Masked')
+  header 29:9-29:68
+  body   29:69-30:65
+  full   29:9-30:65

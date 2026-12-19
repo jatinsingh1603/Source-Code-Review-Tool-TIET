@@ -1,0 +1,28 @@
+<?php
+// A line comment with "quotes".
+# A hash comment.
+/* A block
+   comment. */
+function render(string $user, float $balance): string
+{
+    $single = 'plain $user';
+    $double = "Dear $user, balance {$balance}";
+    $complex = "Owner: {$this->owner->name} and ${user}";
+    $heredoc = <<<SQL
+    SELECT * FROM accounts WHERE owner = '$user'
+    SQL;
+    $nowdoc = <<<'TXT'
+    raw $text stays
+    TXT;
+    $escaped = "tab\t newline\n quote\" dollar\$";
+    return $single . $double . $complex . $heredoc . $nowdoc . $escaped;
+}
+
+/**
+ * Documentation for render.
+ * @param string $user the holder
+ */
+function documented(string $user): string
+{
+    return render($user, 0.0);
+}

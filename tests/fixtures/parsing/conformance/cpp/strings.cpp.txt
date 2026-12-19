@@ -1,0 +1,28 @@
+#include <format>
+#include <string>
+
+// A line comment with "quotes".
+/* A block
+   comment. */
+namespace bank::text {
+
+constexpr const char* kGreeting = "hello";
+
+/**
+ * Documentation for render.
+ * @param user the holder
+ */
+std::string render(const std::string& user, double balance) {
+    std::string plain = "plain text";
+    std::string escaped = "tab\t newline\n quote\"";
+    std::string raw = R"sql(SELECT * FROM accounts WHERE owner = 'x')sql";
+    auto utf8 = u8"utf8";
+    auto wide = L"wide";
+    char letter = 'x';
+    using namespace std::string_literals;
+    auto suffixed = "suffixed"s;
+    return std::format("{} {} {} {}", kGreeting, plain, escaped, raw) + suffixed + letter +
+           user + std::to_string(balance) + (wide != nullptr ? "" : reinterpret_cast<const char*>(utf8));
+}
+
+}  // namespace bank::text

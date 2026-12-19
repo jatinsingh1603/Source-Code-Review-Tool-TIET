@@ -1,0 +1,50 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=1 block
+  3 parent=1 block
+symbols:
+  control.php.txt:2:10 'classify' function scope=0 def
+  control.php.txt:2:24 'code' parameter scope=1 def
+  control.php.txt:2:37 'flags' parameter scope=1 def
+  control.php.txt:4:6 'kind' variable scope=1 def
+  control.php.txt:5:10 'code' parameter scope=1 ref
+  control.php.txt:6:10 'code' parameter scope=1 ref
+  control.php.txt:9:14 'code' parameter scope=1 ref
+  control.php.txt:12:14 'label' variable scope=1 def
+  control.php.txt:15:14 'label' variable scope=1 def
+  control.php.txt:17:6 'count' variable scope=1 def
+  control.php.txt:18:13 'count' variable scope=1 ref
+  control.php.txt:19:10 'count' variable scope=1 ref
+  control.php.txt:20:14 'count' variable scope=1 ref
+  control.php.txt:25:10 'count' variable scope=1 ref
+  control.php.txt:26:15 'count' variable scope=1 ref
+  control.php.txt:27:11 'i' variable scope=3 def
+  control.php.txt:27:19 'i' variable scope=3 ref
+  control.php.txt:27:23 'count' variable scope=3 ref
+  control.php.txt:27:30 'flags' parameter scope=1 ref
+  control.php.txt:27:39 'i' variable scope=3 ref
+  control.php.txt:28:14 'flags' parameter scope=1 ref
+  control.php.txt:28:21 'i' variable scope=3 ref
+  control.php.txt:30:20 'flags' parameter scope=1 ref
+  control.php.txt:30:27 'i' variable scope=3 ref
+  control.php.txt:31:14 'count' variable scope=3 def
+  control.php.txt:33:14 'count' variable scope=3 def
+  control.php.txt:36:6 'value' variable scope=1 def
+  control.php.txt:36:15 'flags' parameter scope=1 ref
+  control.php.txt:37:13 'kind' variable scope=1 ref
+  control.php.txt:37:21 'label' variable scope=1 ref
+  control.php.txt:37:30 'value' variable scope=1 ref
+  control.php.txt:37:40 'count' variable scope=1 ref
+extents:
+  'classify' control.php.txt:2-38
+references:
+  'classify' scope=0: 2
+  'code' scope=1: 2, 5, 6, 9
+  'flags' scope=1: 2, 27, 28, 30, 36
+  'kind' scope=1: 4, 37
+  'label' scope=1: 12, 15, 37
+  'count' scope=1: 17, 18, 19, 20, 25, 26, 37
+  'i' scope=3: 27, 27, 27, 28, 30
+  'count' scope=3: 27, 31, 33
+  'value' scope=1: 36, 37

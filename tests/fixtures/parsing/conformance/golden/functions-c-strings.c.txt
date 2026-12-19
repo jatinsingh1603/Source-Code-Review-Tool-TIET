@@ -1,0 +1,4 @@
+function 'render' ('render')
+  header 12:1-12:72
+  body   13:1-22:2
+  full   12:1-22:2

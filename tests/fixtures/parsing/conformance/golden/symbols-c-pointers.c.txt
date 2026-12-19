@@ -1,0 +1,80 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+  2 parent=0 function
+  3 parent=0 function
+  4 parent=3 function
+  5 parent=3 block
+  6 parent=5 block
+  7 parent=3 block
+  8 parent=7 block
+  9 parent=0 function
+symbols:
+  pointers.c.txt:3:15 'compare_fn' class scope=0 def
+  pointers.c.txt:5:12 'by_value' function scope=0 def
+  pointers.c.txt:5:33 'left' parameter scope=2 def
+  pointers.c.txt:5:51 'right' parameter scope=2 def
+  pointers.c.txt:7:16 'a' variable scope=2 def
+  pointers.c.txt:7:20 'left' parameter scope=2 ref
+  pointers.c.txt:8:16 'b' variable scope=2 def
+  pointers.c.txt:8:20 'right' parameter scope=2 ref
+  pointers.c.txt:9:14 'a' variable scope=2 ref
+  pointers.c.txt:9:19 'b' variable scope=2 ref
+  pointers.c.txt:9:26 'a' variable scope=2 ref
+  pointers.c.txt:9:31 'b' variable scope=2 ref
+  pointers.c.txt:12:6 'sorted_copy' function scope=0 def
+  pointers.c.txt:12:29 'values' parameter scope=4 def
+  pointers.c.txt:12:44 'count' parameter scope=4 def
+  pointers.c.txt:12:51 'compare_fn' class scope=0 ref
+  pointers.c.txt:12:62 'compare' parameter scope=4 def
+  pointers.c.txt:14:10 'copy' variable scope=3 def
+  pointers.c.txt:14:17 'malloc' variable scope=-1 ref
+  pointers.c.txt:14:24 'count' variable scope=-1 ref
+  pointers.c.txt:14:40 'copy' variable scope=3 ref
+  pointers.c.txt:15:9 'copy' variable scope=3 ref
+  pointers.c.txt:18:17 'index' variable scope=7 def
+  pointers.c.txt:18:28 'index' variable scope=7 ref
+  pointers.c.txt:18:36 'count' variable scope=-1 ref
+  pointers.c.txt:18:45 'index' variable scope=7 ref
+  pointers.c.txt:19:9 'copy' variable scope=3 ref
+  pointers.c.txt:19:14 'index' variable scope=7 ref
+  pointers.c.txt:19:23 'values' variable scope=-1 ref
+  pointers.c.txt:19:30 'index' variable scope=7 ref
+  pointers.c.txt:21:5 'qsort' variable scope=-1 ref
+  pointers.c.txt:21:11 'copy' variable scope=3 ref
+  pointers.c.txt:21:17 'count' variable scope=-1 ref
+  pointers.c.txt:21:32 'copy' variable scope=3 ref
+  pointers.c.txt:21:38 'compare' variable scope=-1 ref
+  pointers.c.txt:21:48 'compare' variable scope=-1 ref
+  pointers.c.txt:21:58 'by_value' function scope=0 ref
+  pointers.c.txt:22:12 'copy' variable scope=3 ref
+  pointers.c.txt:25:6 'release' function scope=0 def
+  pointers.c.txt:25:20 'slot' parameter scope=9 def
+  pointers.c.txt:27:5 'free' variable scope=-1 ref
+  pointers.c.txt:27:11 'slot' parameter scope=9 ref
+  pointers.c.txt:28:6 'slot' parameter scope=9 ref
+extents:
+  'by_value' pointers.c.txt:5-10
+  'sorted_copy' pointers.c.txt:12-23
+  'release' pointers.c.txt:25-29
+references:
+  'compare_fn' scope=0: 3, 12
+  'by_value' scope=0: 5, 21
+  'left' scope=2: 5, 7
+  'right' scope=2: 5, 8
+  'a' scope=2: 7, 9, 9
+  'b' scope=2: 8, 9, 9
+  'sorted_copy' scope=0: 12
+  'values' scope=4: 12
+  'count' scope=4: 12
+  'compare' scope=4: 12
+  'copy' scope=3: 14, 14, 15, 19, 21, 21, 22
+  'malloc' scope=-1: 14
+  'count' scope=-1: 14, 18, 21
+  'index' scope=7: 18, 18, 18, 19, 19
+  'values' scope=-1: 19
+  'qsort' scope=-1: 21
+  'compare' scope=-1: 21, 21
+  'release' scope=0: 25
+  'slot' scope=9: 25, 27, 28
+  'free' scope=-1: 27

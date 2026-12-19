@@ -1,0 +1,46 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+symbols:
+  strings.c.txt:6:20 'GREETING' constant scope=0 def
+  strings.c.txt:12:5 'render' function scope=0 def
+  strings.c.txt:12:18 'buffer' parameter scope=1 def
+  strings.c.txt:12:33 'size' parameter scope=1 def
+  strings.c.txt:12:51 'user' parameter scope=1 def
+  strings.c.txt:12:64 'balance' parameter scope=1 def
+  strings.c.txt:14:17 'plain' variable scope=1 def
+  strings.c.txt:15:17 'escaped' variable scope=1 def
+  strings.c.txt:16:17 'joined' variable scope=1 def
+  strings.c.txt:17:11 'wchar_t' variable scope=-1 ref
+  strings.c.txt:17:20 'wide' variable scope=1 def
+  strings.c.txt:18:10 'letter' variable scope=1 def
+  strings.c.txt:19:10 'newline' variable scope=1 def
+  strings.c.txt:20:12 'snprintf' variable scope=-1 ref
+  strings.c.txt:20:21 'buffer' parameter scope=1 ref
+  strings.c.txt:20:29 'size' parameter scope=1 ref
+  strings.c.txt:20:64 'GREETING' constant scope=0 ref
+  strings.c.txt:20:74 'plain' variable scope=1 ref
+  strings.c.txt:20:81 'escaped' variable scope=1 ref
+  strings.c.txt:20:90 'joined' variable scope=1 ref
+  strings.c.txt:21:21 'wide' variable scope=1 ref
+  strings.c.txt:21:27 'letter' variable scope=1 ref
+  strings.c.txt:21:35 'newline' variable scope=1 ref
+  strings.c.txt:21:44 'balance' parameter scope=1 ref
+  strings.c.txt:21:56 'user' parameter scope=1 ref
+extents:
+  'render' strings.c.txt:12-22
+references:
+  'GREETING' scope=0: 6, 20
+  'render' scope=0: 12
+  'buffer' scope=1: 12, 20
+  'size' scope=1: 12, 20
+  'user' scope=1: 12, 21
+  'balance' scope=1: 12, 21
+  'plain' scope=1: 14, 20
+  'escaped' scope=1: 15, 20
+  'joined' scope=1: 16, 20
+  'wchar_t' scope=-1: 17
+  'wide' scope=1: 17, 21
+  'letter' scope=1: 18, 21
+  'newline' scope=1: 19, 21
+  'snprintf' scope=-1: 20

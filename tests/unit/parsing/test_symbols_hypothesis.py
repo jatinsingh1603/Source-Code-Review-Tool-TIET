@@ -12,6 +12,7 @@ from codekavach.core.models import Language
 from codekavach.parsing import REGISTRY
 from codekavach.parsing.symbols import build_symbol_table, count_unclassified
 from tests.support.parsing_generators import (
+    MORE_PROGRAMS,
     go_program,
     java_program,
     javascript_program,
@@ -85,3 +86,12 @@ def test_java_attribution_is_total_and_deterministic(text: str) -> None:
 @given(st.permutations(range(8)).map(lambda order: go_program(list(order))))
 def test_go_attribution_is_total_and_deterministic(text: str) -> None:
     _assert_total_and_deterministic(Language.GO, text)
+
+
+@given(data=st.data())
+def test_attribution_is_total_and_deterministic_for_the_e07_05b_languages(
+    data: st.DataObject,
+) -> None:
+    name = data.draw(st.sampled_from(sorted(MORE_PROGRAMS)))
+    order = data.draw(st.permutations(range(8)))
+    _assert_total_and_deterministic(Language(name), MORE_PROGRAMS[name](list(order)))

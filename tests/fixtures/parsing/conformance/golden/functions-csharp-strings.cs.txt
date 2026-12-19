@@ -1,0 +1,8 @@
+method 'Render.Line' ('Line')
+  header 10:9-10:64
+  body   11:9-22:10
+  full   10:9-22:10
+method 'Render.Documented' ('Documented')
+  header 26:9-26:53
+  body   26:54-26:72
+  full   26:9-26:72

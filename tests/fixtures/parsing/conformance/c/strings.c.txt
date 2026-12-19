@@ -1,0 +1,22 @@
+#include <stdio.h>
+
+// A line comment with "quotes".
+/* A block
+   comment. */
+static const char *GREETING = "hello";
+
+/**
+ * Documentation for render.
+ * @param user the holder
+ */
+int render(char *buffer, size_t size, const char *user, double balance)
+{
+    const char *plain = "plain text";
+    const char *escaped = "tab\t newline\n quote\" backslash\\";
+    const char *joined = "first " "second";
+    const wchar_t *wide = L"wide";
+    char letter = 'x';
+    char newline = '\n';
+    return snprintf(buffer, size, "%s %s %s %s %ls %c%c %.2f", GREETING, plain, escaped, joined,
+                    wide, letter, newline, balance) + (user != NULL);
+}

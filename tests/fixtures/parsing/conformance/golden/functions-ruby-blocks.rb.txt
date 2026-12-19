@@ -1,0 +1,8 @@
+function 'totals' ('totals')
+  header 1:1-1:28
+  body   2:3-15:4
+  full   1:1-15:4
+function 'each_pair' ('each_pair')
+  header 17:1-17:28
+  body   18:3-19:4
+  full   17:1-19:4

@@ -1,0 +1,35 @@
+using System;
+using System.Collections.Generic;
+using Db = Bank.Data;
+
+namespace Bank.Generic
+{
+    public interface IRepository<T, in TKey> where T : class
+    {
+        T? Find(TKey key);
+    }
+
+    public class MemoryRepository<T> : IRepository<T, string> where T : class, new()
+    {
+        private readonly Dictionary<string, T> store = new();
+
+        public T? Find(string key) => store.TryGetValue(key, out var found) ? found : null;
+
+        public IEnumerable<TResult> MapAll<TResult>(Func<T, TResult> transform)
+        {
+            foreach (var entry in store.Values)
+            {
+                yield return transform(entry);
+            }
+        }
+    }
+
+    public enum Currency { Inr, Usd }
+
+    [Serializable]
+    public class Wallet<TCurrency> where TCurrency : struct, Enum
+    {
+        public event EventHandler? Changed;
+        public void Raise() => Changed?.Invoke(this, EventArgs.Empty);
+    }
+}

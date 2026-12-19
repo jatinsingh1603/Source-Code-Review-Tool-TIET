@@ -1,0 +1,31 @@
+using System.Collections.Generic;
+
+namespace Bank.Patterns
+{
+    public static class Matcher
+    {
+        public static string Describe(object value)
+        {
+            if (value is int number && number > 0)
+            {
+                return $"positive {number}";
+            }
+            if (value is string { Length: > 3 } text)
+            {
+                return text;
+            }
+            var result = value switch
+            {
+                Point { X: 0 } origin => $"origin {origin.Y}",
+                IEnumerable<int> items => string.Join(",", items),
+                null => "null",
+                var other => other.ToString(),
+            };
+            var (left, right) = (1, 2);
+            using var reader = new System.IO.StringReader(result);
+            return reader.ReadLine() + left + right;
+        }
+    }
+
+    public record Point(int X, int Y);
+}

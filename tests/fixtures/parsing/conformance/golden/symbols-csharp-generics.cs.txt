@@ -1,0 +1,123 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=0 class
+  4 parent=3 function
+  5 parent=3 function
+  6 parent=5 block
+  7 parent=6 block
+  8 parent=0 class
+  9 parent=0 class
+  10 parent=9 function
+symbols:
+  generics.cs.txt:1:7 'System' module scope=-1 ref
+  generics.cs.txt:2:7 'System' module scope=-1 ref
+  generics.cs.txt:2:14 'Collections' module scope=-1 ref
+  generics.cs.txt:2:26 'Generic' module scope=-1 ref
+  generics.cs.txt:3:7 'Db' import scope=0 def
+  generics.cs.txt:3:12 'Bank' module scope=-1 ref
+  generics.cs.txt:3:17 'Data' module scope=-1 ref
+  generics.cs.txt:5:11 'Bank' module scope=-1 ref
+  generics.cs.txt:5:16 'Generic' field scope=-1 ref
+  generics.cs.txt:7:22 'IRepository' class scope=0 def
+  generics.cs.txt:7:34 'T' class scope=1 def
+  generics.cs.txt:7:40 'TKey' class scope=1 def
+  generics.cs.txt:7:52 'T' class scope=1 ref
+  generics.cs.txt:9:9 'T' class scope=1 ref
+  generics.cs.txt:9:12 'Find' method scope=1 def
+  generics.cs.txt:9:17 'TKey' class scope=1 ref
+  generics.cs.txt:9:22 'key' parameter scope=2 def
+  generics.cs.txt:12:18 'MemoryRepository' class scope=0 def
+  generics.cs.txt:12:35 'T' class scope=3 def
+  generics.cs.txt:12:40 'IRepository' class scope=0 ref
+  generics.cs.txt:12:52 'T' class scope=3 ref
+  generics.cs.txt:12:69 'T' class scope=3 ref
+  generics.cs.txt:14:26 'Dictionary' variable scope=-1 ref
+  generics.cs.txt:14:45 'T' class scope=3 ref
+  generics.cs.txt:14:48 'store' field scope=3 def
+  generics.cs.txt:16:16 'T' class scope=3 ref
+  generics.cs.txt:16:19 'Find' method scope=3 def
+  generics.cs.txt:16:31 'key' parameter scope=4 def
+  generics.cs.txt:16:39 'store' field scope=3 ref
+  generics.cs.txt:16:45 'TryGetValue' field scope=-1 ref
+  generics.cs.txt:16:57 'key' parameter scope=4 ref
+  generics.cs.txt:16:70 'found' variable scope=-1 ref
+  generics.cs.txt:16:79 'found' variable scope=-1 ref
+  generics.cs.txt:18:16 'IEnumerable' variable scope=-1 ref
+  generics.cs.txt:18:28 'TResult' class scope=5 ref
+  generics.cs.txt:18:37 'MapAll' method scope=3 def
+  generics.cs.txt:18:44 'TResult' class scope=5 def
+  generics.cs.txt:18:53 'Func' variable scope=-1 ref
+  generics.cs.txt:18:58 'T' class scope=3 ref
+  generics.cs.txt:18:61 'TResult' class scope=5 ref
+  generics.cs.txt:18:70 'transform' parameter scope=5 def
+  generics.cs.txt:20:26 'entry' variable scope=6 def
+  generics.cs.txt:20:35 'store' field scope=3 ref
+  generics.cs.txt:20:41 'Values' field scope=-1 ref
+  generics.cs.txt:22:30 'transform' parameter scope=5 ref
+  generics.cs.txt:22:40 'entry' variable scope=6 ref
+  generics.cs.txt:27:17 'Currency' class scope=0 def
+  generics.cs.txt:27:28 'Inr' constant scope=8 def
+  generics.cs.txt:27:33 'Usd' constant scope=8 def
+  generics.cs.txt:29:6 'Serializable' variable scope=-1 ref
+  generics.cs.txt:30:18 'Wallet' class scope=0 def
+  generics.cs.txt:30:25 'TCurrency' class scope=9 def
+  generics.cs.txt:30:42 'TCurrency' class scope=9 ref
+  generics.cs.txt:30:62 'Enum' variable scope=-1 ref
+  generics.cs.txt:32:22 'EventHandler' variable scope=-1 ref
+  generics.cs.txt:32:36 'Changed' field scope=9 def
+  generics.cs.txt:33:21 'Raise' method scope=9 def
+  generics.cs.txt:33:32 'Changed' field scope=9 ref
+  generics.cs.txt:33:41 'Invoke' field scope=-1 ref
+  generics.cs.txt:33:54 'EventArgs' variable scope=-1 ref
+  generics.cs.txt:33:64 'Empty' field scope=-1 ref
+extents:
+  'IRepository' generics.cs.txt:7-10
+  'Find' generics.cs.txt:9:9
+  'MemoryRepository' generics.cs.txt:12-25
+  'Find' generics.cs.txt:16:9
+  'MapAll' generics.cs.txt:18-24
+  'Currency' generics.cs.txt:27:5
+  'Wallet' generics.cs.txt:29-34
+  'Raise' generics.cs.txt:33:9
+references:
+  'System' scope=-1: 1, 2
+  'Collections' scope=-1: 2
+  'Generic' scope=-1: 2, 5
+  'Db' scope=0: 3
+  'Bank' scope=-1: 3, 5
+  'Data' scope=-1: 3
+  'IRepository' scope=0: 7, 12
+  'T' scope=1: 7, 7, 9
+  'TKey' scope=1: 7, 9
+  'Find' scope=1: 9
+  'key' scope=2: 9
+  'MemoryRepository' scope=0: 12
+  'T' scope=3: 12, 12, 12, 14, 16, 18
+  'Dictionary' scope=-1: 14
+  'store' scope=3: 14, 16, 20
+  'Find' scope=3: 16
+  'key' scope=4: 16, 16
+  'TryGetValue' scope=-1: 16
+  'found' scope=-1: 16, 16
+  'IEnumerable' scope=-1: 18
+  'TResult' scope=5: 18, 18, 18
+  'MapAll' scope=3: 18
+  'Func' scope=-1: 18
+  'transform' scope=5: 18, 22
+  'entry' scope=6: 20, 22
+  'Values' scope=-1: 20
+  'Currency' scope=0: 27
+  'Inr' scope=8: 27
+  'Usd' scope=8: 27
+  'Serializable' scope=-1: 29
+  'Wallet' scope=0: 30
+  'TCurrency' scope=9: 30, 30
+  'Enum' scope=-1: 30
+  'EventHandler' scope=-1: 32
+  'Changed' scope=9: 32, 33
+  'Raise' scope=9: 33
+  'Invoke' scope=-1: 33
+  'EventArgs' scope=-1: 33
+  'Empty' scope=-1: 33

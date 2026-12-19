@@ -1,0 +1,40 @@
+# An account holder.
+class Holder
+  include Comparable
+  DEFAULT_TIER = 1
+  @@count = 0
+
+  attr_reader :name, :tier
+
+  def initialize(name, tier = DEFAULT_TIER)
+    @name = name
+    @tier = tier
+    @@count += 1
+  end
+
+  def <=>(other)
+    tier <=> other.tier
+  end
+
+  def self.count
+    @@count
+  end
+
+  class << self
+    def create(name)
+      new(name, 2)
+    end
+  end
+
+  protected
+
+  def label
+    "#{name}:#{tier}"
+  end
+end
+
+class Premium < Holder
+  def label
+    "premium #{super}"
+  end
+end

@@ -1,0 +1,40 @@
+#include <map>
+#include <optional>
+#include <vector>
+
+namespace bank::generic {
+
+template <typename T, typename Key = std::string>
+class MemoryRepository {
+public:
+    std::optional<T> find(const Key& key) const {
+        auto found = store_.find(key);
+        if (found == store_.end()) {
+            return std::nullopt;
+        }
+        return found->second;
+    }
+
+    template <typename Fn>
+    auto map_all(Fn transform) const {
+        std::vector<decltype(transform(std::declval<T>()))> out;
+        for (const auto& [key, value] : store_) {
+            out.push_back(transform(value));
+        }
+        return out;
+    }
+
+private:
+    std::map<Key, T> store_;
+};
+
+template <typename T>
+concept Amount = requires(T value) { value + value; };
+
+template <Amount T>
+T twice(T value) { return value + value; }
+
+template <>
+inline int twice<int>(int value) { return value * 2; }
+
+}  // namespace bank::generic

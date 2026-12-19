@@ -1,0 +1,28 @@
+namespace Bank.Text
+{
+    // A line comment with "quotes".
+    public static class Render
+    {
+        /* A block
+           comment. */
+        public const string Greeting = "hello";
+
+        public static string Line(string user, decimal balance)
+        {
+            var plain = "plain text";
+            var interpolated = $"Dear {user}, balance {balance:F2}";
+            var verbatim = @"C:\accounts\{user}";
+            var raw = """
+                SELECT * FROM accounts
+                WHERE owner = 'x'
+                """;
+            var escaped = "tab\t newline\n quote\"";
+            var ch = 'x';
+            return plain + interpolated + verbatim + raw + escaped + ch;
+        }
+
+        /// <summary>Documentation for <see cref="Line"/>.</summary>
+        /// <param name="user">the holder</param>
+        public static string Documented(string user) => Line(user, 0m);
+    }
+}

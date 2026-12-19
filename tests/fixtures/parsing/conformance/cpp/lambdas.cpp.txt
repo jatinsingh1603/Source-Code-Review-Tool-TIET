@@ -1,0 +1,18 @@
+#include <algorithm>
+#include <functional>
+#include <numeric>
+#include <vector>
+
+long totals(const std::vector<long>& amounts, int factor) {
+    int base = 10;
+    std::vector<long> doubled;
+    std::transform(amounts.begin(), amounts.end(), std::back_inserter(doubled),
+                   [factor](long amount) { return amount * factor; });
+    auto above = [&base](long value) mutable -> bool { return value > base++; };
+    long sum = std::accumulate(doubled.begin(), doubled.end(), 0L);
+    std::function<long(long, long)> adder = [=](long left, long right) { return left + right + base; };
+    auto generic = [](auto first, auto... rest) { return (first + ... + rest); };
+    auto counter = [count = 0]() mutable { return ++count; };
+    auto total = std::count_if(doubled.begin(), doubled.end(), above);
+    return adder(sum, total) + generic(1, 2, 3) + counter();
+}

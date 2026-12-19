@@ -1,0 +1,84 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+symbols:
+  namespaces.php.txt:4:11 'Bank' module scope=-1 ref
+  namespaces.php.txt:4:16 'Service' module scope=-1 ref
+  namespaces.php.txt:6:5 'Bank' module scope=-1 ref
+  namespaces.php.txt:6:10 'Model' module scope=-1 ref
+  namespaces.php.txt:6:16 'Holder' module scope=-1 ref
+  namespaces.php.txt:7:5 'Bank' variable scope=-1 ref
+  namespaces.php.txt:7:10 'Model' variable scope=-1 ref
+  namespaces.php.txt:7:17 'Premium' module scope=-1 ref
+  namespaces.php.txt:7:26 'Repository' module scope=-1 ref
+  namespaces.php.txt:7:40 'Repo' import scope=0 def
+  namespaces.php.txt:8:5 'Psr' module scope=-1 ref
+  namespaces.php.txt:8:9 'Log' module scope=-1 ref
+  namespaces.php.txt:8:13 'LoggerInterface' module scope=-1 ref
+  namespaces.php.txt:9:14 'Bank' module scope=-1 ref
+  namespaces.php.txt:9:19 'Support' module scope=-1 ref
+  namespaces.php.txt:9:27 'format_amount' module scope=-1 ref
+  namespaces.php.txt:10:11 'Bank' module scope=-1 ref
+  namespaces.php.txt:10:16 'Support' module scope=-1 ref
+  namespaces.php.txt:10:24 'CURRENCY' module scope=-1 ref
+  namespaces.php.txt:12:14 '__DIR__' variable scope=-1 ref
+  namespaces.php.txt:14:13 'TransferService' class scope=0 def
+  namespaces.php.txt:16:21 '__construct' method scope=1 def
+  namespaces.php.txt:16:41 'Repo' import scope=0 ref
+  namespaces.php.txt:16:47 'repo' field scope=2 def
+  namespaces.php.txt:16:61 'LoggerInterface' variable scope=-1 ref
+  namespaces.php.txt:16:78 'logger' field scope=2 def
+  namespaces.php.txt:20:21 'transfer' method scope=1 def
+  namespaces.php.txt:20:38 'from' parameter scope=3 def
+  namespaces.php.txt:20:52 'to' parameter scope=3 def
+  namespaces.php.txt:20:61 'amount' parameter scope=3 def
+  namespaces.php.txt:22:10 'source' variable scope=3 def
+  namespaces.php.txt:22:20 'this' variable scope=-1 ref
+  namespaces.php.txt:22:26 'repo' field scope=-1 ref
+  namespaces.php.txt:22:32 'find' field scope=-1 ref
+  namespaces.php.txt:22:38 'from' parameter scope=3 ref
+  namespaces.php.txt:22:58 'RuntimeException' variable scope=-1 ref
+  namespaces.php.txt:23:10 'this' variable scope=-1 ref
+  namespaces.php.txt:23:16 'logger' field scope=-1 ref
+  namespaces.php.txt:23:24 'info' field scope=-1 ref
+  namespaces.php.txt:23:29 'format_amount' variable scope=-1 ref
+  namespaces.php.txt:23:44 'amount' parameter scope=3 ref
+  namespaces.php.txt:23:54 'CURRENCY' variable scope=-1 ref
+  namespaces.php.txt:24:17 'source' variable scope=3 ref
+  namespaces.php.txt:24:35 'Premium' variable scope=-1 ref
+extents:
+  'TransferService' namespaces.php.txt:14-26
+  '__construct' namespaces.php.txt:16-18
+  'transfer' namespaces.php.txt:20-25
+references:
+  'Bank' scope=-1: 4, 6, 7, 9, 10
+  'Service' scope=-1: 4
+  'Model' scope=-1: 6, 7
+  'Holder' scope=-1: 6
+  'Premium' scope=-1: 7, 24
+  'Repository' scope=-1: 7
+  'Repo' scope=0: 7, 16
+  'Psr' scope=-1: 8
+  'Log' scope=-1: 8
+  'LoggerInterface' scope=-1: 8, 16
+  'Support' scope=-1: 9, 10
+  'format_amount' scope=-1: 9, 23
+  'CURRENCY' scope=-1: 10, 23
+  '__DIR__' scope=-1: 12
+  'TransferService' scope=0: 14
+  '__construct' scope=1: 16
+  'repo' scope=2: 16
+  'logger' scope=2: 16
+  'transfer' scope=1: 20
+  'from' scope=3: 20, 22
+  'to' scope=3: 20
+  'amount' scope=3: 20, 23
+  'source' scope=3: 22, 24
+  'this' scope=-1: 22, 23
+  'repo' scope=-1: 22
+  'find' scope=-1: 22
+  'RuntimeException' scope=-1: 22
+  'logger' scope=-1: 23
+  'info' scope=-1: 23

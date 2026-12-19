@@ -1,0 +1,36 @@
+#include <stdarg.h>
+
+static int counter;
+
+int increment(void);
+static inline int twice(int value) { return value * 2; }
+
+int sum(int count, ...)
+{
+    va_list args;
+    int total = 0;
+    va_start(args, count);
+    for (int index = 0; index < count; index++) {
+        total += va_arg(args, int);
+    }
+    va_end(args);
+    return total;
+}
+
+int increment(void)
+{
+    static int calls = 0;
+    calls++;
+    counter += twice(calls);
+    {
+        int counter = calls;
+        calls = counter + 1;
+    }
+    return counter;
+}
+
+int (*pick(int which))(void)
+{
+    (void)which;
+    return increment;
+}

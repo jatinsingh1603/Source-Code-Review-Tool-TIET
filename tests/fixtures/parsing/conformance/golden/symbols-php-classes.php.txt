@@ -1,0 +1,78 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+  4 parent=1 function
+  5 parent=1 function
+  6 parent=0 class
+  7 parent=6 function
+  8 parent=0 class
+  9 parent=8 function
+symbols:
+  classes.php.txt:2:11 'Bank' module scope=-1 ref
+  classes.php.txt:2:16 'Model' module scope=-1 ref
+  classes.php.txt:5:16 'Holder' class scope=0 def
+  classes.php.txt:5:35 'JsonSerializable' variable scope=-1 ref
+  classes.php.txt:7:18 'DEFAULT_TIER' constant scope=1 def
+  classes.php.txt:8:27 'count' field scope=1 def
+  classes.php.txt:9:20 'tags' field scope=1 def
+  classes.php.txt:11:21 '__construct' method scope=1 def
+  classes.php.txt:11:49 'name' field scope=2 def
+  classes.php.txt:11:70 'tier' field scope=2 def
+  classes.php.txt:11:83 'DEFAULT_TIER' variable scope=-1 ref
+  classes.php.txt:13:18 'count' variable scope=-1 ref
+  classes.php.txt:16:30 'label' method scope=1 def
+  classes.php.txt:18:21 'jsonSerialize' method scope=1 def
+  classes.php.txt:20:28 'this' variable scope=-1 ref
+  classes.php.txt:20:34 'name' field scope=-1 ref
+  classes.php.txt:20:51 'this' variable scope=-1 ref
+  classes.php.txt:20:57 'tier' field scope=-1 ref
+  classes.php.txt:23:28 'count' field scope=1 def
+  classes.php.txt:25:23 'count' variable scope=-1 ref
+  classes.php.txt:29:13 'Premium' class scope=0 def
+  classes.php.txt:29:29 'Holder' class scope=0 ref
+  classes.php.txt:31:10 'Bank' variable scope=-1 ref
+  classes.php.txt:31:15 'Support' variable scope=-1 ref
+  classes.php.txt:31:23 'Loggable' variable scope=-1 ref
+  classes.php.txt:33:21 'label' method scope=6 def
+  classes.php.txt:35:37 'DEFAULT_TIER' variable scope=-1 ref
+  classes.php.txt:39:11 'Repository' class scope=0 def
+  classes.php.txt:41:21 'find' method scope=8 def
+  classes.php.txt:41:34 'key' parameter scope=9 def
+  classes.php.txt:41:41 'Holder' class scope=0 ref
+extents:
+  'Holder' classes.php.txt:5-27
+  '__construct' classes.php.txt:11-14
+  'label' classes.php.txt:16:5
+  'jsonSerialize' classes.php.txt:18-21
+  'count' classes.php.txt:23-26
+  'Premium' classes.php.txt:29-37
+  'label' classes.php.txt:33-36
+  'Repository' classes.php.txt:39-42
+  'find' classes.php.txt:41:5
+references:
+  'Bank' scope=-1: 2, 31
+  'Model' scope=-1: 2
+  'Holder' scope=0: 5, 29, 41
+  'JsonSerializable' scope=-1: 5
+  'DEFAULT_TIER' scope=1: 7
+  'count' scope=1: 8, 23
+  'tags' scope=1: 9
+  '__construct' scope=1: 11
+  'name' scope=2: 11
+  'tier' scope=2: 11
+  'DEFAULT_TIER' scope=-1: 11, 35
+  'count' scope=-1: 13, 25
+  'label' scope=1: 16
+  'jsonSerialize' scope=1: 18
+  'this' scope=-1: 20, 20
+  'name' scope=-1: 20
+  'tier' scope=-1: 20
+  'Premium' scope=0: 29
+  'Support' scope=-1: 31
+  'Loggable' scope=-1: 31
+  'label' scope=6: 33
+  'Repository' scope=0: 39
+  'find' scope=8: 41
+  'key' scope=9: 41

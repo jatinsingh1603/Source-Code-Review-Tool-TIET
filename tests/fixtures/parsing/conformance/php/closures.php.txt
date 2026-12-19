@@ -1,0 +1,22 @@
+<?php
+function totals(array $amounts, int $factor): int
+{
+    $base = 10;
+    $double = function (int $value) use ($factor, &$base): int {
+        $base++;
+        return $value * $factor;
+    };
+    $arrow = fn($value) => $value + $base;
+    $mapped = array_map($double, $amounts);
+    $filtered = array_filter($mapped, fn(int $v): bool => $v > $base);
+    $sum = 0;
+    array_walk($filtered, function ($item, $key) use (&$sum) {
+        $sum += $item;
+    });
+    $callable = 'strtoupper';
+    return $sum + $arrow(1) + strlen($callable('x'));
+}
+
+$global_handler = static function () {
+    return totals([1, 2, 3], 2);
+};
