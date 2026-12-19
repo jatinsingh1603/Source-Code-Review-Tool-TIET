@@ -16,9 +16,12 @@ guarantees.
 
 import copy
 from functools import cache
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
-from codekavach.core.models.verdict import LLMVerdict
+from pydantic import BaseModel, Field
+
+from codekavach.core.models.base import KavachModel
+from codekavach.core.models.verdict import LLMVerdict, UntrustedText
 
 SCHEMA_NAME: Final = "triage_verdict"
 FIRST_FIELD: Final = "reasoning"
@@ -50,3 +53,71 @@ def triage_schema(*, strict: bool = False) -> dict[str, object]:
     if strict:
         return {"name": SCHEMA_NAME, "strict": True, "schema": schema}
     return schema
+
+
+# --- the triage wire schema (E23-02) -------------------------------------------------------------
+
+MAX_PRECONDITIONS: Final = 5
+MAX_PRECONDITION_CHARS: Final = 200
+_Precondition = Annotated[UntrustedText, Field(max_length=MAX_PRECONDITION_CHARS)]
+
+
+class TriageExtras(KavachModel):
+    """What a triage answer says beyond ``LLMVerdict``: the exploit preconditions.
+
+    In pseudonym space, like the verdict text, and restored the same way. An empty tuple means the
+    model committed to none.
+    """
+
+    exploit_preconditions: Annotated[tuple[_Precondition, ...], Field(max_length=MAX_PRECONDITIONS)]
+
+
+class ParsedAnswer(KavachModel):
+    """A task's answer as the review flow uses it: the shared verdict and the task's own extras.
+
+    ``verdict`` is set by the tasks that decide a candidate (triage, the combined review); an
+    enrichment task (explain, remediate, classify, discover, summarise, authz) carries its whole
+    validated answer in ``extras`` and no verdict, because projecting prose onto a yes-or-no
+    verdict would invent a decision the model did not make.
+    """
+
+    verdict: LLMVerdict | None = None
+    extras: BaseModel | None = None
+
+
+# The schema the triage task asks for: every ``LLMVerdict`` field plus the preconditions.
+# ``LLMVerdict`` forbids unknown keys and belongs to E02-13, so it is not widened; a provider
+# adapter that validated this body straight into ``LLMVerdict`` would fail on
+# ``exploit_preconditions``, and ``to_answer`` is the projection. The docstring is the schema
+# description the provider sees, so it stays one line.
+class TriageAnswer(LLMVerdict):
+    """The model's verdict on one reported finding, with the exploit preconditions."""
+
+    exploit_preconditions: Annotated[
+        tuple[_Precondition, ...], Field(max_length=MAX_PRECONDITIONS)
+    ] = Field(
+        default=(),
+        description=(
+            "Up to five short statements of what must already be true for the flow to be "
+            "exploitable, for example that a stand-in function is reachable without "
+            "authentication; empty if you commit to none."
+        ),
+    )
+
+    def to_answer(self) -> ParsedAnswer:
+        """The ``LLMVerdict`` a schema without the preconditions would have produced, and them."""
+        data = self.model_dump(exclude={"exploit_preconditions", "schema_version"})
+        return ParsedAnswer(
+            verdict=LLMVerdict.model_validate(data),
+            extras=TriageExtras(exploit_preconditions=self.exploit_preconditions),
+        )
+
+
+@cache
+def _built_answer() -> dict[str, object]:
+    return _reordered(TriageAnswer.llm_output_schema())
+
+
+def triage_answer_schema() -> dict[str, object]:
+    """The JSON Schema of the triage wire answer (``TriageAnswer``), the analysis field first."""
+    return copy.deepcopy(_built_answer())

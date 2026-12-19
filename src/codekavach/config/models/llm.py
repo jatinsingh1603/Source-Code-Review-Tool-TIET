@@ -91,6 +91,7 @@ class TaskName(StrEnum):
     REMEDIATE = "remediate"
     CLASSIFY = "classify"
     SUMMARISE = "summarise"
+    AUTHZ = "authz"  # appended (E23-02): earlier members keep their positions; opt-in only
 
 
 _ALWAYS_LOCAL = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
@@ -568,7 +569,10 @@ class LLMSettings(SectionModel):
             TaskName.REMEDIATE,
             TaskName.SUMMARISE,
         ],
-        description="LLM tasks to run.",
+        description=(
+            "LLM tasks to run. discover, classify and authz are opt-in: adding them changes "
+            "the cost and what is sent."
+        ),
     )
     temperature: float = Field(default=0.0, description="Sampling temperature, 0.0 to 2.0.")
     max_output_tokens: Annotated[int, in_range(64, 65536, "llm.max_output_tokens")] = Field(

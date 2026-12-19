@@ -17,7 +17,8 @@ producing an ambiguous prompt. The rendering machinery lives in ``templated``.
 
 from typing import Final
 
-from codekavach.llm.schema.triage import triage_schema
+from codekavach.llm.schema.tasks import parse_answer
+from codekavach.llm.schema.triage import ParsedAnswer, TriageAnswer, triage_answer_schema
 from codekavach.llm.tasks.templated import PromptBoundaryError, TemplatedTask, facts_block
 
 TASK_NAME: Final = "triage"
@@ -34,5 +35,13 @@ class TriageTask(TemplatedTask):
         super().__init__(TASK_NAME, version)
 
     def output_schema(self) -> dict[str, object]:
-        """The triage answer schema (the analysis field first)."""
-        return triage_schema()
+        """The triage wire schema, ``TriageAnswer`` (the analysis field first)."""
+        return triage_answer_schema()
+
+    def parse_answer(self, text: str) -> ParsedAnswer:
+        """The verdict and the exploit preconditions of a ``TriageAnswer`` body.
+
+        Raises:
+            ValueError: not JSON or not schema-valid; the message never repeats the text.
+        """
+        return parse_answer(TriageAnswer, text).to_answer()

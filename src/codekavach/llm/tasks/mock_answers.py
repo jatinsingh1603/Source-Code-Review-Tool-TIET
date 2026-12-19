@@ -96,6 +96,10 @@ def mock_answer(task: str, payload_hash: str, cwe: tuple[int, ...]) -> dict[str,
             "analysis": f"Mock analysis {tag}: nothing stands out.",
             "hotspots": [],
         },
+        "authz": {
+            "analysis": f"Mock analysis {tag}: every route in the map passes a guard.",
+            "findings": [],
+        },
         "abstract_triage": {
             "analysis": f"Mock analysis {tag}: judged from the facts, not from code.",
             "is_vulnerable": digest % 4 != 0,

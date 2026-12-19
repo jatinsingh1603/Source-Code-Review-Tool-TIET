@@ -283,7 +283,7 @@ level = "L3"
 # allow_remote = true
 #~ True forbids every hosted provider not declared zero_retention; restricted and tighten-only.
 # require_zero_retention = false
-#~ LLM tasks to run.
+#~ LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.
 # tasks = ["triage", "explain", "remediate", "summarise"]
 #~ Sampling temperature, 0.0 to 2.0.
 # temperature = 0.0

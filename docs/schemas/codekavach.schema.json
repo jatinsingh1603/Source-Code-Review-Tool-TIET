@@ -1327,7 +1327,7 @@
           "type": "array"
         },
         "tasks": {
-          "description": "LLM tasks to run.",
+          "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.",
           "items": {
             "$ref": "#/$defs/TaskName"
           },
@@ -2938,7 +2938,8 @@
         "explain",
         "remediate",
         "classify",
-        "summarise"
+        "summarise",
+        "authz"
       ],
       "title": "TaskName",
       "type": "string"

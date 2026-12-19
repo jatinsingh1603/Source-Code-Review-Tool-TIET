@@ -57,6 +57,7 @@ from codekavach.ingest.models import SourceFile
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.restore.models import RestoredVerdict
 from codekavach.risk.context import RatingContext
+from codekavach.risk.ranking import apply_verdict
 from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import load_policy
 from codekavach.risk.taxonomy.loader import load_knowledge_base
@@ -246,16 +247,17 @@ def build_finding(
     """One finding from ``candidate`` and, when it has a usable answer, its restored verdict."""
     rater = rater or Rater()
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
-    confidence = candidate.engine_confidence or Confidence.MEDIUM
     cwe = candidate.cwe or (usable.cwe if usable else ())
-    counted = usable
-    if usable is not None and unsupported_dismissal(
-        usable, candidate, requires_citation=ctx.config.llm.defence.dismissal_requires_citation
-    ):
-        counted = None  # the answer is kept as provenance but changes nothing
+    applied = apply_verdict(
+        candidate,
+        usable,
+        cited=bool(usable.cited_locations) if usable else False,
+        requires_citation=ctx.config.llm.defence.dismissal_requires_citation,
+    )
+    counted = None if applied.disposition == "ignored" else usable
+    if applied.disposition == "ignored":
         _log.info("llm_dismissal_ignored", reason="no_cited_line")
-    if counted is not None and counted.is_vulnerable is False:
-        confidence = Confidence.LOW  # ranks below the rest; status is untouched
+    confidence = applied.confidence  # a dismissal ranks below the rest; status is untouched
     context = _context(ctx, candidate, tuple(cwe), rater.raw)
     rating = rater.engine.rate(
         context,

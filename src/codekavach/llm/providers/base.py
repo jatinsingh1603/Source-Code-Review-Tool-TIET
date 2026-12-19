@@ -28,6 +28,7 @@ from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderKind
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
+from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.base import ReviewTask
 
 MAX_RESPONSE_BYTES: Final = 1_048_576
@@ -347,11 +348,16 @@ def verdict_from_text(text: str) -> LLMVerdict:
         ProviderParseError: not JSON, or it breaks the verdict schema.
     """
     try:
-        return LLMVerdict.model_validate_json(unwrap_json(text))
+        # The triage wire schema is ``TriageAnswer`` (E23-02): every verdict field plus the exploit
+        # preconditions; the projection is the verdict a body without them would have produced.
+        verdict = TriageAnswer.model_validate_json(unwrap_json(text)).to_answer().verdict
     except ValidationError:
         raise ProviderParseError("verdict_violates_schema") from None
     except ValueError:
         raise ProviderParseError("verdict_not_json") from None
+    if verdict is None:  # pragma: no cover - to_answer always sets the verdict
+        raise ProviderParseError("verdict_violates_schema")
+    return verdict
 
 
 def parse_response(raw: RawResponse) -> LLMVerdict:

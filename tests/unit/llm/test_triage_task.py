@@ -9,7 +9,7 @@ from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.core.models.text import SanitisedText
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.prompts.loader import PromptNotFoundError, load_prompt
-from codekavach.llm.schema.triage import FIRST_FIELD, triage_schema
+from codekavach.llm.schema.triage import FIRST_FIELD, triage_answer_schema, triage_schema
 from codekavach.llm.tasks.base import CandidateFacts
 from codekavach.llm.tasks.triage import PromptBoundaryError, TriageTask
 from tests.support.factories import make_payload
@@ -147,5 +147,10 @@ def test_the_strict_variant_wraps_the_same_schema() -> None:
     assert strict["schema"]["additionalProperties"] is False
 
 
-def test_the_task_output_schema_is_the_triage_schema() -> None:
-    assert TriageTask().output_schema() == triage_schema()
+def test_the_task_output_schema_is_the_triage_wire_schema() -> None:
+    schema = TriageTask().output_schema()
+    assert schema == triage_answer_schema()
+    verdict_only = triage_schema()
+    assert set(schema["properties"]) - set(verdict_only["properties"]) == {  # type: ignore[call-overload]
+        "exploit_preconditions"
+    }

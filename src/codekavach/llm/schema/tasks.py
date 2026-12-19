@@ -12,7 +12,7 @@ output modes (OpenAI Responses ``json_schema`` with ``strict: true``) demand.
 
 import copy
 import json
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,6 +20,8 @@ from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import MAX_LINE, ContextRequest, UntrustedText
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
+Token = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:/{}<>@$-]+$")]
+Line = Annotated[int, Field(ge=1, le=MAX_LINE)]
 Cwe = Annotated[int, Field(ge=0, le=99999)]
 Short = Annotated[UntrustedText, Field(max_length=300)]
 Medium = Annotated[UntrustedText, Field(max_length=1500)]
@@ -75,6 +77,31 @@ class ClassifyAnswer(_Answer):
     confidence: Confidence = Field(description="low, medium or high.")
 
 
+# CWE identifiers a classification may not use (E23-02): the ten pillars of the Research view,
+# which are too abstract to act on, and the categories that MITRE's mapping guidance marks as
+# prohibited catch-alls. A rejected classification is recorded with its reason, not replaced.
+PILLAR_CWES: Final = frozenset({284, 435, 664, 682, 691, 693, 697, 703, 707, 710})
+CATCH_ALL_CWES: Final = frozenset({16, 17, 18, 19, 254, 255, 264, 275, 310, 320, 399, 1000})
+
+
+class ClassificationRejectedError(ValueError):
+    """A classification named a pillar-level or catch-all CWE; ``reason`` is a fixed code."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def classification_problem(answer: "ClassifyAnswer") -> str | None:
+    """Why ``answer`` may not be used (``cwe_pillar`` or ``cwe_catch_all``), else ``None``."""
+    for number in (answer.primary_cwe, *answer.related_cwes):
+        if number in PILLAR_CWES:
+            return "cwe_pillar"
+        if number in CATCH_ALL_CWES:
+            return "cwe_catch_all"
+    return None
+
+
 class Hotspot(BaseModel):
     """One suspected security hotspot."""
 
@@ -109,6 +136,59 @@ class SummariseAnswer(_Answer):
     )
     overall_risk: Literal["critical", "high", "medium", "low"] = Field(
         description="Overall risk posture."
+    )
+
+
+class AuthzMapEntry(BaseModel):
+    """One route of the pseudonymised route map: token, method, handler and its guards.
+
+    Every text field is a stand-in token or a framework construct (public API, so in clear): the
+    pattern admits identifiers, dots, colons, slashes and braces only, never spaces or quotes, so
+    no sentence, comment or code line fits.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    route_token: Token = Field(description="Stand-in token of the route.")
+    method: Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "ANY"] = Field(
+        description="HTTP method."
+    )
+    handler: Token = Field(description="Stand-in name of the handler.")
+    guards: Annotated[tuple[Token, ...], Field(max_length=8)] = Field(
+        description="Authorisation constructs on the path to the handler."
+    )
+    resource_param: Token | None = Field(
+        description="Stand-in name of the request parameter that names a resource, if any."
+    )
+    cited_lines: Annotated[tuple[Line, ...], Field(max_length=10)] = Field(
+        description="Payload lines of the route and handler."
+    )
+
+
+class AuthzFinding(BaseModel):
+    """One suspected authorisation flaw on one route."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    route_token: Token = Field(description="Stand-in token of the route.")
+    missing_guard: bool = Field(description="true if the handler is reached without a guard.")
+    broken_object_level: bool = Field(
+        description="true if a resource identifier from the request is used without an owner check."
+    )
+    cwe: Annotated[tuple[Cwe, ...], Field(max_length=3)] = Field(
+        description="CWE numbers, for example 862, 863 or 639."
+    )
+    confidence: Confidence = Field(description="low, medium or high.")
+    cited_lines: Annotated[tuple[Line, ...], Field(min_length=1, max_length=10)] = Field(
+        description="Payload lines the finding relies on."
+    )
+
+
+class AuthzAnswer(_Answer):
+    """Authorisation flaws in a pseudonymised route map."""
+
+    findings: Annotated[tuple[AuthzFinding, ...], Field(max_length=5)] = Field(
+        description="At most five routes with a missing guard or a broken object-level check."
     )
 
 

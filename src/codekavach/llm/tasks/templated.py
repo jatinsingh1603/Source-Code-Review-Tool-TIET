@@ -26,7 +26,7 @@ so switching examples on or off changes the response cache key.
 
 import json
 import re
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import BaseModel
 
@@ -39,6 +39,7 @@ from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_exa
 from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
 from codekavach.llm.schema.abstract import fact_lines
 from codekavach.llm.schema.tasks import parse_answer, schema_for
+from codekavach.llm.schema.triage import ParsedAnswer
 from codekavach.llm.tasks.base import CandidateFacts
 
 DELIMITER_BYTES: Final = NONCE_BYTES
@@ -55,6 +56,8 @@ _PLACEHOLDERS: Final = re.compile(
 )
 _SPLIT: Final = re.compile(r"\{\{(?:BOUNDARY|FACTS|PAYLOAD|WORLD|PERSPECTIVE|PRIOR|CONTEXT)\}\}")
 WORLD_TASK: Final = "common"
+TaskScope = Literal["candidate", "hotspot", "scan"]
+# The E23-02 name of the shared task base; the rendering machinery has lived here since E23-01.
 
 
 NOTICE_HEAD: Final = "notice: "
@@ -103,6 +106,10 @@ class TemplatedTask:
     material_is_facts: bool = False
     # Few-shot examples per prompt; 0 leaves the example block out entirely.
     few_shot_limit: int = 0
+    # What one request covers: one candidate, one hotspot slice, or the whole scan (summarise).
+    scope: TaskScope = "candidate"
+    # An upper bound for the provider's output-token setting; the schema caps the text anyway.
+    max_output_tokens_hint: int = 1500
 
     def __init__(self, name: str, version: str) -> None:
         self.name = name
@@ -151,6 +158,18 @@ class TemplatedTask:
         if self.answer_model is None:
             raise NotImplementedError
         return parse_answer(self.answer_model, text)
+
+    def parse_answer(self, text: str) -> ParsedAnswer:
+        """The model's JSON ``text`` as this task's ``ParsedAnswer``.
+
+        The seam between a task's wire schema and the shared ``LLMVerdict``: each task validates
+        its own schema here, so a schema may be wider than ``LLMVerdict`` (E02-13) without a
+        provider adapter tripping its ``extra="forbid"``.
+
+        Raises:
+            ValueError: not JSON or not schema-valid; the message never repeats the text.
+        """
+        return ParsedAnswer(extras=self.parse_text(text))
 
     # -- rendering -------------------------------------------------------------------------
 
@@ -284,3 +303,6 @@ class TemplatedTask:
             if examples:
                 pieces.append(examples)
         return tuple(pieces)
+
+
+ReviewTaskBase = TemplatedTask
