@@ -1463,6 +1463,37 @@
       "title": "McpSettings",
       "type": "object"
     },
+    "NarrativeSettings": {
+      "additionalProperties": false,
+      "description": "``[reporting.narrative]``: the executive summary, maturity table and roadmap (E30-03).",
+      "properties": {
+        "include_maturity": {
+          "default": true,
+          "description": "Include the security-maturity table in the executive summary.",
+          "title": "Include Maturity",
+          "type": "boolean"
+        },
+        "sla_days": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "description": "Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default.",
+          "propertyNames": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "title": "Sla Days",
+          "type": "object"
+        }
+      },
+      "title": "NarrativeSettings",
+      "type": "object"
+    },
     "NativeEngines": {
       "additionalProperties": false,
       "description": "Built-in analysers (ARCHITECTURE ``analysis/``); all on by default.",
@@ -2236,6 +2267,10 @@
           "$ref": "#/$defs/Severity",
           "default": "info",
           "description": "Findings below this are summarised, not detailed."
+        },
+        "narrative": {
+          "$ref": "#/$defs/NarrativeSettings",
+          "description": "The executive summary, maturity table and roadmap."
         },
         "output_dir": {
           "default": "codekavach-report",

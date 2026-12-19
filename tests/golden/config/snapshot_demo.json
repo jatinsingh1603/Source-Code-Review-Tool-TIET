@@ -1076,6 +1076,18 @@
       "line": null,
       "source": null
     },
+    "reporting.narrative.include_maturity": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "reporting.narrative.sla_days": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.output_dir": {
       "contributors": [],
       "layer": "default",
@@ -1762,6 +1774,10 @@
         "max_bytes": 60000
       },
       "min_severity": "info",
+      "narrative": {
+        "include_maturity": true,
+        "sla_days": {}
+      },
       "output_dir": "codekavach-report",
       "profile": "full",
       "sarif": {

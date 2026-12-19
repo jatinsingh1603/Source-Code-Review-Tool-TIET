@@ -26,6 +26,7 @@ from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
 from codekavach.report.model.scope import Coverage, EngagementScope, Limitation
 from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock, RoadmapItem
+from codekavach.report.narrative.maturity import MaturityRow
 from codekavach.risk.posture import RiskPosture
 
 
@@ -230,6 +231,7 @@ class ReportDocument(KavachModel):
     summarised_only: int = Field(default=0, ge=0)
     sections: tuple[str, ...] = SECTION_ORDER[ReportProfile.FULL]
     posture: RiskPosture | None = None
+    maturity: tuple[MaturityRow, ...] = ()
     content_hash: str | None = None
 
     def has_section(self, name: str) -> bool:

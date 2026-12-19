@@ -306,6 +306,8 @@ Which reports are written and how.
 | `reporting.docx.include_toc_field` | bool | `true` | `CODEKAVACH_REPORTING__DOCX__INCLUDE_TOC_FIELD` |  | Insert a table-of-contents field that Word fills when the document opens. |
 | `reporting.annex.standalone` | bool | `false` | `CODEKAVACH_REPORTING__ANNEX__STANDALONE` |  | Also write the annex as its own document beside the report. |
 | `reporting.annex.frameworks` | list[ComplianceFramework] | `[]` | `CODEKAVACH_REPORTING__ANNEX__FRAMEWORKS` |  | Frameworks the annex covers; empty uses reporting.compliance. |
+| `reporting.narrative.include_maturity` | bool | `true` | `CODEKAVACH_REPORTING__NARRATIVE__INCLUDE_MATURITY` |  | Include the security-maturity table in the executive summary. |
+| `reporting.narrative.sla_days` | table | `{}` | `CODEKAVACH_REPORTING__NARRATIVE__SLA_DAYS` |  | Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default. |
 | `reporting.delta.previous_scan` | str \| unset | unset | `CODEKAVACH_REPORTING__DELTA__PREVIOUS_SCAN` | volatile | Scan id of the earlier scan the delta compares against; --baseline overrides it. |
 | `reporting.integrity.write_manifest` | bool | `true` | `CODEKAVACH_REPORTING__INTEGRITY__WRITE_MANIFEST` |  | Write report.manifest.json and SHA256SUMS over every rendered file. |
 | `reporting.integrity.sign_pdf` | bool | `false` | `CODEKAVACH_REPORTING__INTEGRITY__SIGN_PDF` | restricted | Sign the PDF report through the optional report-signing extra; needs certificate_ref. |

@@ -511,6 +511,13 @@ level = "L3"
 #~ Frameworks the annex covers; empty uses reporting.compliance.
 # frameworks = []
 
+#~ The executive summary, maturity table and roadmap.
+[reporting.narrative]
+#~ Include the security-maturity table in the executive summary.
+# include_maturity = true
+#~ Days to fix by severity under the client's SLA; empty leaves the SLA column out of the roadmap rather than showing a default.
+# sla_days = {}
+
 #~ The retest delta report.
 [reporting.delta]
 #~ Scan id of the earlier scan the delta compares against; --baseline overrides it.

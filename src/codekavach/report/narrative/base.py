@@ -19,6 +19,23 @@ from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.library import cwe_name
 
 TEMPLATE_VERSION = "v1"
+
+
+def _template_hash() -> str:
+    """SHA-256 over the narrative template modules, so a wording change is visible (E30-03)."""
+    from hashlib import sha256  # noqa: PLC0415
+    from pathlib import Path  # noqa: PLC0415
+
+    here = Path(__file__).resolve().parent
+    digest = sha256()
+    for name in ("base.py", "executive.py", "roadmap.py", "maturity.py"):
+        path = here / name
+        if path.is_file():
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+TEMPLATE_HASH: Final = _template_hash()
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 
 
@@ -34,6 +51,7 @@ class NarrativeBlock(KavachModel):
     provenance: Literal["template", "llm"] = "template"
     facts_used: tuple[str, ...] = ()
     template_version: str | None = TEMPLATE_VERSION
+    template_hash: str | None = TEMPLATE_HASH
 
     @property
     def text(self) -> str:
@@ -55,6 +73,8 @@ class RoadmapItem(KavachModel):
     effort: str
     severity: str
     report_ids: tuple[str, ...] = ()
+    # Days to fix by the client's SLA (``reporting.narrative.sla_days``); None omits the column.
+    sla_days: int | None = None
 
 
 CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk", "suppressed"})

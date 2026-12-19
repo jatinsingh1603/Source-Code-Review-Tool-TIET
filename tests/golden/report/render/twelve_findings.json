@@ -31,6 +31,7 @@
         "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one was closed by the reviewers (fixed, false positive or accepted risk). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
       ],
       "provenance": "template",
+      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
       "template_version": "v1"
     },
     {
@@ -48,6 +49,7 @@
       "id": "key_findings",
       "paragraphs": [],
       "provenance": "template",
+      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
       "template_version": "v1"
     },
     {
@@ -62,6 +64,7 @@
         "The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of Hard-coded Credentials (1); CWE-1395 Dependency on Vulnerable Third-Party Component (1). By OWASP Top 10 category the largest group is A03 Injection (12 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance."
       ],
       "provenance": "template",
+      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
       "template_version": "v1"
     },
     {
@@ -83,6 +86,7 @@
       "id": "recommendations",
       "paragraphs": [],
       "provenance": "template",
+      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
       "template_version": "v1"
     }
   ],
@@ -2174,6 +2178,7 @@
         "CK-2026-001"
       ],
       "severity": "critical",
+      "sla_days": null,
       "theme": "SQL Injection",
       "window": "within 7 days"
     },
@@ -2186,6 +2191,7 @@
         "CK-2026-003"
       ],
       "severity": "high",
+      "sla_days": null,
       "theme": "Dependency on Vulnerable Third-Party Component",
       "window": "within 30 days"
     },
@@ -2198,6 +2204,7 @@
         "CK-2026-004"
       ],
       "severity": "high",
+      "sla_days": null,
       "theme": "OS Command Injection",
       "window": "within 30 days"
     },
@@ -2210,6 +2217,7 @@
         "CK-2026-005"
       ],
       "severity": "high",
+      "sla_days": null,
       "theme": "Path Traversal",
       "window": "within 30 days"
     },
@@ -2222,6 +2230,7 @@
         "CK-2026-002"
       ],
       "severity": "high",
+      "sla_days": null,
       "theme": "Use of Hard-coded Credentials",
       "window": "within 30 days"
     },
@@ -2234,6 +2243,7 @@
         "CK-2026-008"
       ],
       "severity": "medium",
+      "sla_days": null,
       "theme": "Cross-Site Request Forgery",
       "window": "within 90 days"
     },
@@ -2246,6 +2256,7 @@
         "CK-2026-006"
       ],
       "severity": "medium",
+      "sla_days": null,
       "theme": "Cross-site Scripting",
       "window": "within 90 days"
     },
@@ -2258,6 +2269,7 @@
         "CK-2026-007"
       ],
       "severity": "medium",
+      "sla_days": null,
       "theme": "Open Redirect",
       "window": "within 90 days"
     },
@@ -2270,6 +2282,7 @@
         "CK-2026-009"
       ],
       "severity": "medium",
+      "sla_days": null,
       "theme": "SQL Injection",
       "window": "within 90 days"
     },
@@ -2282,6 +2295,7 @@
         "CK-2026-011"
       ],
       "severity": "low",
+      "sla_days": null,
       "theme": "Information Exposure Through an Error Message",
       "window": "next release cycle"
     },
@@ -2294,6 +2308,7 @@
         "CK-2026-010"
       ],
       "severity": "low",
+      "sla_days": null,
       "theme": "Use of a Broken or Risky Cryptographic Algorithm",
       "window": "next release cycle"
     },
@@ -2306,6 +2321,7 @@
         "CK-2026-012"
       ],
       "severity": "info",
+      "sla_days": null,
       "theme": "Active Debug Code",
       "window": "as part of routine hardening"
     }

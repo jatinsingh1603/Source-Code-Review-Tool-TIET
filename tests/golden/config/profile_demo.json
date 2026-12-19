@@ -323,6 +323,10 @@
       "max_bytes": 60000
     },
     "min_severity": "info",
+    "narrative": {
+      "include_maturity": true,
+      "sla_days": {}
+    },
     "output_dir": "codekavach-report",
     "profile": "full",
     "sarif": {

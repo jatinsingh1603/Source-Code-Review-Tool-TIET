@@ -74,6 +74,7 @@ from codekavach.report.model.scope import (
     not_reviewed_label,
 )
 from codekavach.report.narrative import AggregatedFacts, build_roadmap, executive_summary
+from codekavach.report.narrative.maturity import build_maturity
 from codekavach.risk.posture import compute_posture
 
 _log = get_logger(__name__)
@@ -579,7 +580,13 @@ def build_report_document(
         lines_analysed=lines_analysed,
         privacy_level=str(scan.privacy_level.value),
     )
-    roadmap = build_roadmap(views)
+    narrative = reporting.narrative if reporting else None
+    roadmap = build_roadmap(views, sla_days=narrative.sla_days if narrative else None)
+    maturity = (
+        build_maturity(views, files_analysed=files_analysed)
+        if narrative is None or narrative.include_maturity
+        else ()
+    )
     start = scan.started_at.strftime("%d %B %Y")
     end = (scan.finished_at or scan.started_at).strftime("%d %B %Y")
     period = f"on {start}" if start == end else f"between {start} and {end}"
@@ -712,6 +719,7 @@ def build_report_document(
         summarised_only=len(ordered) - len(views),
         sections=SECTION_ORDER[profile],
         posture=posture,
+        maturity=maturity,
     )
     return document.model_copy(update={"content_hash": compute_content_hash(document)})
 

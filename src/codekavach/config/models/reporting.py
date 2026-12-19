@@ -248,6 +248,28 @@ class AnnexSettings(SectionModel):
     )
 
 
+class NarrativeSettings(SectionModel):
+    """``[reporting.narrative]``: the executive summary, maturity table and roadmap (E30-03)."""
+
+    include_maturity: bool = Field(
+        default=True, description="Include the security-maturity table in the executive summary."
+    )
+    sla_days: dict[Literal["critical", "high", "medium", "low", "info"], int] = Field(
+        default_factory=dict,
+        description=(
+            "Days to fix by severity under the client's SLA; empty leaves the SLA column out "
+            "of the roadmap rather than showing a default."
+        ),
+    )
+
+    @field_validator("sla_days")
+    @classmethod
+    def _check_sla(cls, value: dict[str, int]) -> dict[str, int]:
+        if any(not 1 <= days <= 3650 for days in value.values()):
+            raise ValueError("reporting.narrative.sla_days values must be between 1 and 3650")
+        return value
+
+
 class DeltaSettings(SectionModel):
     """``[reporting.delta]``: the retest delta report (E31-04)."""
 
@@ -378,6 +400,10 @@ class ReportingSettings(SectionModel):
     )
     docx: DocxSettings = Field(default_factory=DocxSettings, description="The Word document.")
     annex: AnnexSettings = Field(default_factory=AnnexSettings, description="The compliance annex.")
+    narrative: NarrativeSettings = Field(
+        default_factory=NarrativeSettings,
+        description="The executive summary, maturity table and roadmap.",
+    )
     delta: DeltaSettings = Field(
         default_factory=DeltaSettings, description="The retest delta report."
     )

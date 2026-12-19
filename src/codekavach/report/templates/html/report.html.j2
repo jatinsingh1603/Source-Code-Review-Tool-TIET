@@ -116,6 +116,12 @@
   {% for paragraph in block.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}
   {% if block.bullets %}<ul>{% for item in block.bullets %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
 {% endfor %}
+{% if doc.maturity %}
+<h3 id="maturity">Security maturity</h3>
+<table id="maturity-table"><thead><tr><th>Control family</th><th>Status</th><th>Findings</th><th>Note</th></tr></thead><tbody>
+{% for m in doc.maturity %}<tr><td>{{ m.family }}</td><td>{{ m.status|title }}</td><td>{{ m.findings }}</td><td class="small">{{ m.note }}</td></tr>{% endfor %}
+</tbody></table>
+{% endif %}
 </section>
 {% endif %}
 
@@ -277,8 +283,9 @@
 <section class="chapter" id="roadmap">
 <h2><span class="num">{{ num.roadmap }}</span>Remediation roadmap</h2>
 <p>Actions are grouped by weakness class so that one change closes every instance, ordered by priority, then by the number of findings closed and the estimated effort.</p>
-<table id="roadmap-table"><thead><tr><th>Priority</th><th>Timeline</th><th>Weakness</th><th>Action</th><th>Effort</th><th>Findings</th></tr></thead><tbody>
-{% for r in doc.roadmap %}<tr><td><span class="prio">{{ r.priority }}</span></td><td class="lane">{{ r.lane }}<div class="small muted">{{ r.window }}</div></td><td>{{ r.theme }}</td><td>{{ r.action }}</td><td>{{ r.effort|title }}</td><td class="mono small">{{ r.report_ids|join(', ') }}</td></tr>
+{% set sla = doc.roadmap|selectattr('sla_days')|list %}
+<table id="roadmap-table"><thead><tr><th>Priority</th><th>Timeline</th><th>Weakness</th><th>Action</th><th>Effort</th>{% if sla %}<th>SLA</th>{% endif %}<th>Findings</th></tr></thead><tbody>
+{% for r in doc.roadmap %}<tr><td><span class="prio">{{ r.priority }}</span></td><td class="lane">{{ r.lane }}<div class="small muted">{{ r.window }}</div></td><td>{{ r.theme }}</td><td>{{ r.action }}</td><td>{{ r.effort|title }}</td>{% if sla %}<td>{% if r.sla_days %}{{ r.sla_days }} days{% endif %}</td>{% endif %}<td class="mono small">{{ r.report_ids|join(', ') }}</td></tr>
 {% else %}<tr><td colspan="6">No open findings require remediation.</td></tr>{% endfor %}
 </tbody></table>
 </section>
