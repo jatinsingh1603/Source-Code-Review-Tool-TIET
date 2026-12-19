@@ -1,0 +1,66 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+symbols:
+  control.rb.txt:1:5 'classify' function scope=0 def
+  control.rb.txt:1:14 'code' parameter scope=1 def
+  control.rb.txt:1:20 'flags' parameter scope=1 def
+  control.rb.txt:2:3 'kind' variable scope=1 def
+  control.rb.txt:2:15 'code' parameter scope=1 ref
+  control.rb.txt:7:3 'label' variable scope=1 def
+  control.rb.txt:7:14 'code' parameter scope=1 ref
+  control.rb.txt:7:19 'zero?' method scope=-1 ref
+  control.rb.txt:9:17 'code' parameter scope=1 ref
+  control.rb.txt:9:22 'positive?' method scope=-1 ref
+  control.rb.txt:14:3 'count' variable scope=1 def
+  control.rb.txt:15:9 'count' variable scope=1 ref
+  control.rb.txt:16:5 'count' variable scope=1 def
+  control.rb.txt:17:13 'count' variable scope=1 ref
+  control.rb.txt:19:9 'count' variable scope=1 ref
+  control.rb.txt:19:15 'zero?' method scope=-1 ref
+  control.rb.txt:20:5 'count' variable scope=1 def
+  control.rb.txt:22:7 'flag' variable scope=-1 ref
+  control.rb.txt:22:15 'flags' parameter scope=1 ref
+  control.rb.txt:23:14 'flag' variable scope=-1 ref
+  control.rb.txt:26:5 'Integer' variable scope=-1 ref
+  control.rb.txt:26:13 'kind' variable scope=1 ref
+  control.rb.txt:27:10 'ArgumentError' variable scope=-1 ref
+  control.rb.txt:27:27 'error' variable scope=1 def
+  control.rb.txt:28:5 'count' variable scope=1 def
+  control.rb.txt:28:13 'error' variable scope=1 ref
+  control.rb.txt:28:19 'message' method scope=-1 ref
+  control.rb.txt:28:27 'length' method scope=-1 ref
+  control.rb.txt:30:5 'count' variable scope=1 def
+  control.rb.txt:32:3 'value' variable scope=1 def
+  control.rb.txt:32:11 'flags' parameter scope=1 ref
+  control.rb.txt:32:17 'first' method scope=-1 ref
+  control.rb.txt:33:10 'value' variable scope=1 ref
+  control.rb.txt:33:16 'empty?' method scope=-1 ref
+  control.rb.txt:34:5 'value' variable scope=1 def
+  control.rb.txt:34:13 'value' variable scope=1 ref
+  control.rb.txt:34:19 'upcase' method scope=-1 ref
+  control.rb.txt:36:6 'kind' variable scope=1 ref
+  control.rb.txt:36:13 'label' variable scope=1 ref
+  control.rb.txt:36:21 'value' variable scope=1 ref
+  control.rb.txt:36:29 'count' variable scope=1 ref
+extents:
+  'classify' control.rb.txt:1-37
+references:
+  'classify' scope=0: 1
+  'code' scope=1: 1, 2, 7, 9
+  'flags' scope=1: 1, 22, 32
+  'kind' scope=1: 2, 26, 36
+  'label' scope=1: 7, 36
+  'zero?' scope=-1: 7, 19
+  'positive?' scope=-1: 9
+  'count' scope=1: 14, 15, 16, 17, 19, 20, 28, 30, 36
+  'flag' scope=-1: 22, 23
+  'Integer' scope=-1: 26
+  'ArgumentError' scope=-1: 27
+  'error' scope=1: 27, 28
+  'message' scope=-1: 28
+  'length' scope=-1: 28
+  'value' scope=1: 32, 33, 34, 34, 36
+  'first' scope=-1: 32
+  'empty?' scope=-1: 33
+  'upcase' scope=-1: 34

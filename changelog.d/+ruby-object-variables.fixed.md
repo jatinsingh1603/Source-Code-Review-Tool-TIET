@@ -1,0 +1,1 @@
+Ruby instance and class variables are bound to their class, so every method that uses `@name` gets the same pseudonym. C# verbatim strings (`@"..."`) are treated as string literals, and PHP heredoc text is no longer reported twice.

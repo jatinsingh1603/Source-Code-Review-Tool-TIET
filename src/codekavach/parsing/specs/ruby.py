@@ -13,6 +13,7 @@ from typing import Final
 from tree_sitter import Node
 
 from codekavach.core.models import Language
+from codekavach.parsing.scopes import Role
 from codekavach.parsing.spec import REGISTRY, NodeKind
 from codekavach.parsing.specs.c_style_literals import Shapes
 from codekavach.parsing.specs.generic import TableSpec
@@ -70,6 +71,37 @@ def _assigned(node: Node) -> list[Node]:
     return []
 
 
+_OBJECT_VARIABLES: Final = frozenset({"instance_variable", "class_variable"})
+
+
+def _assigned_locals(node: Node) -> list[Node]:
+    """The plain left-hand names of an assignment; object variables bind elsewhere."""
+    return [name for name in _assigned(node) if name.type not in _OBJECT_VARIABLES]
+
+
+def _is_assigned(node: Node) -> bool:
+    """Whether ``node`` is (part of) the left-hand side of an assignment."""
+    child, parent = node, node.parent
+    while parent is not None and parent.type in {
+        "left_assignment_list",
+        "destructured_left_assignment",
+    }:
+        child, parent = parent, parent.parent
+    if parent is None or parent.type not in {"assignment", "operator_assignment"}:
+        return False
+    left = parent.child_by_field_name("left")
+    return left is not None and left.id == child.id
+
+
+def _object_variable(node: Node, scope: int, binder: Binder) -> None:
+    """``@name`` and ``@@name`` bind in the enclosing class body, shared by all its methods."""
+    if (node.start_byte, node.end_byte) in binder.claimed:
+        return
+    owner = binder.builder.enclosing_class(scope)
+    role: Role = "define" if _is_assigned(node) else "reference"
+    binder.emit(node, owner, role, "field")
+
+
 def _call(node: Node, scope: int, binder: Binder) -> None:
     """``recv.method(...)``: with a receiver the method is external; without one it is a use."""
     receiver = node.child_by_field_name("receiver")
@@ -105,8 +137,12 @@ _RULES: Final = Rules(
         "exception_variable": (all_children(_IDENT), "variable"),
     },
     members={"scope_resolution": ("name",), "pair": ("key",)},
-    assignments={"assignment": _assigned, "operator_assignment": _assigned},
-    custom={"call": _call},
+    assignments={"assignment": _assigned_locals, "operator_assignment": _assigned_locals},
+    custom={
+        "call": _call,
+        "instance_variable": _object_variable,
+        "class_variable": _object_variable,
+    },
 )
 
 _SHAPES: Final = Shapes(

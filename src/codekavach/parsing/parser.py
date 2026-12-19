@@ -32,6 +32,7 @@ this once a tree-sitter release fixes the chunked-parse crash.
 """
 
 import warnings
+from typing import Final
 
 from tree_sitter import Node as TSNode
 from tree_sitter import Parser as TSParser
@@ -135,6 +136,18 @@ def _build_comments(locations: list[Location]) -> tuple[Location, ...]:
     return tuple(sorted(locations, key=lambda loc: loc.sort_key()))
 
 
+# String nodes whose text carries its own delimiters (no separate content child): the bytes to
+# drop at the start and at the end, so a span covers the content only, as for every other form.
+_DELIMITED_STRINGS: Final = {"verbatim_string_literal": (2, 1)}  # C# @"..."
+
+
+def _string_span(node: TSNode) -> tuple[int, int]:
+    """The byte span of a string node's content: the node itself, or inside its delimiters."""
+    head, tail = _DELIMITED_STRINGS.get(node.type, (0, 0))
+    start, end = node.start_byte + head, node.end_byte - tail
+    return (start, end) if start <= end else (node.start_byte, node.end_byte)
+
+
 def _build_literals(
     locations: list[Location], nodes: list[TSNode], spec: LanguageSpec | None
 ) -> tuple[LiteralSpan, ...]:
@@ -142,7 +155,10 @@ def _build_literals(
     spans = []
     for node, location in zip(nodes, locations, strict=True):
         context: LiteralContext | None = literal_context(node) if literal_context else None
-        text = _node_text(node)
+        start, end = _string_span(node)
+        text = (node.text or b"")[start - node.start_byte : end - node.start_byte].decode(
+            "utf-8", errors="replace"
+        )
         spans.append(
             LiteralSpan(location=location, kind=classify_literal(text, context), raw_text=text)
         )
@@ -178,10 +194,12 @@ def _extract(
 
     # One locations() call for every span of every kind: path validation (and whatever other
     # per-call cost model_construct has) happens once per parse, not three times.
-    all_nodes = identifier_nodes + string_nodes + comment_nodes
-    all_locations = line_index.locations(
-        path, [(node.start_byte, node.end_byte) for node in all_nodes]
-    )
+    all_spans = [
+        *((node.start_byte, node.end_byte) for node in identifier_nodes),
+        *(_string_span(node) for node in string_nodes),
+        *((node.start_byte, node.end_byte) for node in comment_nodes),
+    ]
+    all_locations = line_index.locations(path, all_spans)
     identifier_locations = all_locations[: len(identifier_nodes)]
     string_locations = all_locations[
         len(identifier_nodes) : len(identifier_nodes) + len(string_nodes)

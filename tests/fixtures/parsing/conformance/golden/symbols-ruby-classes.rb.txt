@@ -1,0 +1,80 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 function
+  3 parent=1 function
+  4 parent=1 function
+  5 parent=1 class
+  6 parent=5 function
+  7 parent=1 function
+  8 parent=0 class
+  9 parent=8 function
+symbols:
+  classes.rb.txt:2:7 'Holder' class scope=0 def
+  classes.rb.txt:3:3 'include' variable scope=-1 ref
+  classes.rb.txt:3:11 'Comparable' variable scope=-1 ref
+  classes.rb.txt:4:3 'DEFAULT_TIER' constant scope=1 def
+  classes.rb.txt:5:3 '@@count' field scope=1 def
+  classes.rb.txt:7:3 'attr_reader' variable scope=-1 ref
+  classes.rb.txt:7:15 ':name' variable scope=-1 ref
+  classes.rb.txt:7:22 ':tier' variable scope=-1 ref
+  classes.rb.txt:9:7 'initialize' method scope=1 def
+  classes.rb.txt:9:18 'name' parameter scope=2 def
+  classes.rb.txt:9:24 'tier' parameter scope=2 def
+  classes.rb.txt:9:31 'DEFAULT_TIER' variable scope=-1 ref
+  classes.rb.txt:10:5 '@name' field scope=1 def
+  classes.rb.txt:10:13 'name' parameter scope=2 ref
+  classes.rb.txt:11:5 '@tier' field scope=1 def
+  classes.rb.txt:11:13 'tier' parameter scope=2 ref
+  classes.rb.txt:12:5 '@@count' field scope=1 def
+  classes.rb.txt:15:11 'other' parameter scope=3 def
+  classes.rb.txt:16:5 'tier' variable scope=-1 ref
+  classes.rb.txt:16:14 'other' parameter scope=3 ref
+  classes.rb.txt:16:20 'tier' method scope=-1 ref
+  classes.rb.txt:19:12 'count' method scope=1 def
+  classes.rb.txt:20:5 '@@count' field scope=1 ref
+  classes.rb.txt:24:9 'create' method scope=5 def
+  classes.rb.txt:24:16 'name' parameter scope=6 def
+  classes.rb.txt:25:7 'new' variable scope=-1 ref
+  classes.rb.txt:25:11 'name' parameter scope=6 ref
+  classes.rb.txt:29:3 'protected' variable scope=-1 ref
+  classes.rb.txt:31:7 'label' method scope=1 def
+  classes.rb.txt:32:8 'name' variable scope=-1 ref
+  classes.rb.txt:32:16 'tier' variable scope=-1 ref
+  classes.rb.txt:36:7 'Premium' class scope=0 def
+  classes.rb.txt:36:17 'Holder' class scope=0 ref
+  classes.rb.txt:37:7 'label' method scope=8 def
+extents:
+  'Holder' classes.rb.txt:2-34
+  'initialize' classes.rb.txt:9-13
+  'count' classes.rb.txt:19-21
+  'create' classes.rb.txt:24-26
+  'label' classes.rb.txt:31-33
+  'Premium' classes.rb.txt:36-40
+  'label' classes.rb.txt:37-39
+references:
+  'Holder' scope=0: 2, 36
+  'include' scope=-1: 3
+  'Comparable' scope=-1: 3
+  'DEFAULT_TIER' scope=1: 4
+  '@@count' scope=1: 5, 12, 20
+  'attr_reader' scope=-1: 7
+  ':name' scope=-1: 7
+  ':tier' scope=-1: 7
+  'initialize' scope=1: 9
+  'name' scope=2: 9, 10
+  'tier' scope=2: 9, 11
+  'DEFAULT_TIER' scope=-1: 9
+  '@name' scope=1: 10
+  '@tier' scope=1: 11
+  'other' scope=3: 15, 16
+  'tier' scope=-1: 16, 16, 32
+  'count' scope=1: 19
+  'create' scope=5: 24
+  'name' scope=6: 24, 25
+  'new' scope=-1: 25
+  'protected' scope=-1: 29
+  'label' scope=1: 31
+  'name' scope=-1: 32
+  'Premium' scope=0: 36
+  'label' scope=8: 37

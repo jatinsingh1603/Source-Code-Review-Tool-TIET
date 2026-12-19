@@ -1,0 +1,52 @@
+scopes:
+  0 parent=None module
+  1 parent=0 function
+symbols:
+  strings.rb.txt:5:5 'render' function scope=0 def
+  strings.rb.txt:5:12 'user' parameter scope=1 def
+  strings.rb.txt:5:18 'balance' parameter scope=1 def
+  strings.rb.txt:6:3 'single' variable scope=1 def
+  strings.rb.txt:7:3 'double' variable scope=1 def
+  strings.rb.txt:7:20 'user' parameter scope=1 ref
+  strings.rb.txt:7:37 'format' variable scope=-1 ref
+  strings.rb.txt:7:52 'balance' parameter scope=1 ref
+  strings.rb.txt:8:3 'heredoc' variable scope=1 def
+  strings.rb.txt:10:22 'user' parameter scope=1 ref
+  strings.rb.txt:12:3 'raw' variable scope=1 def
+  strings.rb.txt:15:3 'percent' variable scope=1 def
+  strings.rb.txt:16:3 'interpolated' variable scope=1 def
+  strings.rb.txt:16:29 'user' parameter scope=1 ref
+  strings.rb.txt:17:3 'symbol' variable scope=1 def
+  strings.rb.txt:17:24 'user' parameter scope=1 ref
+  strings.rb.txt:18:3 'plain_symbol' variable scope=1 def
+  strings.rb.txt:18:18 ':status' variable scope=-1 ref
+  strings.rb.txt:19:3 'escaped' variable scope=1 def
+  strings.rb.txt:20:3 'regex' variable scope=1 def
+  strings.rb.txt:21:4 'single' variable scope=1 ref
+  strings.rb.txt:21:12 'double' variable scope=1 ref
+  strings.rb.txt:21:20 'heredoc' variable scope=1 ref
+  strings.rb.txt:21:29 'raw' variable scope=1 ref
+  strings.rb.txt:21:34 'percent' variable scope=1 ref
+  strings.rb.txt:21:43 'interpolated' variable scope=1 ref
+  strings.rb.txt:21:57 'symbol' variable scope=1 ref
+  strings.rb.txt:21:65 'plain_symbol' variable scope=1 ref
+  strings.rb.txt:21:79 'escaped' variable scope=1 ref
+  strings.rb.txt:21:88 'regex' variable scope=1 ref
+extents:
+  'render' strings.rb.txt:5-22
+references:
+  'render' scope=0: 5
+  'user' scope=1: 5, 7, 10, 16, 17
+  'balance' scope=1: 5, 7
+  'single' scope=1: 6, 21
+  'double' scope=1: 7, 21
+  'format' scope=-1: 7
+  'heredoc' scope=1: 8, 21
+  'raw' scope=1: 12, 21
+  'percent' scope=1: 15, 21
+  'interpolated' scope=1: 16, 21
+  'symbol' scope=1: 17, 21
+  'plain_symbol' scope=1: 18, 21
+  ':status' scope=-1: 18
+  'escaped' scope=1: 19, 21
+  'regex' scope=1: 20, 21

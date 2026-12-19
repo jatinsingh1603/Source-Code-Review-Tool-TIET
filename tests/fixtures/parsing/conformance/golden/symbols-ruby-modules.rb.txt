@@ -1,0 +1,111 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 class
+  3 parent=2 function
+  4 parent=2 class
+  5 parent=4 function
+  6 parent=2 function
+  7 parent=1 class
+  8 parent=7 function
+  9 parent=7 function
+  10 parent=7 function
+symbols:
+  modules.rb.txt:1:8 'Bank' class scope=0 def
+  modules.rb.txt:2:3 'VERSION' constant scope=1 def
+  modules.rb.txt:4:10 'Loggable' class scope=1 def
+  modules.rb.txt:5:14 'included' method scope=2 def
+  modules.rb.txt:5:23 'base' parameter scope=3 def
+  modules.rb.txt:6:7 'base' parameter scope=3 ref
+  modules.rb.txt:6:12 'extend' method scope=-1 ref
+  modules.rb.txt:6:19 'ClassMethods' variable scope=-1 ref
+  modules.rb.txt:9:12 'ClassMethods' class scope=2 def
+  modules.rb.txt:10:11 'channel' method scope=4 def
+  modules.rb.txt:10:19 'name' parameter scope=5 def
+  modules.rb.txt:11:9 '@channel' field scope=4 def
+  modules.rb.txt:11:20 'name' parameter scope=5 ref
+  modules.rb.txt:11:28 'name' parameter scope=5 ref
+  modules.rb.txt:12:9 '@channel' field scope=4 ref
+  modules.rb.txt:16:9 'log' method scope=2 def
+  modules.rb.txt:16:13 'message' parameter scope=6 def
+  modules.rb.txt:16:23 'context' parameter scope=6 def
+  modules.rb.txt:16:34 'options' parameter scope=6 def
+  modules.rb.txt:17:7 '$stderr' variable scope=-1 ref
+  modules.rb.txt:17:15 'puts' method scope=-1 ref
+  modules.rb.txt:17:28 'class' method scope=-1 ref
+  modules.rb.txt:17:34 'channel' method scope=-1 ref
+  modules.rb.txt:17:45 'message' parameter scope=6 ref
+  modules.rb.txt:17:56 'context' parameter scope=6 ref
+  modules.rb.txt:17:64 'join' method scope=-1 ref
+  modules.rb.txt:17:77 'options' parameter scope=6 ref
+  modules.rb.txt:21:9 'Audit' class scope=1 def
+  modules.rb.txt:22:5 'include' variable scope=-1 ref
+  modules.rb.txt:22:13 'Loggable' variable scope=-1 ref
+  modules.rb.txt:23:5 'channel' variable scope=-1 ref
+  modules.rb.txt:25:5 'define_method' variable scope=-1 ref
+  modules.rb.txt:25:19 ':touch' variable scope=-1 ref
+  modules.rb.txt:25:29 '@updated_at' field scope=7 def
+  modules.rb.txt:25:43 'Time' variable scope=-1 ref
+  modules.rb.txt:25:48 'now' method scope=-1 ref
+  modules.rb.txt:27:9 'method_missing' method scope=7 def
+  modules.rb.txt:27:24 'name' parameter scope=9 def
+  modules.rb.txt:27:31 'args' parameter scope=9 def
+  modules.rb.txt:28:7 'name' parameter scope=9 ref
+  modules.rb.txt:28:12 'to_s' method scope=-1 ref
+  modules.rb.txt:28:17 'start_with?' method scope=-1 ref
+  modules.rb.txt:28:40 'args' parameter scope=9 ref
+  modules.rb.txt:28:45 'first' method scope=-1 ref
+  modules.rb.txt:31:9 'respond_to_missing?' method scope=7 def
+  modules.rb.txt:31:29 'name' parameter scope=10 def
+  modules.rb.txt:31:35 'include_private' parameter scope=10 def
+  modules.rb.txt:32:7 'name' parameter scope=10 ref
+  modules.rb.txt:32:12 'to_s' method scope=-1 ref
+  modules.rb.txt:32:17 'start_with?' method scope=-1 ref
+extents:
+  'Bank' modules.rb.txt:1-35
+  'Loggable' modules.rb.txt:4-19
+  'included' modules.rb.txt:5-7
+  'ClassMethods' modules.rb.txt:9-14
+  'channel' modules.rb.txt:10-13
+  'log' modules.rb.txt:16-18
+  'Audit' modules.rb.txt:21-34
+  'method_missing' modules.rb.txt:27-29
+  'respond_to_missing?' modules.rb.txt:31-33
+references:
+  'Bank' scope=0: 1
+  'VERSION' scope=1: 2
+  'Loggable' scope=1: 4
+  'included' scope=2: 5
+  'base' scope=3: 5, 6
+  'extend' scope=-1: 6
+  'ClassMethods' scope=-1: 6
+  'ClassMethods' scope=2: 9
+  'channel' scope=4: 10
+  'name' scope=5: 10, 11, 11
+  '@channel' scope=4: 11, 12
+  'log' scope=2: 16
+  'message' scope=6: 16, 17
+  'context' scope=6: 16, 17
+  'options' scope=6: 16, 17
+  '$stderr' scope=-1: 17
+  'puts' scope=-1: 17
+  'class' scope=-1: 17
+  'channel' scope=-1: 17, 23
+  'join' scope=-1: 17
+  'Audit' scope=1: 21
+  'include' scope=-1: 22
+  'Loggable' scope=-1: 22
+  'define_method' scope=-1: 25
+  ':touch' scope=-1: 25
+  '@updated_at' scope=7: 25
+  'Time' scope=-1: 25
+  'now' scope=-1: 25
+  'method_missing' scope=7: 27
+  'name' scope=9: 27, 28
+  'args' scope=9: 27, 28
+  'to_s' scope=-1: 28, 32
+  'start_with?' scope=-1: 28, 32
+  'first' scope=-1: 28
+  'respond_to_missing?' scope=7: 31
+  'name' scope=10: 31, 32
+  'include_private' scope=10: 31

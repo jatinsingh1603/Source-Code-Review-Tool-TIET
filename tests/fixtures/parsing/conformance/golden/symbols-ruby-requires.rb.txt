@@ -1,0 +1,66 @@
+scopes:
+  0 parent=None module
+  1 parent=0 class
+  2 parent=1 class
+  3 parent=2 class
+  4 parent=3 function
+symbols:
+  requires.rb.txt:1:1 'require' variable scope=-1 ref
+  requires.rb.txt:2:1 'require' variable scope=-1 ref
+  requires.rb.txt:3:1 'require_relative' variable scope=-1 ref
+  requires.rb.txt:4:1 'require_relative' variable scope=-1 ref
+  requires.rb.txt:5:1 'require' variable scope=-1 ref
+  requires.rb.txt:7:8 'Bank' class scope=0 def
+  requires.rb.txt:8:10 'Service' class scope=1 def
+  requires.rb.txt:9:11 'Transfer' class scope=2 def
+  requires.rb.txt:10:11 'call' method scope=3 def
+  requires.rb.txt:10:16 'from' parameter scope=4 def
+  requires.rb.txt:10:22 'to' parameter scope=4 def
+  requires.rb.txt:10:26 'amount' parameter scope=4 def
+  requires.rb.txt:11:9 'payload' variable scope=4 def
+  requires.rb.txt:11:19 'JSON' variable scope=-1 ref
+  requires.rb.txt:11:24 'generate' method scope=-1 ref
+  requires.rb.txt:11:33 'from' field scope=-1 ref
+  requires.rb.txt:11:39 'from' parameter scope=4 ref
+  requires.rb.txt:11:45 'to' field scope=-1 ref
+  requires.rb.txt:11:49 'to' parameter scope=4 ref
+  requires.rb.txt:11:53 'amount' field scope=-1 ref
+  requires.rb.txt:11:61 'amount' parameter scope=4 ref
+  requires.rb.txt:12:9 'uri' variable scope=4 def
+  requires.rb.txt:12:15 'URI' variable scope=-1 ref
+  requires.rb.txt:13:9 'Net' variable scope=-1 ref
+  requires.rb.txt:13:14 'HTTP' field scope=-1 ref
+  requires.rb.txt:13:19 'post' method scope=-1 ref
+  requires.rb.txt:13:24 'uri' variable scope=4 ref
+  requires.rb.txt:13:29 'payload' variable scope=4 ref
+  requires.rb.txt:14:9 'Ledger' variable scope=-1 ref
+  requires.rb.txt:14:16 'record' method scope=-1 ref
+  requires.rb.txt:14:23 'amount' parameter scope=4 ref
+extents:
+  'Bank' requires.rb.txt:7-18
+  'Service' requires.rb.txt:8-17
+  'Transfer' requires.rb.txt:9-16
+  'call' requires.rb.txt:10-15
+references:
+  'require' scope=-1: 1, 2, 5
+  'require_relative' scope=-1: 3, 4
+  'Bank' scope=0: 7
+  'Service' scope=1: 8
+  'Transfer' scope=2: 9
+  'call' scope=3: 10
+  'from' scope=4: 10, 11
+  'to' scope=4: 10, 11
+  'amount' scope=4: 10, 11, 14
+  'payload' scope=4: 11, 13
+  'JSON' scope=-1: 11
+  'generate' scope=-1: 11
+  'from' scope=-1: 11
+  'to' scope=-1: 11
+  'amount' scope=-1: 11
+  'uri' scope=4: 12, 13
+  'URI' scope=-1: 12
+  'Net' scope=-1: 13
+  'HTTP' scope=-1: 13
+  'post' scope=-1: 13
+  'Ledger' scope=-1: 14
+  'record' scope=-1: 14

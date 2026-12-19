@@ -179,6 +179,19 @@ class ScopeBuilder:
             current = self._parents[current]
         return MODULE_SCOPE
 
+    def enclosing_class(self, scope_id: int) -> int:
+        """The nearest class scope at or above ``scope_id``, else the module scope.
+
+        Where Ruby instance and class variables bind: they belong to the object, not to the method
+        that happens to assign them.
+        """
+        current: int | None = scope_id
+        while current is not None:
+            if self._kinds[current] == "class":
+                return current
+            current = self._parents[current]
+        return MODULE_SCOPE
+
     def declare_global(self, scope_id: int, name: str) -> None:
         """Make ``name`` refer to the module scope inside ``scope_id`` (Python ``global``)."""
         self._globals[scope_id].add(name)
