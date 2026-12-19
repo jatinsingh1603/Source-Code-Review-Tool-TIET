@@ -219,6 +219,7 @@ class VerdictView(KavachModel):
     is_vulnerable: bool | None
     confidence: str
     reasoning: str = ""
+    exploit_preconditions: tuple[str, ...] = ()
     ledger_seq: int | None = None
 
     @property
@@ -573,6 +574,7 @@ def _verdict(finding: Finding) -> VerdictView | None:
         is_vulnerable=review.is_vulnerable,
         confidence=review.confidence.value,
         reasoning=mask_text(review.reasoning),
+        exploit_preconditions=tuple(mask_text(p) for p in review.exploit_preconditions),
         ledger_seq=review.ledger_seq,
     )
 

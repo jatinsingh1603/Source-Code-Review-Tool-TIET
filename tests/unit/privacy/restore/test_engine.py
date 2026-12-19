@@ -472,3 +472,22 @@ def test_representations_show_counts_not_text(vault: Vault) -> None:
     for secret in ORIGINALS:
         assert secret not in shown
     assert repr(RestoreEngine(vault, scan_id=SCAN)) == "RestoreEngine(<vault>)"
+
+
+# --- exploit preconditions (E23-02) ------------------------------------------------------------
+
+
+def test_exploit_preconditions_are_restored_and_an_unknown_one_is_dropped(vault: Vault) -> None:
+    engine = RestoreEngine(vault, scan_id=SCAN)
+    restored = engine.restore(
+        verdict(reasoning=sentence_with("fn_1"), is_vulnerable=True),
+        make_payload(),
+        make_slice(),
+        preconditions=("fn_1 is reachable without authentication.", "fn_9 runs first."),
+    )
+    assert restored.exploit_preconditions == (
+        "accrue_premium_interest is reachable without authentication.",
+    )
+    assert DroppedClaim(section="exploit_preconditions", reason="unknown_pseudonym") in (
+        restored.dropped_claims
+    )

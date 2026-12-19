@@ -288,6 +288,7 @@ def build_finding(
                 is_vulnerable=usable.is_vulnerable,
                 confidence=usable.confidence,
                 reasoning=usable.reasoning[:4000],
+                exploit_preconditions=usable.exploit_preconditions[:5],
                 missing_facts=missing,
             ),
         )

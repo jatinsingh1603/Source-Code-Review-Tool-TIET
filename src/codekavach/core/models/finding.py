@@ -116,6 +116,11 @@ class LLMReviewRef(KavachModel):
         max_length=4000,
         description="The model's reasoning after restoration to real names; never pseudonymised.",
     )
+    exploit_preconditions: tuple[str, ...] = Field(
+        default=(),
+        max_length=5,
+        description="What the model said must already hold for the flow to be exploitable.",
+    )
     missing_facts: tuple[str, ...] = Field(
         default=(),
         max_length=9,

@@ -222,6 +222,16 @@
         "confidence": {
           "$ref": "#/$defs/Confidence"
         },
+        "exploit_preconditions": {
+          "default": [],
+          "description": "What the model said must already hold for the flow to be exploitable.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Exploit Preconditions",
+          "type": "array"
+        },
         "is_vulnerable": {
           "anyOf": [
             {

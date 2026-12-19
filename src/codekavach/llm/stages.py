@@ -325,7 +325,9 @@ class LlmReviewStage:
                             if outcome.verdict is not None:
                                 verdicts.append(
                                     CandidateVerdict(
-                                        candidate_id=payload.candidate_id, verdict=outcome.verdict
+                                        candidate_id=payload.candidate_id,
+                                        verdict=outcome.verdict,
+                                        exploit_preconditions=outcome.preconditions,
                                     )
                                 )
                                 _announce(ctx, item, outcome, done, len(payloads))

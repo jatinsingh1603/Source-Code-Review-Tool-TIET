@@ -102,6 +102,10 @@ class RestoreStage:
                     slice_ = slices.get(item.candidate_id)
                     if payload is None or slice_ is None:
                         raise RestoreError("a verdict has no payload or no slice")
-                    restored.append(engine.restore(item.verdict, payload, slice_))
+                    restored.append(
+                        engine.restore(
+                            item.verdict, payload, slice_, preconditions=item.exploit_preconditions
+                        )
+                    )
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)

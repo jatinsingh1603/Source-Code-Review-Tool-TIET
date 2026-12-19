@@ -72,6 +72,7 @@ from codekavach.llm.schema.tasks import (
     ReviewAnswer,
     classification_problem,
 )
+from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
 from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.base import CandidateFacts
@@ -174,6 +175,7 @@ class Outcome:
     failure: str | None = None
     consensus: ConsensusResult | None = None
     notes: list[str] = field(default_factory=list)
+    preconditions: tuple[str, ...] = ()
 
 
 def _resolver() -> Callable[..., str | None] | None:
@@ -285,6 +287,7 @@ class Reviewer:
         self.prompts: dict[str, tuple[str, str]] = {}
         self._tasks: dict[str, TemplatedTask] = {}
         self._shingles: dict[str, frozenset[tuple[str, ...]]] = {}
+        self._last_preconditions: tuple[str, ...] = ()
 
     # -- plumbing --------------------------------------------------------------------------
 
@@ -416,8 +419,31 @@ class Reviewer:
             if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
                 _log.warning("llm_defence_halt", code=CANARY_LEAK)
             return None, "invalid"
+        self._last_preconditions = self._preconditions(raw, name)
         self._accept(result)
         return cleaned, None
+
+    def _preconditions(self, raw: RawResponse, name: str) -> tuple[str, ...]:
+        """The triage answer's exploit preconditions, each through the output checks.
+
+        Only the triage task carries them (``TriageAnswer``). A precondition that leaks the canary
+        or echoes the rubric is dropped on its own; the verdict it came with stands.
+        """
+        if name != TRIAGE_TASK:
+            return ()
+        try:
+            text = unwrap_json(answer_text(self._provider, raw))
+            answer = TriageAnswer.model_validate_json(text)
+        except (ValidationError, ValueError, ProviderError):
+            return ()
+        kept: list[str] = []
+        for item in answer.exploit_preconditions:
+            try:
+                check_text(item, canaries=(self._canary,), shingles=self._shingles[name])
+            except OutputRejected:
+                continue
+            kept.append(scrub_text(item)[:200])
+        return tuple(kept)
 
     def _parse(
         self, name: str, task: TemplatedTask, raw: RawResponse, payload: SanitisedPayload
@@ -523,6 +549,7 @@ class Reviewer:
         first = ABSTRACT_TASK if abstract else self._first
         verdicts: list[LLMVerdict] = []
         context = ""
+        preconditions: tuple[str, ...] = ()
         for index in range(self._samples):
             perspective = PERSPECTIVES[index % len(PERSPECTIVES)]
             verdict, failure = self._triage_once(payload, facts, perspective, context, first)
@@ -531,6 +558,8 @@ class Reviewer:
                     return Outcome(failure=failure or "dry_run")
                 continue
             verdicts.append(verdict)
+            if index == 0:
+                preconditions = self._last_preconditions
             if index == 0 and verdict.needs_context and not abstract:
                 extra = self._context_rounds(payload, facts, verdict, perspective)
                 if extra is not None:
@@ -553,7 +582,7 @@ class Reviewer:
             merged = self._carry_enrichment(merged, verdicts)
         if merged.is_vulnerable and not (self._first == COMBINED_TASK and _enriched(merged)):
             merged = self._enrich(payload, facts, merged)
-        return Outcome(verdict=merged, consensus=combined)
+        return Outcome(verdict=merged, consensus=combined, preconditions=preconditions)
 
     def _carry_enrichment(self, merged: LLMVerdict, verdicts: list[LLMVerdict]) -> LLMVerdict:
         """Combined mode: keep the impact and remediation one vulnerable sample already wrote."""

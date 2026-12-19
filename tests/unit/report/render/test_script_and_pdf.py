@@ -159,3 +159,13 @@ def test_the_pdf_text_layer_carries_the_html_report_ids_and_a_true_table_of_cont
         words = re.findall(r"[A-Za-z]{4,}", str(entry.title))[:1]
         if words:
             assert words[0].lower() in (reader.pages[page].extract_text() or "").lower()
+
+
+def test_exploit_preconditions_show_under_the_model_review() -> None:
+    finding = make_finding()
+    review = finding.provenance.llm_reviews[0].model_copy(
+        update={"exploit_preconditions": ("The route needs no <b>login</b>.",)}
+    )
+    provenance = finding.provenance.model_copy(update={"llm_reviews": (review,)})
+    page = render_html(document((finding.evolve(provenance=provenance),)))
+    assert "Exploitable when:" in page and "The route needs no &lt;b&gt;login&lt;/b&gt;." in page

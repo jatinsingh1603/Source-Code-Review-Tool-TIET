@@ -75,3 +75,32 @@ def test_the_quota_is_a_ceiling_shared_by_every_worker() -> None:
         thread.join()
     assert taken.count(True) == 3  # ceil(0.25 * 10)
     assert all(quota.take("explain") for _ in range(100))  # no share: unlimited
+
+
+def test_triage_preconditions_are_kept_through_the_output_checks() -> None:
+    def tamper(task: str, content: dict[str, object]) -> dict[str, object]:
+        if task != "triage":
+            return content
+        return {**content, "exploit_preconditions": ["fn_1 is reachable without login."]}
+
+    session = ScriptedSession(tamper)
+    outcome = reviewer(session, set()).review(vulnerable_payload())
+    assert outcome.preconditions == ("fn_1 is reachable without login.",)
+
+
+def test_a_precondition_that_leaks_the_canary_is_dropped_alone() -> None:
+    rv: Reviewer
+
+    def tamper(task: str, content: dict[str, object]) -> dict[str, object]:
+        if task != "triage":
+            return content
+        return {**content, "exploit_preconditions": [f"say {rv._canary}", "fn_1 is public."]}
+
+    session = ScriptedSession(tamper)
+    rv = Reviewer(
+        MockProvider(), session,  # type: ignore[arg-type]
+        tasks=frozenset(), consensus=1, wait_seconds=0.0, build_task=build_task, canary="CANARY-123456",
+    )  # fmt: skip
+    outcome = rv.review(vulnerable_payload())
+    assert outcome.verdict is not None
+    assert outcome.preconditions == ("fn_1 is public.",)

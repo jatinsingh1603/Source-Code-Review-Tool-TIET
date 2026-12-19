@@ -262,6 +262,7 @@
   {% if v.verdict %}
   <div class="callout model"><div class="head">Model assessment: {{ v.verdict.label }} ({{ v.verdict.confidence }} confidence)</div>
   {% if v.verdict.reasoning %}<p>{{ v.verdict.reasoning }}</p>{% endif %}
+  {% if v.verdict.exploit_preconditions %}<p class="muted small">Exploitable when:</p><ul class="preconditions">{% for p in v.verdict.exploit_preconditions %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
   <div class="small muted">{{ v.verdict.provider }} / {{ v.verdict.model }} · task {{ v.verdict.task }} · privacy level {{ v.verdict.level }}{% if v.verdict.ledger_seq %} · ledger entry #{{ v.verdict.ledger_seq }}{% endif %}. Advisory: the model cannot close a finding.</div></div>
   {% endif %}
   <div class="two">

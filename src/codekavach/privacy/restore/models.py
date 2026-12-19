@@ -19,7 +19,9 @@ from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.location import Location
 from codekavach.core.models.taxonomy import CweId
 
-DroppedSection = Literal["reasoning", "impact", "remediation", "needs_context", "cited_lines"]
+DroppedSection = Literal[
+    "reasoning", "impact", "remediation", "needs_context", "cited_lines", "exploit_preconditions"
+]
 DropReason = Literal["unknown_pseudonym", "unmappable_line"]
 
 
@@ -77,6 +79,7 @@ class RestoredVerdict(KavachModel):
     reasoning: str = ""
     impact: str = ""
     remediation: str = ""
+    exploit_preconditions: tuple[str, ...] = ()
     needs_context: tuple[RestoredContext, ...] = ()
     cited_locations: tuple[Location, ...] = ()
     dropped_claims: tuple[DroppedClaim, ...] = ()

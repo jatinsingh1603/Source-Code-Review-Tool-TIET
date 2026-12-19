@@ -20,7 +20,7 @@ the token grammar (``file_1`` in a client repository) makes that verdict fail cl
 """
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -198,7 +198,12 @@ class RestoreEngine:
         return self._lookup([key]).get(key)
 
     def restore(
-        self, verdict: LLMVerdict, payload: SanitisedPayload, slice_: CodeSlice
+        self,
+        verdict: LLMVerdict,
+        payload: SanitisedPayload,
+        slice_: CodeSlice,
+        *,
+        preconditions: Sequence[str] = (),
     ) -> RestoredVerdict:
         """Restore one verdict. One vault query is issued for all its distinct tokens.
 
@@ -210,11 +215,16 @@ class RestoreEngine:
             raise RestoreError("the payload and the slice describe different candidates")
         if payload.slice_id is not None and payload.slice_id != slice_.id:
             raise RestoreError("the payload and the slice describe different slices")
-        found = self._lookup(_keys_of(verdict))
+        found = self._lookup(_keys_of(verdict, preconditions))
         scope = _Scope(found=found)
         reasoning, primary_dropped = self._prose("reasoning", verdict.reasoning, scope)
         impact, _ = self._prose("impact", verdict.impact, scope)
         remediation, _ = self._prose("remediation", verdict.remediation, scope)
+        restored_preconditions = tuple(
+            text
+            for text in (self._prose("exploit_preconditions", p, scope)[0] for p in preconditions)
+            if text.strip()
+        )
         needs = self._needs(verdict, scope)
         locations = self._locations(verdict.cited_lines, payload, slice_, scope)
         stats = RestoreStats(
@@ -239,6 +249,7 @@ class RestoreEngine:
             reasoning,
             impact,
             remediation,
+            *restored_preconditions,
             *(part for item in needs for part in (item.symbol, item.reason)),
         ):
             check_restored_text(text)
@@ -251,6 +262,7 @@ class RestoreEngine:
             reasoning=reasoning,
             impact=impact,
             remediation=remediation,
+            exploit_preconditions=restored_preconditions,
             needs_context=tuple(needs),
             cited_locations=tuple(locations),
             dropped_claims=claims,
@@ -345,12 +357,13 @@ class RestoreEngine:
         return locations
 
 
-def _keys_of(verdict: LLMVerdict) -> list[str]:
+def _keys_of(verdict: LLMVerdict, extra: Sequence[str] = ()) -> list[str]:
     """Every distinct lookup key of the verdict's free text, in first-seen order."""
     texts = [
         verdict.reasoning,
         verdict.impact,
         verdict.remediation,
+        *extra,
         *(part for item in verdict.needs_context for part in (item.symbol, item.reason)),
     ]
     keys: list[str] = []

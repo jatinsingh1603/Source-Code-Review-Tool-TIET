@@ -175,6 +175,14 @@ class CandidateVerdict(KavachModel):
 
     candidate_id: CandidateIdField
     verdict: LLMVerdict
+    exploit_preconditions: tuple[Annotated[UntrustedText, Field(max_length=200)], ...] = Field(
+        default=(),
+        max_length=5,
+        description=(
+            "What the triage answer said must already be true for the flow to be exploitable "
+            "(E23-02); pseudonym space until restored."
+        ),
+    )
 
     def __repr__(self) -> str:
         return f"CandidateVerdict({self.candidate_id})"
