@@ -551,6 +551,8 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.server.auth.google",
         "codekavach.server.routers.google_auth",
         "codekavach.integrations.github.transport",
+        "codekavach.integrations.github.etag",
+        "codekavach.integrations.github.app_auth",
         "codekavach.integrations.github.findings",
         "codekavach.integrations.github.sarif",
         "codekavach.integrations.github.checks",

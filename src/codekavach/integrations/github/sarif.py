@@ -13,7 +13,7 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from codekavach.integrations.github.findings import FindingView
-from codekavach.integrations.github.transport import GitHubClient
+from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
 MAX_RESULTS: Final = 25_000
 _LEVEL: Final = {"critical": "error", "high": "error", "medium": "warning", "low": "note"}
@@ -78,13 +78,62 @@ def build_sarif(findings: Sequence[FindingView], *, version: str = "0") -> dict[
     }
 
 
+# GitHub code scanning limits: results kept per run, and the gzipped upload size.
+MAX_RESULTS_PER_RUN: Final = 25_000
+MAX_GZIP_BYTES: Final = 10 * 1024 * 1024
+
+
+def cap_results(sarif: dict[str, Any], limit: int = MAX_RESULTS_PER_RUN) -> dict[str, Any]:
+    """``sarif`` with each run cut to ``limit`` results (most severe first) and a note saying so.
+
+    Results are assumed ordered by the builder (most severe first); the note goes into the run's
+    ``invocations`` as a tool execution notification, which code scanning shows.
+    """
+    runs = []
+    for run in sarif.get("runs", []):
+        results = run.get("results", [])
+        if len(results) <= limit:
+            runs.append(run)
+            continue
+        note = {
+            "level": "warning",
+            "message": {
+                "text": f"{len(results) - limit} of {len(results)} results were left out: "
+                f"code scanning keeps at most {limit} per run; the full list is in the report."
+            },
+        }
+        invocation = {"executionSuccessful": True, "toolExecutionNotifications": [note]}
+        runs.append({**run, "results": results[:limit], "invocations": [invocation]})
+    return {**sarif, "runs": runs}
+
+
 def upload_sarif(
     client: GitHubClient, repo: str, sarif: dict[str, Any], *, commit_sha: str, ref: str
 ) -> dict[str, Any]:
-    """Upload ``sarif`` to code scanning and return GitHub's answer (id, url)."""
-    payload = base64.b64encode(gzip.compress(json.dumps(sarif).encode())).decode()
+    """Upload ``sarif`` to code scanning and return GitHub's answer (id, url).
+
+    Raises:
+        GitHubError: ``gh_validation_failed`` when the gzipped log is over 10 MB (checked before
+            any request), ``gh_feature_unavailable`` when code scanning is not enabled (403).
+    """
+    packed = gzip.compress(json.dumps(cap_results(sarif)).encode(), mtime=0)
+    if len(packed) > MAX_GZIP_BYTES:
+        raise GitHubError(
+            f"the SARIF log is {len(packed)} bytes gzipped; code scanning accepts at most "
+            f"{MAX_GZIP_BYTES}",
+            code="gh_validation_failed",
+        )
+    payload = base64.b64encode(packed).decode()
     body = {"commit_sha": commit_sha, "ref": ref, "sarif": payload, "tool_name": "CodeKavach"}
-    answer: dict[str, Any] = client.request(
-        "POST", f"/repos/{repo}/code-scanning/sarifs", json=body
-    ).json()
+    try:
+        response = client.request("POST", f"/repos/{repo}/code-scanning/sarifs", json=body)
+    except GitHubError as error:
+        if error.status == 403:
+            raise GitHubError(
+                "code scanning is not available for this repository",
+                status=403,
+                code="gh_feature_unavailable",
+            ) from None
+        raise
+    answer: dict[str, Any] = response.json()
     return answer

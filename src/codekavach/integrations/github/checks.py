@@ -88,7 +88,10 @@ def post_review(
             "path": f.path,
             "line": max(f.start_line, f.end_line),
             "side": "RIGHT",
-            "body": f"**{_ICON.get(f.severity, 'INFO')}**: {f.title}\n\n{f.remediation}".strip(),
+            "body": (
+                f"**{_ICON.get(f.severity, 'INFO')}**: {md_text(f.title)}\n\n"
+                f"{md_text(f.remediation)}"
+            ).strip(),
         }
         for f in active
     ]
