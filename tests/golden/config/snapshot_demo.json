@@ -1076,6 +1076,12 @@
       "line": null,
       "source": null
     },
+    "reporting.profile": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "reporting.sarif.include_snippets": {
       "contributors": [],
       "layer": "default",
@@ -1750,6 +1756,7 @@
       },
       "min_severity": "info",
       "output_dir": "codekavach-report",
+      "profile": "full",
       "sarif": {
         "include_snippets": true,
         "keep_top": 5000,

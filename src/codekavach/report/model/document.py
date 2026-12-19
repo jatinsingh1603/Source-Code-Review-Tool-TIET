@@ -9,12 +9,15 @@ numbers), because the report is for the client on the client's machine; the priv
 carries counts, hashes and settings only.
 """
 
+import json
 from datetime import datetime
+from enum import StrEnum
 from typing import ClassVar, Final
 
 from pydantic import Field
 
 from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import ScanSummary
@@ -23,6 +26,65 @@ from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
 from codekavach.report.model.scope import Coverage, EngagementScope, Limitation
 from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock, RoadmapItem
+from codekavach.risk.posture import RiskPosture
+
+
+class ReportProfile(StrEnum):
+    """Which sections a report carries (``reporting.profile``); findings are never filtered."""
+
+    FULL = "full"
+    LEAN = "lean"
+    ASSURANCE = "assurance"
+    CERT_IN = "cert_in"
+
+
+# The sections of each profile, in reading order. The anchors are the HTML section ids.
+SECTION_ORDER: Final[dict[ReportProfile, tuple[str, ...]]] = {
+    ReportProfile.FULL: (
+        "control",
+        "executive",
+        "scope",
+        "methodology",
+        "rating",
+        "summary",
+        "findings",
+        "roadmap",
+        "privacy",
+        "appendix",
+    ),
+    ReportProfile.LEAN: ("control", "executive", "summary", "findings", "appendix"),
+    ReportProfile.ASSURANCE: (
+        "control",
+        "executive",
+        "scope",
+        "methodology",
+        "rating",
+        "summary",
+        "findings",
+        "privacy",
+        "appendix",
+    ),
+    ReportProfile.CERT_IN: (
+        "control",
+        "executive",
+        "scope",
+        "methodology",
+        "rating",
+        "summary",
+        "findings",
+        "roadmap",
+        "privacy",
+        "annex",
+        "appendix",
+    ),
+}
+# Fields left out of the content hash: they change between two builds of the same scan.
+VOLATILE_FIELDS: Final = frozenset({"generated_at", "content_hash"})
+
+
+class ReportProfileError(ValueError):
+    """A profile's required part is missing; the message names which one."""
+
 
 NOT_COVERED: Final = (
     "What this attestation does not cover. The zero-leak check is verbatim: it looks for the "
@@ -163,6 +225,16 @@ class ReportDocument(KavachModel):
     executive: tuple[NarrativeBlock, ...] = ()
     roadmap: tuple[RoadmapItem, ...] = ()
     limitations: tuple[Limitation, ...] = ()
+    profile: ReportProfile = ReportProfile.FULL
+    # Findings below ``reporting.min_severity``: counted in the summaries, with no detailed entry.
+    summarised_only: int = Field(default=0, ge=0)
+    sections: tuple[str, ...] = SECTION_ORDER[ReportProfile.FULL]
+    posture: RiskPosture | None = None
+    content_hash: str | None = None
+
+    def has_section(self, name: str) -> bool:
+        """Whether the profile includes section ``name``."""
+        return name in self.sections
 
     def view(self, finding_id: str) -> FindingView | None:
         """The view of the finding ``finding_id``."""
@@ -181,3 +253,23 @@ class ReportOutput(KavachModel):
     path: str
     size_bytes: int = Field(ge=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+def compute_content_hash(document: ReportDocument) -> str:
+    """SHA-256 over the document's canonical JSON without the volatile fields.
+
+    ``generated_at`` and the scan's ``duration_seconds`` are left out, so two builds of the same
+    scan hash the same; a changed score, finding or text changes the hash. Floats are serialised
+    through JSON, so ``9.3`` and ``9.3`` round-tripped through JSON hash the same.
+    """
+    data = document.model_dump(mode="json", exclude=set(VOLATILE_FIELDS))
+    summary = data.get("summary")
+    if isinstance(summary, dict):
+        summary.pop("duration_seconds", None)
+    scan = data.get("scan")
+    if isinstance(scan, dict):
+        scan.pop("finished_at", None)
+        inner = scan.get("summary")
+        if isinstance(inner, dict):
+            inner.pop("duration_seconds", None)
+    return sha256_hex(json.dumps(data, sort_keys=True, separators=(",", ":"), ensure_ascii=False))

@@ -323,6 +323,7 @@
     },
     "min_severity": "info",
     "output_dir": "codekavach-report",
+    "profile": "full",
     "sarif": {
       "include_snippets": true,
       "keep_top": 5000,

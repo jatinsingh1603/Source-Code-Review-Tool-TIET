@@ -456,6 +456,8 @@ level = "L3"
 #? template_dir = ""
 #~ Findings below this are summarised, not detailed.
 # min_severity = "info"
+#~ Which sections the report carries: full, lean (summary and findings), assurance (no roadmap) or cert_in (needs document control, the compliance annex and the integrity manifest). Findings are never filtered by the profile.
+# profile = "full"
 #~ Lines shown around each evidence line.
 # snippet_context_lines = 3
 #~ Include the section showing what left the environment.

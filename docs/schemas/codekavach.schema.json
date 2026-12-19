@@ -2239,6 +2239,18 @@
           "type": "string",
           "x-ck-volatile": true
         },
+        "profile": {
+          "default": "full",
+          "description": "Which sections the report carries: full, lean (summary and findings), assurance (no roadmap) or cert_in (needs document control, the compliance annex and the integrity manifest). Findings are never filtered by the profile.",
+          "enum": [
+            "full",
+            "lean",
+            "assurance",
+            "cert_in"
+          ],
+          "title": "Profile",
+          "type": "string"
+        },
         "sarif": {
           "$ref": "#/$defs/SarifSettings",
           "description": "SARIF export limits and snippets."

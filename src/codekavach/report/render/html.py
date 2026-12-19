@@ -185,20 +185,27 @@ def chart_set(document: ReportDocument, theme: Theme) -> dict[str, Markup]:
     }
 
 
+_CHAPTERS: Final = (
+    ("executive", "Executive summary"),
+    ("scope", "Scope and approach"),
+    ("methodology", "Methodology"),
+    ("rating", "Risk rating method"),
+    ("summary", "Summary of findings"),
+    ("findings", "Detailed findings"),
+    ("roadmap", "Remediation roadmap"),
+    ("privacy", "Privacy attestation"),
+    ("appendix", "Appendices"),
+)
+
+
 def _toc(document: ReportDocument) -> list[tuple[str, str]]:
-    toc = [
-        ("executive", "Executive summary"),
-        ("scope", "Scope and approach"),
-        ("methodology", "Methodology"),
-        ("rating", "Risk rating method"),
-        ("summary", "Summary of findings"),
-        ("findings", "Detailed findings"),
-        ("roadmap", "Remediation roadmap"),
+    """The numbered chapters of the document's profile, in order."""
+    return [
+        (anchor, label)
+        for anchor, label in _CHAPTERS
+        if document.has_section(anchor)
+        and (anchor != "privacy" or document.privacy_attestation is not None)
     ]
-    if document.privacy_attestation is not None:
-        toc.append(("privacy", "Privacy attestation"))
-    toc.append(("appendix", "Appendices"))
-    return toc
 
 
 def report_environment() -> Environment:
@@ -248,6 +255,7 @@ def render_html(
         "script": Markup(_template_source("html/report.js")),  # noqa: S704 - packaged script
         "charts": chart_set(document, chosen),
         "toc": _toc(document),
+        "num": {anchor: index for index, (anchor, _) in enumerate(_toc(document), start=1)},
         "statuses": sorted({view.status for view in views}),
         "cwes": sorted({c for view in views for c in view.cwe}),
         "compliance": compliance_rows(document),

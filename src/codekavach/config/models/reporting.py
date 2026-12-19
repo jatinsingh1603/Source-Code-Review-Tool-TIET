@@ -10,7 +10,7 @@ and change only with a ``config_version`` bump.
 
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BeforeValidator, Field, field_validator
 
@@ -332,6 +332,14 @@ class ReportingSettings(SectionModel):
     )
     min_severity: Severity = Field(
         default=Severity.INFO, description="Findings below this are summarised, not detailed."
+    )
+    profile: Literal["full", "lean", "assurance", "cert_in"] = Field(
+        default="full",
+        description=(
+            "Which sections the report carries: full, lean (summary and findings), assurance "
+            "(no roadmap) or cert_in (needs document control, the compliance annex and the "
+            "integrity manifest). Findings are never filtered by the profile."
+        ),
     )
     snippet_context_lines: Annotated[int, in_range(0, 20, "reporting.snippet_context_lines")] = (
         Field(

@@ -49,9 +49,13 @@ from codekavach.report.model.control import (
 )
 from codekavach.report.model.document import (
     OFFLINE_NOTICE,
+    SECTION_ORDER,
     PrivacyAttestation,
     ReportDocument,
+    ReportProfile,
+    ReportProfileError,
     ZeroLeak,
+    compute_content_hash,
 )
 from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
@@ -70,6 +74,7 @@ from codekavach.report.model.scope import (
     not_reviewed_label,
 )
 from codekavach.report.narrative import AggregatedFacts, build_roadmap, executive_summary
+from codekavach.risk.posture import compute_posture
 
 _log = get_logger(__name__)
 DEFAULT_TITLE = "Secure Source Code Review"
@@ -666,11 +671,16 @@ def build_report_document(
         privacy_levels=default_privacy_levels(),
         techniques_not_performed=(
             "Dynamic application security testing (DAST)",
+            "Fuzzing",
             "Manual penetration testing",
             "Infrastructure and cloud configuration review",
         ),
     )
-    return ReportDocument(
+    profile = ReportProfile(reporting.profile) if reporting else ReportProfile.FULL
+    if profile is ReportProfile.CERT_IN and settings is not None:
+        _check_cert_in(settings)
+    posture = compute_posture(summary, ordered)
+    document = ReportDocument(
         title=(reporting.title if reporting and reporting.title else DEFAULT_TITLE),
         classification=classification,
         auditor=reporting.auditor if reporting else None,
@@ -697,4 +707,23 @@ def build_report_document(
         executive=executive,
         roadmap=roadmap,
         limitations=_limitations(scan, settings, ledger_summary, summary),
+        profile=profile,
+        summarised_only=len(ordered) - len(views),
+        sections=SECTION_ORDER[profile],
+        posture=posture,
     )
+    return document.model_copy(update={"content_hash": compute_content_hash(document)})
+
+
+def _check_cert_in(settings: Settings) -> None:
+    """The ``cert_in`` profile's required parts, or :class:`ReportProfileError` naming the gap."""
+    reporting = settings.reporting
+    if not (reporting.compliance or reporting.annex.frameworks):
+        raise ReportProfileError(
+            "the cert_in profile needs the compliance annex: set reporting.compliance"
+        )
+    if not reporting.integrity.write_manifest:
+        raise ReportProfileError(
+            "the cert_in profile needs the artefact-hash appendix: set "
+            "reporting.integrity.write_manifest = true"
+        )

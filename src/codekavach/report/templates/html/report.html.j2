@@ -92,8 +92,9 @@
 </nav>
 </section>
 
+{% if "executive" in num %}
 <section class="chapter" id="executive">
-<h2><span class="num">1</span>Executive summary</h2>
+<h2><span class="num">{{ num.executive }}</span>Executive summary</h2>
 {% if facts %}
 <div class="posture {{ facts.posture|lower }}"><div class="word">{{ facts.posture }} risk</div><div>Overall security posture of {{ doc.project_name }} based on {{ facts.total }} finding{{ '' if facts.total == 1 else 's' }}{% if att %} at privacy level {{ att.default_level }}{% endif %}.</div></div>
 <div class="kpis">
@@ -116,9 +117,11 @@
   {% if block.bullets %}<ul>{% for item in block.bullets %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}
 {% endfor %}
 </section>
+{% endif %}
 
+{% if "scope" in num %}
 <section class="chapter" id="scope">
-<h2><span class="num">2</span>Scope and approach</h2>
+<h2><span class="num">{{ num.scope }}</span>Scope and approach</h2>
 {% if doc.scope %}
 <table class="kv">
   <tr><th>Client</th><td>{{ doc.scope.client_name }}</td></tr>
@@ -138,9 +141,11 @@
 <ul>{% for a in doc.scope.assumptions %}<li>{{ a }}</li>{% endfor %}</ul>
 {% endif %}
 </section>
+{% endif %}
 
+{% if "methodology" in num %}
 <section class="chapter" id="methodology">
-<h2><span class="num">3</span>Methodology</h2>
+<h2><span class="num">{{ num.methodology }}</span>Methodology</h2>
 <p>The review followed the phases of NIST SP 800-115 and the OWASP Code Review Guide, executed by the CodeKavach pipeline. Deterministic analysis finds candidates; a language model, reached only through a privacy-preserving egress guard, assesses them; every finding is then rated and mapped to recognised taxonomies.</p>
 <table><thead><tr><th>Phase</th><th>Step</th><th>Description</th></tr></thead><tbody>
 {% for s in doc.methodology.steps %}<tr><td><strong>{{ s.phase.value|title }}</strong></td><td>{{ s.title }}</td><td>{{ s.description }}</td></tr>{% endfor %}
@@ -152,9 +157,11 @@
 </tbody></table>
 {% if doc.methodology.techniques_not_performed %}<h3>Techniques not performed</h3><ul>{% for t in doc.methodology.techniques_not_performed %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
 </section>
+{% endif %}
 
+{% if "rating" in num %}
 <section class="chapter" id="rating">
-<h2><span class="num">4</span>Risk rating method</h2>
+<h2><span class="num">{{ num.rating }}</span>Risk rating method</h2>
 <div class="split">
 <div>
 <h3>Severity</h3>
@@ -173,9 +180,11 @@
 </div>
 <p class="small">{{ doc.rating_method.cwe_mapping_rule }} {{ doc.rating_method.confidence_rule }}</p>
 </section>
+{% endif %}
 
+{% if "summary" in num %}
 <section class="chapter" id="summary">
-<h2><span class="num">5</span>Summary of findings</h2>
+<h2><span class="num">{{ num.summary }}</span>Summary of findings</h2>
 <div class="split">
   <div><div class="chart-card"><h4>Findings by severity</h4>{{ charts.severity }}</div></div>
   <div><div class="chart-card"><h4>Risk matrix (likelihood by impact)</h4>{{ charts.matrix }}</div></div>
@@ -189,9 +198,11 @@
 {% else %}<tr><td colspan="7">No findings were identified.</td></tr>{% endfor %}
 </tbody></table>
 </section>
+{% endif %}
 
+{% if "findings" in num %}
 <section class="chapter" id="findings">
-<h2><span class="num">6</span>Detailed findings</h2>
+<h2><span class="num">{{ num.findings }}</span>Detailed findings</h2>
 {% if not pdf and views %}
 <div class="toolbar" role="search">
   <input type="search" id="ck-q" placeholder="Search title, ID, CWE or file" aria-label="Search findings">
@@ -259,19 +270,22 @@
 {% endfor %}
 </div>
 </section>
+{% endif %}
 
+{% if "roadmap" in num %}
 <section class="chapter" id="roadmap">
-<h2><span class="num">7</span>Remediation roadmap</h2>
+<h2><span class="num">{{ num.roadmap }}</span>Remediation roadmap</h2>
 <p>Actions are grouped by weakness class so that one change closes every instance, ordered by priority, then by the number of findings closed and the estimated effort.</p>
 <table id="roadmap-table"><thead><tr><th>Priority</th><th>Timeline</th><th>Weakness</th><th>Action</th><th>Effort</th><th>Findings</th></tr></thead><tbody>
 {% for r in doc.roadmap %}<tr><td><span class="prio">{{ r.priority }}</span></td><td class="lane">{{ r.lane }}<div class="small muted">{{ r.window }}</div></td><td>{{ r.theme }}</td><td>{{ r.action }}</td><td>{{ r.effort|title }}</td><td class="mono small">{{ r.report_ids|join(', ') }}</td></tr>
 {% else %}<tr><td colspan="6">No open findings require remediation.</td></tr>{% endfor %}
 </tbody></table>
 </section>
+{% endif %}
 
-{% if att %}
+{% if att and "privacy" in num %}
 <section class="chapter" id="privacy">
-<h2><span class="num">8</span>Privacy attestation</h2>
+<h2><span class="num">{{ num.privacy }}</span>Privacy attestation</h2>
 <div class="attest">
 <p><span class="seal{{ '' if (att.zero_leak.passed or not att.zero_leak.checked) and att.chain_ok is not false else ' fail' }}">{{ 'Ledger verified' if att.chain_ok else ('Ledger not verified' if att.chain_ok is none else 'Ledger verification failed') }}</span>
 {% if att.zero_leak.checked %} <span class="seal{{ '' if att.zero_leak.passed else ' fail' }}">Zero-leak {{ 'passed' if att.zero_leak.passed else 'FAILED' }}</span>{% endif %}</p>
@@ -302,8 +316,9 @@
 </section>
 {% endif %}
 
+{% if "appendix" in num %}
 <section class="chapter" id="appendix">
-<h2><span class="num">{{ 9 if att else 8 }}</span>Appendices</h2>
+<h2><span class="num">{{ num.appendix }}</span>Appendices</h2>
 <h3 id="appendix-tools">A. Tools, engines and versions</h3>
 <table><thead><tr><th>Tool</th><th>Version</th><th>Role</th><th>Mode</th></tr></thead><tbody>
 {% for t in doc.methodology.tools %}<tr><td>{{ t.name }}</td><td class="mono">{{ t.version }}</td><td>{{ t.role }}</td><td>{{ t.distribution_mode }}</td></tr>
@@ -331,6 +346,7 @@
 </tbody></table>
 <footer class="end">Generated by CodeKavach {{ doc.scan.codekavach_version }} on {{ doc.generated_at.strftime('%Y-%m-%d %H:%M UTC') }} · {{ doc.report_id }} · {{ doc.classification }}</footer>
 </section>
+{% endif %}
 </main>
 {% if not pdf %}<script>{{ script }}</script>{% endif %}
 </body>

@@ -288,6 +288,7 @@ Which reports are written and how.
 | `reporting.chart_style` | colour \| monochrome | `"colour"` | `CODEKAVACH_REPORTING__CHART_STYLE` |  | Chart palette: colour, or monochrome for print and fax-quality copies. |
 | `reporting.template_dir` | path \| unset | unset | `CODEKAVACH_REPORTING__TEMPLATE_DIR` | restricted | Override directory for report templates. |
 | `reporting.min_severity` | info \| low \| medium \| high \| critical | `"info"` | `CODEKAVACH_REPORTING__MIN_SEVERITY` |  | Findings below this are summarised, not detailed. |
+| `reporting.profile` | full \| lean \| assurance \| cert_in | `"full"` | `CODEKAVACH_REPORTING__PROFILE` |  | Which sections the report carries: full, lean (summary and findings), assurance (no roadmap) or cert_in (needs document control, the compliance annex and the integrity manifest). Findings are never filtered by the profile. |
 | `reporting.snippet_context_lines` | int | `3` | `CODEKAVACH_REPORTING__SNIPPET_CONTEXT_LINES` |  | Lines shown around each evidence line. |
 | `reporting.include_privacy_attestation` | bool | `true` | `CODEKAVACH_REPORTING__INCLUDE_PRIVACY_ATTESTATION` |  | Include the section showing what left the environment. |
 | `reporting.compliance` | list[ComplianceFramework] | `["owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf"]` | `CODEKAVACH_REPORTING__COMPLIANCE` |  | Compliance frameworks findings are mapped to. |
