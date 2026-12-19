@@ -21,15 +21,25 @@ malformed) is classified ``internal`` and flagged ``conservative``; the stage co
 rules otherwise follow the documented order and are deterministic: they read the project tree and
 two bundled name lists, never the environment of the machine that runs the scan.
 
-Untrusted input: ``tsconfig.json`` and ``package.json`` come from the scanned repository. They
-are read with a size cap, parsed as data (comments and trailing commas tolerated), unknown fields
-are ignored, nothing is executed, and a path is never followed outside the project root.
+Untrusted input: ``tsconfig.json``, ``package.json``, ``go.mod``, ``composer.json``,
+``composer.lock``, ``Gemfile``, ``Gemfile.lock`` and ``*.csproj`` come from the scanned repository.
+They are read with a size cap, parsed as data (comments and trailing commas tolerated in JSON, a
+regular expression for the others, so no XML parser and no Ruby interpreter is involved), unknown
+fields are ignored, nothing is executed, and a path is never followed outside the project root.
+
+Per language (E07-05b): PHP ``use`` clauses classify by the PSR-4 roots of ``composer.json``
+(internal), of ``composer.lock`` packages (third-party) and a bundled built-in name list;
+Ruby ``require`` by relative form, the project's ``lib/``, ``Gemfile`` gems and a bundled
+standard-library list; C and C++ ``#include <...>`` by bundled header lists and
+``#include "..."`` as internal; C# namespaces by ``System`` and the namespaces ``*.csproj`` files
+declare; Kotlin by its platform roots and the project's source roots. Whatever none of these
+settles is ``internal`` and conservative.
 """
 
 import importlib.resources
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Final, Literal, NamedTuple, Protocol
@@ -54,7 +64,7 @@ _JS_SPECIFIER: Final = re.compile(r"(@[\w.~-]+/)?[\w.~-]+(/[^\s\\]*)?")
 
 
 class UnsupportedLanguage(ValueError):  # noqa: N818 - named by the issue
-    """No import rules exist for this language yet (E07-05 adds the others)."""
+    """No import rules exist for this language."""
 
     def __init__(self, language: Language) -> None:
         self.language = language
@@ -436,7 +446,9 @@ def _kotlin_import(node: Node) -> list[RawImport]:
     )
     if not leaves:
         return []
-    if any(not c.is_named and c.type == "*" for c in node.children):
+    if any(
+        c.type == "wildcard_import" or (not c.is_named and c.type == "*") for c in node.children
+    ):
         return [_import_of(".".join(_text(x) for x in leaves), imported="*", span=node)]
     if len(leaves) == 1:
         return [_import_of(_text(leaves[0]), bound=alias or leaves[0], span=node)]
@@ -474,7 +486,192 @@ def _csharp_using(node: Node) -> list[RawImport]:
 _CSHARP_HANDLERS: Final = {"using_directive": _csharp_using}
 
 
-_NO_IMPORT_RULES: Final = frozenset({Language.PHP, Language.RUBY, Language.C, Language.CPP})
+_PHP_PATH_NAMES: Final = frozenset({"name"})
+
+
+def _php_path(node: Node | None) -> str:
+    r"""``App\Models\User`` from a ``qualified_name``, ``namespace_name`` or ``name`` node."""
+    if node is None:
+        return ""
+    return "\\".join(_text(x) for x in _leaf_names(node, _PHP_PATH_NAMES))
+
+
+def _php_clause(clause: Node, prefix: str, span: Node) -> RawImport | None:
+    r"""One ``use`` clause: ``A\B\C`` is module ``A\B`` taking ``C``; ``as D`` binds ``D``."""
+    target: Node | None = None
+    alias: Node | None = None
+    seen_as = False
+    for child in clause.children:
+        if not child.is_named:
+            seen_as = seen_as or child.type == "as"
+            continue
+        if child.type in ("qualified_name", "namespace_name", "name"):
+            if seen_as:
+                alias = child
+            elif target is None:
+                target = child
+    path = _php_path(target)
+    if prefix:
+        path = f"{prefix}\\{path}" if path else prefix
+    path = path.lstrip("\\")
+    if not path:
+        return None
+    module, _, member = path.rpartition("\\")
+    if not module:
+        module = member
+    bound = alias
+    if bound is None and target is not None:
+        names = _leaf_names(target, _PHP_PATH_NAMES)
+        bound = names[-1] if names else None
+    return _import_of(module, imported=member, bound=bound, alias=alias, span=span)
+
+
+def _php_use(node: Node) -> list[RawImport]:
+    r"""``use A\B;``, ``use A\B as C;``, ``use function A\f;`` and ``use A\{B, C as D};``."""
+    found: list[RawImport] = []
+    prefix = ""
+    for child in node.named_children:
+        if child.type == "namespace_name":
+            prefix = _php_path(child)
+        elif child.type == "namespace_use_clause":
+            raw = _php_clause(child, "", node)
+            if raw is not None:
+                found.append(raw)
+        elif child.type == "namespace_use_group":
+            for clause in child.named_children:
+                if clause.type == "namespace_use_clause":
+                    raw = _php_clause(clause, prefix, node)
+                    if raw is not None:
+                        found.append(raw)
+    return found
+
+
+def _string_literal(node: Node | None) -> str | None:
+    """The text of a string literal with no interpolation, else ``None``."""
+    if node is None:
+        return None
+    parts = [c for c in node.named_children if c.type not in ('"', "'")]
+    if node.type in ("string", "encapsed_string", "string_literal") and len(parts) <= 1:
+        if not parts:
+            return ""
+        return _text(parts[0]) if parts[0].type in ("string_content", "string_value") else None
+    return None
+
+
+def _php_include(node: Node) -> list[RawImport]:
+    """``require``, ``require_once``, ``include`` and ``include_once`` with a literal path."""
+    argument = next(iter(node.named_children), None)
+    while argument is not None and argument.type == "parenthesized_expression":
+        argument = next(iter(argument.named_children), None)
+    path = _string_literal(argument)
+    if not path:
+        return []
+    return [_import_of(path, span=node)]
+
+
+_PHP_HANDLERS: Final = {
+    "namespace_use_declaration": _php_use,
+    "require_expression": _php_include,
+    "require_once_expression": _php_include,
+    "include_expression": _php_include,
+    "include_once_expression": _php_include,
+}
+
+_RUBY_LOADERS: Final = frozenset({"require", "require_relative"})
+
+
+def _ruby_require(node: Node) -> list[RawImport]:
+    """``require "x"`` and ``require_relative "x"`` with a literal argument.
+
+    A ``require_relative`` path is recorded with a leading ``./`` when it has no leading dot or
+    slash of its own, so that the module string alone says it is relative to the file.
+    """
+    method = node.child_by_field_name("method")
+    if method is None or _text(method) not in _RUBY_LOADERS or node.child_by_field_name("receiver"):
+        return []
+    arguments = node.child_by_field_name("arguments")
+    if arguments is None:
+        return []
+    values = [c for c in arguments.named_children if c.type != "comment"]
+    if len(values) != 1:
+        return []
+    path = _string_literal(values[0])
+    if not path:
+        return []
+    if _text(method) == "require_relative" and not path.startswith((".", "/")):
+        path = f"./{path}"
+    return [_import_of(path, span=node)]
+
+
+_RUBY_HANDLERS: Final = {"call": _ruby_require}
+
+
+def _c_include(node: Node) -> list[RawImport]:
+    """``#include <x.h>`` is module ``<x.h>``; ``#include "x.h"`` is module ``x.h``."""
+    path = node.child_by_field_name("path")
+    if path is None:
+        return []
+    if path.type == "system_lib_string":
+        text = _text(path).strip()
+        return [_import_of(text, span=node)] if len(text) > 2 else []  # longer than "<>"
+    literal = _string_literal(path)
+    return [_import_of(literal, span=node)] if literal else []  # a macro-named include is skipped
+
+
+def _cpp_scope_path(node: Node) -> str:
+    """``std::filesystem`` from a qualified or nested namespace node."""
+    names = _leaf_names(node, frozenset({"namespace_identifier", "identifier", "type_identifier"}))
+    return "::".join(_text(x) for x in names)
+
+
+def _cpp_using(node: Node) -> list[RawImport]:
+    """``using namespace std;`` imports ``std``; ``using std::string;`` takes ``string``."""
+    if any(not c.is_named and c.type == "namespace" for c in node.children):
+        target = next(iter(node.named_children), None)
+        path = _cpp_scope_path(target) if target is not None else ""
+        return [_import_of(path, imported="*", span=node)] if path else []
+    target = next((c for c in node.named_children if c.type == "qualified_identifier"), None)
+    if target is None:
+        return []
+    path = _cpp_scope_path(target)
+    module, _, member = path.rpartition("::")
+    if not module:
+        return []
+    names = _leaf_names(target, frozenset({"identifier", "type_identifier"}))
+    return [_import_of(module, imported=member, bound=names[-1] if names else None, span=node)]
+
+
+def _cpp_namespace_alias(node: Node) -> list[RawImport]:
+    """``namespace fs = std::filesystem;`` binds ``fs`` to module ``std::filesystem``."""
+    alias = node.child_by_field_name("name")
+    children = [c for c in node.named_children if alias is None or c.id != alias.id]
+    path = _cpp_scope_path(children[-1]) if children else ""
+    if alias is None or not path:
+        return []
+    return [_import_of(path, bound=alias, alias=alias, span=node)]
+
+
+_C_HANDLERS: Final = {"preproc_include": _c_include}
+_CPP_HANDLERS: Final = {
+    "preproc_include": _c_include,
+    "using_declaration": _cpp_using,
+    "namespace_alias_definition": _cpp_namespace_alias,
+}
+
+
+_HANDLERS: Final[dict[Language, Mapping[str, Callable[[Node], list[RawImport]]]]] = {
+    Language.PYTHON: _PYTHON_HANDLERS,
+    Language.JAVASCRIPT: _JS_HANDLERS,
+    Language.TYPESCRIPT: _JS_HANDLERS,
+    Language.JAVA: _JAVA_HANDLERS,
+    Language.GO: _GO_HANDLERS,
+    Language.KOTLIN: _KOTLIN_HANDLERS,
+    Language.CSHARP: _CSHARP_HANDLERS,
+    Language.PHP: _PHP_HANDLERS,
+    Language.RUBY: _RUBY_HANDLERS,
+    Language.C: _C_HANDLERS,
+    Language.CPP: _CPP_HANDLERS,
+}
 
 
 def extract_imports(parsed: ParsedFile) -> tuple[RawImport, ...]:
@@ -483,21 +680,8 @@ def extract_imports(parsed: ParsedFile) -> tuple[RawImport, ...]:
     Raises:
         UnsupportedLanguage: ``parsed.language`` has no import rules.
     """
-    if parsed.language is Language.PYTHON:
-        handlers = _PYTHON_HANDLERS
-    elif parsed.language in (Language.JAVASCRIPT, Language.TYPESCRIPT):
-        handlers = _JS_HANDLERS
-    elif parsed.language is Language.JAVA:
-        handlers = _JAVA_HANDLERS
-    elif parsed.language is Language.GO:
-        handlers = _GO_HANDLERS
-    elif parsed.language is Language.KOTLIN:
-        handlers = _KOTLIN_HANDLERS
-    elif parsed.language is Language.CSHARP:
-        handlers = _CSHARP_HANDLERS
-    elif parsed.language in _NO_IMPORT_RULES:
-        return ()  # PHP, Ruby, C and C++ imports are left to the name-level classification
-    else:
+    handlers = _HANDLERS.get(parsed.language)
+    if handlers is None:
         raise UnsupportedLanguage(parsed.language)
     if parsed.tree is None:
         return ()
@@ -532,6 +716,26 @@ def python_stdlib_names() -> frozenset[str]:
 def node_builtin_names() -> frozenset[str]:
     """Node.js built-in module names bundled with CodeKavach (subpaths such as ``fs/promises``)."""
     return _name_list("node_builtins.txt")
+
+
+def ruby_stdlib_names() -> frozenset[str]:
+    """Ruby standard-library and default-gem names (the first element of a ``require`` path)."""
+    return _name_list("ruby_stdlib.txt")
+
+
+def php_builtin_names() -> frozenset[str]:
+    """PHP built-in functions, classes, interfaces and traits, lower-cased."""
+    return _name_list("php_builtins.txt")
+
+
+def c_header_names() -> frozenset[str]:
+    """C standard and POSIX headers as written between ``<`` and ``>``."""
+    return _name_list("c_headers.txt")
+
+
+def cpp_header_names() -> frozenset[str]:
+    """C++ standard-library headers as written between ``<`` and ``>``."""
+    return _name_list("cpp_headers.txt")
 
 
 def _strip_jsonc(text: str) -> str:
@@ -633,6 +837,125 @@ _GO_PATH: Final = re.compile(r"[\w.~+-]+(/[\w.~+-]+)*|\.{1,2}(/[\w.~+-]+)*")
 _GO_MODULE_LINE: Final = re.compile(r"^module\s+(\S+)\s*$", re.MULTILINE)
 
 
+_KOTLIN_ROOTS: Final = (
+    "",
+    "src/main/kotlin",
+    "src/test/kotlin",
+    "src/main/java",
+    "src",
+    "app/src/main/kotlin",
+    "app/src/main/java",
+)
+_PHP_NAME: Final = re.compile(r"\\?[^\W\d]\w*(\\[^\W\d]\w*)*")
+_RUBY_PATH: Final = re.compile(r"[\w.~+-]+(/[\w.~+-]+)*")
+_HEADER_PATH: Final = re.compile(r"[\w.~+-]+(/[\w.~+-]+)*")
+_CPP_NAME: Final = re.compile(r"(::)?[^\W\d]\w*(::[^\W\d]\w*)*")
+_RUBY_ROOTS: Final = ("", "lib", "app", "app/lib")
+_C_ROOTS: Final = ("", "include", "src", "inc")
+_GEM_LINE: Final = re.compile(r"""^[ \t]*gem[ \t(]+["']([\w.-]+)["']""", re.MULTILINE)
+_LOCK_SPEC: Final = re.compile(r"^ {4}([\w.-]+) \(", re.MULTILINE)
+_CSPROJ_TAG: Final = re.compile(r"<(RootNamespace|AssemblyName)>\s*([\w.]+)\s*</\1>")
+MAX_PROJECT_FILES: Final = 64
+MAX_PROJECT_DEPTH: Final = 4
+
+
+def _read_capped(path: Path) -> str | None:
+    """The text of ``path`` if it exists and is within the size cap; never follows it outside."""
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_CONFIG_BYTES:
+            return None
+        return path.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _psr4_prefixes(section: object) -> set[str]:
+    """The namespace prefixes of an ``autoload`` or ``autoload-dev`` block, without backslashes."""
+    if not isinstance(section, dict):
+        return set()
+    psr4 = section.get("psr-4")
+    if not isinstance(psr4, dict):
+        return set()
+    return {key.strip("\\") for key in psr4 if isinstance(key, str) and key.strip("\\")}
+
+
+class _ComposerFacts(NamedTuple):
+    internal: frozenset[str]
+    third_party: frozenset[str]
+
+
+def _read_composer(root: Path) -> _ComposerFacts:
+    """PSR-4 prefixes of the project (``composer.json``) and of its locked dependencies.
+
+    Both files are untrusted data: read with the size cap, parsed as JSON, unknown fields ignored,
+    never executed. ``composer.lock`` lists each installed package's own ``autoload`` block, which
+    names the namespaces that package provides.
+    """
+    own = _read_json(root / "composer.json")
+    internal = _psr4_prefixes(own.get("autoload")) | _psr4_prefixes(own.get("autoload-dev"))
+    third: set[str] = set()
+    lock = _read_json(root / "composer.lock")
+    for key in ("packages", "packages-dev"):
+        packages = lock.get(key)
+        if isinstance(packages, list):
+            for package in packages:
+                if isinstance(package, dict):
+                    third |= _psr4_prefixes(package.get("autoload"))
+    return _ComposerFacts(frozenset(internal), frozenset(third - internal))
+
+
+def _read_gems(root: Path) -> frozenset[str]:
+    """Gem names declared in ``Gemfile`` and resolved in ``Gemfile.lock``; never evaluated."""
+    names: set[str] = set()
+    gemfile = _read_capped(root / "Gemfile")
+    if gemfile is not None:
+        names.update(match.group(1) for match in _GEM_LINE.finditer(gemfile))
+    lock = _read_capped(root / "Gemfile.lock")
+    if lock is not None:
+        names.update(match.group(1) for match in _LOCK_SPEC.finditer(lock))
+    return frozenset(names)
+
+
+def _csproj_files(root: Path) -> list[Path]:
+    """``*.csproj`` files under ``root``, breadth first, bounded in depth and count."""
+    found: list[Path] = []
+    level = [root]
+    for _ in range(MAX_PROJECT_DEPTH):
+        following: list[Path] = []
+        for directory in level:
+            try:
+                entries = sorted(directory.iterdir())
+            except OSError:
+                continue
+            for entry in entries:
+                if entry.is_symlink():
+                    continue
+                if entry.suffix == ".csproj" and entry.is_file():
+                    found.append(entry)
+                    if len(found) >= MAX_PROJECT_FILES:
+                        return found
+                elif entry.is_dir() and not entry.name.startswith((".", "bin", "obj")):
+                    following.append(entry)
+        level = following
+    return found
+
+
+def _read_csproj_namespaces(root: Path) -> frozenset[str]:
+    """Root namespaces the project's ``*.csproj`` files declare, or imply by their file names.
+
+    A project file is untrusted: read with the size cap and matched by a regular expression, so no
+    XML parser resolves entities or external references.
+    """
+    names: set[str] = set()
+    for path in _csproj_files(root):
+        names.add(path.stem.split(".", 1)[0])
+        text = _read_capped(path)
+        if text is not None:
+            names.update(match.group(2).split(".", 1)[0] for match in _CSPROJ_TAG.finditer(text))
+    names.discard("")
+    return frozenset(names)
+
+
 def _read_go_module(root: Path) -> str | None:
     """The ``module`` path of ``root/go.mod``; the file is untrusted data and never executed."""
     try:
@@ -663,6 +986,9 @@ class DefaultImportResolver:
         self._config: dict[Path, _JsConfig] = {}
         self._on_disk: dict[tuple[Path, str], bool] = {}
         self._go_modules: dict[Path, str | None] = {}
+        self._composer: dict[Path, _ComposerFacts] = {}
+        self._gems: dict[Path, frozenset[str]] = {}
+        self._csproj: dict[Path, frozenset[str]] = {}
 
     def classify(self, module: str, *, project_root: Path) -> Origin:
         """``internal``, ``third_party`` or ``stdlib`` for ``module``; never raises."""
@@ -682,8 +1008,16 @@ class DefaultImportResolver:
                 return self._java(text, project_root)
             if self.language is Language.GO:
                 return self._go(text, project_root)
-            if self.language in _PLATFORM_ROOTS or self.language in _NO_IMPORT_RULES:
-                return self._platform(text)
+            if self.language is Language.KOTLIN:
+                return self._kotlin(text, project_root)
+            if self.language is Language.CSHARP:
+                return self._csharp(text, project_root)
+            if self.language is Language.PHP:
+                return self._php(text, project_root)
+            if self.language is Language.RUBY:
+                return self._ruby(text, project_root)
+            if self.language in (Language.C, Language.CPP):
+                return self._c_family(text, project_root)
             return self._javascript(text, project_root)
         except (OSError, ValueError):
             return Classification("internal", True)
@@ -724,16 +1058,108 @@ class DefaultImportResolver:
             return Classification("internal", False)
         return Classification("third_party", False)
 
-    def _platform(self, text: str) -> Classification:
-        """Kotlin and C#: the platform's own namespaces, the project's, or a dependency's."""
-        if self.language in _NO_IMPORT_RULES or _JAVA_NAME.fullmatch(text) is None:
+    def _kotlin(self, text: str, root: Path) -> Classification:
+        """Kotlin: ``kotlin``, ``kotlinx`` and the Java platform, a source root, or a dependency."""
+        if _JAVA_NAME.fullmatch(text) is None:
             return Classification("internal", True)
         top = text.split(".", 1)[0]
-        if top in _PLATFORM_ROOTS[self.language]:
+        if top in _PLATFORM_ROOTS[Language.KOTLIN] or top in _JAVA_PLATFORM:
             return Classification("stdlib", False)
-        if top in self._internal_names:
+        if top in self._internal_names or any(
+            self._dir_exists(root, base, text.replace(".", "/")) for base in _KOTLIN_ROOTS
+        ):
             return Classification("internal", False)
         return Classification("third_party", False)
+
+    def _csharp(self, text: str, root: Path) -> Classification:
+        """C#: ``System`` and the platform, a namespace of a ``*.csproj``, or a dependency."""
+        if _JAVA_NAME.fullmatch(text) is None:
+            return Classification("internal", True)
+        top = text.split(".", 1)[0]
+        if top in _PLATFORM_ROOTS[Language.CSHARP]:
+            return Classification("stdlib", False)
+        if root not in self._csproj:
+            self._csproj[root] = _read_csproj_namespaces(root)
+        if top in self._internal_names or top in self._csproj[root]:
+            return Classification("internal", False)
+        return Classification("third_party", False)
+
+    def _php(self, text: str, root: Path) -> Classification:  # noqa: PLR0911 - one per rule
+        """PHP: a ``use`` namespace by PSR-4 roots and built-in names; an include path by place."""
+        if "/" in text or text.endswith(".php") or text.startswith("."):
+            if text.startswith("vendor/"):
+                return Classification("third_party", False)
+            if text.startswith("/") or ".." in text.split("/"):
+                return Classification("internal", True)  # outside what we can check: stay safe
+            return Classification("internal", False)
+        if _PHP_NAME.fullmatch(text) is None:
+            return Classification("internal", True)
+        name = text.lstrip("\\")
+        if root not in self._composer:
+            self._composer[root] = _read_composer(root)
+        facts = self._composer[root]
+        if any(name == p or name.startswith(p + "\\") for p in facts.internal):
+            return Classification("internal", False)
+        if any(name == p or name.startswith(p + "\\") for p in facts.third_party):
+            return Classification("third_party", False)
+        if "\\" not in name and name.lower() in php_builtin_names():
+            return Classification("stdlib", False)
+        if name.split("\\", 1)[0] in self._internal_names:
+            return Classification("internal", False)
+        return Classification("internal", True)  # no manifest names it: the safe direction
+
+    def _ruby(self, text: str, root: Path) -> Classification:
+        """Ruby: relative paths, the standard library, Gemfile gems, or a file of the project."""
+        if text.startswith(("./", "../", "/")):
+            return Classification("internal", False)
+        if _RUBY_PATH.fullmatch(text) is None:
+            return Classification("internal", True)
+        first = text.split("/", 1)[0]
+        if root not in self._gems:
+            self._gems[root] = _read_gems(root)
+        if first in self._internal_names or any(
+            self._file_exists(root, base, f"{text}.rb") or self._dir_exists(root, base, first)
+            for base in _RUBY_ROOTS
+            if base
+        ):
+            return Classification("internal", False)
+        if first in self._gems[root] or first.replace("_", "-") in self._gems[root]:
+            return Classification("third_party", False)
+        if first in ruby_stdlib_names():
+            return Classification("stdlib", False)
+        return Classification("internal", True)
+
+    def _c_family(self, text: str, root: Path) -> Classification:  # noqa: PLR0911 - one per rule
+        """C and C++: ``<...>`` headers by the bundled lists, quoted headers, and namespaces."""
+        if text.startswith("<") and text.endswith(">"):
+            header = text[1:-1].strip()
+            if _HEADER_PATH.fullmatch(header) is None:
+                return Classification("internal", True)
+            known = c_header_names()
+            if self.language is Language.CPP:
+                known = known | cpp_header_names()
+            if header in known:
+                return Classification("stdlib", False)
+            if any(self._file_exists(root, base, header) for base in _C_ROOTS):
+                return Classification("internal", False)
+            return Classification("third_party", False)
+        if self.language is Language.CPP and _CPP_NAME.fullmatch(text) is not None:
+            top = text.lstrip(":").split("::", 1)[0]
+            if top == "std":
+                return Classification("stdlib", False)
+            if top in self._internal_names:
+                return Classification("internal", False)
+            return Classification("internal", True)  # a namespace no manifest names
+        if _HEADER_PATH.fullmatch(text) is None or ".." in text.split("/"):
+            return Classification("internal", True)
+        return Classification("internal", False)  # a quoted include is the project's own
+
+    def _file_exists(self, root: Path, base: str, relative: str) -> bool:
+        key = (root, f"{base}|{relative}|f")
+        if key not in self._on_disk:
+            target = _contained(root, f"{base}/{relative}" if base else relative)
+            self._on_disk[key] = target is not None and target.is_file()
+        return self._on_disk[key]
 
     def _dir_exists(self, root: Path, base: str, relative: str) -> bool:
         key = (root, f"{base}|{relative}")
@@ -852,7 +1278,11 @@ __all__ = [
     "RawImport",
     "UnsupportedLanguage",
     "attach_imports",
+    "c_header_names",
+    "cpp_header_names",
     "extract_imports",
     "node_builtin_names",
+    "php_builtin_names",
     "python_stdlib_names",
+    "ruby_stdlib_names",
 ]

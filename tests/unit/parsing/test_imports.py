@@ -15,9 +15,13 @@ from codekavach.parsing.imports import (
     DefaultImportResolver,
     UnsupportedLanguage,
     attach_imports,
+    c_header_names,
+    cpp_header_names,
     extract_imports,
     node_builtin_names,
+    php_builtin_names,
     python_stdlib_names,
+    ruby_stdlib_names,
 )
 from codekavach.parsing.symbols import build_symbol_table
 
@@ -27,6 +31,12 @@ EXTENSIONS = {
     Language.TYPESCRIPT: "ts",
     Language.JAVA: "java",
     Language.GO: "go",
+    Language.KOTLIN: "kt",
+    Language.CSHARP: "cs",
+    Language.PHP: "php",
+    Language.RUBY: "rb",
+    Language.C: "c",
+    Language.CPP: "cpp",
 }
 
 
@@ -160,12 +170,10 @@ def test_languages_without_import_rules_raise_unsupported_language() -> None:
         DefaultImportResolver(Language.DOCKERFILE)
 
 
-def test_ruby_php_c_and_cpp_have_no_import_rules_and_classify_conservatively(
-    tmp_path: Path,
-) -> None:
-    parsed = parse("a.rb", Language.RUBY, "require 'json'\n")
-    assert extract_imports(parsed) == ()
-    verdict = DefaultImportResolver(Language.RUBY).classify_detailed("json", project_root=tmp_path)
+def test_an_unclassifiable_ruby_require_is_internal_and_conservative(tmp_path: Path) -> None:
+    verdict = DefaultImportResolver(Language.RUBY).classify_detailed(
+        "acme_ledger", project_root=tmp_path
+    )
     assert (verdict.origin, verdict.conservative) == ("internal", True)
 
 
@@ -357,7 +365,17 @@ def test_relative_specifiers_always_classify_internal(rest: str) -> None:
 # --- data files and the symbol-table API ---------------------------------------------------
 
 
-@pytest.mark.parametrize("filename", ["python_stdlib.txt", "node_builtins.txt"])
+@pytest.mark.parametrize(
+    "filename",
+    [
+        "python_stdlib.txt",
+        "node_builtins.txt",
+        "ruby_stdlib.txt",
+        "php_builtins.txt",
+        "c_headers.txt",
+        "cpp_headers.txt",
+    ],
+)
 def test_the_standard_library_lists_are_sorted_unique_non_empty_and_versioned(
     filename: str,
 ) -> None:
@@ -375,6 +393,10 @@ def test_the_standard_library_lists_are_sorted_unique_non_empty_and_versioned(
 def test_the_loaded_lists_contain_well_known_members() -> None:
     assert {"os", "sys", "hashlib", "__future__"} <= python_stdlib_names()
     assert {"fs", "fs/promises", "crypto", "path"} <= node_builtin_names()
+    assert {"json", "net", "set", "fileutils", "openssl"} <= ruby_stdlib_names()
+    assert {"strlen", "json_encode", "pdo", "exception", "datetime"} <= php_builtin_names()
+    assert {"stdio.h", "stdlib.h", "sys/socket.h", "unistd.h"} <= c_header_names()
+    assert {"vector", "string", "memory", "cstdio"} <= cpp_header_names()
 
 
 def test_import_origin_answers_per_name_and_scope() -> None:
@@ -536,3 +558,305 @@ def test_go_internal_directory_names_make_a_dotless_first_element_internal(tmp_p
     resolver = DefaultImportResolver(Language.GO, internal_names={"billing"})
     assert resolver.classify("billing/ledger", project_root=tmp_path) == "internal"
     assert resolver.classify("fmt", project_root=tmp_path) == "stdlib"
+
+
+# --- E07-05b: Kotlin, C#, PHP, Ruby, C and C++ ---------------------------------------------
+
+
+def test_kotlin_imports_bind_the_last_name_or_the_alias() -> None:
+    raws = _raws(
+        Language.KOTLIN,
+        """
+        package p
+        import kotlin.collections.List
+        import com.acme.billing.Ledger as L
+        import java.util.*
+        """,
+    )
+    assert raws == [
+        ("kotlin.collections", "List", None, "List"),
+        ("com.acme.billing", "Ledger", "L", "L"),
+        ("java.util", "*", None, None),
+    ]
+
+
+@pytest.fixture
+def kotlin_root(tmp_path: Path) -> Path:
+    (tmp_path / "src" / "main" / "kotlin" / "com" / "acme" / "billing").mkdir(parents=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("module", "origin"),
+    [
+        ("kotlin.collections", "stdlib"),
+        ("kotlinx.coroutines", "stdlib"),
+        ("java.util", "stdlib"),
+        ("javax.crypto", "stdlib"),
+        ("com.acme.billing", "internal"),
+        ("io.ktor.server", "third_party"),
+        ("org.jetbrains.exposed", "third_party"),
+    ],
+)
+def test_kotlin_classification(kotlin_root: Path, module: str, origin: str) -> None:
+    resolver = DefaultImportResolver(Language.KOTLIN)
+    assert resolver.classify(module, project_root=kotlin_root) == origin
+
+
+def test_csharp_usings_import_namespaces_and_bind_aliases() -> None:
+    raws = _raws(
+        Language.CSHARP,
+        """
+        using System.Text;
+        using Db = Acme.Billing.Data;
+        using static System.Math;
+        """,
+    )
+    assert raws == [("System.Text", "*", None, None), ("Acme.Billing.Data", None, "Db", "Db")]
+
+
+@pytest.fixture
+def csharp_root(tmp_path: Path) -> Path:
+    project = tmp_path / "src" / "Kavach.Api"
+    project.mkdir(parents=True)
+    (project / "Kavach.Api.csproj").write_text(
+        "<Project><PropertyGroup><RootNamespace>Acme.Billing</RootNamespace>"
+        "</PropertyGroup></Project>",
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("module", "origin"),
+    [
+        ("System", "stdlib"),
+        ("System.Collections.Generic", "stdlib"),
+        ("Microsoft.Extensions.Logging", "stdlib"),
+        ("Acme.Billing.Data", "internal"),
+        ("Kavach.Api.Controllers", "internal"),
+        ("Newtonsoft.Json", "third_party"),
+        ("Dapper", "third_party"),
+    ],
+)
+def test_csharp_classification(csharp_root: Path, module: str, origin: str) -> None:
+    resolver = DefaultImportResolver(Language.CSHARP)
+    assert resolver.classify(module, project_root=csharp_root) == origin
+
+
+@pytest.mark.parametrize("module", ["", "has space", "A..B", "1Abc"])
+def test_an_unresolvable_csharp_name_is_internal_and_conservative(
+    csharp_root: Path, module: str
+) -> None:
+    resolver = DefaultImportResolver(Language.CSHARP)
+    verdict = resolver.classify_detailed(module, project_root=csharp_root)
+    assert (verdict.origin, verdict.conservative) == ("internal", True)
+
+
+def test_an_oversized_csproj_is_ignored(tmp_path: Path) -> None:
+    (tmp_path / "Big.csproj").write_text(
+        "<RootNamespace>Acme</RootNamespace>" + " " * (MAX_CONFIG_BYTES + 1), encoding="utf-8"
+    )
+    resolver = DefaultImportResolver(Language.CSHARP)
+    assert resolver.classify("Acme.Billing", project_root=tmp_path) == "third_party"
+    assert resolver.classify("Big.Thing", project_root=tmp_path) == "internal"  # the file name
+
+
+def test_php_use_clauses_groups_aliases_and_includes() -> None:
+    raws = _raws(
+        Language.PHP,
+        r"""
+        <?php
+        namespace App;
+        use App\Models\User;
+        use Illuminate\Support\Facades\DB as Database;
+        use function App\helpers\fmt;
+        use App\{A, B as C};
+        use Exception;
+        require_once "vendor/autoload.php";
+        include $dynamic;
+        """,
+    )
+    assert raws == [
+        ("App\\Models", "User", None, "User"),
+        ("Illuminate\\Support\\Facades", "DB", "Database", "Database"),
+        ("App\\helpers", "fmt", None, "fmt"),
+        ("App", "A", None, "A"),
+        ("App", "B", "C", "C"),
+        ("Exception", "Exception", None, "Exception"),
+        ("vendor/autoload.php", None, None, None),
+    ]
+
+
+@pytest.fixture
+def php_root(tmp_path: Path) -> Path:
+    (tmp_path / "composer.json").write_text(
+        '{"autoload": {"psr-4": {"App\\\\": "src/"}},'
+        ' "autoload-dev": {"psr-4": {"Tests\\\\": "tests/"}}}',
+        encoding="utf-8",
+    )
+    (tmp_path / "composer.lock").write_text(
+        '{"packages": [{"name": "laravel/framework",'
+        ' "autoload": {"psr-4": {"Illuminate\\\\": "src/Illuminate/"}}}]}',
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("module", "origin", "conservative"),
+    [
+        ("App\\Models", "internal", False),
+        ("Tests\\Unit", "internal", False),
+        ("Illuminate\\Support\\Facades", "third_party", False),
+        ("Exception", "stdlib", False),
+        ("PDO", "stdlib", False),
+        ("strlen", "stdlib", False),
+        ("vendor/autoload.php", "third_party", False),
+        ("config/app.php", "internal", False),
+        ("Acme\\Unknown", "internal", True),
+        ("../../etc/passwd", "internal", True),
+        ("has space", "internal", True),
+    ],
+)
+def test_php_classification(php_root: Path, module: str, origin: str, conservative: bool) -> None:
+    verdict = DefaultImportResolver(Language.PHP).classify_detailed(module, project_root=php_root)
+    assert (verdict.origin, verdict.conservative) == (origin, conservative)
+
+
+def test_a_malformed_composer_file_is_ignored(tmp_path: Path) -> None:
+    (tmp_path / "composer.json").write_text("{not json", encoding="utf-8")
+    verdict = DefaultImportResolver(Language.PHP).classify_detailed("App\\X", project_root=tmp_path)
+    assert (verdict.origin, verdict.conservative) == ("internal", True)
+
+
+def test_ruby_require_and_require_relative_with_a_literal() -> None:
+    raws = _raws(
+        Language.RUBY,
+        """
+        require "json"
+        require_relative "lib/foo"
+        require_relative "../shared"
+        require("net/http")
+        load "x.rb"
+        Kernel.require "y"
+        require name
+        """,
+    )
+    assert raws == [
+        ("json", None, None, None),
+        ("./lib/foo", None, None, None),
+        ("../shared", None, None, None),
+        ("net/http", None, None, None),
+    ]
+
+
+@pytest.fixture
+def ruby_root(tmp_path: Path) -> Path:
+    (tmp_path / "Gemfile").write_text(
+        "source 'https://rubygems.org'\ngem 'rails', '~> 7.1'\ngem \"sidekiq\"\n", encoding="utf-8"
+    )
+    (tmp_path / "lib" / "billing").mkdir(parents=True)
+    (tmp_path / "lib" / "ledger.rb").write_text("", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("module", "origin", "conservative"),
+    [
+        ("json", "stdlib", False),
+        ("net/http", "stdlib", False),
+        ("rails", "third_party", False),
+        ("sidekiq/web", "third_party", False),
+        ("ledger", "internal", False),
+        ("billing/invoice", "internal", False),
+        ("./lib/foo", "internal", False),
+        ("../shared", "internal", False),
+        ("acme_ledger", "internal", True),
+        ("has space", "internal", True),
+    ],
+)
+def test_ruby_classification(ruby_root: Path, module: str, origin: str, conservative: bool) -> None:
+    verdict = DefaultImportResolver(Language.RUBY).classify_detailed(module, project_root=ruby_root)
+    assert (verdict.origin, verdict.conservative) == (origin, conservative)
+
+
+def test_c_includes_keep_the_angle_brackets_of_a_system_header() -> None:
+    raws = _raws(Language.C, '#include <stdio.h>\n#include "util/str.h"\n#include CONFIG_HEADER\n')
+    assert raws == [("<stdio.h>", None, None, None), ("util/str.h", None, None, None)]
+
+
+def test_cpp_using_declarations_and_namespace_aliases() -> None:
+    raws = _raws(
+        Language.CPP,
+        """
+        #include <vector>
+        using namespace std;
+        using std::string;
+        namespace fs = std::filesystem;
+        using namespace acme::billing;
+        """,
+    )
+    assert raws == [
+        ("<vector>", None, None, None),
+        ("std", "*", None, None),
+        ("std", "string", None, "string"),
+        ("std::filesystem", None, "fs", "fs"),
+        ("acme::billing", "*", None, None),
+    ]
+
+
+@pytest.fixture
+def c_root(tmp_path: Path) -> Path:
+    (tmp_path / "include" / "acme").mkdir(parents=True)
+    (tmp_path / "include" / "acme" / "ledger.h").write_text("", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("language", "module", "origin", "conservative"),
+    [
+        (Language.C, "<stdio.h>", "stdlib", False),
+        (Language.C, "<sys/socket.h>", "stdlib", False),
+        (Language.C, "<openssl/evp.h>", "third_party", False),
+        (Language.C, "<acme/ledger.h>", "internal", False),
+        (Language.C, "util/str.h", "internal", False),
+        (Language.C, "<vector>", "third_party", False),
+        (Language.C, "../outside.h", "internal", True),
+        (Language.C, "<>", "internal", True),
+        (Language.CPP, "<vector>", "stdlib", False),
+        (Language.CPP, "<cstdio>", "stdlib", False),
+        (Language.CPP, "<stdio.h>", "stdlib", False),
+        (Language.CPP, "<boost/asio.hpp>", "third_party", False),
+        (Language.CPP, "std", "stdlib", False),
+        (Language.CPP, "std::filesystem", "stdlib", False),
+        (Language.CPP, "acme::billing", "internal", True),
+    ],
+)
+def test_c_and_cpp_classification(
+    c_root: Path, language: Language, module: str, origin: str, conservative: bool
+) -> None:
+    verdict = DefaultImportResolver(language).classify_detailed(module, project_root=c_root)
+    assert (verdict.origin, verdict.conservative) == (origin, conservative)
+
+
+@pytest.mark.parametrize(
+    "language",
+    [Language.KOTLIN, Language.CSHARP, Language.PHP, Language.RUBY, Language.C, Language.CPP],
+)
+@given(module=st.text(max_size=80))
+def test_classification_is_total_for_every_new_language(language: Language, module: str) -> None:
+    root = Path(__file__).parent  # a directory with no manifests of these languages
+    verdict = DefaultImportResolver(language).classify_detailed(module, project_root=root)
+    assert verdict.origin in {"internal", "third_party", "stdlib"}
+
+
+def test_imports_attach_to_the_symbol_table_for_php() -> None:
+    parsed = parse("a.php", Language.PHP, "<?php\nuse App\\Models\\User;\n$u = new User();\n")
+    table = build_symbol_table(parsed, REGISTRY.get(Language.PHP))
+    attached = attach_imports(
+        table, parsed, DefaultImportResolver(Language.PHP), project_root=Path(__file__).parent
+    )
+    assert [(ref.module, ref.bound, ref.origin) for ref in attached.imports] == [
+        ("App\\Models", "User", "internal")
+    ]

@@ -60,7 +60,16 @@ LINES_PER_TOLERATED_ERROR: Final = 10
 LAZY_AST_CACHE_SIZE: Final = 32
 PROGRESS_MIN_SECONDS: Final = 0.25
 PROGRESS_MIN_FILES: Final = 250
-CONFIG_FILES: Final = ("tsconfig.json", "jsconfig.json", "package.json", "go.mod")
+CONFIG_FILES: Final = (
+    "tsconfig.json",
+    "jsconfig.json",
+    "package.json",
+    "go.mod",
+    "composer.json",
+    "composer.lock",
+    "Gemfile",
+    "Gemfile.lock",
+)
 MAX_CONFIG_BYTES: Final = 256 * 1024
 SUPPORTED: Final = (
     Language.PYTHON,
@@ -179,8 +188,23 @@ class LazyAst(Mapping[str, ParsedFile]):
         return len(self._files)
 
 
+# Languages whose source directories name the project's own packages or namespaces.
+_DIRECTORY_NAMED: Final = frozenset(
+    {
+        Language.JAVA,
+        Language.GO,
+        Language.KOTLIN,
+        Language.CSHARP,
+        Language.PHP,
+        Language.RUBY,
+        Language.C,
+        Language.CPP,
+    }
+)
+
+
 def _internal_names(files: list[SourceFile]) -> frozenset[str]:
-    """Top-level names the scanned Python, Java and Go files define: directory and module names.
+    """Top-level names the scanned files define: directory names, and module names for Python.
 
     A package that sits below ``project_root`` (a monorepo service) is not found by looking at
     the root alone; treating every directory that holds Python as the project's own is the safe
@@ -192,7 +216,7 @@ def _internal_names(files: list[SourceFile]) -> frozenset[str]:
             parts = file.path.split("/")
             names.update(parts[:-1])
             names.add(parts[-1].removesuffix(".pyi").removesuffix(".py"))
-        elif file.language in (Language.JAVA, Language.GO, Language.KOTLIN, Language.CSHARP):
+        elif file.language in _DIRECTORY_NAMED:
             names.update(file.path.split("/")[:-1])
     names.discard("")
     return frozenset(names)

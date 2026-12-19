@@ -1,0 +1,1 @@
+Imports of PHP, Ruby, C and C++ files are now extracted and classified, using `composer.json` and `composer.lock` PSR-4 roots, `Gemfile` gems and bundled standard-library and header lists; C# namespaces declared by `*.csproj` files and Kotlin source roots count as the project's own. `codekavach doctor` checks the Kotlin, PHP, C#, Ruby, C and C++ grammars.
