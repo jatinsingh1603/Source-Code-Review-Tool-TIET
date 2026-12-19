@@ -64,6 +64,35 @@ class GitHubSettings(SectionModel):
     project_number: int | None = Field(
         default=None, ge=1, description="Number of the Projects v2 board."
     )
+    public_repo_ack: bool = Field(
+        default=False,
+        description=(
+            "Allow finding issues in a public repository; without it a public repository gets "
+            "nothing."
+        ),
+    )
+    detail_level: Literal["full", "minimal"] = Field(
+        default="full",
+        description=(
+            "full writes the evidence, impact and remediation; minimal writes title, severity, "
+            "CWE, path and a pointer to the internal report."
+        ),
+    )
+    group_below: Severity = Field(
+        default=Severity.LOW,
+        description="Findings below this severity share one issue per CWE instead of one each.",
+    )
+    parent_issue: bool = Field(
+        default=False,
+        description="Raise one parent issue per audit and attach each finding issue to it.",
+    )
+    advisory_mode: bool = Field(
+        default=False,
+        description=(
+            "Raise critical and high findings as draft repository security advisories, which "
+            "only maintainers can read; needs the repository security advisories permission."
+        ),
+    )
     sarif_upload: bool = Field(default=False, description="Upload SARIF to code scanning.")
     checks: bool = Field(default=False, description="Create check runs and annotations.")
 

@@ -1,0 +1,144 @@
+# GitHub issue and board sync
+
+`codekavach sync github` raises a scan's findings as issues in the client's own repository and
+places them on the client's Projects v2 board. It never modifies code, opens a pull request or
+merges anything. The back end is `codekavach.integrations.github.run_github_sync`; the settings
+are the `[integrations.github]` table of the [configuration reference](../configuration/reference.md).
+
+`dry_run = true` is the default: an operator turns it off deliberately, after reading the preview.
+The preview prints every intended action, the number of content-creating requests a real run
+would make, and the rendered body of the first item, so the privacy review of what goes into the
+repository happens before anything is written.
+
+## Privacy rules of this path
+
+This is the one outbound path where real identifiers are meant to travel, because the destination
+is the client's own repository. The controls are therefore different in kind from the egress guard:
+
+- **Visibility first.** The repository is read before anything else. A public repository gets
+  nothing unless `public_repo_ack = true`; the run ends with status `refused` and the skipped
+  reason `public_repo_unacknowledged`. The setting sits in the restricted `integrations.**` tree,
+  so a scanned repository's own `codekavach.toml` cannot grant it.
+- **Minimal detail.** `detail_level = "minimal"` writes the title, severity, CWE, file path and a
+  pointer to the internal report, and leaves out the evidence, the impact and the remediation.
+  Use it for a public repository and for any repository with a broad read audience.
+- **Secrets masked, then re-checked.** Snippets are masked when a finding is read, and every
+  rendered title, body and label set passes a guard immediately before it is written: a surviving
+  secret pattern (`guard_secret_detected`) or a protected term of four characters or more
+  (`guard_protected_term`, found with the term-search helper of `codekavach audit --check-terms`)
+  aborts that item with a recorded reason. Nothing is written in a redacted form silently.
+- **Inert text.** Every piece of free text is escaped: a title taken from attacker-controlled code
+  cannot become a mention, a cross-reference, a link or a remote image. The evidence is an
+  indented code block, which has no fence for a snippet line to close.
+
+## Issue lifecycle
+
+Each issue body opens with a hidden marker that carries the finding's stable fingerprint
+(`<!-- codekavach-fingerprint: ckfp1:... -->`) and ends with a hash of the rendered content
+(`<!-- codekavach-content: ... -->`). Only a marker on the first line is read, so a look-alike
+inside the evidence cannot claim an issue. Bodies written before this template carried
+`<!-- codekavach:fp=... -->` at the end and are still recognised.
+
+| The finding is | The issue is | The sync |
+| --- | --- | --- |
+| reported | missing | creates it |
+| reported | open, same content hash | makes no request |
+| reported | open, different content | updates title, body and labels |
+| reported | closed | reopens it and comments that it is a regression |
+| not reported | open | closes it (with `close_resolved`) and comments naming the scan |
+| not reported | closed or missing | makes no request |
+
+Existing issues are found with one paged listing of the tool label (`state=all`), which keeps an
+unchanged weekly re-sync of 300 findings within 10 requests. A single issue is looked up by
+marker through the search API, with the listing as a fallback.
+
+A run creates or updates at most `max_issues_per_run` issues (or `--max-issues`); the rest are
+skipped with `max_issues_reached`. Findings below `min_severity_for_issues` are skipped with
+`below_threshold`, and their existing issues stay open, because the finding is still reported.
+
+### Grouping
+
+Findings at or above the floor and below `group_below` share one issue per CWE, with a table of
+locations. Its marker is the CWE plus a scan-independent key (`ckgrp1:codekavach:cwe-79`), so the
+grouped issue is idempotent too and its table is rewritten on each run.
+
+### Parent issue per audit
+
+With `parent_issue = true` the sync raises one issue per audit carrying the summary table and the
+privacy attestation line, and attaches every finding issue to it through the sub-issues endpoint.
+Every child also carries the label `codekavach:audit:<scan_id>`. When the endpoint is unavailable,
+the parent lists the children by reference instead, after one logged downgrade line.
+
+### Draft security advisories
+
+An ordinary issue in a private repository is readable by everyone with read access; a draft
+repository security advisory is not. With `advisory_mode = true`, critical and high findings are
+raised as draft advisories and the rest as issues. This needs the "Repository security
+advisories: write" permission (or a classic token with `repo`). Without it the sync falls back to
+issues and reports `advisory_permission_missing`. Drafts are never published by the tool.
+
+### Resuming
+
+`<state_dir>/github/sync/<scan_id>__<owner>__<name>.json` (mode 0o600) records each processed
+marker with its outcome, the last processed marker and the counters. It holds markers, issue
+numbers and reason codes only. When GitHub's content-creation limit is reached, the run ends with
+status `partial` and a resume token; running the same command again continues. On restart the
+sync checks a sample of three issues the state says it wrote and distrusts the whole state if any
+of them is missing or carries another marker.
+
+## Labels
+
+| Label | Meaning |
+| --- | --- |
+| `codekavach` | every issue the tool raised |
+| `codekavach:severity:critical` ... `codekavach:severity:info` | severity |
+| `codekavach:cwe-89` | each CWE of the finding |
+| `codekavach:status:llm-dismissed` | the model triage downgraded the finding |
+| `codekavach:audit:<scan_id>` | the audit's parent issue and its children |
+
+Missing labels are created once per run with colours from a fixed table. An existing label of the
+same name is left alone, colour included, because it may be the client's own. The prefix is
+`labels_prefix`.
+
+## Board field mapping
+
+| Field | Type | Value |
+| --- | --- | --- |
+| Status | single select | `Todo` for a new or reopened finding, `Done` for a fixed one |
+| Severity | single select | the finding's severity, matched case-blind |
+| CWE | single select | the first CWE |
+| Sprint | iteration | the iteration whose date range contains today (new items only) |
+
+A missing field is created when the token allows it and is otherwise a skipped reason
+(`board_field_missing:<name>`). A missing option is reported as `board_option_missing`, never
+added to the client's field. When GraphQL is unreachable with the token, items are added through
+the Projects REST items surface without field values (`board_rest_fallback`).
+
+## Skipped reasons
+
+`below_threshold`, `max_issues_reached`, `public_repo_unacknowledged`, `guard_secret_detected`,
+`guard_protected_term`, `board_field_missing`, `board_option_missing`, `board_no_current_iteration`,
+`board_rest_fallback`, `advisory_permission_missing`.
+
+## Other trackers
+
+The core talks to a tracker through `codekavach.integrations.tracker.TrackerAdapter`
+(`find_by_marker`, `create_item`, `update_item`, `close_item`, `reopen_item`, `ensure_labels`,
+`board_sync`) and `TrackerCapabilities`. GitHub is the delivered implementation. The next
+adapters, in order, each to become its own `P3-low` issue; the facts come from `RESOURCE.md`
+section 5.3:
+
+- [ ] **GitLab.** Issues REST API plus merge-request Discussions for line-anchored threads;
+  authentication by project or personal access token; idempotency handle is the marker in the
+  issue description; boards are expressed as label lists; raise security findings with
+  `confidential: true`. python-gitlab is LGPL-3.0: a normal dependency is fine, copying its
+  source is not.
+- [ ] **Jira.** Cloud platform REST API v3 issues; the body is Atlassian Document Format, so it
+  needs a second, structured rendering path rather than Markdown; idempotency handle is the
+  marker in the description (or an entity property); the board equivalent is the project's
+  workflow transitions; rate limiting is cost-based with `Retry-After`.
+- [ ] **Azure Boards.** Work Items REST API; field updates are JSON Patch operations; the board
+  equivalent is the iteration path; authentication by personal access token or Entra ID.
+- [ ] **Bitbucket.** Code Insights reports and annotations, which are per commit rather than per
+  issue: up to 10 data fields (6 on Data Center) and at most 1,000 annotations per report, so the
+  adapter truncates by severity and links the full report.

@@ -171,6 +171,7 @@ nav:
           - Consent: reference/cli-consent.md
           - Doctor: reference/cli-doctor.md
           - Network behaviour: reference/cli-network-behaviour.md
+          - GitHub issue and board sync: reference/integrations-github.md
           - Resume: reference/resume.md
       - Configuration:
           - Overview: configuration/README.md

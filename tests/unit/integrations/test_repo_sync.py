@@ -40,10 +40,12 @@ class FakeRepo:
         self.issues: list[dict[str, Any]] = []
         self.log: list[tuple[str, str]] = []
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911
         path = request.url.path
         self.log.append((request.method, path))
         body = json.loads(request.content) if request.content else {}
+        if request.method == "GET" and path == "/repos/o/r":
+            return httpx.Response(200, json={"private": True, "visibility": "private"})
         if request.method == "GET" and path.endswith("/issues"):
             return httpx.Response(200, json=self.issues)
         if request.method == "POST" and path.endswith("/labels"):
@@ -80,7 +82,7 @@ def test_sync_creates_then_is_idempotent_then_closes() -> None:
     assert len(repo.issues) == 2
     body = repo.issues[0]["body"] + repo.issues[1]["body"]
     assert "hunter2hunter2" not in body and SECRET_KEY not in body
-    assert "codekavach:fp=" in body
+    assert repo.issues[0]["body"].startswith("<!-- codekavach-fingerprint: ckfp1:")
     second = sync_findings(scan, "o/r", None, False, client=client(repo))
     assert (second["created"], second["updated"], second["closed"]) == (0, 0, 0)
     assert len(repo.issues) == 2
@@ -88,7 +90,7 @@ def test_sync_creates_then_is_idempotent_then_closes() -> None:
     assert third["closed"] == 1
     assert [i["state"] for i in repo.issues] == ["closed", "open"]
     back = sync_findings(scan, "o/r", None, False, client=client(repo))
-    assert back["updated"] == 1 and repo.issues[0]["state"] == "open"
+    assert back["reopened"] == 1 and repo.issues[0]["state"] == "open"
 
 
 def test_dry_run_makes_no_write() -> None:
@@ -103,7 +105,8 @@ def test_min_severity_and_max_issues() -> None:
     repo = FakeRepo()
     scan = {"findings": [finding(1, "low"), finding(2, "high"), finding(3, "high")]}
     result = sync_findings(scan, "o/r", None, True, max_issues=1, client=client(repo))
-    assert result["created"] == 1 and result["skipped"] == 1
+    assert result["created"] == 1 and result["skipped"] == 2
+    assert result["skipped_reasons"] == {"below_threshold": 1, "max_issues_reached": 1}
 
 
 def test_offline_dry_run_without_token_touches_nothing() -> None:
@@ -218,8 +221,8 @@ def test_issue_body_escapes_untrusted_text_and_markers_cannot_be_spoofed() -> No
     body = repo.issues[0]["body"]
     assert "@org" not in body and "@\u200borg" in body
     assert "<img" not in body and "](https://evil.example" not in body
-    assert body.count("<!--") == 2  # only the two real trailing markers
-    assert "`a'[l](https://evil)'.py:3`" in body
+    assert body.count("<!--") == 2  # only the two real markers
+    assert "`a'[l](https://evil)'.py` line 3" in body
     # A finding for the spoofed fingerprint gets its own issue; the victim's issue is untouched.
     scan = {"findings": [victim, finding(2)]}
     result = sync_findings(scan, "o/r", None, False, client=client(repo))

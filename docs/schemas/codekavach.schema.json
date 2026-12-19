@@ -812,6 +812,12 @@
       "additionalProperties": false,
       "description": "Issue sync, Projects v2 sync, SARIF upload and check runs on GitHub.",
       "properties": {
+        "advisory_mode": {
+          "default": false,
+          "description": "Raise critical and high findings as draft repository security advisories, which only maintainers can read; needs the repository security advisories permission.",
+          "title": "Advisory Mode",
+          "type": "boolean"
+        },
         "api_url": {
           "default": "https://api.github.com/",
           "description": "API base URL; GitHub Enterprise Server is allowed, https only.",
@@ -832,6 +838,16 @@
           "title": "Close Resolved",
           "type": "boolean"
         },
+        "detail_level": {
+          "default": "full",
+          "description": "full writes the evidence, impact and remediation; minimal writes title, severity, CWE, path and a pointer to the internal report.",
+          "enum": [
+            "full",
+            "minimal"
+          ],
+          "title": "Detail Level",
+          "type": "string"
+        },
         "dry_run": {
           "default": true,
           "description": "Log intended writes without performing them.",
@@ -843,6 +859,11 @@
           "description": "Master switch of the GitHub integration.",
           "title": "Enabled",
           "type": "boolean"
+        },
+        "group_below": {
+          "$ref": "#/$defs/Severity",
+          "default": "low",
+          "description": "Findings below this severity share one issue per CWE instead of one each."
         },
         "issue_sync": {
           "default": false,
@@ -868,6 +889,12 @@
           "$ref": "#/$defs/Severity",
           "default": "medium",
           "description": "Lowest severity for which an issue is raised."
+        },
+        "parent_issue": {
+          "default": false,
+          "description": "Raise one parent issue per audit and attach each finding issue to it.",
+          "title": "Parent Issue",
+          "type": "boolean"
         },
         "project_number": {
           "anyOf": [
@@ -895,6 +922,12 @@
           "default": null,
           "description": "Organisation or user that owns the Projects v2 board.",
           "title": "Project Owner"
+        },
+        "public_repo_ack": {
+          "default": false,
+          "description": "Allow finding issues in a public repository; without it a public repository gets nothing.",
+          "title": "Public Repo Ack",
+          "type": "boolean"
         },
         "repository": {
           "anyOf": [

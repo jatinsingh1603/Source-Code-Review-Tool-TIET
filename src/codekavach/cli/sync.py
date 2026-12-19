@@ -105,9 +105,14 @@ def github_command(  # noqa: PLR0917 - Typer maps each parameter to one option
 
 def _render(console: Console, result: Mapping[str, Any]) -> None:
     mode = "dry run: nothing was changed" if result.get("dry_run") else "applied"
+    if result.get("status") == "refused":
+        mode = "refused: nothing was written"
+    elif result.get("status") == "partial":
+        mode = "partial: run the same command again to resume"
     console.print(
         f"{result.get('repo')}: {result.get('created', 0)} to create, "
-        f"{result.get('updated', 0)} to update, {result.get('closed', 0)} to close ({mode})",
+        f"{result.get('updated', 0)} to update, {result.get('reopened', 0)} to reopen, "
+        f"{result.get('closed', 0)} to close ({mode})",
         markup=False,
     )
     table = Table(show_header=True, header_style="bold", box=TABLE_BOX, pad_edge=False)
@@ -117,5 +122,15 @@ def _render(console: Console, result: Mapping[str, Any]) -> None:
         number = f"#{item['number']}" if item.get("number") else "-"
         table.add_row(item["action"], item.get("severity", ""), number, item.get("title", ""))
     console.print(table)
+    preview = result.get("preview") or {}
+    if preview:
+        console.print(
+            "content-creating requests a real run would make: "
+            f"{preview.get('requests_planned', 0)}",
+            markup=False,
+        )
+        if preview.get("first_body"):
+            console.print("first issue body:", markup=False)
+            console.print(preview["first_body"], markup=False, highlight=False)
     for note in result.get("notes", ()):
         console.print(f"note: {note}", markup=False)

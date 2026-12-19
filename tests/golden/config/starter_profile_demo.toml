@@ -640,6 +640,16 @@ level = "L3"
 #? project_owner = ""
 #~ Number of the Projects v2 board.
 #? project_number = 0
+#~ Allow finding issues in a public repository; without it a public repository gets nothing.
+# public_repo_ack = false
+#~ full writes the evidence, impact and remediation; minimal writes title, severity, CWE, path and a pointer to the internal report.
+# detail_level = "full"
+#~ Findings below this severity share one issue per CWE instead of one each.
+# group_below = "low"
+#~ Raise one parent issue per audit and attach each finding issue to it.
+# parent_issue = false
+#~ Raise critical and high findings as draft repository security advisories, which only maintainers can read; needs the repository security advisories permission.
+# advisory_mode = false
 #~ Upload SARIF to code scanning.
 # sarif_upload = false
 #~ Create check runs and annotations.

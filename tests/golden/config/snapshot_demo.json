@@ -222,6 +222,12 @@
       "line": null,
       "source": null
     },
+    "integrations.github.advisory_mode": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.github.api_url": {
       "contributors": [],
       "layer": "default",
@@ -240,6 +246,12 @@
       "line": null,
       "source": null
     },
+    "integrations.github.detail_level": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.github.dry_run": {
       "contributors": [],
       "layer": "default",
@@ -247,6 +259,12 @@
       "source": null
     },
     "integrations.github.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.group_below": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -276,6 +294,12 @@
       "line": null,
       "source": null
     },
+    "integrations.github.parent_issue": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.github.project_number": {
       "contributors": [],
       "layer": "default",
@@ -283,6 +307,12 @@
       "source": null
     },
     "integrations.github.project_owner": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.public_repo_ack": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1518,17 +1548,22 @@
     },
     "integrations": {
       "github": {
+        "advisory_mode": false,
         "api_url": "https://api.github.com/",
         "checks": false,
         "close_resolved": true,
+        "detail_level": "full",
         "dry_run": true,
         "enabled": false,
+        "group_below": "low",
         "issue_sync": false,
         "labels_prefix": "codekavach",
         "max_issues_per_run": 50,
         "min_severity_for_issues": "medium",
+        "parent_issue": false,
         "project_number": null,
         "project_owner": null,
+        "public_repo_ack": false,
         "repository": null,
         "sarif_upload": false
       },

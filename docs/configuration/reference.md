@@ -379,6 +379,11 @@ External systems that receive findings.
 | `integrations.github.labels_prefix` | str | `"codekavach"` | `CODEKAVACH_INTEGRATIONS__GITHUB__LABELS_PREFIX` | restricted | Prefix of the labels the integration applies. |
 | `integrations.github.project_owner` | str \| unset | unset | `CODEKAVACH_INTEGRATIONS__GITHUB__PROJECT_OWNER` | restricted | Organisation or user that owns the Projects v2 board. |
 | `integrations.github.project_number` | int \| unset | unset | `CODEKAVACH_INTEGRATIONS__GITHUB__PROJECT_NUMBER` | restricted | Number of the Projects v2 board. |
+| `integrations.github.public_repo_ack` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__PUBLIC_REPO_ACK` | restricted | Allow finding issues in a public repository; without it a public repository gets nothing. |
+| `integrations.github.detail_level` | full \| minimal | `"full"` | `CODEKAVACH_INTEGRATIONS__GITHUB__DETAIL_LEVEL` | restricted | full writes the evidence, impact and remediation; minimal writes title, severity, CWE, path and a pointer to the internal report. |
+| `integrations.github.group_below` | info \| low \| medium \| high \| critical | `"low"` | `CODEKAVACH_INTEGRATIONS__GITHUB__GROUP_BELOW` | restricted | Findings below this severity share one issue per CWE instead of one each. |
+| `integrations.github.parent_issue` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__PARENT_ISSUE` | restricted | Raise one parent issue per audit and attach each finding issue to it. |
+| `integrations.github.advisory_mode` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ADVISORY_MODE` | restricted | Raise critical and high findings as draft repository security advisories, which only maintainers can read; needs the repository security advisories permission. |
 | `integrations.github.sarif_upload` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__SARIF_UPLOAD` | restricted | Upload SARIF to code scanning. |
 | `integrations.github.checks` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__CHECKS` | restricted | Create check runs and annotations. |
 | `integrations.mcp.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__ENABLED` | restricted | Start the MCP server. |

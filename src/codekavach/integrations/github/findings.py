@@ -51,6 +51,13 @@ class FindingView:
     end_line: int = 1
     snippet: tuple[tuple[int, str], ...] = field(default=())
     references: tuple[str, ...] = ()
+    impact: str = ""
+    engine: str = ""
+    model_contributed: bool = False
+    llm_dismissed: bool = False
+    function: str = ""
+    asvs: tuple[str, ...] = ()
+    cvss: str = ""
 
     @property
     def is_open(self) -> bool:
@@ -106,6 +113,13 @@ def normalize(item: Any) -> FindingView:
     if not fingerprint:
         raise ValueError("a finding needs a fingerprint or an id")
     refs = data.get("references") or []
+    verdict = str(llm.get("verdict") or "").lower() if isinstance(llm, Mapping) else ""
+    cvss = data.get("cvss") or {}
+    cvss_text = (
+        f"{cvss.get('vector', '')} ({cvss.get('score')})".strip()
+        if isinstance(cvss, Mapping) and cvss.get("vector")
+        else str(cvss or "")
+    )
     return FindingView(
         fingerprint=fingerprint,
         id=str(data.get("id") or fingerprint),
@@ -126,6 +140,15 @@ def normalize(item: Any) -> FindingView:
             str(r.get("url") or r.get("id") or "") if isinstance(r, Mapping) else str(r)
             for r in refs
         ),
+        impact=mask_text(str(data.get("impact") or llm.get("impact") or ""))[:3000],
+        engine=str(engines[0].get("engine") or engines[0].get("engine_id") or "")
+        if engines
+        else "",
+        model_contributed=bool(llm),
+        llm_dismissed=verdict in ("false_positive", "dismissed", "not_vulnerable"),
+        function=str(loc.get("function") or loc.get("symbol") or ""),
+        asvs=_ref_ids(data.get("asvs")),
+        cvss=cvss_text,
     )
 
 

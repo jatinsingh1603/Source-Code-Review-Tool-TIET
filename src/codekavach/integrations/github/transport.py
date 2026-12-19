@@ -70,6 +70,7 @@ class GitHubClient:
         self._waited = 0.0
         self._etags = etag_cache
         self.requests_made = 0
+        self.rate_limit: dict[str, int] = {}
         self._http = httpx.Client(
             timeout=timeout, transport=transport, follow_redirects=False, trust_env=False
         )
@@ -154,6 +155,7 @@ class GitHubClient:
                 delay: float | None = min(2.0**attempt, 30.0)
                 limited = False
             else:
+                self._note_rate_limit(response)
                 delay = self._delay(response, attempt)
                 limited = response.status_code in (403, 429) and delay is not None
                 if delay is None:
@@ -175,6 +177,16 @@ class GitHubClient:
             _LOG.warning("github.backoff", extra={"delay": delay, "attempt": attempt})
             self._waited += delay
             self._sleep(delay)
+
+    def _note_rate_limit(self, response: httpx.Response) -> None:
+        """Keep the last ``x-ratelimit-remaining`` and ``x-ratelimit-reset`` seen."""
+        for header, name in (
+            ("x-ratelimit-remaining", "remaining"),
+            ("x-ratelimit-reset", "reset"),
+        ):
+            value = response.headers.get(header)
+            if value is not None and value.isdigit():
+                self.rate_limit[name] = int(value)
 
     @staticmethod
     def _checked(

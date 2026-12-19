@@ -548,6 +548,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
 ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
     {
         "codekavach.integrations.store",
+        "codekavach.integrations.tracker",
         "codekavach.server.auth.google",
         "codekavach.server.routers.google_auth",
         "codekavach.integrations.github.transport",
@@ -560,6 +561,9 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.integrations.github.projects",
         "codekavach.integrations.github.sync",
         "codekavach.integrations.github.webhook",
+        "codekavach.integrations.github.render",
+        "codekavach.integrations.github.state",
+        "codekavach.integrations.github.advisories",
         "codekavach.integrations.mcp.server",
         "codekavach.cli.findings",
         "codekavach.__main__",

@@ -375,6 +375,11 @@ close_resolved = true
 min_severity_for_issues = "medium"
 max_issues_per_run = 50
 labels_prefix = "codekavach"
+public_repo_ack = false
+detail_level = "full"
+group_below = "low"
+parent_issue = false
+advisory_mode = false
 sarif_upload = false
 checks = false
 

@@ -420,6 +420,11 @@
         "labels_prefix": "codekavach",
         "project_owner": null,
         "project_number": null,
+        "public_repo_ack": false,
+        "detail_level": "full",
+        "group_below": "low",
+        "parent_issue": false,
+        "advisory_mode": false,
         "sarif_upload": false,
         "checks": false
       },
@@ -665,6 +670,12 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.advisory_mode": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.api_url": {
       "layer": "default",
       "source": null,
@@ -683,6 +694,12 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.detail_level": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.dry_run": {
       "layer": "default",
       "source": null,
@@ -690,6 +707,12 @@
       "contributors": []
     },
     "integrations.github.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.group_below": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -719,6 +742,12 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.parent_issue": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.project_number": {
       "layer": "default",
       "source": null,
@@ -726,6 +755,12 @@
       "contributors": []
     },
     "integrations.github.project_owner": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.public_repo_ack": {
       "layer": "default",
       "source": null,
       "line": null,
