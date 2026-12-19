@@ -267,6 +267,7 @@ How findings are rated, and the client's asset profile.
 | `risk.exploit.snapshot_dir` | path \| unset | unset | `CODEKAVACH_RISK__EXPLOIT__SNAPSHOT_DIR` |  | Directory of dated KEV, EPSS and LEV files with a PROVENANCE.yaml. |
 | `risk.exploit.max_snapshot_age_days` | int | `30` | `CODEKAVACH_RISK__EXPLOIT__MAX_SNAPSHOT_AGE_DAYS` |  | Age in days past which the snapshot is reported as stale. |
 | `risk.posture.weights` | table | `{}` | `CODEKAVACH_RISK__POSTURE__WEIGHTS` |  | Points per finding by severity; empty means 40, 15, 5, 1 and 0. |
+| `risk.confidence.llm_weight` | float | `0.4` | `CODEKAVACH_RISK__CONFIDENCE__LLM_WEIGHT` |  | Share of the model's verdict in the confidence score, 0 to 0.5; 0 ignores the model. A verdict never moves confidence by more than one band. |
 | `risk.assets[].path_glob` | str | required |  | sensitive | Repository-relative glob, for example api/**. |
 | `risk.assets[].criticality` | low \| medium \| high \| critical | required |  | sensitive | How much the paths matter to the client. |
 | `risk.assets[].data_classes` | list[str] | `[]` |  | sensitive | Kinds of data the paths handle. |

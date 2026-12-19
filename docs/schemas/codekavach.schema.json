@@ -2305,6 +2305,22 @@
       "title": "ReviewMode",
       "type": "string"
     },
+    "RiskConfidenceSettings": {
+      "additionalProperties": false,
+      "description": "How a model's verdict weighs in a finding's confidence.",
+      "properties": {
+        "llm_weight": {
+          "default": 0.4,
+          "description": "Share of the model's verdict in the confidence score, 0 to 0.5; 0 ignores the model. A verdict never moves confidence by more than one band.",
+          "maximum": 0.5,
+          "minimum": 0.0,
+          "title": "Llm Weight",
+          "type": "number"
+        }
+      },
+      "title": "RiskConfidenceSettings",
+      "type": "object"
+    },
     "RiskCvssSettings": {
       "additionalProperties": false,
       "description": "CVSS vectors.",
@@ -2400,6 +2416,10 @@
           "title": "Assets",
           "type": "array",
           "x-ck-sensitive": true
+        },
+        "confidence": {
+          "$ref": "#/$defs/RiskConfidenceSettings",
+          "description": "How a model's verdict weighs in a finding's confidence."
         },
         "cvss": {
           "$ref": "#/$defs/RiskCvssSettings",

@@ -86,14 +86,24 @@ def compute_confidence(
     *,
     rating: RatingResult | None = None,
     samples: Sequence[LLMVerdict] = (),
+    llm_weight: float = 1.0 - EVIDENCE_SHARE,
 ) -> Confidence:
-    """The confidence band of one finding; see the module docstring."""
+    """The confidence band of one finding; see the module docstring.
+
+    ``llm_weight`` (``risk.confidence.llm_weight``, 0 to 0.5) is the model's share; at 0 the
+    verdict is ignored entirely. Whatever the verdict, the band moves at most one step from the
+    band the deterministic evidence alone gives.
+    """
     evidence = evidence_score(candidate, rating)
-    model = None if verdict is None else model_score(verdict, samples)
+    alone = Confidence.from_score(round(min(1.0, max(0.0, evidence)), 6))
+    weight = min(0.5, max(0.0, llm_weight))
+    model = None if verdict is None or weight == 0.0 else model_score(verdict, samples)
     if model is None:
-        score = evidence
-    else:
-        score = EVIDENCE_SHARE * evidence + (1.0 - EVIDENCE_SHARE) * model
-        if verdict is not None and verdict.is_vulnerable is False:
-            score = min(score, CONTRADICTION_CAP)
-    return Confidence.from_score(round(min(1.0, max(0.0, score)), 6))
+        return alone
+    score = (1.0 - weight) * evidence + weight * model
+    if verdict is not None and verdict.is_vulnerable is False:
+        score = min(score, CONTRADICTION_CAP)
+    mixed = Confidence.from_score(round(min(1.0, max(0.0, score)), 6))
+    order = (Confidence.LOW, Confidence.MEDIUM, Confidence.HIGH)
+    step = order.index(mixed) - order.index(alone)
+    return order[order.index(alone) + max(-1, min(1, step))]

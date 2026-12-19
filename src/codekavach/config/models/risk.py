@@ -92,6 +92,20 @@ class RiskPostureSettings(SectionModel):
         return value
 
 
+class RiskConfidenceSettings(SectionModel):
+    """How a model's verdict weighs in a finding's confidence."""
+
+    llm_weight: float = Field(
+        default=0.4,
+        ge=0.0,
+        le=0.5,
+        description=(
+            "Share of the model's verdict in the confidence score, 0 to 0.5; 0 ignores the "
+            "model. A verdict never moves confidence by more than one band."
+        ),
+    )
+
+
 class AssetRuleSettings(SectionModel):
     """One rule of the asset profile."""
 
@@ -119,6 +133,10 @@ class RiskSettings(SectionModel):
     )
     posture: RiskPostureSettings = Field(
         default_factory=RiskPostureSettings, description="The scan's posture score."
+    )
+    confidence: RiskConfidenceSettings = Field(
+        default_factory=RiskConfidenceSettings,
+        description="How a model's verdict weighs in a finding's confidence.",
     )
     assets: tuple[AssetRuleSettings, ...] = Field(
         default=(),

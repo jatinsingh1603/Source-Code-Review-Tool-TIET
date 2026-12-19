@@ -352,6 +352,9 @@
   },
   "risk": {
     "assets": [],
+    "confidence": {
+      "llm_weight": 0.4
+    },
     "cvss": {
       "allow_llm_vector": false,
       "emit_v31": true
