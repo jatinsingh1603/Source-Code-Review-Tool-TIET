@@ -7,14 +7,15 @@
 #   been checked name by name against the upstream documentation; that check is a follow-up before
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
-# Version: kotlin-2026.11.12.1
+#   2026-12-19: E09-07 hazard names (operator conventions, generated members, library calls).
+# Version: kotlin-2026.12.19.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "kotlin-2026.11.12.1"
+version = "kotlin-2026.12.19.1"
 language = "kotlin"
 
 [packages.builtins]
@@ -22,33 +23,42 @@ kind = "builtin"
 members = [
     "Any", "Array", "Autowired", "Base64", "Bean", "Boolean", "BufferedReader", "Byte", "Char",
     "Charsets", "Cipher", "Class", "Collection", "Column", "Component", "Configuration",
-    "Connection", "Controller", "DataSource", "Date", "DeleteMapping", "Double",
-    "DriverManager", "Entity", "Exception", "File", "Files", "Float", "GetMapping",
-    "HttpClient", "HttpRequest", "HttpServletRequest", "HttpServletResponse",
-    "HttpURLConnection", "Id", "IllegalArgumentException", "IllegalStateException",
-    "InputStream", "Instant", "Int", "Iterable", "KeyGenerator", "List", "LocalDate", "Long",
-    "Map", "MessageDigest", "MutableList", "MutableMap", "MutableSet", "Nothing",
-    "ObjectInputStream", "ObjectOutputStream", "OutputStream", "Pair", "Path", "PathVariable",
-    "Paths", "PostMapping", "PreparedStatement", "ProcessBuilder", "PutMapping", "Query",
-    "Random", "Regex", "Repository", "RequestBody", "RequestMapping", "RequestParam",
-    "ResponseEntity", "RestController", "ResultSet", "Runnable", "Runtime", "RuntimeException",
-    "SQLException", "SecretKeySpec", "SecureRandom", "Sequence", "Service", "Set", "Short",
-    "Statement", "String", "System", "TODO", "Table", "Thread", "Transactional", "Triple",
-    "URI", "URL", "UTF_8", "Unit", "add", "also", "application", "apply", "arrayOf", "call",
-    "check", "close", "compareTo", "component1", "contains", "copy", "createStatement",
-    "decode", "delete", "digest", "emptyList", "encode", "encodeToString", "endsWith", "equals",
-    "error", "exec", "execute", "executeQuery", "executeUpdate", "exists", "exitProcess",
-    "filter", "find", "first", "forEach", "forName", "format", "get", "getConnection",
-    "getCookies", "getDeclaredField", "getDeclaredMethod", "getHeader", "getInstance", "getInt",
-    "getParameter", "getProperty", "getRuntime", "getString", "getenv", "hashCode", "invoke",
-    "isEmpty", "isNotEmpty", "joinToString", "last", "lazy", "length", "let", "listFiles",
-    "listOf", "map", "mapOf", "matches", "mutableListOf", "mutableMapOf", "newInstance",
-    "openConnection", "openStream", "post", "prepareStatement", "print", "println", "put",
-    "readBytes", "readLines", "readObject", "readText", "remove", "replace", "require",
-    "respond", "respondText", "routing", "run", "sendRedirect", "set", "setInt", "setOf",
-    "setString", "size", "split", "start", "startsWith", "substring", "toDouble", "toInt",
-    "toList", "toLong", "toMap", "toRegex", "toString", "trim", "use", "with", "writeObject",
-    "writeText",
+    "Connection", "Controller", "DataSource", "Date", "DeleteMapping", "Dispatchers", "Double",
+    "DriverManager", "Entity", "Exception", "File", "Files", "Float", "GetMapping", "HttpClient",
+    "HttpRequest", "HttpServletRequest", "HttpServletResponse", "HttpURLConnection", "Id",
+    "IllegalArgumentException", "IllegalStateException", "InputStream", "Instant", "Int",
+    "Iterable", "KeyGenerator", "List", "LocalDate", "Long", "Map", "MessageDigest", "MutableList",
+    "MutableMap", "MutableSet", "Nothing", "ObjectInputStream", "ObjectOutputStream",
+    "OutputStream", "Pair", "Path", "PathVariable", "Paths", "PostMapping", "PreparedStatement",
+    "ProcessBuilder", "PutMapping", "Query", "Random", "Regex", "Repository", "RequestBody",
+    "RequestMapping", "RequestParam", "ResponseEntity", "RestController", "ResultSet", "Runnable",
+    "Runtime", "RuntimeException", "SQLException", "SecretKeySpec", "SecureRandom", "Sequence",
+    "Service", "Set", "Short", "Statement", "String", "System", "TODO", "Table", "Thread",
+    "Transactional", "Triple", "URI", "URL", "UTF_8", "Unit", "add", "all", "also", "any",
+    "application", "apply", "arrayOf", "asSequence", "associate", "associateBy", "async",
+    "average", "await", "buildString", "call", "check", "checkNotNull", "chunked", "close", "code",
+    "compareTo", "component1", "contains", "contentEquals", "copy", "coroutineScope", "count",
+    "createStatement", "decode", "delay", "delete", "digest", "distinct", "drop", "emptyList",
+    "emptyMap", "emptySet", "encode", "encodeToString", "endsWith", "entries", "equals", "error",
+    "exec", "execute", "executeQuery", "executeUpdate", "exists", "exitProcess", "filter",
+    "filterNot", "find", "first", "firstOrNull", "flatMap", "fold", "forEach", "forEachIndexed",
+    "forName", "format", "generateSequence", "get", "getConnection", "getCookies",
+    "getDeclaredField", "getDeclaredMethod", "getHeader", "getInstance", "getInt", "getOrElse",
+    "getOrNull", "getParameter", "getProperty", "getRuntime", "getString", "getenv", "groupBy",
+    "hashCode", "ifBlank", "ifEmpty", "indices", "invoke", "isBlank", "isEmpty", "isNotBlank",
+    "isNotEmpty", "joinToString", "keys", "last", "lastOrNull", "launch", "lazy", "length", "let",
+    "listFiles", "listOf", "lowercase", "map", "mapNotNull", "mapOf", "matches", "maxOf",
+    "maxOrNull", "minOf", "minOrNull", "minus", "mutableListOf", "mutableMapOf", "newInstance",
+    "none", "onFailure", "onSuccess", "openConnection", "openStream", "orEmpty", "padEnd",
+    "padStart", "partition", "plus", "post", "prepareStatement", "print", "println", "put",
+    "readBytes", "readLines", "readObject", "readText", "reduce", "remove", "repeat", "replace",
+    "require", "requireNotNull", "respond", "respondText", "reversed", "routing", "run",
+    "runBlocking", "runCatching", "sendRedirect", "set", "setInt", "setOf", "setString", "size",
+    "sorted", "sortedBy", "sortedByDescending", "split", "start", "startsWith", "substring", "sum",
+    "sumOf", "take", "takeIf", "takeLast", "takeUnless", "toByteArray", "toDouble", "toInt",
+    "toList", "toLong", "toMap", "toMutableList", "toRegex", "toSet", "toString", "trim",
+    "trimIndent", "trimMargin", "uppercase", "use", "values", "windowed", "with", "withContext",
+    "withIndex", "writeObject", "writeText", "zip",
 ]
 
 [framework_contracts]
@@ -56,19 +66,39 @@ members = [
 "call" = "java"
 "close" = "java"
 "compareTo" = "kotlin"
+"component1" = "kotlin"
+"component2" = "kotlin"
+"component3" = "kotlin"
+"component4" = "kotlin"
+"component5" = "kotlin"
+"component6" = "kotlin"
+"component7" = "kotlin"
+"component8" = "kotlin"
+"component9" = "kotlin"
 "configure" = "spring"
+"contains" = "kotlin"
+"copy" = "kotlin"
+"dec" = "kotlin"
+"div" = "kotlin"
+"divAssign" = "kotlin"
 "doFilter" = "servlet"
 "doGet" = "servlet"
 "doPost" = "servlet"
 "equals" = "kotlin"
+"get" = "kotlin"
 "getValue" = "kotlin"
 "hasNext" = "kotlin"
 "hashCode" = "kotlin"
+"inc" = "kotlin"
 "invoke" = "kotlin"
 "iterator" = "kotlin"
 "loadUserByUsername" = "spring"
 "main" = "kotlin"
+"minus" = "kotlin"
+"minusAssign" = "kotlin"
+"mod" = "kotlin"
 "next" = "kotlin"
+"not" = "kotlin"
 "onClick" = "android"
 "onCreate" = "android"
 "onCreateView" = "android"
@@ -78,10 +108,21 @@ members = [
 "onResume" = "android"
 "onStart" = "android"
 "onStop" = "android"
+"plus" = "kotlin"
+"plusAssign" = "kotlin"
 "provideDelegate" = "kotlin"
+"rangeTo" = "kotlin"
+"rangeUntil" = "kotlin"
+"rem" = "kotlin"
+"remAssign" = "kotlin"
 "run" = "java"
+"set" = "kotlin"
 "setValue" = "kotlin"
+"times" = "kotlin"
+"timesAssign" = "kotlin"
 "toString" = "kotlin"
+"unaryMinus" = "kotlin"
+"unaryPlus" = "kotlin"
 
 [framework_decorators]
 "After" = "junit"

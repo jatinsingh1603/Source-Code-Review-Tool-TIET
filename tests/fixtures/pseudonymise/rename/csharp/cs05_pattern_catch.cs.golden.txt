@@ -1,6 +1,6 @@
 using System;
 
-namespace mod_1.field_2
+namespace mod_1.field_1
 {
     public class cls_1
     {
@@ -16,7 +16,7 @@ namespace mod_1.field_2
             }
             catch (Exception var_1)
             {
-                return var_1.field_1;
+                return var_1.Message;
             }
         }
     }

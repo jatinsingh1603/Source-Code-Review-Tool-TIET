@@ -1,0 +1,1 @@
+Kotlin operator-convention names (`plus`, `get`, `component1`) and common standard-library calls stay in clear, so renamed Kotlin keeps its meaning. PHP variable variables and `$obj->$prop` accesses are counted as names the renamer could not follow. The C# allowlist now covers the common base class library members and exceptions.

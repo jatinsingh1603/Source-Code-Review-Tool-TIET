@@ -140,6 +140,9 @@ class SourceFacts:
     macro_starts: frozenset[int] = field(default=frozenset())
     # Names that stay in clear somewhere in this file (a PUBLIC decision); set by ``plan``.
     public_names: frozenset[str] = field(default=frozenset())
+    # Accesses whose target name is computed at run time (PHP ``$$name``, ``$obj->$prop``): the
+    # renamer cannot follow them, so each one is counted as kept and surfaced, never hidden.
+    dynamic_accesses: int = 0
 
 
 class ByteOffsets:
@@ -336,7 +339,7 @@ class BaseRenamer:
             numbers_generalised=len(numbers),
             name_strings_rewritten=name_strings,
             comments_blanked=len(parsed.comments()),
-            kept_identifier=classification.counts.kept_identifier + kept,
+            kept_identifier=classification.counts.kept_identifier + kept + facts.dynamic_accesses,
         )
         return plan, report
 

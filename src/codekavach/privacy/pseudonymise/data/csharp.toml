@@ -7,48 +7,59 @@
 #   been checked name by name against the upstream documentation; that check is a follow-up before
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
-# Version: csharp-2026.11.12.1
+#   2026-12-19: E09-07 hazard names (common base class library members and exceptions).
+# Version: csharp-2026.12.19.2
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "csharp-2026.11.12.1"
+version = "csharp-2026.12.19.2"
 language = "csharp"
 
 [packages.builtins]
 kind = "builtin"
 members = [
-    "ASCII", "Action", "ActionResult", "Activator", "Add", "AddScoped", "AddSingleton",
-    "AddTransient", "AddWithValue", "Aes", "AllowAnonymous", "Any", "ApiController",
-    "ArgumentException", "ArgumentNullException", "Array", "Assembly", "Async", "Authorize",
-    "Await", "BadRequest", "BinaryFormatter", "Boolean", "Build", "CancellationToken", "Close",
-    "Combine", "CommandText", "ComputeHash", "Console", "Contains", "Content", "Controller",
-    "ControllerBase", "Convert", "Cookies", "Count", "CreateBuilder", "CreateDecryptor",
-    "CreateEncryptor", "CreateInstance", "DES", "DateTime", "DbCommand", "DbConnection",
-    "DbContext", "DbSet", "Decrypt", "Delete", "Deserialize", "Dictionary", "Directory",
-    "Dispose", "Encoding", "Encrypt", "Environment", "Equals", "Exception", "ExecuteNonQuery",
-    "ExecuteReader", "ExecuteScalar", "ExecuteSqlRaw", "Exists", "File", "FileStream",
-    "FirstOrDefault", "Form", "Format", "FromBase64String", "FromBody", "FromQuery",
-    "FromRoute", "FromSqlInterpolated", "FromSqlRaw", "Func", "GetBytes", "GetConnectionString",
-    "GetFileName", "GetFullPath", "GetHashCode", "GetInt32", "GetMethod", "GetProperty",
-    "GetSection", "GetString", "GetType", "Guid", "HashSet", "Headers", "HttpClient",
-    "HttpContext", "HttpDelete", "HttpGet", "HttpPost", "HttpPut", "HttpRequest",
-    "HttpResponse", "IActionResult", "ICollection", "IConfiguration", "IDisposable",
-    "IEnumerable", "IList", "ILogger", "IServiceCollection", "Include", "Int32", "Int64",
-    "InvalidOperationException", "Invoke", "Json", "JsonSerializer", "Length", "Linq", "List",
-    "Load", "LogError", "LogInformation", "MD5", "Main", "MapGet", "MapPost", "Math",
-    "MemoryStream", "NotFound", "NotImplementedException", "Object", "Ok", "OleDbConnection",
-    "Open", "OrderBy", "Parameters", "Parse", "Path", "Process", "ProcessStartInfo", "Query",
-    "RSA", "Random", "RandomNumberGenerator", "Read", "ReadAllBytes", "ReadAllText", "ReadLine",
-    "Redirect", "RedirectToAction", "Regex", "Remove", "Replace", "Request", "Response",
-    "Route", "Run", "SHA1", "SHA256", "SHA512", "SaveChanges", "Select", "Serialize", "Session",
-    "Split", "SqlCommand", "SqlConnection", "SqlDataReader", "SqlParameter", "Start", "Stream",
-    "StreamReader", "StreamWriter", "String", "StringBuilder", "Substring", "System", "Task",
-    "TimeSpan", "ToArray", "ToBase64String", "ToList", "ToString", "Trim", "TripleDES",
-    "TryParse", "Type", "UTF8", "UseAuthentication", "UseAuthorization", "UseHttps", "View",
-    "WebApplication", "Where", "Write", "WriteAllText", "WriteLine", "XmlDocument", "XmlReader",
+    "ASCII", "Abs", "Action", "ActionResult", "Activator", "Add", "AddRange", "AddScoped",
+    "AddSingleton", "AddTransient", "AddWithValue", "Aes", "All", "AllowAnonymous", "Any",
+    "ApiController", "ArgumentException", "ArgumentNullException", "ArgumentOutOfRangeException",
+    "Array", "Assembly", "Async", "Authorize", "Average", "Await", "BadRequest", "BinaryFormatter",
+    "Boolean", "Build", "CancellationToken", "Ceiling", "Close", "Combine", "CommandText",
+    "CompareTo", "CompletedTask", "ComputeHash", "Concat", "ConfigureAwait", "Console", "Contains",
+    "ContainsKey", "Content", "Controller", "ControllerBase", "Convert", "Cookies", "Count",
+    "CreateBuilder", "CreateDecryptor", "CreateEncryptor", "CreateInstance", "DES", "DateTime",
+    "DbCommand", "DbConnection", "DbContext", "DbSet", "Decrypt", "Delay", "Delete", "Deserialize",
+    "Dictionary", "Directory", "Dispose", "DisposeAsync", "DivideByZeroException", "Empty",
+    "Encoding", "Encrypt", "EndsWith", "Environment", "Equals", "EventArgs", "EventHandler",
+    "Exception", "ExecuteNonQuery", "ExecuteReader", "ExecuteScalar", "ExecuteSqlRaw", "Exists",
+    "File", "FileStream", "First", "FirstOrDefault", "Floor", "Form", "Format", "FormatException",
+    "FromBase64String", "FromBody", "FromQuery", "FromResult", "FromRoute", "FromSqlInterpolated",
+    "FromSqlRaw", "Func", "GetBytes", "GetConnectionString", "GetFileName", "GetFullPath",
+    "GetHashCode", "GetInt32", "GetMethod", "GetProperty", "GetSection", "GetString", "GetType",
+    "GroupBy", "Guid", "HasValue", "HashSet", "Headers", "HttpClient", "HttpContext", "HttpDelete",
+    "HttpGet", "HttpPost", "HttpPut", "HttpRequest", "HttpResponse", "IActionResult",
+    "ICollection", "IConfiguration", "IDisposable", "IEnumerable", "IList", "ILogger",
+    "IOException", "IServiceCollection", "Include", "IndexOutOfRangeException", "InnerException",
+    "Int32", "Int64", "InvalidOperationException", "Invoke", "IsNullOrEmpty", "IsNullOrWhiteSpace",
+    "Join", "Json", "JsonSerializer", "KeyNotFoundException", "Keys", "Length", "Linq", "List",
+    "Load", "LogError", "LogInformation", "MD5", "Main", "MapGet", "MapPost", "Math", "Max",
+    "MemoryStream", "Message", "Min", "NewGuid", "NotFound", "NotImplementedException",
+    "NotSupportedException", "Now", "NullReferenceException", "Nullable", "Object",
+    "ObjectDisposedException", "Ok", "OleDbConnection", "Open", "OperationCanceledException",
+    "OrderBy", "OrderByDescending", "OverflowException", "Parameters", "Parse", "Path",
+    "Predicate", "Process", "ProcessStartInfo", "Query", "RSA", "Random", "RandomNumberGenerator",
+    "Read", "ReadAllBytes", "ReadAllText", "ReadLine", "Redirect", "RedirectToAction", "Regex",
+    "Remove", "Replace", "Request", "Response", "Result", "Round", "Route", "Run", "SHA1",
+    "SHA256", "SHA512", "SaveChanges", "Select", "Serialize", "Session", "Single",
+    "SingleOrDefault", "Split", "SqlCommand", "SqlConnection", "SqlDataReader", "SqlParameter",
+    "StackTrace", "Start", "StartsWith", "Stream", "StreamReader", "StreamWriter", "String",
+    "StringBuilder", "Substring", "Sum", "System", "Task", "TimeSpan", "TimeoutException",
+    "ToArray", "ToBase64String", "ToDictionary", "ToInt32", "ToList", "ToLower",
+    "ToLowerInvariant", "ToString", "ToUpper", "ToUpperInvariant", "Today", "Trim", "TripleDES",
+    "TryGetValue", "TryParse", "Type", "UTF8", "UnauthorizedAccessException", "UseAuthentication",
+    "UseAuthorization", "UseHttps", "UtcNow", "Value", "Values", "View", "Wait", "WebApplication",
+    "WhenAll", "Where", "Write", "WriteAllText", "WriteLine", "XmlDocument", "XmlReader",
     "XmlSerializer",
 ]
 
