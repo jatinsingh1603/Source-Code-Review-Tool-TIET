@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "c1d09c736762df9cfbf68112368a5ee2324deb6bf68e8b2e92e85d6e111089c7",
+  "fingerprint": "d641a86dbdbd7ef664fee6a7897117b48bce56f778601e8f0ec7ddb923896496",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -613,6 +613,18 @@
       "source": null
     },
     "llm.review_only": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.task_shares.authz": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.task_shares.discover": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1648,6 +1660,10 @@
       "review_limit": null,
       "review_mode": "combined",
       "review_only": [],
+      "task_shares": {
+        "authz": 0.25,
+        "discover": 0.25
+      },
       "tasks": [
         "triage",
         "explain",

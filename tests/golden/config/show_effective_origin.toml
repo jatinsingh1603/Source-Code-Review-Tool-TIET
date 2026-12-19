@@ -188,6 +188,10 @@ review_mode = "combined"  # default
 review_only = []          # default
 cache = true              # default
 
+[llm.task_shares]
+discover = 0.25           # default
+authz = 0.25              # default
+
 [llm.budget]
 
 [llm.defence]

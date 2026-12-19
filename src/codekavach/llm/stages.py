@@ -50,7 +50,7 @@ from codekavach.llm.cache import CACHE_DIR, ResponseCache
 from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import OfflineProvider
 from codekavach.llm.providers.factory import build_provider
-from codekavach.llm.review import Outcome, ReviewCounts, ReviewDefence, Reviewer
+from codekavach.llm.review import Outcome, ReviewCounts, ReviewDefence, Reviewer, TaskQuota
 from codekavach.llm.tasks import build_task
 from codekavach.privacy.egress.session import EgressSession
 
@@ -274,6 +274,11 @@ class LlmReviewStage:
                 max_payload_lines=llm.defence.max_payload_lines,
             )
 
+            # E23-02: follow-up tasks share a per-scan quota, so one cannot starve triage
+            quota = TaskQuota(
+                {name.value: share for name, share in llm.task_shares.items()}, len(payloads)
+            )
+
             def make_reviewer() -> Reviewer:
                 return Reviewer(
                     provider,
@@ -289,6 +294,7 @@ class LlmReviewStage:
                     repair_attempts=llm.max_repair_attempts,
                     combined=combined,
                     defence=defence,
+                    quota=quota,
                 )
 
             # One reviewer per worker: a reviewer's tasks keep per-call state (the injection

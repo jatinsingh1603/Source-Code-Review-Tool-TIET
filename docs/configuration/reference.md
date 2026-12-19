@@ -204,6 +204,7 @@ Language models and their providers.
 | `llm.allow_remote` | bool | `true` | `CODEKAVACH_LLM__ALLOW_REMOTE` | tighten-only | False forbids every provider that is remote. |
 | `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |
 | `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise \| authz] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` |  | LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. |
+| `llm.task_shares` | table | `{ discover = 0.25, authz = 0.25 }` | `CODEKAVACH_LLM__TASK_SHARES` |  | Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. |
 | `llm.temperature` | float | `0.0` | `CODEKAVACH_LLM__TEMPERATURE` |  | Sampling temperature, 0.0 to 2.0. |
 | `llm.max_output_tokens` | int | `2048` | `CODEKAVACH_LLM__MAX_OUTPUT_TOKENS` |  | Maximum output tokens per request. |
 | `llm.timeout_seconds` | int | `120` | `CODEKAVACH_LLM__TIMEOUT_SECONDS` | volatile | Timeout of one request in seconds. |

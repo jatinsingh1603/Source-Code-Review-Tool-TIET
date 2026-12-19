@@ -186,6 +186,10 @@
         "remediate",
         "summarise"
       ],
+      "task_shares": {
+        "discover": 0.25,
+        "authz": 0.25
+      },
       "temperature": 0.0,
       "max_output_tokens": 2048,
       "timeout_seconds": 120,
@@ -1077,6 +1081,18 @@
       "contributors": []
     },
     "llm.review_only": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.task_shares.authz": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.task_shares.discover": {
       "layer": "default",
       "source": null,
       "line": null,

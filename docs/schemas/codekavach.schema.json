@@ -1375,6 +1375,17 @@
           "title": "Review Only",
           "type": "array"
         },
+        "task_shares": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "description": "Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it.",
+          "propertyNames": {
+            "$ref": "#/$defs/TaskName"
+          },
+          "title": "Task Shares",
+          "type": "object"
+        },
         "tasks": {
           "description": "LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.",
           "items": {

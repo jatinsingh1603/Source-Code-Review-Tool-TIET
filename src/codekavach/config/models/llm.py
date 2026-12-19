@@ -574,6 +574,14 @@ class LLMSettings(SectionModel):
             "the cost and what is sent."
         ),
     )
+    task_shares: dict[TaskName, float] = Field(
+        default_factory=lambda: {TaskName.DISCOVER: 0.25, TaskName.AUTHZ: 0.25},
+        description=(
+            "Largest share of the reviewed candidates for which each follow-up task may run "
+            "(0 to 1; a task not listed may run for all). Triage is never limited, so a large "
+            "discovery run cannot starve it."
+        ),
+    )
     temperature: float = Field(default=0.0, description="Sampling temperature, 0.0 to 2.0.")
     max_output_tokens: Annotated[int, in_range(64, 65536, "llm.max_output_tokens")] = Field(
         default=2048,
@@ -678,6 +686,14 @@ class LLMSettings(SectionModel):
         if len(added) == len(providers):
             return value
         return {**value, "providers": added}
+
+    @field_validator("task_shares")
+    @classmethod
+    def _check_task_shares(cls, value: dict[TaskName, float]) -> dict[TaskName, float]:
+        for name, share in value.items():
+            if not 0.0 <= share <= 1.0:
+                raise ValueError(f"{INVALID} llm.task_shares.{name.value} must be between 0 and 1")
+        return value
 
     @field_validator("temperature")
     @classmethod

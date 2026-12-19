@@ -25,8 +25,9 @@ request. Without a resolver the loop does nothing and the undecided verdict is k
 """
 
 import importlib
+import math
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final
 
@@ -64,7 +65,13 @@ from codekavach.llm.providers.base import (
     extract_content,
     unwrap_json,
 )
-from codekavach.llm.schema.tasks import ExplainAnswer, RemediateAnswer, ReviewAnswer
+from codekavach.llm.schema.tasks import (
+    ClassifyAnswer,
+    ExplainAnswer,
+    RemediateAnswer,
+    ReviewAnswer,
+    classification_problem,
+)
 from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
 from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.base import CandidateFacts
@@ -106,7 +113,31 @@ class _Bound:
         return self._task.static_text(payload)
 
 
+MAX_CWES: Final = 5  # the length limit of LLMVerdict.cwe
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
+
+
+class TaskQuota:
+    """How many follow-up calls each task may still make in this scan; shared by all workers.
+
+    A task's limit is ``ceil(share * candidates)``; a task without a share is unlimited, and
+    triage is never counted, so a large discovery or classification run cannot starve it.
+    """
+
+    def __init__(self, shares: Mapping[str, float], candidates: int) -> None:
+        self._left = {name: math.ceil(share * candidates) for name, share in shares.items()}
+        self._lock = threading.Lock()
+
+    def take(self, name: str) -> bool:
+        """Use one call of ``name``; False when its share is spent."""
+        with self._lock:
+            left = self._left.get(name)
+            if left is None:
+                return True
+            if left <= 0:
+                return False
+            self._left[name] = left - 1
+            return True
 
 
 @dataclass(slots=True)
@@ -127,6 +158,9 @@ class ReviewCounts:
     mentions_dropped: int = 0
     abstained: int = 0
     facts_dropped: int = 0
+    classified: int = 0
+    classification_rejected: int = 0
+    task_share_spent: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -234,8 +268,10 @@ class Reviewer:
         repair_attempts: int = 1,
         combined: bool = False,
         defence: ReviewDefence | None = None,
+        quota: TaskQuota | None = None,
     ) -> None:
         self._defence = defence or ReviewDefence()
+        self._quota = quota or TaskQuota({}, 0)
         self._canary = (canary or new_canary()) if self._defence.canary else ""
         self._first = COMBINED_TASK if combined else TRIAGE_TASK
         self._repairs = max(0, repair_attempts)
@@ -443,8 +479,11 @@ class Reviewer:
         facts: CandidateFacts,
         prior: str,
     ) -> A | None:
-        """One explain or remediate call; None on any problem (the verdict stays as it is)."""
+        """One explain, remediate or classify call; None on any problem (the verdict stays)."""
         if self._defence.halted:
+            return None
+        if not self._quota.take(name):
+            self.counts.task_share_spent += 1
             return None
         task = self._task(name)
         bound = _Bound(task, prior=self._defence.mark(prior), canary=self._canary)
@@ -574,11 +613,33 @@ class Reviewer:
             if fixed is not None:
                 remediation = scrub_text(_remediation_text(fixed))
                 done = True
+        cwe = verdict.cwe
+        if "classify" in self._enabled:
+            classified = self._enrich_call("classify", ClassifyAnswer, payload, facts, prior)
+            if classified is not None:
+                cwe = self._classified_cwe(classified, verdict.cwe)
         if done:
             self.counts.enriched += 1
         return verdict.model_copy(
-            update={"impact": impact[:MAX_IMPACT], "remediation": remediation[:MAX_REMEDIATION]}
+            update={
+                "impact": impact[:MAX_IMPACT],
+                "remediation": remediation[:MAX_REMEDIATION],
+                "cwe": cwe,
+            }
         )
+
+    def _classified_cwe(self, answer: ClassifyAnswer, current: tuple[int, ...]) -> tuple[int, ...]:
+        """The classification's CWEs first, then the triage ones; a refused answer changes nothing.
+
+        A pillar or catch-all identifier refuses the whole answer (``classification_problem``);
+        the refusal is counted, never replaced by a guess.
+        """
+        if classification_problem(answer) is not None or answer.primary_cwe <= 0:
+            self.counts.classification_rejected += 1
+            return current
+        self.counts.classified += 1
+        ordered = (answer.primary_cwe, *answer.related_cwes, *current)
+        return tuple(dict.fromkeys(c for c in ordered if c > 0))[:MAX_CWES]
 
 
 def _reason(prefix: str, error: ValidationError) -> str:

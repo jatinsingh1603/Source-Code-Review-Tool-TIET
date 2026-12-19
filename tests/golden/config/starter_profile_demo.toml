@@ -285,6 +285,8 @@ level = "L3"
 # require_zero_retention = false
 #~ LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.
 # tasks = ["triage", "explain", "remediate", "summarise"]
+#~ Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it.
+# task_shares = {discover = 0.25, authz = 0.25}
 #~ Sampling temperature, 0.0 to 2.0.
 # temperature = 0.0
 #~ Maximum output tokens per request.
