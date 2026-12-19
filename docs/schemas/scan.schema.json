@@ -221,6 +221,13 @@
           "title": "Candidates Total",
           "type": "integer"
         },
+        "discovered_by_model": {
+          "default": 0,
+          "description": "Issues the discover task suggested near hotspots; counted apart (E23-02).",
+          "minimum": 0,
+          "title": "Discovered By Model",
+          "type": "integer"
+        },
         "duration_seconds": {
           "minimum": 0.0,
           "title": "Duration Seconds",

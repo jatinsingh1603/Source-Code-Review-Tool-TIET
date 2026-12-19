@@ -14,6 +14,7 @@
     "lines_analysed": 900,
     "not_reviewed": []
   },
+  "discoveries": [],
   "executive_summary": [
     {
       "bullets": [],
@@ -26,12 +27,13 @@
       ],
       "heading": "Overview",
       "id": "overview",
+      "ledger_seq": null,
       "paragraphs": [
         "Example Bank commissioned a secure source code review of KavachBank. The review was performed on 05 October 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 12 files and 900 lines of Python code were analysed.",
         "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one was closed by the reviewers (fixed, false positive or accepted risk). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
       ],
       "provenance": "template",
-      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
+      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
       "template_version": "v1"
     },
     {
@@ -47,9 +49,10 @@
       ],
       "heading": "Most significant findings",
       "id": "key_findings",
+      "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
+      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
       "template_version": "v1"
     },
     {
@@ -60,11 +63,12 @@
       ],
       "heading": "Where the weaknesses concentrate",
       "id": "concentration",
+      "ledger_seq": null,
       "paragraphs": [
         "The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of Hard-coded Credentials (1); CWE-1395 Dependency on Vulnerable Third-Party Component (1). By OWASP Top 10 category the largest group is A03 Injection (12 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance."
       ],
       "provenance": "template",
-      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
+      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
       "template_version": "v1"
     },
     {
@@ -84,9 +88,10 @@
       ],
       "heading": "Strategic recommendations",
       "id": "recommendations",
+      "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "c4740a27f17b9e61bdf75bdb3ef67a33740d5d4b11504a7ab8059d3fc3667e8f",
+      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
       "template_version": "v1"
     }
   ],

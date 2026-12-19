@@ -13,6 +13,7 @@ from codekavach.core import models
 from codekavach.core.models import (
     CandidateVerdict,
     ContextRequest,
+    DiscoveredHotspot,
     EngineRef,
     FingerprintParts,
     HighlightRange,
@@ -20,6 +21,7 @@ from codekavach.core.models import (
     Likelihood,
     LineMapEntry,
     LLMReviewRef,
+    ModelDiscovery,
     PayloadFacts,
     PlaceholderRef,
     Provenance,
@@ -121,6 +123,24 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     Reference: s.findings()
     .filter(lambda finding: finding.references)
     .map(lambda finding: finding.references[0]),
+    DiscoveredHotspot: st.builds(
+        DiscoveredHotspot,
+        line=st.integers(1, 100_000),
+        cwe=st.integers(1, 1400),
+        title=st.text(alphabet="abc xyz_", min_size=1, max_size=40),
+        reason=st.text(alphabet="abc xyz.", max_size=60),
+        task=st.sampled_from(["discover", "authz"]),
+    ),
+    ModelDiscovery: st.builds(
+        ModelDiscovery,
+        title=st.text(alphabet="abc xyz_", min_size=1, max_size=40),
+        reason=st.text(alphabet="abc xyz.", max_size=60),
+        cwe=st.integers(1, 1400),
+        location=st.integers(1, 5000).map(
+            lambda line: Location(path="app/views.py", start_line=line, end_line=line)
+        ),
+        task=st.sampled_from(["discover", "authz"]),
+    ),
     RiskRating: st.builds(
         RiskRating,
         method_version=st.just("risk-1"),

@@ -1,7 +1,7 @@
 """Discoveries near hotspots: their own report section and counter, never findings (E23-02)."""
 
 from codekavach.config import Settings
-from codekavach.core.models.finding import ModelDiscovery
+from codekavach.core.models.finding import Finding, ModelDiscovery
 from codekavach.core.models.location import Location
 from codekavach.core.models.summary import ScanSummary
 from codekavach.report.model import build_report_document
@@ -18,7 +18,7 @@ SUGGESTION = ModelDiscovery(
 )
 
 
-def finding_with_discovery():  # type: ignore[no-untyped-def]
+def finding_with_discovery() -> Finding:
     plain = make_finding()
     review = plain.provenance.llm_reviews[0].model_copy(update={"discovered": (SUGGESTION,)})
     provenance = plain.provenance.model_copy(update={"llm_reviews": (review,)})

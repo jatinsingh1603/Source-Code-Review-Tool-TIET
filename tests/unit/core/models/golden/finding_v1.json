@@ -124,7 +124,8 @@
         "confidence": "high",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "exploit_preconditions": [],
-        "missing_facts": []
+        "missing_facts": [],
+        "discovered": []
       }
     ],
     "codekavach_version": "0.1.0.dev0"

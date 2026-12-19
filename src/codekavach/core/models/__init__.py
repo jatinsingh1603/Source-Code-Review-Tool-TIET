@@ -67,6 +67,7 @@ from codekavach.core.models.finding import (
     Impact,
     Likelihood,
     LLMReviewRef,
+    ModelDiscovery,
     Provenance,
     RiskRating,
 )
@@ -167,6 +168,7 @@ from codekavach.core.models.timeutil import (
 from codekavach.core.models.verdict import (
     CandidateVerdict,
     ContextRequest,
+    DiscoveredHotspot,
     LLMVerdict,
 )
 
@@ -185,6 +187,7 @@ __all__ = [
     "CweId",
     "DataClassification",
     "DetectionOrigin",
+    "DiscoveredHotspot",
     "EgressOutcome",
     "EgressRecord",
     "EgressRecordV1",
@@ -209,6 +212,7 @@ __all__ = [
     "LineMapEntry",
     "Location",
     "MigrationError",
+    "ModelDiscovery",
     "ModelError",
     "PayloadFacts",
     "PayloadId",

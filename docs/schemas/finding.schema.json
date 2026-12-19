@@ -222,6 +222,16 @@
         "confidence": {
           "$ref": "#/$defs/Confidence"
         },
+        "discovered": {
+          "default": [],
+          "description": "Issues the discover task suggested near this hotspot; reported apart.",
+          "items": {
+            "$ref": "#/$defs/ModelDiscovery"
+          },
+          "maxItems": 5,
+          "title": "Discovered",
+          "type": "array"
+        },
         "exploit_preconditions": {
           "default": [],
           "description": "What the model said must already hold for the flow to be exploitable.",
@@ -428,6 +438,50 @@
         "end_line"
       ],
       "title": "Location",
+      "type": "object"
+    },
+    "ModelDiscovery": {
+      "additionalProperties": false,
+      "description": "An issue the discover task suggested near a hotspot, restored to a real line (E23-02).\n\nDiscoveries are lower-precision suggestions with no deterministic evidence: they are listed\nin their own report section and counted apart, and never become findings by themselves.",
+      "properties": {
+        "cwe": {
+          "ge": 1,
+          "le": 99999,
+          "title": "Cwe",
+          "type": "integer"
+        },
+        "location": {
+          "$ref": "#/$defs/Location"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 300,
+          "title": "Reason",
+          "type": "string"
+        },
+        "task": {
+          "default": "discover",
+          "description": "The review task that suggested it: discovery or the authorisation review.",
+          "enum": [
+            "discover",
+            "authz"
+          ],
+          "title": "Task",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "cwe",
+        "location"
+      ],
+      "title": "ModelDiscovery",
       "type": "object"
     },
     "PrivacyLevel": {
