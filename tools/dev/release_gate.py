@@ -2,8 +2,13 @@
 
 Usage::
 
-    python tools/dev/release_gate.py record --junit build/privacy-suite.xml --run-url URL
+    python tools/dev/release_gate.py record --junit build/privacy-suite.xml --run-url URL \
+        --score build/privacy-score.json
     python tools/dev/release_gate.py tag v1.2.3 [--record build/privacy-suite.json] [--dry-run]
+
+``--score`` is the output of ``codekavach privacy score --json`` for the release scan (E28-03).
+``tag`` also refuses when no score was recorded, when its ``residual_terms`` component was not
+checked, or when it counted any residual term: a residual term is a defect, not a score.
 
 ``make privacy-record RUN_URL=...`` runs the privacy tier with a JUnit report and calls
 ``record``, which writes the commit, the counts and the run address beside the report. ``tag``
@@ -26,6 +31,7 @@ from pathlib import Path
 from typing import Final
 
 DEFAULT_RECORD: Final = Path("build/privacy-suite.json")
+DEFAULT_SCORE: Final = Path("build/privacy-score.json")
 VERSION: Final = re.compile(r"^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$")
 
 
@@ -41,6 +47,49 @@ class Record:
     errors: int
     skipped: int
     run_url: str
+    score: int | None = None
+    residual_terms: int | None = None
+
+
+_COUNT: Final = re.compile(r"^(\d+) occurrence")
+
+
+def _components(node: object) -> list[dict[str, object]]:
+    if isinstance(node, dict):
+        if "name" in node and "kind" in node and "raw" in node:
+            return [node]
+        return [found for value in node.values() for found in _components(value)]
+    if isinstance(node, list):
+        return [found for item in node for found in _components(item)]
+    return []
+
+
+def read_score(path: Path) -> tuple[int | None, int | None]:
+    """``(score, residual term count)`` from ``codekavach privacy score --json`` output.
+
+    The count is ``None`` when the component is missing or was not checked.
+    """
+    data = json.loads(path.read_text(encoding="utf-8"))
+    residual: int | None = None
+    for component in _components(data):
+        if component["name"] == "residual_terms":
+            raw = str(component["raw"])
+            matched = _COUNT.match(raw)
+            residual = (
+                int(matched.group(1)) if matched else (0 if raw.startswith("no payload") else None)
+            )
+    found = _scores(data)
+    return (found[0] if found else None), residual
+
+
+def _scores(node: object) -> list[int]:
+    if isinstance(node, dict):
+        value = node.get("score")
+        hit = [value] if isinstance(value, int) and not isinstance(value, bool) else []
+        return hit + [s for v in node.values() for s in _scores(v)]
+    if isinstance(node, list):
+        return [s for item in node for s in _scores(item)]
+    return []
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -61,11 +110,23 @@ def counts(junit: Path) -> tuple[int, int, int, int]:
     return totals[0], totals[1], totals[2], totals[3]
 
 
-def record(junit: Path, run_url: str, *, repo: Path, into: Path) -> Record:
+def record(
+    junit: Path, run_url: str, *, repo: Path, into: Path, score: Path | None = None
+) -> Record:
     if not run_url.strip():
         raise RefusedError("the run address is empty: record where the privacy suite ran")
     tests, failures, errors, skipped = counts(junit)
-    made = Record(_git("rev-parse", "HEAD", cwd=repo), tests, failures, errors, skipped, run_url)
+    total, residual = read_score(score) if score is not None and score.is_file() else (None, None)
+    made = Record(
+        _git("rev-parse", "HEAD", cwd=repo),
+        tests,
+        failures,
+        errors,
+        skipped,
+        run_url,
+        score=total,
+        residual_terms=residual,
+    )
     into.parent.mkdir(parents=True, exist_ok=True)
     into.write_text(json.dumps(asdict(made), indent=2) + "\n", encoding="utf-8")
     return made
@@ -80,6 +141,15 @@ def check(tag: str, made: Record, *, repo: Path) -> None:
     if made.failures or made.errors:
         raise RefusedError(
             f"the privacy suite is not green: {made.failures} failed, {made.errors} errors"
+        )
+    if made.residual_terms is None:
+        raise RefusedError(
+            "no checked privacy score is recorded: save `codekavach privacy score --json` for "
+            "the release scan and record it with --score"
+        )
+    if made.residual_terms:
+        raise RefusedError(
+            f"the privacy score found {made.residual_terms} residual term(s): that is a defect"
         )
     head = _git("rev-parse", "HEAD", cwd=repo)
     if made.commit != head:
@@ -108,6 +178,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     rec.add_argument("--junit", type=Path, required=True)
     rec.add_argument("--run-url", required=True)
     rec.add_argument("--out", type=Path, default=DEFAULT_RECORD)
+    rec.add_argument("--score", type=Path, default=DEFAULT_SCORE)
     tagging = commands.add_parser("tag")
     tagging.add_argument("name")
     tagging.add_argument("--record", type=Path, default=DEFAULT_RECORD)
@@ -116,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     repo = Path.cwd()
     try:
         if args.command == "record":
-            made = record(args.junit, args.run_url, repo=repo, into=args.out)
+            made = record(args.junit, args.run_url, repo=repo, into=args.out, score=args.score)
             sys.stdout.write(f"recorded {made.tests} tests at {made.commit[:12]}\n")
         else:
             tag(args.name, args.record, repo=repo, dry_run=args.dry_run)

@@ -158,7 +158,10 @@ def score_command(
         score = attestation.score
         console.print(f"privacy score {score.score}/100 for {scan_id}", markup=False)
         for comp in score.components:
-            value = NOT_COMPUTED if comp.value is None else f"{comp.value:g}"
+            if comp.value is not None:
+                value = f"{comp.value:g}"
+            else:
+                value = NOT_COMPUTED if comp.kind == "not_computed" else comp.unit
             console.print(f"  {comp.name:<18} {value:>12}  [{comp.kind}]  {comp.raw}", markup=False)
         for cap in score.caps:
             console.print(f"  cap: {cap}", markup=False)

@@ -14,7 +14,9 @@ component              kind        meaning
 ``linkability``        measured    placeholder tokens shared by more than one payload
 ``budget_usage``       measured    disclosed share against the aggregation ceiling (if set)
 ``ledger_integrity``   measured    the hash chain verifies
-``naming_channel``     not_computed  structural leakage; owned by the leakage harness
+``placeholders_applied``  measured  placeholders by subtype across the scan (a count, no points)
+``public_surface``     indicative  distinct names sent in clear and their share of payload tokens
+``naming_channel_index``  indicative  how much clear context surrounds each pseudonym (0 to 1)
 ``identifier_recovery`` and five more  not_computed  attacker metrics of the leakage harness
 =====================  ==========  ================================================================
 
@@ -25,12 +27,14 @@ over its ceiling caps the score at 60. Nothing is sent, so a scan with no payloa
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from codekavach.core.models import PrivacyLevel
+from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 
 Kind = Literal["measured", "indicative", "not_computed"]
 
@@ -70,7 +74,9 @@ class ScoreComponent(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     name: str
-    value: float | None = Field(description="points 0..100, None when not computed")
+    value: float | None = Field(
+        description="points 0..100; None when not computed or when the component is a count"
+    )
     raw: str = ""
     unit: str = "points"
     kind: Kind
@@ -104,6 +110,108 @@ class ScoreInputs:
     tokens_total: int
     tokens_shared: int
     chain_ok: bool
+    placeholders_by_subtype: tuple[tuple[str, int], ...] = ()
+    clear_names: int = 0
+    clear_token_share: float = 0.0
+    # Mean distinct clear names co-occurring with each pseudonym, before normalisation; None when
+    # no payload carried a pseudonym.
+    naming_cooccurrence: float | None = None
+
+
+# The co-occurrence mean at which the naming-channel index reaches 1 (E28-03): a pseudonym
+# surrounded by this many distinct public names carries as much context as the indicator shows.
+NAMING_SATURATION: Final = 20.0
+
+
+_WORD: Final = re.compile(r"[A-Za-z_$][A-Za-z0-9_$]*")
+_PSEUDONYM: Final = re.compile(
+    r"^(?:fn|cls|var|param|field|mod|const|file)_[1-9][0-9]*"
+    r"(?:_(?:cred|authz|sanitised|tainted|sink_arg))?$"
+)
+_PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
+# Words too common across languages to say anything about a stack (keywords and literals).
+_COMMON: Final = frozenset(
+    {
+        "and",
+        "as",
+        "async",
+        "await",
+        "break",
+        "case",
+        "catch",
+        "class",
+        "const",
+        "continue",
+        "def",
+        "default",
+        "del",
+        "do",
+        "elif",
+        "else",
+        "enum",
+        "except",
+        "export",
+        "extends",
+        "false",
+        "final",
+        "finally",
+        "for",
+        "from",
+        "func",
+        "function",
+        "go",
+        "if",
+        "import",
+        "in",
+        "instanceof",
+        "interface",
+        "is",
+        "let",
+        "lambda",
+        "new",
+        "nil",
+        "none",
+        "not",
+        "null",
+        "or",
+        "package",
+        "pass",
+        "private",
+        "protected",
+        "public",
+        "raise",
+        "return",
+        "self",
+        "static",
+        "struct",
+        "super",
+        "switch",
+        "this",
+        "throw",
+        "throws",
+        "true",
+        "try",
+        "type",
+        "var",
+        "void",
+        "while",
+        "with",
+        "yield",
+    }
+)
+
+
+def surface_of(text: str) -> tuple[frozenset[str], frozenset[str], float]:
+    """``(clear names, pseudonyms, clear-name token share)`` of one payload's text.
+
+    A clear name is a word of three or more characters that is neither a pseudonym, a placeholder
+    nor a common keyword: at L2 and above what the allow-list kept as public API, at L1 every
+    name. Only counts leave the attestation; the names themselves are never returned beyond it.
+    """
+    words = _WORD.findall(_PLACEHOLDER.sub(" ", text))
+    pseudonyms = frozenset(w for w in words if _PSEUDONYM.match(w))
+    clear = [w for w in words if len(w) >= 3 and w not in pseudonyms and w.lower() not in _COMMON]
+    return frozenset(clear), pseudonyms, (len(clear) / len(words) if words else 0.0)
 
 
 def count_words(count: int, word: str) -> str:
@@ -200,15 +308,55 @@ def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
             basis="hash-chain verification",
         )
     )
+    applied = sorted(inputs.placeholders_by_subtype, key=lambda item: (-item[1], item[0]))
     parts.append(
         ScoreComponent(
-            name="naming_channel",
+            name="placeholders_applied",
             value=None,
-            raw="leakage harness",
-            kind="not_computed",
-            basis="structural and naming leakage need attacker models",
+            raw=", ".join(f"{kind} {count}" for kind, count in applied) or "none",
+            unit="count",
+            kind="measured",
+            basis="placeholders written into the recorded payloads, by subtype",
         )
     )
+    parts.append(
+        ScoreComponent(
+            name="public_surface",
+            value=None,
+            raw=(
+                f"{count_words(inputs.clear_names, 'name')} in clear, "
+                f"{100.0 * inputs.clear_token_share:.1f}% of payload tokens"
+            ),
+            unit="count",
+            kind="indicative",
+            basis="names kept as public API; a set of libraries can fingerprint a stack",
+        )
+    )
+    if inputs.naming_cooccurrence is None:
+        parts.append(
+            ScoreComponent(
+                name="naming_channel_index",
+                value=None,
+                raw="no pseudonym in any payload",
+                kind="not_computed",
+                basis="needs at least one pseudonymised payload",
+            )
+        )
+    else:
+        index = min(1.0, max(0.0, inputs.naming_cooccurrence / NAMING_SATURATION))
+        parts.append(
+            ScoreComponent(
+                name="naming_channel_index",
+                value=round(100.0 * (1.0 - index), 1),
+                raw=f"index {index:.2f}",
+                kind="indicative",
+                basis=(
+                    "mean distinct public names beside each pseudonym, over "
+                    f"{NAMING_SATURATION:g}; not an identifier-recovery rate, which the "
+                    "leakage harness measures"
+                ),
+            )
+        )
     parts.extend(
         ScoreComponent(
             name=name,

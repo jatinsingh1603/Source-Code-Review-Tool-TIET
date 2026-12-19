@@ -32,6 +32,7 @@ from codekavach.privacy.attest import (
     ScoreInputs,
     compute_privacy_score,
     count_words,
+    surface_of,
 )
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
@@ -269,6 +270,9 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     occurrences = 0
     checked = False
     count = 0
+    clear_names: set[str] = set()
+    share_sum = 0.0
+    cooccurrence: list[int] = []
     if store is not None and reader is not None:
         try:
             from codekavach.privacy.inspect_source import open_payload_source  # noqa: PLC0415
@@ -280,6 +284,10 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
                 for ref in payload.placeholders:
                     placeholders[ref.subtype] += ref.occurrences
                     token_owners[ref.token] += 1
+                names, pseudo, share = surface_of(payload.text.expose())
+                clear_names |= names
+                share_sum += share
+                cooccurrence.extend(len(names) for _token in pseudo)
                 if terms:
                     checked = True
                     text = payload.text.expose().lower()
@@ -317,6 +325,10 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             tokens_total=len(token_owners),
             tokens_shared=shared,
             chain_ok=chain_ok,
+            placeholders_by_subtype=tuple(sorted(placeholders.items())),
+            clear_names=len(clear_names),
+            clear_token_share=share_sum / count if count else 0.0,
+            naming_cooccurrence=(sum(cooccurrence) / len(cooccurrence) if cooccurrence else None),
         )
     )
     if checked and not count:

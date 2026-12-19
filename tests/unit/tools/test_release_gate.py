@@ -51,13 +51,47 @@ def repo(tmp_path: Path) -> Path:
     return root
 
 
-def _recorded(repo: Path, junit_text: str) -> Path:
+def _score(repo: Path, residual_raw: str | None = "0 occurrences") -> Path:
+    components = [{"name": "level_strength", "kind": "indicative", "raw": "L3", "value": 75}]
+    if residual_raw is not None:
+        components.append(
+            {"name": "residual_terms", "kind": "measured", "raw": residual_raw, "value": 100}
+        )
+    path = repo / "build" / "privacy-score.json"
+    path.parent.mkdir(exist_ok=True)
+    envelope = {"ok": True, "data": {"score": {"score": 88, "components": components}}}
+    path.write_text(json.dumps(envelope), encoding="utf-8")
+    return path
+
+
+def _recorded(repo: Path, junit_text: str, residual_raw: str | None = "0 occurrences") -> Path:
     junit = repo / "build" / "privacy-suite.xml"
     junit.parent.mkdir(exist_ok=True)
     junit.write_text(junit_text, encoding="utf-8")
     out = repo / "build" / "privacy-suite.json"
-    release_gate.record(junit, "local gate 2026-12-18", repo=repo, into=out)
+    score = _score(repo, residual_raw)
+    release_gate.record(junit, "local gate 2026-12-18", repo=repo, into=out, score=score)
     return out
+
+
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        ("3 occurrences", "3 residual term"),
+        ("not checked", "no checked privacy score"),
+        (None, "no checked privacy score"),
+    ],
+)
+def test_a_score_with_residual_terms_or_none_checked_is_refused(
+    repo: Path, raw: str | None, reason: str
+) -> None:
+    with pytest.raises(release_gate.RefusedError, match=reason):
+        release_gate.tag("v1.2.3", _recorded(repo, GREEN, raw), repo=repo)
+
+
+def test_the_recorded_score_is_kept_in_the_record(repo: Path) -> None:
+    made = json.loads(_recorded(repo, GREEN).read_text(encoding="utf-8"))
+    assert made["score"] == 88 and made["residual_terms"] == 0
 
 
 def test_a_green_record_at_head_tags_with_the_run_address(repo: Path) -> None:
