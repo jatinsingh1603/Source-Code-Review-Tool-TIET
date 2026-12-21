@@ -105,6 +105,7 @@ ignore_imports =
     codekavach.privacy.vault.kms -> httpx
     codekavach.integrations.github.transport -> httpx
     codekavach.server.auth.google -> httpx
+    codekavach.server.auth.oidc -> httpx
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:adr0002-no-engine-imports]

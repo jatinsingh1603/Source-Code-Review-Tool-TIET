@@ -280,11 +280,25 @@ tokens with the owner's role.
 | `GET/POST /me/tokens`, `DELETE /me/tokens/{id}` | Personal tokens: `POST {name, expires_in_days?}` (default 90, at most 730; 20 active per user) returns the value once in `token`. |
 | `GET /notifications?limit=`, `POST /notifications/read` | Feed `{items: [{id, event, at, title, link, read}], unread}` built from finished scans and findings assigned to the caller; `read` compares with the stored read marker. |
 
+## OpenID Connect sign-in
+
+Off unless `CODEKAVACH_OIDC_ISSUER` (https), `CODEKAVACH_OIDC_CLIENT_ID` and
+`CODEKAVACH_OIDC_CLIENT_SECRET` are set (each also as `*_FILE`). Optional:
+`CODEKAVACH_OIDC_ALLOWED_DOMAINS` (comma-separated), `CODEKAVACH_OIDC_DEFAULT_ROLE` (default
+`viewer`), `CODEKAVACH_OIDC_NAME` (the button's label) and `CODEKAVACH_PUBLIC_URL`. Register
+`<public URL>/api/v1/auth/oidc/callback` with the issuer.
+
+| Route | Role | Purpose |
+|-------|------|---------|
+| `GET /auth/providers` | public | `{google: {enabled}, oidc: {enabled, name, login}}`. |
+| `GET /auth/oidc/login` | public | Redirect to the issuer: authorisation code with PKCE (S256), `state` and `nonce`. |
+| `GET /auth/oidc/callback` | public | Checks the state, exchanges the code, verifies the ID token's signature against the issuer's keys (RS256, RS384, RS512, ES256) and its issuer, audience, expiry (60 s skew) and nonce, links the issuer and subject to an account, and returns to `/login#sso_token=...`. A failure returns to `/login?sso_error=<reason>&sso=oidc` with one of `state`, `denied`, `discovery`, `exchange`, `signature`, `issuer`, `audience`, `expired`, `nonce_missing`, `nonce_mismatch`, `token`, `unverified`, `not_allowed`, `rate_limited`, `disabled`, and is audited. |
+
 ## Not implemented
 
 These answer `501` with `{"error": {"code": "not_implemented"}}`:
 
-- `GET /auth/sso`: SAML or OIDC sign-in. Accounts are local.
+- `GET /auth/sso`: SAML sign-in. OpenID Connect sign-in is at `/auth/oidc/login` (see below).
 
 Not provided at all (no route): an anonymous demo session (the demo signs in with a local
 account), finding statuses beyond the five triage statuses ("In progress", "Triage"), SARIF

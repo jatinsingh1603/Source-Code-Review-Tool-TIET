@@ -19,6 +19,8 @@ import platformdirs
 
 from codekavach.server.auth.google import GoogleSso
 from codekavach.server.auth.google import from_env as google_from_env
+from codekavach.server.auth.oidc import OidcConfig
+from codekavach.server.auth.oidc import from_env as oidc_from_env
 
 ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variable name
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
@@ -93,6 +95,8 @@ class ServerConfig:
     github_token_refs: tuple[str, ...] = ("env:GITHUB_TOKEN", "env:GH_TOKEN")
     # Optional Google sign-in; None (off) unless the CODEKAVACH_GOOGLE_* variables are set.
     google: GoogleSso | None = field(default_factory=google_from_env)
+    # Optional OpenID Connect sign-in; None (off) unless the CODEKAVACH_OIDC_* variables are set.
+    oidc: OidcConfig | None = field(default_factory=oidc_from_env)
     seed: bool = True
     # PostgreSQL for a hosted deployment (``postgresql+psycopg://...``); else SQLite in data_dir.
     database_url: str | None = field(default_factory=lambda: os.environ.get(DATABASE_URL_ENV))

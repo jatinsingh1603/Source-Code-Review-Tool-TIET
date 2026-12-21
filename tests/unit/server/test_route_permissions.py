@@ -24,6 +24,8 @@ PUBLIC = {
     ("GET", "/api/v1/auth/sso"),
     ("GET", "/api/v1/auth/google/login"),
     ("GET", "/api/v1/auth/google/callback"),
+    ("GET", "/api/v1/auth/oidc/login"),
+    ("GET", "/api/v1/auth/oidc/callback"),
     ("GET", "/api/v1/auth/providers"),
     ("GET", "/api/v1/reports/{artefact_id}/download"),  # a signed, one-time link
 }

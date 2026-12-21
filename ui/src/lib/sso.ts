@@ -49,12 +49,37 @@ const SSO_ERRORS: Record<string, string> = {
   disabled: "Your account on this server is disabled. Ask an administrator.",
 };
 
+/** Reasons of the OpenID Connect flow (`?sso=oidc`), one per failed check. */
+const OIDC_ERRORS: Record<string, string> = {
+  state: "The sign-in expired or was started in another window. Try again.",
+  denied: "Sign-in was cancelled.",
+  discovery: "The sign-in provider could not be reached. Try again or use a local account.",
+  exchange: "The sign-in provider could not be reached to finish the sign-in. Try again.",
+  signature: "The sign-in provider's answer did not carry a valid signature.",
+  issuer: "The answer came from another issuer than the one this server trusts.",
+  audience: "The answer was meant for another application.",
+  expired: "The sign-in answer has expired. Try again.",
+  nonce_missing: "The sign-in answer could not be tied to this sign-in. Try again.",
+  nonce_mismatch: "The sign-in answer belongs to another sign-in. Try again.",
+  token: "The sign-in answer could not be verified. Try again.",
+  unverified: "That account's email address is not verified.",
+  not_allowed: "That account is not allowed on this server. Ask an administrator.",
+  rate_limited: "Too many sign-in attempts. Wait a minute and try again.",
+  disabled: "Your account on this server is disabled. Ask an administrator.",
+};
+
 /** A sentence for `?sso_error=<code>`, or null when the URL carries none. */
 export function ssoErrorMessage(search: string): string | null {
-  const code = new URLSearchParams(search).get("sso_error");
+  const params = new URLSearchParams(search);
+  const code = params.get("sso_error");
   if (code === null) return null;
+  if (params.get("sso") === "oidc") {
+    return OIDC_ERRORS[code] ?? "Single sign-on failed. Try again or use a local account.";
+  }
   return SSO_ERRORS[code] ?? "Google sign-in failed. Try again or use a local account.";
 }
+
+export const OIDC_LOGIN_PATH = "/api/v1/auth/oidc/login";
 
 export interface GoogleProfile {
   name: string;

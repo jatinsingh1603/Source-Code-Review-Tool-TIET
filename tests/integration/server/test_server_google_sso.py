@@ -118,7 +118,7 @@ def test_off_without_configuration(tmp_path: Any, monkeypatch: pytest.MonkeyPatc
     config = ServerConfig(data_dir=tmp_path, ui_dir=None, workers=1)
     assert config.google is None
     with TestClient(create_app(config), follow_redirects=False) as client:
-        assert client.get(f"{API}/auth/providers").json() == {"google": {"enabled": False}}
+        assert client.get(f"{API}/auth/providers").json()["google"] == {"enabled": False}
         assert client.get(f"{API}/auth/google/login").status_code == 404
         assert client.get(f"{API}/auth/google/callback?code=x&state=y").status_code == 404
 
@@ -156,7 +156,7 @@ def test_the_start_up_line_says_who_may_sign_in_and_flags_an_open_server() -> No
 
 def test_login_redirects_to_google_with_state_nonce_and_pkce(tmp_path: Any) -> None:
     with TestClient(create_app(_config(tmp_path, _sso())), follow_redirects=False) as client:
-        assert client.get(f"{API}/auth/providers").json() == {"google": {"enabled": True}}
+        assert client.get(f"{API}/auth/providers").json()["google"] == {"enabled": True}
         response = client.get(f"{API}/auth/google/login")
     assert response.status_code == 302
     target = urlsplit(response.headers["location"])

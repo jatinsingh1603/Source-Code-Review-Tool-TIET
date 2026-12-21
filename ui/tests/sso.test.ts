@@ -72,3 +72,16 @@ describe("decodeGoogleCredential", () => {
     expect(decodeGoogleCredential(`h.${b64url({ name: "No Email" })}.s`)).toBeNull();
   });
 });
+
+describe("OpenID Connect sign-in errors", () => {
+  it("words each failed check of the generic provider without naming Google", async () => {
+    const { ssoErrorMessage } = await import("@/lib/sso");
+    for (const code of ["signature", "issuer", "audience", "expired", "nonce_missing", "nonce_mismatch"]) {
+      const text = ssoErrorMessage(`?sso_error=${code}&sso=oidc`) ?? "";
+      expect(text).not.toContain("Google");
+      expect(text.length).toBeGreaterThan(10);
+    }
+    expect(ssoErrorMessage("?sso_error=whatever&sso=oidc")).toContain("Single sign-on failed");
+    expect(ssoErrorMessage("?sso_error=state")).toContain("Google");
+  });
+});

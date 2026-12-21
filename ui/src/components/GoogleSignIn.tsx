@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { useSession } from "@/app/session";
-import { GOOGLE_CLIENT_ID, GOOGLE_LOGIN_PATH, GSI_SCRIPT_URL, decodeGoogleCredential } from "@/lib/sso";
+import { GOOGLE_CLIENT_ID, GOOGLE_LOGIN_PATH, GSI_SCRIPT_URL, OIDC_LOGIN_PATH, decodeGoogleCredential } from "@/lib/sso";
 
 interface GsiId {
   initialize: (options: { client_id: string; callback: (response: { credential?: string }) => void }) => void;
@@ -78,6 +78,30 @@ function ServerGoogleSignIn() {
     >
       <GoogleMark />
       Sign in with Google
+    </a>
+  );
+}
+
+/** "Sign in with <provider>" for a server with OpenID Connect sign-in; nothing otherwise. */
+export function OidcSignIn() {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (api.isMock) return;
+    let live = true;
+    endpoints
+      .authProviders()
+      .then((p) => {
+        if (live && p?.oidc?.enabled) setName(p.oidc.name || "single sign-on");
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  if (!name) return null;
+  return (
+    <a className="btn" href={OIDC_LOGIN_PATH} style={{ width: "100%", textDecoration: "none" }} data-testid="oidc-sign-in">
+      Sign in with {name}
     </a>
   );
 }

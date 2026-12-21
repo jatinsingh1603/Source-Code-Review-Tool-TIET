@@ -8,7 +8,7 @@ off: the header, row counts and file times, never a mapping (I3). ``/retention``
 server stores and the configured vault retention; ``/retention/sweep`` deletes audit events and
 report records older than it. ``/orgs`` manages tenants and their members, and
 ``/providers/{id}/key`` stores a provider key sealed with the tenant's data key (never
-returned). Single sign-on is not part of this server: its route answers 501 saying so.
+returned). SAML is not part of this server: its route answers 501 saying so.
 """
 
 import importlib
@@ -487,5 +487,5 @@ def sweep_retention(
 
 @router.get("/auth/sso")
 def sso() -> dict[str, Any]:
-    """Single sign-on (SAML, OIDC) is not implemented."""
-    raise _not_implemented("single sign-on (SAML / OIDC)")
+    """SAML sign-in is not implemented (OpenID Connect is, at ``/auth/oidc/login``)."""
+    raise _not_implemented("SAML sign-in (OpenID Connect is at /api/v1/auth/oidc/login)")

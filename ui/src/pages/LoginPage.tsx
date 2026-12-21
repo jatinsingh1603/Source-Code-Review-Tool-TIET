@@ -7,7 +7,7 @@ import { api } from "@/api/client";
 import { Icon, Logo } from "@/components/ui";
 import { MockBar } from "@/components/layout/MockBar";
 import { HOSTED_PREVIEW } from "@/lib/env";
-import { GoogleSignIn } from "@/components/GoogleSignIn";
+import { GoogleSignIn, OidcSignIn } from "@/components/GoogleSignIn";
 import { ssoErrorMessage } from "@/lib/sso";
 
 /** Login (landing hero), SCREENS.md §04. Outside the app shell. */
@@ -176,6 +176,7 @@ export default function LoginPage() {
             }}
             onError={setError}
           />
+          <OidcSignIn />
           {api.isMock && (
             <>
               <div className="hr" />

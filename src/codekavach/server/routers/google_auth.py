@@ -46,7 +46,15 @@ def _base(config: google.GoogleSso, request: Request) -> str:
 @router.get("/auth/providers")
 def providers(state: StateDep) -> dict[str, Any]:
     """Which sign-in providers besides the local accounts are switched on."""
-    return {"google": {"enabled": state.config.google is not None}}
+    config = state.config.oidc
+    return {
+        "google": {"enabled": state.config.google is not None},
+        "oidc": {
+            "enabled": config is not None,
+            "name": config.display_name if config is not None else None,
+            "login": "/api/v1/auth/oidc/login" if config is not None else None,
+        },
+    }
 
 
 @router.get("/auth/google/login")
