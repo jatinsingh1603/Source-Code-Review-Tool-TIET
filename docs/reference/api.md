@@ -237,7 +237,19 @@ polls it. Nothing is sent to a model.
 | `DELETE /tokens/{id}` | A | Revoke any token. |
 | `GET /audit?limit=&offset=&actor=&action=&outcome=&resource=` | U | Adds `total`, `offset`, `limit`; `action` matches a prefix (`user.`). |
 | `GET /vault` | A | `{vaults: [{scan_id, project_id, format_version, key_source, records, created_at, last_write_at, rotated_at, rotations, size_bytes}], count, records, retention_days, key_source, note}` from `vault_info` with the key probe off: header, row counts and file times only (I3). |
-| `GET /retention` | A | `{scans, oldest_scan_at, newest_scan_at, scans_bytes, uploads_bytes, database_bytes, vault_retention_days, ledger_payloads, automatic_purge: false, how_to_purge}`. |
+| `GET /retention` | A | `{scans, oldest_scan_at, newest_scan_at, scans_bytes, uploads_bytes, database_bytes, vault_retention_days, ledger_payloads, audit_retention_days, automatic_purge, how_to_purge}`. |
+| `POST /retention/sweep` | A | Delete audit events and report records older than the retention now: `{retention_days, removed: {audit_events, report_artefacts}}`. |
+| `GET /orgs` | A | The caller's tenants: `[{id, name, slug, vault_key_custody, vault_key_ref, created_at, role}]`. |
+| `POST /orgs {name, slug, vault_key_custody?, vault_key_ref?}` | A | Create a tenant; the caller becomes its admin. `409 tenant_exists` for a taken slug. |
+| `PUT /orgs/{id}/members/{user_id} {role}` | A | Give a user a role in a tenant the caller administers (`404` otherwise). |
+| `DELETE /orgs/{id}/members/{user_id}` | A | Remove a member (never the caller). |
+| `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, options, updated_at}]`, never a key. |
+| `PUT /providers/{id}/key {api_key, options?}` | A | Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key). |
+| `DELETE /providers/{id}/key` | A | Delete it. |
+
+Every request acts in the default tenant unless it sends `X-CodeKavach-Tenant: <id>`, which only
+a member may send (`403 tenant_forbidden`). Rows of another tenant answer `404`. See
+[Hosted mode](../deployment/hosted-mode.md).
 
 Personal API tokens start with `ck_pat_`, are shown once, are stored as SHA-256 and work as bearer
 tokens with the owner's role.
@@ -256,7 +268,6 @@ tokens with the owner's role.
 
 These answer `501` with `{"error": {"code": "not_implemented"}}`:
 
-- `GET /orgs`: organisations (tenants). The server has one organisation.
 - `GET /auth/sso`: SAML or OIDC sign-in. Accounts are local.
 
 Not provided at all (no route): an anonymous demo session (the demo signs in with a local

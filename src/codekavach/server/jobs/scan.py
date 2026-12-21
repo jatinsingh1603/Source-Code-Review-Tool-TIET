@@ -641,7 +641,7 @@ def _store(  # noqa: PLR0917 - the parts of one result
         row.lines = int(getattr(summary, "lines_scanned", 0) or 0) if summary else 0
         for finding in findings:
             columns = finding_columns(finding)
-            session.merge(FindingRow(scan_id=job.scan_id, **columns))
+            session.merge(FindingRow(scan_id=job.scan_id, tenant_id=row.tenant_id, **columns))
         session.flush()
         carried = carry_triage(session, row)
     if carried:

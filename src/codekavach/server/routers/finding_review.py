@@ -30,6 +30,7 @@ from codekavach.core.log import get_logger
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of, require
 from codekavach.server.db.models import FindingEvent, FindingRow, ScanRow, utcnow
+from codekavach.server.db.tenancy import visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import (
@@ -122,7 +123,7 @@ def review_finding(
 ) -> dict[str, Any]:
     """Review one finding with the model now and return the updated finding."""
     row = session.get(FindingRow, finding_id)
-    if row is None:
+    if row is None or not visible(session, row):
         raise not_found("finding")
     scan = session.get(ScanRow, row.scan_id)
     if scan is None or scan.status != "completed" or not scan.workspace:

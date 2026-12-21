@@ -36,6 +36,7 @@ from codekavach.server.db.models import (
     ScanRow,
     utcnow,
 )
+from codekavach.server.db.tenancy import visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.finding_query import FindingFilters, latest_scan_ids, list_findings
 from codekavach.server.insights import (
@@ -87,7 +88,8 @@ def event_json(event: FindingEvent) -> dict[str, Any]:
 
 def _scope(session: Session, scan_id: str | None, project_id: str | None) -> list[str]:
     if scan_id:
-        if session.get(ScanRow, scan_id) is None:
+        scan = session.get(ScanRow, scan_id)
+        if scan is None or not visible(session, scan):
             raise not_found("scan")
         return [scan_id]
     ids = latest_scan_ids(session)
@@ -156,7 +158,7 @@ def finding_json(
 ) -> dict[str, Any]:
     """Everything about one finding: code, taint path, LLM verdict and runs, risk, SLA."""
     row = session.get(FindingRow, finding_id)
-    if row is None:
+    if row is None or not visible(session, row):
         raise not_found("finding")
     scan = session.get(ScanRow, row.scan_id)
     source = Path(scan.workspace) / "src" if scan is not None and scan.workspace else None
@@ -248,7 +250,7 @@ def patch_finding(
 ) -> dict[str, Any]:
     """Change the status or assignee of a finding, or comment on it."""
     row = session.get(FindingRow, finding_id)
-    if row is None:
+    if row is None or not visible(session, row):
         raise not_found("finding")
     if body.status is None and body.comment is None and body.assignee is None:
         raise ApiError(400, "empty_patch", "give a status, an assignee or a comment")
@@ -289,7 +291,8 @@ def patch_finding(
 @router.get("/findings/{finding_id}/history", dependencies=[ReadDep])
 def finding_history(finding_id: str, session: SessionDep) -> list[dict[str, Any]]:
     """The triage history and comments of a finding, oldest first."""
-    if session.get(FindingRow, finding_id) is None:
+    found = session.get(FindingRow, finding_id)
+    if found is None or not visible(session, found):
         raise not_found("finding")
     events = session.scalars(
         select(FindingEvent).where(FindingEvent.finding_id == finding_id).order_by(FindingEvent.id)

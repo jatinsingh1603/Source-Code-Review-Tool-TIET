@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 
 from codekavach.server import audit
 from codekavach.server.auth.tokens import authenticate_token
+from codekavach.server.db.tenancy import DEFAULT_TENANT, TenantMismatchError, scope_for
 from codekavach.server.errors import ApiError
 from codekavach.server.rbac import Permission, permitted
 from codekavach.server.state import ServerState
@@ -30,6 +31,7 @@ class Principal:
     username: str
     role: str
     token: str
+    tenant_id: str = DEFAULT_TENANT
 
 
 def get_state(request: Request) -> ServerState:
@@ -41,9 +43,17 @@ def get_state(request: Request) -> ServerState:
 StateDep = Annotated[ServerState, Depends(get_state)]
 
 
-def get_session(state: StateDep) -> Iterator[Session]:
-    """A session committed after the handler returns, rolled back on error."""
+TENANT_HEADER = "X-CodeKavach-Tenant"
+
+
+def get_session(request: Request, state: StateDep) -> Iterator[Session]:
+    """A session committed after the handler returns, rolled back on error.
+
+    The request is kept in ``session.info`` so tenant checks (``db.tenancy.visible``) can read the
+    principal resolved for this request.
+    """
     with state.db.transaction() as session:
+        session.info["request"] = request
         yield session
 
 
@@ -82,7 +92,11 @@ def current_principal(request: Request, state: StateDep) -> Principal:
         user = authenticate_token(session, raw)
         if user is None:
             raise ApiError(401, "invalid_token", "the token is invalid or has expired")
-        principal = Principal(user.id, user.username, user.role, raw)
+        try:
+            scope = scope_for(session, user.id, user.role, request.headers.get(TENANT_HEADER))
+        except TenantMismatchError as exc:
+            raise ApiError(403, "tenant_forbidden", "you are not a member of that tenant") from exc
+        principal = Principal(user.id, user.username, scope.role, raw, scope.tenant_id)
     request.state.principal = principal
     return principal
 

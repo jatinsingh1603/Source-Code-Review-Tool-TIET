@@ -18,7 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from codekavach.server.db.models import ServerBase
@@ -34,6 +34,35 @@ def _pragmas(connection: Any, _record: Any) -> None:
     cursor.close()
 
 
+def upgrade_schema(engine: Engine) -> list[str]:
+    """Add columns that newer models have and an older database file lacks; return what was added.
+
+    The server has no migration tool: tables are created by ``create_all``, which never alters an
+    existing table. Every column added since the first release is nullable, so adding it in place
+    is safe, and an older row reads as belonging to the default tenant.
+    """
+    added: list[str] = []
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    with engine.begin() as connection:
+        for table in ServerBase.metadata.sorted_tables:
+            if table.name not in existing_tables:
+                continue
+            present = {column["name"] for column in inspector.get_columns(table.name)}
+            for column in table.columns:
+                if column.name in present or not column.nullable:
+                    continue
+                kind = column.type.compile(dialect=engine.dialect)
+                connection.execute(
+                    text(f'ALTER TABLE "{table.name}" ADD COLUMN "{column.name}" {kind}')
+                )
+                added.append(f"{table.name}.{column.name}")
+                for index in table.indexes:
+                    if column.name in {each.name for each in index.columns}:
+                        index.create(connection, checkfirst=True)
+    return added
+
+
 def _private(path: Path) -> None:
     if os.name == "nt":  # POSIX modes do not describe Windows ACLs
         return
@@ -42,19 +71,51 @@ def _private(path: Path) -> None:
             each.chmod(DB_FILE_MODE)
 
 
+SUPPORTED_SCHEMES = ("sqlite+pysqlite", "postgresql+psycopg")
+
+
+def server_engine(url: str) -> Engine:
+    """An engine for a ``sqlite+pysqlite`` or ``postgresql+psycopg`` URL (parameters hidden).
+
+    Raises:
+        ValueError: any other scheme.
+    """
+    scheme = url.split("://", 1)[0]
+    if scheme not in SUPPORTED_SCHEMES:
+        raise ValueError(
+            f"the server database URL must start with {' or '.join(SUPPORTED_SCHEMES)}"
+        )
+    if scheme.startswith("postgresql"):
+        return create_engine(
+            url, pool_pre_ping=True, pool_size=10, max_overflow=20, hide_parameters=True
+        )
+    engine = create_engine(
+        url, connect_args={"check_same_thread": False, "timeout": 30}, hide_parameters=True
+    )
+    event.listen(engine, "connect", _pragmas)
+    return engine
+
+
 class Database:
     """The engine plus a session factory."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, *, url: str | None = None) -> None:
+        if url is not None:
+            self.engine: Engine = server_engine(url)
+            upgrade_schema(self.engine)
+            ServerBase.metadata.create_all(self.engine)
+            self._factory = sessionmaker(self.engine, expire_on_commit=False)
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         os.close(os.open(path, os.O_RDWR | os.O_CREAT, DB_FILE_MODE))
         _private(path)
-        self.engine: Engine = create_engine(
+        self.engine = create_engine(
             f"sqlite+pysqlite:///{path}",
             connect_args={"check_same_thread": False, "timeout": 30},
             hide_parameters=True,
         )
         event.listen(self.engine, "connect", _pragmas)
+        upgrade_schema(self.engine)  # before create_all, so new indexes find their columns
         ServerBase.metadata.create_all(self.engine)
         _private(path)  # the first connection created the -wal and -shm files
         self._factory = sessionmaker(self.engine, expire_on_commit=False)

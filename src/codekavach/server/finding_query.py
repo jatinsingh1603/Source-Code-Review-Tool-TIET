@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codekavach.server.db.models import FindingRow, ScanRow
+from codekavach.server.db.tenancy import where_visible
 from codekavach.server.insights import (
     also_reported_by,
     baseline_states,
@@ -80,9 +81,8 @@ class FindingFilters:
 def latest_scan_ids(session: Session) -> list[str]:
     """The latest completed scan of every project."""
     latest: dict[str, str] = {}
-    for row in session.scalars(
-        select(ScanRow).where(ScanRow.status == "completed").order_by(ScanRow.finished_at)
-    ):
+    query = select(ScanRow).where(ScanRow.status == "completed").order_by(ScanRow.finished_at)
+    for row in session.scalars(where_visible(session, query, ScanRow)):
         latest[row.project_id] = row.id
     return list(latest.values())
 

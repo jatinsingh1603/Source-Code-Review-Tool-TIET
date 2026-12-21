@@ -32,6 +32,7 @@ from codekavach.server.auth.dependencies import (
 )
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
+from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
@@ -196,6 +197,7 @@ def start_scan(
     row = ScanRow(
         id=scan_id,
         project_id=project.id,
+        tenant_id=project.tenant_id,
         status="queued",
         privacy_level=level,
         provider=provider,
@@ -226,7 +228,7 @@ def start_scan(
 def get_scan_row(session: Session, scan_id: str) -> ScanRow:
     """The row of ``scan_id``; 404 when unknown."""
     row = session.get(ScanRow, scan_id)
-    if row is None:
+    if row is None or not visible(session, row):
         raise not_found("scan")
     return row
 
@@ -264,6 +266,7 @@ def list_scans(
 ) -> list[dict[str, Any]]:
     """Scans, newest first, optionally of one project."""
     query = select(ScanRow).order_by(ScanRow.created_at.desc()).limit(max(1, min(limit, 1000)))
+    query = where_visible(session, query, ScanRow)
     if project_id:
         query = query.where(ScanRow.project_id == project_id)
     projects = {project.id: project for project in session.scalars(select(Project))}

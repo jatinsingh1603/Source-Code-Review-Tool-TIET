@@ -106,6 +106,8 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.server.config",
         "codekavach.server.db.engine",
         "codekavach.server.db.models",
+        "codekavach.server.db.secrets",
+        "codekavach.server.db.tenancy",
         "codekavach.server.errors",
         "codekavach.server.events",
         "codekavach.server.github",

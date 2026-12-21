@@ -21,9 +21,11 @@ from sqlalchemy.orm import Session
 
 from codekavach.core.log import get_logger
 from codekavach.server.db.engine import Database, as_utc
-from codekavach.server.db.models import AuditEvent, utcnow
+from codekavach.server.db.models import AuditEvent, SettingRow, utcnow
 
 GENESIS = "0" * 64
+ANCHOR_KEY = "audit_anchor"
+"""Setting that holds the ``prev_hash`` of the oldest event a retention sweep kept."""
 _log = get_logger("codekavach.server.audit")
 _writers: dict[int, "_Writer"] = {}
 _writers_lock = threading.Lock()
@@ -31,16 +33,19 @@ _writers_lock = threading.Lock()
 
 def _digest(prev_hash: str, event: AuditEvent) -> str:
     at = as_utc(event.at)
+    fields: dict[str, Any] = {
+        "prev": prev_hash,
+        "at": at.isoformat() if at else "",
+        "actor": event.actor,
+        "action": event.action,
+        "resource": event.resource,
+        "outcome": event.outcome,
+        "detail": event.detail,
+    }
+    if event.tenant_id is not None:  # only then, so events written before tenancy still verify
+        fields["tenant"] = event.tenant_id
     body = json.dumps(
-        {
-            "prev": prev_hash,
-            "at": at.isoformat() if at else "",
-            "actor": event.actor,
-            "action": event.action,
-            "resource": event.resource,
-            "outcome": event.outcome,
-            "detail": event.detail,
-        },
+        fields,
         sort_keys=True,
         separators=(",", ":"),
     )
@@ -102,8 +107,9 @@ def record(
     client: str = "",
     detail: dict[str, Any] | None = None,
     at: datetime | None = None,
+    tenant_id: str | None = None,
 ) -> None:
-    """Queue one event for the database's audit writer."""
+    """Queue one event for the database's audit writer; ``tenant_id`` is covered by the hash."""
     _writer(db).put(
         {
             "at": (at or utcnow()).replace(microsecond=0),
@@ -113,6 +119,7 @@ def record(
             "outcome": outcome,
             "client": client,
             "detail": detail or {},
+            "tenant_id": tenant_id,
         }
     )
 
@@ -124,7 +131,8 @@ def flush(db: Database) -> None:
 
 def verify_audit_chain(session: Session) -> tuple[bool, int]:
     """``(intact, events checked)``; a broken link or a changed row makes it ``False``."""
-    prev = GENESIS
+    anchor = session.get(SettingRow, ANCHOR_KEY)
+    prev = str(anchor.value.get("prev_hash", GENESIS)) if anchor is not None else GENESIS
     count = 0
     for event in session.scalars(select(AuditEvent).order_by(AuditEvent.id)):
         if event.prev_hash != prev or _digest(prev, event) != event.entry_hash:

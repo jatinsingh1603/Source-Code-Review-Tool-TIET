@@ -21,6 +21,8 @@ from codekavach.server.auth.google import GoogleSso
 from codekavach.server.auth.google import from_env as google_from_env
 
 ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variable name
+DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
+RLS_ENV: Final = "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY"
 DEFAULT_ADMIN_PASSWORD: Final = "kavach-admin"  # noqa: S105 - documented demo default
 DEV_ENV: Final = "CODEKAVACH_DEV"
 DATA_DIR_ENV: Final = "CODEKAVACH_SERVER_DATA_DIR"
@@ -90,6 +92,14 @@ class ServerConfig:
     # Optional Google sign-in; None (off) unless the CODEKAVACH_GOOGLE_* variables are set.
     google: GoogleSso | None = field(default_factory=google_from_env)
     seed: bool = True
+    # PostgreSQL for a hosted deployment (``postgresql+psycopg://...``); else SQLite in data_dir.
+    database_url: str | None = field(default_factory=lambda: os.environ.get(DATABASE_URL_ENV))
+    # Audit events and report artefact records older than this are deleted by the retention sweep.
+    audit_retention_days: int = 365
+    # Turn on PostgreSQL row-level security on the tenant tables (a second layer, never the only).
+    row_level_security: bool = field(
+        default_factory=lambda: os.environ.get(RLS_ENV, "") in {"1", "true", "yes"}
+    )
     sample_dir: Path | None = field(default_factory=sample_project_dir)
 
     def __post_init__(self) -> None:

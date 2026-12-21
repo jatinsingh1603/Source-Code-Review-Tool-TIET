@@ -156,6 +156,7 @@ nav:
       - Evaluation datasets: eval/DATASETS.md
       - Evaluation data hygiene: eval/DATA_HYGIENE.md
       - Deployment: guide/deploy.md
+      - Hosted mode: deployment/hosted-mode.md
       - Command-line guide: guide/cli.md
       - Dependency scanning: guide/sca.md
       - Levels, policy and score: privacy/policy-levels-score.md

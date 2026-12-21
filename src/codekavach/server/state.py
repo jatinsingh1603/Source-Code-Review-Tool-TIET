@@ -23,6 +23,14 @@ from codekavach.server.auth.passwords import hash_password
 from codekavach.server.config import VAULT_PASSPHRASE_ENV, ServerConfig
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import Project, SettingRow, User
+from codekavach.server.db.secrets import load_server_key
+from codekavach.server.db.tenancy import (
+    DEFAULT_TENANT,
+    add_member,
+    enable_row_level_security,
+    ensure_default_tenant,
+    retention_sweep,
+)
 from codekavach.server.events import EventHub
 
 if TYPE_CHECKING:
@@ -129,7 +137,9 @@ class ServerState:
         self.passphrase_origin = _passphrase_origin(config)
         if not os.environ.get(VAULT_PASSPHRASE_ENV):
             os.environ[VAULT_PASSPHRASE_ENV] = config.secret_file("vault.passphrase")
-        self.db = Database(config.db_path)
+        self.db = Database(config.db_path, url=config.database_url)
+        if config.row_level_security:
+            enable_row_level_security(self.db.engine)
         self.hub = EventHub(config.scans_dir)
         self.login_limiter = RateLimiter(config.login_attempts_per_minute)
         self.runner: JobRunner = JobRunner(self, config.workers)
@@ -198,18 +208,21 @@ class ServerState:
     def bootstrap(self) -> dict[str, Any]:
         """Seed the admin user and the sample project when missing; recover orphaned scans."""
         seeded: dict[str, Any] = {"admin_created": False, "sample_created": False}
+        self.server_key()  # creates server.key on first start, so sealing never fails later
         with self.db.transaction() as session:
+            ensure_default_tenant(session)
             users = session.scalar(select(func.count()).select_from(User)) or 0
             if users == 0:
-                session.add(
-                    User(
-                        id=new_id("usr"),
-                        username="admin",
-                        full_name="Administrator",
-                        role="admin",
-                        password_hash=hash_password(self.config.admin_password),
-                    )
+                admin = User(
+                    id=new_id("usr"),
+                    username="admin",
+                    full_name="Administrator",
+                    role="admin",
+                    password_hash=hash_password(self.config.admin_password),
                 )
+                session.add(admin)
+                session.flush()
+                add_member(session, DEFAULT_TENANT, admin.id, "admin")
                 seeded["admin_created"] = True
             if (
                 self.config.seed
@@ -223,11 +236,22 @@ class ServerState:
                         description="Synthetic banking application with planted vulnerabilities, "
                         "secrets and personal data; ships with CodeKavach for demonstrations.",
                         source_type="sample",
+                        tenant_id=DEFAULT_TENANT,
                     )
                 )
                 seeded["sample_created"] = True
         seeded["recovered_scans"] = self.runner.recover()
+        seeded["retention"] = self.sweep_retention()
         return seeded
+
+    def server_key(self) -> bytes:
+        """The key that wraps every tenant's data key (environment, else ``server.key``)."""
+        return load_server_key(self.config.secret_file)
+
+    def sweep_retention(self) -> dict[str, int]:
+        """Delete audit events and report records older than the configured retention."""
+        with self.db.transaction() as session:
+            return retention_sweep(session, days=self.config.audit_retention_days)
 
     def close(self) -> None:
         """Stop the workers and close the database."""

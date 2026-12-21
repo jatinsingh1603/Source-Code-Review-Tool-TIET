@@ -202,6 +202,28 @@ class RoleBody(_Body):
     role: RoleName
 
 
+class TenantCreate(_Body):
+    """``POST /orgs``."""
+
+    name: str = Field(min_length=1, max_length=128)
+    slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
+    vault_key_custody: Literal["operator", "tenant_passphrase", "external_kms"] = "operator"
+    vault_key_ref: str | None = Field(default=None, max_length=256)
+
+
+class MemberBody(_Body):
+    """``PUT /orgs/{id}/members/{user_id}``."""
+
+    role: RoleName
+
+
+class ProviderKeyBody(_Body):
+    """``PUT /providers/{id}/key``: the key is sealed at once and never returned."""
+
+    api_key: str = Field(min_length=8, max_length=512)
+    options: dict[str, str] = Field(default_factory=dict)
+
+
 class EvaluationRunBody(_Body):
     """``POST /evaluation/run``."""
 

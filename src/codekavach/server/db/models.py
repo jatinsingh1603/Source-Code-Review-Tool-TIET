@@ -13,7 +13,7 @@ encrypted in the scan's ledger and are decrypted only on an authorised read.
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -64,6 +64,7 @@ class Project(ServerBase):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(128))
     description: Mapped[str] = mapped_column(Text, default="")
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
     source_type: Mapped[str] = mapped_column(String(16))
     source_path: Mapped[str | None] = mapped_column(Text, default=None)
     source_url: Mapped[str | None] = mapped_column(Text, default=None)
@@ -81,6 +82,7 @@ class ScanRow(ServerBase):
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
     status: Mapped[str] = mapped_column(String(16), default="queued")
     stage: Mapped[str | None] = mapped_column(String(64), default=None)
     progress: Mapped[int] = mapped_column(Integer, default=0)
@@ -114,6 +116,7 @@ class FindingRow(ServerBase):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
     title: Mapped[str] = mapped_column(Text)
     severity: Mapped[str] = mapped_column(String(16))
     severity_rank: Mapped[int] = mapped_column(Integer, default=0)
@@ -170,6 +173,7 @@ class AuditEvent(ServerBase):
     outcome: Mapped[str] = mapped_column(String(16), default="allowed")
     client: Mapped[str] = mapped_column(String(64), default="")
     detail: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
     prev_hash: Mapped[str] = mapped_column(String(64), default="")
     entry_hash: Mapped[str] = mapped_column(String(64), default="")
 
@@ -211,3 +215,107 @@ class UserPreference(ServerBase):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     value: Mapped[dict[str, Any]] = mapped_column(default=dict)
+
+
+# --- tenancy, sealed provider keys and retention (E32-01) ------------------------------------
+
+
+class Tenant(ServerBase):
+    """An organisation whose projects, scans and findings are kept apart from every other.
+
+    ``vault_key_ref`` is a secret reference (``env:``, ``file:``, ``keyring:``), never key
+    material; ``data_key`` is the tenant's data key sealed by the server key, used for its
+    provider keys.
+    """
+
+    __tablename__ = "tenants"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    slug: Mapped[str] = mapped_column(String(64), unique=True)
+    vault_key_custody: Mapped[str] = mapped_column(String(24), default="operator")
+    vault_key_ref: Mapped[str | None] = mapped_column(String(256), default=None)
+    data_key: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class Membership(ServerBase):
+    """A user's role inside one tenant."""
+
+    __tablename__ = "memberships"
+
+    tenant_id: Mapped[str] = mapped_column(
+        ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class OidcIdentity(ServerBase):
+    """A single sign-on identity (issuer and subject) linked to a local account."""
+
+    __tablename__ = "oidc_identities"
+
+    issuer: Mapped[str] = mapped_column(String(256), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(256), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class ProviderConfig(ServerBase):
+    """A tenant's provider key, sealed with the tenant's data key (AES-256-GCM)."""
+
+    __tablename__ = "provider_configs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    provider_id: Mapped[str] = mapped_column(String(64))
+    sealed_key: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
+    options: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    __table_args__ = (UniqueConstraint("tenant_id", "provider_id", name="uq_provider_tenant"),)
+
+
+class PolicyRow(ServerBase):
+    """A named privacy or scan policy of a tenant (the configuration overrides it applies)."""
+
+    __tablename__ = "policies"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(String(128))
+    body: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class ReportArtefact(ServerBase):
+    """A report file written for a scan: where it is and its SHA-256."""
+
+    __tablename__ = "report_artefacts"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    format: Mapped[str] = mapped_column(String(16))
+    path: Mapped[str] = mapped_column(Text)
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class JobRow(ServerBase):
+    """A background job (a scan, a report, a sync) and its state."""
+
+    __tablename__ = "jobs"
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), default="queued")
+    payload: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(default=None)

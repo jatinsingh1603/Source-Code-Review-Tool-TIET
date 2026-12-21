@@ -22,6 +22,7 @@ from codekavach.server import audit
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of, require
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow, utcnow
+from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.jobs.workspace import (
     ARCHIVE_SUFFIXES,
@@ -117,7 +118,8 @@ def _apply_source(project: Project, source: SourceBody) -> None:
 @router.get("/projects", dependencies=[ReadDep])
 def list_projects(session: SessionDep) -> list[dict[str, Any]]:
     """Every project, newest first."""
-    projects = session.scalars(select(Project).order_by(Project.created_at.desc()))
+    query = where_visible(session, select(Project).order_by(Project.created_at.desc()), Project)
+    projects = session.scalars(query)
     return [project_json(session, project) for project in projects]
 
 
@@ -137,6 +139,7 @@ def create_project(
         description=body.description or "",
         source_type=body.source.type,
         created_by=principal.user_id,
+        tenant_id=principal.tenant_id,
     )
     _apply_source(project, body.source)
     session.add(project)
@@ -151,7 +154,7 @@ def create_project(
 def get_project(project_id: str, session: SessionDep) -> dict[str, Any]:
     """One project."""
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     return project_json(session, project)
 
@@ -167,7 +170,7 @@ def update_project(
 ) -> dict[str, Any]:
     """Rename, describe or re-point a project."""
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     if body.name is not None:
         project.name = body.name
@@ -192,7 +195,7 @@ def delete_project(
 ) -> dict[str, Any]:
     """Delete a project, its scans and their workspaces."""
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     scans = session.scalars(select(ScanRow).where(ScanRow.project_id == project_id)).all()
     for scan in scans:
@@ -219,7 +222,7 @@ def upload_archive(
 ) -> dict[str, Any]:
     """Attach a zip or tar archive as the project's source (checked before it is kept)."""
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     name = Path(file.filename or "upload.zip").name
     if not name.lower().endswith(ARCHIVE_SUFFIXES):
@@ -277,7 +280,7 @@ def create_scan(
 ) -> dict[str, Any]:
     """Start a scan of the project."""
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     return start_scan(state, session, project, body or ScanCreate(), principal,
                       client_of(request))  # fmt: skip

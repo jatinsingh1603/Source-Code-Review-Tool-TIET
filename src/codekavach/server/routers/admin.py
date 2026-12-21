@@ -5,16 +5,20 @@ Owning epic: E32.
 Every route needs ``users:admin`` and every change is audited. ``/vault`` reports the metadata of
 each scan's mapping vault through ``codekavach.privacy.vault.info.vault_info`` with the key probe
 off: the header, row counts and file times, never a mapping (I3). ``/retention`` reports what the
-server stores and the configured vault retention. Organisations (tenants) and single sign-on do
-not exist in this server: their routes answer 501 with a message saying so.
+server stores and the configured vault retention; ``/retention/sweep`` deletes audit events and
+report records older than it. ``/orgs`` manages tenants and their members, and
+``/providers/{id}/key`` stores a provider key sealed with the tenant's data key (never
+returned). Single sign-on is not part of this server: its route answers 501 saying so.
 """
 
 import importlib
+import re
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from codekavach.core.log import get_logger
 from codekavach.server import audit
@@ -27,13 +31,30 @@ from codekavach.server.auth.dependencies import (
 )
 from codekavach.server.auth.tokens import revoke_user_tokens
 from codekavach.server.db.engine import as_utc
-from codekavach.server.db.models import ApiToken, ScanRow, User
+from codekavach.server.db.models import (
+    ApiToken,
+    Membership,
+    ProviderConfig,
+    ScanRow,
+    Tenant,
+    User,
+)
+from codekavach.server.db.secrets import describe, store_provider_key
+from codekavach.server.db.tenancy import (
+    DEFAULT_TENANT,
+    TenantId,
+    add_member,
+    bootstrap_tenant,
+    ensure_default_tenant,
+)
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.auth import user_json
 from codekavach.server.routers.platform import server_settings
-from codekavach.server.schemas import RoleBody
+from codekavach.server.schemas import MemberBody, ProviderKeyBody, RoleBody, TenantCreate
+
+PROVIDER_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 _log = get_logger("codekavach.server.admin")
 
@@ -212,7 +233,8 @@ def retention(state: StateDep, session: SessionDep) -> dict[str, Any]:
         "database_bytes": config.db_path.stat().st_size if config.db_path.is_file() else 0,
         "vault_retention_days": settings.privacy.vault.retention_days,
         "ledger_payloads": "kept with each scan until the scan is deleted",
-        "automatic_purge": False,
+        "audit_retention_days": state.config.audit_retention_days,
+        "automatic_purge": "audit events and report records, at every server start",
         "how_to_purge": "DELETE /api/v1/scans/{id} removes a scan's workspace, vault and ledger",
     }
 
@@ -226,10 +248,182 @@ def _not_implemented(feature: str) -> ApiError:
     )
 
 
-@router.get("/orgs", dependencies=[AdminDep])
-def organisations() -> dict[str, Any]:
-    """Organisations (tenants) are not implemented."""
-    raise _not_implemented("organisation management")
+def tenant_json(tenant: Tenant, role: str | None = None) -> dict[str, Any]:
+    """The public JSON of a tenant (its key reference is shown; key material never exists here)."""
+    return {
+        "id": tenant.id,
+        "name": tenant.name,
+        "slug": tenant.slug,
+        "vault_key_custody": tenant.vault_key_custody,
+        "vault_key_ref": tenant.vault_key_ref,
+        "created_at": as_utc(tenant.created_at),
+        "role": role,
+    }
+
+
+@router.get("/orgs")
+def organisations(session: SessionDep, principal: Principal = AdminDep) -> list[dict[str, Any]]:
+    """The tenants the caller belongs to (the default tenant always)."""
+    roles = {
+        row.tenant_id: row.role
+        for row in session.scalars(
+            select(Membership).where(Membership.user_id == principal.user_id)
+        )
+    }
+    roles.setdefault(DEFAULT_TENANT, principal.role)
+    tenants = session.scalars(
+        select(Tenant).where(Tenant.id.in_(list(roles))).order_by(Tenant.name)
+    )
+    return [tenant_json(tenant, roles.get(tenant.id)) for tenant in tenants]
+
+
+@router.post("/orgs", status_code=201)
+def create_organisation(
+    body: TenantCreate,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Create a tenant; the caller becomes its admin."""
+    if session.scalars(select(Tenant).where(Tenant.slug == body.slug)).first() is not None:
+        raise ApiError(409, "tenant_exists", f"a tenant with the slug {body.slug} exists")
+    try:
+        tenant = bootstrap_tenant(
+            session,
+            name=body.name,
+            slug=body.slug,
+            custody=body.vault_key_custody,
+            vault_key_ref=body.vault_key_ref,
+        )
+    except ValueError as exc:
+        raise ApiError(400, "invalid_tenant", str(exc)) from exc
+    add_member(session, TenantId(tenant.id), principal.user_id, "admin")
+    audit.record(state.db, actor=principal.username, action="tenant.create", resource=tenant.id,
+                 client=client_of(request), tenant_id=tenant.id)  # fmt: skip
+    return tenant_json(tenant, "admin")
+
+
+def _admin_tenant(session: Session, tenant_id: str, principal: Principal) -> Tenant:
+    tenant = session.get(Tenant, tenant_id)
+    membership = session.get(Membership, (tenant_id, principal.user_id))
+    is_admin = (membership is not None and membership.role == "admin") or (
+        tenant_id == DEFAULT_TENANT and membership is None and principal.role == "admin"
+    )
+    if tenant is None or not is_admin:
+        raise not_found("tenant")  # 404, never 403: another tenant's existence is not disclosed
+    return tenant
+
+
+@router.put("/orgs/{tenant_id}/members/{user_id}")
+def set_member(
+    tenant_id: str,
+    user_id: str,
+    body: MemberBody,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Give a user a role in a tenant the caller administers."""
+    tenant = _admin_tenant(session, tenant_id, principal)
+    if session.get(User, user_id) is None:
+        raise not_found("user")
+    add_member(session, TenantId(tenant.id), user_id, body.role)
+    audit.record(state.db, actor=principal.username, action="tenant.member", resource=user_id,
+                 client=client_of(request), detail={"role": body.role},
+                 tenant_id=tenant.id)  # fmt: skip
+    return {"tenant_id": tenant.id, "user_id": user_id, "role": body.role}
+
+
+@router.delete("/orgs/{tenant_id}/members/{user_id}")
+def remove_member(
+    tenant_id: str,
+    user_id: str,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Remove a user from a tenant the caller administers (never the caller themselves)."""
+    tenant = _admin_tenant(session, tenant_id, principal)
+    if user_id == principal.user_id:
+        raise ApiError(409, "self_lockout", "you cannot remove yourself from a tenant")
+    membership = session.get(Membership, (tenant.id, user_id))
+    if membership is None:
+        raise not_found("membership")
+    session.delete(membership)
+    audit.record(state.db, actor=principal.username, action="tenant.member_remove",
+                 resource=user_id, client=client_of(request), tenant_id=tenant.id)  # fmt: skip
+    return {"ok": True}
+
+
+@router.get("/providers/keys")
+def provider_keys(session: SessionDep, principal: Principal = AdminDep) -> list[dict[str, Any]]:
+    """The provider keys stored for the caller's tenant: whether one is stored, never the key."""
+    rows = session.scalars(
+        select(ProviderConfig)
+        .where(ProviderConfig.tenant_id == principal.tenant_id)
+        .order_by(ProviderConfig.provider_id)
+    )
+    return [describe(row) for row in rows]
+
+
+@router.put("/providers/{provider_id}/key")
+def put_provider_key(
+    provider_id: str,
+    body: ProviderKeyBody,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key)."""
+    if not PROVIDER_ID.fullmatch(provider_id):
+        raise ApiError(400, "invalid_provider", "the provider id is not valid")
+    tenant = session.get(Tenant, principal.tenant_id) or ensure_default_tenant(session)
+    row = store_provider_key(session, tenant=tenant, provider_id=provider_id,
+                             api_key=body.api_key, server_key=state.server_key(),
+                             options=dict(body.options))  # fmt: skip
+    audit.record(state.db, actor=principal.username, action="provider.key_store",
+                 resource=provider_id, client=client_of(request),
+                 tenant_id=tenant.id)  # fmt: skip
+    return describe(row)
+
+
+@router.delete("/providers/{provider_id}/key")
+def delete_provider_key(
+    provider_id: str,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Delete the sealed key of a provider in the caller's tenant."""
+    row = session.scalars(
+        select(ProviderConfig).where(
+            ProviderConfig.tenant_id == principal.tenant_id,
+            ProviderConfig.provider_id == provider_id,
+        )
+    ).first()
+    if row is None:
+        raise not_found("provider key")
+    session.delete(row)
+    audit.record(state.db, actor=principal.username, action="provider.key_delete",
+                 resource=provider_id, client=client_of(request),
+                 tenant_id=principal.tenant_id)  # fmt: skip
+    return {"ok": True}
+
+
+@router.post("/retention/sweep")
+def sweep_retention(
+    request: Request, state: StateDep, principal: Principal = AdminDep
+) -> dict[str, Any]:
+    """Delete audit events and report records older than the configured retention now."""
+    removed = state.sweep_retention()
+    audit.record(state.db, actor=principal.username, action="retention.sweep",
+                 client=client_of(request), detail=removed)  # fmt: skip
+    return {"retention_days": state.config.audit_retention_days, "removed": removed}
 
 
 @router.get("/auth/sso")
