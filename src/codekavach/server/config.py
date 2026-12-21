@@ -80,6 +80,8 @@ class ServerConfig:
     cors_origins: tuple[str, ...] = ()
     token_ttl_seconds: int = 12 * 3600
     login_attempts_per_minute: int = 10
+    # Requests per minute per caller (token) and per client address; 0 turns the limit off.
+    api_requests_per_minute: int = 1200
     max_upload_bytes: int = 200 * 1024 * 1024
     max_extracted_bytes: int = 1024 * 1024 * 1024
     max_archive_entries: int = 50_000

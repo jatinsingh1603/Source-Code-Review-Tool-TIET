@@ -227,6 +227,22 @@ their own home directory, one run at a time (`409 evaluation_running`). Returns 
 `{id, status, steps: [{kind, status, exit_code?, error?}], ...}`; `GET /evaluation/runs/{id}` (R)
 polls it. Nothing is sent to a model.
 
+## Probes, limits and links
+
+| Route | Role | Purpose |
+|-------|------|---------|
+| `GET /healthz` | public | Liveness: `{status: "ok"}`. Never rate limited. |
+| `GET /readyz` | public | Readiness: `{status, checks: {database, server_key}}`; 503 when a check fails. |
+| `POST /scans/{id}/reports/{fmt}/link` | report | `{artefact_id, sha256, expires_at, url}`: a download link that works once, without a token, for five minutes. The link is an HMAC-SHA256 over the tenant, the artefact and the expiry. |
+| `GET /reports/{artefact_id}/download?exp=&sig=` | link | The report. A wrong or used signature, an expired link or a file changed since signing answers 404; every attempt is audited. |
+| `POST /findings/bulk {ids, status, comment}` | triage | One status for up to 200 findings, with a reason; all or nothing (an unknown or other-tenant id fails the whole request with 404). |
+| `GET /vault/{scan_id}/confirmation` | A | The token that destroying this scan's vault needs. |
+| `POST /vault/{scan_id}/destroy {confirm}` | A | Crypto-shred and delete the scan's mapping vault (`409 vault_destroy_refused` for a wrong token). |
+
+API requests are limited per caller (token) and per client address
+(`ServerConfig.api_requests_per_minute`, default 1200; 0 turns it off). Over the limit the answer
+is `429 rate_limited` with `Retry-After`. Health probes and event streams are not counted.
+
 ## Administration
 
 | Route | Role | Purpose |

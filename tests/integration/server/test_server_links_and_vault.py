@@ -1,0 +1,116 @@
+"""Signed one-time report links, bulk triage and vault destruction over the REST API."""
+
+import time
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient
+
+from codekavach.server.app import create_app
+from codekavach.server.config import ServerConfig
+
+API = "/api/v1"
+
+
+@pytest.fixture(scope="module")
+def ready(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[tuple[TestClient, dict[str, str], str]]:
+    config = ServerConfig(
+        data_dir=tmp_path_factory.mktemp("links"), ui_dir=None, workers=1,
+        admin_password="kavach-admin", login_attempts_per_minute=1000,
+    )  # fmt: skip
+    app = create_app(config)
+    with TestClient(app) as client:
+        login = client.post(
+            f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+        )
+        admin = {"Authorization": f"Bearer {login.json()['token']}"}
+        projects = client.get(f"{API}/projects", headers=admin).json()
+        sample = next(item for item in projects if item["source"]["type"] == "sample")
+        created = client.post(
+            f"{API}/projects/{sample['id']}/scans",
+            json={"privacy_level": "L3", "provider": "mock", "send": True},
+            headers=admin,
+        )
+        scan_id = created.json()["id"]
+        app.state.server.runner.wait(scan_id, timeout=300)
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            if client.get(f"{API}/scans/{scan_id}", headers=admin).json()["status"] in {
+                "completed",
+                "failed",
+                "cancelled",
+            }:
+                break
+            time.sleep(0.2)
+        yield client, admin, scan_id
+
+
+def test_a_signed_link_works_once_and_refuses_tampering(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    client, admin, scan_id = ready
+    link = client.post(f"{API}/scans/{scan_id}/reports/json/link", headers=admin)
+    assert link.status_code == 200, link.text
+    body: dict[str, Any] = link.json()
+    url = body["url"]
+    tampered = url[:-1] + ("0" if url[-1] != "0" else "1")
+    assert client.get(tampered).status_code == 404
+    expired = url.replace(f"exp={body['expires_at']}", "exp=1000")
+    assert client.get(expired).status_code == 404
+    first = client.get(url)  # no token: the signature is the permission
+    assert first.status_code == 200 and first.content
+    assert client.get(url).status_code == 404  # once only
+    events = client.get(
+        f"{API}/audit", params={"action": "report.link_download"}, headers=admin
+    ).json()
+    outcomes = [item["outcome"] for item in events["events"]]
+    assert outcomes.count("denied") == 3 and len(outcomes) == 4
+
+
+def test_bulk_triage_is_all_or_nothing(ready: tuple[TestClient, dict[str, str], str]) -> None:
+    client, admin, scan_id = ready
+    page = client.get(f"{API}/findings", params={"scan_id": scan_id, "limit": 3}, headers=admin)
+    ids = [item["id"] for item in page.json()["items"]]
+    assert ids
+    refused = client.post(
+        f"{API}/findings/bulk",
+        json={"ids": [*ids, "fnd_missing"], "status": "confirmed", "comment": "reviewed"},
+        headers=admin,
+    )
+    assert refused.status_code == 404
+    for fid in ids:
+        assert client.get(f"{API}/findings/{fid}", headers=admin).json()["status"] == "open"
+    done = client.post(
+        f"{API}/findings/bulk",
+        json={"ids": ids, "status": "confirmed", "comment": "reviewed together"},
+        headers=admin,
+    )
+    assert done.status_code == 200 and done.json()["changed"] == len(ids)
+    for fid in ids:
+        assert client.get(f"{API}/findings/{fid}", headers=admin).json()["status"] == "confirmed"
+    too_many = client.post(
+        f"{API}/findings/bulk",
+        json={"ids": [f"f{i}" for i in range(201)], "status": "open", "comment": "x"},
+        headers=admin,
+    )
+    assert too_many.status_code in {400, 422}
+
+
+def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, str], str]) -> None:
+    client, admin, scan_id = ready
+    wrong = client.post(f"{API}/vault/{scan_id}/destroy", json={"confirm": "nope"}, headers=admin)
+    assert wrong.status_code == 409
+    token = client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin)
+    assert token.status_code == 200, token.text
+    destroyed = client.post(
+        f"{API}/vault/{scan_id}/destroy", json={"confirm": token.json()["confirm"]}, headers=admin
+    )
+    assert destroyed.status_code == 200, destroyed.text
+    assert destroyed.json()["records_removed"] >= 0
+    assert client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin).status_code == 404

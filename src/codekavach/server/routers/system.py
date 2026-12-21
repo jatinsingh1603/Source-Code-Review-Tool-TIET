@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 import codekavach
@@ -64,6 +65,32 @@ def _version() -> str:
         return version("codekavach")
     except Exception:  # noqa: BLE001 - running from a source tree without metadata
         return str(getattr(codekavach, "__version__", "0.0.0"))
+
+
+@router.get("/healthz")
+def healthz() -> dict[str, str]:
+    """Liveness: the process answers. Public, and touches nothing."""
+    return {"status": "ok"}
+
+
+@router.get("/readyz")
+def readyz(state: StateDep) -> JSONResponse:
+    """Readiness: the database answers and the server key is usable; 503 otherwise."""
+    checks: dict[str, str] = {}
+    try:
+        with state.db.transaction() as session:
+            session.execute(select(1))
+        checks["database"] = "ok"
+    except Exception:  # noqa: BLE001 - reported, not raised
+        checks["database"] = "error"
+    try:
+        state.server_key()
+        checks["server_key"] = "ok"
+    except Exception:  # noqa: BLE001 - reported, not raised
+        checks["server_key"] = "error"
+    ready = all(value == "ok" for value in checks.values())
+    body = {"status": "ready" if ready else "not_ready", "checks": checks}
+    return JSONResponse(body, status_code=200 if ready else 503)
 
 
 @router.get("/health")

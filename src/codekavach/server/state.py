@@ -142,6 +142,7 @@ class ServerState:
             enable_row_level_security(self.db.engine)
         self.hub = EventHub(config.scans_dir)
         self.login_limiter = RateLimiter(config.login_attempts_per_minute)
+        self.api_limiter = RateLimiter(max(1, config.api_requests_per_minute))
         self.runner: JobRunner = JobRunner(self, config.workers)
         self.started_at = time.time()
 

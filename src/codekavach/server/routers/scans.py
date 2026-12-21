@@ -10,9 +10,11 @@ only. ``/reports/{fmt}`` renders through the installed renderers and re-renders 
 """
 
 import hashlib
+import hmac
 import json
 import re
 import threading
+import time
 from pathlib import Path
 from typing import Any, Final
 
@@ -31,8 +33,8 @@ from codekavach.server.auth.dependencies import (
     require,
 )
 from codekavach.server.db.engine import as_utc
-from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
-from codekavach.server.db.tenancy import visible, where_visible
+from codekavach.server.db.models import FindingRow, Project, ReportArtefact, ScanRow, utcnow
+from codekavach.server.db.tenancy import tenant_of, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
@@ -827,11 +829,17 @@ def download_report(
 ) -> FileResponse:
     """Download the report in ``fmt`` (rendered now when missing or older than the triage)."""
     row = get_scan_row(session, scan_id)
+    target = _report_target(state, session, row, fmt)
+    return _report_response(request, state, session, row, principal, fmt, target, inline)
+
+
+def _report_target(state: ServerState, session: Session, row: ScanRow, fmt: str) -> Path:
+    """The file of the report in ``fmt``, rendered now when missing or older than the triage."""
+    scan_id = row.id
     paths, core_id = _completed(row)
     formats = available_formats()
     if fmt == "manifest" and formats:
-        target = _manifest(state, session, row, paths, core_id, formats)
-        return _report_response(request, state, session, row, principal, fmt, target, inline)
+        return _manifest(state, session, row, paths, core_id, formats)
     if fmt not in formats:
         raise ApiError(404, "format_unavailable", f"no renderer for the format {fmt}")
     results = scan_results(state, row)
@@ -858,7 +866,114 @@ def download_report(
                 503, "report_failed", f"the {fmt} report could not be rendered",
                 hint=type(error).__name__,
             ) from None  # fmt: skip
-    return _report_response(request, state, session, row, principal, fmt, target, inline)
+    return target
+
+
+LINK_SECONDS: Final = 300
+
+
+@router.post("/scans/{scan_id}/reports/{fmt}/link")
+def report_link(
+    scan_id: str,
+    fmt: str,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Any = ReportDep,
+) -> dict[str, Any]:
+    """A download link for the report that works once, without a token, for five minutes.
+
+    The link is signed (HMAC-SHA256 over the tenant, the artefact and the expiry) with a key kept
+    in the server's data directory; the report's path and SHA-256 are recorded as an artefact.
+    """
+    row = get_scan_row(session, scan_id)
+    target = _report_target(state, session, row, fmt)
+    artefact = ReportArtefact(
+        id=new_id("art"),
+        tenant_id=row.tenant_id,
+        scan_id=row.id,
+        format=fmt,
+        path=str(target),
+        sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
+        size=target.stat().st_size,
+    )
+    session.add(artefact)
+    session.flush()
+    expires = int(time.time()) + LINK_SECONDS
+    signature = sign_link(state, artefact.id, tenant_of(row), expires)
+    audit.record(state.db, actor=principal.username, action="report.link",
+                 resource=artefact.id, client=client_of(request),
+                 tenant_id=row.tenant_id)  # fmt: skip
+    return {
+        "artefact_id": artefact.id,
+        "sha256": artefact.sha256,
+        "expires_at": expires,
+        "url": f"/api/v1/reports/{artefact.id}/download?exp={expires}&sig={signature}",
+    }
+
+
+def sign_link(state: ServerState, artefact_id: str, tenant: str, expires: int) -> str:
+    """The HMAC-SHA256 of a download link (hex)."""
+    key = bytes.fromhex(state.config.secret_file("download.key"))
+    message = f"{tenant}|{artefact_id}|{expires}".encode()
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+_used_links: set[str] = set()
+_used_lock = threading.Lock()
+
+
+@router.get("/reports/{artefact_id}/download")
+def download_by_link(
+    artefact_id: str,
+    exp: int,
+    sig: str,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+) -> FileResponse:
+    """Download through a signed link: once, before it expires, unchanged since it was signed.
+
+    Every refusal is a 404 (never saying why) and is audited.
+    """
+    artefact = session.get(ReportArtefact, artefact_id)
+    row = session.get(ScanRow, artefact.scan_id) if artefact is not None else None
+    reason = None
+    if artefact is None or row is None:
+        reason = "unknown"
+    elif exp < time.time():
+        reason = "expired"
+    elif not hmac.compare_digest(sig, sign_link(state, artefact.id, tenant_of(row), exp)):
+        reason = "bad_signature"
+    else:
+        with _used_lock:
+            if sig in _used_links:
+                reason = "used"
+            else:
+                _used_links.add(sig)
+    target = Path(artefact.path) if artefact is not None else None
+    if (
+        reason is None
+        and target is not None
+        and artefact is not None
+        and (
+            not target.is_file()
+            or hashlib.sha256(target.read_bytes()).hexdigest() != artefact.sha256
+        )
+    ):
+        reason = "changed"
+    if reason is not None or target is None or artefact is None or row is None:
+        audit.record(state.db, actor="link", action="report.link_download", resource=artefact_id,
+                     outcome="denied", client=client_of(request),
+                     detail={"reason": reason or "unknown"})  # fmt: skip
+        raise not_found("report")
+    audit.record(state.db, actor="link", action="report.link_download", resource=artefact.id,
+                 client=client_of(request), tenant_id=row.tenant_id)  # fmt: skip
+    return FileResponse(
+        target,
+        media_type=MEDIA_TYPES.get(artefact.format, "application/octet-stream"),
+        filename=f"codekavach-{row.id}.{target.name.split('.', 1)[-1]}",
+    )
 
 
 MANIFEST: Final = "report.manifest.json"

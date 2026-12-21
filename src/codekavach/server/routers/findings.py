@@ -54,7 +54,7 @@ from codekavach.server.insights import (
 )
 from codekavach.server.rbac import Permission, permitted
 from codekavach.server.results import finding_detail
-from codekavach.server.schemas import FindingPatch, ViewCreate
+from codekavach.server.schemas import BulkTriage, FindingPatch, ViewCreate
 from codekavach.server.state import ServerState, new_id
 
 router = APIRouter(tags=["findings"])
@@ -237,6 +237,51 @@ def get_finding(
 ) -> dict[str, Any]:
     """Everything about one finding: code, taint path, LLM verdict, risk, compliance."""
     return finding_json(session, state, finding_id, principal)
+
+
+@router.post("/findings/bulk")
+def bulk_triage(
+    body: BulkTriage,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = TriageDep,
+) -> dict[str, Any]:
+    """Give up to 200 findings one status, with a reason; all or nothing.
+
+    An identifier that is unknown or belongs to another tenant fails the whole request with 404
+    before anything changes, so a partial triage is never left behind.
+    """
+    ids = list(dict.fromkeys(body.ids))
+    rows = {
+        row.id: row for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(ids)))
+    }
+    missing = [fid for fid in ids if fid not in rows or not visible(session, rows[fid])]
+    if missing:
+        raise ApiError(404, "not_found", f"{len(missing)} of the findings were not found")
+    changed = 0
+    touched: set[str] = set()
+    now = utcnow()
+    for fid in ids:
+        row = rows[fid]
+        if row.status == body.status:
+            continue
+        previous = row.status
+        row.status = body.status
+        row.updated_at = now
+        session.add(FindingEvent(finding_id=fid, actor=principal.username, action="status",
+                                 from_status=previous, to_status=body.status,
+                                 assignee=row.assignee, comment=body.comment))  # fmt: skip
+        touched.add(row.scan_id)
+        changed += 1
+    for scan_id in touched:
+        scan = session.get(ScanRow, scan_id)
+        if scan is not None:
+            scan.triage_updated_at = now
+    audit.record(state.db, actor=principal.username, action="finding.bulk_status",
+                 resource=f"{len(ids)} findings", client=client_of(request),
+                 detail={"to": body.status, "changed": changed, "requested": len(ids)})  # fmt: skip
+    return {"requested": len(ids), "changed": changed, "status": body.status}
 
 
 @router.patch("/findings/{finding_id}")

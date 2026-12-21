@@ -72,6 +72,20 @@ class FindingPatch(_Body):
     assignee: str | None = Field(default=None, max_length=64)
 
 
+class BulkTriage(_Body):
+    """``POST /findings/bulk``: one status for up to 200 findings, with a reason."""
+
+    ids: list[str] = Field(min_length=1, max_length=200)
+    status: StatusName
+    comment: str = Field(min_length=1, max_length=4000)
+
+
+class VaultDestroyBody(_Body):
+    """``POST /vault/{scan_id}/destroy``: the vault's own confirmation token."""
+
+    confirm: str = Field(min_length=1, max_length=128)
+
+
 class SettingsBody(BaseModel):
     """``PUT /settings`` (unknown keys are ignored)."""
 

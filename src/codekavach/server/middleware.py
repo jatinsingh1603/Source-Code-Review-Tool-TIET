@@ -7,10 +7,13 @@ API responses get ``Content-Security-Policy: default-src 'none'; frame-ancestors
 and, when authenticated, ``Cache-Control: no-store``. The dashboard's static pages get a CSP that
 allows their own scripts and styles only. Request bodies above the limit are refused with 413
 before they are read; a body sent without ``Content-Length`` (chunked) is counted as it arrives
-and refused once it passes the same limit. The ``access_token`` query parameter is redacted from
+and refused once it passes the same limit. API requests are rate limited per caller and per client
+address (``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
+``Retry-After``. The ``access_token`` query parameter is redacted from
 the access log.
 """
 
+import hashlib
 import logging
 import re
 import secrets
@@ -93,6 +96,38 @@ class BodyLimit:
         await self.app(scope, counted, send)
 
 
+UNLIMITED_PATHS: Final = ("/api/v1/health", "/api/v1/healthz", "/api/v1/readyz")
+
+
+def _over_limit(request: Request) -> float | None:
+    """Seconds to wait when the caller or its address is over the API limit, else ``None``.
+
+    The limit counts API requests only (not the dashboard's static files, the health probes or a
+    scan's event stream, which stays open). The caller is keyed by a hash of its bearer token, so
+    the token itself is never held by the limiter.
+    """
+    path = request.url.path
+    server = getattr(request.app.state, "server", None)
+    limiter = getattr(server, "api_limiter", None)
+    config = getattr(server, "config", None)
+    if (
+        limiter is None
+        or not getattr(config, "api_requests_per_minute", 0)
+        or not path.startswith("/api/")
+        or path.startswith(UNLIMITED_PATHS)
+        or path.endswith("/events")
+    ):
+        return None
+    header = request.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    token = token or request.query_params.get("access_token", "")
+    keys = [f"ip:{request.client.host if request.client else 'unknown'}"]
+    if token:
+        keys.append("tok:" + hashlib.sha256(token.encode()).hexdigest()[:16])
+    waits = [wait for key in keys if (wait := limiter.hit(key)) is not None]
+    return max(waits) if waits else None
+
+
 def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
     """Add the middleware to ``app``."""
     app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
@@ -103,6 +138,18 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
     ) -> Response:
         request_id = request.headers.get("x-request-id", "")[:64] or secrets.token_hex(8)
         request.state.request_id = request_id
+        wait = _over_limit(request)
+        if wait is not None:
+            return JSONResponse(
+                {
+                    "ok": False,
+                    "error": {"code": "rate_limited", "message": "too many requests"},
+                    "detail": "too many requests",
+                    "request_id": request_id,
+                },
+                status_code=429,
+                headers={"Retry-After": str(int(wait) + 1), "X-Request-ID": request_id},
+            )
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > max_body_bytes:
             return JSONResponse(

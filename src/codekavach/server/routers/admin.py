@@ -46,13 +46,20 @@ from codekavach.server.db.tenancy import (
     add_member,
     bootstrap_tenant,
     ensure_default_tenant,
+    visible,
 )
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.auth import user_json
 from codekavach.server.routers.platform import server_settings
-from codekavach.server.schemas import MemberBody, ProviderKeyBody, RoleBody, TenantCreate
+from codekavach.server.schemas import (
+    MemberBody,
+    ProviderKeyBody,
+    RoleBody,
+    TenantCreate,
+    VaultDestroyBody,
+)
 
 PROVIDER_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
@@ -246,6 +253,58 @@ def _not_implemented(feature: str) -> ApiError:
         f"{feature} is not available in this server: it has one organisation and local accounts",
         hint="see docs/reference/api.md, section 'Not implemented'",
     )
+
+
+def _vault_state_dir(session: Session, scan_id: str) -> Path:
+    scan = session.get(ScanRow, scan_id)
+    if scan is None or not visible(session, scan) or not scan.workspace:
+        raise not_found("scan")
+    return ScanPaths(Path(scan.workspace)).state_dir
+
+
+@router.get("/vault/{scan_id}/confirmation", dependencies=[AdminDep])
+def vault_confirmation(scan_id: str, session: SessionDep) -> dict[str, Any]:
+    """The token that destroying this scan's vault needs (it names the vault, never a mapping)."""
+    lifecycle = importlib.import_module("codekavach.privacy.vault.lifecycle")
+    vault_error = importlib.import_module("codekavach.privacy.vault.errors").VaultError
+    try:
+        token = lifecycle.confirmation_token(_vault_state_dir(session, scan_id))
+    except vault_error as error:
+        raise not_found("vault") from error
+    return {"scan_id": scan_id, "confirm": token}
+
+
+@router.post("/vault/{scan_id}/destroy")
+def vault_destroy(
+    scan_id: str,
+    body: VaultDestroyBody,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = AdminDep,
+) -> dict[str, Any]:
+    """Crypto-shred and delete a scan's mapping vault; the pseudonyms can no longer be restored."""
+    lifecycle = importlib.import_module("codekavach.privacy.vault.lifecycle")
+    errors = importlib.import_module("codekavach.privacy.vault.errors")
+    state_dir = _vault_state_dir(session, scan_id)
+    try:
+        result = lifecycle.destroy(state_dir, confirm=body.confirm)
+    except errors.VaultError as error:
+        audit.record(state.db, actor=principal.username, action="vault.destroy",
+                     resource=scan_id, outcome="denied", client=client_of(request),
+                     detail={"reason": type(error).__name__})  # fmt: skip
+        raise ApiError(409, "vault_destroy_refused", "the confirmation token does not match",
+                       hint="GET /vault/{scan_id}/confirmation") from None  # fmt: skip
+    audit.record(state.db, actor=principal.username, action="vault.destroy", resource=scan_id,
+                 client=client_of(request),
+                 detail={"records": result.records_removed,
+                         "files": result.files_removed})  # fmt: skip
+    return {
+        "scan_id": scan_id,
+        "records_removed": result.records_removed,
+        "files_removed": result.files_removed,
+        "caveats": list(result.caveats),
+    }
 
 
 def tenant_json(tenant: Tenant, role: str | None = None) -> dict[str, Any]:
