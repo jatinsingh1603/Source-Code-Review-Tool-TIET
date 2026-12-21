@@ -49,3 +49,13 @@ A user who opens a page their role does not allow sees an "Access denied" page n
 ## Rendering rules
 
 Finding titles, descriptions, remediation and model reasoning are influenced by the scanned code and written by a model, so the dashboard renders them as text only: no `dangerouslySetInnerHTML`, no Markdown rendering, no automatic links in model text and no remote images or fonts. Reports are previewed in a sandboxed iframe without scripts.
+
+## Translations
+
+Dashboard wording lives in `ui/src/i18n/en-GB.json` (British English) and is read with
+`t("key", {params})` and `plural("key", count)` from `ui/src/i18n`. A sentence is one catalogue
+entry with `{name}` placeholders; never build a sentence by joining pieces. Plural entries come
+as `key.one` and `key.other` and are chosen with `Intl.PluralRules`; dates go through
+`formatDate` (`Intl.DateTimeFormat`). `ui/tests/i18n.test.ts` fails when code uses a key the
+catalogue lacks, or the catalogue keeps a key no code uses. The Trends page is on the catalogue
+today; the older pages still carry their wording inline and move over page by page.

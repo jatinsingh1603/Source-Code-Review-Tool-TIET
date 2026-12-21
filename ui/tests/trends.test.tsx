@@ -38,7 +38,7 @@ describe("Trends", () => {
   it("shows the latest posture, the table and the top CWEs", async () => {
     await serveApi({ "GET /trends": TRENDS });
     renderPage(<TrendsPage />);
-    expect(await screen.findByText("CWE-89")).toBeTruthy();
+    expect(await screen.findByText("CWE-89 · 4 open")).toBeTruthy();
     expect(screen.getByText("Posture score")).toBeTruthy();
     expect(screen.getByText("3.5")).toBeTruthy();
     expect(screen.getByRole("table")).toBeTruthy();
