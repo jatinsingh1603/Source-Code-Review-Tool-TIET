@@ -259,7 +259,7 @@ is `429 rate_limited` with `Retry-After`. Health probes and event streams are no
 | `POST /orgs {name, slug, vault_key_custody?, vault_key_ref?}` | A | Create a tenant; the caller becomes its admin. `409 tenant_exists` for a taken slug. |
 | `PUT /orgs/{id}/members/{user_id} {role}` | A | Give a user a role in a tenant the caller administers (`404` otherwise). |
 | `DELETE /orgs/{id}/members/{user_id}` | A | Remove a member (never the caller). |
-| `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, options, updated_at}]`, never a key. |
+| `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, key_fingerprint, options, updated_at}]`, never a key; the fingerprint is the first 16 hex characters of the key's SHA-256. |
 | `PUT /providers/{id}/key {api_key, options?}` | A | Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key). |
 | `DELETE /providers/{id}/key` | A | Delete it. |
 

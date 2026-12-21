@@ -8,9 +8,11 @@ characters) or from ``data_dir/server.key`` (created on first use, mode 0600). A
 saved through the server is sealed with its tenant's data key and bound to the tenant and provider
 by the authenticated data, so a sealed value copied to another row or tenant does not open.
 
-``describe`` never returns a secret, only whether one is stored and its last four characters' mask.
+``describe`` never returns a secret, only whether one is stored and its fingerprint (the first 16
+hex characters of its SHA-256).
 """
 
+import hashlib
 import os
 import secrets as random
 from collections.abc import Callable
@@ -118,11 +120,13 @@ def store_provider_key(
             tenant_id=tenant.id,
             provider_id=provider_id,
             sealed_key=sealed,
+            key_fingerprint=fingerprint(api_key),
             options=dict(options or {}),
         )
         session.add(row)
     else:
         row.sealed_key = sealed
+        row.key_fingerprint = fingerprint(api_key)
         row.options = dict(options or row.options or {})
         row.updated_at = utcnow()
     session.flush()
@@ -144,11 +148,17 @@ def open_provider_key(
     return open_sealed(data_key, row.sealed_key, binding=_binding(tenant.id, provider_id)).decode()
 
 
+def fingerprint(api_key: str) -> str:
+    """The first 16 hex characters of the key's SHA-256: enough to tell keys apart, not to use."""
+    return hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
+
+
 def describe(row: ProviderConfig) -> dict[str, object]:
     """What the API may show about a stored provider key: never the key itself."""
     return {
         "provider_id": row.provider_id,
         "key_stored": row.sealed_key is not None,
+        "key_fingerprint": row.key_fingerprint,
         "options": dict(row.options or {}),
         "updated_at": row.updated_at.isoformat(),
     }

@@ -413,8 +413,80 @@ function KeysCard() {
         ))
       )}
       <p className="xs faint" style={{ marginTop: 8 }}>
-        Only references are stored. Values are read at request time and never written to logs or the ledger.
+        References are read at request time and never written to logs or the ledger.
       </p>
+      <SealedKeys />
+    </div>
+  );
+}
+
+/** Keys saved through the server: sealed with the organisation's own key, shown only by fingerprint. */
+export function SealedKeys() {
+  const q = useOptional("sealed-keys", endpoints.sealedKeys);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [provider, setProvider] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const keys = q.data ?? [];
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["optional", "sealed-keys"] });
+  const save = () => {
+    setBusy(true);
+    void endpoints
+      .putSealedKey(provider.trim(), apiKey)
+      .then(
+        (k) => {
+          toast.success("Key saved", `${k.provider_id} · fingerprint ${k.key_fingerprint ?? "—"}`);
+          setApiKey("");
+          setProvider("");
+          refresh();
+        },
+        (e: Error) => toast.error("Not saved", e.message),
+      )
+      .finally(() => setBusy(false));
+  };
+  const remove = (id: string) =>
+    void endpoints.deleteSealedKey(id).then(
+      () => {
+        toast.success("Key deleted", id);
+        refresh();
+      },
+      (e: Error) => toast.error("Not deleted", e.message),
+    );
+  return (
+    <div className="stack s8" style={{ marginTop: 12 }}>
+      <h3 className="sm">Sealed keys</h3>
+      {keys.length === 0 ? (
+        <p className="xs muted">No key is stored on the server for this organisation.</p>
+      ) : (
+        keys.map((k) => (
+          <div className="guard" key={k.provider_id}>
+            <span className="gt">
+              <b className="sm" style={{ color: "var(--text)" }}>
+                {k.provider_id}
+              </b>
+              <br />
+              <span className="mono xs">fingerprint {k.key_fingerprint ?? "—"}</span>
+            </span>
+            <button className="btn sm ghost" type="button" onClick={() => remove(k.provider_id)}>
+              Delete
+            </button>
+          </div>
+        ))
+      )}
+      <div className="g g-2">
+        <Field label="Provider id">
+          {(id, d) => <Input id={id} aria-describedby={d} value={provider} onChange={(e) => setProvider(e.target.value)} autoComplete="off" mono />}
+        </Field>
+        <Field label="API key" help="Sealed at once; it is never shown again.">
+          {(id, d) => <Input id={id} aria-describedby={d} type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />}
+        </Field>
+      </div>
+      <div>
+        <Button loading={busy} disabled={!provider.trim() || apiKey.length < 8} onClick={save}>
+          Save key
+        </Button>
+      </div>
     </div>
   );
 }
@@ -545,10 +617,38 @@ function RetentionCard() {
           )}
         </dl>
       )}
+      {ret?.audit_retention_days ? <RetentionSweepButton days={ret.audit_retention_days} /> : null}
       <p className="xs faint">
         {ret?.how_to_purge ? `Purging is an API action, kept out of the dashboard on purpose: ${ret.how_to_purge}. ` : ""}Purging a vault means old verdicts can no longer be mapped back to real names.
         Reports already generated are unaffected.
       </p>
+    </div>
+  );
+}
+
+function RetentionSweepButton({ days }: { days: number }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const sweep = () => {
+    setBusy(true);
+    void endpoints
+      .sweepRetention()
+      .then(
+        (r) => {
+          toast.success("Retention applied", `${fmtInt(r.removed.audit_events)} audit events and ${fmtInt(r.removed.report_artefacts)} report records older than ${r.retention_days} days removed.`);
+          void qc.invalidateQueries({ queryKey: ["optional", "retention"] });
+        },
+        (e: Error) => toast.error("Not applied", e.message),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="guard">
+      <span className="gt sm">Audit events and report records are kept {days} days, then removed at each start.</span>
+      <Button variant="ghost" loading={busy} onClick={sweep}>
+        Apply now
+      </Button>
     </div>
   );
 }
@@ -588,9 +688,84 @@ function HealthCard() {
 function OrgsPanel() {
   const settings = useSettings().data;
   return (
-    <div className="card">
+    <div className="stack s16">
+      <TenantsCard />
+      <OrgDefaultsCard settings={settings} />
+    </div>
+  );
+}
+
+/** Organisations (tenants) the admin belongs to, and a form to add one. */
+export function TenantsCard() {
+  const q = useOptional("orgs", endpoints.orgs);
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [form, setForm] = useState({ name: "", slug: "" });
+  const [busy, setBusy] = useState(false);
+  const slugOk = /^[a-z0-9][a-z0-9-]{1,62}$/.test(form.slug);
+  const create = () => {
+    setBusy(true);
+    void endpoints
+      .createOrg({ name: form.name.trim(), slug: form.slug })
+      .then(
+        (t) => {
+          toast.success("Organisation added", `${t.name} (${t.slug}). You are its admin.`);
+          setForm({ name: "", slug: "" });
+          void qc.invalidateQueries({ queryKey: ["optional", "orgs"] });
+        },
+        (e: Error) => toast.error("Not added", e.message),
+      )
+      .finally(() => setBusy(false));
+  };
+  const tenants = q.data ?? [];
+  return (
+    <div className="card stack s8">
       <div className="card-h">
         <h2>Organisations</h2>
+      </div>
+      {q.isLoading ? (
+        <Skeleton />
+      ) : tenants.length === 0 ? (
+        <Empty title="One organisation">This server has only its default organisation.</Empty>
+      ) : (
+        tenants.map((t) => (
+          <div className="guard" key={t.id}>
+            <span className="gt">
+              <b className="sm" style={{ color: "var(--text)" }}>
+                {t.name}
+              </b>
+              <br />
+              <span className="mono xs">
+                {t.slug} · vault key: {t.vault_key_custody.replace(/_/g, " ")}
+              </span>
+            </span>
+            <span className="xs faint">{t.role ? roleLabel(t.role as Role) : ""}</span>
+          </div>
+        ))
+      )}
+      <div className="g g-2">
+        <Field label="Name">
+          {(id, d) => <Input id={id} aria-describedby={d} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />}
+        </Field>
+        <Field label="Short name" help="Lower-case letters, digits and hyphens." error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
+          {(id, d) => <Input id={id} aria-describedby={d} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} autoComplete="off" mono />}
+        </Field>
+      </div>
+      <div>
+        <Button loading={busy} disabled={!form.name.trim() || !slugOk} onClick={create}>
+          Add organisation
+        </Button>
+      </div>
+      <p className="xs faint">Projects, scans and findings of one organisation are not visible from another.</p>
+    </div>
+  );
+}
+
+function OrgDefaultsCard({ settings }: { settings: ReturnType<typeof useSettings>["data"] }) {
+  return (
+    <div className="card">
+      <div className="card-h">
+        <h2>Defaults</h2>
       </div>
       {settings ? (
         <dl className="dl">
@@ -607,7 +782,7 @@ function OrgsPanel() {
         <Skeleton />
       )}
       <p className="xs faint" style={{ marginTop: 12 }}>
-        This server hosts one organisation. Edit its defaults in Settings.
+        Defaults of the default organisation. Edit them in Settings.
       </p>
     </div>
   );

@@ -729,8 +729,33 @@ export interface VaultInfo {
   note?: string;
 }
 
+export interface Tenant {
+  id: string;
+  name: string;
+  slug: string;
+  vault_key_custody: "operator" | "tenant_passphrase" | "external_kms";
+  vault_key_ref?: string | null;
+  created_at?: string | null;
+  role?: string | null;
+}
+
+/** A provider key sealed by the server: never the key, only whether it is stored. */
+export interface SealedKey {
+  provider_id: string;
+  key_stored: boolean;
+  key_fingerprint?: string | null;
+  options?: Record<string, string>;
+  updated_at?: string | null;
+}
+
+export interface RetentionSweep {
+  retention_days: number;
+  removed: { audit_events: number; report_artefacts: number };
+}
+
 export interface Retention {
   scans: number;
+  audit_retention_days?: number;
   oldest_scan_at?: string | null;
   newest_scan_at?: string | null;
   scans_bytes?: number;
@@ -738,7 +763,7 @@ export interface Retention {
   database_bytes?: number;
   vault_retention_days?: number | null;
   ledger_payloads?: number;
-  automatic_purge?: boolean;
+  automatic_purge?: boolean | string;
   how_to_purge?: string;
 }
 

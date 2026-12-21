@@ -87,6 +87,7 @@ def test_tenants_isolate_projects_and_provider_keys(client: TestClient) -> None:
     )
     assert stored.status_code == 200, stored.text
     assert "sk-ant" not in stored.text and stored.json()["key_stored"] is True
+    assert len(stored.json()["key_fingerprint"]) == 16
     assert client.get(f"{API}/providers/keys", headers=admin).json() == []
     listed = client.get(f"{API}/providers/keys", headers=acme)
     assert [row["provider_id"] for row in listed.json()] == ["anthropic"]
