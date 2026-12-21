@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useNavigate } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useCan, useSession } from "@/app/session";
@@ -103,8 +104,8 @@ export default function GettingStartedPage() {
   return (
     <Content>
       <section className="card" style={{ padding: 32, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
-        <span className="sec-h">Getting started</span>
-        <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: "-0.02em" }}>Review your first project</h1>
+        <span className="sec-h">{t("gettingStartedPage.getting_started")}</span>
+        <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: "-0.02em" }}>{t("gettingStartedPage.review_your_first_project")}</h1>
         <p className="muted" style={{ maxWidth: 620 }}>
           Six steps take a code base from intake to a signed-off audit report. The status of each step is read from{" "}
           {current ? <b>{current.name}</b> : "the project you select"}; change the project in the top bar to follow another one.
@@ -112,7 +113,7 @@ export default function GettingStartedPage() {
         {loading || scansQ.isLoading ? (
           <Skeleton rows={4} />
         ) : (
-          <ol style={{ listStyle: "none", margin: 0, padding: 0, alignSelf: "stretch" }} aria-label="Review workflow">
+          <ol style={{ listStyle: "none", margin: 0, padding: 0, alignSelf: "stretch" }} aria-label={t("gettingStartedPage.review_workflow")}>
             {steps.map((s, i) => (
               <li className="listrow" key={s.title} style={{ alignItems: "flex-start", flexWrap: "wrap" }}>
                 <div className="row" style={{ gap: 12, alignItems: "flex-start", flex: "1 1 320px", minWidth: 0 }}>
@@ -126,7 +127,7 @@ export default function GettingStartedPage() {
                   </div>
                 </div>
                 <div className="row">
-                  {s.done && <span className="chip fixed">Done</span>}
+                  {s.done && <span className="chip fixed">{t("gettingStartedPage.done")}</span>}
                   {s.action && (
                     <ButtonLink size="sm" variant={i === next ? "primary" : "secondary"} to={s.action.to}>
                       {s.action.label}
@@ -143,7 +144,7 @@ export default function GettingStartedPage() {
         <section className="card stack">
           <div className="row between" style={{ flexWrap: "wrap" }}>
             <div style={{ flex: "1 1 320px", minWidth: 0 }}>
-              <h2>No code at hand?</h2>
+              <h2>{t("gettingStartedPage.no_code_at_hand")}</h2>
               <p className="sub">
                 Scan the bundled KavachBank sample application: Python and JavaScript with planted vulnerabilities and synthetic secrets.
                 It runs at L3 with the Mock provider, so nothing leaves this server and no API key is needed.
@@ -189,7 +190,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
       <section className="g g-4">
         <Link className="card stack" to={`/findings?scan=${scanId}`} style={{ textDecoration: "none" }}>
           <div className="row between">
-            <span className="sec-h">Findings</span>
+            <span className="sec-h">{t("gettingStartedPage.findings")}</span>
             <Icon name="arrow-right" className="faint" />
           </div>
           <div className="card-num">{findings ? fmtInt(open.length) : "—"}</div>
@@ -207,7 +208,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
         </Link>
         <Link className="card stack" to={head ? `/privacy/inspect/${scanId}/${head.seq}` : "/privacy/inspect"} style={{ textDecoration: "none" }}>
           <div className="row between">
-            <span className="sec-h">Inspect</span>
+            <span className="sec-h">{t("gettingStartedPage.inspect")}</span>
             <Icon name="arrow-right" className="faint" />
           </div>
           <div className="card-num">
@@ -221,7 +222,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
           <div className="bar priv">
             <i style={{ width: `${sentLines && totalLines ? Math.min(100, (sentLines / totalLines) * 100) : 0}%` }} />
           </div>
-          <p className="sub">See exactly what the model saw for the first reviewed finding, side by side with the real code.</p>
+          <p className="sub">{t("gettingStartedPage.see_exactly_what_the_model")}</p>
         </Link>
         <Link className="card stack" to={`/privacy/ledger?scan=${scanId}`} style={{ textDecoration: "none" }}>
           <div className="row between">
@@ -248,7 +249,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
         </Link>
         <Link className="card stack" to={`/reports?scan=${scanId}`} style={{ textDecoration: "none" }}>
           <div className="row between">
-            <span className="sec-h">Report</span>
+            <span className="sec-h">{t("gettingStartedPage.report")}</span>
             <Icon name="arrow-right" className="faint" />
           </div>
           <div className="card-num">{formats.length ? `${formats.length} formats` : "—"}</div>
@@ -259,7 +260,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
               </span>
             ))}
           </div>
-          <p className="sub">Audit report with executive summary, risk matrix and privacy attestation.</p>
+          <p className="sub">{t("gettingStartedPage.audit_report_with_executive_summary")}</p>
         </Link>
       </section>
     </>

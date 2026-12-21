@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCurrentProject } from "@/app/project-context";
@@ -197,15 +198,15 @@ export default function OnboardingPage() {
       <div className="ph">
         <div>
           <div className="crumb">
-            <Link to="/projects">Projects</Link>
+            <Link to="/projects">{t("onboardingPage.projects")}</Link>
             <span>/</span>
-            <span>New project</span>
+            <span>{t("onboardingPage.new_project")}</span>
           </div>
-          <h1>Set up a project</h1>
+          <h1>{t("onboardingPage.set_up_a_project")}</h1>
         </div>
         <span className="sub">Step {step} of 5</span>
       </div>
-      <nav className="steps" aria-label="Setup steps">
+      <nav className="steps" aria-label={t("onboardingPage.setup_steps")}>
         {STEPS.map((s, i) => (
           <button
             key={s}
@@ -225,8 +226,8 @@ export default function OnboardingPage() {
       {step === 1 && (
         <section className="card stack s16" style={{ padding: 24 }}>
           <div>
-            <h2 style={{ fontSize: 16 }}>Connect a repository</h2>
-            <p className="sub">The code is read in place on the server. Nothing is sent anywhere until you start a scan.</p>
+            <h2 style={{ fontSize: 16 }}>{t("onboardingPage.connect_a_repository")}</h2>
+            <p className="sub">{t("onboardingPage.the_code_is_read_in")}</p>
           </div>
           {projectId && project ? (
             <div className="banner sm">
@@ -234,7 +235,7 @@ export default function OnboardingPage() {
             </div>
           ) : (
             <>
-              <div className="g g-4" role="radiogroup" aria-label="Source">
+              <div className="g g-4" role="radiogroup" aria-label={t("onboardingPage.source")}>
                 {(
                   [
                     ["path", "Local path", "A folder on this machine"],
@@ -278,19 +279,19 @@ export default function OnboardingPage() {
               <div className="g g-2">
                 {type === "path" && (
                   <div className="fld">
-                    <label htmlFor="ob-path">Folder</label>
-                    <input id="ob-path" className="inp mono" maxLength={4096} value={path} placeholder="/srv/repos/kavachbank-core" onChange={(e) => setPath(e.target.value)} />
+                    <label htmlFor="ob-path">{t("onboardingPage.folder")}</label>
+                    <input id="ob-path" className="inp mono" maxLength={4096} value={path} placeholder={t("onboardingPage.srv_repos_kavachbank_core")} onChange={(e) => setPath(e.target.value)} />
                   </div>
                 )}
                 {type === "git" && (
                   <div className="fld">
-                    <label htmlFor="ob-url">Repository URL</label>
-                    <input id="ob-url" className="inp mono" maxLength={2048} value={url} placeholder="https://github.com/org/repo.git" onChange={(e) => setUrl(e.target.value)} />
+                    <label htmlFor="ob-url">{t("onboardingPage.repository_url")}</label>
+                    <input id="ob-url" className="inp mono" maxLength={2048} value={url} placeholder={t("onboardingPage.https_github_com_org_repo")} onChange={(e) => setUrl(e.target.value)} />
                   </div>
                 )}
                 {type === "sample" && (
                   <div className="fld">
-                    <span className="lbl">Bundled sample</span>
+                    <span className="lbl">{t("onboardingPage.bundled_sample")}</span>
                     <p className="sm muted">
                       KavachBank, a synthetic banking application with planted vulnerabilities, secrets and personal data. It ships
                       with CodeKavach; nothing is fetched.
@@ -305,7 +306,7 @@ export default function OnboardingPage() {
                 )}
                 {type === "upload" && (
                   <div className="fld">
-                    <span className="lbl">Archive</span>
+                    <span className="lbl">{t("onboardingPage.archive")}</span>
                     <div className="dropzone">
                       <span className="sm muted">{file ? file.name : "No file chosen"}</span>
                       <button className="btn sm" type="button" onClick={() => fileRef.current?.click()}>
@@ -316,7 +317,7 @@ export default function OnboardingPage() {
                   </div>
                 )}
                 <div className="fld">
-                  <label htmlFor="ob-name">Project name</label>
+                  <label htmlFor="ob-name">{t("onboardingPage.project_name")}</label>
                   <input
                     id="ob-name"
                     className="inp"
@@ -329,12 +330,12 @@ export default function OnboardingPage() {
               </div>
               {type === "git" && (
                 <div className="fld">
-                  <label htmlFor="ob-br">Branch</label>
-                  <input id="ob-br" className="inp mono" maxLength={256} value={ref} placeholder="default branch" onChange={(e) => setRef(e.target.value)} />
+                  <label htmlFor="ob-br">{t("onboardingPage.branch")}</label>
+                  <input id="ob-br" className="inp mono" maxLength={256} value={ref} placeholder={t("onboardingPage.default_branch")} onChange={(e) => setRef(e.target.value)} />
                 </div>
               )}
               {progress !== null && (
-                <div className="bar" aria-label="Upload progress">
+                <div className="bar" aria-label={t("onboardingPage.upload_progress")}>
                   <i style={{ width: `${Math.round(progress * 100)}%` }} />
                 </div>
               )}
@@ -348,7 +349,7 @@ export default function OnboardingPage() {
         <section className="g g-side">
           <div className="card stack">
             <div className="card-h" style={{ margin: 0 }}>
-              <h2 style={{ fontSize: 16 }}>Languages and inventory</h2>
+              <h2 style={{ fontSize: 16 }}>{t("onboardingPage.languages_and_inventory")}</h2>
               <span className="sub">
                 {inventory?.totals?.files
                   ? `${fmtInt(inventory.totals.files)} files · ${fmtInt(inventory.totals.lines)} lines${inventory.scan_id ? "" : " · counted in place"}`
@@ -361,11 +362,11 @@ export default function OnboardingPage() {
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Language</th>
-                    <th className="num">Files</th>
-                    <th className="num">Lines</th>
-                    <th>Share</th>
-                    <th>Support</th>
+                    <th>{t("onboardingPage.language")}</th>
+                    <th className="num">{t("onboardingPage.files")}</th>
+                    <th className="num">{t("onboardingPage.lines")}</th>
+                    <th>{t("onboardingPage.share")}</th>
+                    <th>{t("onboardingPage.support")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -381,7 +382,7 @@ export default function OnboardingPage() {
                             <i style={{ width: `${(l.lines / total) * 100}%` }} />
                           </div>
                         </td>
-                        <td>{l.support === "full" ? <span className="chip fixed">Full</span> : <span className="chip">{l.support === "basic" ? "Secrets only" : "Emerging"}</span>}</td>
+                        <td>{l.support === "full" ? <span className="chip fixed">{t("onboardingPage.full")}</span> : <span className="chip">{l.support === "basic" ? "Secrets only" : "Emerging"}</span>}</td>
                       </tr>
                     );
                   })}
@@ -389,7 +390,7 @@ export default function OnboardingPage() {
               </table>
               {!inventory?.languages?.length && langs.length === 0 && (
                 <div className="empty">
-                  <b style={{ color: "var(--text)" }}>Inventory appears after the first scan</b>
+                  <b style={{ color: "var(--text)" }}>{t("onboardingPage.inventory_appears_after_the_first")}</b>
                   <span className="sm">
                     {project?.source.type === "git" || project?.source.type === "upload"
                       ? "Archives and git repositories are unpacked and counted when the first scan ingests them."
@@ -400,7 +401,7 @@ export default function OnboardingPage() {
             </div>
           </div>
           <div className="card stack">
-            <h2 style={{ fontSize: 16 }}>Engines available</h2>
+            <h2 style={{ fontSize: 16 }}>{t("onboardingPage.engines_available")}</h2>
             {(engines ?? []).length
               ? engines!.map((e) => (
                   <label key={e.id} className="swrow" title={e.summary}>
@@ -416,14 +417,14 @@ export default function OnboardingPage() {
                     <input type="checkbox" className="chk" checked readOnly aria-readonly="true" onClick={(e) => e.preventDefault()} /> {g}
                   </label>
                 ))}
-            <p className="xs faint">Every installed engine runs on each scan.</p>
+            <p className="xs faint">{t("onboardingPage.every_installed_engine_runs_on")}</p>
           </div>
         </section>
       )}
 
       {step === 3 && (
         <section className="stack s16">
-          <div className="g" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }} role="radiogroup" aria-label="Privacy level">
+          <div className="g" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }} role="radiogroup" aria-label={t("onboardingPage.privacy_level")}>
             {LEVEL_CARDS.map((c) => (
               <button key={c.l} type="button" role="radio" aria-checked={level === c.l} className={`lvlcard${level === c.l ? " on" : ""}`} onClick={() => setLevel(c.l)}>
                 <span className="lvl">
@@ -453,7 +454,7 @@ export default function OnboardingPage() {
             <div className="card stack" style={{ borderColor: "var(--ok)" }}>
               <div className="row">
                 <Icon name="lock" className="okc" />
-                <h3>What stays local</h3>
+                <h3>{t("onboardingPage.what_stays_local")}</h3>
               </div>
               <p className="sm" style={{ whiteSpace: "pre-line" }}>
                 {LEAVES[level][1]}
@@ -461,17 +462,17 @@ export default function OnboardingPage() {
             </div>
           </div>
           <div className="note">
-            <b>What this does not cover.</b> At L2 and L3, control flow, literal shapes and public API names are still visible to the model. The
+            <b>{t("onboardingPage.what_this_does_not_cover")}</b> At L2 and L3, control flow, literal shapes and public API names are still visible to the model. The
             leak check is verbatim only.
           </div>
         </section>
       )}
 
       {step === 4 && level === "L0" && (
-        <div className="banner sm">At L0 nothing leaves this machine, so no provider is used. Continue to launch.</div>
+        <div className="banner sm">{t("onboardingPage.at_l0_nothing_leaves_this")}</div>
       )}
       {step === 4 && (
-        <section className="g g-3" role="radiogroup" aria-label="Provider" style={level === "L0" ? { opacity: 0.55 } : undefined}>
+        <section className="g g-3" role="radiogroup" aria-label={t("onboardingPage.provider")} style={level === "L0" ? { opacity: 0.55 } : undefined}>
           {providers.map((p) => (
             <button
               key={p.id}
@@ -500,9 +501,9 @@ export default function OnboardingPage() {
       {step === 5 && (
         <section className="g g-side">
           <div className="card stack s16">
-            <h2 style={{ fontSize: 16 }}>Review and consent</h2>
+            <h2 style={{ fontSize: 16 }}>{t("onboardingPage.review_and_consent")}</h2>
             <dl className="dl">
-              <dt>Repository</dt>
+              <dt>{t("onboardingPage.repository")}</dt>
               <dd className="mono">
                 {project?.name ?? "—"} ·{" "}
                 {project?.source.ref ??
@@ -511,17 +512,17 @@ export default function OnboardingPage() {
                   project?.source.path ??
                   project?.source.type}
               </dd>
-              <dt>Privacy level</dt>
+              <dt>{t("onboardingPage.privacy_level")}</dt>
               <dd>
                 <span className="lvl">
                   {level} · {LEVEL_NAME[level]}
                 </span>
               </dd>
-              <dt>Provider</dt>
+              <dt>{t("onboardingPage.provider")}</dt>
               <dd>{level === "L0" ? "None · local engines only" : `${provider?.name ?? "—"}${provider?.local ? " · no key" : ""}`}</dd>
-              <dt>Engines</dt>
-              <dd>Rules, external engines when installed, Secrets, SCA, IaC, Taint</dd>
-              <dt>Policy</dt>
+              <dt>{t("onboardingPage.engines")}</dt>
+              <dd>{t("onboardingPage.rules_external_engines_when_installed")}</dd>
+              <dt>{t("onboardingPage.policy")}</dt>
               <dd>
                 {doc.path.length
                   ? `${doc.path.length} path rule${doc.path.length === 1 ? "" : "s"} · ${doc.path
@@ -532,7 +533,7 @@ export default function OnboardingPage() {
               </dd>
             </dl>
             {level === "L0" ? (
-              <div className="banner sm">At L0 no connection is opened and nothing is sent, so there is nothing to consent to.</div>
+              <div className="banner sm">{t("onboardingPage.at_l0_no_connection_is")}</div>
             ) : (
               <>
                 <label className="swrow" style={{ alignItems: "flex-start" }}>
@@ -548,11 +549,11 @@ export default function OnboardingPage() {
             {provider && !provider.configured && level !== "L0" && <div className="banner warn sm">{provider.name} has no key configured. Choose another provider.</div>}
           </div>
           <div className="note">
-            <b>Before you launch.</b>
+            <b>{t("onboardingPage.before_you_launch")}</b>
             <ul>
-              <li>Secrets are redacted before anything is sliced.</li>
-              <li>If any privacy step fails, the request is aborted (I4).</li>
-              <li>You can inspect every payload afterwards.</li>
+              <li>{t("onboardingPage.secrets_are_redacted_before_anything")}</li>
+              <li>{t("onboardingPage.if_any_privacy_step_fails")}</li>
+              <li>{t("onboardingPage.you_can_inspect_every_payload")}</li>
             </ul>
           </div>
         </section>

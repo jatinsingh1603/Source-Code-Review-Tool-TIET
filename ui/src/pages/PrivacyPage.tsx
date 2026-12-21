@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useCan } from "@/app/session";
@@ -121,12 +122,12 @@ export default function PrivacyPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: project?.name ?? "Project", to: "/" }, { label: "Privacy Centre" }]}
-        title="Privacy Centre"
-        sub="How much this project discloses, why, and how that is verified."
+        title={t("privacyPage.privacy_centre")}
+        sub={t("privacyPage.how_much_this_project_discloses")}
         actions={
           <>
-            {canOriginal && <ButtonLink to="/privacy/inspect">Inspect a payload</ButtonLink>}
-            <ButtonLink to="/privacy/policy">Edit policy</ButtonLink>
+            {canOriginal && <ButtonLink to="/privacy/inspect">{t("privacyPage.inspect_a_payload")}</ButtonLink>}
+            <ButtonLink to="/privacy/policy">{t("privacyPage.edit_policy")}</ButtonLink>
           </>
         }
       />
@@ -138,7 +139,7 @@ export default function PrivacyPage() {
         </div>
       ) : !scanId && !scans.length ? (
         <div className="card">
-          <Empty title="No scans yet" action="Getting started" to="/start">
+          <Empty title={t("privacyPage.no_scans_yet")} action="Getting started" to="/start">
             Privacy measurements appear after the first scan.
           </Empty>
         </div>
@@ -147,7 +148,7 @@ export default function PrivacyPage() {
           <section className="g g-3">
             <div className="card">
               <div className="card-h">
-                <h2>Privacy score</h2>
+                <h2>{t("privacyPage.privacy_score")}</h2>
                 <span className="xs faint">{scanLabel(scanId)}</span>
               </div>
               {!p ? (
@@ -186,8 +187,8 @@ export default function PrivacyPage() {
 
             <div className="card">
               <div className="card-h">
-                <h2>Exposure budget</h2>
-                <span title="Budgets are set in the server's privacy configuration (privacy.egress.*), not from the dashboard. The policy page sets levels per path.">
+                <h2>{t("privacyPage.exposure_budget")}</h2>
+                <span title={t("privacyPage.budgets_are_set_in_the")}>
                   <Button size="sm" disabled>
                     Adjust
                   </Button>
@@ -202,7 +203,7 @@ export default function PrivacyPage() {
 
             <div className="card">
               <div className="card-h">
-                <h2>Invariant suite</h2>
+                <h2>{t("privacyPage.invariant_suite")}</h2>
                 <span className="xs faint">
                   {invariantsQ.isLoading
                     ? ""
@@ -212,15 +213,15 @@ export default function PrivacyPage() {
                 </span>
               </div>
               {/* Until the suite and this scan's evidence are in, every row would say "not recorded". */}
-              {invariantsQ.isLoading || privacyQ.isLoading ? <Skeleton rows={6} /> : INVARIANTS_LONG.map(([id, t]) => {
+              {invariantsQ.isLoading || privacyQ.isLoading ? <Skeleton rows={6} /> : INVARIANTS_LONG.map(([id, text]) => {
                 const r = invariants?.invariants.find((x) => x.id === id);
-                let res: React.ReactNode = <span className="xs faint">not recorded</span>;
-                if (r && invariants?.recorded) res = r.passed ? "pass" : <span className="note-w">Fail</span>;
-                else if (id === "I6" && p) res = p.zero_leak.passed ? "pass" : p.payloads === 0 ? <span className="xs faint">no payloads</span> : <span className="note-w">{p.zero_leak.checked ? "Fail" : "Not run"}</span>;
+                let res: React.ReactNode = <span className="xs faint">{t("privacyPage.not_recorded")}</span>;
+                if (r && invariants?.recorded) res = r.passed ? "pass" : <span className="note-w">{t("privacyPage.fail")}</span>;
+                else if (id === "I6" && p) res = p.zero_leak.passed ? "pass" : p.payloads === 0 ? <span className="xs faint">{t("privacyPage.no_payloads")}</span> : <span className="note-w">{p.zero_leak.checked ? "Fail" : "Not run"}</span>;
                 else if (id === "I4" && p) res = <span className="xs faint">{fmtInt(p.blocked)} blocked</span>;
                 return (
                   <Guard key={id} id={id} result={res}>
-                    {t}
+                    {text}
                   </Guard>
                 );
               })}
@@ -242,18 +243,18 @@ export default function PrivacyPage() {
           <section className="g g-side">
             <div className="stack">
               <div className="row between">
-                <h2 style={{ fontSize: 14, fontWeight: 600 }}>Policy decisions</h2>
-                <MoreLink to="/privacy/policy">Open policy</MoreLink>
+                <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("privacyPage.policy_decisions")}</h2>
+                <MoreLink to="/privacy/policy">{t("privacyPage.open_policy")}</MoreLink>
               </div>
               <div className="tbl-wrap">
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th>Path</th>
-                      <th>Language</th>
-                      <th>Rule</th>
-                      <th>Decision</th>
-                      <th className="num">Files</th>
+                      <th>{t("privacyPage.path")}</th>
+                      <th>{t("privacyPage.language")}</th>
+                      <th>{t("privacyPage.rule")}</th>
+                      <th>{t("privacyPage.decision")}</th>
+                      <th className="num">{t("privacyPage.files")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -269,8 +270,8 @@ export default function PrivacyPage() {
                     {scan && (
                       <tr>
                         <td className="mono sm">**</td>
-                        <td className="sm">any</td>
-                        <td className="mono xs">default</td>
+                        <td className="sm">{t("privacyPage.any")}</td>
+                        <td className="mono xs">{t("privacyPage.default")}</td>
                         <td>
                           <LevelBadge level={scan.privacy_level} />
                         </td>
@@ -280,18 +281,18 @@ export default function PrivacyPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="xs faint">Files counts the files with findings in this scan that each rule matches.</p>
+              <p className="xs faint">{t("privacyPage.files_counts_the_files_with")}</p>
             </div>
             <div className="card stack">
-              <h2>Privacy explain</h2>
+              <h2>{t("privacyPage.privacy_explain")}</h2>
               {!findings ? (
                 <Skeleton rows={2} />
               ) : files.length === 0 ? (
-                <Empty title="No files to explain">Files with findings in this scan appear here.</Empty>
+                <Empty title={t("privacyPage.no_files_to_explain")}>{t("privacyPage.files_with_findings_in_this")}</Empty>
               ) : (
                 <>
                   <div className="fld">
-                    <label htmlFor="pe-f">File</label>
+                    <label htmlFor="pe-f">{t("privacyPage.file")}</label>
                     <select id="pe-f" className="inp mono" value={chosen} onChange={(e) => setFile(e.target.value)}>
                       {files.map((f) => (
                         <option key={f}>{f}</option>
@@ -300,20 +301,20 @@ export default function PrivacyPage() {
                   </div>
                   <div className="stack s6 sm">
                     <div className="row between">
-                      <span className="muted">Scan default</span>
+                      <span className="muted">{t("privacyPage.scan_default")}</span>
                       {scan && <LevelBadge level={scan.privacy_level} />}
                     </div>
                     {contributions.map((c, i) => (
                       <div key={i} className="row between">
                         <span className="muted">{c.label}</span>
-                        {c.level === "never-send" ? <StatusDot tone="bad">never-send</StatusDot> : <LevelBadge level={c.level} />}
+                        {c.level === "never-send" ? <StatusDot tone="bad">{t("privacyPage.never_send")}</StatusDot> : <LevelBadge level={c.level} />}
                       </div>
                     ))}
                     <div className="hr" style={{ margin: "4px 0" }} />
                     <div className="row between">
-                      <b>Effective level</b>
+                      <b>{t("privacyPage.effective_level")}</b>
                       {effective === "never-send" ? (
-                        <StatusDot tone="bad">never-send</StatusDot>
+                        <StatusDot tone="bad">{t("privacyPage.never_send")}</StatusDot>
                       ) : effective ? (
                         <LevelBadge level={effective} name />
                       ) : null}
@@ -340,12 +341,12 @@ export default function PrivacyPage() {
             <div className="card">
               <div className="card-h">
                 <div>
-                  <h2>Leakage evaluation</h2>
-                  <p className="sub">Identifier recovery by a simulated attacker with the payloads</p>
+                  <h2>{t("privacyPage.leakage_evaluation")}</h2>
+                  <p className="sub">{t("privacyPage.identifier_recovery_by_a_simulated")}</p>
                 </div>
                 <div className="row">
-                  {evaluation.sample !== false && <span className="chip">Sample results</span>}
-                  <MoreLink to="/evaluation">Method</MoreLink>
+                  {evaluation.sample !== false && <span className="chip">{t("privacyPage.sample_results")}</span>}
+                  <MoreLink to="/evaluation">{t("privacyPage.method")}</MoreLink>
                 </div>
               </div>
               {evaluation?.leakage?.length ? (
@@ -367,7 +368,7 @@ export default function PrivacyPage() {
                   {evaluation.note && <p className="xs faint" style={{ marginTop: 2 }}>{evaluation.note}</p>}
                 </div>
               ) : (
-                <Empty title="No leakage evaluation yet" action="Open Evaluation" to="/evaluation">
+                <Empty title={t("privacyPage.no_leakage_evaluation_yet")} action="Open Evaluation" to="/evaluation">
                   Run the attacker benchmark to measure identifier recovery per level.
                 </Empty>
               )}
@@ -375,8 +376,8 @@ export default function PrivacyPage() {
             <div className="card">
               <div className="card-h">
                 <div>
-                  <h2>Privacy-utility frontier</h2>
-                  <p className="sub">Detection F1 against identifier recovery</p>
+                  <h2>{t("privacyPage.privacy_utility_frontier")}</h2>
+                  <p className="sub">{t("privacyPage.detection_f1_against_identifier_recovery")}</p>
                 </div>
               </div>
               {evaluation?.frontier?.length ? (
@@ -389,7 +390,7 @@ export default function PrivacyPage() {
                   )}
                 </>
               ) : (
-                <Empty title="No frontier yet" action="Open Evaluation" to="/evaluation">
+                <Empty title={t("privacyPage.no_frontier_yet")} action="Open Evaluation" to="/evaluation">
                   It is drawn from benchmark runs at each level.
                 </Empty>
               )}
@@ -400,15 +401,15 @@ export default function PrivacyPage() {
             <div className="card stack">
               <div className="row between">
                 <div>
-                  <h2>Privacy attestation</h2>
-                  <p className="sub">Summary for auditors and customers, with a SHA-256 digest (not signed)</p>
+                  <h2>{t("privacyPage.privacy_attestation")}</h2>
+                  <p className="sub">{t("privacyPage.summary_for_auditors_and_customers")}</p>
                 </div>
                 <div className="row">
                   <Button
                     size="sm"
                     disabled={!scanId}
                     loading={pdfPending}
-                    title="The PDF audit report includes the privacy attestation."
+                    title={t("privacyPage.the_pdf_audit_report_includes")}
                     onClick={async () => {
                       setPdfPending(true);
                       const slow = setTimeout(() => toast.info("Rendering the PDF report", "The first PDF of a scan takes up to a minute; later downloads are instant."), 3000);
@@ -443,25 +444,25 @@ export default function PrivacyPage() {
                 <Skeleton rows={2} />
               ) : (
                 <dl className="dl">
-                  <dt>Scan</dt>
+                  <dt>{t("privacyPage.scan")}</dt>
                   <dd className="mono sm">
                     {scanLabel(scanId)} · {project?.name}
                   </dd>
-                  <dt>Levels used</dt>
+                  <dt>{t("privacyPage.levels_used")}</dt>
                   <dd className="row">
                     {Object.entries(p.levels_by_candidate ?? { [p.level]: p.payloads }).map(([l, n]) => (
                       <LevelBadge key={l} level={l} label={`${l} · ${fmtInt(n)}`} title={`${fmtInt(n)} candidate${n === 1 ? "" : "s"} reviewed at ${l}`} />
                     ))}
                     {p.withheld ? (
                       p.level === "L0" ? (
-                        <LevelBadge level="L0" label={`L0 · ${fmtInt(p.withheld)}`} title="Reviewed on this machine only; nothing was prepared for a model" />
+                        <LevelBadge level="L0" label={`L0 · ${fmtInt(p.withheld)}`} title={t("privacyPage.reviewed_on_this_machine_only")} />
                       ) : (
-                        <LevelBadge level="never-send" label={`withheld · ${fmtInt(p.withheld)}`} title="Candidates kept local by policy or because their level failed closed" />
+                        <LevelBadge level="never-send" label={`withheld · ${fmtInt(p.withheld)}`} title={t("privacyPage.candidates_kept_local_by_policy")} />
                       )
                     ) : null}
                     {p.blocked ? <LevelBadge level="never-send" label={`blocked · ${p.blocked}`} /> : null}
                   </dd>
-                  <dt>Payloads</dt>
+                  <dt>{t("privacyPage.payloads")}</dt>
                   <dd className="sm">
                     {fmtInt(p.payloads)} {p.send === false || p.provider_tier === "local" ? "recorded" : "sent"} · {fmtInt(p.tokens_sent)} prompt tokens, review instructions included
                     {p.disclosure?.repository_fraction_pct !== undefined ? ` · ${p.disclosure.repository_fraction_pct}% of repository lines` : ""}
@@ -473,7 +474,7 @@ export default function PrivacyPage() {
                       </div>
                     ) : null}
                   </dd>
-                  <dt>Checks</dt>
+                  <dt>{t("privacyPage.checks")}</dt>
                   <dd className="sm">
                     Ledger chain {p.chain_ok ? "verified" : "broken"}; zero-leak check ({fmtInt(p.zero_leak.checked)} terms){" "}
                     {p.zero_leak.passed
@@ -484,11 +485,11 @@ export default function PrivacyPage() {
                           ? `failed (${fmtInt(p.zero_leak.occurrences)} found)`
                           : "not run"}
                   </dd>
-                  <dt>Ledger head</dt>
+                  <dt>{t("privacyPage.ledger_head")}</dt>
                   <dd>
                     <Hash value={p.ledger_head ?? p.ledger_head_hash} />
                   </dd>
-                  <dt>Digest</dt>
+                  <dt>{t("privacyPage.digest")}</dt>
                   <dd className="sm row">
                     <Hash value={p.attestation_digest} />
                     <span className="faint">{fmtLong(scan?.finished_at)}</span>
@@ -497,13 +498,13 @@ export default function PrivacyPage() {
               )}
             </div>
             <div className="note box">
-              <b>What this attestation does not cover.</b>
+              <b>{t("privacyPage.what_this_attestation_does_not")}</b>
               <ul>
-                <li>It describes what left during this scan only, not earlier scans or other tools.</li>
-                <li>The model still saw control flow, literal shapes and public API names in L3 slices.</li>
-                <li>The zero-leak check is verbatim against the listed terms. Unlisted terms, paraphrases or encoded values are not checked.</li>
-                <li>It does not attest to how the provider stores or uses received payloads. That is governed by your provider agreement.</li>
-                <li>With the Mock provider, nothing was transmitted; the ledger records what would have been sent.</li>
+                <li>{t("privacyPage.it_describes_what_left_during")}</li>
+                <li>{t("privacyPage.the_model_still_saw_control")}</li>
+                <li>{t("privacyPage.the_zero_leak_check_is")}</li>
+                <li>{t("privacyPage.it_does_not_attest_to")}</li>
+                <li>{t("privacyPage.with_the_mock_provider_nothing")}</li>
               </ul>
             </div>
           </section>
@@ -540,7 +541,7 @@ function ExposureBudget({ p, budgets }: { p: PrivacySummary; budgets?: Budgets |
       ) : !Number.isNaN(pct) ? (
         <div>
           <div className="row between sm">
-            <span>This scan</span>
+            <span>{t("privacyPage.this_scan")}</span>
             <span className="mono">{pct}% of repository lines</span>
           </div>
           <div className="bar ink" style={{ marginTop: 6 }}>

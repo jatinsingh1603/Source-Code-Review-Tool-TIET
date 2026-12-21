@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { t } from "@/i18n";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useShell } from "@/app/shell-context";
@@ -42,18 +43,18 @@ function LatestPayload() {
       <div className="ph">
         <div>
           <div className="crumb">
-            <Link to="/privacy">Privacy</Link>
+            <Link to="/privacy">{t("inspectPage.privacy")}</Link>
             <span>/</span>
-            <span>Inspect</span>
+            <span>{t("inspectPage.inspect")}</span>
           </div>
-          <h1>Privacy Inspect</h1>
+          <h1>{t("inspectPage.privacy_inspect")}</h1>
         </div>
       </div>
       <div className="card">
         {loading ? (
           <Skeleton rows={2} />
         ) : (
-          <Empty title="No payloads to inspect" action="Getting started" to="/start">
+          <Empty title={t("inspectPage.no_payloads_to_inspect")} action="Getting started" to="/start">
             {scan
               ? `${scanLabel(scan.id)}${scan.privacy_level ? ` (${scan.privacy_level})` : ""} recorded no payload: it ran at L0, at L4 with every candidate withheld, or policy kept every candidate local.`
               : latest
@@ -117,9 +118,9 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
       <div className="ph">
         <div>
           <div className="crumb">
-            <Link to="/privacy">Privacy</Link>
+            <Link to="/privacy">{t("inspectPage.privacy")}</Link>
             <span>/</span>
-            <span>Inspect</span>
+            <span>{t("inspectPage.inspect")}</span>
             {finding && (
               <>
                 <span>/</span>
@@ -129,16 +130,16 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
               </>
             )}
           </div>
-          <h1>Privacy Inspect</h1>
+          <h1>{t("inspectPage.privacy_inspect")}</h1>
           <p className="sub" style={{ marginTop: 4 }}>
             The original code on the left. The exact payload prepared for the model on the right.
           </p>
         </div>
         <div className="stack s6" style={{ alignItems: "flex-end" }}>
-          <span className="xs faint">Compare the same slice at each level</span>
+          <span className="xs faint">{t("inspectPage.compare_the_same_slice_at")}</span>
           <Segmented
             tabs
-            label="Privacy level"
+            label={t("inspectPage.privacy_level")}
             value={level}
             onChange={setLevel}
             options={LEVELS.map((l) => ({ value: l, label: `${l} ${LEVEL_NAME[l]}` }))}
@@ -153,29 +154,29 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
           <section className="card" style={{ padding: 0 }}>
             <div className="kpi-strip sm">
               <div className="kpi">
-                <div className="k-l">Lines sent</div>
+                <div className="k-l">{t("inspectPage.lines_sent")}</div>
                 <div className="k-v">{sent === null ? "—" : `${level === "L4" ? 0 : Math.min(sent, shownTotal)} / ${shownTotal}`}</div>
               </div>
               <div className="kpi">
-                <div className="k-l">Identifiers renamed</div>
+                <div className="k-l">{t("inspectPage.identifiers_renamed")}</div>
                 <div className="k-v">{renamed ?? "—"}</div>
               </div>
               <div className="kpi">
-                <div className="k-l">Secrets redacted</div>
+                <div className="k-l">{t("inspectPage.secrets_redacted")}</div>
                 <div className="k-v">{counts ? counts.redacted : "—"}</div>
               </div>
               <div className="kpi">
-                <div className="k-l">Listed terms found</div>
+                <div className="k-l">{t("inspectPage.listed_terms_found")}</div>
                 <div className="k-v">
                   {privacy ? fmtInt(privacy.zero_leak.occurrences) : "—"} {privacy && <small>of {fmtInt(privacy.zero_leak.checked)}</small>}
                 </div>
               </div>
               <div className="kpi">
-                <div className="k-l">Payload size</div>
+                <div className="k-l">{t("inspectPage.payload_size")}</div>
                 <div className="k-v">{bytes === null ? "—" : fmtBytesText(bytes)}</div>
               </div>
               <div className="kpi">
-                <div className="k-l">SHA-256</div>
+                <div className="k-l">{t("inspectPage.sha_256")}</div>
                 <div style={{ marginTop: 8 }}>{shown?.entry ? <Hash value={shown.entry.payload_hash} /> : <span className="faint">—</span>}</div>
               </div>
             </div>
@@ -198,10 +199,10 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
                     startLine={start}
                     title={
                       <>
-                        <b>Original</b> <span className="mono muted">{path ?? ""}</span>
+                        <b>{t("inspectPage.original")}</b> <span className="mono muted">{path ?? ""}</span>
                       </>
                     }
-                    titleRight={<span className="faint">Stays on this machine</span>}
+                    titleRight={<span className="faint">{t("inspectPage.stays_on_this_machine")}</span>}
                     kindOf={(n) => (n === sinkLine ? "sink" : n === srcLine ? "src" : hl.has(n) ? "hl" : undefined)}
                   />
                   {(srcLine || sinkLine) && (
@@ -218,7 +219,7 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
                 </>
               ) : (
                 <div className="card">
-                  <Empty title="Original hidden">Reading the original code needs the Auditor role or higher.</Empty>
+                  <Empty title={t("inspectPage.original_hidden")}>{t("inspectPage.reading_the_original_code_needs")}</Empty>
                 </div>
               )}
             </div>
@@ -226,7 +227,7 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
             <div>
               <div className="code-h">
                 <span>
-                  <b>Payload</b>{" "}
+                  <b>{t("inspectPage.payload")}</b>{" "}
                   <span className="mono muted">
                     {isSent
                       ? `#${fmtSeq(seq)} · as sent`
@@ -278,14 +279,14 @@ function Inspect({ scanId, seq }: { scanId: string; seq: number }) {
       )}
 
       <div className="note box">
-        <b>What this does not cover.</b>
+        <b>{t("inspectPage.what_this_does_not_cover")}</b>
         <ul>
           <li>
             At L2 and L3 the model still sees control flow, literal shapes (a string, a number) and public API names such as{" "}
-            <span className="mono">db.query</span> and <span className="mono">res.json</span>.
+            <span className="mono">{t("inspectPage.db_query")}</span> {t("inspectPage.and")} <span className="mono">{t("inspectPage.res_json")}</span>.
           </li>
-          <li>The leak check is verbatim only. A listed term that is paraphrased, split or encoded would not be detected.</li>
-          <li>Pseudonyms are deterministic per scan salt (I5), so repeated payloads in one scan can be linked to each other.</li>
+          <li>{t("inspectPage.the_leak_check_is_verbatim")}</li>
+          <li>{t("inspectPage.pseudonyms_are_deterministic_per_scan")}</li>
         </ul>
       </div>
     </Content>

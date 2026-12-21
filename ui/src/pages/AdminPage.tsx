@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "@/i18n";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useSession } from "@/app/session";
 import { useShell } from "@/app/shell-context";
@@ -66,7 +67,7 @@ export default function AdminPage() {
           ) : undefined
         }
       />
-      {isAdmin && <Tabs label="Admin sections" value={tab} onChange={(t) => navigate(t === "users" ? "/admin" : `/admin/${t}`)} tabs={TABS} />}
+      {isAdmin && <Tabs label={t("adminPage.admin_sections")} value={tab} onChange={(t) => navigate(t === "users" ? "/admin" : `/admin/${t}`)} tabs={TABS} />}
       {tab === "users" ? (
         <section className="g g-side">
           <div className="stack s16">
@@ -125,12 +126,12 @@ function UsersTable() {
       <table className="tbl">
         <thead>
           <tr>
-            <th>User</th>
-            <th>Role</th>
-            <th>Status</th>
-            <th>Sign-in</th>
-            <th>Last active</th>
-            <th><span className="sr-only">Actions</span></th>
+            <th>{t("adminPage.user")}</th>
+            <th>{t("adminPage.role")}</th>
+            <th>{t("adminPage.status")}</th>
+            <th>{t("adminPage.sign_in")}</th>
+            <th>{t("adminPage.last_active")}</th>
+            <th><span className="sr-only">{t("adminPage.actions")}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -181,8 +182,8 @@ function UsersTable() {
                       ))}
                     </select>
                   </td>
-                  <td className="sm">{u.active === false ? <StatusDot tone="neutral">Revoked</StatusDot> : <StatusDot tone="ok">Active</StatusDot>}</td>
-                  <td className="sm">Local</td>
+                  <td className="sm">{u.active === false ? <StatusDot tone="neutral">{t("adminPage.revoked")}</StatusDot> : <StatusDot tone="ok">{t("adminPage.active")}</StatusDot>}</td>
+                  <td className="sm">{t("adminPage.local")}</td>
                   <td className="sm muted">{u.last_login ? fmtShort(u.last_login) : "Never"}</td>
                   <td>
                     {u.id !== me?.id && (
@@ -221,7 +222,7 @@ function UsersTable() {
       <Dialog
         open={!!revoke}
         onClose={() => setRevoke(null)}
-        title="Revoke access?"
+        title={t("adminPage.revoke_access")}
         description={revoke ? `${revoke.display_name || revoke.username} is signed out everywhere and the account is disabled. Their triage history stays.` : undefined}
         footer={
           <>
@@ -281,7 +282,7 @@ function ResetPasswordDialog({ user, onClose }: { user: User | null; onClose: ()
     <Dialog
       open={!!user}
       onClose={close}
-      title="Reset password"
+      title={t("adminPage.reset_password")}
       description={user ? `Sets a new password for ${user.display_name || user.username} (${user.username}). Their sessions and personal tokens are revoked.` : undefined}
       footer={
         <>
@@ -294,7 +295,7 @@ function ResetPasswordDialog({ user, onClose }: { user: User | null; onClose: ()
         </>
       }
     >
-      <Field label="New password" required help="At least 10 characters">
+      <Field label={t("adminPage.new_password")} required help={t("adminPage.at_least_10_characters")}>
         {(id, d) => <Input id={id} aria-describedby={d} type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
       </Field>
       {err && <div className="banner bad sm">{err}</div>}
@@ -330,7 +331,7 @@ function TokensCard() {
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title="Revoke token?"
+        title={t("adminPage.revoke_token")}
         description={confirm ? `${confirm.name}${confirm.username ? `, owned by ${confirm.username},` : ""} stops working at once: scripts and CI jobs that use it get 401. This cannot be undone; the owner can create a new token in Settings.` : undefined}
         footer={
           <>
@@ -344,7 +345,7 @@ function TokensCard() {
         }
       />
       <div className="card-h">
-        <h2>API tokens</h2>
+        <h2>{t("adminPage.api_tokens")}</h2>
         <Link className="btn sm" to="/settings#tokens">
           + New token
         </Link>
@@ -352,7 +353,7 @@ function TokensCard() {
       {q.isLoading ? (
         <Skeleton />
       ) : tokens.filter((t) => !t.revoked).length === 0 ? (
-        <Empty title="No API tokens">Users create personal tokens in Settings; they appear here.</Empty>
+        <Empty title={t("adminPage.no_api_tokens")}>{t("adminPage.users_create_personal_tokens_in")}</Empty>
       ) : (
         tokens
           .filter((t) => !t.revoked)
@@ -389,13 +390,13 @@ function KeysCard() {
   return (
     <div className="card">
       <div className="card-h">
-        <h2>Provider keys</h2>
-        <MoreLink to="/providers">Providers</MoreLink>
+        <h2>{t("adminPage.provider_keys")}</h2>
+        <MoreLink to="/providers">{t("adminPage.providers")}</MoreLink>
       </div>
       {!providers ? (
         <Skeleton />
       ) : refs.length === 0 ? (
-        <Empty title="No key references">Local and mock providers need no key.</Empty>
+        <Empty title={t("adminPage.no_key_references")}>{t("adminPage.local_and_mock_providers_need")}</Empty>
       ) : (
         refs.map(({ p, r }) => (
           <div className="guard" key={`${p.id}-${r}`}>
@@ -455,9 +456,9 @@ export function SealedKeys() {
     );
   return (
     <div className="stack s8" style={{ marginTop: 12 }}>
-      <h3 className="sm">Sealed keys</h3>
+      <h3 className="sm">{t("adminPage.sealed_keys")}</h3>
       {keys.length === 0 ? (
-        <p className="xs muted">No key is stored on the server for this organisation.</p>
+        <p className="xs muted">{t("adminPage.no_key_is_stored_on")}</p>
       ) : (
         keys.map((k) => (
           <div className="guard" key={k.provider_id}>
@@ -475,10 +476,10 @@ export function SealedKeys() {
         ))
       )}
       <div className="g g-2">
-        <Field label="Provider id">
+        <Field label={t("adminPage.provider_id")}>
           {(id, d) => <Input id={id} aria-describedby={d} value={provider} onChange={(e) => setProvider(e.target.value)} autoComplete="off" mono />}
         </Field>
-        <Field label="API key" help="Sealed at once; it is never shown again.">
+        <Field label={t("adminPage.api_key")} help={t("adminPage.sealed_at_once_it_is")}>
           {(id, d) => <Input id={id} aria-describedby={d} type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />}
         </Field>
       </div>
@@ -524,14 +525,14 @@ function AuditPanel({ limit }: { limit?: number }) {
     <div className="stack">
       <div className="row between">
         <div className="row">
-          <h2 style={{ fontSize: 14, fontWeight: 600 }}>Audit log</h2>
+          <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("adminPage.audit_log")}</h2>
           {q.data?.chain_intact !== undefined && (
             <StatusDot tone={q.data.chain_intact ? "ok" : "bad"} className="xs">
               {q.data.chain_intact ? "chain ok" : "chain broken"}
             </StatusDot>
           )}
         </div>
-        <Button size="sm" onClick={() => void exportLog()} loading={exporting} disabled={!q.data?.events.length} title="Download every audit event as JSON Lines">
+        <Button size="sm" onClick={() => void exportLog()} loading={exporting} disabled={!q.data?.events.length} title={t("adminPage.download_every_audit_event_as")}>
           Export
         </Button>
       </div>
@@ -542,11 +543,11 @@ function AuditPanel({ limit }: { limit?: number }) {
           <table className="tbl">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>Actor</th>
-                <th>Action</th>
-                <th>Target</th>
-                <th>Source</th>
+                <th>{t("adminPage.time")}</th>
+                <th>{t("adminPage.actor")}</th>
+                <th>{t("adminPage.action")}</th>
+                <th>{t("adminPage.target")}</th>
+                <th>{t("adminPage.source")}</th>
               </tr>
             </thead>
             <tbody>
@@ -568,7 +569,7 @@ function AuditPanel({ limit }: { limit?: number }) {
               )}
             </tbody>
           </table>
-          {!q.isLoading && events.length === 0 && <Empty title="No audit events yet" />}
+          {!q.isLoading && events.length === 0 && <Empty title={t("adminPage.no_audit_events_yet")} />}
           {!!q.data?.total && q.data.total > events.length && (
             <p className="xs faint" style={{ padding: "8px 12px" }}>
               Showing the newest {fmtInt(events.length)} of {fmtInt(q.data.total)} events. Export downloads all of them.
@@ -586,30 +587,30 @@ function RetentionCard() {
   const rotated = vault?.vaults.map((v) => v.rotated_at).filter((x): x is string => !!x).sort().pop();
   return (
     <div className="card stack">
-      <h2>Data retention and vault</h2>
+      <h2>{t("adminPage.data_retention_and_vault")}</h2>
       {!vault && !ret ? (
-        <p className="sm muted">Scans, findings and ledgers are kept until a project is deleted.</p>
+        <p className="sm muted">{t("adminPage.scans_findings_and_ledgers_are")}</p>
       ) : (
         <dl className="dl sm">
           {ret && (
             <>
-              <dt>Scans kept</dt>
+              <dt>{t("adminPage.scans_kept")}</dt>
               <dd>
                 {fmtInt(ret.scans)} · {fmtBytesText((ret.scans_bytes ?? 0) + (ret.uploads_bytes ?? 0) + (ret.database_bytes ?? 0))}
               </dd>
-              <dt>Oldest scan</dt>
+              <dt>{t("adminPage.oldest_scan")}</dt>
               <dd>{fmtDate(ret.oldest_scan_at)}</dd>
-              <dt>Vault retention</dt>
+              <dt>{t("adminPage.vault_retention")}</dt>
               <dd>{ret.vault_retention_days ? `${ret.vault_retention_days} days, then purge` : "kept with each scan"}</dd>
             </>
           )}
           {vault && (
             <>
-              <dt>Vault key</dt>
+              <dt>{t("adminPage.vault_key")}</dt>
               <dd className="mono xs">{vault.key_source ?? vault.vaults[0]?.key_source ?? "—"} · AES-256-GCM</dd>
-              <dt>Last rotated</dt>
+              <dt>{t("adminPage.last_rotated")}</dt>
               <dd>{rotated ? fmtDate(rotated) : "never"}</dd>
-              <dt>Vault size</dt>
+              <dt>{t("adminPage.vault_size")}</dt>
               <dd>
                 {fmtInt(vault.records)} mappings · {fmtInt(vault.count)} scans
               </dd>
@@ -661,7 +662,7 @@ function HealthCard() {
   return (
     <div className="card">
       <div className="card-h">
-        <h2>System health</h2>
+        <h2>{t("adminPage.system_health")}</h2>
         <span className="mono xs faint">codekavach doctor{v ? ` · v${v.version}` : ""}</span>
       </div>
       {sys.isLoading || h.isLoading ? (
@@ -675,8 +676,8 @@ function HealthCard() {
         ))
       ) : h.data ? (
         <>
-          <Guard result={h.data.status === "ok" ? "pass" : <span className="note-w">{h.data.status}</span>}>API server</Guard>
-          <Guard result={h.data.database === "ok" ? "pass" : <span className="note-w">{String(h.data.database ?? "unknown")}</span>}>Database and migrations</Guard>
+          <Guard result={h.data.status === "ok" ? "pass" : <span className="note-w">{h.data.status}</span>}>{t("adminPage.api_server")}</Guard>
+          <Guard result={h.data.database === "ok" ? "pass" : <span className="note-w">{String(h.data.database ?? "unknown")}</span>}>{t("adminPage.database_and_migrations")}</Guard>
         </>
       ) : (
         <ErrorBanner what="Health could not be read." error={h.error} />
@@ -721,12 +722,12 @@ export function TenantsCard() {
   return (
     <div className="card stack s8">
       <div className="card-h">
-        <h2>Organisations</h2>
+        <h2>{t("adminPage.organisations")}</h2>
       </div>
       {q.isLoading ? (
         <Skeleton />
       ) : tenants.length === 0 ? (
-        <Empty title="One organisation">This server has only its default organisation.</Empty>
+        <Empty title={t("adminPage.one_organisation")}>{t("adminPage.this_server_has_only_its")}</Empty>
       ) : (
         tenants.map((t) => (
           <div className="guard" key={t.id}>
@@ -744,10 +745,10 @@ export function TenantsCard() {
         ))
       )}
       <div className="g g-2">
-        <Field label="Name">
+        <Field label={t("adminPage.name")}>
           {(id, d) => <Input id={id} aria-describedby={d} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />}
         </Field>
-        <Field label="Short name" help="Lower-case letters, digits and hyphens." error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
+        <Field label={t("adminPage.short_name")} help={t("adminPage.lower_case_letters_digits_and")} error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
           {(id, d) => <Input id={id} aria-describedby={d} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} autoComplete="off" mono />}
         </Field>
       </div>
@@ -756,7 +757,7 @@ export function TenantsCard() {
           Add organisation
         </Button>
       </div>
-      <p className="xs faint">Projects, scans and findings of one organisation are not visible from another.</p>
+      <p className="xs faint">{t("adminPage.projects_scans_and_findings_of")}</p>
     </div>
   );
 }
@@ -765,17 +766,17 @@ function OrgDefaultsCard({ settings }: { settings: ReturnType<typeof useSettings
   return (
     <div className="card">
       <div className="card-h">
-        <h2>Defaults</h2>
+        <h2>{t("adminPage.defaults")}</h2>
       </div>
       {settings ? (
         <dl className="dl">
-          <dt>Name</dt>
+          <dt>{t("adminPage.name")}</dt>
           <dd>{settings.org_name}</dd>
-          <dt>Default level</dt>
+          <dt>{t("adminPage.default_level")}</dt>
           <dd>
             {settings.default_privacy_level} · {LEVEL_NAME[settings.default_privacy_level]}
           </dd>
-          <dt>Default provider</dt>
+          <dt>{t("adminPage.default_provider")}</dt>
           <dd>{settings.default_provider}</dd>
         </dl>
       ) : (
@@ -814,8 +815,8 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
     <Dialog
       open={open}
       onClose={onClose}
-      title="Invite user"
-      description="Creates a local account. Share the initial password through a separate channel."
+      title={t("adminPage.invite_user")}
+      description={t("adminPage.creates_a_local_account_share")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -828,16 +829,16 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
       }
     >
       <div className="g g-2" style={{ gap: 12 }}>
-        <Field label="Username" required error={errors.username}>
+        <Field label={t("adminPage.username")} required error={errors.username}>
           {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.username || undefined} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="off" />}
         </Field>
-        <Field label="Display name">
+        <Field label={t("adminPage.display_name")}>
           {(id) => <Input id={id} value={form.display_name} onChange={(e) => setForm({ ...form, display_name: e.target.value })} />}
         </Field>
-        <Field label="Email" error={errors.email}>
+        <Field label={t("adminPage.email")} error={errors.email}>
           {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.email || undefined} type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />}
         </Field>
-        <Field label="Role">
+        <Field label={t("adminPage.role")}>
           {(id) => (
             <select id={id} className="inp" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>
               {ROLES.map((r) => (
@@ -849,7 +850,7 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
           )}
         </Field>
       </div>
-      <Field label="Initial password" required help="At least 10 characters" error={errors.password}>
+      <Field label={t("adminPage.initial_password")} required help={t("adminPage.at_least_10_characters")} error={errors.password}>
         {(id, d) => <Input id={id} aria-describedby={d} aria-invalid={!!errors.password || undefined} type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />}
       </Field>
       {Object.keys(errors).length > 1 && (

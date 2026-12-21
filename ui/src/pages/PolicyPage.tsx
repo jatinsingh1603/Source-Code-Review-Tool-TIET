@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
@@ -152,11 +153,11 @@ export default function PolicyPage() {
       <div className="ph">
         <div>
           <div className="crumb">
-            <Link to="/privacy">Privacy</Link>
+            <Link to="/privacy">{t("policyPage.privacy")}</Link>
             <span>/</span>
-            <span>Policy</span>
+            <span>{t("policyPage.policy")}</span>
           </div>
-          <h1>Privacy policy</h1>
+          <h1>{t("policyPage.privacy_policy")}</h1>
           <p className="sub" style={{ marginTop: 4 }}>
             Decide which level each part of the codebase is reviewed at. The strictest matching rule wins.
           </p>
@@ -172,13 +173,13 @@ export default function PolicyPage() {
         </div>
       </div>
       {q.isError && <ErrorBanner what="The policy could not be loaded." error={q.error} onRetry={() => void q.refetch()} />}
-      {!can("settings:write") && <div className="banner info sm">Only administrators can change the policy. You can read it here.</div>}
+      {!can("settings:write") && <div className="banner info sm">{t("policyPage.only_administrators_can_change_the")}</div>}
 
       <section className="g g-side">
         <div className="stack s16">
           <div className="card">
             <div className="card-h">
-              <h2>Rules</h2>
+              <h2>{t("policyPage.rules")}</h2>
               <Button
                 size="sm"
                 disabled={!editable}
@@ -197,13 +198,13 @@ export default function PolicyPage() {
                 <table className="tbl">
                   <thead>
                     <tr>
-                      <th>Order</th>
-                      <th>Path glob</th>
-                      <th>Language</th>
-                      <th>Rule ID</th>
-                      <th>Action</th>
-                      <th className="num">Matches</th>
-                      <th><span className="sr-only">Remove</span></th>
+                      <th>{t("policyPage.order")}</th>
+                      <th>{t("policyPage.path_glob")}</th>
+                      <th>{t("policyPage.language")}</th>
+                      <th>{t("policyPage.rule_id")}</th>
+                      <th>{t("policyPage.action")}</th>
+                      <th className="num">{t("policyPage.matches")}</th>
+                      <th><span className="sr-only">{t("policyPage.remove")}</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -219,7 +220,7 @@ export default function PolicyPage() {
                             onChange={(e) => setRule(i, { pattern: e.target.value })}
                           />
                         </td>
-                        <td className="sm">any</td>
+                        <td className="sm">{t("policyPage.any")}</td>
                         <td className="mono xs">path.{i + 1}</td>
                         <td>
                           <select
@@ -260,9 +261,9 @@ export default function PolicyPage() {
                       <td className="mono sm" style={{ paddingLeft: 22 }}>
                         **
                       </td>
-                      <td className="sm">any</td>
-                      <td className="mono xs">default</td>
-                      <td className="sm muted">scan level</td>
+                      <td className="sm">{t("policyPage.any")}</td>
+                      <td className="mono xs">{t("policyPage.default")}</td>
+                      <td className="sm muted">{t("policyPage.scan_level")}</td>
                       <td className="num mono">{counted ? files.filter((f) => !rules.some((r) => matches(r.pattern, f))).length : "—"}</td>
                       <td />
                     </tr>
@@ -279,15 +280,15 @@ export default function PolicyPage() {
 
           <section className="g g-2">
             <div className="card stack">
-              <h2>Floor level</h2>
-              <p className="sub">Scans and users cannot choose a level that discloses more than this.</p>
-              <div className="seg" aria-label="Floor level">
+              <h2>{t("policyPage.floor_level")}</h2>
+              <p className="sub">{t("policyPage.scans_and_users_cannot_choose")}</p>
+              <div className="seg" aria-label={t("policyPage.floor_level")}>
                 {(["L1", "L2", "L3"] as PrivacyLevel[]).map((l) => (
                   <button
                     key={l}
                     type="button"
                     disabled
-                    title="The floor is set in the organisation policy on the server (privacy.min_level), not here."
+                    title={t("policyPage.the_floor_is_set_in")}
                     className={doc.floor === l ? "on" : undefined}
                   >
                     {l}
@@ -301,20 +302,20 @@ export default function PolicyPage() {
               </p>
             </div>
             <div className="card stack">
-              <h2>Templates</h2>
+              <h2>{t("policyPage.templates")}</h2>
               <div>
-                {templates.map((t) => {
-                  const applied = t.rules.map(key).join() === current.join();
+                {templates.map((tpl) => {
+                  const applied = tpl.rules.map(key).join() === current.join();
                   return (
-                    <div className="listrow" key={t.name}>
+                    <div className="listrow" key={tpl.name}>
                       <div>
-                        <b className="sm">{t.name}</b>
-                        <div className="xs faint">{t.desc}</div>
+                        <b className="sm">{tpl.name}</b>
+                        <div className="xs faint">{tpl.desc}</div>
                       </div>
                       {applied ? (
-                        <span className="chip on">Applied</span>
+                        <span className="chip on">{t("policyPage.applied")}</span>
                       ) : (
-                        <Button size="sm" disabled={!editable} onClick={() => setRules(t.rules.map((r) => ({ ...r })))}>
+                        <Button size="sm" disabled={!editable} onClick={() => setRules(tpl.rules.map((r) => ({ ...r })))}>
                           Apply
                         </Button>
                       )}
@@ -329,12 +330,12 @@ export default function PolicyPage() {
         <div className="stack s16">
           <div>
             <div className="code-h">
-              <span className="mono">kavach-policy.toml</span>
+              <span className="mono">{t("policyPage.kavach_policy_toml")}</span>
               <StatusDot tone={errors.length ? "bad" : "ok"} className="xs">
                 {errors.length ? "Invalid" : `Valid · ${validation?.schema ?? `version ${doc.policy_version ?? 1}`}`}
               </StatusDot>
             </div>
-            <div className="code" style={{ fontSize: 12, lineHeight: "20px" }} tabIndex={0} role="region" aria-label="kavach-policy.toml">
+            <div className="code" style={{ fontSize: 12, lineHeight: "20px" }} tabIndex={0} role="region" aria-label={t("policyPage.kavach_policy_toml")}>
               {tomlLines.map((l, i) => (
                 <div key={i} className={selRange && i >= selRange[0]! && i <= selRange[1]! ? "ln hl" : "ln"}>
                   <span className="n" aria-hidden="true">
@@ -356,18 +357,18 @@ export default function PolicyPage() {
             </div>
           </div>
           <div className="card stack">
-            <h2>Validation</h2>
+            <h2>{t("policyPage.validation")}</h2>
             {errors.length ? (
               errors.map((e) => (
-                <Guard key={e} result={<span className="note-w">Fix</span>}>
+                <Guard key={e} result={<span className="note-w">{t("policyPage.fix")}</span>}>
                   {e}
                 </Guard>
               ))
             ) : (
-              <Guard result="pass">Schema and glob syntax</Guard>
+              <Guard result="pass">{t("policyPage.schema_and_glob_syntax")}</Guard>
             )}
             {overlaps.map((o) => (
-              <Guard key={o} result={<span className="note-w">Note</span>}>
+              <Guard key={o} result={<span className="note-w">{t("policyPage.note")}</span>}>
                 {o}
               </Guard>
             ))}
@@ -390,7 +391,7 @@ export default function PolicyPage() {
             ) : scanId || scansLoading ? (
               <Skeleton />
             ) : (
-              <Empty title="No scan to dry-run against">Run a scan to see how many files each rule matches.</Empty>
+              <Empty title={t("policyPage.no_scan_to_dry_run")}>{t("policyPage.run_a_scan_to_see")}</Empty>
             )}
             <p className="xs faint">
               {validation ? "Checked by the server's policy engine as you edit; nothing is saved until you press Save." : "The server validates the policy again when you save."}

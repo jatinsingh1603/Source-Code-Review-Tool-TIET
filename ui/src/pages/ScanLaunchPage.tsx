@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useProject, useProviders, useSettings, useStartScan, useTestProvider } from "@/api/queries";
@@ -90,28 +91,28 @@ export default function ScanLaunchPage() {
     // A stale or mistyped link must not fall back to another project's form.
     return (
       <Content>
-        <PageHeader crumbs={[{ label: "Scans", to: "/scans" }, { label: "New scan" }]} title="New scan" />
+        <PageHeader crumbs={[{ label: "Scans", to: "/scans" }, { label: "New scan" }]} title={t("scanLaunchPage.new_scan")} />
         <ErrorBanner what="No scan can be started here." error={project.error} back={{ label: "All projects", to: "/projects" }} />
       </Content>
     );
   }
   return (
     <Content>
-      <PageHeader crumbs={[{ label: p?.name ?? "Project", to: "/" }, { label: "Scans", to: "/scans" }, { label: "New scan" }]} title="New scan" />
+      <PageHeader crumbs={[{ label: p?.name ?? "Project", to: "/" }, { label: "Scans", to: "/scans" }, { label: "New scan" }]} title={t("scanLaunchPage.new_scan")} />
       <section className="g g-side-l">
         <form
           className="card stack s16"
-          aria-label="Scan configuration"
+          aria-label={t("scanLaunchPage.scan_configuration")}
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
           <div className="row between">
-            <h2>Launch settings</h2>
+            <h2>{t("scanLaunchPage.launch_settings")}</h2>
           </div>
           <div className="fld">
-            <label htmlFor="sc-t">Target</label>
+            <label htmlFor="sc-t">{t("scanLaunchPage.target")}</label>
             <select id="sc-t" className="inp" value={id} onChange={(e) => navigate(`/projects/${e.target.value}/scan`)}>
               {projects.map((x) => (
                 <option key={x.id} value={x.id}>
@@ -128,13 +129,13 @@ export default function ScanLaunchPage() {
               <button className="on" type="button" aria-pressed="true">
                 Branch
               </button>
-              <button type="button" disabled title="Not in this build: a diff scan against a base ref. Scan the whole branch.">
+              <button type="button" disabled title={t("scanLaunchPage.not_in_this_build_a")}>
                 Diff
               </button>
             </div>
           </div>
           <div className="fld">
-            <label htmlFor="sc-b">Source</label>
+            <label htmlFor="sc-b">{t("scanLaunchPage.source")}</label>
             <input
               id="sc-b"
               className="inp mono"
@@ -143,7 +144,7 @@ export default function ScanLaunchPage() {
             />
           </div>
           <div className="fld">
-            <label htmlFor="sc-l">Privacy level</label>
+            <label htmlFor="sc-l">{t("scanLaunchPage.privacy_level")}</label>
             <select id="sc-l" className="inp" value={level} onChange={(e) => setLevel(e.target.value as PrivacyLevel)}>
               {PRIVACY_LEVELS.map((l) => (
                 <option key={l} value={l}>
@@ -155,7 +156,7 @@ export default function ScanLaunchPage() {
           </div>
           <div className="g" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
             <div className="fld">
-              <label htmlFor="sc-p">Provider</label>
+              <label htmlFor="sc-p">{t("scanLaunchPage.provider")}</label>
               <select
                 id="sc-p"
                 className="inp"
@@ -177,9 +178,9 @@ export default function ScanLaunchPage() {
               </select>
             </div>
             <div className="fld">
-              <label htmlFor="sc-m">Model</label>
+              <label htmlFor="sc-m">{t("scanLaunchPage.model")}</label>
               <select id="sc-m" className="inp" value={model} disabled={level === "L0" || !provider?.models.length} onChange={(e) => setModel(e.target.value)}>
-                {!provider?.models.length && <option value="">default</option>}
+                {!provider?.models.length && <option value="">{t("scanLaunchPage.default")}</option>}
                 {provider?.models.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -189,12 +190,12 @@ export default function ScanLaunchPage() {
             </div>
           </div>
           <div className="fld">
-            <label htmlFor="sc-r">Model review</label>
+            <label htmlFor="sc-r">{t("scanLaunchPage.model_review")}</label>
             <select id="sc-r" className="inp" value={limit} disabled={level === "L0"} onChange={(e) => setReviewLimit(Number(e.target.value))}>
-              <option value={3}>Quick review · 3 most severe</option>
-              <option value={8}>Standard · the 8 most severe candidates</option>
-              <option value={20}>The 20 most severe candidates</option>
-              <option value={0}>Every candidate</option>
+              <option value={3}>{t("scanLaunchPage.quick_review_3_most_severe")}</option>
+              <option value={8}>{t("scanLaunchPage.standard_the_8_most_severe")}</option>
+              <option value={20}>{t("scanLaunchPage.the_20_most_severe_candidates")}</option>
+              <option value={0}>{t("scanLaunchPage.every_candidate")}</option>
             </select>
             <span className="xs faint">
               {level === "L0"
@@ -208,9 +209,9 @@ export default function ScanLaunchPage() {
             </div>
           )}
           <div className="stack s6">
-            <span className="lbl">Engines</span>
+            <span className="lbl">{t("scanLaunchPage.engines")}</span>
             {ENGINE_GROUPS.map((g) => (
-              <label key={g} className="swrow" title="Every installed engine runs on each scan.">
+              <label key={g} className="swrow" title={t("scanLaunchPage.every_installed_engine_runs_on")}>
                 <input type="checkbox" className="chk" checked readOnly disabled /> {g}
               </label>
             ))}
@@ -252,13 +253,13 @@ export default function ScanLaunchPage() {
         <div className="stack s16">
           <div className="card stack s16">
             <div className="row between">
-              <h2>Pipeline</h2>
-              <span className="sub">Not started</span>
+              <h2>{t("scanLaunchPage.pipeline")}</h2>
+              <span className="sub">{t("scanLaunchPage.not_started")}</span>
             </div>
             <div className="bar">
               <i style={{ width: "0%" }} />
             </div>
-            <div className="pipe-wrap" tabIndex={0} role="region" aria-label="Pipeline stages">
+            <div className="pipe-wrap" tabIndex={0} role="region" aria-label={t("scanLaunchPage.pipeline_stages")}>
               <div className="pipe">
                 {STAGES.map((s) => (
                   <div key={s.n} className={`stage wait${s.guard ? " guardz" : ""}`}>
@@ -283,10 +284,10 @@ export default function ScanLaunchPage() {
               </>
             )}
             <div className="note">
-              <b>What this does not cover.</b>
+              <b>{t("scanLaunchPage.what_this_does_not_cover")}</b>
               <ul>
-                <li>At L2 and L3, control flow, literal shapes and public API names are still visible to the model.</li>
-                <li>The leak check is verbatim only.</li>
+                <li>{t("scanLaunchPage.at_l2_and_l3_control")}</li>
+                <li>{t("scanLaunchPage.the_leak_check_is_verbatim")}</li>
               </ul>
             </div>
           </div>

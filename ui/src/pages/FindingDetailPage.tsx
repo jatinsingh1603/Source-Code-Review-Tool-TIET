@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { t } from "@/i18n";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   useFinding,
@@ -396,8 +397,8 @@ export default function FindingDetailPage() {
             )}
             {can("findings:triage") && (
               <>
-                <Button onClick={() => setDialog("assign")}>Assign</Button>
-                <Button onClick={() => setDialog("suppress")}>Suppress</Button>
+                <Button onClick={() => setDialog("assign")}>{t("findingDetailPage.assign")}</Button>
+                <Button onClick={() => setDialog("suppress")}>{t("findingDetailPage.suppress")}</Button>
               </>
             )}
             {can("github:sync") && (
@@ -425,7 +426,7 @@ export default function FindingDetailPage() {
           <div className="card">
             <div className="card-h">
               <div>
-                <h2>Taint path</h2>
+                <h2>{t("findingDetailPage.taint_path")}</h2>
                 <p className="sub">
                   {taint.length
                     ? `Source to sink across ${files} file${files === 1 ? "" : "s"}. Select a step to jump to the line.`
@@ -469,7 +470,7 @@ export default function FindingDetailPage() {
 
           <div className="card" style={{ paddingTop: 6 }}>
             <Tabs
-              label="Evidence"
+              label={t("findingDetailPage.evidence")}
               value={tab}
               onChange={(t) => setTab(t as Tab)}
               tabs={[
@@ -517,7 +518,7 @@ export default function FindingDetailPage() {
                   {f.evidence?.code ? (
                     <CodeBlock
                       title={<span className="mono">{f.evidence.code.path}</span>}
-                      titleRight={<span className="faint">Local only · never sent</span>}
+                      titleRight={<span className="faint">{t("findingDetailPage.local_only_never_sent")}</span>}
                       lines={f.evidence.code.lines}
                       highlight={f.evidence.code.highlight}
                       anchor="L"
@@ -539,7 +540,7 @@ export default function FindingDetailPage() {
                       startLine={loc?.line ?? 1}
                     />
                   ) : (
-                    <Empty title="No code excerpt">
+                    <Empty title={t("findingDetailPage.no_code_excerpt")}>
                       The original code is only shown to roles allowed to read it.
                     </Empty>
                   )}
@@ -557,7 +558,7 @@ export default function FindingDetailPage() {
           </div>
 
           <div className="card stack">
-            <h2>Impact</h2>
+            <h2>{t("findingDetailPage.impact")}</h2>
             {impact ? (
               <RichText text={impact} />
             ) : (
@@ -567,13 +568,13 @@ export default function FindingDetailPage() {
 
           <div className="card stack">
             <div className="row between">
-              <h2>Remediation</h2>
-              <span className="xs faint">Suggested fix · review before applying</span>
+              <h2>{t("findingDetailPage.remediation")}</h2>
+              <span className="xs faint">{t("findingDetailPage.suggested_fix_review_before_applying")}</span>
             </div>
             {f.remediation || f.llm?.remediation ? (
               <RichText text={(f.remediation ?? f.llm?.remediation)!} />
             ) : (
-              <p className="sm muted">No remediation guidance for this rule yet.</p>
+              <p className="sm muted">{t("findingDetailPage.no_remediation_guidance_for_this")}</p>
             )}
             {f.remediation_example && !(f.remediation ?? "").includes("```") && (
               <CodeBlock
@@ -595,7 +596,7 @@ export default function FindingDetailPage() {
 
           {(f.references ?? []).length > 0 && (
             <div className="card stack">
-              <h2>References</h2>
+              <h2>{t("findingDetailPage.references")}</h2>
               <div className="stack s6 sm">
                 {(f.references ?? []).map((r, i) => {
                   const ref =
@@ -626,13 +627,13 @@ export default function FindingDetailPage() {
 
         <div className="stack s16">
           <div className="card">
-            <h2 style={{ marginBottom: 12 }}>Details</h2>
+            <h2 style={{ marginBottom: 12 }}>{t("findingDetailPage.details")}</h2>
             <dl className="dl">
-              <dt>Status</dt>
+              <dt>{t("findingDetailPage.status")}</dt>
               <dd>
                 <select
                   className="inp sm"
-                  aria-label="Status"
+                  aria-label={t("findingDetailPage.status")}
                   value={f.status}
                   disabled={!can("findings:triage") || patch.isPending}
                   onChange={(e) =>
@@ -647,7 +648,7 @@ export default function FindingDetailPage() {
                   ))}
                 </select>
               </dd>
-              <dt>Assignee</dt>
+              <dt>{t("findingDetailPage.assignee")}</dt>
               <dd className="row">
                 {assigneeName ? (
                   <>
@@ -655,10 +656,10 @@ export default function FindingDetailPage() {
                     {assigneeName}
                   </>
                 ) : (
-                  <span className="faint">Unassigned</span>
+                  <span className="faint">{t("findingDetailPage.unassigned")}</span>
                 )}
               </dd>
-              <dt>Scan</dt>
+              <dt>{t("findingDetailPage.scan")}</dt>
               <dd className="mono sm">
                 <Link
                   to={`/scans/${f.scan_id}`}
@@ -682,46 +683,46 @@ export default function FindingDetailPage() {
               </dd>
               {f.fingerprint && (
                 <>
-                  <dt title="Printed with this finding in every report format">Fingerprint</dt>
+                  <dt title={t("findingDetailPage.printed_with_this_finding_in")}>{t("findingDetailPage.fingerprint")}</dt>
                   <dd className="mono xs" style={{ wordBreak: "break-all" }}>
                     {f.fingerprint}
                   </dd>
                 </>
               )}
-              <dt>Engines</dt>
+              <dt>{t("findingDetailPage.engines")}</dt>
               <dd>
                 {engines.join(", ")}
                 {engines.length > 1 ? ` · merged from ${engines.length}` : ""}
               </dd>
-              <dt>Privacy level</dt>
+              <dt>{t("findingDetailPage.privacy_level")}</dt>
               <dd>{level ? <LevelBadge level={level} name /> : "—"}</dd>
-              <dt>Payload</dt>
+              <dt>{t("findingDetailPage.payload")}</dt>
               <dd>
                 {seq !== null ? (
                   <Link
                     className="mono acc sm"
                     to={`/privacy/ledger?scan=${f.scan_id}&seq=${seq}`}
-                    title="Open this payload in the egress ledger"
+                    title={t("findingDetailPage.open_this_payload_in_the")}
                   >
                     #{fmtSeq(seq)}
                     {ledger.data ? ` · ${fmtHash(ledger.data.entry.payload_hash)}` : ""}
                   </Link>
                 ) : (
-                  <span className="sm faint">Nothing sent</span>
+                  <span className="sm faint">{t("findingDetailPage.nothing_sent")}</span>
                 )}
               </dd>
-              <dt>First seen</dt>
+              <dt>{t("findingDetailPage.first_seen")}</dt>
               <dd className="sm">{fmtDate(f.created_at)}</dd>
               {f.due_at && (
                 <>
-                  <dt>Due</dt>
+                  <dt>{t("findingDetailPage.due")}</dt>
                   <dd className="sm">
                     {fmtDate(f.due_at)}
                     {f.sla_days ? ` · ${f.sla_days}-day SLA` : ""}
                     {f.sla_state === "overdue" ? (
-                      <span className="badc"> · overdue</span>
+                      <span className="badc"> {t("findingDetailPage.overdue")}</span>
                     ) : f.sla_state === "due_soon" ? (
-                      <span className="up"> · due soon</span>
+                      <span className="up"> {t("findingDetailPage.due_soon")}</span>
                     ) : null}
                   </dd>
                 </>
@@ -763,7 +764,7 @@ export default function FindingDetailPage() {
           )}
 
           <div className="card">
-            <h2 style={{ marginBottom: 14 }}>Activity</h2>
+            <h2 style={{ marginBottom: 14 }}>{t("findingDetailPage.activity")}</h2>
             <div className="timeline">
               {hist.map((h, i) => (
                 <div className="tl-i" key={h.id ?? i}>
@@ -785,7 +786,7 @@ export default function FindingDetailPage() {
                 <Avatar name="CodeKavach" />
                 <div>
                   <div>
-                    <b>CodeKavach</b>{" "}
+                    <b>{t("findingDetailPage.codekavach")}</b>{" "}
                     <span className="muted">
                       opened from {scanLabel(f.scan_id)}
                       {f.cvss4_score
@@ -817,7 +818,7 @@ export default function FindingDetailPage() {
                   );
                 }}
               >
-                <label htmlFor="fd-c">Add a comment</label>
+                <label htmlFor="fd-c">{t("findingDetailPage.add_a_comment")}</label>
                 <textarea
                   id="fd-c"
                   className="inp"
@@ -970,7 +971,7 @@ function SawTab({
   const role = useRole();
   if (seq === null) {
     return (
-      <Empty title="Nothing was sent for this finding">
+      <Empty title={t("findingDetailPage.nothing_was_sent_for_this")}>
         The engines' evidence stands on its own: secrets, dependencies and configuration findings
         have no code slice to send, a quick review sends only the most severe candidates, the privacy
         policy can keep a path local (never-send), and at L0 nothing leaves.
@@ -1009,14 +1010,14 @@ function SawTab({
           <Link
             className="mono acc"
             to={`/privacy/ledger?scan=${f.scan_id}&seq=${seq}`}
-            title="Open this payload in the egress ledger"
+            title={t("findingDetailPage.open_this_payload_in_the")}
           >
             #{fmtSeq(seq)}
           </Link>{" "}
           · {lv} {LEVEL_NAME[lv]?.toLowerCase()} · {sent} of {total || "—"} lines · {fmtInt(bytes)}{" "}
           bytes
         </span>
-        <MoreLink to={`/privacy/inspect/${f.scan_id}/${seq}`}>Inspect side by side</MoreLink>
+        <MoreLink to={`/privacy/inspect/${f.scan_id}/${seq}`}>{t("findingDetailPage.inspect_side_by_side")}</MoreLink>
       </div>
       <MarkedCode text={d.payload_text} markup={d.markup} side="payload" />
       <p className="xs faint">
@@ -1045,7 +1046,7 @@ function ReasonTab({
   if (!f.llm && !reviews.length) {
     return (
       <Empty
-        title="No model review"
+        title={t("findingDetailPage.no_model_review")}
         action={onReview ? (reviewing ? "Reviewing…" : "Review with model") : undefined}
         onAction={onReview && !reviewing ? onReview : undefined}
       >
@@ -1067,23 +1068,23 @@ function ReasonTab({
     <div className="stack s16">
       <div className="row" style={{ gap: 24 }}>
         <div>
-          <div className="xs faint">Verdict</div>
+          <div className="xs faint">{t("findingDetailPage.verdict")}</div>
           {v ? <Verdict kind={v.kind} /> : "—"}
         </div>
         <div>
-          <div className="xs faint">Confidence</div>
+          <div className="xs faint">{t("findingDetailPage.confidence")}</div>
           <span className="mono">
             {conf === null ? (f.llm?.confidence ?? "—") : conf.toFixed(2)}
           </span>
         </div>
         <div>
-          <div className="xs faint">Consensus</div>
+          <div className="xs faint">{t("findingDetailPage.consensus")}</div>
           <span className="mono">
             {samples ? `${agree} of ${samples} run${samples === 1 ? "" : "s"} agree` : "—"}
           </span>
         </div>
         <div>
-          <div className="xs faint">Model</div>
+          <div className="xs faint">{t("findingDetailPage.model")}</div>
           <span className="mono sm">
             {f.llm?.model ?? reviews[0]?.model ?? "—"}
             {f.llm?.temperature !== undefined && f.llm?.temperature !== null
@@ -1093,14 +1094,14 @@ function ReasonTab({
         </div>
       </div>
       <div>
-        <h3 style={{ fontSize: 13, marginBottom: 4 }}>Rationale</h3>
+        <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.rationale")}</h3>
         <p className="sm muted" style={{ whiteSpace: "pre-line" }}>
           <Inline text={f.llm?.reasoning ?? reviews[0]?.reasoning ?? "—"} />
         </p>
       </div>
       {(f.exploit_scenario || f.llm?.exploit_scenario || scenario) && (
         <div>
-          <h3 style={{ fontSize: 13, marginBottom: 4 }}>Exploit scenario</h3>
+          <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.exploit_scenario")}</h3>
           <p className="sm muted">
             <Inline text={f.exploit_scenario ?? f.llm?.exploit_scenario ?? scenario ?? ""} />
           </p>
@@ -1111,10 +1112,10 @@ function ReasonTab({
           <table className="tbl">
             <thead>
               <tr>
-                <th>Run</th>
-                <th>Verdict</th>
-                <th className="num">Confidence</th>
-                <th>Payload</th>
+                <th>{t("findingDetailPage.run")}</th>
+                <th>{t("findingDetailPage.verdict")}</th>
+                <th className="num">{t("findingDetailPage.confidence")}</th>
+                <th>{t("findingDetailPage.payload")}</th>
               </tr>
             </thead>
             <tbody>

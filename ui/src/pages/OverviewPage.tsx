@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { t } from "@/i18n";
 import { Link } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useCan } from "@/app/session";
@@ -77,10 +78,10 @@ export default function OverviewPage() {
   if (!loading && scans.length === 0) {
     return (
       <Content>
-        <PageHeader crumbs={crumbs} title="Overview" />
+        <PageHeader crumbs={crumbs} title={t("overviewPage.overview")} />
         <div className="card">
           <Empty
-            title="No scans yet"
+            title={t("overviewPage.no_scans_yet")}
             action="Run a scan"
             to={current ? `/projects/${current.id}/scan` : "/projects/new"}
           >
@@ -107,7 +108,7 @@ export default function OverviewPage() {
     <Content>
       <PageHeader
         crumbs={crumbs}
-        title="Overview"
+        title={t("overviewPage.overview")}
         actions={
           <>
             {last && (
@@ -134,7 +135,7 @@ export default function OverviewPage() {
           <div className="kpi-strip six">
             <Kpi
               to="/findings"
-              label="Open findings"
+              label={t("overviewPage.open_findings")}
               value={fmtInt(open.length)}
               detail={
                 <>
@@ -149,7 +150,7 @@ export default function OverviewPage() {
             <EgressKpi p={privacyQ.data} scan={last} locked={!canPrivacy} />
             <Kpi
               to={canPrivacy ? "/privacy/ledger" : undefined}
-              label="Zero-leak check"
+              label={t("overviewPage.zero_leak_check")}
               value={
                 privacyQ.data?.zero_leak.checked ? fmtInt(privacyQ.data.zero_leak.occurrences) : "—"
               }
@@ -165,7 +166,7 @@ export default function OverviewPage() {
               }
             />
             <Kpi
-              label="Last scan"
+              label={t("overviewPage.last_scan")}
               value={fmtHM(last?.started_at ?? last?.created_at)}
               detail={
                 last
@@ -203,7 +204,7 @@ export default function OverviewPage() {
       </section>
 
       <section className="stack">
-        <SectionHead title="Recent scans" right={<MoreLink to="/scans">All scans</MoreLink>} />
+        <SectionHead title={t("overviewPage.recent_scans")} right={<MoreLink to="/scans">{t("overviewPage.all_scans")}</MoreLink>} />
         {scansQ.isError ? (
           <ErrorBanner
             what="Scans could not be loaded."
@@ -233,7 +234,7 @@ function PrivacyScoreKpi({ p, prev, locked }: { p?: PrivacySummary; prev?: Priva
   return (
     <Kpi
       to={locked ? undefined : "/privacy"}
-      label="Privacy score"
+      label={t("overviewPage.privacy_score")}
       value={score ?? "—"}
       unit="/ 100"
       detailClass={d === null || d === 0 ? undefined : d > 0 ? "down" : "up"}
@@ -285,7 +286,7 @@ function EgressKpi({ p, scan, locked }: { p?: PrivacySummary; scan?: Scan; locke
   return (
     <Kpi
       to={locked ? undefined : "/privacy/ledger"}
-      label="Tokens out, this scan"
+      label={t("overviewPage.tokens_out_this_scan")}
       value={
         tokens === undefined ? "—" : tokens >= 10_000 ? (tokens / 1000).toFixed(1) : fmtInt(tokens)
       }
@@ -321,7 +322,7 @@ function MttrKpi({
   const [shown, unit] = fmtRemediation(value);
   return (
     <Kpi
-      label="Mean time to remediate"
+      label={t("overviewPage.mean_time_to_remediate")}
       value={shown}
       unit={unit}
       detailClass={delta ? (delta < 0 ? "down" : "up") : undefined}
@@ -369,7 +370,7 @@ function TrendCard({ trend, loading }: { trend: TrendPoint[]; loading: boolean }
     <div className="card">
       <div className="card-h">
         <div>
-          <h2>Findings trend</h2>
+          <h2>{t("overviewPage.findings_trend")}</h2>
           <p className="sub">
             Findings found by each scan, by severity;{" "}
             {trend.length === 1 ? "last scan" : `last ${trend.length || 12} scans`}
@@ -397,7 +398,7 @@ function TrendCard({ trend, loading }: { trend: TrendPoint[]; loading: boolean }
       {loading ? (
         <Skeleton rows={2} />
       ) : trend.length === 0 ? (
-        <Empty title="No trend yet">Completed scans of this project appear here.</Empty>
+        <Empty title={t("overviewPage.no_trend_yet")}>{t("overviewPage.completed_scans_of_this_project")}</Empty>
       ) : (
         <>
           <div className="vbars" role="img" aria-label={label}>
@@ -461,15 +462,15 @@ function RiskMatrix({ findings, loading }: { findings: Finding[]; loading: boole
     <div className="card">
       <div className="card-h">
         <div>
-          <h2>Risk matrix</h2>
-          <p className="sub">Likelihood × impact, open findings</p>
+          <h2>{t("overviewPage.risk_matrix")}</h2>
+          <p className="sub">{t("overviewPage.likelihood_impact_open_findings")}</p>
         </div>
       </div>
       {loading ? (
         <Skeleton rows={2} />
       ) : (
         <>
-          <div className="rm" role="group" aria-label="Open findings by likelihood and impact">
+          <div className="rm" role="group" aria-label={t("overviewPage.open_findings_by_likelihood_and")}>
             {grid.map((row, r) => (
               <RmRow key={r} lik={5 - r} row={row} cls={RM[r]!} />
             ))}
@@ -481,8 +482,8 @@ function RiskMatrix({ findings, loading }: { findings: Finding[]; loading: boole
             ))}
           </div>
           <div className="row between xs faint" style={{ marginTop: 8 }}>
-            <span>Likelihood ↑</span>
-            <span>Impact →</span>
+            <span>{t("overviewPage.likelihood")}</span>
+            <span>{t("overviewPage.impact")}</span>
           </div>
         </>
       )}
@@ -543,9 +544,9 @@ function OwaspCard({ findings, loading }: { findings: Finding[]; loading: boolea
         <div>
           {/* No year while loading: the edition comes from the findings, so a guess would flicker. */}
           <h2>{loading ? "OWASP Top 10 coverage" : `OWASP Top 10:${year} coverage`}</h2>
-          <p className="sub">Findings per category and detection source</p>
+          <p className="sub">{t("overviewPage.findings_per_category_and_detection")}</p>
         </div>
-        <MoreLink to="/findings">Open findings</MoreLink>
+        <MoreLink to="/findings">{t("overviewPage.open_findings")}</MoreLink>
       </div>
       {loading ? (
         <Skeleton rows={3} />
@@ -626,12 +627,12 @@ function TopCwes({ findings, loading }: { findings: Finding[]; loading: boolean 
   return (
     <div className="card">
       <div className="card-h">
-        <h2>Top CWEs</h2>
+        <h2>{t("overviewPage.top_cwes")}</h2>
       </div>
       {loading ? (
         <Skeleton />
       ) : top.length === 0 ? (
-        <Empty title="No open findings">Nothing to rank in this scan.</Empty>
+        <Empty title={t("overviewPage.no_open_findings")}>{t("overviewPage.nothing_to_rank_in_this")}</Empty>
       ) : (
         <div className="stack" style={{ gap: 10 }}>
           {top.map(([cwe, e]) => (
@@ -678,8 +679,8 @@ export function GuardCard({
     return (
       <div className="card">
         <div className="card-h">
-          <h2>Privacy guard status</h2>
-          <MoreLink to="/privacy">Details</MoreLink>
+          <h2>{t("overviewPage.privacy_guard_status")}</h2>
+          <MoreLink to="/privacy">{t("overviewPage.details")}</MoreLink>
         </div>
         <Skeleton rows={6} />
       </div>
@@ -687,13 +688,13 @@ export function GuardCard({
   return (
     <div className="card">
       <div className="card-h">
-        <h2>Privacy guard status</h2>
-        <MoreLink to="/privacy">Details</MoreLink>
+        <h2>{t("overviewPage.privacy_guard_status")}</h2>
+        <MoreLink to="/privacy">{t("overviewPage.details")}</MoreLink>
       </div>
       {INVARIANTS.map(([id, title]) => {
         const r = report?.invariants.find((x) => x.id === id);
-        let result: React.ReactNode = <span className="xs faint">not recorded</span>;
-        if (r && recorded) result = r.passed ? "pass" : <span className="note-w">Fail</span>;
+        let result: React.ReactNode = <span className="xs faint">{t("overviewPage.not_recorded")}</span>;
+        if (r && recorded) result = r.passed ? "pass" : <span className="note-w">{t("overviewPage.fail")}</span>;
         else if (id === "I6" && privacy)
           result = privacy.zero_leak.passed ? (
             "pass"
@@ -739,15 +740,15 @@ export function ScansTable({
       <table className="tbl">
         <thead>
           <tr>
-            <th>Scan</th>
-            {showProject && <th>Project</th>}
-            <th>Target</th>
-            <th>Level</th>
-            <th>Provider</th>
-            <th className="num">Findings</th>
-            <th className="num">Payloads</th>
-            <th>Status</th>
-            <th>Started</th>
+            <th>{t("overviewPage.scan")}</th>
+            {showProject && <th>{t("overviewPage.project")}</th>}
+            <th>{t("overviewPage.target")}</th>
+            <th>{t("overviewPage.level")}</th>
+            <th>{t("overviewPage.provider")}</th>
+            <th className="num">{t("overviewPage.findings")}</th>
+            <th className="num">{t("overviewPage.payloads")}</th>
+            <th>{t("overviewPage.status")}</th>
+            <th>{t("overviewPage.started")}</th>
           </tr>
         </thead>
         <tbody>
@@ -788,7 +789,7 @@ export function ScansTable({
         </tbody>
       </table>
       {!loading && scans.length === 0 && (
-        <Empty title="No scans yet">Run a scan to see results here.</Empty>
+        <Empty title={t("overviewPage.no_scans_yet")}>{t("overviewPage.run_a_scan_to_see")}</Empty>
       )}
     </div>
   );

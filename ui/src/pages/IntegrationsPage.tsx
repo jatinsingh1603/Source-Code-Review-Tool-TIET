@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "@/i18n";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useSession } from "@/app/session";
 import { useFindings, usePrivacy } from "@/api/queries";
@@ -85,15 +86,15 @@ export default function IntegrationsPage() {
 
   return (
     <Content>
-      <PageHeader crumbs={[{ label: project?.name ?? "Project", to: "/" }, { label: "Integrations" }]} title="Integrations" />
+      <PageHeader crumbs={[{ label: project?.name ?? "Project", to: "/" }, { label: "Integrations" }]} title={t("integrationsPage.integrations")} />
       <section className="g g-side">
         <div className="card stack s16">
           <div className="row between">
             <div className="row" style={{ gap: 10 }}>
-              <span className="provlogo">GH</span>
+              <span className="provlogo">{t("integrationsPage.gh")}</span>
               <div>
-                <b>GitHub</b>
-                <div className="xs faint">Issues through the REST API · token reference on the server</div>
+                <b>{t("integrationsPage.github")}</b>
+                <div className="xs faint">{t("integrationsPage.issues_through_the_rest_api")}</div>
               </div>
             </div>
             <div className="row">
@@ -137,10 +138,10 @@ export default function IntegrationsPage() {
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Finding status</th>
-                    <th><span className="sr-only">Maps to</span></th>
-                    <th>Board column</th>
-                    <th className="num">Cards</th>
+                    <th>{t("integrationsPage.finding_status")}</th>
+                    <th><span className="sr-only">{t("integrationsPage.maps_to")}</span></th>
+                    <th>{t("integrationsPage.board_column")}</th>
+                    <th className="num">{t("integrationsPage.cards")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -163,38 +164,38 @@ export default function IntegrationsPage() {
         <div className="stack s16">
           <div className="card stack">
             <div className="row between">
-              <b>VS Code extension</b>
+              <b>{t("integrationsPage.vs_code_extension")}</b>
               <span className="chip">v0.1.0</span>
             </div>
-            <p className="sub">See findings inline, open Privacy Inspect for the current file and run L0 scans before you commit.</p>
+            <p className="sub">{t("integrationsPage.see_findings_inline_open_privacy")}</p>
             <p className="xs faint">
-              Build it from <span className="mono">extensions/vscode</span> in the repository and install the VSIX.
+              Build it from <span className="mono">{t("integrationsPage.extensions_vscode")}</span> in the repository and install the VSIX.
             </p>
           </div>
           <div className="card stack">
             <div className="row between">
-              <b>Local MCP server</b>
+              <b>{t("integrationsPage.local_mcp_server")}</b>
               <span className="st sm">
                 <span className="dot" />
                 stdio · start locally
               </span>
             </div>
-            <p className="sub">Lets a local coding assistant query findings and the ledger. Read-only, no vault access (I3).</p>
-            <div className="code cmd">codekavach-mcp</div>
+            <p className="sub">{t("integrationsPage.lets_a_local_coding_assistant")}</p>
+            <div className="code cmd">{t("integrationsPage.codekavach_mcp")}</div>
           </div>
           <div className="card stack">
-            <b>CI badge</b>
+            <b>{t("integrationsPage.ci_badge")}</b>
             {!findings ? (
               <Skeleton />
             ) : (
               <div className="row">
                 <span className="ci-badge">
-                  <span>codekavach</span>
+                  <span>{t("integrationsPage.codekavach")}</span>
                   <span className={crit ? "bad" : "ok"}>{crit} critical</span>
                 </span>
                 {privacy && (
                   <span className="ci-badge">
-                    <span>privacy</span>
+                    <span>{t("integrationsPage.privacy")}</span>
                     <span className={privacy.zero_leak.occurrences ? "bad" : "ok"}>
                       {privacy.level} · {privacy.zero_leak.occurrences} leaks
                     </span>
@@ -202,15 +203,15 @@ export default function IntegrationsPage() {
                 )}
               </div>
             )}
-            <p className="xs faint">From the latest scan. The GitHub Action exposes the same counts as step outputs.</p>
+            <p className="xs faint">{t("integrationsPage.from_the_latest_scan_the")}</p>
           </div>
         </div>
       </section>
 
       <section className="g g-2">
-        <Snippet title="GitHub Action" path=".github/workflows/codekavach.yml" text={ACTION_YML} />
+        <Snippet title={t("integrationsPage.github_action")} path=".github/workflows/codekavach.yml" text={ACTION_YML} />
         <div>
-          <Snippet title="Pre-commit hook" path=".pre-commit-config.yaml" text={PRECOMMIT} />
+          <Snippet title={t("integrationsPage.pre_commit_hook")} path=".pre-commit-config.yaml" text={PRECOMMIT} />
           <p className="xs faint" style={{ marginTop: 8 }}>
             Runs deterministic engines only: nothing leaves the developer's machine on commit.
           </p>

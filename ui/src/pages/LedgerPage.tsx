@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useSearchParams } from "react-router-dom";
 import { useCan, useRole } from "@/app/session";
 import { useSelectedScan } from "@/app/useSelectedScan";
@@ -151,11 +152,11 @@ export default function LedgerPage() {
       <div className="ph">
         <div>
           <div className="crumb">
-            <Link to="/privacy">Privacy</Link>
+            <Link to="/privacy">{t("ledgerPage.privacy")}</Link>
             <span>/</span>
-            <span>Egress Ledger</span>
+            <span>{t("ledgerPage.egress_ledger")}</span>
           </div>
-          <h1>Egress Ledger</h1>
+          <h1>{t("ledgerPage.egress_ledger")}</h1>
           <p className="sub" style={{ marginTop: 4 }}>
             Every outbound payload, hash-chained in order.{" "}
             {scanId && (
@@ -242,7 +243,7 @@ export default function LedgerPage() {
             </div>
           </div>
           <div>
-            <div className="xs faint">Chain links</div>
+            <div className="xs faint">{t("ledgerPage.chain_links")}</div>
             <StatusDot tone={chainOk === false ? "bad" : "ok"} className="sm">
               {chainOk === false
                 ? "broken"
@@ -250,7 +251,7 @@ export default function LedgerPage() {
             </StatusDot>
           </div>
           <div>
-            <div className="xs faint">Payload hashes</div>
+            <div className="xs faint">{t("ledgerPage.payload_hashes")}</div>
             <StatusDot tone={chainOk === false ? "bad" : "ok"} className="sm">
               {fmtInt(sent)} sent
               {result?.hashes_ok !== undefined &&
@@ -263,7 +264,7 @@ export default function LedgerPage() {
             </StatusDot>
           </div>
           <div>
-            <div className="xs faint">Zero-leak check</div>
+            <div className="xs faint">{t("ledgerPage.zero_leak_check")}</div>
             <StatusDot tone={z?.passed ? "ok" : z?.checked ? "bad" : "neutral"} className="sm">
               {result?.terms_checked !== undefined
                 ? `${fmtInt(result.terms_found ?? 0)} of ${fmtInt(result.terms_checked)} terms, verbatim`
@@ -278,7 +279,7 @@ export default function LedgerPage() {
         <div className="banner warn sm">
           <span>
             <b>{scan?.provider === "mock" ? "Mock provider" : "Dry run"}:</b> the ledger shows what{" "}
-            <i>would</i> have been sent. Nothing left this machine.
+            <i>{t("ledgerPage.would")}</i> have been sent. Nothing left this machine.
           </span>
         </div>
       )}
@@ -297,8 +298,8 @@ export default function LedgerPage() {
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Hash, finding or sequence"
-                aria-label="Filter by hash, finding or sequence"
+                placeholder={t("ledgerPage.hash_finding_or_sequence")}
+                aria-label={t("ledgerPage.filter_by_hash_finding_or")}
                 style={{
                   border: 0,
                   outline: 0,
@@ -312,7 +313,7 @@ export default function LedgerPage() {
             </label>
             <FilterMenu
               all
-              label="Status"
+              label={t("ledgerPage.status")}
               value={status}
               onChange={setStatus}
               options={[...new Set(entries.map((e) => (e.outcome ?? "sent").split(":")[0]!))].map(
@@ -325,7 +326,7 @@ export default function LedgerPage() {
             />
             <FilterMenu
               all
-              label="Provider"
+              label={t("ledgerPage.provider")}
               value={prov}
               onChange={setProv}
               options={[...new Set(entries.map((e) => e.provider))].map((p) => ({
@@ -346,13 +347,13 @@ export default function LedgerPage() {
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Seq</th>
-                    <th>Time</th>
-                    <th>Provider · model</th>
-                    <th>Payload hash</th>
+                    <th>{t("ledgerPage.seq")}</th>
+                    <th>{t("ledgerPage.time")}</th>
+                    <th>{t("ledgerPage.provider_model")}</th>
+                    <th>{t("ledgerPage.payload_hash")}</th>
                     <th className="num">{hasBytes ? "Bytes" : "Tokens"}</th>
-                    <th>Chain hash</th>
-                    <th>Status</th>
+                    <th>{t("ledgerPage.chain_hash")}</th>
+                    <th>{t("ledgerPage.status")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -379,7 +380,7 @@ export default function LedgerPage() {
                           </td>
                           <td>
                             {e.outcome?.startsWith("blocked") ? (
-                              <span className="faint sm">none</span>
+                              <span className="faint sm">{t("ledgerPage.none")}</span>
                             ) : (
                               <Hash value={e.payload_hash} copy={false} />
                             )}
@@ -406,7 +407,7 @@ export default function LedgerPage() {
                 </tbody>
               </table>
               {!ledgerQ.isLoading && scanId && entries.length === 0 && (
-                <Empty title="No payloads left this machine">
+                <Empty title={t("ledgerPage.no_payloads_left_this_machine")}>
                   {scan?.privacy_level === "L0"
                     ? "This scan ran at L0. The ledger holds no payloads."
                     : scan?.privacy_level === "L4" && privacy?.withheld
@@ -417,7 +418,7 @@ export default function LedgerPage() {
                 </Empty>
               )}
               {!ledgerQ.isLoading && entries.length > 0 && filtered.length === 0 && (
-                <Empty title="No records match">
+                <Empty title={t("ledgerPage.no_records_match")}>
                   Nothing in this scan&apos;s {fmtInt(entries.length)} records matches the search or
                   filters.{" "}
                   <button
@@ -435,7 +436,7 @@ export default function LedgerPage() {
                 </Empty>
               )}
               {!scansLoading && !scanId && !scans.length && (
-                <Empty title="No scans yet" action="Run a scan" to="/projects/new" />
+                <Empty title={t("ledgerPage.no_scans_yet")} action="Run a scan" to="/projects/new" />
               )}
             </div>
           )}
@@ -456,7 +457,7 @@ export default function LedgerPage() {
           <div className="card stack">
             <div className="row between">
               <h2>Record {fmtSeq(seq)}</h2>
-              <IconButton label="Close record" onClick={() => setSeq(null)}>
+              <IconButton label={t("ledgerPage.close_record")} onClick={() => setSeq(null)}>
                 <Icon name="close" />
               </IconButton>
             </div>
@@ -472,7 +473,7 @@ export default function LedgerPage() {
             ) : (
               <>
                 <dl className="dl sm">
-                  <dt>Finding</dt>
+                  <dt>{t("ledgerPage.finding")}</dt>
                   <dd>
                     {detail.data.entry.finding_id ? (
                       <Link
@@ -486,23 +487,23 @@ export default function LedgerPage() {
                       <span className="faint">—</span>
                     )}
                   </dd>
-                  <dt>Level</dt>
+                  <dt>{t("ledgerPage.level")}</dt>
                   <dd>
                     <LevelBadge level={detail.data.entry.level} name />
                   </dd>
-                  <dt>Payload</dt>
+                  <dt>{t("ledgerPage.payload")}</dt>
                   <dd>
                     <Hash value={detail.data.entry.payload_hash} />
                   </dd>
-                  <dt>Previous</dt>
+                  <dt>{t("ledgerPage.previous")}</dt>
                   <dd>
                     <Hash value={detail.data.entry.prev_hash} />
                   </dd>
-                  <dt>Chain</dt>
+                  <dt>{t("ledgerPage.chain")}</dt>
                   <dd>
                     <Hash value={detail.data.entry.entry_hash} />
                   </dd>
-                  <dt>Leak check</dt>
+                  <dt>{t("ledgerPage.leak_check")}</dt>
                   <dd>
                     {z?.checked
                       ? `${fmtInt(z.occurrences)} of ${fmtInt(z.checked)} terms`
@@ -512,7 +513,7 @@ export default function LedgerPage() {
                 {detail.data.payload_text ? (
                   <div>
                     <div className="code-h">
-                      <span className="sm">Payload · read-only</span>
+                      <span className="sm">{t("ledgerPage.payload_read_only")}</span>
                       <span className="xs faint">
                         {fmtInt(detail.data.entry.bytes ?? byteLength(detail.data.payload_text))} B
                       </span>
@@ -532,7 +533,7 @@ export default function LedgerPage() {
                     />
                   </div>
                 ) : (
-                  <p className="sm muted">No payload body for this record.</p>
+                  <p className="sm muted">{t("ledgerPage.no_payload_body_for_this")}</p>
                 )}
                 {detail.data.entry.outcome === "completed" && detail.data.entry.ref_seq ? (
                   <MoreLink to={`/privacy/inspect/${scanId}/${detail.data.entry.ref_seq}`}>

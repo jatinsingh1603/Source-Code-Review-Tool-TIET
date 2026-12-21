@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useCancelScan, usePrivacy, useProject, useProviders, useScan } from "@/api/queries";
@@ -206,7 +207,7 @@ export default function ScanPage() {
   if (scanQ.isError) {
     return (
       <Content>
-        <PageHeader crumbs={[{ label: "Scans", to: "/scans" }, { label: scanLabel(id) }]} title="Scan" />
+        <PageHeader crumbs={[{ label: "Scans", to: "/scans" }, { label: scanLabel(id) }]} title={t("scanPage.scan")} />
         <ErrorBanner what="This scan could not be loaded." error={scanQ.error} onRetry={() => void scanQ.refetch()} back={{ label: "All scans", to: "/scans" }} />
       </Content>
     );
@@ -301,17 +302,17 @@ export default function ScanPage() {
         <div className="stack s16">
           <div className="card stack s16">
             <div className="row between">
-              <h2>Pipeline</h2>
+              <h2>{t("scanPage.pipeline")}</h2>
               <span className="sub">
                 {running || finished
                   ? `Stage ${Math.max(1, stageNo)} of 9 · ${Math.round(progress)}%`
                   : `Stopped at stage ${Math.min(9, stages.findIndex((x) => x.state === "stop") + 1 || stageNo + 1)} of 9`}
               </span>
             </div>
-            <div className="bar" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} aria-label="Scan progress">
+            <div className="bar" role="progressbar" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100} aria-label={t("scanPage.scan_progress")}>
               <i style={{ width: `${progress}%` }} />
             </div>
-            <div className="pipe-wrap" tabIndex={0} role="region" aria-label="Pipeline stages">
+            <div className="pipe-wrap" tabIndex={0} role="region" aria-label={t("scanPage.pipeline_stages")}>
               <div className="pipe">
                 {stages.map((s) => (
                   <div
@@ -333,40 +334,40 @@ export default function ScanPage() {
           <div className="card">
             <div className="card-h">
               <div>
-                <h2>Egress meter</h2>
-                <p className="sub">What left during this scan, checked as it left</p>
+                <h2>{t("scanPage.egress_meter")}</h2>
+                <p className="sub">{t("scanPage.what_left_during_this_scan")}</p>
               </div>
-              {can("privacy:read") && <MoreLink to={`/privacy/ledger?scan=${scan.id}`}>Open ledger</MoreLink>}
+              {can("privacy:read") && <MoreLink to={`/privacy/ledger?scan=${scan.id}`}>{t("scanPage.open_ledger")}</MoreLink>}
             </div>
             {scan.privacy_level === "L0" ? (
-              <Empty title="Nothing leaves at L0">This scan uses local engines only; no payload is prepared.</Empty>
+              <Empty title={t("scanPage.nothing_leaves_at_l0")}>{t("scanPage.this_scan_uses_local_engines")}</Empty>
             ) : !p && egress ? (
               <div className="kpi-strip boxed">
                 <div className="kpi">
-                  <div className="k-l">Payloads</div>
+                  <div className="k-l">{t("scanPage.payloads")}</div>
                   <div className="k-v">
                     {fmtInt(egress.payloads)} <small>/ {fmtInt(egress.total)}</small>
                   </div>
                 </div>
                 <div className="kpi">
-                  <div className="k-l">Bytes out</div>
+                  <div className="k-l">{t("scanPage.bytes_out")}</div>
                   <div className="k-v">{egressFinal?.bytes_sent !== undefined ? fmtBytes(egressFinal.bytes_sent).v : "—"} <small>{egressFinal?.bytes_sent !== undefined ? fmtBytes(egressFinal.bytes_sent).unit : ""}</small></div>
-                  {egressFinal?.bytes_sent === undefined && <div className="k-d">totalled after the last payload</div>}
+                  {egressFinal?.bytes_sent === undefined && <div className="k-d">{t("scanPage.totalled_after_the_last_payload")}</div>}
                 </div>
                 <div className="kpi">
-                  <div className="k-l">Secrets checked</div>
+                  <div className="k-l">{t("scanPage.secrets_checked")}</div>
                   <div className="k-v">{egressFinal?.secrets_checked !== undefined ? fmtInt(egressFinal.secrets_checked) : "—"}</div>
-                  <div className="k-d">checked as each payload left</div>
+                  <div className="k-d">{t("scanPage.checked_as_each_payload_left")}</div>
                 </div>
                 <div className="kpi">
-                  <div className="k-l">Domain terms in payloads</div>
+                  <div className="k-l">{t("scanPage.domain_terms_in_payloads")}</div>
                   <div className="k-v">{egressFinal?.terms_found !== undefined ? fmtInt(egressFinal.terms_found) : "—"}</div>
                   <div className="k-d">{egressFinal?.terms_checked !== undefined ? `${fmtInt(egressFinal.terms_checked)} listed terms` : "after the ledger check"}</div>
                 </div>
               </div>
             ) : !p ? (
               running ? (
-                <p className="sm muted">Counts appear here as soon as the privacy step has written the ledger.</p>
+                <p className="sm muted">{t("scanPage.counts_appear_here_as_soon")}</p>
               ) : privacyQ.isLoading ? (
                 <Skeleton />
               ) : (
@@ -379,7 +380,7 @@ export default function ScanPage() {
             ) : (
               <div className="kpi-strip boxed">
                 <div className="kpi">
-                  <div className="k-l">Payloads</div>
+                  <div className="k-l">{t("scanPage.payloads")}</div>
                   <div className="k-v">
                     {fmtInt(p.payloads)} <small>/ {fmtInt(p.payloads + (p.blocked ?? 0))}</small>
                   </div>
@@ -394,12 +395,12 @@ export default function ScanPage() {
                   {p.lines_sent !== undefined && p.lines_sent !== null && <div className="k-d">{fmtInt(p.lines_sent)} lines</div>}
                 </div>
                 <div className="kpi">
-                  <div className="k-l">Secrets redacted</div>
+                  <div className="k-l">{t("scanPage.secrets_redacted")}</div>
                   <div className="k-v">{fmtInt(Object.values(p.placeholders_by_type ?? {}).reduce((a, b) => a + b, 0))}</div>
-                  <div className="k-d">replaced before sending</div>
+                  <div className="k-d">{t("scanPage.replaced_before_sending")}</div>
                 </div>
                 <div className="kpi">
-                  <div className="k-l">Domain terms in payloads</div>
+                  <div className="k-l">{t("scanPage.domain_terms_in_payloads")}</div>
                   <div className="k-v">{fmtInt(p.zero_leak.occurrences)}</div>
                   <div className="k-d">{fmtInt(p.zero_leak.checked)} listed terms</div>
                 </div>
@@ -409,7 +410,7 @@ export default function ScanPage() {
 
           <div className="card">
             <div className="card-h">
-              <h2>Log</h2>
+              <h2>{t("scanPage.log")}</h2>
               <div className="row">
                 <span className="xs faint">{running ? "streaming" : ready ? `${lines.length} lines` : "loading"}</span>
                 <Button size="sm" onClick={download} disabled={!lines.length}>
@@ -434,8 +435,8 @@ export default function ScanPage() {
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Cancel this scan?"
-        description="Stages that have not started will not run. Payloads already recorded stay in the ledger."
+        title={t("scanPage.cancel_this_scan")}
+        description={t("scanPage.stages_that_have_not_started")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(false)}>
@@ -477,19 +478,19 @@ function LaunchSummary({
 }) {
   const rules = scan.rules ?? [];
   return (
-    <form className="card stack s16 locked" aria-label="Scan configuration" onSubmit={(e) => e.preventDefault()}>
+    <form className="card stack s16 locked" aria-label={t("scanPage.scan_configuration")} onSubmit={(e) => e.preventDefault()}>
       <div className="row between">
-        <h2>Launch settings</h2>
+        <h2>{t("scanPage.launch_settings")}</h2>
         <span className="xs faint">{scan.status === "running" || scan.status === "queued" ? "locked while running" : "as launched"}</span>
       </div>
       <div className="fld">
-        <label htmlFor="sc-t">Target</label>
+        <label htmlFor="sc-t">{t("scanPage.target")}</label>
         <select id="sc-t" className="inp" disabled value="x">
           <option value="x">{projectName ?? scan.project_id}</option>
         </select>
       </div>
       <div className="fld">
-        <span className="lbl">Mode</span>
+        <span className="lbl">{t("scanPage.mode")}</span>
         <div className="seg">
           <button className={scan.mode !== "diff" ? "on" : undefined} type="button" disabled>
             Branch
@@ -500,11 +501,11 @@ function LaunchSummary({
         </div>
       </div>
       <div className="fld">
-        <label htmlFor="sc-b">Source</label>
+        <label htmlFor="sc-b">{t("scanPage.source")}</label>
         <input id="sc-b" className="inp mono" disabled value={source ?? ""} />
       </div>
       <div className="fld">
-        <label htmlFor="sc-l">Privacy level</label>
+        <label htmlFor="sc-l">{t("scanPage.privacy_level")}</label>
         <select id="sc-l" className="inp" disabled value="x">
           <option value="x">
             {scan.privacy_level} · {LEVEL_NAME[scan.privacy_level]}
@@ -514,20 +515,20 @@ function LaunchSummary({
       </div>
       <div className="g" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 10 }}>
         <div className="fld">
-          <label htmlFor="sc-p">Provider</label>
+          <label htmlFor="sc-p">{t("scanPage.provider")}</label>
           <select id="sc-p" className="inp" disabled value="x" title={providerName(scanProviderId(scan), providers as never)}>
             <option value="x">{shortProviderName(providerName(scanProviderId(scan), providers as never))}</option>
           </select>
         </div>
         <div className="fld">
-          <label htmlFor="sc-m">Model</label>
+          <label htmlFor="sc-m">{t("scanPage.model")}</label>
           <select id="sc-m" className="inp" disabled value="x">
             <option value="x">{scan.model ?? "default"}</option>
           </select>
         </div>
       </div>
       <div className="stack s6">
-        <span className="lbl">Engines</span>
+        <span className="lbl">{t("scanPage.engines")}</span>
         {(Array.isArray(scan.engines) && scan.engines.length && typeof scan.engines[0] === "object"
           ? (scan.engines as { id: string; status: string }[]).map((e) => `${ENGINE_NAME[e.id] ?? e.id}${e.status === "succeeded" ? "" : ` · ${e.status}`}`)
           : ENGINE_GROUPS

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useSession } from "@/app/session";
@@ -39,11 +40,11 @@ export function ScansPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: "Scans" }]}
-        title="Scans"
+        title={t("listPages.scans")}
         actions={
           <>
-            <select className="inp" style={{ width: 220 }} aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}>
-              <option value="">All projects</option>
+            <select className="inp" style={{ width: 220 }} aria-label={t("listPages.project")} value={project} onChange={(e) => setProject(e.target.value)}>
+              <option value="">{t("listPages.all_projects")}</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -76,7 +77,7 @@ export function ProjectsPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: "Projects" }]}
-        title="Projects"
+        title={t("listPages.projects")}
         actions={
           can("projects:write") && (
             <ButtonLink variant="primary" to="/projects/new">
@@ -89,14 +90,14 @@ export function ProjectsPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Project</th>
-              <th>Source</th>
-              <th>Languages</th>
-              <th className="num">Files</th>
-              <th className="num">Scans</th>
-              <th>Last scan</th>
-              <th>Level</th>
-              <th>Status</th>
+              <th>{t("listPages.project")}</th>
+              <th>{t("listPages.source")}</th>
+              <th>{t("listPages.languages")}</th>
+              <th className="num">{t("listPages.files")}</th>
+              <th className="num">{t("listPages.scans")}</th>
+              <th>{t("listPages.last_scan")}</th>
+              <th>{t("listPages.level")}</th>
+              <th>{t("listPages.status")}</th>
             </tr>
           </thead>
           <tbody>
@@ -129,14 +130,14 @@ export function ProjectsPage() {
                     )}
                   </td>
                   <td>{p.last_scan ? <LevelBadge level={p.last_scan.privacy_level} /> : "—"}</td>
-                  <td>{p.last_scan ? <ScanStatusBadge status={p.last_scan.status} error={p.last_scan.error} /> : <span className="faint sm">No scans</span>}</td>
+                  <td>{p.last_scan ? <ScanStatusBadge status={p.last_scan.status} error={p.last_scan.error} /> : <span className="faint sm">{t("listPages.no_scans")}</span>}</td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
         {!loading && projects.length === 0 && (
-          <Empty title="No projects yet" action="Set up a project" onAction={() => navigate("/projects/new")}>
+          <Empty title={t("listPages.no_projects_yet")} action="Set up a project" onAction={() => navigate("/projects/new")}>
             Connect a repository to start a review.
           </Empty>
         )}
@@ -196,29 +197,29 @@ export function ProjectDetailPage() {
           <Skeleton />
         ) : (
           <dl className="dl">
-            <dt>Source</dt>
+            <dt>{t("listPages.source")}</dt>
             <dd className="mono sm">
               {src?.type}
               {src?.path ? ` · ${src.path}` : ""}
               {src?.url ? ` · ${src.url}` : ""}
               {src?.ref ? ` · ${src.ref}` : ""}
             </dd>
-            <dt>Languages</dt>
+            <dt>{t("listPages.languages")}</dt>
             <dd>{(p.languages ?? []).map(languageLabel).join(", ") || "—"}</dd>
-            <dt>Files</dt>
+            <dt>{t("listPages.files")}</dt>
             <dd className="mono">{fmtInt(p.files)}</dd>
-            <dt>Created</dt>
+            <dt>{t("listPages.created")}</dt>
             <dd className="sm">{fmtShort(p.created_at)}</dd>
           </dl>
         )}
       </div>
-      <h2 style={{ fontSize: 14, fontWeight: 600 }}>Scans</h2>
+      <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("listPages.scans")}</h2>
       <ScansTable scans={sortScans(scansQ.data ?? [])} providers={providers} loading={scansQ.isLoading} />
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}
-        title="Delete this project?"
-        description="Its scans, findings and ledgers are removed from this server. Reports already downloaded are unaffected."
+        title={t("listPages.delete_this_project")}
+        description={t("listPages.its_scans_findings_and_ledgers")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setConfirm(false)}>
@@ -249,9 +250,9 @@ export function ProjectDetailPage() {
 export function NotFoundPage() {
   return (
     <Content>
-      <h1 className="sr-only">Page not found</h1>
+      <h1 className="sr-only">{t("listPages.page_not_found")}</h1>
       <div className="card">
-        <Empty title="Page not found" action="Back to Overview" to="/">
+        <Empty title={t("listPages.page_not_found")} action="Back to Overview" to="/">
           This address does not match any screen.
         </Empty>
       </div>

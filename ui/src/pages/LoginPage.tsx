@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { t } from "@/i18n";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "@/app/session";
 import { signOutNotice } from "@/app/tab-sync";
@@ -79,7 +80,7 @@ export default function LoginPage() {
       >
         <div className="row" style={{ gap: 12 }}>
           <Logo size={32} />
-          <span style={{ fontSize: 20, fontWeight: 700 }}>CodeKavach</span>
+          <span style={{ fontSize: 20, fontWeight: 700 }}>{t("loginPage.codekavach")}</span>
           <span style={{ fontFamily: "'Noto Sans Devanagari', sans-serif", color: "var(--muted)" }}>कवच</span>
         </div>
         <div className="stack s20" style={{ maxWidth: 560 }}>
@@ -93,44 +94,44 @@ export default function LoginPage() {
           <div className="stack s6">
             <div className="guard">
               <span className="gid">L3</span>
-              <span className="gt">Minimal slice by default. No whole files.</span>
+              <span className="gt">{t("loginPage.minimal_slice_by_default_no")}</span>
             </div>
             <div className="guard">
               <span className="gid">I4</span>
-              <span className="gt">Any privacy-step failure aborts the request.</span>
+              <span className="gt">{t("loginPage.any_privacy_step_failure_aborts")}</span>
             </div>
             <div className="guard">
               <span className="gid">I6</span>
-              <span className="gt">Ledger payloads checked for listed terms of 4+ characters.</span>
+              <span className="gt">{t("loginPage.ledger_payloads_checked_for_listed")}</span>
             </div>
           </div>
         </div>
-        <div className="xs faint">OWASP Code Review Guide · ASVS · CWE · CVSS 4.0 · SARIF 2.1.0 · NIST SSDF</div>
+        <div className="xs faint">{t("loginPage.owasp_code_review_guide_asvs")}</div>
       </section>
       <section
         style={{ flex: "1 1 440px", display: "flex", alignItems: "center", justifyContent: "center", padding: "48px 24px", minWidth: 0 }}
       >
         <form className="card stack s16" style={{ width: "100%", maxWidth: 420, padding: 28 }} onSubmit={submit} noValidate>
           <div>
-            <h2 style={{ fontSize: 20, fontWeight: 650 }}>Sign in</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 650 }}>{t("loginPage.sign_in")}</h2>
             <p className="sub" style={{ marginTop: 4 }}>
               {HOSTED_PREVIEW ? "Hosted preview · sample data in this browser" : `Use your account on this server · ${host}`}
             </p>
           </div>
           {expired && !signedOutElsewhere && !error && (
-            <div className="banner warn sm">Your session has ended. Sign in again; you will return to the page you were on.</div>
+            <div className="banner warn sm">{t("loginPage.your_session_has_ended_sign")}</div>
           )}
           {signedOutElsewhere && !error && (
-            <div className="banner sm">You signed out in another tab. Sign in again to continue.</div>
+            <div className="banner sm">{t("loginPage.you_signed_out_in_another")}</div>
           )}
           {api.isMock && !error && (
             <div className="banner info sm">
-              Sample data in your browser. Sign in as <b>admin</b> / <b>kavach-admin</b> (also auditor, developer or viewer
+              Sample data in your browser. Sign in as <b>{t("loginPage.admin")}</b> / <b>{t("loginPage.kavach_admin")}</b> (also auditor, developer or viewer
               with <b>kavach-&lt;role&gt;</b>), or choose Explore the preview.
             </div>
           )}
           <div className="fld">
-            <label htmlFor="em">Email or username</label>
+            <label htmlFor="em">{t("loginPage.email_or_username")}</label>
             <input
               id="em"
               className="inp"
@@ -142,7 +143,7 @@ export default function LoginPage() {
             />
           </div>
           <div className="fld">
-            <label htmlFor="pw">Password</label>
+            <label htmlFor="pw">{t("loginPage.password")}</label>
             <input
               id="pw"
               className="inp"
@@ -158,7 +159,7 @@ export default function LoginPage() {
               <input type="checkbox" className="chk" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember
               this device
             </label>
-            <span className="sm faint" title="Ask an administrator to reset your password in Admin → Users and roles.">
+            <span className="sm faint" title={t("loginPage.ask_an_administrator_to_reset")}>
               Forgot password? Ask an admin.
             </span>
           </div>

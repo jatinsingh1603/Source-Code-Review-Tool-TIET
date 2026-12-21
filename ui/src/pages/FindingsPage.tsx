@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { qk, useFindings, useUsers } from "@/api/queries";
@@ -412,7 +413,7 @@ export default function FindingsPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: scan?.project_name ?? current?.name ?? "Project", to: "/" }, { label: "Findings" }]}
-        title="Findings"
+        title={t("findingsPage.findings")}
         actions={
           <>
             {scan && (
@@ -431,7 +432,7 @@ export default function FindingsPage() {
             <Button onClick={exportCsv} disabled={!scanId}>
               Export CSV
             </Button>
-            <Button disabled title="SARIF import is not available on this server yet.">
+            <Button disabled title={t("findingsPage.sarif_import_is_not_available")}>
               Upload SARIF
             </Button>
           </>
@@ -442,11 +443,11 @@ export default function FindingsPage() {
         <div className="banner warn sm">
           This is an earlier scan of {scan?.project_name ?? current?.name ?? "this project"}. Status changes made here are not copied to the latest
           scan, {scanLabel(newest!.id)};{" "}
-          <Link to={`/findings?scan=${newest!.id}`}>triage the latest scan</Link> so the decisions carry into future scans.
+          <Link to={`/findings?scan=${newest!.id}`}>{t("findingsPage.triage_the_latest_scan")}</Link> so the decisions carry into future scans.
         </div>
       )}
       <Tabs
-        label="Saved views"
+        label={t("findingsPage.saved_views")}
         value={savedView ? rawView : view}
         onChange={openView}
         tabs={[
@@ -477,42 +478,42 @@ export default function FindingsPage() {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Filter by title, file or ID"
-            aria-label="Filter by title, file or ID"
+            placeholder={t("findingsPage.filter_by_title_file_or")}
+            aria-label={t("findingsPage.filter_by_title_file_or")}
             style={{ border: 0, outline: 0, background: "transparent", font: "inherit", color: "var(--text)", flex: 1, minWidth: 0 }}
           />
         </label>
         <FilterMenu
-          label="Severity"
+          label={t("findingsPage.severity")}
           value={list("severity")}
           onChange={(v) => setParam("severity", v.join(",") || null)}
           options={sevOrder
             .map((s) => ({ value: s, label: SEVERITY_LABEL[s], count: inTab.filter((f) => f.severity === s).length }))
             .filter((o) => o.count || list("severity").includes(o.value))}
         />
-        <FilterMenu label="CWE" value={list("cwe")} onChange={(v) => setParam("cwe", v.join(",") || null)} options={opts("cwe")} />
-        <FilterMenu label="OWASP" value={list("owasp")} onChange={(v) => setParam("owasp", v.join(",") || null)} options={opts("owasp")} />
+        <FilterMenu label={t("findingsPage.cwe")} value={list("cwe")} onChange={(v) => setParam("cwe", v.join(",") || null)} options={opts("cwe")} />
+        <FilterMenu label={t("findingsPage.owasp")} value={list("owasp")} onChange={(v) => setParam("owasp", v.join(",") || null)} options={opts("owasp")} />
         <FilterMenu
-          label="Engine"
+          label={t("findingsPage.engine")}
           value={list("engine")}
           onChange={(v) => setParam("engine", v.join(",") || null)}
           options={opts("engine", (v) => engineLabel(v))}
         />
-        <FilterMenu label="Language" value={list("language")} onChange={(v) => setParam("language", v.join(",") || null)} options={opts("language")} />
+        <FilterMenu label={t("findingsPage.language")} value={list("language")} onChange={(v) => setParam("language", v.join(",") || null)} options={opts("language")} />
         <FilterMenu
-          label="Status"
+          label={t("findingsPage.status")}
           value={list("status")}
           onChange={(v) => setParam("status", v.join(",") || null)}
           options={opts("status", (v) => STATUS_LABEL[v as keyof typeof STATUS_LABEL] ?? v)}
         />
         <FilterMenu
-          label="Verdict"
+          label={t("findingsPage.verdict")}
           value={list("verdict")}
           onChange={(v) => setParam("verdict", v.join(",") || null)}
           options={opts("verdict", (v) => VERDICT_NAMES[v] ?? v)}
         />
         <FilterMenu
-          label="Privacy level"
+          label={t("findingsPage.privacy_level")}
           value={list("level")}
           onChange={(v) => setParam("level", v.join(",") || null)}
           options={opts("level", (v) => (v in LEVEL_NAME ? `${v} ${LEVEL_NAME[v as keyof typeof LEVEL_NAME]}` : v))}
@@ -573,7 +574,7 @@ export default function FindingsPage() {
                     <input
                       type="checkbox"
                       className="chk"
-                      aria-label="Select all"
+                      aria-label={t("findingsPage.select_all")}
                       checked={allSel}
                       ref={(el) => {
                         if (el) el.indeterminate = selected.size > 0 && !allSel;
@@ -592,16 +593,16 @@ export default function FindingsPage() {
                   </th>
                 )}
                 {sortTh("severity", "Severity")}
-                <th>Finding</th>
-                <th>CWE</th>
-                <th>OWASP</th>
+                <th>{t("findingsPage.finding")}</th>
+                <th>{t("findingsPage.cwe")}</th>
+                <th>{t("findingsPage.owasp")}</th>
                 {sortTh("cvss", "CVSS 4.0")}
                 {sortTh("location", "Location")}
-                <th>Engines</th>
-                <th>LLM verdict</th>
+                <th>{t("findingsPage.engines")}</th>
+                <th>{t("findingsPage.llm_verdict")}</th>
                 {sortTh("confidence", "Conf.", "num")}
-                <th>Status</th>
-                <th>Assignee</th>
+                <th>{t("findingsPage.status")}</th>
+                <th>{t("findingsPage.assignee")}</th>
               </tr>
             </thead>
             <tbody>
@@ -654,9 +655,9 @@ export default function FindingsPage() {
                         <div className="xs faint mono">
                           <span title={f.id}>{findingLabel(f.id)}</span>
                           {st && " · "}
-                          {st === "new" && <span style={{ color: "var(--accent)" }}>New</span>}
+                          {st === "new" && <span style={{ color: "var(--accent)" }}>{t("findingsPage.new")}</span>}
                           {st === "unchanged" && "Unchanged"}
-                          {st === "fixed" && <span className="okc">Fixed in branch</span>}
+                          {st === "fixed" && <span className="okc">{t("findingsPage.fixed_in_branch")}</span>}
                         </div>
                       </td>
                       <td className="mono sm">{f.cwe ?? "—"}</td>
@@ -673,11 +674,11 @@ export default function FindingsPage() {
                         {v ? (
                           <Verdict kind={v.kind} />
                         ) : f.llm_reviewed ? (
-                          <span className="vd">Reviewed</span>
+                          <span className="vd">{t("findingsPage.reviewed")}</span>
                         ) : (
                           <span
                             className="sm faint"
-                            title="Not reviewed by a model: beyond the scan's review limit, or no code slice to send. The engine evidence stands; open the finding to ask the model."
+                            title={t("findingsPage.not_reviewed_by_a_model")}
                           >
                             Not sent
                           </span>
@@ -693,7 +694,7 @@ export default function FindingsPage() {
                             <Avatar name={users?.find((u) => u.id === f.assignee || u.username === f.assignee)?.display_name ?? f.assignee} size="sm" />
                           </span>
                         ) : (
-                          <span className="faint sm">Unassigned</span>
+                          <span className="faint sm">{t("findingsPage.unassigned")}</span>
                         )}
                       </td>
                     </tr>
@@ -705,7 +706,7 @@ export default function FindingsPage() {
           {!findingsQ.isLoading && scanId && filtered.length === 0 && (
             anyFilter ? (
               <Empty
-                title="No findings match these filters"
+                title={t("findingsPage.no_findings_match_these_filters")}
                 action="Clear filters"
                 onAction={() => {
                   setQ("");
@@ -713,15 +714,15 @@ export default function FindingsPage() {
                 }}
               />
             ) : all.length === 0 ? (
-              <Empty title="This scan reported no findings">
+              <Empty title={t("findingsPage.this_scan_reported_no_findings")}>
                 No engine flagged anything in the files it read. The scan page shows how many files that was.
               </Empty>
             ) : (
-              <Empty title="No findings in this view">Pick another view above.</Empty>
+              <Empty title={t("findingsPage.no_findings_in_this_view")}>{t("findingsPage.pick_another_view_above")}</Empty>
             )
           )}
           {noScans && (
-            <Empty title="No findings yet" action="Run a scan" to="/projects/new">
+            <Empty title={t("findingsPage.no_findings_yet")} action="Run a scan" to="/projects/new">
               Run a scan to see results here.
             </Empty>
           )}
@@ -800,7 +801,7 @@ export function AssignDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Assign to a reviewer"
+      title={t("findingsPage.assign_to_a_reviewer")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -812,11 +813,11 @@ export function AssignDialog({
         </>
       }
     >
-      <Field label="Assignee" help={users.length ? undefined : "Enter a username."}>
+      <Field label={t("findingsPage.assignee")} help={users.length ? undefined : "Enter a username."}>
         {(id, d) =>
           users.length ? (
             <select id={id} aria-describedby={d} className="inp" value={v} onChange={(e) => setV(e.target.value)}>
-              <option value="">Choose a person</option>
+              <option value="">{t("findingsPage.choose_a_person")}</option>
               {users.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
@@ -848,8 +849,8 @@ export function SuppressDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Suppress with reason"
-      description="The finding is kept as accepted risk. The reason is recorded in its activity history."
+      title={t("findingsPage.suppress_with_reason")}
+      description={t("findingsPage.the_finding_is_kept_as")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -861,7 +862,7 @@ export function SuppressDialog({
         </>
       }
     >
-      <Field label="Reason">
+      <Field label={t("findingsPage.reason")}>
         {(id) => <Textarea id={id} rows={3} value={v} onChange={(e) => setV(e.target.value)} />}
       </Field>
     </Dialog>
@@ -923,8 +924,8 @@ function SaveViewDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Save view"
-      description="Keeps the current tab and filters under a name, as a tab of your own on Findings."
+      title={t("findingsPage.save_view")}
+      description={t("findingsPage.keeps_the_current_tab_and")}
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>
@@ -943,13 +944,13 @@ function SaveViewDialog({
           void save();
         }}
       >
-        <Field label="Name" error={clash ? "A tab with this name already exists. Choose another name." : undefined}>
+        <Field label={t("findingsPage.name")} error={clash ? "A tab with this name already exists. Choose another name." : undefined}>
           {(id) => (
-            <Input id={id} value={name} maxLength={128} autoFocus placeholder="For example: Open injection flaws" onChange={(e) => setName(e.target.value)} />
+            <Input id={id} value={name} maxLength={128} autoFocus placeholder={t("findingsPage.for_example_open_injection_flaws")} onChange={(e) => setName(e.target.value)} />
           )}
         </Field>
         <div className="stack s6">
-          <span className="lbl">Filters</span>
+          <span className="lbl">{t("findingsPage.filters")}</span>
           {entries.length ? (
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {entries.map(([k, v]) => (
@@ -959,7 +960,7 @@ function SaveViewDialog({
               ))}
             </div>
           ) : (
-            <span className="sm muted">No filters: the view lists every finding of the scan.</span>
+            <span className="sm muted">{t("findingsPage.no_filters_the_view_lists")}</span>
           )}
         </div>
         {error !== null && <ErrorBanner what="The view could not be saved." error={error} />}

@@ -57,8 +57,9 @@ Dashboard wording lives in `ui/src/i18n/en-GB.json` (British English) and is rea
 entry with `{name}` placeholders; never build a sentence by joining pieces. Plural entries come
 as `key.one` and `key.other` and are chosen with `Intl.PluralRules`; dates go through
 `formatDate` (`Intl.DateTimeFormat`). `ui/tests/i18n.test.ts` fails when code uses a key the
-catalogue lacks, or the catalogue keeps a key no code uses. The Trends page is on the catalogue
-today; the older pages still carry their wording inline and move over page by page.
+catalogue lacks, or the catalogue keeps a key no code uses. Every page's fixed wording
+(headings, labels, help text, empty states) is in the catalogue; sentences that are put together
+from live values still sit in the code and move to placeholders as they are next edited.
 
 ## A seeded server for tests and demonstrations
 

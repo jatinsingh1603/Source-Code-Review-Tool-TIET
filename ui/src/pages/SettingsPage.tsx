@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { useSession } from "@/app/session";
 import { useQueryClient } from "@tanstack/react-query";
 import { useOptional, useProviders, useSaveSettings, useSettings } from "@/api/queries";
@@ -156,14 +157,14 @@ export default function SettingsPage() {
     <Content maxWidth={1100}>
       <div className="ph">
         <div>
-          <h1>Settings</h1>
+          <h1>{t("settingsPage.settings")}</h1>
         </div>
         <Button variant="primary" onClick={() => void save()} loading={busy}>
           Save changes{dirty ? " ·" : ""}
         </Button>
       </div>
       <section className="g g-side-l">
-        <nav className="subnav-list" aria-label="Settings sections">
+        <nav className="subnav-list" aria-label={t("settingsPage.settings_sections")}>
           {sections.map(([id, label]) => (
             <a key={id} className={`btn ghost${active === id ? " on" : ""}`} href={`#${id}`} aria-current={active === id ? "true" : undefined} onClick={() => setActive(id)}>
               {label}
@@ -172,16 +173,16 @@ export default function SettingsPage() {
         </nav>
         <div className="stack s16">
           <div className="card stack s16" id="profile">
-            <h2>Profile</h2>
+            <h2>{t("settingsPage.profile")}</h2>
             <div className="row" style={{ gap: 14 }}>
               <Avatar name={name || user?.username || "?"} size="lg" />
-              <button className="btn sm" type="button" disabled title="Profile photos are not stored on this server.">
+              <button className="btn sm" type="button" disabled title={t("settingsPage.profile_photos_are_not_stored")}>
                 Change photo
               </button>
             </div>
             <div className="g g-2">
               <div className="fld">
-                <label htmlFor="st-n">Name</label>
+                <label htmlFor="st-n">{t("settingsPage.name")}</label>
                 <input
                   id="st-n"
                   maxLength={128}
@@ -194,14 +195,14 @@ export default function SettingsPage() {
                 />
               </div>
               <div className="fld">
-                <label htmlFor="st-e">Email</label>
+                <label htmlFor="st-e">{t("settingsPage.email")}</label>
                 <input
                   id="st-e"
                   className="inp"
                   type="email"
                   autoComplete="email"
                   value={email}
-                  placeholder="Not set"
+                  placeholder={t("settingsPage.not_set")}
                   onChange={(e) => {
                     setEmail(e.target.value);
                     setDirty(true);
@@ -211,22 +212,22 @@ export default function SettingsPage() {
             </div>
             <div className="g g-2">
               <div className="fld">
-                <label htmlFor="st-r">Role</label>
+                <label htmlFor="st-r">{t("settingsPage.role")}</label>
                 <input id="st-r" className="inp" value={user ? `${roleLabel(user.role)} · set by admin` : ""} disabled />
               </div>
               <div className="fld">
-                <label htmlFor="st-u">Username</label>
+                <label htmlFor="st-u">{t("settingsPage.username")}</label>
                 <input id="st-u" className="inp mono" value={user?.username ?? ""} disabled />
               </div>
             </div>
           </div>
 
           <div className="card stack" id="appearance">
-            <h2>Appearance</h2>
+            <h2>{t("settingsPage.appearance")}</h2>
             <div className="fld">
-              <span className="lbl">Density</span>
+              <span className="lbl">{t("settingsPage.density")}</span>
               <Segmented
-                label="Density"
+                label={t("settingsPage.density")}
                 value={prefs.density}
                 onChange={(v) => set({ density: v })}
                 options={[
@@ -246,14 +247,14 @@ export default function SettingsPage() {
           </div>
 
           <div className="card" id="notifications">
-            <h2 style={{ marginBottom: 8 }}>Notifications</h2>
+            <h2 style={{ marginBottom: 8 }}>{t("settingsPage.notifications")}</h2>
             <div className="tbl-wrap" style={{ border: 0 }}>
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Event</th>
-                    <th>In app</th>
-                    <th>Email</th>
+                    <th>{t("settingsPage.event")}</th>
+                    <th>{t("settingsPage.in_app")}</th>
+                    <th>{t("settingsPage.email")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -291,13 +292,13 @@ export default function SettingsPage() {
 
           <div className="card stack" id="tokens">
             <div className="row between">
-              <h2>CLI and API tokens</h2>
+              <h2>{t("settingsPage.cli_and_api_tokens")}</h2>
               <div className="row">
                 <input
                   className="inp sm"
                   style={{ width: 160 }}
-                  placeholder="laptop-cli"
-                  aria-label="Token name"
+                  placeholder={t("settingsPage.laptop_cli")}
+                  aria-label={t("settingsPage.token_name")}
                   maxLength={128}
                   value={tokenName}
                   onChange={(e) => setTokenName(e.target.value)}
@@ -310,7 +311,7 @@ export default function SettingsPage() {
             {newToken && (
               <div className="banner sm" role="status">
                 <span>
-                  <b>Copy this token now; it is shown once.</b> <span className="mono" style={{ wordBreak: "break-all" }}>{newToken}</span>
+                  <b>{t("settingsPage.copy_this_token_now_it")}</b> <span className="mono" style={{ wordBreak: "break-all" }}>{newToken}</span>
                 </span>
                 <button
                   className="btn sm"
@@ -362,31 +363,31 @@ export default function SettingsPage() {
           </div>
 
           <div className="card stack" id="language">
-            <h2>Language and region</h2>
+            <h2>{t("settingsPage.language_and_region")}</h2>
             <div className="g g-2">
               <div className="fld">
-                <label htmlFor="st-l">Language</label>
+                <label htmlFor="st-l">{t("settingsPage.language")}</label>
                 <select id="st-l" className="inp" value={prefs.language} onChange={(e) => set({ language: e.target.value as Prefs["language"] })}>
-                  <option value="en-GB">English (United Kingdom)</option>
+                  <option value="en-GB">{t("settingsPage.english_united_kingdom")}</option>
                   <option value="hi" disabled>
                     हिन्दी (coming)
                   </option>
                 </select>
               </div>
               <div className="fld">
-                <label htmlFor="st-z">Time zone</label>
+                <label htmlFor="st-z">{t("settingsPage.time_zone")}</label>
                 <select id="st-z" className="inp" value={prefs.timeZone} onChange={(e) => set({ timeZone: e.target.value })}>
-                  <option value="Asia/Kolkata">Asia/Kolkata · IST</option>
-                  <option value="UTC">UTC</option>
-                  <option value="Australia/Sydney">Australia/Sydney</option>
-                  <option value="Europe/London">Europe/London</option>
+                  <option value="Asia/Kolkata">{t("settingsPage.asia_kolkata_ist")}</option>
+                  <option value="UTC">{t("settingsPage.utc")}</option>
+                  <option value="Australia/Sydney">{t("settingsPage.australia_sydney")}</option>
+                  <option value="Europe/London">{t("settingsPage.europe_london")}</option>
                 </select>
               </div>
             </div>
             <div className="fld">
-              <label htmlFor="st-d">Date format</label>
+              <label htmlFor="st-d">{t("settingsPage.date_format")}</label>
               <select id="st-d" className="inp" value={prefs.dateFormat} onChange={(e) => set({ dateFormat: e.target.value as Prefs["dateFormat"] })}>
-                <option value="long">12 Nov 2026</option>
+                <option value="long">{t("settingsPage.12_nov_2026")}</option>
                 <option value="iso">2026-11-12</option>
               </select>
             </div>
@@ -433,22 +434,22 @@ function PasswordCard() {
         void submit();
       }}
     >
-      <h2>Password</h2>
+      <h2>{t("settingsPage.password")}</h2>
       <div className="fld">
-        <label htmlFor="pw-c">Current password</label>
+        <label htmlFor="pw-c">{t("settingsPage.current_password")}</label>
         <input id="pw-c" className="inp" type="password" autoComplete="current-password" value={form.current} onChange={(e) => setForm({ ...form, current: e.target.value })} />
       </div>
       <div className="g g-2">
         <div className="fld">
-          <label htmlFor="pw-n">New password</label>
+          <label htmlFor="pw-n">{t("settingsPage.new_password")}</label>
           <input id="pw-n" className="inp" type="password" autoComplete="new-password" value={form.next} onChange={(e) => setForm({ ...form, next: e.target.value })} />
         </div>
         <div className="fld">
-          <label htmlFor="pw-a">New password again</label>
+          <label htmlFor="pw-a">{t("settingsPage.new_password_again")}</label>
           <input id="pw-a" className="inp" type="password" autoComplete="new-password" value={form.again} onChange={(e) => setForm({ ...form, again: e.target.value })} />
         </div>
       </div>
-      <p className="xs faint">At least 10 characters. Your other sessions and personal tokens are signed out; this one stays.</p>
+      <p className="xs faint">{t("settingsPage.at_least_10_characters_your")}</p>
       {err && (
         <div className="banner bad sm" role="alert">
           {err}
@@ -503,8 +504,8 @@ function OrgDefaults() {
       }}
     >
       <div className="row between">
-        <h2>Organisation defaults</h2>
-        <span className="xs faint">Admins only · used by every new scan</span>
+        <h2>{t("settingsPage.organisation_defaults")}</h2>
+        <span className="xs faint">{t("settingsPage.admins_only_used_by_every")}</span>
       </div>
       {!form ? (
         <Skeleton />
@@ -512,7 +513,7 @@ function OrgDefaults() {
         <>
           <div className="g g-2">
             <div className="fld">
-              <label htmlFor="od-p">Default provider</label>
+              <label htmlFor="od-p">{t("settingsPage.default_provider")}</label>
               <select
                 id="od-p"
                 className="inp"
@@ -530,7 +531,7 @@ function OrgDefaults() {
               </select>
             </div>
             <div className="fld">
-              <label htmlFor="od-m">Default model</label>
+              <label htmlFor="od-m">{t("settingsPage.default_model")}</label>
               <select id="od-m" className="inp" value={form.default_model ?? ""} onChange={(e) => setForm({ ...form, default_model: e.target.value })}>
                 {(prov?.models.length ? prov.models : [form.default_model ?? ""]).map((m) => (
                   <option key={m} value={m}>
@@ -542,7 +543,7 @@ function OrgDefaults() {
           </div>
           <div className="g g-2">
             <div className="fld">
-              <label htmlFor="od-l">Default privacy level</label>
+              <label htmlFor="od-l">{t("settingsPage.default_privacy_level")}</label>
               <select id="od-l" className="inp" value={form.default_privacy_level} aria-invalid={floorBlocked || undefined} aria-describedby={floorBlocked ? "od-l-err" : undefined} onChange={(e) => setForm({ ...form, default_privacy_level: e.target.value as PrivacyLevel })}>
                 {PRIVACY_LEVELS.map((l) => (
                   <option key={l} value={l}>
@@ -552,7 +553,7 @@ function OrgDefaults() {
               </select>
             </div>
             <div className="fld">
-              <label htmlFor="od-o">Organisation name</label>
+              <label htmlFor="od-o">{t("settingsPage.organisation_name")}</label>
               <input id="od-o" className="inp" maxLength={200} value={form.org_name ?? ""} onChange={(e) => setForm({ ...form, org_name: e.target.value })} />
             </div>
           </div>

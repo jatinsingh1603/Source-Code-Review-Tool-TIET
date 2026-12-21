@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { t } from "@/i18n";
 import { useSearchParams } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useFollowScanProject } from "@/app/useSelectedScan";
@@ -156,7 +157,7 @@ export default function ReportsPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: current?.name ?? "Project", to: "/" }, { label: "Reports" }]}
-        title="Reports"
+        title={t("reportsPage.reports")}
         actions={
           <Button
             variant="primary"
@@ -174,13 +175,13 @@ export default function ReportsPage() {
         <table className="tbl">
           <thead>
             <tr>
-              <th>Report</th>
-              <th>Scan</th>
-              <th>Audience</th>
-              <th>Formats</th>
-              <th>Integrity manifest</th>
-              <th>Generated</th>
-              <th><span className="sr-only">Actions</span></th>
+              <th>{t("reportsPage.report")}</th>
+              <th>{t("reportsPage.scan")}</th>
+              <th>{t("reportsPage.audience")}</th>
+              <th>{t("reportsPage.formats")}</th>
+              <th>{t("reportsPage.integrity_manifest")}</th>
+              <th>{t("reportsPage.generated")}</th>
+              <th><span className="sr-only">{t("reportsPage.actions")}</span></th>
             </tr>
           </thead>
           <tbody>
@@ -198,7 +199,7 @@ export default function ReportsPage() {
           </tbody>
         </table>
         {!scansQ.isLoading && scans.length === 0 && (
-          <Empty title="No reports yet" action="Run a scan" to={current ? `/projects/${current.id}/scan` : "/projects/new"}>
+          <Empty title={t("reportsPage.no_reports_yet")} action="Run a scan" to={current ? `/projects/${current.id}/scan` : "/projects/new"}>
             A report can be generated for any completed scan.
           </Empty>
         )}
@@ -216,74 +217,74 @@ export default function ReportsPage() {
 
       {scan && (
         <section className="g g-side-l">
-          <form ref={builderRef} className="card stack s16" aria-label="Report builder" onSubmit={(e) => e.preventDefault()}>
-            <h2>Report builder</h2>
+          <form ref={builderRef} className="card stack s16" aria-label={t("reportsPage.report_builder")} onSubmit={(e) => e.preventDefault()}>
+            <h2>{t("reportsPage.report_builder")}</h2>
             <div className="fld">
-              <span className="lbl">Audience</span>
+              <span className="lbl">{t("reportsPage.audience")}</span>
               <div className="seg">
-                <button type="button" disabled title="Not in this build: every report is the technical report, which opens with the executive summary.">
+                <button type="button" disabled title={t("reportsPage.not_in_this_build_every")}>
                   Executive
                 </button>
                 <button className="on" type="button">
                   Technical
                 </button>
-                <button type="button" disabled title="Not in this build: choose the Compliance annex format below for the framework mapping.">
+                <button type="button" disabled title={t("reportsPage.not_in_this_build_choose")}>
                   Compliance
                 </button>
               </div>
             </div>
             <div className="fld">
-              <label htmlFor="rb-base">Baseline for delta</label>
+              <label htmlFor="rb-base">{t("reportsPage.baseline_for_delta")}</label>
               <select id="rb-base" className="inp" value={baseline?.id ?? ""} onChange={(e) => setBaselineId(e.target.value)}>
                 {older.map((s) => (
                   <option key={s.id} value={s.id}>
                     {scanLabel(s.id)} · {fmtDate(s.finished_at)}
                   </option>
                 ))}
-                <option value="">None</option>
+                <option value="">{t("reportsPage.none")}</option>
               </select>
               {baseline && scanId ? (
                 <Button
                   size="sm"
                   loading={deltaBusy}
                   onClick={() => void downloadDelta(scanId, baseline.id)}
-                  title="New, still present and fixed findings, matched by fingerprint, as one HTML file."
+                  title={t("reportsPage.new_still_present_and_fixed")}
                 >
                   Download delta report
                 </Button>
               ) : (
-                <span className="xs faint">Choose an earlier scan to compare with.</span>
+                <span className="xs faint">{t("reportsPage.choose_an_earlier_scan_to")}</span>
               )}
             </div>
             <div className="stack s6">
-              <span className="lbl">Sections</span>
+              <span className="lbl">{t("reportsPage.sections")}</span>
               {["Document control", "Executive summary and risk matrix", "Scope and methodology", "Findings with evidence", "Remediation roadmap", "Compliance annex", "Privacy attestation"].map((s) => (
-                <label key={s} className="swrow" title="Every report includes these sections.">
+                <label key={s} className="swrow" title={t("reportsPage.every_report_includes_these_sections")}>
                   <input type="checkbox" className="chk" checked readOnly aria-readonly="true" onClick={(e) => e.preventDefault()} /> {s}
                 </label>
               ))}
             </div>
             <div className="stack s6">
-              <span className="lbl">Compliance frameworks</span>
+              <span className="lbl">{t("reportsPage.compliance_frameworks")}</span>
               <div className="row">
-                {frameworks.length ? frameworks.map((f) => <span key={f} className="chip on">{frameworkLabel(f)}</span>) : <span className="xs faint">Mapped from the findings</span>}
+                {frameworks.length ? frameworks.map((f) => <span key={f} className="chip on">{frameworkLabel(f)}</span>) : <span className="xs faint">{t("reportsPage.mapped_from_the_findings")}</span>}
               </div>
             </div>
             <div className="fld">
-              <span className="lbl">Branding</span>
+              <span className="lbl">{t("reportsPage.branding")}</span>
               <div className="dropzone">
                 <span className="sm muted">{settings?.org_name ?? "Organisation name"}</span>
-                <span className="xs faint">from Settings</span>
+                <span className="xs faint">{t("reportsPage.from_settings")}</span>
               </div>
             </div>
             <div className="fld">
-              <label htmlFor="rb-cls">Classification</label>
-              <select id="rb-cls" className="inp" disabled value="c" title="Set in the server configuration (reporting.classification).">
+              <label htmlFor="rb-cls">{t("reportsPage.classification")}</label>
+              <select id="rb-cls" className="inp" disabled value="c" title={t("reportsPage.set_in_the_server_configuration")}>
                 <option value="c">{(settings?.classification as string) ?? "Confidential"}</option>
               </select>
             </div>
             <div className="stack s6">
-              <span className="lbl">Formats</span>
+              <span className="lbl">{t("reportsPage.formats")}</span>
               {reportsQ.isLoading && <Skeleton />}
               <div className="row">
                 {formats.map((f) => {
@@ -359,9 +360,9 @@ export default function ReportsPage() {
           </div>
         </section>
       )}
-      <Dialog open={preview !== null} onClose={() => setPreview(null)} title="HTML report" size="lg" description="Shown in a sandbox without the report's script. Download the HTML report to expand every finding, switch theme or print.">
+      <Dialog open={preview !== null} onClose={() => setPreview(null)} title={t("reportsPage.html_report")} size="lg" description={t("reportsPage.shown_in_a_sandbox_without")}>
         {preview !== null && (
-          <iframe title="HTML report preview" sandbox="" srcDoc={preview} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)", borderRadius: 6 }} />
+          <iframe title={t("reportsPage.html_report_preview")} sandbox="" srcDoc={preview} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)", borderRadius: 6 }} />
         )}
       </Dialog>
     </Content>
@@ -408,22 +409,22 @@ function CoverPage(p: {
       <table>
         <tbody>
           <tr>
-            <th colSpan={2}>Document control</th>
+            <th colSpan={2}>{t("reportsPage.document_control")}</th>
           </tr>
           <tr>
-            <td>Version</td>
+            <td>{t("reportsPage.version")}</td>
             <td>1.0 · generated from scan {scanLabel(p.scanId)}</td>
           </tr>
           <tr>
-            <td>Classification</td>
+            <td>{t("reportsPage.classification")}</td>
             <td>{p.classification}</td>
           </tr>
           <tr>
-            <td>Prepared by</td>
+            <td>{t("reportsPage.prepared_by")}</td>
             <td>{p.org}</td>
           </tr>
           <tr>
-            <td title="SHA-256 of the privacy attestation, as on the Privacy Centre; not a hash of this report file">Attestation digest</td>
+            <td title={t("reportsPage.sha_256_of_the_privacy")}>{t("reportsPage.attestation_digest")}</td>
             <td style={{ fontFamily: "'IBM Plex Mono', monospace", wordBreak: "break-all" }}>{p.digest ? `sha256 ${p.digest.slice(0, 6)}…${p.digest.slice(-4)}` : "—"}</td>
           </tr>
         </tbody>
@@ -469,19 +470,19 @@ function SummaryPage({
     <div className="page" style={{ minHeight: 560 }}>
       <div className="pm" style={{ fontSize: 10, display: "flex", justifyContent: "space-between" }}>
         <span>{scanLabel(scanId)}</span>
-        <span>Executive summary</span>
+        <span>{t("reportsPage.executive_summary")}</span>
       </div>
-      <h3 style={{ marginTop: 14 }}>1. Executive summary</h3>
+      <h3 style={{ marginTop: 14 }}>{t("reportsPage.1_executive_summary")}</h3>
       <p style={{ marginTop: 8 }}>
-        The review identified <b>{open.length} open findings</b>, of which <b>{c.critical} are critical</b> and <b>{c.high} high</b>.
+        The review identified <b>{open.length} open findings</b>{t("reportsPage.of_which")} <b>{c.critical} are critical</b> {t("reportsPage.and")} <b>{c.high} high</b>.
         {open[0] ? ` The most serious: ${clip(open.filter((f) => f.severity === "critical")[0]?.title ?? open[0].title)}.` : ""}
       </p>
       <table style={{ marginTop: 12 }}>
         <tbody>
           <tr>
-            <th>Severity</th>
-            <th>Open</th>
-            <th>New</th>
+            <th>{t("reportsPage.severity")}</th>
+            <th>{t("reportsPage.open")}</th>
+            <th>{t("reportsPage.new")}</th>
             <th>Fixed since {baselineId ? scanLabel(baselineId) : "baseline"}</th>
           </tr>
           {rows.map(([label, sev]) => (
@@ -494,13 +495,13 @@ function SummaryPage({
           ))}
         </tbody>
       </table>
-      <h3 style={{ marginTop: 18, fontSize: 14 }}>Remediation roadmap</h3>
+      <h3 style={{ marginTop: 18, fontSize: 14 }}>{t("reportsPage.remediation_roadmap")}</h3>
       <table style={{ marginTop: 8 }}>
         <tbody>
           <tr>
-            <th>Now · 7 days</th>
-            <th>Next · 30 days</th>
-            <th>Later · 90 days</th>
+            <th>{t("reportsPage.now_7_days")}</th>
+            <th>{t("reportsPage.next_30_days")}</th>
+            <th>{t("reportsPage.later_90_days")}</th>
           </tr>
           <tr>
             <td>{topics(["critical"])}</td>
@@ -530,7 +531,7 @@ function ReportRow({ scan: s, selected, title, onOpen }: { scan: Scan; selected:
         <div className="xs faint">{title ?? "Secure code review"}</div>
       </td>
       <td className="mono sm">{scanLabel(s.id)}</td>
-      <td className="sm">Technical</td>
+      <td className="sm">{t("reportsPage.technical")}</td>
       <td>
         {/* A minimum width keeps the tags on two or three lines on a phone, not one tag per line. */}
         <div className="row" style={{ gap: 4, minWidth: 200 }}>
@@ -539,14 +540,14 @@ function ReportRow({ scan: s, selected, title, onOpen }: { scan: Scan; selected:
               {FORMAT_NAME[f.format] ?? f.format.toUpperCase()}
             </span>
           ))}
-          {q.isSuccess && rendered.length === 0 && <span className="faint sm">None yet</span>}
+          {q.isSuccess && rendered.length === 0 && <span className="faint sm">{t("reportsPage.none_yet")}</span>}
         </div>
       </td>
       <td>
         {manifest?.sha256 ? (
           <Hash value={manifest.sha256} copy={false} />
         ) : (
-          <span className="faint sm" title="Generate the report with Integrity manifest selected to hash every file.">
+          <span className="faint sm" title={t("reportsPage.generate_the_report_with_integrity")}>
             Not generated
           </span>
         )}

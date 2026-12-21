@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "@/i18n";
 import { useOptional, useProviders, useScans, useSettings, useTestProvider } from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
 import type { ProviderInfo, ProviderTestResult } from "@/api/types";
@@ -83,8 +84,8 @@ export default function ProvidersPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: "Organisation" }, { label: "Providers" }]}
-        title="Providers"
-        sub="Bring your own keys. Keys are stored as references, never as plaintext."
+        title={t("providersPage.providers")}
+        sub={t("providersPage.bring_your_own_keys_keys")}
         actions={
           <>
             <Button
@@ -143,10 +144,10 @@ export default function ProvidersPage() {
                         {c}
                       </span>
                     ))}
-                    {settings?.default_provider === p.id && <span className="chip fixed">Default</span>}
+                    {settings?.default_provider === p.id && <span className="chip fixed">{t("providersPage.default")}</span>}
                   </div>
                   <dl className="dl sm">
-                    <dt>Key</dt>
+                    <dt>{t("providersPage.key")}</dt>
                     <dd>
                       {p.key_ref_status?.length
                         ? p.key_ref_status.map((k) => (
@@ -166,24 +167,24 @@ export default function ProvidersPage() {
                     </dd>
                     {p.models.length > 0 && (
                       <>
-                        <dt>Models</dt>
+                        <dt>{t("providersPage.models")}</dt>
                         <dd className="mono xs">{p.models.join(" · ")}</dd>
                       </>
                     )}
                     {(p.endpoint || p.host) && (
                       <>
-                        <dt>Endpoint</dt>
+                        <dt>{t("providersPage.endpoint")}</dt>
                         <dd className="mono xs" style={{ wordBreak: "break-all" }}>
                           {p.endpoint ?? p.host}
                         </dd>
                       </>
                     )}
-                    <dt>Trust tier</dt>
+                    <dt>{t("providersPage.trust_tier")}</dt>
                     <dd>
                       {p.trust_tier ?? (p.local ? "local" : "remote")}
                       {p.min_level ? ` · needs ${p.min_level} or stricter` : ""}
                     </dd>
-                    <dt>Cost</dt>
+                    <dt>{t("providersPage.cost")}</dt>
                     <dd className={p.local ? undefined : "faint"}>{p.kind === "mock" || p.kind === "replay" ? "None" : p.local ? "Your hardware" : "Not tracked in this build"}</dd>
                   </dl>
                 </div>
@@ -195,8 +196,8 @@ export default function ProvidersPage() {
         <div className="card">
           <div className="card-h">
             <div>
-              <h2>Auto-selection rules</h2>
-              <p className="sub">Evaluated top to bottom for every scan</p>
+              <h2>{t("providersPage.auto_selection_rules")}</h2>
+              <p className="sub">{t("providersPage.evaluated_top_to_bottom_for")}</p>
             </div>
           </div>
           <div className="tbl-wrap" style={{ border: 0 }}>
@@ -204,24 +205,24 @@ export default function ProvidersPage() {
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>When</th>
-                  <th>Use</th>
+                  <th>{t("providersPage.when")}</th>
+                  <th>{t("providersPage.use")}</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td className="mono">1</td>
-                  <td className="sm">Level is L0</td>
-                  <td className="sm">No model · local engines only</td>
+                  <td className="sm">{t("providersPage.level_is_l0")}</td>
+                  <td className="sm">{t("providersPage.no_model_local_engines_only")}</td>
                 </tr>
                 <tr>
                   <td className="mono">2</td>
-                  <td className="sm">Level below the provider's floor</td>
-                  <td className="sm">Not allowed · choose a stricter level</td>
+                  <td className="sm">{t("providersPage.level_below_the_provider_s")}</td>
+                  <td className="sm">{t("providersPage.not_allowed_choose_a_stricter")}</td>
                 </tr>
                 <tr>
                   <td className="mono">3</td>
-                  <td className="sm">Otherwise</td>
+                  <td className="sm">{t("providersPage.otherwise")}</td>
                   <td className="sm">{q.data?.find((p) => p.id === settings?.default_provider)?.name ?? "Default provider"}</td>
                 </tr>
               </tbody>
@@ -232,7 +233,7 @@ export default function ProvidersPage() {
           <div className="card-h">
             <div>
               <h2>Token usage, {monthName}</h2>
-              <p className="sub">Input and output tokens recorded in the egress ledger</p>
+              <p className="sub">{t("providersPage.input_and_output_tokens_recorded")}</p>
             </div>
           </div>
           {usageQ.data?.usage.length ? (
@@ -269,7 +270,7 @@ export default function ProvidersPage() {
               })()}
             </div>
           ) : usage.length === 0 ? (
-            <Empty title="No usage this month">Payloads sent this month appear here.</Empty>
+            <Empty title={t("providersPage.no_usage_this_month")}>{t("providersPage.payloads_sent_this_month_appear")}</Empty>
           ) : (
             <div className="stack" style={{ gap: 12 }}>
               {usage.map(([id, n]) => (
@@ -293,12 +294,12 @@ export default function ProvidersPage() {
 
       <section className="stack">
         <div className="row">
-          <h2 style={{ fontSize: 14, fontWeight: 600 }}>Conformance tests</h2>
-          <span className="xs faint">schema, refusal handling, pseudonym round-trip, timeout, fail-closed</span>
+          <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("providersPage.conformance_tests")}</h2>
+          <span className="xs faint">{t("providersPage.schema_refusal_handling_pseudonym_round")}</span>
         </div>
         <div className="card">
-          <Empty title="No conformance results on this server">
-            Run <span className="mono">codekavach providers --help</span> to test a provider from the command line.
+          <Empty title={t("providersPage.no_conformance_results_on_this")}>
+            Run <span className="mono">{t("providersPage.codekavach_providers_help")}</span> to test a provider from the command line.
           </Empty>
         </div>
       </section>

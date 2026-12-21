@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { t } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
 import { asEvaluation, Frontier, type EvaluationData } from "@/components/Frontier";
@@ -69,11 +70,11 @@ export default function EvaluationPage() {
     <Content>
       <PageHeader
         crumbs={[{ label: "Organisation" }, { label: "Evaluation" }]}
-        title="Evaluation"
-        sub="How detection quality changes with privacy level, and what an attacker can recover from the payloads."
+        title={t("evaluationPage.evaluation")}
+        sub={t("evaluationPage.how_detection_quality_changes_with")}
         actions={
           <>
-            {data.sample !== false && <span className="chip">Sample results · replace with your runs</span>}
+            {data.sample !== false && <span className="chip">{t("evaluationPage.sample_results_replace_with_your")}</span>}
             <Button
               onClick={run}
               disabled={running || !mayRun}
@@ -96,19 +97,19 @@ export default function EvaluationPage() {
         <>
           <section className="stack">
             <div className="row between">
-              <h2 style={{ fontSize: 14, fontWeight: 600 }}>Benchmark results</h2>
-              <span className="xs faint">Precision, recall, F1 · 95% bootstrap confidence intervals</span>
+              <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.benchmark_results")}</h2>
+              <span className="xs faint">{t("evaluationPage.precision_recall_f1_95_bootstrap")}</span>
             </div>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Dataset</th>
-                    <th>Arm</th>
-                    <th className="num">Precision</th>
-                    <th className="num">Recall</th>
+                    <th>{t("evaluationPage.dataset")}</th>
+                    <th>{t("evaluationPage.arm")}</th>
+                    <th className="num">{t("evaluationPage.precision")}</th>
+                    <th className="num">{t("evaluationPage.recall")}</th>
                     <th className="num">F1</th>
-                    <th style={{ width: 220 }}>F1 with CI</th>
+                    <th style={{ width: 220 }}>{t("evaluationPage.f1_with_ci")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -137,7 +138,7 @@ export default function EvaluationPage() {
                   })}
                 </tbody>
               </table>
-              {bench.length === 0 && <Empty title="No benchmark results yet">Run the detection evaluation to fill this table.</Empty>}
+              {bench.length === 0 && <Empty title={t("evaluationPage.no_benchmark_results_yet")}>{t("evaluationPage.run_the_detection_evaluation_to")}</Empty>}
             </div>
           </section>
 
@@ -145,7 +146,7 @@ export default function EvaluationPage() {
             <div className="card">
               <div className="card-h">
                 <div>
-                  <h2>Arms comparison</h2>
+                  <h2>{t("evaluationPage.arms_comparison")}</h2>
                   <p className="sub">F1 on {arms[0]?.dataset.split(" · ")[0] ?? "the dataset"} by arm</p>
                 </div>
               </div>
@@ -174,11 +175,11 @@ export default function EvaluationPage() {
             <div className="card">
               <div className="card-h">
                 <div>
-                  <h2>Privacy-utility frontier</h2>
-                  <p className="sub">F1 against identifier recovery rate</p>
+                  <h2>{t("evaluationPage.privacy_utility_frontier")}</h2>
+                  <p className="sub">{t("evaluationPage.f1_against_identifier_recovery_rate")}</p>
                 </div>
               </div>
-              {data.frontier?.length ? <Frontier points={data.frontier} /> : <Empty title="No frontier yet">Run the leakage evaluation.</Empty>}
+              {data.frontier?.length ? <Frontier points={data.frontier} /> : <Empty title={t("evaluationPage.no_frontier_yet")}>{t("evaluationPage.run_the_leakage_evaluation")}</Empty>}
               {flatF1 && (
                 <p className="xs faint" style={{ marginTop: 10 }}>
                   Every arm has the same F1 here because the leakage runs use the Mock provider, which does not change verdicts. Only the recovery axis differs
@@ -190,21 +191,21 @@ export default function EvaluationPage() {
 
           <section className="stack">
             <div className="row between">
-              <h2 style={{ fontSize: 14, fontWeight: 600 }}>Attacker experiments</h2>
-              <span className="xs faint">Simulated adversary holding every payload from one scan</span>
+              <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.attacker_experiments")}</h2>
+              <span className="xs faint">{t("evaluationPage.simulated_adversary_holding_every_payload")}</span>
             </div>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead>
                   <tr>
-                    <th>Experiment</th>
-                    <th>What the attacker tries</th>
+                    <th>{t("evaluationPage.experiment")}</th>
+                    <th>{t("evaluationPage.what_the_attacker_tries")}</th>
                     {levels.map((l) => (
                       <th key={l} className="num">
                         {l}
                       </th>
                     ))}
-                    <th>Reading</th>
+                    <th>{t("evaluationPage.reading")}</th>
                   </tr>
                 </thead>
                 <tbody>
