@@ -38,7 +38,7 @@ import {
 } from "@/components/ui";
 
 const PAGE = 12;
-type View = "open" | "crit" | "new" | "review" | "mine" | "suppressed" | "all";
+type View = "open" | "crit" | "new" | "review" | "mine" | "suppressed" | "expiring" | "all";
 const LIST_KEYS = ["severity", "cwe", "owasp", "engine", "language", "status", "verdict", "level"] as const;
 type ListKey = (typeof LIST_KEYS)[number];
 /** Filters a saved view keeps (the server's `FindingFilters` names). */
@@ -53,6 +53,7 @@ const BASE_FILTERS: Partial<Record<View, Record<string, string>>> = {
   new: { baseline_state: "new" },
   mine: { assignee: "me" },
   suppressed: { status: "accepted_risk,false_positive" },
+  expiring: { status: "accepted_risk" },
 };
 
 function savedViews(data: unknown): SavedView[] {
@@ -227,6 +228,10 @@ export default function FindingsPage() {
         return !!me && (f.assignee === me || f.assignee === user?.id);
       case "suppressed":
         return f.status === "accepted_risk" || f.status === "false_positive";
+      case "expiring": {
+        const left = daysLeft(f);
+        return left !== null && left <= EXPIRING_DAYS;
+      }
       default:
         return true;
     }
@@ -363,6 +368,7 @@ export default function FindingsPage() {
     { id: "review", label: "Needs review", title: "Open findings the model left undecided, or with a confidence below 0.65" },
     { id: "mine", label: "Assigned to me", title: "Findings assigned to you" },
     { id: "suppressed", label: "Suppressed", title: "Findings marked accepted risk or false positive; they stay in the record" },
+    { id: "expiring", label: "Risk ending soon", title: "Accepted risks whose acceptance ends within 30 days" },
     { id: "all", label: "All", title: "Every finding of this scan, whatever its status" },
   ];
 
@@ -706,6 +712,7 @@ export default function FindingsPage() {
                       <td className="num mono">{conf === null ? "—" : conf.toFixed(2)}</td>
                       <td className="sm">
                         <StatusBadge status={f.status} />
+                        <RiskCountdown finding={f} />
                       </td>
                       <td>
                         {f.assignee ? (
@@ -778,10 +785,7 @@ export default function FindingsPage() {
         onClose={() => setDialog(null)}
         busy={busy}
         onSuppress={(reason, until) =>
-          void patchAll(
-            { status: "accepted_risk", comment: reason, ...(until ? { risk_expires_on: until } : {}) },
-            until ? `accepted as a risk until ${until}` : "suppressed",
-          )
+          void patchAll({ status: "accepted_risk", comment: reason, risk_expires_on: until }, `accepted as a risk until ${until}`)
         }
       />
       <SaveViewDialog
@@ -866,12 +870,13 @@ export function SuppressDialog({
   open: boolean;
   onClose: () => void;
   busy?: boolean;
-  onSuppress: (reason: string, until?: string) => void;
+  onSuppress: (reason: string, until: string) => void;
 }) {
   const [v, setV] = useState("");
   const [until, setUntil] = useState("");
   const earliest = tomorrow();
   const tooEarly = until !== "" && until < earliest;
+  const ready = v.trim().length >= 3 && until !== "" && !tooEarly;
   return (
     <Dialog
       open={open}
@@ -885,9 +890,9 @@ export function SuppressDialog({
           </Button>
           <Button
             variant="primary"
-            disabled={v.trim().length < 3 || tooEarly}
+            disabled={!ready}
             loading={busy}
-            onClick={() => onSuppress(v.trim(), until || undefined)}
+            onClick={() => onSuppress(v.trim(), until)}
           >
             Suppress
           </Button>
@@ -907,6 +912,35 @@ export function SuppressDialog({
         )}
       </Field>
     </Dialog>
+  );
+}
+
+/** Accepted risks ending within this many days show in the "Risk ending soon" tab. */
+const EXPIRING_DAYS = 30;
+
+/** Whole days until an accepted risk ends (0 on its last day), or null when it has no end. */
+export function daysLeft(f: Pick<Finding, "status" | "risk_expires_on">, now = new Date()): number | null {
+  if (f.status !== "accepted_risk" || !f.risk_expires_on) return null;
+  const [y, m, d] = f.risk_expires_on.split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const end = Date.UTC(y, m - 1, d);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((end - today) / 86_400_000);
+}
+
+function RiskCountdown({ finding }: { finding: Finding }) {
+  const left = daysLeft(finding);
+  if (left === null) return null;
+  const text =
+    left <= 0
+      ? t("findingsPage.risk_ends_today")
+      : left === 1
+        ? t("findingsPage.risk_ends_tomorrow")
+        : t("findingsPage.risk_ends_in_days", { n: left });
+  return (
+    <div className="muted xs" title={`${t("findingDetailPage.accepted_until")} ${finding.risk_expires_on}`}>
+      {text}
+    </div>
   );
 }
 

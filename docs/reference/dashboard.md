@@ -43,10 +43,10 @@ A user who opens a page their role does not allow sees an "Access denied" page n
 | Open | Reported, not yet reviewed |
 | Confirmed | A reviewer agrees it is a real issue |
 | False positive | Not a real issue; a reason is required |
-| Accepted risk | Real, but accepted; a reason is required, and an optional end date |
+| Accepted risk | Real, but accepted until a set day; a reason and the end date are required |
 | Fixed | Remediated |
 
-An accepted risk can carry the day it ends (`risk_expires_on`). On that day the retention sweep (`POST /retention/sweep`, or the operator's scheduled sweep) opens the finding again and writes a history entry that says the acceptance ended. The date must be in the future and needs a reason.
+An accepted risk carries the day it ends (`risk_expires_on`). The dashboard asks for it every time; the API still accepts an acceptance without one, for older clients and the command line. On that day the retention sweep (`POST /retention/sweep`, or the operator's scheduled sweep) opens the finding again and writes a history entry that says the acceptance ended. The date must be in the future and needs a reason. The findings table shows how many days each acceptance has left, and the **Risk ending soon** tab lists those that end within 30 days.
 
 Bulk triage sends a status with a reason through `POST /findings/bulk`, at most 200 findings a request, and the server changes all of them or none. A bulk change without a reason, such as an assignee, goes finding by finding.
 

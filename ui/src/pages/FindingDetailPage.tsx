@@ -865,7 +865,7 @@ export default function FindingDetailPage() {
         onClose={() => setDialog(null)}
         busy={patch.isPending}
         onSuppress={(reason, until) => {
-          doPatch({ status: "accepted_risk", comment: reason, ...(until ? { risk_expires_on: until } : {}) }, "Finding suppressed");
+          doPatch({ status: "accepted_risk", comment: reason, risk_expires_on: until }, "Risk accepted until " + until);
           setDialog(null);
         }}
       />
