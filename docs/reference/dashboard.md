@@ -59,3 +59,11 @@ as `key.one` and `key.other` and are chosen with `Intl.PluralRules`; dates go th
 `formatDate` (`Intl.DateTimeFormat`). `ui/tests/i18n.test.ts` fails when code uses a key the
 catalogue lacks, or the catalogue keeps a key no code uses. The Trends page is on the catalogue
 today; the older pages still carry their wording inline and move over page by page.
+
+## A seeded server for tests and demonstrations
+
+`uv run python tools/seed_demo_server.py --port 8765` creates a throwaway data directory with an
+admin, an auditor, a developer and a viewer (demo passwords `kavach-<role>`, admin
+`kavach-admin`), a developer API token and a finished scan of the KavachBank sample, prints them
+as JSON, and serves the API and dashboard until Ctrl+C. `--seed-only` prints and exits. Never
+point it at a real server's data directory.
