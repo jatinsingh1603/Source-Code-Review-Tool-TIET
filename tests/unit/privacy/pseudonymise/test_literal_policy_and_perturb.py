@@ -4,6 +4,7 @@ structure perturbations with their own checks."""
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
@@ -178,11 +179,12 @@ def test_apply_runs_the_enabled_perturbations_and_rehashes_the_payload() -> None
         ).privacy.perturb
     )
     assert names == ("normalise_layout",)
-    changed = apply_perturbations(result, names, two_segments())  # type: ignore[arg-type]
+    changed: Any = apply_perturbations(result, names, two_segments())  # type: ignore[arg-type]
     assert changed.payload.text.expose() != payload.text.expose()
     assert changed.payload.payload_hash != payload.payload_hash
     assert changed.batch == "batch"
-    assert apply_perturbations(result, (), two_segments()) is result  # type: ignore[arg-type]
+    unchanged: Any = apply_perturbations(result, (), two_segments())  # type: ignore[arg-type]
+    assert unchanged is result
 
 
 def test_every_perturbation_is_off_by_default_and_the_uncovered_ones_change_nothing() -> None:

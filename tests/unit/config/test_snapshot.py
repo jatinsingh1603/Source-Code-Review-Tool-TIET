@@ -128,6 +128,7 @@ def _choices(annotation: Any) -> list[Any]:
 
 # Fields whose valid values cannot be derived from their type alone.
 EXTRA_CANDIDATES: dict[str, list[Any]] = {
+    "privacy.literals.keep_numbers": [[7]],
     "llm.prompt_version": ["v1"],
     "llm.task_shares": [{"discover": 0.5}],
     "scan.stage_timeouts": [{"parse": 60}],

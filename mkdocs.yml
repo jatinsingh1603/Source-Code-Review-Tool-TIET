@@ -240,6 +240,7 @@ nav:
           - "Note: adaptive local attacker": research/notes/adaptive-local-attacker.md
           - "Note: cover traffic": research/notes/cover-traffic.md
           - "Note: slice shape k-anonymity": research/notes/slice-shape-k-anonymity.md
+          - "Note: pseudonymisation techniques": research/notes/pseudonymisation-techniques.md
           - Evaluation results: research/results/README.md
           - "Results: KavachBank, mock": research/results/kavachbank-mock/summary.md
           - "Results: KavachBank, mock, leakage": research/results/kavachbank-mock/leakage/summary.md
