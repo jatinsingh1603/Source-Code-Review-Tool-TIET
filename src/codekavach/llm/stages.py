@@ -26,6 +26,7 @@ from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Final, cast
 
 from pydantic import BaseModel
@@ -36,7 +37,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict
 from codekavach.core.pipeline import keys
-from codekavach.core.pipeline.context import RunContext
+from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemReviewed
 from codekavach.core.pipeline.items import (
     EGRESS_BLOCKED,
@@ -391,19 +392,41 @@ class SummaryOutcome:
     ledger_seq: int | None = None
 
 
-def summarise_scan(ctx: RunContext, facts: SummaryFacts) -> SummaryOutcome:  # noqa: PLR0911
+def summarise_scan(ctx: RunContext, facts: SummaryFacts) -> SummaryOutcome:
+    """``summarise_facts`` inside a scan: its settings, ledger, consent and dry-run flag."""
+    if ctx.state_dir is None:
+        raise RuntimeError("the summarise call needs the state directory of the ledger")
+    return summarise_facts(
+        facts,
+        settings=ctx.config,
+        state_dir=ctx.state_dir,
+        scan_id=ctx.scan_id,
+        consent=ctx.consent,
+        dry_run=ctx.no_send,
+    )
+
+
+def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
+    facts: SummaryFacts,
+    *,
+    settings: Settings,
+    state_dir: Path,
+    scan_id: str,
+    consent: ConsentDecision | None,
+    dry_run: bool = False,
+) -> SummaryOutcome:
     """Ask the selected provider for the executive summary of ``facts`` (E23-02, E30-03).
 
     The material is the closed lines of ``facts`` and nothing else, wrapped by the privacy layer
-    (``facts_payload``) and sent through the scan's egress session, so the guard scans the final
-    request body and the ledger records a ``sent`` or ``blocked`` entry as for a triage call. Every
-    failure is a reason code, never an exception: the caller falls back to the template summary.
+    (``facts_payload``) and sent through the egress session of ``scan_id``, so the guard scans the
+    final request body and the ledger records a ``sent`` or ``blocked`` entry as for a triage
+    call. Used by the report stage of a scan and by ``codekavach report`` on a stored scan, whose
+    caller passes the consent it obtained. Every failure is a reason code, never an exception:
+    the caller falls back to the template summary.
     """
-    llm = ctx.config.llm
+    llm = settings.llm
     if not llm.enabled:
         return SummaryOutcome(None, SUMMARY_LLM_DISABLED)
-    if ctx.state_dir is None:
-        raise RuntimeError("the summarise call needs the state directory of the ledger")
     try:
         payload = facts_payload(facts.as_lines())
     except FactLineRejectedError as error:
@@ -412,14 +435,25 @@ def summarise_scan(ctx: RunContext, facts: SummaryFacts) -> SummaryOutcome:  # n
     provider = build_provider(provider_id, provider_settings, model=llm.model)
     task = build_task("summarise", version=llm.prompt_version)
     shingles = prompt_shingles(task.rubric_text())
-    with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as egress:
+    module, attribute = SESSION_FACTORY
+    factory: Callable[..., AbstractContextManager[EgressSession]] = getattr(
+        importlib.import_module(module), attribute
+    )
+    session = factory(
+        settings=request_timeout(settings, provider_settings),
+        state_dir=state_dir,
+        scan_id=scan_id,
+        consent=consent,
+        dry_run=dry_run,
+    )
+    with session as egress:
         managed = ManagedSession.for_settings(
             egress,
             provider_settings,
             limits=llm.budget,
             cache=None,
             max_retries=llm.max_retries,
-            state_dir=ctx.state_dir,
+            state_dir=state_dir,
         )
         request = provider.prepare(task, payload)
         respond = (

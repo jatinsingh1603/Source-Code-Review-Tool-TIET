@@ -1,0 +1,19 @@
+## Overview [template]
+This report presents the secure source code review of the project. The review was performed on 05 October 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 12 files and 900 lines of Python code were analysed.
+The review identified 48 findings (2 critical, 5 high, 11 medium, 30 low). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 48 findings are supported by a complete source-to-sink data-flow trace.
+## Most significant findings [template]
+- CK-2026-001 (Critical): SQL injection in AccountRepo.find_by_owner. An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.
+- CK-2026-002 (Critical): SQL injection in AccountRepo.find_by_owner. An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.
+- CK-2026-003 (High): SQL injection in AccountRepo.find_by_owner. Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.
+- CK-2026-004 (High): SQL injection in AccountRepo.find_by_owner. Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.
+- CK-2026-005 (High): SQL injection in AccountRepo.find_by_owner. Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.
+## Where the weaknesses concentrate [template]
+The most frequent weakness classes are CWE-79 Cross-site Scripting (30); CWE-862 Missing Authorisation (11); CWE-798 Use of Hard-coded Credentials (5). By OWASP Top 10 category the largest group is A03 Injection (48 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance.
+## Strategic recommendations [template]
+- Immediate (within 7 days): Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text. [CK-2026-001, CK-2026-002]
+- Short term (within 30 days): Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment. [CK-2026-003, CK-2026-004, CK-2026-005, CK-2026-006 and others]
+- Medium term (within 90 days): Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny. [CK-2026-008, CK-2026-009, CK-2026-010, CK-2026-011 and others]
+- Planned (next release cycle): Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent. [CK-2026-019, CK-2026-020, CK-2026-021, CK-2026-022 and others]
+- Long term (within 180 days): Adopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies. [CK-2026-019, CK-2026-020, CK-2026-021, CK-2026-022 and others]
+- Long term (within 180 days): Make authorisation deny-by-default at the framework level so a new route is protected unless explicitly opened, and test it in CI. [CK-2026-008, CK-2026-009, CK-2026-010, CK-2026-011 and others]
+- Embed the deterministic rules in CI so that the weakness classes found here are blocked at pull-request time, and schedule a retest once the fixes are deployed.

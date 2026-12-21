@@ -17,12 +17,23 @@ adds, removes or reclassifies a finding.
 import re
 import unicodedata
 from collections.abc import Collection, Sequence
-from typing import ClassVar, Final
+from pathlib import Path
+from typing import TYPE_CHECKING, ClassVar, Final
 
+from codekavach import __version__
+from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.core.models.finding import Finding
+from codekavach.core.models.summary import ScanSummary
 from codekavach.report.model.scope import Limitation
 from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock
 from codekavach.report.narrative.validate import validate_summary
+
+if TYPE_CHECKING:
+    from codekavach.config import Settings
+    from codekavach.core.pipeline.context import ConsentDecision
+
+_log = get_logger(__name__)
 
 _HIDDEN: Final = frozenset(
     {"\u200b", "\u200c", "\u200d", "\u2060", "\ufeff"}
@@ -30,6 +41,7 @@ _HIDDEN: Final = frozenset(
     | {chr(c) for c in range(0x2066, 0x206A)}
 )
 _SPACE: Final = re.compile(r"[ \t]+")
+SUMMARY_FAILED: Final = "summary_failed"
 SUMMARY_TOO_LONG: Final = "summary_too_long"
 SUMMARY_EMPTY: Final = "summary_empty"
 
@@ -132,3 +144,61 @@ def apply_model_summary(
     at = next((i + 1 for i, each in enumerate(out) if each.id == "overview"), 0)
     out.insert(at, block)
     return tuple(out), None
+
+
+def request_model_summary(
+    summary: ScanSummary,
+    findings: Sequence[Finding],
+    *,
+    settings: "Settings",
+    state_dir: Path,
+    scan_id: str,
+    consent: "ConsentDecision | None",
+    dry_run: bool = False,
+) -> ModelSummary:
+    """Ask the summarise task about the code-free facts of ``summary``; never raises.
+
+    Only ``SummaryFacts`` (counts, closed keys, the privacy level and the tool version) leave
+    here, through the egress session of ``scan_id``. Used by the report stage of a scan and by
+    ``codekavach report`` on a stored scan.
+    """
+    from codekavach.llm.stages import summarise_facts  # noqa: PLC0415 - only in llm_assisted
+    from codekavach.report.narrative.summary_facts import build_summary_facts  # noqa: PLC0415
+
+    facts = build_summary_facts(
+        summary,
+        privacy_level=settings.privacy.level.value,
+        tool_version=__version__,
+        dismissed=sum(
+            1
+            for item in findings
+            if any(review.is_vulnerable is False for review in item.provenance.llm_reviews)
+        ),
+    )
+    try:
+        outcome = summarise_facts(
+            facts,
+            settings=settings,
+            state_dir=state_dir,
+            scan_id=scan_id,
+            consent=consent,
+            dry_run=dry_run,
+        )
+    except Exception:  # noqa: BLE001 - a narrative problem is a fallback, not a failed report
+        _log.warning("narrative_summary_failed", reason_code=SUMMARY_FAILED)
+        return ModelSummary(failure=SUMMARY_FAILED)
+    answer = outcome.answer
+    if answer is None:
+        _log.info("narrative_summary_fallback", reason_code=outcome.failure)
+        return ModelSummary(
+            failure=outcome.failure or SUMMARY_FAILED,
+            block_code=outcome.block_code,
+            ledger_seq=outcome.ledger_seq,
+        )
+    return ModelSummary(
+        headline=answer.headline,
+        summary=answer.summary,
+        top_risks=answer.top_risks,
+        next_steps=answer.next_steps,
+        ledger_seq=outcome.ledger_seq,
+    )

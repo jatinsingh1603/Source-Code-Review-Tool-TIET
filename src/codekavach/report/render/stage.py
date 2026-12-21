@@ -36,8 +36,7 @@ from codekavach.core.pipeline.items import guard_item
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ReportOutput
-from codekavach.report.narrative.llm import ModelSummary
-from codekavach.report.narrative.summary_facts import build_summary_facts
+from codekavach.report.narrative.llm import SUMMARY_FAILED, ModelSummary, request_model_summary
 from codekavach.report.render.base import RenderError, check_prerequisites, rendered_file
 from codekavach.report.render.registry import renderer_registry
 
@@ -133,44 +132,23 @@ def _model_summary(
 ) -> ModelSummary | None:
     """The summarise task's answer in ``llm_assisted`` narrative mode; None in template mode.
 
-    Only the code-free ``SummaryFacts`` of the scan leave this function. An exception is a
-    narrative fallback with a recorded reason, never a failed report: the stage policy is DEGRADE.
+    A failure is a narrative fallback with a recorded reason, never a failed report: the stage
+    policy is DEGRADE.
     """
-    if ctx.config.reporting.narrative.mode != "llm_assisted":
+    if ctx.config.reporting.narrative.mode != "llm_assisted" or ctx.state_dir is None:
         return None
-    from codekavach.llm.stages import summarise_scan  # noqa: PLC0415 - only in this mode
-
-    facts = build_summary_facts(
+    result = request_model_summary(
         summary,
-        privacy_level=ctx.config.privacy.level.value,
-        tool_version=__version__,
-        dismissed=sum(
-            1
-            for item in findings
-            if any(review.is_vulnerable is False for review in item.provenance.llm_reviews)
-        ),
+        findings,
+        settings=ctx.config,
+        state_dir=ctx.state_dir,
+        scan_id=ctx.scan_id,
+        consent=ctx.consent,
+        dry_run=ctx.no_send,
     )
-    try:
-        outcome = summarise_scan(ctx, facts)
-    except Exception:  # noqa: BLE001 - a narrative problem is a fallback, not a failed report
-        _log.warning("narrative_summary_failed", reason_code="summary_failed")
-        ctx.fail_item(NARRATIVE_ITEM, "summary_failed")
-        return ModelSummary(failure="summary_failed")
-    answer = outcome.answer
-    if answer is None:
-        _log.info("narrative_summary_fallback", reason_code=outcome.failure)
-        return ModelSummary(
-            failure=outcome.failure or "summary_failed",
-            block_code=outcome.block_code,
-            ledger_seq=outcome.ledger_seq,
-        )
-    return ModelSummary(
-        headline=answer.headline,
-        summary=answer.summary,
-        top_risks=answer.top_risks,
-        next_steps=answer.next_steps,
-        ledger_seq=outcome.ledger_seq,
-    )
+    if result.failure == SUMMARY_FAILED:
+        ctx.fail_item(NARRATIVE_ITEM, SUMMARY_FAILED)
+    return result
 
 
 def _available(registry: Any, name: str) -> Any:

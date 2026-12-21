@@ -1124,6 +1124,7 @@ Usage: codekavach report [OPTIONS] [target]
 | `--client` | TEXT |  | Organisation the report is prepared for. |
 | `--manifest / --no-manifest` | flag | off | Write a SHA-256 integrity manifest (default: reporting.integrity.write_manifest). |
 | `--terms` | PATH |  | Zero-leak terms file (one confidential term per line) checked against every recorded payload for the attestation; defaults to .codekavach-terms.txt if present. |
+| `--accept-egress` | flag | off | With reporting.narrative.mode = llm_assisted: approve sending the scan's aggregated counts (no code) to the remote provider for the executive summary. |
 
 Global options apply.
 

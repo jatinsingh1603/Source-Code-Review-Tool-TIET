@@ -336,6 +336,54 @@ def _zero_leak(state_dir: Path, settings: Any, terms_file: Path) -> object | Non
     return ZeroLeak(checked=True, terms_checked=checked, occurrences=len(hits))
 
 
+def _model_summary(
+    ctx: typer.Context,
+    settings: Any,
+    stored: "Scan",
+    findings: Sequence[Any],
+    *,
+    state_dir: Path,
+    accept: bool,
+) -> Any:
+    """The model-assisted executive summary of a stored scan, or None in template mode.
+
+    Only the scan's aggregated counts are sent, through the egress guard and ledger of the stored
+    scan, after the same consent gate as ``codekavach scan``; every failure is a fallback that the
+    report states as a limitation.
+    """
+    if settings.reporting.narrative.mode != "llm_assisted" or not settings.llm.enabled:
+        return None
+    if stored.summary is None:
+        get_output(ctx).warn(
+            "narrative_template", "the stored scan has no summary; the template summary is used"
+        )
+        return None
+    from codekavach.cli.consent import ensure_egress_consent  # noqa: PLC0415
+
+    provider_id, provider = settings.llm.selected_provider()
+    consent = ensure_egress_consent(
+        ctx,
+        provider_id=provider_id,
+        provider=provider,
+        level=settings.privacy.level,
+        accept=accept,
+    )
+    request = load_backend(
+        "codekavach.report.narrative.llm",
+        "request_model_summary",
+        feature="the model-assisted summary",
+        epic="E30",
+    )
+    return request(
+        stored.summary,
+        findings,
+        settings=settings,
+        state_dir=state_dir,
+        scan_id=str(stored.id),
+        consent=consent.decision(),
+    )
+
+
 def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ctx: typer.Context,
     target: Annotated[
@@ -387,6 +435,14 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "recorded payload for the attestation; defaults to .codekavach-terms.txt if present.",
         ),
     ] = None,
+    accept_egress: Annotated[
+        bool,
+        typer.Option(
+            "--accept-egress",
+            help="With reporting.narrative.mode = llm_assisted: approve sending the scan's "
+            "aggregated counts (no code) to the remote provider for the executive summary.",
+        ),
+    ] = False,
 ) -> None:
     """Render the report of a stored scan."""
     project = Path(target)
@@ -442,6 +498,9 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     if terms is not None and not terms.is_file():
         raise UsageError(f"terms file does not exist: {terms}", code="target_not_found")
     leak = _zero_leak(state_dir, settings, terms_file) if terms_file.is_file() else None
+    model_summary = _model_summary(
+        ctx, settings, stored, findings, state_dir=state_dir, accept=accept_egress
+    )
     document = build_document(
         stored,
         findings,
@@ -450,6 +509,7 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         organisation=organisation,
         prepared_for=client,
         project_name=settings.project.name or loaded.project_root.name,
+        model_summary=model_summary,
     )
     # The delta needs the earlier scan, so it is written beside the other formats, not by them.
     previous = baseline or settings.reporting.delta.previous_scan

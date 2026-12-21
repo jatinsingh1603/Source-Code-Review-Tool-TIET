@@ -438,3 +438,44 @@ def test_render_one_hands_the_settings_only_to_a_renderer_that_takes_them(tmp_pa
     )
     assert plain.status == ctx.status == "written"
     assert _WithContext.seen is reporting
+
+
+# the model-assisted executive summary of a stored scan (E30-03)
+
+SUMMARY_BACKEND = "codekavach.report.narrative.llm.request_model_summary"
+
+
+def test_llm_assisted_mode_asks_for_the_summary_of_the_stored_scan_and_passes_it_on(
+    cli: Cli, project: Path, backends_installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "codekavach.toml").write_text(
+        '[reporting.narrative]\nmode = "llm_assisted"\n', encoding="utf-8"
+    )
+    asked: list[dict[str, Any]] = []
+    built: list[object] = []
+
+    def request(summary: object, findings: Sequence[Finding], **kwargs: Any) -> str:
+        asked.append({"summary": summary, "findings": len(findings), **kwargs})
+        return "model summary"
+
+    def document(scan: Scan, findings: Sequence[Finding], *_rest: Any, **kwargs: Any) -> object:
+        built.append(kwargs.get("model_summary"))
+        return (scan.id, len(findings))
+
+    fake_backend(monkeypatch, SUMMARY_BACKEND, request)
+    fake_backend(monkeypatch, DOCUMENT, document)
+    result = report(cli, project, "--format", "html", "--output-dir", "out")
+    assert result.exit_code == 0, result.stderr
+    assert len(asked) == 1 and asked[0]["scan_id"] == str(make_scan().id)
+    assert asked[0]["findings"] == 1 and asked[0]["consent"] is None  # the mock needs none
+    assert built == ["model summary"]
+
+
+def test_template_mode_sends_nothing(
+    cli: Cli, project: Path, backends_installed: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(*_args: Any, **_kwargs: Any) -> None:
+        raise AssertionError("the summarise task was asked in template mode")
+
+    fake_backend(monkeypatch, SUMMARY_BACKEND, refuse)
+    assert report(cli, project, "--format", "html", "--output-dir", "out").exit_code == 0

@@ -7,24 +7,28 @@
 │   target      <str>  Project directory whose stored scans are used. [default: .]                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan                              <str>   Scan id, or latest. [default: latest]                │
-│ --format                            <str>   Report format(s); repeatable or comma-separated.     │
-│ --output-dir                        <path>  Directory for the report files.                      │
-│ --name                              <str>   File name without extension. [default: report]       │
-│ --overwrite       --no-overwrite            Replace existing files. [default: overwrite]         │
-│ --fail-fast                                 Stop at the first format that fails.                 │
-│ --baseline                          <str>   Earlier scan id: also write a retest delta report    │
-│                                             (default for --format delta:                         │
-│                                             reporting.delta.previous_scan).                      │
-│ --org                               <str>   Organisation that prepared the report.               │
-│ --client                            <str>   Organisation the report is prepared for.             │
-│ --manifest        --no-manifest             Write a SHA-256 integrity manifest (default:         │
-│                                             reporting.integrity.write_manifest).                 │
-│ --terms                             <path>  Zero-leak terms file (one confidential term per      │
-│                                             line) checked against every recorded payload for the │
-│                                             attestation; defaults to .codekavach-terms.txt if    │
-│                                             present.                                             │
-│ --help        -h                            Show this message and exit.                          │
+│ --scan                                 <str>   Scan id, or latest. [default: latest]             │
+│ --format                               <str>   Report format(s); repeatable or comma-separated.  │
+│ --output-dir                           <path>  Directory for the report files.                   │
+│ --name                                 <str>   File name without extension. [default: report]    │
+│ --overwrite          --no-overwrite            Replace existing files. [default: overwrite]      │
+│ --fail-fast                                    Stop at the first format that fails.              │
+│ --baseline                             <str>   Earlier scan id: also write a retest delta report │
+│                                                (default for --format delta:                      │
+│                                                reporting.delta.previous_scan).                   │
+│ --org                                  <str>   Organisation that prepared the report.            │
+│ --client                               <str>   Organisation the report is prepared for.          │
+│ --manifest           --no-manifest             Write a SHA-256 integrity manifest (default:      │
+│                                                reporting.integrity.write_manifest).              │
+│ --terms                                <path>  Zero-leak terms file (one confidential term per   │
+│                                                line) checked against every recorded payload for  │
+│                                                the attestation; defaults to                      │
+│                                                .codekavach-terms.txt if present.                 │
+│ --accept-egress                                With reporting.narrative.mode = llm_assisted:     │
+│                                                approve sending the scan's aggregated counts (no  │
+│                                                code) to the remote provider for the executive    │
+│                                                summary.                                          │
+│ --help           -h                            Show this message and exit.                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
