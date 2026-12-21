@@ -9,8 +9,9 @@ leases jobs, runs each scan with the same code the in-process runner uses, renew
 the scan runs, stops the scan when a cancel is requested, and records how the job ended. A worker
 that dies stops renewing; ``reap_expired_leases`` (run by every worker between jobs) puts its job
 back in the queue, and the next worker runs the scan again from the start, replacing its findings.
-Both processes share the data directory, so the scan's events and workspace are where the API
-looks for them.
+With ``scan_isolation = "process"`` each scan runs in a child process with resource limits
+(``jobs.isolation``). Both processes share the data directory, so the scan's events and
+workspace are where the API looks for them.
 """
 
 import os
@@ -23,6 +24,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.pipeline.cancel import CancellationToken
 from codekavach.server.db.models import JobRow, ScanRow, utcnow
 from codekavach.server.jobs import queue
+from codekavach.server.jobs.isolation import Limits, run_isolated
 from codekavach.server.jobs.scan import ScanJob, execute_scan
 
 if TYPE_CHECKING:
@@ -137,7 +139,13 @@ def run_one(
                 row = session.get(ScanRow, scan_id)
                 if row is not None and row.status in {"running", "failed"}:
                     row.status = "queued"  # a retried job starts the scan again
-            execute_scan(ScanJob(scan_id=scan_id, state=state, token=token))
+            if state.config.scan_isolation == "process":
+                run_isolated(
+                    state, scan_id, should_stop=lambda: token.is_cancelled,
+                    limits=Limits.of(state.config),
+                )  # fmt: skip
+            else:
+                execute_scan(ScanJob(scan_id=scan_id, state=state, token=token))
             with state.db.transaction() as session:
                 row = session.get(ScanRow, scan_id)
                 final = row.status if row is not None else "failed"

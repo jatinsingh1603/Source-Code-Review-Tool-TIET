@@ -26,6 +26,7 @@ ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variab
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
 RLS_ENV: Final = "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY"
 JOB_MODE_ENV: Final = "CODEKAVACH_SERVER_JOB_MODE"
+SCAN_ISOLATION_ENV: Final = "CODEKAVACH_SERVER_SCAN_ISOLATION"
 DEFAULT_ADMIN_PASSWORD: Final = "kavach-admin"  # noqa: S105 - documented demo default
 DEV_ENV: Final = "CODEKAVACH_DEV"
 DATA_DIR_ENV: Final = "CODEKAVACH_SERVER_DATA_DIR"
@@ -85,6 +86,15 @@ class ServerConfig:
     login_attempts_per_minute: int = 10
     # "local": scans run in this process; "queue": enqueued for `codekavach serve --worker`.
     job_mode: str = field(default_factory=lambda: os.environ.get(JOB_MODE_ENV, "local") or "local")
+    # How a queue worker runs a scan: "thread" (in the worker) or "process" (a child with limits).
+    scan_isolation: str = field(
+        default_factory=lambda: os.environ.get(SCAN_ISOLATION_ENV, "thread") or "thread"
+    )
+    # Limits of one scan process (scan_isolation = "process"); 0 means no limit.
+    scan_memory_mb: int = 4096
+    scan_cpu_seconds: int = 3600
+    scan_open_files: int = 4096
+    scan_wall_clock_seconds: int = 7200
     # Requests per minute per caller (token) and per client address; 0 turns the limit off.
     api_requests_per_minute: int = 1200
     max_upload_bytes: int = 200 * 1024 * 1024
@@ -115,6 +125,8 @@ class ServerConfig:
         self.data_dir = Path(self.data_dir).expanduser().resolve()
         if self.job_mode not in {"local", "queue"}:
             raise ValueError(f"{JOB_MODE_ENV} must be local or queue")
+        if self.scan_isolation not in {"thread", "process"}:
+            raise ValueError(f"{SCAN_ISOLATION_ENV} must be thread or process")
 
     @property
     def db_path(self) -> Path:

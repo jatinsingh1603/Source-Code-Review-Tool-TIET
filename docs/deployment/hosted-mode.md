@@ -89,6 +89,12 @@ worker dies its lease runs out, and the next worker returns the job to the queue
 scan again from the start (up to three attempts). API and workers must share the data directory
 and the database.
 
+Set `CODEKAVACH_SERVER_SCAN_ISOLATION=process` for the workers to run each scan in a child
+process that first lowers its own limits: memory (4096 MB), processor time (one hour) and open
+files (4096), and that the worker stops after two hours of wall-clock time or when the scan is
+cancelled. A scan stopped at a limit ends `failed` with a plain reason. Windows has no such
+limits, so only the wall clock applies there.
+
 ## PostgreSQL
 
 Set `CODEKAVACH_SERVER_DATABASE_URL=postgresql+psycopg://user@host/db` and install `psycopg`

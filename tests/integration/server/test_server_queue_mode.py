@@ -89,3 +89,32 @@ def test_a_second_worker_finishes_a_dead_workers_job(
         assert job is not None and job.attempts == 2 and job.status == "completed"
         ids = [row.id for row in session.query(FindingRow).filter(FindingRow.scan_id == scan_id)]
         assert ids and len(ids) == len(set(ids))
+
+
+def test_a_scan_runs_in_a_child_process_and_stops_at_the_time_limit(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    config = ServerConfig(
+        data_dir=tmp_path_factory.mktemp("isolated"), ui_dir=None, workers=1,
+        admin_password="kavach-admin", login_attempts_per_minute=1000, job_mode="queue",
+        scan_isolation="process",
+    )  # fmt: skip
+    app = create_app(config)
+    with TestClient(app) as client:
+        login = client.post(
+            f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+        )
+        admin = {"Authorization": f"Bearer {login.json()['token']}"}
+        state = app.state.server
+        done_id = _start(client, admin)
+        assert run_worker(state, worker_id="w-iso", once=True) == 1
+        assert client.get(f"{API}/scans/{done_id}", headers=admin).json()["status"] == "completed"
+
+        state.config.scan_wall_clock_seconds = 1  # far shorter than a scan of the sample
+        slow_id = _start(client, admin)
+        assert run_worker(state, worker_id="w-iso", once=True) == 1
+        body = client.get(f"{API}/scans/{slow_id}", headers=admin).json()
+        assert body["status"] == "failed" and "time limit" in body["error"]
+        with state.db.transaction() as session:
+            job = queue.job_for_scan(session, slow_id)
+            assert job is not None and job.status == "failed"
