@@ -78,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-dir", type=Path, default=None)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--seed-only", action="store_true")
+    parser.add_argument("--ui-dir", type=Path, default=None, help="built dashboard to serve")
     args = parser.parse_args(argv)
     data_dir = args.data_dir or Path(tempfile.mkdtemp(prefix="codekavach-demo-"))
     info = seed(data_dir)
@@ -92,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
     from codekavach.server.config import ServerConfig  # noqa: PLC0415
 
     config = ServerConfig(data_dir=data_dir, workers=1, admin_password=ADMIN_PASSWORD)
+    if args.ui_dir is not None:
+        config.ui_dir = args.ui_dir.resolve()
     uvicorn.run(create_app(config), host="127.0.0.1", port=args.port, log_level="warning")
     return 0
 

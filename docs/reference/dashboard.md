@@ -68,3 +68,11 @@ admin, an auditor, a developer and a viewer (demo passwords `kavach-<role>`, adm
 `kavach-admin`), a developer API token and a finished scan of the KavachBank sample, prints them
 as JSON, and serves the API and dashboard until Ctrl+C. `--seed-only` prints and exits. Never
 point it at a real server's data directory.
+
+## End-to-end tests
+
+`ui/tests/e2e` holds Playwright journeys run against the seeded demo server serving the built
+dashboard: `npm run build`, `npx playwright install chromium` once, then `npm run e2e`. The
+configuration starts `tools/seed_demo_server.py --ui-dir dist` itself and reuses a server already
+listening on the port outside CI.
+
