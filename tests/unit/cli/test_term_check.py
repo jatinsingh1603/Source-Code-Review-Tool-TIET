@@ -1,6 +1,7 @@
 import hashlib
 import importlib
 import logging
+import shutil
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -255,7 +256,10 @@ def _ledger_reader_exists() -> bool:
     not (KAVACHBANK_TERMS.exists() and _ledger_reader_exists()),
     reason="needs the demo scan to write a ledger: the M1 privacy stages (E13-02) and E12",
 )
-def test_demo_terms(cli: Cli) -> None:
-    kavachbank = KAVACHBANK_TERMS.parents[1]
+def test_demo_terms(cli: Cli, tmp_path: Path) -> None:
+    # A copy: a scan writes its state and reports below the project root, never into the repo.
+    kavachbank = tmp_path / "kavachbank"
+    shutil.copytree(KAVACHBANK_TERMS.parents[1], kavachbank)
+    (kavachbank / ".git").mkdir()
     assert cli(["scan", str(kavachbank), "--profile", "demo"]).exit_code == 0
     assert verify(cli, kavachbank, "--check-terms", str(KAVACHBANK_TERMS)).exit_code == 0

@@ -50,6 +50,7 @@ BUILTIN_STAGES = frozenset(
         "llm-review",
         "restore",
         "rate",
+        "report",
     }
 )
 

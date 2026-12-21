@@ -78,6 +78,7 @@ privacy-prepare = "codekavach.privacy.stages:PrivacyPrepareStage"
 llm-review = "codekavach.llm.stages:LlmReviewStage"
 restore = "codekavach.privacy.restore.stage:RestoreStage"
 rate = "codekavach.risk.stage:RateStage"
+report = "codekavach.report.render.stage:ReportStage"
 
 [project.entry-points."codekavach.providers"]
 anthropic = "codekavach.llm.providers.registry:anthropic_spec"

@@ -51,3 +51,6 @@ deploy/bundle/out/
 
 # Documentation site build output (E41-01, make docs)
 /site/
+
+# Reports a scan of this repository writes (reporting.output_dir)
+codekavach-report/

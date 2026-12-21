@@ -38,8 +38,6 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
-from codekavach.core.plugins.discovery import PluginSpec, discover
-from codekavach.core.plugins.registry import PluginRegistry
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.llm.cache import CACHE_DIR
@@ -775,7 +773,7 @@ def test_the_model_assisted_narrative_sends_only_the_fact_lines_through_the_guar
         loaded,
         str(root),
         salt=ScanSalt.from_hex(SALT_HEX),
-        registry=_with_report_stage(),
+        registry=stages_registry(*STAGES, "report"),
         persist=False,
     )
     reader = open_reader(StateLayout(outcome.state_dir), settings=loaded.settings)
@@ -806,21 +804,6 @@ def _find_blocks(node: object) -> list[dict[str, Any]]:
     return []
 
 
-def _with_report_stage() -> PluginRegistry:
-    """The eight stages plus the report stage, which ships without an entry point for now."""
-    specs = [
-        spec for spec in discover() if spec.group == "codekavach.stages" and spec.name in STAGES
-    ]
-    report = PluginSpec(
-        group="codekavach.stages",
-        name="report",
-        target="codekavach.report.render.stage:ReportStage",
-        dist_name="codekavach",
-        dist_version=specs[0].dist_version,
-    )
-    return PluginRegistry([*specs, report])
-
-
 def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
     tmp_path: Path,
 ) -> None:
@@ -844,7 +827,7 @@ def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
         loaded,
         str(root),
         salt=ScanSalt.from_hex(SALT_HEX),
-        registry=_with_report_stage(),
+        registry=stages_registry(*STAGES, "report"),
         persist=False,
     )
     findings = read(outcome, keys.FINDINGS, Finding)
