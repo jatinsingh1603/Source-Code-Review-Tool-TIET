@@ -259,6 +259,7 @@ nav:
           - "ADR-0002: external engines as subprocesses": adr/0002-external-engines-as-subprocesses.md
           - "ADR-0003: single egress": adr/0003-single-egress.md
           - "ADR-0003 exception: Google sign-in": adr/ADR-0003-exception-google-sso.md
+          - "ADR-0003 exception: OpenID Connect sign-in": adr/ADR-0003-exception-oidc-sso.md
           - "ADR-0003 exception: KMS": adr/ADR-0003-exception-kms.md
           - "ADR-0003 exception: SCA mirror": adr/ADR-0003-exception-sca-mirror.md
           - "ADR-0003 exception: dataset fetch": adr/ADR-0003-exception-dataset-fetch.md

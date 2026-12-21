@@ -41,7 +41,8 @@ def test_only_the_adr_granted_modules_are_ignore_sources() -> None:
 
     The key-management client (ADR-0003-exception-kms.md) and the GitHub transport of E34 (the
     exception table of ADR-0003 and docs/reference/cli-network-behaviour.md), and the Google
-    token exchange (ADR-0003-exception-google-sso.md).
+    token exchange (ADR-0003-exception-google-sso.md), and the OpenID Connect issuer
+    (ADR-0003-exception-oidc-sso.md).
     """
     config = _config()
     sources = set()
@@ -54,6 +55,7 @@ def test_only_the_adr_granted_modules_are_ignore_sources() -> None:
         "codekavach.privacy.vault.kms",
         "codekavach.integrations.github.transport",
         "codekavach.server.auth.google",
+        "codekavach.server.auth.oidc",
     }
 
 
