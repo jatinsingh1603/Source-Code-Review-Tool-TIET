@@ -37,6 +37,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach eval](#codekavach-eval)
 - [codekavach eval detection](#codekavach-eval-detection)
 - [codekavach eval leakage](#codekavach-eval-leakage)
+- [codekavach eval techniques](#codekavach-eval-techniques)
 - [codekavach findings](#codekavach-findings)
 - [codekavach init](#codekavach-init)
 - [codekavach plugins](#codekavach-plugins)
@@ -689,6 +690,24 @@ Usage: codekavach eval leakage [OPTIONS]
 | `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). |
 | `--attacker` | NAME (repeatable) |  | Attack to run; repeat for several. |
 | `--out` | PATH |  | Where to write the results. |
+
+Global options apply.
+
+## codekavach eval techniques
+
+Write the pseudonymisation technique report: one row per technique, measured or not.
+
+Each row names the configuration of the technique's two arms and what it costs and buys; a row says "not measured" until the detection harness has run both arms on a live provider.
+
+```text
+Usage: codekavach eval techniques [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--out` | PATH |  | Where to write the report (default docs/research/notes/pseudonymisation-techniques.md). |
 
 Global options apply.
 

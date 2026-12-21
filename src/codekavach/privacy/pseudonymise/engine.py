@@ -56,7 +56,9 @@ from codekavach.privacy.pseudonymise.linemap import (
     map_layout,
 )
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
+from codekavach.privacy.pseudonymise.perturb import apply_perturbations
 from codekavach.privacy.pseudonymise.plan import EditReason, file_labels
+from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy, use_policy
 from codekavach.privacy.pseudonymise.renamers.base import RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
 from codekavach.privacy.pseudonymise.validate import check_against, signature_of
@@ -110,7 +112,11 @@ class Pseudonymiser:
         allowlist_extra: Collection[str] = (),
         project_root: Path | None = None,
         registry: RenamerRegistry | None = None,
+        literals: LiteralPolicy = DEFAULT_POLICY,
+        perturbations: Sequence[str] = (),
     ) -> None:
+        self._literals = literals
+        self._perturbations = tuple(perturbations)
         self._extra = tuple(allowlist_extra)
         self._root = project_root if project_root is not None else Path()
         self._registry = registry if registry is not None else default_registry()
@@ -167,9 +173,13 @@ class Pseudonymiser:
                 "L4 sends abstract facts and no code; it is delivered by epic E27 (issue E27-01)"
             )
         try:
-            return self._process(
-                slice_, redaction, salt=salt, level=level, scan_id=scan_id, generator=generator
-            )
+            with use_policy(self._literals):
+                result = self._process(
+                    slice_, redaction, salt=salt, level=level, scan_id=scan_id, generator=generator
+                )
+            if self._perturbations:
+                result = apply_perturbations(result, self._perturbations, slice_)
+            return result
         except PseudonymError:
             raise
         except Exception as exc:  # noqa: BLE001 - fail closed: every failure aborts the candidate

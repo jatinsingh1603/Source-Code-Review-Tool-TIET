@@ -231,3 +231,17 @@ def assert_ast_isomorphic(
     """
     before = signature_of(_tree_root(original.expose(), spec, jsx=jsx), expanded=expanded)
     check_against(before, pseudonymised, spec, jsx=jsx)
+
+
+def assert_same_shape(before: str, after: str, spec: LanguageSpec) -> None:
+    """``after`` parses to the same node types as ``before`` (a perturbation's own check).
+
+    Raises:
+        PseudonymError: the shapes differ, or ``after`` has syntax errors ``before`` has not.
+    """
+    check_against(signature_of(_tree_root(before, spec)), after, spec)
+
+
+def bare_root(text: str, spec: LanguageSpec) -> Node:
+    """A bare parse of ``text`` (no extraction), for the structure perturbations."""
+    return _tree_root(text, spec)

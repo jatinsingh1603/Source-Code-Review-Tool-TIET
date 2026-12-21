@@ -353,6 +353,36 @@
       "title": "DocxSettings",
       "type": "object"
     },
+    "DomainMinerSettings": {
+      "additionalProperties": false,
+      "description": "``[privacy.domain_miner]``: suggest business vocabulary for review (E26-02).",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Compute suggestions for codekavach privacy terms suggest.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "max_terms": {
+          "default": 500,
+          "description": "Most mined terms suggested.",
+          "maximum": 10000,
+          "minimum": 1,
+          "title": "Max Terms",
+          "type": "integer"
+        },
+        "min_score": {
+          "default": 0.35,
+          "description": "Lowest normalised score a mined term needs to be suggested.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Score",
+          "type": "number"
+        }
+      },
+      "title": "DomainMinerSettings",
+      "type": "object"
+    },
     "EgressSettings": {
       "additionalProperties": false,
       "description": "Limits the egress guard applies to every request (E12).\n\nEvery key bounds a check; none switches one off. The numeric keys have a lower bound above\nzero so that no value can mean \"unlimited\", and the guard's scanners are registered in code\nwith no key that names them. The whole section is restricted: a scanned repository must not\nbe able to add a host or relax a budget for itself.",
@@ -1441,6 +1471,50 @@
       "title": "Language",
       "type": "string"
     },
+    "LiteralSettings": {
+      "additionalProperties": false,
+      "description": "``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02).",
+      "properties": {
+        "enum_mode": {
+          "default": "pseudonymise",
+          "description": "pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written.",
+          "enum": [
+            "keep",
+            "pseudonymise"
+          ],
+          "title": "Enum Mode",
+          "type": "string"
+        },
+        "keep_numbers": {
+          "description": "Numbers always kept as written, beside the built-in security keep-set.",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Keep Numbers",
+          "type": "array",
+          "x-ck-merge": "union"
+        },
+        "numeric_mode": {
+          "default": "bucket",
+          "description": "bucket replaces a number that is not security evidence by its magnitude class; keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode.",
+          "enum": [
+            "keep",
+            "bucket"
+          ],
+          "title": "Numeric Mode",
+          "type": "string"
+        },
+        "security_vocabulary_keeplist": {
+          "default": false,
+          "description": "Keep the generic security words admin, owner, tenant, role, user, guest, read, write and delete in clear inside enumeration strings. A deliberate, logged disclosure that the attestation states.",
+          "title": "Security Vocabulary Keeplist",
+          "type": "boolean",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "LiteralSettings",
+      "type": "object"
+    },
     "LoggingSettings": {
       "additionalProperties": false,
       "description": "Diagnostic logging on stderr.",
@@ -1785,6 +1859,44 @@
       "title": "PdfSettings",
       "type": "object"
     },
+    "PerturbSettings": {
+      "additionalProperties": false,
+      "description": "``[privacy.perturb]``: structure perturbations after pseudonymisation, all off (E26-02).\n\nNone of them is recommended before the technique report has measured it; no control-flow\ntransformation exists at any setting.",
+      "properties": {
+        "elide_dead_context": {
+          "default": false,
+          "description": "Blank statements that touch nothing on the candidate's path.",
+          "title": "Elide Dead Context",
+          "type": "boolean"
+        },
+        "inline_neutral_helpers": {
+          "default": false,
+          "description": "Inline single-use, single-expression helpers of the slice.",
+          "title": "Inline Neutral Helpers",
+          "type": "boolean"
+        },
+        "normalise_layout": {
+          "default": false,
+          "description": "Re-indent and strip trailing space, keeping every line.",
+          "title": "Normalise Layout",
+          "type": "boolean"
+        },
+        "outline_neutral_blocks": {
+          "default": false,
+          "description": "Lift a neutral block into a generated helper.",
+          "title": "Outline Neutral Blocks",
+          "type": "boolean"
+        },
+        "reorder_independent_statements": {
+          "default": false,
+          "description": "Swap adjacent independent simple assignments (Python), keeping the evidence.",
+          "title": "Reorder Independent Statements",
+          "type": "boolean"
+        }
+      },
+      "title": "PerturbSettings",
+      "type": "object"
+    },
     "PluginsSettings": {
       "additionalProperties": false,
       "description": "Plugin allow-list and disable-list.",
@@ -1831,6 +1943,10 @@
           "$ref": "#/$defs/DetectSettings",
           "description": "How the redaction detectors run."
         },
+        "domain_miner": {
+          "$ref": "#/$defs/DomainMinerSettings",
+          "description": "Business-vocabulary suggestions."
+        },
         "domain_terms": {
           "description": "Business words that must not appear verbatim in any payload.",
           "items": {
@@ -1868,6 +1984,10 @@
           "default": "L3",
           "description": "Default privacy level for every path."
         },
+        "literals": {
+          "$ref": "#/$defs/LiteralSettings",
+          "description": "How numbers and enumeration strings show."
+        },
         "min_level": {
           "$ref": "#/$defs/PrivacyLevel",
           "default": "L1",
@@ -1890,6 +2010,10 @@
           "maxItems": 500,
           "title": "Paths",
           "type": "array"
+        },
+        "perturb": {
+          "$ref": "#/$defs/PerturbSettings",
+          "description": "Structure perturbations, all off."
         },
         "pii_locales": {
           "description": "Personal-data locales to detect: intl, in, passport (E08-03).",
@@ -1927,6 +2051,10 @@
         "slice": {
           "$ref": "#/$defs/SliceSettings",
           "description": "How much code is cut out around a candidate."
+        },
+        "structured": {
+          "$ref": "#/$defs/StructuredSettings",
+          "description": "Configuration files and SQL."
         },
         "vault": {
           "$ref": "#/$defs/VaultSettings",
@@ -3014,6 +3142,20 @@
         }
       },
       "title": "SliceSettings",
+      "type": "object"
+    },
+    "StructuredSettings": {
+      "additionalProperties": false,
+      "description": "``[privacy.structured]``: pseudonymise configuration files and SQL (E26-02).",
+      "properties": {
+        "enabled": {
+          "default": true,
+          "description": "Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the names in SQL files, through the same names as the code.",
+          "title": "Enabled",
+          "type": "boolean"
+        }
+      },
+      "title": "StructuredSettings",
       "type": "object"
     },
     "TaintSettings": {

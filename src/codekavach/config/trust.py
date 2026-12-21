@@ -68,6 +68,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "privacy.detect.**",
     "privacy.egress.**",
     "privacy.pseudonym.role_hints",
+    "privacy.literals.security_vocabulary_keeplist",
     "privacy.slice.**",
     "privacy.ir.**",
     "plugins.**",

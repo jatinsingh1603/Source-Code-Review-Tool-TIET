@@ -347,6 +347,12 @@ ABLATIONS: Final[dict[str, dict[str, Any]]] = {
     "sink-window-slices": {"privacy": {"slice": {"default_strategy": "sink_window"}}},
     "per-request-pseudonyms": {"privacy": {"pseudonym": {"link_mode": "per_request"}}},
     "role-hints": {"privacy": {"pseudonym": {"role_hints": True}}},
+    # E26-02: the literal and structure techniques, each against the default.
+    "numbers-kept": {"privacy": {"literals": {"numeric_mode": "keep"}}},
+    "enums-kept": {"privacy": {"literals": {"enum_mode": "keep"}}},
+    "security-keeplist": {"privacy": {"literals": {"security_vocabulary_keeplist": True}}},
+    "normalise-layout": {"privacy": {"perturb": {"normalise_layout": True}}},
+    "reorder-statements": {"privacy": {"perturb": {"reorder_independent_statements": True}}},
 }
 
 

@@ -46,6 +46,7 @@ from codekavach.privacy.pseudonymise.generator import (
     PseudonymKind,
 )
 from codekavach.privacy.pseudonymise.numbers import NumberContext, NumberSite, generalise_number
+from codekavach.privacy.pseudonymise.policy import current_policy
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import LiteralSpan
@@ -165,6 +166,11 @@ def _shape_natural(text: str, ctx: _Context) -> str:
     if _ENUM_VALUE.match(text) and not all(
         ctx.is_kept_word(word) for word in _WORD.findall(text) if not word.isdigit()
     ):
+        policy = current_policy()
+        words = [word for word in re.split(r"[^A-Za-z0-9]+", text) if word and not word.isdigit()]
+        if policy.enum_mode == "keep" or policy.keeps_security_words(words):
+            ctx.keep()
+            return text
         ctx.replace()
         return generalise_enum(text, generator=ctx.generator)
     return _fill_words(text, ctx)

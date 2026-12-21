@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "d641a86dbdbd7ef664fee6a7897117b48bce56f778601e8f0ec7ddb923896496",
+  "fingerprint": "49b818f405340911fc5c68e1294a6e843c50790264e7d53e7f3e393a20b2cf9d",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -696,6 +696,24 @@
       "line": null,
       "source": null
     },
+    "privacy.domain_miner.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.domain_miner.max_terms": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.domain_miner.min_score": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.domain_terms": {
       "contributors": [],
       "layer": "default",
@@ -822,6 +840,30 @@
       "line": null,
       "source": "builtin:demo"
     },
+    "privacy.literals.enum_mode": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.literals.keep_numbers": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.literals.numeric_mode": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.literals.security_vocabulary_keeplist": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "privacy.min_level": {
       "contributors": [],
       "layer": "default",
@@ -837,6 +879,36 @@
       "source": null
     },
     "privacy.paths": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.perturb.elide_dead_context": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.perturb.inline_neutral_helpers": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.perturb.normalise_layout": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.perturb.outline_neutral_blocks": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.perturb.reorder_independent_statements": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -909,6 +981,12 @@
       "source": null
     },
     "privacy.slice.max_tokens": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "privacy.structured.enabled": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1702,6 +1780,11 @@
       "detect": {
         "min_confidence": "low"
       },
+      "domain_miner": {
+        "enabled": true,
+        "max_terms": 500,
+        "min_score": 0.35
+      },
       "domain_terms": [],
       "domain_terms_file": null,
       "egress": {
@@ -1727,6 +1810,12 @@
         "question_set_version": 1
       },
       "level": "L3",
+      "literals": {
+        "enum_mode": "pseudonymise",
+        "keep_numbers": [],
+        "numeric_mode": "bucket",
+        "security_vocabulary_keeplist": false
+      },
       "min_level": "L1",
       "never_send": [
         "**/.env",
@@ -1740,6 +1829,13 @@
         "**/id_ed25519*"
       ],
       "paths": [],
+      "perturb": {
+        "elide_dead_context": false,
+        "inline_neutral_helpers": false,
+        "normalise_layout": false,
+        "outline_neutral_blocks": false,
+        "reorder_independent_statements": false
+      },
       "pii_locales": [
         "intl",
         "in"
@@ -1760,6 +1856,9 @@
         "defuse_depth": 20,
         "max_needs_context_rounds": 2,
         "max_tokens": 2048
+      },
+      "structured": {
+        "enabled": true
       },
       "vault": {
         "key_source": "keyring",

@@ -270,6 +270,44 @@ level = "L3"
 #~ Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02).
 # question_set_version = 1
 
+#~ How numbers and enumeration strings show.
+[privacy.literals]
+#~ bucket replaces a number that is not security evidence by its magnitude class; keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode.
+# numeric_mode = "bucket"
+#~ Numbers always kept as written, beside the built-in security keep-set.
+# keep_numbers = []
+#~ pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written.
+# enum_mode = "pseudonymise"
+#~ Keep the generic security words admin, owner, tenant, role, user, guest, read, write and delete in clear inside enumeration strings. A deliberate, logged disclosure that the attestation states.
+# security_vocabulary_keeplist = false
+
+#~ Structure perturbations, all off.
+[privacy.perturb]
+#~ Re-indent and strip trailing space, keeping every line.
+# normalise_layout = false
+#~ Swap adjacent independent simple assignments (Python), keeping the evidence.
+# reorder_independent_statements = false
+#~ Blank statements that touch nothing on the candidate's path.
+# elide_dead_context = false
+#~ Inline single-use, single-expression helpers of the slice.
+# inline_neutral_helpers = false
+#~ Lift a neutral block into a generated helper.
+# outline_neutral_blocks = false
+
+#~ Business-vocabulary suggestions.
+[privacy.domain_miner]
+#~ Compute suggestions for codekavach privacy terms suggest.
+# enabled = true
+#~ Lowest normalised score a mined term needs to be suggested.
+# min_score = 0.35
+#~ Most mined terms suggested.
+# max_terms = 500
+
+#~ Configuration files and SQL.
+[privacy.structured]
+#~ Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the names in SQL files, through the same names as the code.
+# enabled = true
+
 #~ Language models. Keys are references, never values.
 #~ Language models and their providers.
 [llm]

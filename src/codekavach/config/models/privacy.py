@@ -475,6 +475,93 @@ class IrSettings(SectionModel):
     )
 
 
+class LiteralSettings(SectionModel):
+    """``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02)."""
+
+    numeric_mode: Literal["keep", "bucket"] = Field(
+        default="bucket",
+        description=(
+            "bucket replaces a number that is not security evidence by its magnitude class; keep "
+            "sends numbers as written. A finding whose evidence is a business threshold cannot be "
+            "judged by the model in bucket mode."
+        ),
+    )
+    keep_numbers: list[int] = Field(
+        default_factory=list,
+        description="Numbers always kept as written, beside the built-in security keep-set.",
+        json_schema_extra=union_merge(),
+    )
+    enum_mode: Literal["keep", "pseudonymise"] = Field(
+        default="pseudonymise",
+        description=(
+            "pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so "
+            "comparisons survive and the vocabulary does not; keep sends it as written."
+        ),
+    )
+    security_vocabulary_keeplist: bool = Field(
+        default=False,
+        description=(
+            "Keep the generic security words admin, owner, tenant, role, user, guest, read, write "
+            "and delete in clear inside enumeration strings. A deliberate, logged disclosure that "
+            "the attestation states."
+        ),
+        json_schema_extra=restricted(),
+    )
+
+
+class PerturbSettings(SectionModel):
+    """``[privacy.perturb]``: structure perturbations after pseudonymisation, all off (E26-02).
+
+    None of them is recommended before the technique report has measured it; no control-flow
+    transformation exists at any setting.
+    """
+
+    normalise_layout: bool = Field(
+        default=False, description="Re-indent and strip trailing space, keeping every line."
+    )
+    reorder_independent_statements: bool = Field(
+        default=False,
+        description="Swap adjacent independent simple assignments (Python), keeping the evidence.",
+    )
+    elide_dead_context: bool = Field(
+        default=False, description="Blank statements that touch nothing on the candidate's path."
+    )
+    inline_neutral_helpers: bool = Field(
+        default=False, description="Inline single-use, single-expression helpers of the slice."
+    )
+    outline_neutral_blocks: bool = Field(
+        default=False, description="Lift a neutral block into a generated helper."
+    )
+
+
+class DomainMinerSettings(SectionModel):
+    """``[privacy.domain_miner]``: suggest business vocabulary for review (E26-02)."""
+
+    enabled: bool = Field(
+        default=True,
+        description="Compute suggestions for codekavach privacy terms suggest.",
+    )
+    min_score: float = Field(
+        default=0.35,
+        ge=0.0,
+        le=1.0,
+        description="Lowest normalised score a mined term needs to be suggested.",
+    )
+    max_terms: int = Field(default=500, ge=1, le=10_000, description="Most mined terms suggested.")
+
+
+class StructuredSettings(SectionModel):
+    """``[privacy.structured]``: pseudonymise configuration files and SQL (E26-02)."""
+
+    enabled: bool = Field(
+        default=True,
+        description=(
+            "Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the "
+            "names in SQL files, through the same names as the code."
+        ),
+    )
+
+
 class PrivacySettings(SectionModel):
     """What may leave the machine, at which privacy level."""
 
@@ -535,6 +622,18 @@ class PrivacySettings(SectionModel):
     )
     ir: IrSettings = Field(
         default_factory=IrSettings, description="What the L4 abstract facts may say."
+    )
+    literals: LiteralSettings = Field(
+        default_factory=LiteralSettings, description="How numbers and enumeration strings show."
+    )
+    perturb: PerturbSettings = Field(
+        default_factory=PerturbSettings, description="Structure perturbations, all off."
+    )
+    domain_miner: DomainMinerSettings = Field(
+        default_factory=DomainMinerSettings, description="Business-vocabulary suggestions."
+    )
+    structured: StructuredSettings = Field(
+        default_factory=StructuredSettings, description="Configuration files and SQL."
     )
 
     @field_validator("provider_tier_levels", mode="before")

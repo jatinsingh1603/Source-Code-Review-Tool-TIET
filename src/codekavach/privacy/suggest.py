@@ -122,6 +122,18 @@ def render(scan_id: str, terms: tuple[MinedTerm, ...]) -> str:
     return "\n".join(lines)
 
 
+def keep_normalised(mined: tuple[MinedTerm, ...], min_score: float) -> tuple[MinedTerm, ...]:
+    """The terms whose score, divided by the best score, is at least ``min_score`` (E26-02).
+
+    ``privacy.domain_miner.min_score`` is on a 0 to 1 scale, so it means the same in a small and
+    a large repository; the raw score is a log ratio whose range depends on the repository.
+    """
+    best = max((term.score for term in mined), default=0.0)
+    if best <= 0:
+        return mined
+    return tuple(term for term in mined if term.score / best >= min_score)
+
+
 def suggest_terms(
     layout: StateLayout,
     scan_id: str,
@@ -148,8 +160,9 @@ def suggest_terms(
         literals,
         baseline=bundled_baseline(),
         excluded=_exclusion_test(languages, settings, _excluded_words(languages, settings)),
-        limit=limit,
+        limit=min(limit, settings.privacy.domain_miner.max_terms),
     )
+    mined = keep_normalised(mined, settings.privacy.domain_miner.min_score)
     target = layout.contain(layout.root / SUGGESTION_DIR / f"domain-terms-{scan_id}.txt")
     atomic_write_bytes(target, render(scan_id, mined).encode("utf-8"))
     return Suggestion(

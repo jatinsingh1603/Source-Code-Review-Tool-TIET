@@ -162,6 +162,27 @@ include_guard_facts = true
 include_type_facts = true
 question_set_version = 1
 
+[privacy.literals]
+numeric_mode = "bucket"
+keep_numbers = []
+enum_mode = "pseudonymise"
+security_vocabulary_keeplist = false
+
+[privacy.perturb]
+normalise_layout = false
+reorder_independent_statements = false
+elide_dead_context = false
+inline_neutral_helpers = false
+outline_neutral_blocks = false
+
+[privacy.domain_miner]
+enabled = true
+min_score = 0.35
+max_terms = 500
+
+[privacy.structured]
+enabled = true
+
 [llm]
 enabled = true
 default_provider = "auto"

@@ -24,6 +24,8 @@ from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 from typing import Final
 
+from codekavach.privacy.pseudonymise.policy import current_policy
+
 INDEX_KEEP_LIMIT: Final = 16
 _ZERO_ONE: Final = frozenset({Decimal(0), Decimal(1)})
 _SPLIT: Final = re.compile(r"[_\s\-.]+|(?<=[a-z0-9])(?=[A-Z])")
@@ -127,7 +129,8 @@ def generalise_number(value: str, context: NumberContext) -> str:
     number = _parse(value)
     if number is None:
         return "0"
-    if number in _ZERO_ONE:
+    policy = current_policy()
+    if number in _ZERO_ONE or policy.numeric_mode == "keep" or number in policy.keep_numbers:
         return value
     if _is_security_relevant(value, number, context):
         return value

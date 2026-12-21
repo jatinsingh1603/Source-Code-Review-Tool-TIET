@@ -172,6 +172,27 @@
         "include_guard_facts": true,
         "include_type_facts": true,
         "question_set_version": 1
+      },
+      "literals": {
+        "numeric_mode": "bucket",
+        "keep_numbers": [],
+        "enum_mode": "pseudonymise",
+        "security_vocabulary_keeplist": false
+      },
+      "perturb": {
+        "normalise_layout": false,
+        "reorder_independent_statements": false,
+        "elide_dead_context": false,
+        "inline_neutral_helpers": false,
+        "outline_neutral_blocks": false
+      },
+      "domain_miner": {
+        "enabled": true,
+        "min_score": 0.35,
+        "max_terms": 500
+      },
+      "structured": {
+        "enabled": true
       }
     },
     "llm": {
@@ -1166,6 +1187,24 @@
       "line": null,
       "contributors": []
     },
+    "privacy.domain_miner.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.domain_miner.max_terms": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.domain_miner.min_score": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "privacy.domain_terms": {
       "layer": "project",
       "source": "/repo/codekavach.toml",
@@ -1294,6 +1333,30 @@
       "line": 2,
       "contributors": []
     },
+    "privacy.literals.enum_mode": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.literals.keep_numbers": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.literals.numeric_mode": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.literals.security_vocabulary_keeplist": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "privacy.min_level": {
       "layer": "default",
       "source": null,
@@ -1309,6 +1372,36 @@
       ]
     },
     "privacy.paths": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.perturb.elide_dead_context": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.perturb.inline_neutral_helpers": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.perturb.normalise_layout": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.perturb.outline_neutral_blocks": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.perturb.reorder_independent_statements": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1381,6 +1474,12 @@
       "contributors": []
     },
     "privacy.slice.max_tokens": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "privacy.structured.enabled": {
       "layer": "default",
       "source": null,
       "line": null,

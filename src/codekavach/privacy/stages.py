@@ -116,6 +116,8 @@ from codekavach.privacy.pseudonymise.linkage import (
     requires_fresh_mappings,
     salt_for,
 )
+from codekavach.privacy.pseudonymise.perturb import enabled_perturbations
+from codekavach.privacy.pseudonymise.policy import LiteralPolicy
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import Redactor
 from codekavach.privacy.slicing.base import SlicingError
@@ -468,7 +470,15 @@ class PrivacyPrepareStage:
         link_mode = LinkMode(ctx.config.privacy.pseudonym.link_mode)
         per_request = requires_fresh_mappings(link_mode)
         previous: PseudonymGenerator | None = None
-        engine = Pseudonymiser(project_root=ctx.source_root)
+        privacy = ctx.config.privacy
+        if privacy.literals.security_vocabulary_keeplist:
+            # A deliberate disclosure (E26-02): generic role and permission words stay in clear.
+            _log.warning("security_vocabulary_keeplist_enabled", disclosure="generic_role_words")
+        engine = Pseudonymiser(
+            project_root=ctx.source_root,
+            literals=LiteralPolicy.from_settings(privacy.literals),
+            perturbations=enabled_perturbations(privacy.perturb),
+        )
         budget = SliceBudget(ctx.config.privacy.slice.max_tokens)
         payloads: list[SanitisedPayload] = []
         slices: list[CodeSlice] = []

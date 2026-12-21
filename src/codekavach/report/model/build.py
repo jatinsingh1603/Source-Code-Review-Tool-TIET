@@ -320,6 +320,16 @@ def _attestation(
         notice = OFFLINE_NOTICE.format(kind=scan.provider)
     if scan.provider is not None and scan.provider not in {"mock", "replay"} and settings is None:
         local = False
+    stated: tuple[tuple[str, str], ...] = ()
+    if settings is not None and settings.privacy.literals.security_vocabulary_keeplist:
+        # E26-02: the one literal setting that increases disclosure is stated, never implied.
+        stated = (
+            (
+                "Security vocabulary kept in clear",
+                "on: admin, owner, tenant, role, user, guest, read, write and delete appear "
+                "verbatim inside enumeration strings",
+            ),
+        )
     return PrivacyAttestation(
         default_level=default_level,
         levels=levels,
@@ -327,7 +337,7 @@ def _attestation(
         model=scan.model,
         provider_is_local=local,
         offline_notice=notice,
-        disclosure=summary.disclosure,
+        disclosure=summary.disclosure + stated,
         ledger_head_hash=summary.head_hash,
         ledger_entries=summary.entries,
         entries_by_outcome=summary.by_outcome,

@@ -165,6 +165,27 @@ include_guard_facts = true  # default
 include_type_facts = true  # default
 question_set_version = 1  # default
 
+[privacy.literals]
+numeric_mode = "bucket"   # default
+keep_numbers = []         # default
+enum_mode = "pseudonymise"  # default
+security_vocabulary_keeplist = false  # default
+
+[privacy.perturb]
+normalise_layout = false  # default
+reorder_independent_statements = false  # default
+elide_dead_context = false  # default
+inline_neutral_helpers = false  # default
+outline_neutral_blocks = false  # default
+
+[privacy.domain_miner]
+enabled = true            # default
+min_score = 0.35          # default
+max_terms = 500           # default
+
+[privacy.structured]
+enabled = true            # default
+
 [llm]
 enabled = true            # default
 default_provider = "auto"  # default

@@ -503,6 +503,12 @@ def terms_suggest_command(
         raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
     with_target(ctx, path)
     loaded = get_context(ctx).loaded
+    if not loaded.settings.privacy.domain_miner.enabled:
+        raise UsageError(
+            "domain-term suggestions are switched off",
+            code="miner_disabled",
+            hint="set privacy.domain_miner.enabled = true",
+        )
     state = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
     scan_id = resolve_scan(state, scan)
     suggest = load_backend(

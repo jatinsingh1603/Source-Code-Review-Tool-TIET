@@ -131,3 +131,30 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "out": out,
         },
     )
+
+
+@eval_app.command("techniques")
+def techniques_command(
+    ctx: typer.Context,
+    out: Annotated[
+        str | None,
+        typer.Option(
+            "--out",
+            metavar="PATH",
+            help="Where to write the report (default docs/research/notes/"
+            "pseudonymisation-techniques.md).",
+        ),
+    ] = None,
+) -> None:
+    """Write the pseudonymisation technique report: one row per technique, measured or not.
+
+    Each row names the configuration of the technique's two arms and what it costs and buys; a
+    row says "not measured" until the detection harness has run both arms on a live provider.
+    """
+    _run(
+        ctx,
+        attribute="run_technique_report",
+        feature="the technique report",
+        epic="E26",
+        arguments={"out": out},
+    )

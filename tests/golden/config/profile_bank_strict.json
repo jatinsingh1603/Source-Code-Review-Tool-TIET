@@ -178,6 +178,11 @@
     "detect": {
       "min_confidence": "low"
     },
+    "domain_miner": {
+      "enabled": true,
+      "max_terms": 500,
+      "min_score": 0.35
+    },
     "domain_terms": [],
     "domain_terms_file": null,
     "egress": {
@@ -203,6 +208,12 @@
       "question_set_version": 1
     },
     "level": "L3",
+    "literals": {
+      "enum_mode": "pseudonymise",
+      "keep_numbers": [],
+      "numeric_mode": "bucket",
+      "security_vocabulary_keeplist": false
+    },
     "min_level": "L3",
     "never_send": [
       "**/.env",
@@ -222,6 +233,13 @@
       "**/*.crt"
     ],
     "paths": [],
+    "perturb": {
+      "elide_dead_context": false,
+      "inline_neutral_helpers": false,
+      "normalise_layout": false,
+      "outline_neutral_blocks": false,
+      "reorder_independent_statements": false
+    },
     "pii_locales": [
       "intl",
       "in"
@@ -242,6 +260,9 @@
       "defuse_depth": 20,
       "max_needs_context_rounds": 2,
       "max_tokens": 2048
+    },
+    "structured": {
+      "enabled": true
     },
     "vault": {
       "key_source": "keyring",

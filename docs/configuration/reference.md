@@ -187,6 +187,19 @@ What may leave the machine.
 | `privacy.ir.include_guard_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_GUARD_FACTS` | restricted | Describe the checks and branches between source and sink at L4. |
 | `privacy.ir.include_type_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_TYPE_FACTS` | restricted | Describe the coarse types of values on the path at L4. |
 | `privacy.ir.question_set_version` | int | `1` | `CODEKAVACH_PRIVACY__IR__QUESTION_SET_VERSION` | restricted | Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02). |
+| `privacy.literals.numeric_mode` | keep \| bucket | `"bucket"` | `CODEKAVACH_PRIVACY__LITERALS__NUMERIC_MODE` |  | bucket replaces a number that is not security evidence by its magnitude class; keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode. |
+| `privacy.literals.keep_numbers` | list[int] | `[]` | `CODEKAVACH_PRIVACY__LITERALS__KEEP_NUMBERS` | union | Numbers always kept as written, beside the built-in security keep-set. |
+| `privacy.literals.enum_mode` | keep \| pseudonymise | `"pseudonymise"` | `CODEKAVACH_PRIVACY__LITERALS__ENUM_MODE` |  | pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written. |
+| `privacy.literals.security_vocabulary_keeplist` | bool | `false` | `CODEKAVACH_PRIVACY__LITERALS__SECURITY_VOCABULARY_KEEPLIST` | restricted | Keep the generic security words admin, owner, tenant, role, user, guest, read, write and delete in clear inside enumeration strings. A deliberate, logged disclosure that the attestation states. |
+| `privacy.perturb.normalise_layout` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__NORMALISE_LAYOUT` |  | Re-indent and strip trailing space, keeping every line. |
+| `privacy.perturb.reorder_independent_statements` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__REORDER_INDEPENDENT_STATEMENTS` |  | Swap adjacent independent simple assignments (Python), keeping the evidence. |
+| `privacy.perturb.elide_dead_context` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__ELIDE_DEAD_CONTEXT` |  | Blank statements that touch nothing on the candidate's path. |
+| `privacy.perturb.inline_neutral_helpers` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__INLINE_NEUTRAL_HELPERS` |  | Inline single-use, single-expression helpers of the slice. |
+| `privacy.perturb.outline_neutral_blocks` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__OUTLINE_NEUTRAL_BLOCKS` |  | Lift a neutral block into a generated helper. |
+| `privacy.domain_miner.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__ENABLED` |  | Compute suggestions for codekavach privacy terms suggest. |
+| `privacy.domain_miner.min_score` | float | `0.35` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MIN_SCORE` |  | Lowest normalised score a mined term needs to be suggested. |
+| `privacy.domain_miner.max_terms` | int | `500` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MAX_TERMS` |  | Most mined terms suggested. |
+| `privacy.structured.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__STRUCTURED__ENABLED` |  | Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the names in SQL files, through the same names as the code. |
 
 Defaults too long for the table:
 
