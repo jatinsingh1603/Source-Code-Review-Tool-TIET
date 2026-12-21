@@ -91,6 +91,7 @@ const NAV: NavEntry[] = [
   },
   { to: "/providers", label: "Providers", icon: "chip", match: (p) => p.startsWith("/providers") },
   { heading: "Organisation" },
+  { to: "/trends", label: "Trends", icon: "bars", match: (p) => p.startsWith("/trends") },
   {
     to: "/evaluation",
     label: "Evaluation",

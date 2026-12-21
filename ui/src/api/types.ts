@@ -729,6 +729,26 @@ export interface VaultInfo {
   note?: string;
 }
 
+export interface PostureTrendPoint {
+  scan_id: string;
+  project_id: string;
+  finished_at?: string | null;
+  open: Record<"critical" | "high" | "medium" | "low" | "info", number>;
+  open_total: number;
+  new: number | null;
+  fixed: number | null;
+  posture: number;
+}
+
+export interface Trends {
+  scans: PostureTrendPoint[];
+  top_cwes: { cwe: string; open: number }[];
+  posture_scale: string;
+  mttr_days: number | null;
+  mttr_delta_days: number | null;
+  mttr_samples: number;
+}
+
 export interface Tenant {
   id: string;
   name: string;

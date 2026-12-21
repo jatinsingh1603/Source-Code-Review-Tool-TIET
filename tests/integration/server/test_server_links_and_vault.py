@@ -114,3 +114,15 @@ def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, st
     assert destroyed.status_code == 200, destroyed.text
     assert destroyed.json()["records_removed"] >= 0
     assert client.get(f"{API}/vault/{scan_id}/confirmation", headers=admin).status_code == 404
+
+
+def test_trends_show_posture_new_and_fixed(ready: tuple[TestClient, dict[str, str], str]) -> None:
+    client, admin, scan_id = ready
+    body = client.get(f"{API}/trends", headers=admin).json()
+    assert body["scans"], body
+    point = next(item for item in body["scans"] if item["scan_id"] == scan_id)
+    assert 0 <= point["posture"] <= 100
+    assert point["open_total"] == sum(point["open"].values())
+    assert point["new"] is None  # the first scan of the project has nothing to compare with
+    assert all(item["cwe"].startswith("CWE-") for item in body["top_cwes"])
+    assert "mttr_days" in body and "critical 10" in body["posture_scale"]

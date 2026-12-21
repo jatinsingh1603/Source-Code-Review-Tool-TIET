@@ -18,6 +18,7 @@ const ScanLaunchPage = lazy(() => import("@/pages/ScanLaunchPage"));
 const ScanPage = lazy(() => import("@/pages/ScanPage"));
 const FindingsPage = lazy(() => import("@/pages/FindingsPage"));
 const FindingDetailPage = lazy(() => import("@/pages/FindingDetailPage"));
+const TrendsPage = lazy(() => import("@/pages/TrendsPage"));
 const PrivacyPage = lazy(() => import("@/pages/PrivacyPage"));
 const InspectPage = lazy(() => import("@/pages/InspectPage"));
 const LedgerPage = lazy(() => import("@/pages/LedgerPage"));
@@ -119,6 +120,7 @@ export const router = createBrowserRouter(
             { path: "integrations", element: <IntegrationsPage /> },
             { path: "providers", element: <ProvidersPage /> },
             { path: "evaluation", element: <EvaluationPage /> },
+            { path: "trends", element: <TrendsPage /> },
             { path: "admin", element: guard("audit:read", <AdminPage />) },
             { path: "admin/:tab", element: guard("audit:read", <AdminPage />) },
             { path: "settings", element: <SettingsPage /> },

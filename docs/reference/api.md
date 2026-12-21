@@ -237,6 +237,17 @@ polls it. Nothing is sent to a model.
 The session is the same server-side token as a bearer login, so a role change or revocation ends
 it at once.
 
+## Trends
+
+`GET /trends?project_id=&limit=&window_days=` (any signed-in role): `{scans: [{scan_id,
+project_id, finished_at, open: {critical, high, medium, low, info}, open_total, new, fixed,
+posture}], top_cwes: [{cwe, open}], posture_scale, mttr_days, mttr_delta_days, mttr_samples}`.
+Scans are the completed ones, oldest first; `new` and `fixed` compare fingerprints with the
+previous scan of the same project (`null` for a project's first scan). The posture score is 100
+minus the open findings weighted critical 10, high 5, medium 2, low 1, never below 0: a plain
+scale for comparing scans, not a rating of the code. The dashboard shows it at `/trends`, with a
+table holding the same numbers as the chart.
+
 ## Probes, limits and links
 
 | Route | Role | Purpose |

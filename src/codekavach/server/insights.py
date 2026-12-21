@@ -387,3 +387,69 @@ def mttr(session: Session, window_days: int = 30, project_id: str | None = None)
     if recent and earlier:
         delta = round(sum(recent) / len(recent) - sum(earlier) / len(earlier), 2)
     return {"mttr_days": round(overall, 2), "mttr_delta_days": delta, "mttr_samples": len(times)}
+
+
+# --- trends ---------------------------------------------------------------------------------
+
+POSTURE_WEIGHTS: Final = {"critical": 10, "high": 5, "medium": 2, "low": 1}
+SEVERITIES: Final = ("critical", "high", "medium", "low", "info")
+
+
+def posture_score(open_counts: dict[str, int]) -> int:
+    """100 minus the weighted open findings (critical 10, high 5, medium 2, low 1), never below 0.
+
+    A plain, documented scale for comparing one project's scans, not a rating of the code.
+    """
+    weight = sum(POSTURE_WEIGHTS.get(sev, 0) * count for sev, count in open_counts.items())
+    return max(0, 100 - weight)
+
+
+def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict[str, Any]:
+    """Posture over time for ``scans``, oldest first, and the top CWEs of each latest scan.
+
+    Each scan gets its open findings by severity, the findings new and fixed since the previous
+    scan of the same project (by fingerprint), and the posture score.
+    """
+    series: list[dict[str, Any]] = []
+    previous: dict[str, set[str]] = {}
+    latest: dict[str, str] = {}
+    for scan in sorted(scans, key=lambda row: as_utc(row.finished_at) or utcnow()):
+        open_counts = dict.fromkeys(SEVERITIES, 0)
+        prints: set[str] = set()
+        for row in session.scalars(select(FindingRow).where(FindingRow.scan_id == scan.id)):
+            if row.fingerprint:
+                prints.add(str(row.fingerprint))
+            if row.status not in CLOSED_STATUSES:
+                sev = str(row.severity or "info").lower()
+                open_counts[sev if sev in open_counts else "info"] += 1
+        before = previous.get(scan.project_id)
+        series.append(
+            {
+                "scan_id": scan.id,
+                "project_id": scan.project_id,
+                "finished_at": as_utc(scan.finished_at),
+                "open": open_counts,
+                "open_total": sum(open_counts.values()),
+                "new": len(prints - before) if before is not None else None,
+                "fixed": len(before - prints) if before is not None else None,
+                "posture": posture_score(open_counts),
+            }
+        )
+        previous[scan.project_id] = prints
+        latest[scan.project_id] = scan.id
+    cwes: dict[str, int] = {}
+    if latest:
+        rows = session.scalars(
+            select(FindingRow).where(FindingRow.scan_id.in_(list(latest.values())))
+        )
+        for row in rows:
+            if row.status in CLOSED_STATUSES:
+                continue
+            for cwe in re.findall(r"CWE-\d+", row.cwe or ""):
+                cwes[cwe] = cwes.get(cwe, 0) + 1
+    ranked = sorted(cwes.items(), key=lambda item: (-item[1], item[0]))[:top]
+    return {
+        "scans": series,
+        "top_cwes": [{"cwe": cwe, "open": count} for cwe, count in ranked],
+        "posture_scale": "100 minus open findings weighted critical 10, high 5, medium 2, low 1",
+    }

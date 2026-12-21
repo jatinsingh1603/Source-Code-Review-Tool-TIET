@@ -31,8 +31,9 @@ from codekavach.server.auth.dependencies import (
 )
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import AuditEvent, FindingRow, Project, ScanRow
+from codekavach.server.db.tenancy import where_visible
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.insights import also_reported_by, merged_engines, mttr
+from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends
 from codekavach.server.providers import list_providers, test_provider
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SEVERITY_ORDER, scan_env
@@ -314,6 +315,24 @@ def _server_settings(state: ServerState) -> Any:
         env=scan_env(state.config.home_dir, state.passphrase_env),
         cli_overrides=state.provider_overrides() or None,
     ).settings
+
+
+@router.get("/trends", dependencies=[ReadDep])
+def get_trends(
+    session: SessionDep, project_id: str | None = None, limit: int = 50, window_days: int = 30
+) -> dict[str, Any]:
+    """Posture over time, the top CWEs and the mean time to remediate.
+
+    Per completed scan: open findings by severity, new versus fixed, and the posture score.
+    """
+    query = select(ScanRow).where(ScanRow.status == "completed")
+    if project_id:
+        query = query.where(ScanRow.project_id == project_id)
+    query = where_visible(session, query.order_by(ScanRow.finished_at.desc()), ScanRow)
+    scans = list(session.scalars(query.limit(max(1, min(limit, 500)))))
+    body = trends(session, scans)
+    body.update(mttr(session, max(1, window_days), project_id))
+    return body
 
 
 @router.get("/settings", dependencies=[ReadDep])
