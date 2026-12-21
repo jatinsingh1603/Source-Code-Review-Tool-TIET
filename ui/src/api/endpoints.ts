@@ -5,6 +5,8 @@ import type {
   FindingFilters,
   FindingHistoryEntry,
   FindingPatch,
+  BulkTriageBody,
+  BulkTriageResult,
   GithubSyncRequest,
   GithubSyncResult,
   Health,
@@ -168,6 +170,8 @@ export const endpoints = {
   finding: (id: string) => api.get<Finding>(`/findings/${enc(id)}`),
   patchFinding: (id: string, body: FindingPatch) =>
     api.patch<Finding>(`/findings/${enc(id)}`, body),
+  /** One status for up to 200 findings, with a reason; the server changes all or none. */
+  bulkTriage: (body: BulkTriageBody) => api.post<BulkTriageResult>("/findings/bulk", body),
   /** Ask the model about one finding now (its sanitised slice goes through the egress guard). */
   reviewFinding: (id: string, body: { provider?: string; model?: string } = {}) =>
     api.post<Finding>(`/findings/${enc(id)}/review`, body),

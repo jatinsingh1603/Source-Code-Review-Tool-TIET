@@ -369,8 +369,27 @@ export default function FindingsPage() {
   const patchAll = async (patch: FindingPatch, done: string) => {
     setBusy(true);
     const ids = [...selected];
-    const res = await Promise.allSettled(ids.map((id) => endpoints.patchFinding(id, patch)));
-    const failed = res.filter((r) => r.status === "rejected").length;
+    let failed = 0;
+    if (patch.status && patch.comment) {
+      // A status with a reason goes through the bulk route, which changes all
+      // of a chunk or none of it, so a triage is never left half done.
+      for (let i = 0; i < ids.length; i += BULK_CHUNK) {
+        const chunk = ids.slice(i, i + BULK_CHUNK);
+        try {
+          await endpoints.bulkTriage({
+            ids: chunk,
+            status: patch.status,
+            comment: patch.comment,
+            ...(patch.risk_expires_on ? { risk_expires_on: patch.risk_expires_on } : {}),
+          });
+        } catch {
+          failed += chunk.length;
+        }
+      }
+    } else {
+      const res = await Promise.allSettled(ids.map((id) => endpoints.patchFinding(id, patch)));
+      failed = res.filter((r) => r.status === "rejected").length;
+    }
     setBusy(false);
     void qc.invalidateQueries({ queryKey: qk.findingsAll });
     void qc.invalidateQueries({ queryKey: qk.stats });
@@ -758,7 +777,12 @@ export default function FindingsPage() {
         open={dialog === "suppress"}
         onClose={() => setDialog(null)}
         busy={busy}
-        onSuppress={(reason) => void patchAll({ status: "accepted_risk", comment: reason }, "suppressed")}
+        onSuppress={(reason, until) =>
+          void patchAll(
+            { status: "accepted_risk", comment: reason, ...(until ? { risk_expires_on: until } : {}) },
+            until ? `accepted as a risk until ${until}` : "suppressed",
+          )
+        }
       />
       <SaveViewDialog
         open={dialog === "save"}
@@ -842,9 +866,12 @@ export function SuppressDialog({
   open: boolean;
   onClose: () => void;
   busy?: boolean;
-  onSuppress: (reason: string) => void;
+  onSuppress: (reason: string, until?: string) => void;
 }) {
   const [v, setV] = useState("");
+  const [until, setUntil] = useState("");
+  const earliest = tomorrow();
+  const tooEarly = until !== "" && until < earliest;
   return (
     <Dialog
       open={open}
@@ -856,7 +883,12 @@ export function SuppressDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={v.trim().length < 3} loading={busy} onClick={() => onSuppress(v.trim())}>
+          <Button
+            variant="primary"
+            disabled={v.trim().length < 3 || tooEarly}
+            loading={busy}
+            onClick={() => onSuppress(v.trim(), until || undefined)}
+          >
             Suppress
           </Button>
         </>
@@ -865,8 +897,28 @@ export function SuppressDialog({
       <Field label={t("findingsPage.reason")}>
         {(id) => <Textarea id={id} rows={3} value={v} onChange={(e) => setV(e.target.value)} />}
       </Field>
+      <Field
+        label={t("findingsPage.accept_until")}
+        help={t("findingsPage.accept_until_help")}
+        error={tooEarly ? t("findingsPage.accept_until_past") : undefined}
+      >
+        {(id, d) => (
+          <Input id={id} aria-describedby={d} type="date" min={earliest} value={until} onChange={(e) => setUntil(e.target.value)} />
+        )}
+      </Field>
     </Dialog>
   );
+}
+
+/** The bulk route takes at most this many findings in one request. */
+const BULK_CHUNK = 200;
+
+/** Tomorrow as YYYY-MM-DD in local time: the earliest day an acceptance can end. */
+function tomorrow(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const FILTER_NAMES: Record<string, string> = {

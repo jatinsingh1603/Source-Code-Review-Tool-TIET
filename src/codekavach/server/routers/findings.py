@@ -12,6 +12,7 @@ adds the derived fields of ``codekavach.server.insights``: baseline state, merge
 date, the model runs and the attack scenario and secure example the LLM tasks wrote.
 """
 
+from datetime import date
 from pathlib import Path
 from typing import Any, Final
 
@@ -239,6 +240,19 @@ def get_finding(
     return finding_json(session, state, finding_id, principal)
 
 
+def check_risk_expiry(status: str | None, expires: date | None, comment: str | None) -> None:
+    """An expiry goes only with accepted_risk, lies in the future, and needs a reason."""
+    if expires is None:
+        return
+    if status != "accepted_risk":
+        raise ApiError(400, "expiry_without_acceptance",
+                       "an expiry date goes only with the status accepted_risk")  # fmt: skip
+    if expires <= utcnow().date():
+        raise ApiError(400, "expiry_in_the_past", "the expiry date must be in the future")
+    if not (comment or "").strip():
+        raise ApiError(400, "reason_required", "accepting a risk until a date needs a reason")
+
+
 @router.post("/findings/bulk")
 def bulk_triage(
     body: BulkTriage,
@@ -252,6 +266,7 @@ def bulk_triage(
     An identifier that is unknown or belongs to another tenant fails the whole request with 404
     before anything changes, so a partial triage is never left behind.
     """
+    check_risk_expiry(body.status, body.risk_expires_on, body.comment)
     ids = list(dict.fromkeys(body.ids))
     rows = {
         row.id: row for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(ids)))
@@ -268,6 +283,7 @@ def bulk_triage(
             continue
         previous = row.status
         row.status = body.status
+        row.risk_expires_on = body.risk_expires_on if body.status == "accepted_risk" else None
         row.updated_at = now
         session.add(FindingEvent(finding_id=fid, actor=principal.username, action="status",
                                  from_status=previous, to_status=body.status,
@@ -299,11 +315,17 @@ def patch_finding(
         raise not_found("finding")
     if body.status is None and body.comment is None and body.assignee is None:
         raise ApiError(400, "empty_patch", "give a status, an assignee or a comment")
+    check_risk_expiry(body.status, body.risk_expires_on, body.comment)
     previous = row.status
     action = "comment"
     if body.status is not None and body.status != row.status:
         row.status = body.status
         action = "status"
+    if body.status is not None:
+        expiry = body.risk_expires_on if body.status == "accepted_risk" else None
+        if expiry != row.risk_expires_on:
+            row.risk_expires_on = expiry
+            action = "status"
     if body.assignee is not None and body.assignee != (row.assignee or ""):
         row.assignee = body.assignee or None
         action = "status" if action == "status" else "assign"

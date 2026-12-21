@@ -655,5 +655,9 @@
   "trends.table.new": "New",
   "trends.table.posture": "Posture",
   "trends.table.title": "By scan",
-  "trends.title": "Trends"
+  "trends.title": "Trends",
+  "findingsPage.accept_until": "Accept until (optional)",
+  "findingsPage.accept_until_help": "On this day the acceptance ends and the finding opens again. Leave it empty to keep it accepted.",
+  "findingsPage.accept_until_past": "Choose a day after today.",
+  "findingDetailPage.accepted_until": "Accepted until"
 }

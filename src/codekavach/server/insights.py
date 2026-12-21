@@ -18,7 +18,7 @@ import contextlib
 import json
 import re
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final
 
@@ -453,3 +453,33 @@ def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict
         "top_cwes": [{"cwe": cwe, "open": count} for cwe, count in ranked],
         "posture_scale": "100 minus open findings weighted critical 10, high 5, medium 2, low 1",
     }
+
+
+def expire_risk_acceptances(session: Session, today: date | None = None) -> int:
+    """Open again every accepted risk whose expiry day has passed; returns how many."""
+    day = today or utcnow().date()
+    rows = session.scalars(
+        select(FindingRow).where(
+            FindingRow.status == "accepted_risk",
+            FindingRow.risk_expires_on.is_not(None),
+            FindingRow.risk_expires_on < day,
+        )
+    ).all()
+    for row in rows:
+        until = row.risk_expires_on
+        row.status, row.risk_expires_on, row.updated_at = "open", None, utcnow()
+        session.add(
+            FindingEvent(
+                finding_id=row.id,
+                actor="CodeKavach",
+                action="status",
+                from_status="accepted_risk",
+                to_status="open",
+                assignee=row.assignee,
+                comment=f"The risk acceptance ended on {until}; the finding is open again.",
+            )
+        )
+        scan = session.get(ScanRow, row.scan_id)
+        if scan is not None:
+            scan.triage_updated_at = utcnow()
+    return len(rows)

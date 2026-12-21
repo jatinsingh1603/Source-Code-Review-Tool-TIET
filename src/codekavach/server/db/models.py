@@ -10,7 +10,7 @@ server's own. No table holds a provider key, a vault mapping or ledger payload t
 encrypted in the scan's ledger and are decrypted only on an authorised read.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, Index, Integer, LargeBinary, String, Text, UniqueConstraint
@@ -129,6 +129,8 @@ class FindingRow(ServerBase):
     fingerprint: Mapped[str] = mapped_column(String(128), default="")
     status: Mapped[str] = mapped_column(String(24), default="open")
     assignee: Mapped[str | None] = mapped_column(String(64), default=None)
+    # An accepted risk that ends: past this day the finding opens again (expire_risk_acceptances).
+    risk_expires_on: Mapped[date | None] = mapped_column(default=None)
     data: Mapped[dict[str, Any]] = mapped_column(default=dict)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow)
 

@@ -253,9 +253,13 @@ class ServerState:
         return load_server_key(self.config.secret_file)
 
     def sweep_retention(self) -> dict[str, int]:
-        """Delete audit events and report records older than the configured retention."""
+        """Delete audit events and report records past retention; reopen expired accepted risks."""
+        from codekavach.server.insights import expire_risk_acceptances  # noqa: PLC0415
+
         with self.db.transaction() as session:
-            return retention_sweep(session, days=self.config.audit_retention_days)
+            removed = retention_sweep(session, days=self.config.audit_retention_days)
+            removed["risk_acceptances_expired"] = expire_risk_acceptances(session)
+            return removed
 
     def close(self) -> None:
         """Stop the workers and close the database."""

@@ -6,6 +6,7 @@ Responses are plain JSON objects documented in ``docs/api.md``; request bodies a
 so a malformed request is refused with 422 and a ``validation_error`` code before a handler runs.
 """
 
+from datetime import date
 from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -70,6 +71,8 @@ class FindingPatch(_Body):
     status: StatusName | None = None
     comment: str | None = Field(default=None, max_length=4000)
     assignee: str | None = Field(default=None, max_length=64)
+    # With status accepted_risk: the last day the acceptance holds (the finding opens after it).
+    risk_expires_on: date | None = None
 
 
 class BulkTriage(_Body):
@@ -78,6 +81,7 @@ class BulkTriage(_Body):
     ids: list[str] = Field(min_length=1, max_length=200)
     status: StatusName
     comment: str = Field(min_length=1, max_length=4000)
+    risk_expires_on: date | None = None
 
 
 class VaultDestroyBody(_Body):

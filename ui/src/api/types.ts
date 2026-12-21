@@ -310,6 +310,8 @@ export interface Finding {
   fingerprint?: string | null;
   assignee?: string | null;
   comment?: string | null;
+  /** The day an accepted risk ends and the finding opens again. */
+  risk_expires_on?: string | null;
   created_at?: string;
   updated_at?: string;
   path?: string;
@@ -356,6 +358,22 @@ export interface FindingPatch {
   status?: FindingStatus;
   comment?: string;
   assignee?: string;
+  /** With `accepted_risk`: the day the acceptance ends and the finding opens again (YYYY-MM-DD). */
+  risk_expires_on?: string | null;
+}
+
+/** `POST /findings/bulk`: one status for up to 200 findings, all or nothing. */
+export interface BulkTriageBody {
+  ids: string[];
+  status: FindingStatus;
+  comment: string;
+  risk_expires_on?: string | null;
+}
+
+export interface BulkTriageResult {
+  requested: number;
+  changed: number;
+  status: FindingStatus;
 }
 
 export interface FindingHistoryEntry {

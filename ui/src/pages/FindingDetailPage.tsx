@@ -648,6 +648,12 @@ export default function FindingDetailPage() {
                   ))}
                 </select>
               </dd>
+              {f.status === "accepted_risk" && f.risk_expires_on && (
+                <>
+                  <dt>{t("findingDetailPage.accepted_until")}</dt>
+                  <dd>{f.risk_expires_on}</dd>
+                </>
+              )}
               <dt>{t("findingDetailPage.assignee")}</dt>
               <dd className="row">
                 {assigneeName ? (
@@ -858,8 +864,8 @@ export default function FindingDetailPage() {
         open={dialog === "suppress"}
         onClose={() => setDialog(null)}
         busy={patch.isPending}
-        onSuppress={(reason) => {
-          doPatch({ status: "accepted_risk", comment: reason }, "Finding suppressed");
+        onSuppress={(reason, until) => {
+          doPatch({ status: "accepted_risk", comment: reason, ...(until ? { risk_expires_on: until } : {}) }, "Finding suppressed");
           setDialog(null);
         }}
       />

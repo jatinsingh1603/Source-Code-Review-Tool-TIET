@@ -343,6 +343,7 @@ def finding_summary(row: Any) -> dict[str, Any]:
         "engine": row.engine,
         "status": row.status,
         "assignee": row.assignee,
+        "risk_expires_on": row.risk_expires_on.isoformat() if row.risk_expires_on else None,
         "fingerprint": row.fingerprint,
         "cvss4_score": _score(data, "cvss4_score"),
         "cvss31_score": _score(data, "cvss31_score"),

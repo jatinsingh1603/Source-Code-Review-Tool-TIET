@@ -126,3 +126,40 @@ def test_trends_show_posture_new_and_fixed(ready: tuple[TestClient, dict[str, st
     assert point["new"] is None  # the first scan of the project has nothing to compare with
     assert all(item["cwe"].startswith("CWE-") for item in body["top_cwes"])
     assert "mttr_days" in body and "critical 10" in body["posture_scale"]
+
+
+def test_an_accepted_risk_with_an_expiry_opens_again_after_it(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    from datetime import UTC, datetime, timedelta  # noqa: PLC0415
+
+    from codekavach.server.db.models import FindingRow  # noqa: PLC0415
+
+    client, admin, scan_id = ready
+    page = client.get(f"{API}/findings", params={"scan_id": scan_id, "limit": 20}, headers=admin)
+    fid = next(item["id"] for item in page.json()["items"] if item["status"] == "open")
+    later = (datetime.now(UTC).date() + timedelta(days=30)).isoformat()
+    past = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
+    url = f"{API}/findings/{fid}"
+    bad = client.patch(url, json={"status": "accepted_risk", "risk_expires_on": past,
+                                  "comment": "x"}, headers=admin)  # fmt: skip
+    assert bad.status_code == 400 and bad.json()["error"]["code"] == "expiry_in_the_past"
+    bad = client.patch(url, json={"status": "confirmed", "risk_expires_on": later}, headers=admin)
+    assert bad.json()["error"]["code"] == "expiry_without_acceptance"
+    bad = client.patch(url, json={"status": "accepted_risk", "risk_expires_on": later},
+                       headers=admin)  # fmt: skip
+    assert bad.json()["error"]["code"] == "reason_required"
+    ok = client.patch(url, json={"status": "accepted_risk", "risk_expires_on": later,
+                                 "comment": "vendor fix due"}, headers=admin)  # fmt: skip
+    assert ok.status_code == 200, ok.text
+    assert ok.json()["risk_expires_on"] == later
+    state = client.app.state.server  # type: ignore[attr-defined]
+    with state.db.transaction() as session:
+        row = session.get(FindingRow, fid)
+        assert row is not None
+        row.risk_expires_on = datetime.now(UTC).date() - timedelta(days=2)
+    assert state.sweep_retention()["risk_acceptances_expired"] == 1
+    body = client.get(url, headers=admin).json()
+    assert body["status"] == "open" and body["risk_expires_on"] is None
+    history = client.get(f"{url}/history", headers=admin).json()
+    assert any("risk acceptance ended" in (item.get("comment") or "") for item in history)
