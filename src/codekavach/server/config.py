@@ -25,6 +25,7 @@ from codekavach.server.auth.oidc import from_env as oidc_from_env
 ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variable name
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
 RLS_ENV: Final = "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY"
+JOB_MODE_ENV: Final = "CODEKAVACH_SERVER_JOB_MODE"
 DEFAULT_ADMIN_PASSWORD: Final = "kavach-admin"  # noqa: S105 - documented demo default
 DEV_ENV: Final = "CODEKAVACH_DEV"
 DATA_DIR_ENV: Final = "CODEKAVACH_SERVER_DATA_DIR"
@@ -82,6 +83,8 @@ class ServerConfig:
     cors_origins: tuple[str, ...] = ()
     token_ttl_seconds: int = 12 * 3600
     login_attempts_per_minute: int = 10
+    # "local": scans run in this process; "queue": enqueued for `codekavach serve --worker`.
+    job_mode: str = field(default_factory=lambda: os.environ.get(JOB_MODE_ENV, "local") or "local")
     # Requests per minute per caller (token) and per client address; 0 turns the limit off.
     api_requests_per_minute: int = 1200
     max_upload_bytes: int = 200 * 1024 * 1024
@@ -110,6 +113,8 @@ class ServerConfig:
 
     def __post_init__(self) -> None:
         self.data_dir = Path(self.data_dir).expanduser().resolve()
+        if self.job_mode not in {"local", "queue"}:
+            raise ValueError(f"{JOB_MODE_ENV} must be local or queue")
 
     @property
     def db_path(self) -> Path:

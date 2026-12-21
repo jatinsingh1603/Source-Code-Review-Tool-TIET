@@ -1436,6 +1436,7 @@ Usage: codekavach serve [OPTIONS]
 | `--ui-dir` | PATH |  | Built dashboard to serve at / (default: ui/dist). |
 | `--workers` | INTEGER 1..32 | 2 | Scans that may run at once. |
 | `--print-openapi` | flag | off | Print the OpenAPI document and exit. |
+| `--worker` | flag | off | Run queued scans only, no API (for CODEKAVACH_SERVER_JOB_MODE=queue). |
 
 Global options apply.
 

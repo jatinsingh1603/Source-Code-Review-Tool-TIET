@@ -130,6 +130,7 @@ class ServerState:
 
     def __init__(self, config: ServerConfig) -> None:
         from codekavach.server.jobs.runner import JobRunner  # noqa: PLC0415
+        from codekavach.server.jobs.worker import QueueRunner  # noqa: PLC0415
 
         self.config = config
         config.prepare()
@@ -143,7 +144,9 @@ class ServerState:
         self.hub = EventHub(config.scans_dir)
         self.login_limiter = RateLimiter(config.login_attempts_per_minute)
         self.api_limiter = RateLimiter(max(1, config.api_requests_per_minute))
-        self.runner: JobRunner = JobRunner(self, config.workers)
+        self.runner: JobRunner | QueueRunner = (
+            QueueRunner(self) if config.job_mode == "queue" else JobRunner(self, config.workers)
+        )
         self.started_at = time.time()
 
     # --- settings ------------------------------------------------------------------------

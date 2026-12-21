@@ -11,11 +11,14 @@ imported only when the command runs, so ``codekavach --help`` does not load Fast
 """
 
 from pathlib import Path
-from typing import Annotated, Final
+from typing import TYPE_CHECKING, Annotated, Final
 
 import typer
 
 from codekavach.cli.errors import UsageError
+
+if TYPE_CHECKING:
+    from codekavach.server.config import ServerConfig
 
 # Seconds Ctrl+C waits for open connections (a dashboard's live scan log) before closing them;
 # the running scans are then cancelled and marked failed on the next start.
@@ -38,6 +41,13 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ] = 2,
     print_openapi: Annotated[
         bool, typer.Option("--print-openapi", help="Print the OpenAPI document and exit.")
+    ] = False,
+    worker: Annotated[
+        bool,
+        typer.Option(
+            "--worker",
+            help="Run queued scans only, no API (for CODEKAVACH_SERVER_JOB_MODE=queue).",
+        ),
     ] = False,
 ) -> None:
     """Run the REST API server and the web dashboard."""
@@ -70,6 +80,9 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             app = create_app(ServerConfig(data_dir=Path(scratch), seed=False, workers=1))
             typer.echo(json.dumps(app.openapi(), indent=2, sort_keys=True))
         return
+    if worker:
+        _run_worker(config)
+        return
     app = create_app(config)
     shown = "localhost" if host in {"127.0.0.1", "0.0.0.0"} else host  # noqa: S104 - display only
     ui = config.ui_dir if config.ui_dir is not None else "not built (API only)"
@@ -100,3 +113,20 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
+
+
+def _run_worker(config: "ServerConfig") -> None:
+    """Lease and run queued scans from the shared data directory until Ctrl+C."""
+    from codekavach.server.jobs.worker import run_worker  # noqa: PLC0415
+    from codekavach.server.state import ServerState  # noqa: PLC0415
+
+    state = ServerState(config)
+    typer.echo(f"CodeKavach scan worker\n  data dir:    {config.data_dir}", err=True)
+    try:
+        ran = run_worker(state)
+    except KeyboardInterrupt:
+        ran = None
+    finally:
+        state.close()
+    if ran is not None:
+        typer.echo(f"  scans run:   {ran}", err=True)

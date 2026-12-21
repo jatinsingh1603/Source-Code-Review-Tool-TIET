@@ -112,6 +112,8 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.server.events",
         "codekavach.server.github",
         "codekavach.server.jobs.runner",
+        "codekavach.server.jobs.queue",
+        "codekavach.server.jobs.worker",
         "codekavach.server.jobs.scan",
         "codekavach.server.jobs.workspace",
         "codekavach.server.middleware",

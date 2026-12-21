@@ -79,6 +79,16 @@ privacy levels), what is still disclosed (the sanitised payloads in the ledger, 
 above to the operator), and what was measured (the leakage evaluation of the scan). Do not
 describe hosted mode as hiding code from the operator: it does not.
 
+## API and workers in separate processes
+
+By default scans run in the API process. Set `CODEKAVACH_SERVER_JOB_MODE=queue` for the API, and
+the API only enqueues each scan in the database's `jobs` table. Run one or more workers with
+`codekavach serve --worker --data-dir <the same directory>`: each worker leases a job, runs the
+scan, renews its lease while the scan runs, and stops the scan when someone cancels it. When a
+worker dies its lease runs out, and the next worker returns the job to the queue and runs the
+scan again from the start (up to three attempts). API and workers must share the data directory
+and the database.
+
 ## PostgreSQL
 
 Set `CODEKAVACH_SERVER_DATABASE_URL=postgresql+psycopg://user@host/db` and install `psycopg`

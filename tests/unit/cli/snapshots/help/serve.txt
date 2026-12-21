@@ -12,6 +12,8 @@
 │                                                     ui/dist).                                    │
 │ --workers                <int range> [1<=x<=32]     Scans that may run at once. [default: 2]     │
 │ --print-openapi                                     Print the OpenAPI document and exit.         │
+│ --worker                                            Run queued scans only, no API (for           │
+│                                                     CODEKAVACH_SERVER_JOB_MODE=queue).           │
 │ --help           -h                                 Show this message and exit.                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
