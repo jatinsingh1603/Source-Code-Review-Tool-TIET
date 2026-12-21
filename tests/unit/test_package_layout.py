@@ -98,6 +98,7 @@ EXPECTED_PACKAGES: frozenset[str] = frozenset(
 EXPECTED_MODULES: frozenset[str] = frozenset(
     {
         "codekavach.cli.serve",
+        "codekavach.server.admin_init",
         "codekavach.server.app",
         "codekavach.server.audit",
         "codekavach.server.auth.dependencies",

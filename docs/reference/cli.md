@@ -77,6 +77,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach secrets](#codekavach-secrets)
 - [codekavach secrets scan](#codekavach-secrets-scan)
 - [codekavach serve](#codekavach-serve)
+- [codekavach serve init-admin](#codekavach-serve-init-admin)
 - [codekavach suppress](#codekavach-suppress)
 - [codekavach suppress list](#codekavach-suppress-list)
 - [codekavach sync](#codekavach-sync)
@@ -1422,8 +1423,10 @@ Global options apply.
 
 Run the REST API server and the web dashboard.
 
+`codekavach serve init-admin` creates the first administrator of an organisation.
+
 ```text
-Usage: codekavach serve [OPTIONS]
+Usage: codekavach serve [OPTIONS] COMMAND [ARGS]...
 ```
 
 **Options**
@@ -1437,6 +1440,28 @@ Usage: codekavach serve [OPTIONS]
 | `--workers` | INTEGER 1..32 | 2 | Scans that may run at once. |
 | `--print-openapi` | flag | off | Print the OpenAPI document and exit. |
 | `--worker` | flag | off | Run queued scans only, no API (for CODEKAVACH_SERVER_JOB_MODE=queue). |
+
+Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach serve init-admin
+
+Create the first administrator of an organisation; the password is read from stdin only.
+
+```text
+Usage: codekavach serve init-admin [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--email` | TEXT | required | The administrator's e-mail (user name). |
+| `--password-stdin` | flag | off | Read the password from standard input. |
+| `--tenant` | TEXT | default | Short name of the organisation (created if missing). |
+| `--data-dir` | PATH |  | Server data directory (database, scans, uploads). |
+| `--force` | flag | off | Replace the organisation's administrator password. |
 
 Global options apply.
 

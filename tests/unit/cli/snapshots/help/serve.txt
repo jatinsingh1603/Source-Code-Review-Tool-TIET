@@ -1,7 +1,9 @@
 
- Usage: codekavach serve [OPTIONS]
+ Usage: codekavach serve [OPTIONS] COMMAND [ARGS]...
 
  Run the REST API server and the web dashboard.
+
+ `codekavach serve init-admin` creates the first administrator of an organisation.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
 │ --host                   <str>                      Address to listen on. [default: 127.0.0.1]   │
@@ -48,4 +50,8 @@
 │                                                             configuration for this run.          │
 │ --set                           KEY=VALUE                   Override one setting; may be         │
 │                                                             repeated.                            │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
+│ init-admin  Create the first administrator of an organisation; the password is read from stdin   │
+│             only.                                                                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

@@ -10,6 +10,7 @@ set through the environment never reaches stdout, stderr or container logs. The 
 imported only when the command runs, so ``codekavach --help`` does not load FastAPI.
 """
 
+import sys
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Final
 
@@ -25,7 +26,16 @@ if TYPE_CHECKING:
 GRACEFUL_SHUTDOWN_SECONDS: Final = 5
 
 
+serve_app = typer.Typer(
+    help="Run the REST API server and the web dashboard.\n\n"
+    "`codekavach serve init-admin` creates the first administrator of an organisation.",
+    invoke_without_command=True,
+    no_args_is_help=False,
+)
+
+
 def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
+    ctx: typer.Context = None,  # type: ignore[assignment]  # None when called directly
     host: Annotated[str, typer.Option("--host", help="Address to listen on.")] = "127.0.0.1",
     port: Annotated[int, typer.Option("--port", min=1, max=65535, help="Port.")] = 8080,
     data_dir: Annotated[
@@ -51,6 +61,8 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ] = False,
 ) -> None:
     """Run the REST API server and the web dashboard."""
+    if getattr(ctx, "invoked_subcommand", None) is not None:
+        return  # a sub-command such as init-admin runs instead
     try:
         import uvicorn  # noqa: PLC0415
 
@@ -130,3 +142,54 @@ def _run_worker(config: "ServerConfig") -> None:
         state.close()
     if ran is not None:
         typer.echo(f"  scans run:   {ran}", err=True)
+
+
+serve_app.callback(invoke_without_command=True)(serve_command)
+
+MIN_PASSWORD: Final = 10
+
+
+@serve_app.command("init-admin")
+def init_admin_command(
+    email: Annotated[str, typer.Option("--email", help="The administrator's e-mail (user name).")],
+    password_stdin: Annotated[
+        bool, typer.Option("--password-stdin", help="Read the password from standard input.")
+    ] = False,
+    tenant: Annotated[
+        str, typer.Option("--tenant", help="Short name of the organisation (created if missing).")
+    ] = "default",
+    data_dir: Annotated[
+        Path | None,
+        typer.Option("--data-dir", help="Server data directory (database, scans, uploads)."),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option("--force", help="Replace the organisation's administrator password.")
+    ] = False,
+) -> None:
+    """Create the first administrator of an organisation; the password is read from stdin only."""
+    if not password_stdin:
+        raise UsageError(
+            "the password is read from standard input only: pass --password-stdin and pipe it in",
+            code="password_stdin_required",
+        )
+    password = sys.stdin.readline().rstrip("\r\n")
+    if len(password) < MIN_PASSWORD:
+        raise UsageError(f"the password needs at least {MIN_PASSWORD} characters", code="usage")
+    try:
+        from codekavach.server.admin_init import init_admin  # noqa: PLC0415
+        from codekavach.server.config import ServerConfig  # noqa: PLC0415
+    except ImportError as error:
+        raise UsageError(
+            f"the server needs the 'server' extra ({error.name} is missing)",
+            code="server_extra_missing",
+        ) from None
+    config = (
+        ServerConfig(seed=False)
+        if data_dir is None
+        else ServerConfig(data_dir=data_dir, seed=False)
+    )
+    try:
+        result = init_admin(config, email=email, password=password, tenant_slug=tenant, force=force)
+    except ValueError as error:
+        raise UsageError(str(error), code="admin_exists") from None
+    typer.echo(f"{result} administrator {email} of organisation {tenant}", err=True)
