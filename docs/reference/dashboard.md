@@ -76,3 +76,10 @@ dashboard: `npm run build`, `npx playwright install chromium` once, then `npm ru
 configuration starts `tools/seed_demo_server.py --ui-dir dist` itself and reuses a server already
 listening on the port outside CI.
 
+
+## Size budget
+
+`npm run size` (after `npm run build`) measures the gzip size of `ui/dist/assets` and fails past
+the budgets in `ui/scripts/check-bundle-size.mjs`: 80 kB for the largest JavaScript file, 300 kB
+for all JavaScript and 20 kB for all CSS. The CI `ui` job runs lint, unit tests, the build, this
+budget and the end-to-end journeys.
