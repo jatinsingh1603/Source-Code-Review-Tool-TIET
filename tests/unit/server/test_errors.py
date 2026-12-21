@@ -30,3 +30,18 @@ def test_other_errors_stay_internal() -> None:
     response = _client(RuntimeError("secret detail")).get("/boom")
     assert response.status_code == 500
     assert "secret detail" not in response.text
+
+
+def test_a_missing_back_end_answers_501_backend_unavailable() -> None:
+    from codekavach.cli.errors import BackendUnavailableError  # noqa: PLC0415
+
+    app = FastAPI()
+    install_handlers(app)
+
+    @app.get("/missing")
+    def missing() -> None:
+        raise BackendUnavailableError("the SBOM back end is not part of this build", hint="E99")
+
+    response = TestClient(app).get("/missing")
+    assert response.status_code == 501
+    assert response.json()["error"]["code"] == "backend_unavailable"

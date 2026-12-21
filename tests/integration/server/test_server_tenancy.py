@@ -106,3 +106,27 @@ def _user_id(client: TestClient, admin: dict[str, str], username: str) -> str:
         if row["username"] == username:
             return str(row["id"])
     raise AssertionError(username)
+
+
+def test_projects_page_with_a_cursor(client: TestClient) -> None:
+    admin = _login(client, "admin", "kavach-admin")
+    for index in range(5):
+        _project(client, admin, f"paged {index}")
+    seen: list[str] = []
+    cursor = None
+    pages = 0
+    while True:
+        params: dict[str, Any] = {"limit": 2}
+        if cursor:
+            params["cursor"] = cursor
+        response = client.get(f"{API}/projects", params=params, headers=admin)
+        assert response.status_code == 200
+        seen.extend(item["id"] for item in response.json())
+        pages += 1
+        cursor = response.headers.get("X-Next-Cursor")
+        if not cursor:
+            break
+    everything = [item["id"] for item in client.get(f"{API}/projects", headers=admin).json()]
+    assert seen == everything and len(set(seen)) == len(seen) and pages >= 3
+    bad = client.get(f"{API}/projects", params={"cursor": "%%%"}, headers=admin)
+    assert bad.status_code == 400

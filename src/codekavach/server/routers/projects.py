@@ -9,13 +9,15 @@ compression ratio, traversal, links) before it is accepted, by a trial extractio
 directory that is removed afterwards.
 """
 
+import base64
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, UploadFile
-from sqlalchemy import func, select
+from fastapi import APIRouter, Depends, Request, Response, UploadFile
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
@@ -116,11 +118,37 @@ def _apply_source(project: Project, source: SourceBody) -> None:
 
 
 @router.get("/projects", dependencies=[ReadDep])
-def list_projects(session: SessionDep) -> list[dict[str, Any]]:
-    """Every project, newest first."""
-    query = where_visible(session, select(Project).order_by(Project.created_at.desc()), Project)
-    projects = session.scalars(query)
-    return [project_json(session, project) for project in projects]
+def list_projects(
+    session: SessionDep, response: Response, cursor: str | None = None, limit: int | None = None
+) -> list[dict[str, Any]]:
+    """Projects, newest first; with ``limit`` (and ``cursor``) one page at a time.
+
+    A page's next cursor is in the ``X-Next-Cursor`` header (absent on the last page). The order
+    is creation time then identifier, so a project created between two pages is never repeated.
+    """
+    order = (Project.created_at.desc(), Project.id.desc())
+    query = where_visible(session, select(Project).order_by(*order), Project)
+    if cursor:
+        try:
+            when, _, after_id = base64.urlsafe_b64decode(cursor.encode()).decode().partition("|")
+            after = datetime.fromisoformat(when)
+        except (ValueError, UnicodeDecodeError) as error:
+            raise ApiError(400, "invalid_cursor", "the cursor is not valid") from error
+        query = query.where(
+            or_(
+                Project.created_at < after,
+                and_(Project.created_at == after, Project.id < after_id),
+            )
+        )
+    if limit is not None or cursor:
+        size = max(1, min(limit or 50, 200))
+        rows = list(session.scalars(query.limit(size + 1)))
+        if len(rows) > size:
+            last = rows[size - 1]
+            token = f"{last.created_at.isoformat()}|{last.id}".encode()
+            response.headers["X-Next-Cursor"] = base64.urlsafe_b64encode(token).decode()
+        return [project_json(session, project) for project in rows[:size]]
+    return [project_json(session, project) for project in session.scalars(query)]
 
 
 @router.post("/projects", status_code=201)

@@ -14,6 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from codekavach.cli.errors import BackendUnavailableError
 from codekavach.core.log import get_logger
 
 _log = get_logger("codekavach.server.errors")
@@ -64,6 +65,13 @@ def install_handlers(app: FastAPI) -> None:
             _body(request, error.code, error.message, error.hint),
             status_code=error.status,
             headers=headers,
+        )
+
+    @app.exception_handler(BackendUnavailableError)
+    async def _backend(request: Request, error: BackendUnavailableError) -> JSONResponse:
+        # A feature whose back end is not in this build answers 501, never an empty success.
+        return JSONResponse(
+            _body(request, "backend_unavailable", error.message, error.hint), status_code=501
         )
 
     @app.exception_handler(StarletteHTTPException)

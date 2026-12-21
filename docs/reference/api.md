@@ -239,6 +239,10 @@ polls it. Nothing is sent to a model.
 | `GET /vault/{scan_id}/confirmation` | A | The token that destroying this scan's vault needs. |
 | `POST /vault/{scan_id}/destroy {confirm}` | A | Crypto-shred and delete the scan's mapping vault (`409 vault_destroy_refused` for a wrong token). |
 
+`GET /projects?limit=&cursor=` returns one page, newest first, with the next page's cursor in the
+`X-Next-Cursor` header (absent on the last page); without `limit` it returns every project. A
+feature whose back end is not part of the build answers `501 backend_unavailable`.
+
 API requests are limited per caller (token) and per client address
 (`ServerConfig.api_requests_per_minute`, default 1200; 0 turns it off). Over the limit the answer
 is `429 rate_limited` with `Retry-After`. Health probes and event streams are not counted.
