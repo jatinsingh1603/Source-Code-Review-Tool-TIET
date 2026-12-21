@@ -227,6 +227,16 @@ their own home directory, one run at a time (`409 evaluation_running`). Returns 
 `{id, status, steps: [{kind, status, exit_code?, error?}], ...}`; `GET /evaluation/runs/{id}` (R)
 polls it. Nothing is sent to a model.
 
+## Browser sessions
+
+`POST /auth/login` and a completed Google or OpenID Connect sign-in also set two cookies:
+`ck_session` (the session token; `HttpOnly`, `SameSite=Lax`, `Secure` over https) and `ck_csrf`
+(readable by the dashboard). A request without an `Authorization` header is signed in by
+`ck_session`; one that changes state (any method but GET, HEAD, OPTIONS) must also send
+`X-CSRF-Token` equal to `ck_csrf`, or it gets `403 csrf_failed`. `POST /auth/logout` clears both.
+The session is the same server-side token as a bearer login, so a role change or revocation ends
+it at once.
+
 ## Probes, limits and links
 
 | Route | Role | Purpose |

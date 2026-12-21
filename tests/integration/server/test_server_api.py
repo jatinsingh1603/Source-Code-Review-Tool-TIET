@@ -133,6 +133,7 @@ def test_query_token_is_for_reads_only_and_kept_out_of_the_access_log(
 ) -> None:
     client = server[0]
     token = _login(client, **ADMIN)["Authorization"].removeprefix("Bearer ")
+    client.cookies.clear()  # the login also set a browser session; this test is about the query
     assert client.get(f"/api/v1/auth/me?access_token={token}").status_code == 200
     posted = client.post(f"/api/v1/auth/logout?access_token={token}")
     assert posted.status_code == 401
@@ -149,6 +150,7 @@ def test_query_token_is_for_reads_only_and_kept_out_of_the_access_log(
 
 def test_requests_without_a_token_are_refused(server: tuple[TestClient, Any]) -> None:
     client = server[0]
+    client.cookies.clear()  # no browser session either
     response = client.get("/api/v1/projects")
     assert response.status_code == 401
     assert response.json()["error"]["code"] == "unauthenticated"

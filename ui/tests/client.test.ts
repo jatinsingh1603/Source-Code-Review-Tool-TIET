@@ -106,3 +106,12 @@ describe("response normalisation", () => {
     expect(f).toMatchObject({ format: "pdf", available: false, reason: "no renderer" });
   });
 });
+
+describe("CSRF token for the browser session", () => {
+  it("reads the ck_csrf cookie and ignores others", async () => {
+    const { csrfToken } = await import("@/api/client");
+    expect(csrfToken("a=1; ck_csrf=abc%2Ddef; b=2")).toBe("abc-def");
+    expect(csrfToken("ck_session=x")).toBeNull();
+    expect(csrfToken("")).toBeNull();
+  });
+});

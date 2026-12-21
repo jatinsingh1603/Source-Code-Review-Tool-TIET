@@ -21,6 +21,7 @@ from codekavach.server.auth import oidc
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of
 from codekavach.server.auth.google import Pending, SsoError
 from codekavach.server.auth.passwords import hash_password
+from codekavach.server.auth.sessions import set_session_cookies
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import OidcIdentity, User, utcnow
 from codekavach.server.errors import not_found
@@ -138,6 +139,8 @@ def oidc_callback(request: Request, state: StateDep, session: SessionDep) -> Red
     try:
         token = _sign_in(request, state, session, provider)
         response = RedirectResponse(f"{base}/login#sso_token={token}", status_code=302)
+        set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
+                            secure=base.startswith("https://"))  # fmt: skip
     except SsoError as error:
         audit.record(state.db, actor="oidc", action="auth.login", outcome="failed",
                      client=client_of(request),

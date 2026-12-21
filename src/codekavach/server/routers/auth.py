@@ -9,7 +9,7 @@ user change is audited. Changing a user's role, password or active flag revokes 
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select
 
 from codekavach.server import audit
@@ -26,6 +26,7 @@ from codekavach.server.auth.passwords import (
     needs_rehash,
     verify_password,
 )
+from codekavach.server.auth.sessions import clear_session_cookies, is_secure, set_session_cookies
 from codekavach.server.auth.tokens import issue_token, revoke_token, revoke_user_tokens
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import User, utcnow
@@ -55,9 +56,9 @@ def user_json(user: User) -> dict[str, Any]:
 
 @router.post("/auth/login")
 def login(
-    body: LoginBody, request: Request, state: StateDep, session: SessionDep
+    body: LoginBody, request: Request, response: Response, state: StateDep, session: SessionDep
 ) -> dict[str, Any]:
-    """Exchange a user name and password for a bearer token."""
+    """Exchange a user name and password for a bearer token (and browser session cookies)."""
     client = client_of(request)
     keys = (f"ip:{client}", f"user:{body.username.lower()}")
     for key in keys:
@@ -83,6 +84,8 @@ def login(
     state.login_limiter.undo(keys[0])
     state.login_limiter.reset(keys[1])
     audit.record(state.db, actor=user.username, action="auth.login", client=client)
+    set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
+                        secure=is_secure(request))  # fmt: skip
     return {
         "token": token,
         "token_type": "bearer",
@@ -102,10 +105,15 @@ def me(principal: PrincipalDep, session: SessionDep) -> dict[str, Any]:
 
 @router.post("/auth/logout")
 def logout(
-    request: Request, principal: PrincipalDep, state: StateDep, session: SessionDep
+    request: Request,
+    response: Response,
+    principal: PrincipalDep,
+    state: StateDep,
+    session: SessionDep,
 ) -> dict[str, Any]:
-    """Revoke the current token."""
+    """Revoke the current token and clear the session cookies."""
     revoke_token(session, principal.token)
+    clear_session_cookies(response)
     audit.record(state.db, actor=principal.username, action="auth.logout",
                  client=client_of(request))  # fmt: skip
     return {"ok": True}

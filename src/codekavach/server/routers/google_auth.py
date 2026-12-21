@@ -21,6 +21,7 @@ from codekavach.server import audit
 from codekavach.server.auth import google
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of
 from codekavach.server.auth.passwords import hash_password
+from codekavach.server.auth.sessions import set_session_cookies
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import User, utcnow
 from codekavach.server.errors import not_found
@@ -130,6 +131,8 @@ def google_callback(request: Request, state: StateDep, session: SessionDep) -> R
     try:
         token = _sign_in(request, state, session, config, base)
         response = RedirectResponse(f"{base}/login#sso_token={token}", status_code=302)
+        set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
+                            secure=base.startswith("https://"))  # fmt: skip
     except google.SsoError as error:
         audit.record(state.db, actor="google", action="auth.login", outcome="failed",
                      client=client_of(request),

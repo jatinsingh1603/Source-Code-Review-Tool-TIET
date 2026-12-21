@@ -16,6 +16,7 @@ from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
+from codekavach.server.auth.sessions import csrf_ok, session_token
 from codekavach.server.auth.tokens import authenticate_token
 from codekavach.server.db.tenancy import DEFAULT_TENANT, TenantMismatchError, scope_for
 from codekavach.server.errors import ApiError
@@ -86,6 +87,11 @@ def bearer_token(request: Request) -> str | None:
 def current_principal(request: Request, state: StateDep) -> Principal:
     """The caller; 401 without a valid token."""
     raw = bearer_token(request)
+    if raw is None:
+        raw = session_token(request)
+        if raw is not None and not csrf_ok(request):
+            raise ApiError(403, "csrf_failed", "the request lacks a valid X-CSRF-Token header",
+                           "send the ck_csrf cookie's value as X-CSRF-Token")  # fmt: skip
     if raw is None:
         raise ApiError(401, "unauthenticated", "authentication required", "log in first")
     with state.db.transaction() as session:

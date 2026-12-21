@@ -171,7 +171,11 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
         headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
         if path.startswith("/api/") and not path.startswith(DOCS_PATHS):
             headers.setdefault("Content-Security-Policy", API_CSP)
-            if "authorization" in request.headers or "access_token" in request.query_params:
+            if (
+                "authorization" in request.headers
+                or "access_token" in request.query_params
+                or "ck_session" in request.cookies
+            ):
                 headers["Cache-Control"] = "no-store"
             else:
                 headers.setdefault("Cache-Control", "no-store")

@@ -253,6 +253,10 @@ export class ApiClient {
       }
     }
     const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
+    // The server's browser session (an httponly cookie) needs the double-submit CSRF token on
+    // every request that changes state; a bearer token does not, but sending it does no harm.
+    const csrf = UNSAFE_METHODS.has(method.toUpperCase()) ? csrfToken() : null;
+    if (csrf) headers["X-CSRF-Token"] = csrf;
     let body: BodyInit | undefined;
     if (opts.body instanceof FormData) {
       body = opts.body;
@@ -344,4 +348,15 @@ export const api = new ApiClient();
 
 export function installMockIfRequested(install: () => MockHandler): void {
   if (isMockMode()) api.setMockHandler(install());
+}
+
+const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+/** The `ck_csrf` cookie the server sets at sign-in, or null (no browser session, or no document). */
+export function csrfToken(cookies: string = typeof document === "undefined" ? "" : document.cookie): string | null {
+  for (const part of cookies.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === "ck_csrf" && rest.length) return decodeURIComponent(rest.join("="));
+  }
+  return null;
 }
