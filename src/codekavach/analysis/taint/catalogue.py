@@ -134,6 +134,9 @@ class Binding:
         self.sinks: dict[str, list[tuple[CatalogueEntry, str, str]]] = {}
         self.sanitisers: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.binders: dict[str, CatalogueEntry] = {}
+        # answers by name: the passes over a loop ask for the same few names again and again
+        self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
+        self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
         for catalogue in catalogues:
             if catalogue.language != family:
                 continue
@@ -172,8 +175,12 @@ class Binding:
 
     def source_for_place(self, place: Place) -> CatalogueEntry | None:
         """The source entry a read of ``place`` matches, if any."""
-        if not self.sources:
-            return None
+        key = (place.base, place.text)
+        if key not in self._place_sources:
+            self._place_sources[key] = self._place_source(place)
+        return self._place_sources[key]
+
+    def _place_source(self, place: Place) -> CatalogueEntry | None:
         qualified = self.qualified(place)
         for entry, name in self._sources_by_head.get(_head(qualified), ()):
             if _within(qualified, name) or _within(place.text, name):
@@ -185,6 +192,12 @@ class Binding:
 
     def source_for_call(self, call: Call) -> CatalogueEntry | None:
         """The source entry a call of ``call.callee`` matches, if any."""
+        key = (call.callee.symbol, call.callee.text)
+        if key not in self._call_sources:
+            self._call_sources[key] = self._call_source(call)
+        return self._call_sources[key]
+
+    def _call_source(self, call: Call) -> CatalogueEntry | None:
         callee = call.callee
         text = callee.text.removeprefix("new ")
         head = _head(callee.symbol if callee.symbol is not None else text)
