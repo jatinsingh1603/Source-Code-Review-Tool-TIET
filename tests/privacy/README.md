@@ -32,6 +32,7 @@ Rules:
 | Minimisation does not quietly cost findings | `test_level_differential.py` |
 | A model's verdict never removes a finding (fingerprint sets equal with and without review) | `test_findings_are_never_dropped.py` |
 | The tier itself (marker and hypothesis profiles) | `test_tier_marker.py`, `test_hypothesis_profile.py` |
+| The attestation states a missing ledger as not checked and a cut one as broken | `test_attestation_chain.py` |
 | Detection recall on the canary corpus does not fall below its record, per placement class | `test_canary_detection.py` |
 | The renamers' grammars are the recorded ones | `test_grammar_pins.py` |
 
