@@ -137,7 +137,7 @@ Optional and off by default. With no `CODEKAVACH_GOOGLE_*` variable set the logi
 |---|---|
 | `CODEKAVACH_GOOGLE_CLIENT_ID` | OAuth 2.0 client ID (type "Web application") from the Google Cloud console. Not a secret. |
 | `CODEKAVACH_GOOGLE_CLIENT_SECRET` | The client secret. A secret value: keep it in `.env` or a secret store, never in git. `CODEKAVACH_GOOGLE_CLIENT_SECRET_FILE` may name a file that holds it instead. |
-| `CODEKAVACH_GOOGLE_ALLOWED_DOMAINS` | Comma list of e-mail domains that may sign in, for example `example.org`. |
+| `CODEKAVACH_GOOGLE_ALLOWED_DOMAINS` | Comma list of e-mail domains that may sign in, for example `example.org`. The domain must be managed in Google Workspace or Cloud Identity: a personal Google account that somebody opened under a company address is refused, because it outlives their employment. For a domain that is not managed there, list the addresses instead. |
 | `CODEKAVACH_GOOGLE_ALLOWED_EMAILS` | Comma list of single addresses that may sign in. One of the two lists is required. An entry `*` in either admits any Google account with a verified e-mail address: every such person becomes a user of the server and reads what the default role reads. |
 | `CODEKAVACH_GOOGLE_DEFAULT_ROLE` | Role of an account created by a first sign-in: `viewer` (default), `developer`, `auditor` or `admin`. |
 | `CODEKAVACH_PUBLIC_URL` | The URL people open the dashboard at, for example `https://kavach.example.edu`. Set it behind a reverse proxy or TLS terminator; without it the server uses the scheme and host of the request. |

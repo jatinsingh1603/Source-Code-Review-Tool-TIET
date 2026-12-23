@@ -256,8 +256,18 @@ def test_credentials_without_an_allow_list_leave_google_sign_in_off() -> None:
 def test_disallowed_domain_is_refused_and_allowed_one_passes(flow: Flow) -> None:
     refused = flow(_sso(allowed_domains=("thapar.edu",)))
     assert refused.headers["location"] == f"{BASE}/login?sso_error=not_allowed"
-    allowed = flow(_sso(allowed_domains=("example.edu",)))
+    allowed = flow(_sso(allowed_domains=("example.edu",)), hd="example.edu")
     assert "#sso_token=" in allowed.headers["location"]
+
+
+def test_a_personal_account_under_a_listed_domain_is_refused(flow: Flow) -> None:
+    """Without ``hd`` nobody at the domain manages the account: its owner may have left."""
+    personal = flow(_sso(allowed_domains=("example.edu",)))
+    assert personal.headers["location"] == f"{BASE}/login?sso_error=not_allowed"
+    named = flow(_sso(allowed_emails=("asha@example.edu",)))
+    assert "#sso_token=" in named.headers["location"]
+    gmail = _sso(allowed_domains=("gmail.com",))
+    assert gmail.admits("asha@gmail.com", "") and not gmail.admits("asha@example.edu", "x.edu")
 
 
 def test_callback_without_the_state_cookie_is_refused(tmp_path: Any) -> None:

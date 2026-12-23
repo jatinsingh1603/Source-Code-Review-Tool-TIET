@@ -48,6 +48,7 @@ STATE_TTL_SECONDS: Final = 600
 TOKEN_TIMEOUT_SECONDS: Final = 10.0
 MAX_USERNAME: Final = 64
 ANYONE: Final = "*"  # the explicit choice to admit every verified account
+CONSUMER_DOMAINS: Final = frozenset({"gmail.com", "googlemail.com"})  # Google's own, no ``hd``
 JWT_PARTS: Final = 3
 
 # ``exchange(config, code, verifier, redirect_uri)`` returns the token endpoint's JSON.
@@ -101,6 +102,24 @@ class GoogleSso:
             return True
         address = email.lower()
         return address in self.allowed_emails or address.rpartition("@")[2] in self.allowed_domains
+
+    def admits(self, email: str, hosted_domain: str) -> bool:
+        """Whether an account may sign in; ``hosted_domain`` is its ``hd`` claim (empty without).
+
+        Anyone can open a personal Google account under an address of a company and keep it after
+        leaving, and Google goes on calling the address verified. Only ``hd`` says that the
+        domain's own organisation manages the account, so a listed domain admits nobody without
+        it; a listed address or ``*`` is the operator's choice of that person or of everyone.
+        """
+        if not self.allows(email):
+            return False
+        address = email.lower()
+        if address in self.allowed_emails or ANYONE in (
+            *self.allowed_domains,
+            *self.allowed_emails,
+        ):
+            return True
+        return bool(hosted_domain) or address.rpartition("@")[2] in CONSUMER_DOMAINS
 
     def describe(self) -> str:
         """One line for the start-up banner: who may sign in, never the secret."""
@@ -288,6 +307,6 @@ def verify_id_token(
     email = str(claims.get("email", "")).strip().lower()
     if claims.get("email_verified") not in {True, "true"} or "@" not in email:
         raise SsoError("unverified")
-    if len(email) > MAX_USERNAME or not config.allows(email):
+    if len(email) > MAX_USERNAME or not config.admits(email, str(claims.get("hd") or "")):
         raise SsoError("not_allowed")
     return Identity(email=email, name=str(claims.get("name", "")).strip()[:128])
