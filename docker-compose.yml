@@ -1,4 +1,4 @@
-# CodeKavach local stack (E39-02).
+# CodeKavach local stack (E39-02). The one compose file of the project.
 #
 #   cp .env.example .env          # then fill in the values you need; never commit .env
 #   docker compose up -d --build  # dashboard on http://127.0.0.1:8080
@@ -6,115 +6,210 @@
 # Profiles
 #   (default)    codekavach: API server, web dashboard and CLI in one container; SQLite state in
 #                the named volume codekavach-data.
-#   local-llm    adds an Ollama container so the model runs on this machine:
+#   local-llm    adds an Ollama container so the model runs on this machine. Set
+#                CODEKAVACH_OLLAMA_MODEL in .env to the model you pull; the provider is "ollama":
 #                  docker compose --profile local-llm up -d
 #                  docker compose exec ollama ollama pull qwen2.5-coder:7b
-#   airgapped    runs codekavach-airgapped on an internal network with no route out; only the
-#                mock, replay and local Ollama providers work there:
-#                  docker compose --profile airgapped up -d codekavach-airgapped
+#   airgapped    codekavach-airgapped and its own Ollama on an internal network with no route out;
+#                only the mock, replay and ollama providers work there. A small proxy publishes the
+#                dashboard on http://127.0.0.1:8081. To review with a model, pull it first with the
+#                local-llm profile (both Ollama containers read the same volume) and set
+#                CODEKAVACH_AIRGAPPED_LEVEL=L3 in .env.
+#                  docker compose --profile airgapped up -d
+#   scan         one-off CLI scans with the full image and no network interface at all:
+#                  SCAN_SOURCE=/path/to/code docker compose --profile scan run --rm scan scan /src
 #
-# The port is bound to 127.0.0.1 only. To expose the dashboard on a LAN, set CODEKAVACH_BIND.
+# Ports are bound to 127.0.0.1 only. To expose the dashboard on a LAN, set CODEKAVACH_BIND.
+# Every variable is a plain value or a reference resolved at run time from .env (all of them are
+# described in .env.example); no default in this file is a secret value.
 
 name: codekavach
 
-x-codekavach-env: &codekavach-env
+x-server-image: &server-image
+  build:
+    context: .
+    dockerfile: deploy/docker/Dockerfile.server
+    # Build steps use the host network: on WSL 2 (mirrored networking) and behind some VPNs the
+    # default bridge drops large TLS responses, which stalls `npm ci`. Only the build uses it.
+    network: host
+    args:
+      VERSION: ${CODEKAVACH_VERSION:-0.1.0.dev0}
+      REVISION: ${CODEKAVACH_REVISION:-local}
+  image: ${CODEKAVACH_IMAGE:-codekavach:local}
+
+x-hardening: &hardening
+  read_only: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  tmpfs:
+    # exec: Opengrep unpacks a helper into its temporary home and runs it. Docker mounts a
+    # tmpfs noexec by default, which made Opengrep fail silently in every scan.
+    - /tmp:size=512m,exec
+
+x-ollama: &ollama
+  image: ${OLLAMA_IMAGE:-ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d}
+  restart: unless-stopped
+  environment:
+    # Model tags ending in -cloud or :cloud run on the vendor's servers even though the client
+    # still talks to localhost (docs/research/INSIGHTS.md section 7). Refuse them. Ollama reads
+    # this variable from version 0.17 on; keep that in mind when you set OLLAMA_IMAGE.
+    OLLAMA_NO_CLOUD: "1"
+  volumes:
+    - ollama-models:/root/.ollama
+  # No published port: only CodeKavach reaches it, on the compose network.
+
+x-server-env: &server-env
   # Plain value: password of the built-in "admin" account created on first start.
   CODEKAVACH_ADMIN_PASSWORD: ${CODEKAVACH_ADMIN_PASSWORD:-kavach-admin}
-  # Secret value read at run time: AgentRouter API key (provider "agentrouter"). Empty = offline.
-  CODEKAVACH_AGENTROUTER_API_KEY: ${CODEKAVACH_AGENTROUTER_API_KEY:-}
   # Secret value read at run time: passphrase that derives the pseudonym vault key. Empty: the
   # server generates one in the data volume (/data/vault.passphrase, mode 0600) and keeps it.
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
-  # Optional Google sign-in (docs/guide/deploy.md). Off while the client ID or secret is empty, or
-  # while neither a domain nor an address is allowed. The client secret is a secret value read at
-  # run time; the other four are plain values.
-  CODEKAVACH_GOOGLE_CLIENT_ID: ${CODEKAVACH_GOOGLE_CLIENT_ID:-}
-  CODEKAVACH_GOOGLE_CLIENT_SECRET: ${CODEKAVACH_GOOGLE_CLIENT_SECRET:-}
-  CODEKAVACH_GOOGLE_ALLOWED_DOMAINS: ${CODEKAVACH_GOOGLE_ALLOWED_DOMAINS:-}
-  CODEKAVACH_GOOGLE_ALLOWED_EMAILS: ${CODEKAVACH_GOOGLE_ALLOWED_EMAILS:-}
-  CODEKAVACH_GOOGLE_DEFAULT_ROLE: ${CODEKAVACH_GOOGLE_DEFAULT_ROLE:-}
-  # Optional OpenID Connect sign-in (docs/guide/deploy.md). Off while the issuer, the client ID, the
-  # client secret or the list of allowed domains is empty. The client secret is a secret value.
-  CODEKAVACH_OIDC_ISSUER: ${CODEKAVACH_OIDC_ISSUER:-}
-  CODEKAVACH_OIDC_CLIENT_ID: ${CODEKAVACH_OIDC_CLIENT_ID:-}
-  CODEKAVACH_OIDC_CLIENT_SECRET: ${CODEKAVACH_OIDC_CLIENT_SECRET:-}
-  CODEKAVACH_OIDC_ALLOWED_DOMAINS: ${CODEKAVACH_OIDC_ALLOWED_DOMAINS:-}
-  CODEKAVACH_OIDC_DEFAULT_ROLE: ${CODEKAVACH_OIDC_DEFAULT_ROLE:-}
-  CODEKAVACH_OIDC_NAME: ${CODEKAVACH_OIDC_NAME:-}
   # Plain value: the URL people open the dashboard at, behind a proxy.
   CODEKAVACH_PUBLIC_URL: ${CODEKAVACH_PUBLIC_URL:-}
+  # The local model: the provider "ollama" exists when a model is named. Its container is on this
+  # machine, so its tier is local. It is reached over plain http on the compose network, which
+  # needs its host on the egress allow-list (docs/adr/0012-provider-endpoints-and-plain-http.md).
+  OLLAMA_HOST: http://ollama:11434
+  CODEKAVACH_OLLAMA_MODEL: ${CODEKAVACH_OLLAMA_MODEL:-}
+  CODEKAVACH_OLLAMA_TRUST_TIER: local
   # The default provider, model and privacy level are chosen in the dashboard (Settings) and per
   # scan; nothing here selects a remote provider by itself.
 
 services:
   codekavach:
-    build:
-      context: .
-      dockerfile: deploy/docker/Dockerfile.server
-      # Build steps use the host network: on WSL 2 (mirrored networking) and behind some VPNs the
-      # default bridge drops large TLS responses, which stalls `npm ci`. Only the build uses it.
-      network: host
-      args:
-        VERSION: ${CODEKAVACH_VERSION:-0.1.0.dev0}
-        REVISION: ${CODEKAVACH_REVISION:-local}
-    image: ${CODEKAVACH_IMAGE:-codekavach:local}
+    <<: [*server-image, *hardening]
     restart: unless-stopped
     ports:
       - "${CODEKAVACH_BIND:-127.0.0.1}:${CODEKAVACH_PORT:-8080}:8080"
+    # Optional file with more settings, such as further providers (docs/guide/deploy.md).
+    env_file:
+      - path: .env.providers
+        required: false
     environment:
-      <<: *codekavach-env
-      # Used when the local-llm profile is running (provider "ollama").
-      OLLAMA_HOST: http://ollama:11434
+      <<: *server-env
+      # Hosts a model request may go to, comma-separated; a hosted provider needs its host here.
+      CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST: ${CODEKAVACH_PROVIDER_HOST_ALLOWLIST:-ollama}
+      # Secret values read at run time: AgentRouter's key (provider "agentrouter") and the keys of
+      # the hosted providers you configure. A key alone sends nothing.
+      CODEKAVACH_AGENTROUTER_API_KEY: ${CODEKAVACH_AGENTROUTER_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY:-}
+      VERTEX_ACCESS_TOKEN: ${VERTEX_ACCESS_TOKEN:-}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+      # Secret value: reads private repositories and posts findings when you ask for it.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # Optional Google sign-in (docs/guide/deploy.md). Off while the client ID or secret is empty, or
+      # while neither a domain nor an address is allowed. The client secret is a secret value read at
+      # run time; the other four are plain values.
+      CODEKAVACH_GOOGLE_CLIENT_ID: ${CODEKAVACH_GOOGLE_CLIENT_ID:-}
+      CODEKAVACH_GOOGLE_CLIENT_SECRET: ${CODEKAVACH_GOOGLE_CLIENT_SECRET:-}
+      CODEKAVACH_GOOGLE_ALLOWED_DOMAINS: ${CODEKAVACH_GOOGLE_ALLOWED_DOMAINS:-}
+      CODEKAVACH_GOOGLE_ALLOWED_EMAILS: ${CODEKAVACH_GOOGLE_ALLOWED_EMAILS:-}
+      CODEKAVACH_GOOGLE_DEFAULT_ROLE: ${CODEKAVACH_GOOGLE_DEFAULT_ROLE:-}
+      # Optional OpenID Connect sign-in (docs/guide/deploy.md). Off while the issuer, the client ID, the
+      # client secret or the list of allowed domains is empty. The client secret is a secret value.
+      CODEKAVACH_OIDC_ISSUER: ${CODEKAVACH_OIDC_ISSUER:-}
+      CODEKAVACH_OIDC_CLIENT_ID: ${CODEKAVACH_OIDC_CLIENT_ID:-}
+      CODEKAVACH_OIDC_CLIENT_SECRET: ${CODEKAVACH_OIDC_CLIENT_SECRET:-}
+      CODEKAVACH_OIDC_ALLOWED_DOMAINS: ${CODEKAVACH_OIDC_ALLOWED_DOMAINS:-}
+      CODEKAVACH_OIDC_DEFAULT_ROLE: ${CODEKAVACH_OIDC_DEFAULT_ROLE:-}
+      CODEKAVACH_OIDC_NAME: ${CODEKAVACH_OIDC_NAME:-}
     volumes:
       - codekavach-data:/data
-    read_only: true
-    tmpfs:
-      # exec: Opengrep unpacks a helper into its temporary home and runs it. Docker mounts a
-      # tmpfs noexec by default, which made Opengrep fail silently in every scan.
-      - /tmp:size=512m,exec
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
 
   ollama:
+    <<: *ollama
     profiles: ["local-llm"]
-    image: ollama/ollama:0.12.6
-    restart: unless-stopped
-    environment:
-      # Model tags ending in -cloud or :cloud run on the vendor's servers even though the client
-      # still talks to localhost (docs/research/INSIGHTS.md section 7). Refuse them.
-      OLLAMA_NO_CLOUD: "1"
-    volumes:
-      - ollama-models:/root/.ollama
-    # No published port: only the codekavach container reaches it, on the compose network.
 
   codekavach-airgapped:
+    <<: [*server-image, *hardening]
     profiles: ["airgapped"]
-    image: ${CODEKAVACH_IMAGE:-codekavach:local}
     restart: unless-stopped
+    # No default route: nothing on this network can reach the internet, and Docker publishes no
+    # port on it. The dashboard is reached through airgapped-proxy.
     networks: [airgap]
     environment:
-      <<: *codekavach-env
-      CODEKAVACH_AGENTROUTER_API_KEY: ""
+      <<: *server-env
+      CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST: ollama
       CODEKAVACH_PROVIDER: mock
       CODEKAVACH_PROFILE: airgapped
+      # The profile's level is L0: no payload is built, not even for the local model. To let the
+      # model on this network review findings, set the level its payloads are prepared at.
+      CODEKAVACH_PRIVACY__LEVEL: ${CODEKAVACH_AIRGAPPED_LEVEL:-L0}
+      CODEKAVACH_PRIVACY__MIN_LEVEL: ${CODEKAVACH_AIRGAPPED_LEVEL:-L0}
     volumes:
       - codekavach-airgapped-data:/data
+
+  ollama-airgapped:
+    <<: *ollama
+    profiles: ["airgapped"]
+    networks:
+      airgap:
+        aliases: [ollama]
+
+  airgapped-proxy:
+    # Forwards one published port to the dashboard of codekavach-airgapped and nothing else. It is
+    # the only container on both networks, and it opens connections to that one address only.
+    image: ${CADDY_IMAGE:-caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d}
+    profiles: ["airgapped"]
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", ":8080", "--to", "codekavach-airgapped:8080"]
+    depends_on:
+      codekavach-airgapped:
+        condition: service_healthy
+    networks: [default, airgap]
+    ports:
+      - "${CODEKAVACH_BIND:-127.0.0.1}:${CODEKAVACH_AIRGAPPED_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
     read_only: true
     tmpfs:
-      - /tmp:size=512m,exec
+      - /data:size=16m
+      - /config:size=16m
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    # An internal network has no default route, so a port cannot be published. Reach the
-    # dashboard with:  docker compose --profile airgapped exec codekavach-airgapped ...
-    # or attach a reverse proxy to the "airgap" network.
+    cap_add:
+      # The capability is written on the caddy binary, which does not start without it.
+      - NET_BIND_SERVICE
+
+  scan:
+    <<: *hardening
+    profiles: ["scan"]
+    build:
+      context: .
+      dockerfile: deploy/docker/Dockerfile.full
+      network: host
+    image: ${CODEKAVACH_FULL_IMAGE:-codekavach-full:local}
+    # No network interface: engines and the replay/mock providers need none, and a connection
+    # attempt fails at once instead of leaving the machine.
+    network_mode: none
+    environment:
+      # Reference, not a value: the passphrase comes from .env at run time.
+      CODEKAVACH_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
+      # Plain value: the built-in profile with no remote provider.
+      CODEKAVACH_PROFILE: airgapped
+    volumes:
+      - ${SCAN_SOURCE:-./fixtures/kavachbank}:/src:ro
+      - codekavach-state:/state
 
 volumes:
   codekavach-data:
   codekavach-airgapped-data:
+  codekavach-state:
   ollama-models:
 
 networks:

@@ -35,6 +35,32 @@ secrets:
       optional: true
     - name: CODEKAVACH_AGENTROUTER_API_KEY
       optional: true
+    # Optional: keys of the hosted providers you configure under `env`, for example with
+    # CODEKAVACH_LLM__PROVIDERS__CLAUDE__PRESET: anthropic (docs/guide/deploy.md).
+    - name: OPENAI_API_KEY
+      optional: true
+    - name: ANTHROPIC_API_KEY
+      optional: true
+    - name: GEMINI_API_KEY
+      optional: true
+    - name: GOOGLE_API_KEY
+      optional: true
+    - name: XAI_API_KEY
+      optional: true
+    - name: OPENROUTER_API_KEY
+      optional: true
+    - name: AZURE_OPENAI_API_KEY
+      optional: true
+    - name: VERTEX_ACCESS_TOKEN
+      optional: true
+    - name: AWS_ACCESS_KEY_ID
+      optional: true
+    - name: AWS_SECRET_ACCESS_KEY
+      optional: true
+    - name: AWS_SESSION_TOKEN
+      optional: true
+    - name: GITHUB_TOKEN
+      optional: true
     # Optional: the client secrets of Google and OpenID Connect sign-in (see `env` below).
     - name: CODEKAVACH_GOOGLE_CLIENT_SECRET
       optional: true
@@ -131,12 +157,18 @@ networkPolicy:
   allowDns: true
 
 # A local model server (Ollama) running in the same namespace, deployed separately. When enabled
-# the pod gets OLLAMA_HOST and one egress rule to the selected pods on the model port; nothing
-# else is opened. Tags ending in -cloud or :cloud run on the vendor's servers (INSIGHTS.md
+# the pod gets OLLAMA_HOST, the model's name, the host on the egress allow-list and one egress rule
+# to the selected pods on the model port; nothing else is opened. The provider is "ollama". It is a
+# "private" provider (plain http inside the cluster, only to private addresses); set trustTier to
+# "local" only when it runs on the same node. If you set
+# CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST under `env`, add the host there. Tags ending in -cloud or :cloud run on the vendor's servers (INSIGHTS.md
 # section 7): start the model server with OLLAMA_NO_CLOUD=1.
 localModel:
   enabled: false
   url: http://ollama:11434
+  # The model the server has pulled, for example qwen2.5-coder:7b. Required when enabled.
+  model: ""
+  trustTier: private
   port: 11434
   podSelector:
     app.kubernetes.io/name: ollama

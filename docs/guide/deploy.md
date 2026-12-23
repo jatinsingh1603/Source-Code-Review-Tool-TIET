@@ -37,27 +37,69 @@ $ docker compose ps        # STATUS shows (healthy) once /api/v1/health answers
 | `CODEKAVACH_ADMIN_PASSWORD` | Password of the `admin` account created on first start |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | Key for the `agentrouter` provider; empty keeps the stack offline |
 | `CODEKAVACH_VAULT_PASSPHRASE` | Derives the pseudonym vault key. Empty: the server generates one in the data volume (`/data/vault.passphrase`). Keep it, or old vaults become unreadable |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and others, `GITHUB_TOKEN` | Keys of hosted providers ([below](#hosted-providers)) and of GitHub; none sends anything by itself |
+| `CODEKAVACH_OLLAMA_MODEL` | Model of the provider `ollama` |
 | `CODEKAVACH_BIND`, `CODEKAVACH_PORT` | Host address and port; the default `127.0.0.1:8080` is reachable from this machine only |
 
 The service runs with `read_only: true`, `no-new-privileges` and all capabilities dropped; `/data` (named volume) and `/tmp` (tmpfs) are the only writable paths.
 
+### Hosted providers
+
+AgentRouter needs its key only. Any other hosted provider needs two things: its key in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `AZURE_OPENAI_API_KEY`, `VERTEX_ACCESS_TOKEN`, or the three `AWS_*` variables), and its definition in a second git-ignored file, `.env.providers`:
+
+```bash
+# .env.providers: a provider named "claude" at the vendor's own endpoint
+CODEKAVACH_LLM__PROVIDERS__CLAUDE__PRESET=anthropic
+CODEKAVACH_LLM__PROVIDERS__CLAUDE__MODEL=claude-sonnet-5-5
+
+# a gateway of your own; its host also goes into CODEKAVACH_PROVIDER_HOST_ALLOWLIST in .env
+CODEKAVACH_LLM__PROVIDERS__GATEWAY__KIND=openai-compatible
+CODEKAVACH_LLM__PROVIDERS__GATEWAY__BASE_URL=https://llm.example.org/v1
+CODEKAVACH_LLM__PROVIDERS__GATEWAY__MODEL=qwen2.5-coder-32b
+CODEKAVACH_LLM__PROVIDERS__GATEWAY__API_KEY=env:OPENAI_API_KEY
+```
+
+Run `docker compose up -d` again. The provider appears on the Providers page, where **Run health checks** sends a constant test request. Which hosts are permitted without being listed is in the [provider guide](providers.md#configuring-any-provider). `GITHUB_TOKEN` in `.env` lets the server read private repositories and post findings.
+
 ### Local model (profile `local-llm`)
 
 ```console
+$ echo 'CODEKAVACH_OLLAMA_MODEL=qwen2.5-coder:7b' >> .env
 $ docker compose --profile local-llm up -d
 $ docker compose exec ollama ollama pull qwen2.5-coder:7b
 ```
 
-The Ollama container has no published port; CodeKavach reaches it at `http://ollama:11434`. It sets `OLLAMA_NO_CLOUD=1` because model tags ending in `-cloud` or `:cloud` run on the vendor's servers while the client still talks to the local daemon.
+The provider is called `ollama`. Its container has no published port; CodeKavach reaches it at `http://ollama:11434` on the compose network, under the [plain HTTP rule](providers.md#a-model-server-on-your-own-network). It sets `OLLAMA_NO_CLOUD=1` because model tags ending in `-cloud` or `:cloud` run on the vendor's servers while the client still talks to the local daemon; Ollama reads that variable from version 0.17 on. On a CPU a 7B model may need minutes for one answer: raise `CODEKAVACH_LLM__TIMEOUT_SECONDS` in `.env.providers`, or choose a smaller model.
 
 ### No network at all (profile `airgapped`)
 
 ```console
-$ docker compose --profile airgapped up -d codekavach-airgapped
+$ docker compose --profile airgapped up -d      # dashboard on http://127.0.0.1:8081
 $ docker compose exec codekavach-airgapped codekavach demo --out /data/demo-out
 ```
 
-`codekavach-airgapped` is attached only to the internal network `airgap`, which has no default route, and runs with `CODEKAVACH_PROFILE=airgapped` and no provider key. An internal network cannot publish a port: reach the dashboard through a reverse proxy attached to `airgap`, or use the CLI with `docker compose exec`. For a machine with no network at all, use the bundle ([`install.md`](install.md#air-gapped-bundle)).
+| Service | Networks | What it does |
+|---------|----------|--------------|
+| `codekavach-airgapped` | `airgap` | The same image as `codekavach`, with `CODEKAVACH_PROFILE=airgapped`, no provider key and its own data volume |
+| `ollama-airgapped` | `airgap` | A model server that answers to the name `ollama` and reads the models pulled with the `local-llm` profile |
+| `airgapped-proxy` | `airgap`, default | Forwards port 8081 (`CODEKAVACH_AIRGAPPED_PORT`) to the dashboard, and nothing else |
+
+`airgap` is an internal network: it has no default route, so nothing on it can open a connection to the outside, and Docker cannot publish a port on it. The proxy is the one container on both networks. It listens and forwards to one fixed address; it does not route.
+
+**Reviewing with the local model.** The `airgapped` profile uses privacy level L0, at which no payload is built, so no model is asked, not even the local one. To let the model on the closed network review findings, pull it with the `local-llm` profile first, then set `CODEKAVACH_OLLAMA_MODEL` and `CODEKAVACH_AIRGAPPED_LEVEL=L3` in `.env`. Payloads are then redacted and pseudonymised as for a hosted provider, and stay on that network.
+
+For a machine that is never connected, use the bundle ([`install.md`](install.md#air-gapped-bundle)). It carries the server image; bring the `ollama/ollama` and `caddy` images, and the `ollama-models` volume, over with `docker save` in the same way if you want the profile above.
+
+### One-off scans (profile `scan`)
+
+```console
+$ make images                                       # builds codekavach-full:local
+$ SCAN_SOURCE=/path/to/code docker compose --profile scan run --rm scan scan /src
+```
+
+The full CLI image with every bundled engine, no network interface (`network_mode: none`) and the source mounted read-only. Without `SCAN_SOURCE` it scans the KavachBank sample.
+
+`deploy/docker/compose-smoke.sh` starts the default, `local-llm` and `airgapped` services under another project name, checks both dashboards and the model server, and checks that the airgapped server cannot connect out. CI runs it on every change.
 
 ### Backup and upgrade
 
@@ -132,6 +174,7 @@ What the chart sets up:
 - A PVC for `/data` with `helm.sh/resource-policy: keep`, so uninstalling does not delete vaults and ledgers.
 - A NetworkPolicy that denies all egress except DNS and the CIDRs listed per provider host in `networkPolicy.providerEgress`. NetworkPolicy matches addresses, not host names: list the CIDRs that serve `agentrouter.org`, or translate the entries into FQDN rules if your CNI supports them (for example Cilium). With no CIDRs, remote providers cannot be reached, which is the air-gapped behaviour.
 - An optional Ingress (`ingress.enabled=true`).
+- An optional model server in the namespace (`localModel.enabled=true`, `localModel.model=<name>`): the pod gets the provider `ollama`, its host on the egress allow-list and a network rule for it. It is a `private` provider unless you set `localModel.trustTier=local`.
 
 Secrets are read only from the Secret named in `secrets.existingSecret`; the chart has no field that takes a secret value (checked by `tests/unit/repo/test_deploy_files.py`).
 

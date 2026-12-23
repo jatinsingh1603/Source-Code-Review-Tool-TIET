@@ -494,10 +494,7 @@ def _stage_installers(stage: Path, root: Path, image: Path | None) -> None:
     (stage / "profile").mkdir()
     shutil.copy2(root / PROFILE_SOURCE, stage / "profile" / "airgapped.toml")
     (stage / "compose").mkdir()
-    compose = root / "deploy" / "compose" / "docker-compose.yml"
-    if not compose.is_file():
-        compose = root / "docker-compose.yml"
-    shutil.copy2(compose, stage / "compose" / "docker-compose.yml")
+    shutil.copy2(root / "docker-compose.yml", stage / "compose" / "docker-compose.yml")
     shutil.copy2(root / ".env.example", stage / "compose" / ".env.example")
     if image is not None:
         (stage / "image").mkdir()

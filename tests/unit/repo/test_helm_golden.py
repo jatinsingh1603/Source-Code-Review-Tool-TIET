@@ -15,6 +15,10 @@ from typing import Any
 import pytest
 import yaml
 
+from codekavach.config import Settings
+from codekavach.config.endpoints import endpoint_problem
+from codekavach.config.env_source import env_layer
+
 ROOT = Path(__file__).resolve().parents[3]
 CHART = ROOT / "deploy" / "helm" / "codekavach"
 GOLDEN = ROOT / "tests" / "golden" / "helm"
@@ -74,3 +78,32 @@ def test_the_local_model_values_switch_on_ollama_host() -> None:
     assert values["localModel"]["enabled"] is False
     deployment = (CHART / "templates" / "deployment.yaml").read_text(encoding="utf-8")
     assert "OLLAMA_HOST" in deployment.split("localModel.enabled", 1)[1]
+
+
+def test_the_local_model_pod_has_a_provider_that_may_be_sent_to(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rendered variables give provider ``ollama`` a permitted endpoint (#242)."""
+    documents = _documents(_render(CASES["ingress-local-model"]))
+    deployment = next(doc for doc in documents if doc["kind"] == "Deployment")
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    env = {item["name"]: item["value"] for item in container["env"] if "value" in item}
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    layer, warnings = env_layer({name: value for name, value in env.items() if "__" in name})
+    assert layer is not None
+    assert warnings == []
+    settings = Settings.model_validate(layer.data)
+    provider = settings.llm.providers["ollama"]
+    assert provider.effective_trust_tier.value == "private"
+    assert endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist) is None
+
+
+def test_a_local_model_without_a_name_is_refused() -> None:
+    helm = shutil.which("helm")
+    if helm is None:
+        pytest.skip("helm is not installed")
+    args = [helm, "template", "x", str(CHART), "--set", "localModel.enabled=true"]
+    result = subprocess.run(args, check=False, capture_output=True, text=True, timeout=120)
+    assert result.returncode != 0
+    assert "localModel.model is required" in result.stderr

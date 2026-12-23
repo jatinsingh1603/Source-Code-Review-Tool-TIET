@@ -10,8 +10,9 @@ Deployment: images, Compose, Helm, the air-gapped bundle and a hosted sketch. Ow
 | [`docker/licences.toml`](docker/licences.toml), [`docker/licence_gate.py`](docker/licence_gate.py) | The licence manifest of every component and the build-time gate that reads it (below). |
 | [`docker/build.sh`](docker/build.sh) | `make images`: builds `codekavach-cli:local`, `codekavach-full:local` and `codekavach-server:local`, never pushes, prints each size. |
 | [`docker/refresh-digests.sh`](docker/refresh-digests.sh) | Re-pins every `ARG *_IMAGE` base image in `Dockerfile.*` to the current digest of its tag. |
-| [`compose/docker-compose.yml`](compose/docker-compose.yml) | The stack on the images: `server`; profile `scan` (a one-off CLI scan with `network_mode: none`); profile `local-llm` (Ollama); profile `airgapped` (a server on an internal network). |
-| [`../docker-compose.yml`](../docker-compose.yml) | The original one-service stack built from the checkout, kept for `make up`. |
+| [`../docker-compose.yml`](../docker-compose.yml) | The one compose stack: `codekavach`; profile `local-llm` (Ollama); profile `airgapped` (server and Ollama on an internal network, with a proxy for the dashboard); profile `scan` (a one-off CLI scan with `network_mode: none`). |
+| [`docker/compose.ghcr.yml`](docker/compose.ghcr.yml) | Override that runs the published image instead of building. |
+| [`docker/compose-smoke.sh`](docker/compose-smoke.sh) | Starts those profiles, checks that they answer and that the airgapped server cannot connect out; run by CI. |
 | [`helm/codekavach/`](helm/codekavach/) | Helm chart: Deployment, Service, PVC, ConfigMap, ServiceAccount, optional Ingress, default-deny egress NetworkPolicy, optional in-cluster model (`localModel`). Goldens in [`../tests/golden/helm/`](../tests/golden/helm/). |
 | [`bundle/`](bundle/) | `build-bundle.sh` (wraps `tools/bundle/build_bundle.py`), `install.sh` and `install.ps1` (offline installers), `MANIFEST.schema.json`, `models.json`. |
 | [`hosted/main.tf`](hosted/main.tf) | **Sketch, not validated**: one server on AWS ECS Fargate. |
@@ -86,6 +87,7 @@ Neither the images, the compose files, the chart nor the sketch holds a secret v
 |----------|------|----------|
 | `CODEKAVACH_ADMIN_PASSWORD` | plain value you choose | the built-in `admin` dashboard account (default `kavach-admin`; the server prints it at start only while it is the default) |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | secret value | the `agentrouter` provider; empty means offline |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GITHUB_TOKEN` and the others in `.env.example` | secret values, optional | hosted providers you configure, and GitHub; the airgapped service gets none of them |
 | `CODEKAVACH_VAULT_PASSPHRASE` (compose, CLI images) / `CODEKAVACH_SERVER_VAULT_PASSPHRASE` (server container) | secret value, optional for the server | the key of the pseudonym vault. A container has no OS keyring, so the images set `privacy.vault.key_source = passphrase`. When the server's is empty, [`docker/codekavach.sh`](docker/codekavach.sh) generates `/data/vault.passphrase` (mode 0600) on first start. |
 
 ## Not done yet

@@ -91,15 +91,18 @@ For GitHub-hosted runs (Action, CI) the client adds their own key as a repositor
 ## Air-gapped mode with Ollama
 
 ```bash
-# local model, still on the normal network
+# in .env: CODEKAVACH_OLLAMA_MODEL=qwen2.5-coder:7b and CODEKAVACH_AIRGAPPED_LEVEL=L3
+# local model, still on the normal network (this is where it is downloaded)
 docker compose --profile local-llm up -d
 docker compose exec ollama ollama pull qwen2.5-coder:7b
 
-# no route out at all: mock, replay and local Ollama only
-docker compose --profile airgapped up -d codekavach-airgapped
+# no route out at all: mock, replay and local Ollama only; dashboard on http://127.0.0.1:8081
+docker compose --profile airgapped up -d
 ```
 
-In a truly offline site, load the image from a file: on a connected machine `docker save ghcr.io/jatinsingh1603/codekavach:latest | gzip > codekavach.tar.gz`, move it, then `docker load < codekavach.tar.gz`. Do the same for `ollama/ollama` and pull the model into the `ollama-models` volume beforehand.
+Without `CODEKAVACH_AIRGAPPED_LEVEL` that server stays at level L0 and asks no model. The services and the reasons are in [`deploy.md`](../guide/deploy.md#no-network-at-all-profile-airgapped).
+
+In a truly offline site, load the image from a file: on a connected machine `docker save ghcr.io/jatinsingh1603/codekavach:latest | gzip > codekavach.tar.gz`, move it, then `docker load < codekavach.tar.gz`. Do the same for `ollama/ollama` and `caddy`, and pull the model into the `ollama-models` volume beforehand.
 
 ## Troubleshooting
 

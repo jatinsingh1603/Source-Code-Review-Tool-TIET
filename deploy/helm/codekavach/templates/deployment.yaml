@@ -53,6 +53,14 @@ spec:
             {{- if .Values.localModel.enabled }}
             - name: OLLAMA_HOST
               value: {{ .Values.localModel.url | quote }}
+            - name: CODEKAVACH_OLLAMA_MODEL
+              value: {{ required "localModel.model is required when localModel.enabled is true" .Values.localModel.model | quote }}
+            - name: CODEKAVACH_OLLAMA_TRUST_TIER
+              value: {{ .Values.localModel.trustTier | quote }}
+            {{- if not (hasKey .Values.env "CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST") }}
+            - name: CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST
+              value: {{ (urlParse .Values.localModel.url).hostname | quote }}
+            {{- end }}
             {{- end }}
           readinessProbe:
             httpGet:

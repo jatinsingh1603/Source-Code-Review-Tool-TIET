@@ -17,7 +17,7 @@ from codekavach.server.results import scan_env
 
 ROOT = Path(__file__).resolve().parents[3]
 VALUES = ROOT / "deploy" / "helm" / "codekavach" / "values.yaml"
-COMPOSE = ("docker-compose.yml", "deploy/compose/docker-compose.yml")
+COMPOSE = ("docker-compose.yml",)
 SETTINGS = sorted(
     {
         value
@@ -44,7 +44,7 @@ def test_the_setting_is_in_the_environment_example(name: str) -> None:
 
 @pytest.mark.parametrize("path", COMPOSE)
 @pytest.mark.parametrize("name", SETTINGS)
-def test_both_compose_files_pass_the_setting_to_the_server(path: str, name: str) -> None:
+def test_the_compose_file_passes_the_setting_to_the_server(path: str, name: str) -> None:
     services = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))["services"]
     server = services.get("server") or services["codekavach"]
     assert server["environment"][name] == f"${{{name}:-}}"

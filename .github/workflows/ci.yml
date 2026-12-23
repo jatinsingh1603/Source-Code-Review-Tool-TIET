@@ -354,7 +354,9 @@ jobs:
         run: npm run e2e
 
   docker:
-    # Smoke build of the server image (build only, never pushed; the Container workflow publishes).
+    # Smoke build of the server image (never pushed; the Container workflow publishes), then the
+    # compose profiles started on it: both dashboards healthy, the model server reachable, no way
+    # out of the airgapped network.
     # Skipped (and green) while no Dockerfile exists.
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -379,9 +381,15 @@ jobs:
           file: ${{ steps.present.outputs.dockerfile }}
           platforms: linux/amd64
           push: false
+          load: true
           tags: codekavach:ci-smoke
           cache-from: type=gha,scope=ci-smoke
           cache-to: type=gha,scope=ci-smoke,mode=max
+      - name: Start the default, local-llm and airgapped profiles and check them
+        if: steps.present.outputs.dockerfile != ''
+        env:
+          CODEKAVACH_IMAGE: codekavach:ci-smoke
+        run: deploy/docker/compose-smoke.sh
 
   build:
     runs-on: ubuntu-latest

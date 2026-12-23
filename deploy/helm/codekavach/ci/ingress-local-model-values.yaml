@@ -10,3 +10,4 @@ ingress:
           pathType: Prefix
 localModel:
   enabled: true
+  model: qwen2.5-coder:7b

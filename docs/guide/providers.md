@@ -20,11 +20,12 @@ In the dashboard: **Providers**, **Run health checks** (each configured provider
 | `ollama` | A model served by [Ollama](https://ollama.com) on this machine or in the compose `local-llm` profile. Local only on a loopback address; on any other host it is remote and needs consent and the host allow-list. |
 | `vllm`, `lmstudio`, `ollama-openai` | Local OpenAI-compatible servers (presets). |
 
-**Ollama from the environment.** When `OLLAMA_HOST` and `CODEKAVACH_OLLAMA_MODEL` are set, a provider named `ollama` exists without any configuration file. `OLLAMA_HOST` is read as Ollama reads it (`host`, `host:port` or a URL). A server that is not on this machine is a `private` provider: put its host on the allow-list. `CODEKAVACH_OLLAMA_TRUST_TIER=local` says that it does run on this machine, in another container. With `--provider ollama --model <name>` the model variable is not needed. `auto` never chooses this provider, and a `[llm.providers.ollama]` entry of your own replaces it.
+**Ollama from the environment.** When `OLLAMA_HOST` and `CODEKAVACH_OLLAMA_MODEL` are set, a provider named `ollama` exists without any configuration file. `OLLAMA_HOST` is read as Ollama reads it (`host`, `host:port` or a URL). A server that is not on this machine is a `private` provider: put its host on the allow-list. `CODEKAVACH_OLLAMA_TRUST_TIER=local` says that it does run on this machine, in another container. With `--provider ollama --model <name>` the model variable is not needed. `auto` never chooses this provider. A `[llm.providers.ollama]` entry of your own replaces it.
 
 Ollama in compose:
 
 ```console
+$ echo 'CODEKAVACH_OLLAMA_MODEL=qwen2.5-coder:7b' >> .env
 $ docker compose --profile local-llm up -d
 $ docker compose exec ollama ollama pull qwen2.5-coder:7b
 ```
@@ -183,7 +184,7 @@ The estimate printed before the first request is an upper figure for the request
 | Situation | Suggestion |
 |-----------|------------|
 | Demonstration, CI smoke test | `mock` or `replay`. |
-| Client code that must not leave the network | `ollama` or another local server, level L0 or any. |
+| Client code that must not leave the network | `ollama` or another local server at any level from L1 to L4; or L0, at which no model is asked. |
 | Client code, hosted model allowed | A hosted provider at **L3** or **L4**, with the minimum level enforced by organisation policy. |
 | Open-source code you own | Any provider at L1 or L2 is acceptable. |
 
