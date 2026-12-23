@@ -252,20 +252,14 @@ LEVEL_WORDS: Final = {1: "Very low", 2: "Low", 3: "Medium", 4: "High", 5: "Very 
 
 
 def _kb_entry(cwes: list[int]) -> Any:
-    """The knowledge-base entry of the first known CWE (``None`` without the catalogue)."""
+    """The knowledge-base entry of the finding's main CWE (``None`` without the catalogue)."""
     try:
         from codekavach.risk.taxonomy.loader import load_knowledge_base  # noqa: PLC0415
 
         base = load_knowledge_base()
     except Exception:  # noqa: BLE001 - the catalogue is optional enrichment
         return None
-    if base is None:
-        return None
-    for cwe in cwes:
-        entry = base.entry(cwe)
-        if entry is not None:
-            return entry
-    return None
+    return base.primary(tuple(cwes)) if base is not None else None
 
 
 def _cwe_numbers(data: dict[str, Any]) -> list[int]:

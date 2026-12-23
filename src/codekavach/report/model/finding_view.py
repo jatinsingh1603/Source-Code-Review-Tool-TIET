@@ -24,9 +24,18 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef
 from codekavach.core.models.taxonomy import TaxonomyRef
-from codekavach.report.model.library import OWASP_2021, CweEntry, cwe_name, cwe_url, lookup
+from codekavach.report.model.library import (
+    OWASP_2021,
+    CweEntry,
+    cwe_name,
+    cwe_url,
+    lookup,
+    weakness,
+)
 from codekavach.report.model.masking import mask_lines, mask_text
 from codekavach.report.model.templates import template_for
+from codekavach.risk.taxonomy.loader import CweEntry as Weakness
+from codekavach.risk.taxonomy.mapper import MAX_CAPEC
 
 RiskBand = Literal["critical", "high", "medium", "low", "info"]
 
@@ -397,10 +406,13 @@ class FindingView(KavachModel):
         """The view of ``finding``; ``business_impact`` comes from the local asset profile."""
         entry = lookup(tuple(finding.cwe))
         rating = RatingDetails.from_finding(finding)
-        owasp = _owasp(finding, entry)
-        asvs = _scheme_ids(finding, _ASVS_SCHEMES) or entry.asvs
-        capec = _scheme_ids(finding, _CAPEC_SCHEMES) or entry.capec
-        compliance = _compliance(finding, entry, asvs)
+        known = weakness(tuple(finding.cwe))
+        owasp = _owasp(finding, known)
+        asvs = _scheme_ids(finding, _ASVS_SCHEMES) or (known.asvs if known else ())
+        capec = _scheme_ids(finding, _CAPEC_SCHEMES) or tuple(
+            f"CAPEC-{number}" for number in (known.capec[:MAX_CAPEC] if known else ())
+        )
+        compliance = _compliance(finding, asvs)
         likelihood = finding.likelihood.level
         impact_level = finding.impact.level
         score = likelihood * impact_level
@@ -498,7 +510,7 @@ def _scheme_ids(finding: Finding, schemes: frozenset[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(ref.id for ref in refs if ref.scheme in schemes))
 
 
-def _owasp(finding: Finding, entry: CweEntry) -> tuple[ComplianceItem, ...]:
+def _owasp(finding: Finding, known: Weakness | None) -> tuple[ComplianceItem, ...]:
     if finding.owasp:
         return tuple(
             ComplianceItem(
@@ -509,21 +521,20 @@ def _owasp(finding: Finding, entry: CweEntry) -> tuple[ComplianceItem, ...]:
             )
             for ref in finding.owasp
         )
-    if entry.owasp:
+    if known is not None and known.owasp:
+        clause = f"{known.owasp}:2021"
         return (
             ComplianceItem(
                 framework="OWASP Top 10",
-                clause=entry.owasp,
-                title=OWASP_2021.get(entry.owasp),
-                derived=True,
+                clause=clause,
+                title=OWASP_2021.get(clause),
+                derived=known.owasp_basis == "derived",
             ),
         )
     return ()
 
 
-def _compliance(
-    finding: Finding, entry: CweEntry, asvs: tuple[str, ...]
-) -> tuple[ComplianceItem, ...]:
+def _compliance(finding: Finding, asvs: tuple[str, ...]) -> tuple[ComplianceItem, ...]:
     skip = _CVSS31_SCHEMES | _CVSS4_SCHEMES | _CAPEC_SCHEMES | {"owasp-top10"}
     stated = [
         ComplianceItem(
@@ -580,7 +591,6 @@ def _compliance(
                 derived=True,
             )
         )
-    _ = entry
     return tuple(derived)
 
 

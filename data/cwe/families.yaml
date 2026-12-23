@@ -476,3 +476,193 @@ families:
       - title: OWASP Input Validation Cheat Sheet
         url: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
     compliance: [secure-coding-injection]
+  injection:
+    title: Injection into another interpreter or format
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:N
+    threat: {skill: 5, motive: 6, opportunity: 7, size: 9, ease_of_discovery: 6, ease_of_exploit: 5, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Keep untrusted data apart from the syntax of whatever reads the output (a header, a document,
+      a file format or another interpreter). Build the output with that format's own API or
+      serialiser instead of string concatenation, and where that is not possible apply the escaping
+      the format defines, at the point of output.
+    references:
+      - title: OWASP Injection Prevention Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Injection_Prevention_Cheat_Sheet.html
+    compliance: [secure-coding-injection]
+  vulnerable-component:
+    title: Vulnerable or unmaintained component
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L
+    threat: {skill: 5, motive: 6, opportunity: 6, size: 6, ease_of_discovery: 5, ease_of_exploit: 5, awareness: 4, intrusion_detection: 8}
+    remediation: >-
+      Upgrade the component to a version that its maintainers support and that has no known
+      vulnerability, or remove it if it is not needed. Keep an inventory of components (an SBOM),
+      run software composition analysis in CI and record who decides when no fixed version exists.
+    references:
+      - title: OWASP Vulnerable Dependency Management Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html
+    compliance: [integrity]
+  credential-protection:
+    title: Weak or insufficiently protected credentials
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:L/UI:N/S:U/C:H/I:N/A:N
+    threat: {skill: 4, motive: 8, opportunity: 6, size: 8, ease_of_discovery: 5, ease_of_exploit: 5, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Store user passwords only as salted hashes from a password hashing function (Argon2id, scrypt
+      or bcrypt), and keep credentials the application itself needs in a secrets manager rather than
+      in files or recoverable formats. Send credentials only over TLS, refuse default, empty and
+      known-breached passwords, and let credentials be revoked and rotated.
+    references:
+      - title: OWASP Password Storage Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+      - title: OWASP Secrets Management Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html
+    compliance: [authentication]
+  transport-security:
+    title: Unprotected or unverified communication channel
+    cvss4: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N
+    threat: {skill: 7, motive: 6, opportunity: 4, size: 6, ease_of_discovery: 5, ease_of_exploit: 3, awareness: 6, intrusion_detection: 9}
+    remediation: >-
+      Send the data only over TLS 1.2 or later, and leave the library's certificate chain, host name
+      and expiry checks switched on. Trust a private authority by adding it to the trust store, do
+      not accept a fall-back to an older protocol or to plain text, and test that a connection with
+      an invalid certificate is refused.
+    references:
+      - title: OWASP Transport Layer Security Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html
+    compliance: [cryptography]
+  privilege-management:
+    title: Excessive or badly managed privileges and permissions
+    cvss4: CVSS:4.0/AV:L/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:L/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N
+    threat: {skill: 5, motive: 6, opportunity: 4, size: 4, ease_of_discovery: 5, ease_of_exploit: 5, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Give each account, process, file and object only the permissions it needs. Set restrictive
+      modes explicitly when a file or resource is created rather than relying on defaults, drop
+      privileges as soon as they are no longer needed, and check that the call which drops them
+      succeeded before going on.
+    references:
+      - title: OWASP Authorization Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+    compliance: [access-control]
+  client-side-trust:
+    title: Trust in data or checks that the client controls
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:L/VI:H/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:L/I:H/A:N
+    threat: {skill: 4, motive: 6, opportunity: 7, size: 8, ease_of_discovery: 7, ease_of_exploit: 7, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Make every security decision on the server from data the server holds. Treat cookies, hidden
+      fields, headers and other request data as values the user can change: keep the state in the
+      server-side session, or sign it and verify the signature before use, and repeat on the server
+      every check that the client makes.
+    references:
+      - title: OWASP Authorization Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html
+    compliance: [access-control]
+  data-authenticity:
+    title: Insufficient verification of data origin or integrity
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:H/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:H/A:N
+    threat: {skill: 5, motive: 6, opportunity: 6, size: 8, ease_of_discovery: 5, ease_of_exploit: 5, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Check where data came from and that it was not changed before acting on it: verify a signature
+      or a keyed MAC with a key the sender does not control, compare the origin with an explicit
+      allow-list, and reject the data when the check is missing or fails. A plain checksum detects
+      accidents, not an attacker.
+    compliance: [secure-coding-injection]
+  exposed-files:
+    title: Files or directories accessible to external parties
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:N/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N
+    threat: {skill: 3, motive: 5, opportunity: 7, size: 9, ease_of_discovery: 7, ease_of_exploit: 8, awareness: 6, intrusion_detection: 8}
+    remediation: >-
+      Move the files out of the web root and any shared directory, or deny access to them in the
+      server configuration, and serve what users need through code that checks who is asking. Keep
+      version-control data, backups, core dumps and configuration files out of what is deployed.
+    compliance: [access-control, data-protection]
+  numeric-errors:
+    title: Incorrect calculation or numeric conversion
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L
+    threat: {skill: 6, motive: 4, opportunity: 6, size: 7, ease_of_discovery: 4, ease_of_exploit: 3, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Check the range of the operands before the calculation or conversion: refuse a zero divisor,
+      detect overflow and truncation, and use a type that is wide and precise enough for the result
+      (a decimal type for money). Add tests at the limits of the range.
+    compliance: [secure-coding-injection]
+  resource-lifecycle:
+    title: Resource not initialised or released correctly
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:N/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:N/A:L
+    threat: {skill: 6, motive: 3, opportunity: 6, size: 7, ease_of_discovery: 4, ease_of_exploit: 4, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Give every variable and resource a defined value before its first use, and release every
+      resource (memory, file, connection, lock) exactly once on every path, including the error
+      paths. Let the language do it where it can: with, try-with-resources, defer or a
+      scope-bound owner. Do not use the resource after it is released.
+    compliance: [availability]
+  concurrency:
+    title: Missing or incorrect synchronisation
+    cvss4: CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L
+    threat: {skill: 7, motive: 5, opportunity: 5, size: 6, ease_of_discovery: 3, ease_of_exploit: 3, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Make each check and the action that depends on it one atomic step: a lock held for both, an
+      atomic operation, or a database transaction with a suitable isolation level or a unique
+      constraint. Take locks in one fixed order, release them on every path, and keep shared mutable
+      state to a minimum.
+    compliance: [secure-coding-injection]
+  error-handling:
+    title: Errors and unusual conditions not handled
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:N/I:L/A:L
+    threat: {skill: 5, motive: 3, opportunity: 6, size: 7, ease_of_discovery: 4, ease_of_exploit: 4, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Check the result of every call that can fail and handle the failure where it happens. Catch
+      the specific error, stop or undo the operation so that the failure denies rather than allows,
+      and log it. Do not leave an empty handler, and test the failure path.
+    references:
+      - title: OWASP Error Handling Cheat Sheet
+        url: https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html
+    compliance: [secure-coding-injection]
+  logic-error:
+    title: Incorrect condition, comparison or control flow
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N
+    threat: {skill: 5, motive: 4, opportunity: 6, size: 7, ease_of_discovery: 4, ease_of_exploit: 4, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Write down what the code at this point must allow and refuse, and correct the condition, the
+      comparison, the arguments or the order of steps to match. Add a test for the case that goes
+      wrong today and for the cases on either side of the boundary.
+    compliance: [secure-coding-injection]
+  malicious-code:
+    title: Hidden or malicious functionality
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H
+    threat: {skill: 5, motive: 9, opportunity: 7, size: 6, ease_of_discovery: 4, ease_of_exploit: 7, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      Treat the code as a possible incident before treating it as a defect: keep the evidence, find
+      out who added it and when, and check what it reached. Then remove it, rebuild from reviewed
+      source, rotate every credential it could read, and require review for changes to this code.
+    compliance: [integrity, logging]
+  code-quality:
+    title: Maintainability or coding-standard weakness
+    cvss4: CVSS:4.0/AV:L/AC:H/AT:P/PR:L/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:L/AC:H/PR:L/UI:N/S:U/C:N/I:L/A:L
+    threat: {skill: 7, motive: 1, opportunity: 4, size: 4, ease_of_discovery: 3, ease_of_exploit: 1, awareness: 3, intrusion_detection: 8}
+    remediation: >-
+      This weakness seldom gives an attacker anything by itself; it makes defects easier to add and
+      harder to see. Correct it when the code is next changed, starting with code that handles
+      untrusted data, and turn on the compiler warning or lint rule that reports it.
+  unclassified:
+    title: Weakness without specific guidance
+    cvss4: CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:L/SC:N/SI:N/SA:N
+    cvss31: CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:L/A:L
+    threat: {skill: 5, motive: 4, opportunity: 6, size: 7, ease_of_discovery: 5, ease_of_exploit: 5, awareness: 5, intrusion_detection: 8}
+    remediation: >-
+      CodeKavach has no specific guidance for this weakness, and its rating is a general default.
+      Read the weakness definition in the references, confirm how the flagged code shows it and what
+      an attacker could reach through it, correct the cause at that place, and add a test that fails
+      without the correction.

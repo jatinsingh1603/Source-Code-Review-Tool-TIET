@@ -219,10 +219,24 @@ Annex 1, the RBI Master Direction and SEBI CSCRF are cited at section, framework
 only. All placements are CodeKavach's interpretation (`basis: derived`). A mapped clause is
 evidence for an auditor to consider, not a compliance opinion.
 
+## Weaknesses and their families
+
+`data/cwe/mitre.json` holds MITRE's CWE List 4.15 in full, plus the weaknesses that later releases up
+to 5.1 added, so every CWE an external engine, an advisory or the model names has its official name,
+definition, attack patterns and OWASP Top 10 2021 category. It is generated from the published XML
+by `tools/dev/gen_cwe_catalogue.py`.
+
+What to advise is CodeKavach's own work. `data/cwe/catalogue.yaml` gives the weaknesses seen most
+often their own remediation; `data/cwe/assignments.yaml` places each other branch of the hierarchy
+in a weakness family, which supplies the default vectors, the remediation and the control groups. A
+weakness that fits no family is `unclassified`: the finding says that there is no specific guidance,
+gets a general default rating and is mapped to the baseline controls only.
+
+When a finding names several CWEs, the first one with guidance decides, so a broad category such as
+CWE-16 does not hide the weakness listed after it.
+
 ## Not implemented yet
 
 The rate stage does not yet read the exploit snapshot, the asset profile or `compute_confidence`,
 and `RatingEngine.apply` does not yet write the detail rows; the posture score is computed but not
-yet printed on the report document. The MITRE XML catalogue build tool and the OpenCRE snapshot
-from the issue texts are not built; the knowledge base is curated by hand for the CWEs we emit, the
-2024 Top 25 and the OWASP Top 10 2021 categories.
+yet printed on the report document. The OpenCRE snapshot from the issue text is not built.

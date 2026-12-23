@@ -4,10 +4,18 @@ Owning epic: E30 (E30-02). The library is static data shipped with the package: 
 model. A finding's own text always leads; the library fills what the finding leaves empty, so a
 report never prints an empty description, impact or remediation field. References point to public
 MITRE and OWASP pages; they are printed as text and never fetched.
+
+The library holds prose only. A weakness it does not cover gets the published CWE definition and
+the advice of the risk knowledge base (``data/cwe``), and the OWASP, ASVS and CAPEC identifiers
+always come from there, so the two cannot disagree.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from functools import lru_cache
 from typing import Final
+
+from codekavach.risk.taxonomy.loader import CweEntry as Weakness
+from codekavach.risk.taxonomy.loader import load_knowledge_base
 
 
 @dataclass(frozen=True)
@@ -21,11 +29,7 @@ class CweEntry:
     short_term: str
     long_term: str
     effort: str = "medium"
-    owasp: str | None = None
-    asvs: tuple[str, ...] = ()
-    capec: tuple[str, ...] = ()
     cheat_sheet: str | None = None
-    extra_refs: tuple[tuple[str, str], ...] = field(default=())
 
 
 OWASP_2021: Final[dict[str, str]] = {
@@ -59,9 +63,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "with least privilege, and add a static-analysis gate that blocks shell=True and "
         "string-built commands.",
         "low",
-        "A03:2021",
-        ("V5.3.8",),
-        ("CAPEC-88",),
         _CS + "OS_Command_Injection_Defense_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -73,9 +74,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Pass arguments separately from the command and validate them against an allow-list.",
         "Remove dynamic command construction from the design and enforce it with a lint rule.",
         "low",
-        "A03:2021",
-        ("V5.3.8",),
-        ("CAPEC-248",),
         _CS + "OS_Command_Injection_Defense_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -91,9 +89,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "database account to the least privilege required, and add query-construction checks "
         "to code review and CI.",
         "low",
-        "A03:2021",
-        ("V5.3.4", "V5.3.5"),
-        ("CAPEC-66",),
         _CS + "SQL_Injection_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -108,9 +103,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Adopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and "
         "set HttpOnly on session cookies.",
         "low",
-        "A03:2021",
-        ("V5.3.3",),
-        ("CAPEC-63",),
         _CS + "Cross_Site_Scripting_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -125,9 +117,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Centralise file access behind a storage service that enforces containment, and run the "
         "process with a file-system view restricted to the data it needs.",
         "low",
-        "A01:2021",
-        ("V12.3.1",),
-        ("CAPEC-126",),
         _CS + "File_Upload_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -143,9 +132,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Route outbound calls through an egress proxy with an allow-list, and enforce IMDSv2 or "
         "the equivalent metadata protection on cloud hosts.",
         "medium",
-        "A10:2021",
-        ("V12.6.1",),
-        ("CAPEC-664",),
         _CS + "Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -160,9 +146,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Adopt data-only formats with schema validation at trust boundaries, and sign serialised "
         "objects that must round-trip through clients.",
         "low",
-        "A08:2021",
-        ("V5.5.1", "V5.5.3"),
-        ("CAPEC-586",),
         _CS + "Deserialization_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -177,9 +160,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Maintain an approved-algorithms list, wrap cryptography in a small vetted internal "
         "library, and add a CI check that rejects deprecated primitives.",
         "medium",
-        "A02:2021",
-        ("V2.4.1", "V6.2.2"),
-        ("CAPEC-97",),
         _CS + "Password_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -190,9 +170,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Replace the hash with a modern algorithm appropriate to the purpose.",
         "Maintain an approved-algorithms list enforced in CI.",
         "medium",
-        "A02:2021",
-        ("V6.2.2",),
-        ("CAPEC-461",),
         _CS + "Cryptographic_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -204,9 +181,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Use Argon2id, scrypt or bcrypt with a tuned work factor.",
         "Rehash existing passwords on login and monitor work-factor settings over time.",
         "medium",
-        "A02:2021",
-        ("V2.4.1",),
-        ("CAPEC-55",),
         _CS + "Password_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -221,9 +195,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Move to an authenticated encryption mode such as AES-GCM through a vetted library that "
         "manages nonces for you.",
         "low",
-        "A02:2021",
-        ("V6.2.5",),
-        ("CAPEC-20",),
         _CS + "Cryptographic_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -238,9 +209,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Enforce object-level authorisation in a shared data-access layer and add negative "
         "authorisation tests for every resource endpoint.",
         "medium",
-        "A01:2021",
-        ("V4.2.1",),
-        ("CAPEC-122",),
         _CS + "Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -255,9 +223,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Make authorisation deny-by-default at the framework level so a new route is protected "
         "unless explicitly opened, and test it in CI.",
         "low",
-        "A01:2021",
-        ("V4.1.3", "V4.1.5"),
-        ("CAPEC-665",),
         _CS + "Authorization_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -268,9 +233,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Correct the check so it validates the caller's rights over the specific resource.",
         "Centralise authorisation decisions in a policy component with tests.",
         "medium",
-        "A01:2021",
-        ("V4.2.1",),
-        ("CAPEC-233",),
         _CS + "Authorization_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -281,9 +243,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Require authentication on the function and verify the session server-side.",
         "Adopt deny-by-default routing with explicit public allow-lists.",
         "low",
-        "A07:2021",
-        ("V4.1.1",),
-        ("CAPEC-12",),
         _CS + "Authentication_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -297,9 +256,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from "
         "version-control history.",
         "low",
-        "A07:2021",
-        ("V2.10.4", "V6.4.1"),
-        ("CAPEC-191",),
         _CS + "Secrets_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -310,9 +266,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Rotate the password and load it from a secret manager.",
         "Enforce secret scanning in CI and purge history.",
         "low",
-        "A07:2021",
-        ("V2.10.4",),
-        ("CAPEC-191",),
         _CS + "Secrets_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -323,9 +276,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Rotate the key and load it from a key-management service.",
         "Adopt a KMS with envelope encryption and key rotation.",
         "medium",
-        "A02:2021",
-        ("V6.4.1",),
-        ("CAPEC-191",),
         _CS + "Key_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -337,9 +287,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Remove or mask the sensitive fields before logging.",
         "Adopt structured logging with a redaction filter and a data-classification policy.",
         "low",
-        "A09:2021",
-        ("V7.1.1",),
-        ("CAPEC-215",),
         _CS + "Logging_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -350,9 +297,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Disable DTDs and external entity resolution in the parser configuration.",
         "Use hardened parser factories (for example defusedxml) project-wide.",
         "low",
-        "A05:2021",
-        ("V5.5.2",),
-        ("CAPEC-221",),
         _CS + "XML_External_Entity_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -363,9 +307,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
         "Enable framework CSRF protection globally.",
         "low",
-        "A01:2021",
-        ("V4.2.2",),
-        ("CAPEC-62",),
         _CS + "Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -376,9 +317,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Redirect only to relative paths or allow-listed destinations.",
         "Replace URL parameters with server-side redirect identifiers.",
         "low",
-        "A01:2021",
-        ("V5.1.5",),
-        ("CAPEC-194",),
         _CS + "Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -389,9 +327,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Remove eval-style evaluation of external data; parse data with a data-only parser.",
         "Ban dynamic code evaluation in lint rules.",
         "medium",
-        "A03:2021",
-        ("V5.2.4",),
-        ("CAPEC-242",),
         _CS + "Injection_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -402,9 +337,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Remove eval of external input.",
         "Ban eval in lint rules.",
         "medium",
-        "A03:2021",
-        ("V5.2.4",),
-        ("CAPEC-35",),
         _CS + "Injection_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -415,9 +347,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Pass user data to templates as context variables, never as template source.",
         "Use sandboxed template environments for any user-authored template.",
         "medium",
-        "A03:2021",
-        ("V5.2.5",),
-        ("CAPEC-242",),
         _CS + "Injection_Prevention_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -428,10 +357,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Remove the sensitive data from the response or restrict it to authorised callers.",
         "Classify data and enforce field-level filtering on outbound responses.",
         "low",
-        "A01:2021",
-        ("V8.3.1",),
-        ("CAPEC-118",),
-        None,
     ),
     CweEntry(
         209,
@@ -441,9 +366,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Return generic error messages and log the details server-side.",
         "Install a global error handler that sanitises responses.",
         "low",
-        "A05:2021",
-        ("V7.4.1",),
-        ("CAPEC-54",),
         _CS + "Error_Handling_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -454,9 +376,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Re-enable certificate and hostname verification.",
         "Pin trust stores centrally and forbid verify=False in CI.",
         "low",
-        "A07:2021",
-        ("V9.2.1",),
-        ("CAPEC-94",),
         _CS + "Transport_Layer_Security_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -467,9 +386,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Use a CSPRNG such as secrets or crypto.randomBytes.",
         "Wrap token generation in a shared vetted helper.",
         "low",
-        "A02:2021",
-        ("V6.3.1",),
-        ("CAPEC-112",),
         _CS + "Cryptographic_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -480,10 +396,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Use a CSPRNG.",
         "Ban weak PRNGs for security values in lint rules.",
         "low",
-        "A02:2021",
-        ("V6.3.1",),
-        ("CAPEC-112",),
-        None,
     ),
     CweEntry(
         434,
@@ -493,9 +405,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Validate type and size, rename files and store them outside the web root.",
         "Scan uploads and serve them from an isolated domain.",
         "medium",
-        "A04:2021",
-        ("V12.2.1",),
-        ("CAPEC-1",),
         _CS + "File_Upload_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -506,9 +415,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Use the framework's vetted authentication flow.",
         "Adopt MFA and centralised identity management.",
         "medium",
-        "A07:2021",
-        ("V2.1.1",),
-        ("CAPEC-115",),
         _CS + "Authentication_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -519,9 +425,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Encrypt the data at rest with a managed key.",
         "Adopt a data-classification-driven encryption policy.",
         "medium",
-        "A02:2021",
-        ("V6.1.1",),
-        ("CAPEC-37",),
         _CS + "Cryptographic_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -532,9 +435,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Set HttpOnly, Secure and SameSite on session cookies.",
         "Configure secure cookie defaults in the framework.",
         "low",
-        "A05:2021",
-        ("V3.4.2",),
-        ("CAPEC-31",),
         _CS + "Session_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -545,10 +445,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Restrict allowed origins to a known list.",
         "Manage CORS centrally per environment.",
         "low",
-        "A05:2021",
-        ("V14.5.3",),
-        ("CAPEC-111",),
-        None,
     ),
     CweEntry(
         250,
@@ -562,9 +458,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Enforce least privilege with admission policies (for example Pod Security Standards) "
         "and image linting in CI.",
         "low",
-        "A05:2021",
-        ("V14.1.1",),
-        ("CAPEC-69",),
         _CS + "Docker_Security_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -578,9 +471,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "full commit SHA and reduce the token permissions.",
         "Separate untrusted builds from privileged jobs and review CI configuration as code.",
         "low",
-        "A08:2021",
-        ("V14.2.4",),
-        ("CAPEC-175",),
         _CS + "CI_CD_Security_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -592,9 +482,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Upgrade the component to a fixed version, or remove it if it is not needed.",
         "Run software composition analysis in CI, keep an SBOM, and automate dependency updates.",
         "low",
-        "A06:2021",
-        ("V14.2.1",),
-        ("CAPEC-673",),
         _CS + "Vulnerable_Dependency_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -606,9 +493,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Pin the component to a reviewed version or digest and replace unmaintained components.",
         "Maintain an approved-components list and monitor upstream health.",
         "low",
-        "A06:2021",
-        ("V14.2.1",),
-        ("CAPEC-538",),
         _CS + "Vulnerable_Dependency_Management_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -620,10 +504,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Verify a pinned checksum or signature before executing downloaded artefacts.",
         "Use signed artefacts and a controlled internal mirror.",
         "low",
-        "A08:2021",
-        ("V10.3.2",),
-        ("CAPEC-185",),
-        None,
     ),
     CweEntry(
         668,
@@ -633,10 +513,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Restrict the exposure to the intended network or principals.",
         "Define exposure in reviewed infrastructure as code with deny-by-default policies.",
         "low",
-        "A05:2021",
-        ("V14.4.1",),
-        ("CAPEC-1",),
-        None,
     ),
     CweEntry(
         732,
@@ -646,10 +522,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Tighten the permissions to the owning principal only.",
         "Audit permissions in CI and use least-privilege defaults.",
         "low",
-        "A01:2021",
-        ("V4.1.3",),
-        ("CAPEC-232",),
-        None,
     ),
     CweEntry(
         284,
@@ -659,9 +531,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Add the missing access check, denying by default.",
         "Centralise access control and test it with negative cases.",
         "medium",
-        "A01:2021",
-        ("V4.1.1",),
-        ("CAPEC-19",),
         _CS + "Authorization_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -672,9 +541,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Use at least 2048-bit RSA or 256-bit elliptic curves and AES-128 or stronger.",
         "Maintain an approved-algorithms list enforced in CI.",
         "low",
-        "A02:2021",
-        ("V6.2.1",),
-        ("CAPEC-112",),
         _CS + "Cryptographic_Storage_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -685,9 +551,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Encrypt the data in transit with TLS and at rest with a managed key.",
         "Classify data and enforce encryption requirements per class.",
         "medium",
-        "A02:2021",
-        ("V8.3.4",),
-        ("CAPEC-157",),
         _CS + "Transport_Layer_Security_Cheat_Sheet.html",
     ),
     CweEntry(
@@ -698,10 +561,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Disable debug mode and remove debug endpoints from production builds.",
         "Make production configuration the default and check it in CI.",
         "low",
-        "A05:2021",
-        ("V14.3.2",),
-        ("CAPEC-121",),
-        None,
     ),
     CweEntry(
         770,
@@ -711,10 +570,6 @@ _ENTRIES: Final[tuple[CweEntry, ...]] = (
         "Set explicit limits (request size, rate, timeouts, container resources).",
         "Adopt rate limiting and resource quotas as platform defaults.",
         "low",
-        "A04:2021",
-        ("V11.1.4",),
-        ("CAPEC-125",),
-        None,
     ),
 )
 
@@ -732,18 +587,43 @@ GENERIC: Final = CweEntry(
 )
 
 
+def weakness(cwes: tuple[int, ...]) -> Weakness | None:
+    """The knowledge-base entry of the weakness ``cwes`` is mainly about, if it is known."""
+    base = load_knowledge_base()
+    return base.primary(cwes) if base is not None else None
+
+
+@lru_cache(maxsize=256)
 def lookup(cwes: tuple[int, ...]) -> CweEntry:
-    """The library entry of the first known CWE in ``cwes``, or the generic entry."""
-    for cwe in cwes:
-        if cwe in LIBRARY:
-            return LIBRARY[cwe]
-    return GENERIC
+    """What the report says about ``cwes``: the library, else the published definition."""
+    known = weakness(cwes)
+    if known is None:
+        return next((LIBRARY[cwe] for cwe in cwes if cwe in LIBRARY), GENERIC)
+    if known.id in LIBRARY:
+        return LIBRARY[known.id]
+    base = load_knowledge_base()
+    advice = known.remediation or (base.family_for((known.id,)).remediation if base else "")
+    description = known.summary
+    if description and known.summary_basis == "official":
+        description = f"{description} (Definition of CWE-{known.id}, The MITRE Corporation.)"
+    return CweEntry(
+        known.id,
+        known.name,
+        description.strip(),
+        GENERIC.impact,
+        advice.strip() or GENERIC.short_term,
+        GENERIC.long_term,
+    )
 
 
 def cwe_name(cwe: int) -> str:
-    """The short name of ``cwe``, or ``CWE-<n>`` when the library does not know it."""
+    """The short name of ``cwe``, the published one, or ``CWE-<n>`` when neither is known."""
     entry = LIBRARY.get(cwe)
-    return entry.name if entry else f"CWE-{cwe}"
+    if entry is not None:
+        return entry.name
+    base = load_knowledge_base()
+    known = base.entry(cwe) if base is not None else None
+    return known.name if known is not None else f"CWE-{cwe}"
 
 
 def cwe_url(cwe: int) -> str:

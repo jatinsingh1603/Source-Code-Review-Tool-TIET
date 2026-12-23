@@ -110,7 +110,12 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-66"
+        "CAPEC-66",
+        "CAPEC-7",
+        "CAPEC-108",
+        "CAPEC-109",
+        "CAPEC-110",
+        "CAPEC-470"
       ],
       "compliance": [
         {
@@ -286,7 +291,8 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-191"
+        "CAPEC-191",
+        "CAPEC-70"
       ],
       "compliance": [
         {
@@ -432,9 +438,7 @@
         "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.2.1; CWE-1395"
       },
       "business_impact": "",
-      "capec": [
-        "CAPEC-673"
-      ],
+      "capec": [],
       "compliance": [
         {
           "clause": "6.2.4",
@@ -556,7 +560,10 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-88"
+        "CAPEC-88",
+        "CAPEC-108",
+        "CAPEC-15",
+        "CAPEC-43"
       ],
       "compliance": [
         {
@@ -724,18 +731,20 @@
     },
     {
       "asvs": [
-        "V12.3.1"
+        "V12.3.1",
+        "V12.3.2"
       ],
       "audit": {
         "cause": "A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory.",
         "condition": "Path traversal in download handler (src/bank/accounts.py:88)",
         "consequence": "An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents.",
         "corrective_action": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V12.3.1; CWE-22"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V12.3.1; OWASP ASVS V12.3.2; CWE-22"
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-126"
+        "CAPEC-126",
+        "CAPEC-64"
       ],
       "compliance": [
         {
@@ -903,18 +912,22 @@
     },
     {
       "asvs": [
-        "V5.3.3"
+        "V5.3.3",
+        "V5.2.1"
       ],
       "audit": {
         "cause": "Data from the request is written into an HTML response without context-aware output encoding, so a browser may interpret it as markup or script.",
         "condition": "=HYPERLINK title from a crafted rule (src/bank/accounts.py:88)",
         "consequence": "An attacker can execute script in a victim's browser session, steal session tokens, perform actions as the victim and deface or phish from a trusted origin.",
         "corrective_action": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.3; CWE-79"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.3; OWASP ASVS V5.2.1; CWE-79"
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-63"
+        "CAPEC-63",
+        "CAPEC-588",
+        "CAPEC-591",
+        "CAPEC-592"
       ],
       "compliance": [
         {
@@ -1093,7 +1106,7 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-194"
+        "CAPEC-178"
       ],
       "compliance": [
         {
@@ -1272,7 +1285,10 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-62"
+        "CAPEC-62",
+        "CAPEC-111",
+        "CAPEC-462",
+        "CAPEC-467"
       ],
       "compliance": [
         {
@@ -1452,7 +1468,12 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-66"
+        "CAPEC-66",
+        "CAPEC-7",
+        "CAPEC-108",
+        "CAPEC-109",
+        "CAPEC-110",
+        "CAPEC-470"
       ],
       "compliance": [
         {
@@ -1616,19 +1637,24 @@
     },
     {
       "asvs": [
-        "V2.4.1",
-        "V6.2.2"
+        "V6.2.2",
+        "V6.2.5"
       ],
       "audit": {
         "cause": "The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
         "condition": "Weak hash for session tokens (src/bank/accounts.py:88)",
         "consequence": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
         "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.4.1; OWASP ASVS V6.2.2; CWE-327"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V6.2.2; OWASP ASVS V6.2.5; CWE-327"
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-97"
+        "CAPEC-20",
+        "CAPEC-97",
+        "CAPEC-459",
+        "CAPEC-473",
+        "CAPEC-475",
+        "CAPEC-608"
       ],
       "compliance": [
         {
@@ -1807,7 +1833,9 @@
       },
       "business_impact": "",
       "capec": [
-        "CAPEC-54"
+        "CAPEC-215",
+        "CAPEC-54",
+        "CAPEC-7"
       ],
       "compliance": [
         {

@@ -72,7 +72,7 @@ def test_every_table_has_sources_and_frameworks_cite_them(kb: KnowledgeBase) -> 
     tables = set(sources["tables"])
     on_disk = {
         path.relative_to(DATA.parent).as_posix()
-        for path in DATA.rglob("*.yaml")
+        for path in (*DATA.rglob("*.yaml"), *DATA.rglob("*.json"))
         if path.name != "SOURCES.yaml" and "risk" not in path.parts
     }
     assert on_disk <= tables

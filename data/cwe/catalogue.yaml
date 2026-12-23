@@ -1,5 +1,9 @@
-# CWE knowledge base: the weaknesses CodeKavach's rule packs, engines and the KavachBank ground
-# truth emit, plus the 2024 CWE Top 25 and the CWEs of the OWASP Top 10 2021 categories we report.
+# CWE knowledge base: what CodeKavach adds to MITRE's list for the weaknesses its rule packs,
+# engines and the KavachBank ground truth emit, plus the 2024 CWE Top 25.
+#
+# Every other weakness comes from data/cwe/mitre.json (the published CWE List) with a family from
+# data/cwe/assignments.yaml. A key left out of a row here is taken from mitre.json too; a test
+# checks that the names, abstractions, CAPEC ids and official OWASP categories given agree with it.
 #
 # Owning epic: E29. Provenance: data/SOURCES.yaml.
 # - name, abstraction: MITRE CWE List v4.15 (source "cwe"). Summaries are our short paraphrases.
@@ -28,15 +32,23 @@ weaknesses:
      summary: "Untrusted input is placed in a web page without encoding, so script supplied by an attacker runs in other users' browsers."}
   - {id: 80, name: Improper Neutralization of Script-Related HTML Tags in a Web Page (Basic XSS), abstraction: variant, family: xss, owasp: A03, owasp_basis: official, asvs: [V5.3.3], capec: [18, 32, 86, 193],
      summary: "Script tags in input are not neutralised before the input is rendered in a page."}
+  - {id: 88, family: command-injection,
+     remediation: "Put the end-of-options marker (--) before untrusted operands where the program supports it, and refuse values that begin with a dash. Passing an argument list instead of a shell string does not stop this weakness: validate each value against an allow-list of the names or formats the option expects."}
   - {id: 89, name: "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')", abstraction: base, family: sql-injection, top25: 3, owasp: A03, owasp_basis: official, asvs: [V5.3.4, V5.3.5], capec: [66, 7, 108, 109, 110, 470],
      summary: "An SQL statement is built from external input, so an attacker can read or change data, bypass authentication or run database commands."}
   - {id: 90, name: "Improper Neutralization of Special Elements used in an LDAP Query ('LDAP Injection')", abstraction: base, family: sql-injection, owasp: A03, owasp_basis: official, asvs: [V5.3.7], capec: [136],
      summary: "An LDAP query is built from external input without neutralising its special elements.",
      remediation: "Escape every untrusted value with the LDAP library's filter and DN escaping functions (for example ldap.filter.escape_filter_chars and ldap.dn.escape_dn_chars) before it enters a search filter or distinguished name, validate it against an allow-list of expected characters, and bind with a least-privilege directory account."}
+  - {id: 91, family: injection,
+     remediation: "Build the document with an XML library's node and text functions, which escape the content, instead of joining strings. Where markup must be written directly, escape &, <, >, quotation marks and apostrophes in every untrusted value, and validate the result against a schema."}
+  - {id: 93, family: injection,
+     remediation: "Remove or refuse carriage return and line feed characters in untrusted values before they enter a line-based format such as a header, a mail message or a protocol command, and set such fields through a library that refuses them."}
   - {id: 94, name: "Improper Control of Generation of Code ('Code Injection')", abstraction: base, family: command-injection, top25: 11, owasp: A03, owasp_basis: official, asvs: [V5.2.4], capec: [242, 35, 77],
      summary: "Code is generated or evaluated from external input, letting an attacker run code inside the application."}
   - {id: 95, name: "Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')", abstraction: variant, family: command-injection, owasp: A03, owasp_basis: official, asvs: [V5.2.4], capec: [35],
      summary: "External input reaches eval(), exec() or an equivalent, so it is executed as code."}
+  - {id: 113, family: injection,
+     remediation: "Set headers only through the framework's response API, which refuses line breaks, and refuse any untrusted header value that contains a carriage return or line feed (also in encoded form). For redirects, choose the target from an allow-list instead of copying it from the request."}
   - {id: 117, name: Improper Output Neutralization for Logs, abstraction: base, family: log-injection, owasp: A09, owasp_basis: official, asvs: [V7.3.1], capec: [93],
      summary: "Untrusted data written to logs is not neutralised, allowing forged or misleading log entries."}
   - {id: 119, name: Improper Restriction of Operations within the Bounds of a Memory Buffer, abstraction: class, family: memory-safety, top25: 20, asvs: [V5.4.1], capec: [100, 123],
@@ -46,7 +58,8 @@ weaknesses:
   - {id: 125, name: Out-of-bounds Read, abstraction: base, family: memory-safety, top25: 6, asvs: [V5.4.1], capec: [540],
      summary: "Data is read past the end, or before the beginning, of the intended buffer."}
   - {id: 134, name: Use of Externally-Controlled Format String, abstraction: base, family: memory-safety, asvs: [V5.4.2], capec: [135, 67],
-     summary: "A format string comes from an external source, enabling memory disclosure or corruption."}
+     summary: "A format string comes from an external source, enabling memory disclosure or corruption.",
+     remediation: 'Pass a constant format string and give the untrusted value as an argument (for example printf("%s", value) instead of printf(value)). Build with -Wformat -Wformat-security -Werror=format-security so that a non-constant format string fails the build.'}
   - {id: 190, name: Integer Overflow or Wraparound, abstraction: base, family: memory-safety, top25: 23, asvs: [V5.4.3], capec: [92],
      summary: "An arithmetic result exceeds the type's range and wraps, often sizing a buffer or bypassing a check."}
   - {id: 200, name: Exposure of Sensitive Information to an Unauthorized Actor, abstraction: class, family: information-exposure, top25: 17, owasp: A01, owasp_basis: official, asvs: [V8.3.1, V8.3.4], capec: [116, 13, 169],
@@ -63,9 +76,10 @@ weaknesses:
   - {id: 250, name: Execution with Unnecessary Privileges, abstraction: base, family: security-misconfiguration, owasp: A05, owasp_basis: derived, asvs: [V14.2.6], capec: [104, 470, 69],
      summary: "Code runs with more privileges than it needs (for example a root or privileged container), amplifying any other weakness.",
      remediation: "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."}
-  - {id: 252, name: Unchecked Return Value, abstraction: base, family: input-validation, asvs: [], capec: [],
-     summary: "The return value of a function is not checked, so a failure goes unnoticed."}
-  - {id: 259, name: Use of Hard-coded Password, abstraction: variant, family: hardcoded-secret, owasp: A07, owasp_basis: official, asvs: [V2.10.4, V6.4.1], capec: [191, 70],
+  - {id: 252, name: Unchecked Return Value, abstraction: base, family: error-handling, asvs: [], capec: [],
+     summary: "The return value of a function is not checked, so a failure goes unnoticed.",
+     remediation: "Check the return value of the call and handle the failure where it happens: stop or undo the operation, report it, and never go on as if it had succeeded. Where the language or library offers it, use the variant that raises an error (for example subprocess.run(..., check=True)), and turn on the compiler warning or lint rule for ignored results."}
+  - {id: 259, name: Use of Hard-coded Password, abstraction: variant, family: hardcoded-secret, owasp: A07, owasp_basis: official, asvs: [V2.10.4, V6.4.1], capec: [],
      summary: "A password is embedded in the source code or configuration shipped with it."}
   - {id: 269, name: Improper Privilege Management, abstraction: class, family: broken-access-control, top25: 15, owasp: A04, owasp_basis: official, asvs: [V4.1.3], capec: [122, 233, 58],
      summary: "Privileges are not properly assigned, modified, tracked or checked, giving an actor unintended control."}
@@ -73,20 +87,22 @@ weaknesses:
      summary: "Access to a resource is not restricted, or is restricted incorrectly, for unauthorised actors."}
   - {id: 287, name: Improper Authentication, abstraction: class, family: broken-authentication, top25: 14, owasp: A07, owasp_basis: official, asvs: [], capec: [114, 115, 151, 194],
      summary: "A claim of identity is not proven, or is proven insufficiently."}
-  - {id: 295, name: Improper Certificate Validation, abstraction: base, family: weak-cryptography, owasp: A07, owasp_basis: official, asvs: [V9.2.1], capec: [459, 475],
+  - {id: 295, name: Improper Certificate Validation, abstraction: base, family: transport-security, owasp: A07, owasp_basis: official, asvs: [V9.2.1], capec: [459, 475],
      summary: "TLS certificates are not validated (for example verify=False), enabling interception of the connection.",
      remediation: "Re-enable TLS certificate and hostname verification. Trust a private CA by adding it to the trust store instead of turning verification off, and forbid verify=False or rejectUnauthorized: false in CI."}
-  - {id: 306, name: Missing Authentication for Critical Function, abstraction: base, family: broken-authentication, top25: 25, owasp: A07, owasp_basis: official, asvs: [], capec: [12, 36, 62],
+  - {id: 306, name: Missing Authentication for Critical Function, abstraction: base, family: broken-authentication, top25: 25, owasp: A07, owasp_basis: official, asvs: [V4.1.1], capec: [12, 36, 62],
      summary: "A function that needs a proven identity, or consumes significant resources, does not require authentication."}
+  - {id: 307, family: broken-authentication,
+     remediation: "Limit failed sign-in attempts per account and per source address, with delays that grow or a temporary lock, and apply the same limit to password reset, one-time code and API token endpoints. Offer multi-factor authentication, and log and alert on repeated failures."}
   - {id: 311, name: Missing Encryption of Sensitive Data, abstraction: class, family: weak-cryptography, owasp: A04, owasp_basis: official, asvs: [V6.1.1, V8.3.4], capec: [157, 37],
      summary: "Sensitive data is stored or transmitted without encryption.",
      remediation: "Turn on encryption at rest for the database, bucket or volume with a managed key (for example a KMS key), and use TLS for every connection that carries the data. Make encryption the default in the infrastructure modules so a new resource cannot be created without it."}
   - {id: 312, name: Cleartext Storage of Sensitive Information, abstraction: base, family: weak-cryptography, owasp: A04, owasp_basis: official, asvs: [V6.1.1], capec: [37],
      summary: "Sensitive information is stored in cleartext where others may read it."}
-  - {id: 319, name: Cleartext Transmission of Sensitive Information, abstraction: base, family: weak-cryptography, owasp: A02, owasp_basis: official, asvs: [V9.1.1, V9.2.2], capec: [65, 102, 117, 383],
+  - {id: 319, name: Cleartext Transmission of Sensitive Information, abstraction: base, family: transport-security, owasp: A02, owasp_basis: official, asvs: [V9.1.1, V9.2.2], capec: [65, 102, 117, 383],
      summary: "Sensitive data is sent over a channel that can be sniffed.",
      remediation: "Send the data only over TLS 1.2 or later: use https, ldaps or an equivalent encrypted scheme for every connection that carries it, redirect or refuse plain-text requests, enable HSTS on web endpoints, and keep certificate verification on."}
-  - {id: 321, name: Use of Hard-coded Cryptographic Key, abstraction: variant, family: hardcoded-secret, owasp: A02, owasp_basis: official, asvs: [V2.10.4, V6.4.1], capec: [191],
+  - {id: 321, name: Use of Hard-coded Cryptographic Key, abstraction: variant, family: hardcoded-secret, owasp: A02, owasp_basis: official, asvs: [V2.10.4, V6.4.1], capec: [],
      summary: "A cryptographic key is embedded in the code, so anyone with the code can decrypt or forge data."}
   - {id: 326, name: Inadequate Encryption Strength, abstraction: class, family: weak-cryptography, owasp: A02, owasp_basis: official, asvs: [V6.2.1], capec: [20, 112],
      summary: "Data is protected with an algorithm or key size that is too weak.",
@@ -117,16 +133,22 @@ weaknesses:
      summary: "Resource use driven by an attacker is not limited, leading to denial of service."}
   - {id: 409, name: Improper Handling of Highly Compressed Data (Data Amplification), abstraction: base, family: denial-of-service, asvs: [V12.1.2], capec: [],
      summary: "Compressed input that expands enormously (a zip bomb) is decompressed without limits."}
+  - {id: 415, family: memory-safety,
+     remediation: "Release each allocation once, from the one place that owns it. Use smart pointers or scope-bound ownership in C++, set the pointer to NULL straight after free in C, check that error paths do not free what the caller also frees, and run the tests with AddressSanitizer."}
   - {id: 416, name: Use After Free, abstraction: variant, family: memory-safety, top25: 8, asvs: [V5.4.1], capec: [],
-     summary: "Memory is used after it has been freed, which can corrupt data or execute code."}
+     summary: "Memory is used after it has been freed, which can corrupt data or execute code.",
+     remediation: "Make one owner responsible for the memory and release it once, after the last use. Use smart pointers or scope-bound ownership in C++, set a pointer to NULL after free in C and remove other copies of it, and run the tests with AddressSanitizer to find the path that uses it after release."}
   - {id: 426, name: Untrusted Search Path, abstraction: base, family: integrity, owasp: A08, owasp_basis: official, asvs: [], capec: [38],
      summary: "Programs or libraries are located through a search path an attacker can influence."}
   - {id: 427, name: Uncontrolled Search Path Element, abstraction: base, family: integrity, owasp: A08, owasp_basis: derived, asvs: [], capec: [38, 471],
      summary: "A search path contains an element that may point to resources outside the product's control."}
   - {id: 434, name: Unrestricted Upload of File with Dangerous Type, abstraction: base, family: file-upload, top25: 10, owasp: A04, owasp_basis: official, asvs: [V12.1.1, V12.2.1, V12.5.2], capec: [1],
      summary: "Files of dangerous types can be uploaded and then processed or served, often leading to code execution."}
+  - {id: 444, family: unclassified,
+     remediation: "Make every server in the request path read a request in the same way: keep the proxy and the back end up to date, refuse requests that have both Content-Length and Transfer-Encoding or a malformed value of either, and use HTTP/2 or later from end to end where possible."}
   - {id: 476, name: NULL Pointer Dereference, abstraction: base, family: memory-safety, top25: 21, asvs: [], capec: [],
-     summary: "A pointer expected to be valid is NULL when dereferenced, typically crashing the process."}
+     summary: "A pointer expected to be valid is NULL when dereferenced, typically crashing the process.",
+     remediation: "Check the pointer or reference before it is used, at the point where it can be null (a failed allocation, a lookup that finds nothing, an optional field), and handle that case. Prefer types that make the absence explicit (Optional, references, nullable annotations), and run static analysis or sanitizers in CI."}
   - {id: 489, name: Active Debug Code, abstraction: base, family: security-misconfiguration, owasp: A05, owasp_basis: derived, asvs: [V14.3.2], capec: [121],
      summary: "Debug code or debug mode (for example Flask debug=True) is left enabled in deployed code.",
      remediation: "Turn debug mode off outside development (for example debug: false or FLASK_DEBUG=0), take the setting from the environment rather than the code, and serve generic error pages so stack traces and the interactive console do not reach users."}
@@ -135,8 +157,9 @@ weaknesses:
      remediation: "Verify a pinned checksum or signature before running anything that is downloaded (for example COPY a vendored file, or ADD with --checksum), and fetch build inputs from a controlled internal mirror."}
   - {id: 502, name: Deserialization of Untrusted Data, abstraction: base, family: deserialisation, top25: 16, owasp: A08, owasp_basis: official, asvs: [V5.5.1, V5.5.3], capec: [586],
      summary: "Untrusted data is deserialised with a mechanism that can instantiate objects, often leading to remote code execution."}
-  - {id: 522, name: Insufficiently Protected Credentials, abstraction: class, family: broken-authentication, owasp: A04, owasp_basis: official, asvs: [V2.4.1], capec: [102, 50],
-     summary: "Credentials are transmitted or stored in a way that lets them be intercepted or retrieved."}
+  - {id: 522, name: Insufficiently Protected Credentials, abstraction: class, family: credential-protection, owasp: A04, owasp_basis: official, asvs: [V2.4.1], capec: [102, 50],
+     summary: "Credentials are transmitted or stored in a way that lets them be intercepted or retrieved.",
+     remediation: "Store user passwords only as salted hashes from a password hashing function (Argon2id, scrypt or bcrypt), and keep the credentials the application needs in a secrets manager rather than in a file or a recoverable format. Send credentials only over TLS, keep them out of URLs and logs, and rotate any that were exposed."}
   - {id: 532, name: Insertion of Sensitive Information into Log File, abstraction: base, family: information-exposure, owasp: A09, owasp_basis: official, asvs: [V7.1.1, V7.1.2], capec: [215],
      summary: "Secrets, credentials or personal data are written to log files."}
   - {id: 539, name: Use of Persistent Cookies Containing Sensitive Information, abstraction: variant, family: security-misconfiguration, owasp: A04, owasp_basis: official, asvs: [V3.4.1], capec: [21, 31, 39],
@@ -145,15 +168,17 @@ weaknesses:
      summary: "Sensitive data travels in URL query strings, where it is logged and cached."}
   - {id: 601, name: "URL Redirection to Untrusted Site ('Open Redirect')", abstraction: base, family: csrf, owasp: A01, owasp_basis: official, asvs: [V5.1.5], capec: [178],
      summary: "A redirect target taken from input lets an attacker send users to a malicious site from a trusted domain."}
+  - {id: 605, family: security-misconfiguration,
+     remediation: "Bind the service to the one address that needs it (127.0.0.1 for local use) instead of 0.0.0.0, take the address from configuration, and restrict access to the port with a firewall or network policy. Do not set SO_REUSEPORT or SO_REUSEADDR unless the sharing is intended."}
   - {id: 611, name: Improper Restriction of XML External Entity Reference, abstraction: base, family: xml-external-entities, owasp: A05, owasp_basis: official, asvs: [V5.5.2], capec: [221],
      summary: "An XML parser resolves external entities, exposing local files or internal services."}
-  - {id: 613, name: Insufficient Session Expiration, abstraction: base, family: security-misconfiguration, owasp: A07, owasp_basis: official, asvs: [V3.3.1, V3.3.2], capec: [60],
+  - {id: 613, name: Insufficient Session Expiration, abstraction: base, family: security-misconfiguration, owasp: A07, owasp_basis: official, asvs: [V3.3.1, V3.3.2], capec: [],
      summary: "Sessions or tokens stay valid too long, extending the window for reuse."}
   - {id: 614, name: "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute", abstraction: variant, family: security-misconfiguration, owasp: A05, owasp_basis: official, asvs: [V3.4.1], capec: [102],
      summary: "A session cookie lacks the Secure attribute and may be sent over plain HTTP."}
-  - {id: 639, name: Authorization Bypass Through User-Controlled Key, abstraction: base, family: broken-access-control, owasp: A01, owasp_basis: official, asvs: [V4.2.1], capec: [1, 122],
+  - {id: 639, name: Authorization Bypass Through User-Controlled Key, abstraction: base, family: broken-access-control, owasp: A01, owasp_basis: official, asvs: [V4.2.1], capec: [],
      summary: "A record is looked up by an identifier from the request without checking that the user may access it (IDOR)."}
-  - {id: 643, name: "Improper Neutralization of Data within XPath Expressions ('XPath Injection')", abstraction: base, family: sql-injection, owasp: A03, owasp_basis: official, asvs: [V5.3.10], capec: [83],
+  - {id: 643, name: "Improper Neutralization of Data within XPath Expressions ('XPath Injection')", abstraction: base, family: sql-injection, owasp: A03, owasp_basis: official, asvs: [V5.3.10], capec: [],
      summary: "An XPath query is built from external input without neutralisation.",
      remediation: "Pass untrusted values to the XPath engine as bound variables (for example lxml's xpath(expr, name=value)) instead of formatting them into the expression, or validate them against a strict allow-list of expected characters before use."}
   - {id: 668, name: Exposure of Resource to Wrong Sphere, abstraction: class, family: information-exposure, owasp: A01, owasp_basis: official, asvs: [], capec: [],
@@ -164,11 +189,11 @@ weaknesses:
   - {id: 732, name: Incorrect Permission Assignment for Critical Resource, abstraction: class, family: broken-access-control, owasp: A01, owasp_basis: derived, asvs: [V4.1.3], capec: [1, 17, 122, 127],
      summary: "A security-critical resource (file, key, directory) is given permissions that let unintended actors read or modify it.",
      remediation: "Restrict the permissions to the owning principal: remove public ACLs and grants, block public access at the account level, and audit permissions in CI with least-privilege defaults."}
-  - {id: 770, name: Allocation of Resources Without Limits or Throttling, abstraction: base, family: denial-of-service, asvs: [], capec: [125, 130, 147],
+  - {id: 770, name: Allocation of Resources Without Limits or Throttling, abstraction: base, family: denial-of-service, asvs: [V11.1.4], capec: [125, 130, 147],
      summary: "Resources are allocated on request without limits (no memory, CPU or rate limits), enabling exhaustion."}
   - {id: 776, name: "Improper Restriction of Recursive Entity References in DTDs ('XML Entity Expansion')", abstraction: base, family: xml-external-entities, owasp: A05, owasp_basis: official, asvs: [V5.5.2], capec: [197],
      summary: "Recursive entity definitions in a DTD are expanded without limit (billion laughs)."}
-  - {id: 787, name: Out-of-bounds Write, abstraction: base, family: memory-safety, top25: 2, asvs: [V5.4.1], capec: [100, 123],
+  - {id: 787, name: Out-of-bounds Write, abstraction: base, family: memory-safety, top25: 2, asvs: [V5.4.1], capec: [],
      summary: "Data is written past the end, or before the beginning, of the intended buffer."}
   - {id: 798, name: Use of Hard-coded Credentials, abstraction: base, family: hardcoded-secret, top25: 22, owasp: A07, owasp_basis: official, asvs: [V2.10.4, V6.4.1], capec: [191, 70],
      summary: "Credentials such as passwords, API keys or tokens are embedded in the source code."}
@@ -177,7 +202,7 @@ weaknesses:
      remediation: "Do not check out or run untrusted pull-request code in a privileged workflow (pull_request_target, secrets, a write token). Pin every third-party action to a full commit SHA and give the job token the least permissions it needs."}
   - {id: 862, name: Missing Authorization, abstraction: class, family: broken-access-control, top25: 9, owasp: A01, owasp_basis: official, asvs: [V4.1.1, V4.1.3, V4.2.1], capec: [665],
      summary: "An action or resource is reachable without any check that the actor is allowed to use it."}
-  - {id: 863, name: Incorrect Authorization, abstraction: class, family: broken-access-control, top25: 18, owasp: A01, owasp_basis: official, asvs: [V4.1.3, V4.2.1], capec: [122, 1],
+  - {id: 863, name: Incorrect Authorization, abstraction: class, family: broken-access-control, top25: 18, owasp: A01, owasp_basis: official, asvs: [V4.1.3, V4.2.1], capec: [],
      summary: "An authorisation check exists but is wrong, so it can be bypassed."}
   - {id: 915, name: Improperly Controlled Modification of Dynamically-Determined Object Attributes, abstraction: base, family: integrity, owasp: A08, owasp_basis: official, asvs: [V5.1.2], capec: [],
      summary: "Request data is bound to object attributes without an allow-list (mass assignment)."}
@@ -185,6 +210,12 @@ weaknesses:
      summary: "Passwords are hashed with a fast hash instead of a slow, salted password hashing function."}
   - {id: 918, name: Server-Side Request Forgery (SSRF), abstraction: base, family: ssrf, top25: 19, owasp: A10, owasp_basis: official, asvs: [V5.2.6, V12.6.1], capec: [664],
      summary: "The server fetches a URL supplied by an attacker, reaching internal services or cloud metadata."}
+  - {id: 922, family: information-exposure,
+     remediation: "Do not store the data unless it is needed. Otherwise encrypt it with a key held apart from it, keep it in storage that only the owning application can read (the platform keystore or keychain on a device, not browser local storage or shared files), and delete it when it is no longer needed."}
+  - {id: 926, family: broken-access-control,
+     remediation: 'Set android:exported="false" on every activity, service, receiver and provider that other apps do not need. Protect the ones that must be exported with a signature-level permission, and validate the intent they receive.'}
+  - {id: 927, family: information-exposure,
+     remediation: "Send sensitive data with an explicit intent that names the receiving component, or require a signature-level permission of the receiver. Do not put credentials or personal data in an implicit or sticky broadcast."}
   - {id: 942, name: Permissive Cross-domain Policy with Untrusted Domains, abstraction: variant, family: security-misconfiguration, owasp: A05, owasp_basis: official, asvs: [V14.5.3], capec: [],
      summary: "A cross-domain policy (for example CORS with credentials and a wildcard or reflected origin) trusts untrusted domains.",
      remediation: "Replace the wildcard with an explicit list of the origins that need the API, do not reflect the Origin header back unchecked, and do not combine credentials with a broad origin. Keep the allow-list per environment in configuration."}
@@ -192,15 +223,27 @@ weaknesses:
      summary: "A data query (for example a NoSQL filter) is built from external input without neutralisation."}
   - {id: 1004, name: "Sensitive Cookie Without 'HttpOnly' Flag", abstraction: variant, family: security-misconfiguration, owasp: A05, owasp_basis: official, asvs: [V3.4.2], capec: [],
      summary: "A session cookie lacks HttpOnly, so script injected into the page can read it."}
-  - {id: 1104, name: Use of Unmaintained Third Party Components, abstraction: base, family: integrity, owasp: A06, owasp_basis: official, asvs: [V14.2.1], capec: [],
+  - {id: 1021, family: security-misconfiguration,
+     remediation: "Send Content-Security-Policy: frame-ancestors with the origins that may embed the page ('none' or 'self' in most cases), add X-Frame-Options for older browsers, and set SameSite on session cookies."}
+  - {id: 1022, family: security-misconfiguration,
+     remediation: 'Add rel="noopener noreferrer" to links and window.open calls that open an external address in a new tab, so that the opened page cannot reach window.opener.'}
+  - {id: 1104, name: Use of Unmaintained Third Party Components, abstraction: base, family: vulnerable-component, owasp: A06, owasp_basis: official, asvs: [V14.2.1], capec: [],
      summary: "The product depends on third-party components that are no longer maintained.",
      remediation: "Pin the component to a reviewed version or image digest instead of a floating tag such as latest, and replace components that are no longer maintained."}
+  - {id: 1236, family: injection,
+     remediation: "Before writing an untrusted value to a CSV or spreadsheet file, prefix a cell that begins with =, +, -, @, a tab or a carriage return with a single quotation mark, and quote the field. Where the format allows it, write the cell as text through a spreadsheet library."}
+  - {id: 1284, family: input-validation,
+     remediation: "Check a size, count, length or amount against the smallest and largest value the operation allows before using it to allocate, loop, index or charge, and refuse negative, zero and non-numeric values unless they are meaningful there."}
   - {id: 1321, name: "Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')", abstraction: variant, family: integrity, owasp: A08, owasp_basis: derived, asvs: [], capec: [1, 180],
      summary: "Input can add or change attributes of an object prototype, affecting every object."}
+  - {id: 1327, family: security-misconfiguration,
+     remediation: "Bind the service to the one address that needs it (127.0.0.1 for local use) instead of 0.0.0.0 or ::, take the address from configuration, and restrict access to the port with a firewall or network policy."}
   - {id: 1333, name: Inefficient Regular Expression Complexity, abstraction: base, family: denial-of-service, asvs: [], capec: [492],
      summary: "A regular expression with exponential worst case is applied to untrusted input (ReDoS)."}
-  - {id: 1336, name: Improper Neutralization of Special Elements Used in a Template Engine, abstraction: base, family: command-injection, owasp: A03, owasp_basis: derived, asvs: [V5.2.5], capec: [242],
+  - {id: 1336, name: Improper Neutralization of Special Elements Used in a Template Engine, abstraction: base, family: command-injection, owasp: A03, owasp_basis: derived, asvs: [V5.2.5], capec: [],
      summary: "Input is compiled as a template (server-side template injection), which usually allows code execution."}
-  - {id: 1395, name: Dependency on Vulnerable Third-Party Component, abstraction: class, family: integrity, owasp: A06, owasp_basis: derived, asvs: [V14.2.1], capec: [],
+  - {id: 1395, name: Dependency on Vulnerable Third-Party Component, abstraction: class, family: vulnerable-component, owasp: A06, owasp_basis: derived, asvs: [V14.2.1], capec: [],
      summary: "The product depends on a third-party component that contains a known vulnerability.",
      remediation: "Upgrade the component to a version that fixes the published vulnerability, or remove it if it is not needed. Run software composition analysis in CI, keep an SBOM and automate dependency updates."}
+  - {id: 1427, family: injection,
+     remediation: "Keep instructions and untrusted content in separate, marked parts of the prompt, and treat the model's answer as untrusted input. Do not let the answer alone trigger an action: restrict the tools and data the model can reach to what the user may already do, and ask a person to confirm sensitive actions."}

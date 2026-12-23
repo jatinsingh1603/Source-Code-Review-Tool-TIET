@@ -1,12 +1,16 @@
 """Load and validate the CWE knowledge base and the compliance tables under ``data/``.
 
 Owning epic: E29. The tables are plain YAML with their sources recorded in ``data/SOURCES.yaml``.
+Every weakness MITRE publishes is known: ``data/cwe/mitre.json`` holds the official facts,
+``data/cwe/assignments.yaml`` places each branch of the hierarchy in a weakness family, and
+``data/cwe/catalogue.yaml`` adds our ranks, ASVS mappings and specific advice where we have them.
 The directory is found at ``$CODEKAVACH_DATA_DIR`` or next to the source checkout (which is also
 the Docker image layout). Loading is strict: an unknown key, an unknown family or control group,
 or an invalid CVSS vector fails the load, so a broken table is caught by the tests rather than at
 scan time. ``load_knowledge_base()`` is cached per directory.
 """
 
+import json
 import os
 from functools import lru_cache
 from pathlib import Path
@@ -25,9 +29,10 @@ _log = get_logger(__name__)
 
 DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 BASELINE_GROUP: Final = "baseline"
-FALLBACK_FAMILY: Final = "input-validation"
+FALLBACK_FAMILY: Final = "unclassified"
+"""The neutral family of a weakness we have no advice for: baseline controls only."""
 
-Abstraction = Literal["pillar", "class", "base", "variant", "compound"]
+Abstraction = Literal["pillar", "class", "base", "variant", "compound", "category"]
 Basis = Literal["official", "derived"]
 
 
@@ -85,6 +90,13 @@ class CweEntry(_Data):
     asvs: tuple[str, ...] = ()
     capec: tuple[int, ...] = ()
     remediation: str | None = None
+    parent: int | None = None
+    """The primary parent in the Research View (CWE-1000); None for a pillar or a category."""
+    since: str | None = None
+    """The CWE release that introduced the entry, when later than the catalogue's own."""
+    deprecated: bool = False
+    summary_basis: Basis = "derived"
+    """``official`` when the summary is MITRE's own definition, to be quoted with its source."""
 
     @property
     def url(self) -> str:
@@ -129,6 +141,7 @@ class Source(_Data):
     url: str
     version: str | None = None
     used_for: str = ""
+    licence: str | None = None
 
 
 class KnowledgeBase(_Data):
@@ -172,15 +185,18 @@ class KnowledgeBase(_Data):
         return self.weaknesses.get(cwe)
 
     def primary(self, cwes: tuple[int, ...]) -> CweEntry | None:
-        """The first of ``cwes`` the knowledge base knows."""
-        for cwe in cwes:
-            entry = self.weaknesses.get(cwe)
-            if entry is not None:
-                return entry
-        return None
+        """The first of ``cwes`` that has specific guidance, else the first one that is known.
+
+        An advisory may list a broad category before the weakness it is about.
+        """
+        known = [entry for cwe in cwes if (entry := self.weaknesses.get(cwe)) is not None]
+        return next(
+            (entry for entry in known if entry.remediation or entry.family != FALLBACK_FAMILY),
+            known[0] if known else None,
+        )
 
     def family_for(self, cwes: tuple[int, ...]) -> Family:
-        """The weakness family of the first known CWE, else the generic fallback family."""
+        """The family of the primary CWE, else the neutral fallback family."""
         entry = self.primary(cwes)
         return self.families[entry.family if entry is not None else FALLBACK_FAMILY]
 
@@ -220,6 +236,67 @@ def _read(path: Path) -> dict[str, Any]:
     return loaded
 
 
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise KnowledgeBaseError(f"cannot read {path.name}: {error}") from error
+    if not isinstance(loaded, dict):
+        raise KnowledgeBaseError(f"{path.name} must hold a mapping")
+    return loaded
+
+
+def _assignments(raw: dict[str, Any], known: dict[int, dict[str, Any]]) -> dict[int, str]:
+    """The listed weakness numbers with their family; each must exist and be listed once."""
+    assigned: dict[int, str] = {}
+    for family, numbers in raw.items():
+        for number in numbers:
+            if number not in known:
+                raise ValueError(f"assignments.yaml names CWE-{number}, which MITRE does not list")
+            if number in assigned:
+                raise ValueError(f"assignments.yaml lists CWE-{number} twice")
+            assigned[number] = family
+    return assigned
+
+
+def _family_of(cwe: int, assigned: dict[int, str], published: dict[int, dict[str, Any]]) -> str:
+    """The family of the nearest listed weakness on the way from ``cwe`` up to its pillar."""
+    current: int | None = cwe
+    visited: set[int] = set()
+    while current is not None and current not in visited:
+        if current in assigned:
+            return assigned[current]
+        visited.add(current)
+        current = published.get(current, {}).get("parent")
+    return FALLBACK_FAMILY
+
+
+def _weaknesses(directory: Path) -> tuple[str, dict[int, CweEntry]]:
+    """The catalogue version and every weakness: MITRE's facts, then our additions over them."""
+    catalogue = _read(directory / "catalogue.yaml")
+    release = _read_json(directory / "mitre.json")
+    version = str(catalogue["catalogue_version"])
+    if (published_version := release["releases"][0]["version"]) != version:
+        raise ValueError(f"catalogue.yaml is for CWE {version}, mitre.json for {published_version}")
+    published = {int(number): row for number, row in release["entries"].items()}
+    assigned = _assignments(_read(directory / "assignments.yaml")["families"], published)
+    rows: dict[int, dict[str, Any]] = {
+        number: {
+            **row,
+            "id": number,
+            "family": _family_of(number, assigned, published),
+            "owasp_basis": "official",
+            "summary_basis": "official",
+        }
+        for number, row in published.items()
+    }
+    for row in catalogue["weaknesses"]:
+        number = int(row["id"])
+        basis = {"summary_basis": "derived"} if row.get("summary") else {}
+        rows[number] = {**rows.get(number, {}), **row, **basis}
+    return version, {number: CweEntry(**row) for number, row in rows.items()}
+
+
 def _controls(raw: dict[str, Any]) -> dict[str, tuple[Control, ...]]:
     groups: dict[str, tuple[Control, ...]] = {}
     for name, frameworks in raw.items():
@@ -233,15 +310,15 @@ def _controls(raw: dict[str, Any]) -> dict[str, tuple[Control, ...]]:
 def parse_knowledge_base(directory: Path) -> KnowledgeBase:
     """Read every table under ``directory``; raises KnowledgeBaseError when one is invalid."""
     try:
-        catalogue = _read(directory / "cwe" / "catalogue.yaml")
+        version, weaknesses = _weaknesses(directory / "cwe")
         families = _read(directory / "cwe" / "families.yaml")
         owasp = _read(directory / "taxonomy" / "owasp-top10-2021.yaml")
         compliance = _read(directory / "compliance" / "controls.yaml")
         sources = _read(directory / "SOURCES.yaml")
         return KnowledgeBase(
-            catalogue_version=str(catalogue["catalogue_version"]),
+            catalogue_version=version,
             controls_version=str(compliance.get("schema_version", 1)),
-            weaknesses={int(row["id"]): CweEntry(**row) for row in catalogue["weaknesses"]},
+            weaknesses=weaknesses,
             families={key: Family(key=key, **value) for key, value in families["families"].items()},
             owasp={
                 key: OwaspCategory(id=key, **value) for key, value in owasp["categories"].items()

@@ -31,7 +31,7 @@ groups:
       - {id: A.8.29, title: "Security testing in development and acceptance"}
       - {id: A.8.8, title: "Management of technical vulnerabilities"}
     nist-ssdf:
-      - {id: PW.7.2, title: "Review and/or analyze human-readable code to identify vulnerabilities"}
+      - {id: PW.7.2, title: "Perform the code review and/or code analysis based on the organization's secure coding standards, and record and triage all discovered issues"}
       - {id: RV.2.2, title: "Plan and implement risk responses for vulnerabilities"}
     rbi:
       - {id: "Annex 1: ASLC", title: "Application Security Life Cycle (ASLC) (Annex 1 section; cited at section level)"}
