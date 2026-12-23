@@ -1,6 +1,7 @@
 """The access log keeps no sign-in code, no state and no bearer token, whatever the provider."""
 
 import logging
+import time
 
 import pytest
 
@@ -24,6 +25,19 @@ def test_a_sign_in_callback_keeps_its_path_and_loses_its_query(path: str) -> Non
 def test_other_auth_queries_are_left_readable() -> None:
     line = "GET /api/v1/scans?limit=5&access_token=ck_secret"
     assert redact_token(line) == "GET /api/v1/scans?limit=5&access_token=[redacted]"
+
+
+def test_a_token_under_an_encoded_name_is_redacted_too() -> None:
+    line = 'GET /api/v1/scans?a=%20b&access%5Ftoken=ck_secret&%61ccess_token=ck_other HTTP/1.1" 200'
+    assert redact_token(line) == (
+        'GET /api/v1/scans?a=%20b&access%5Ftoken=[redacted]&%61ccess_token=[redacted] HTTP/1.1" 200'
+    )
+
+
+def test_a_hostile_address_does_not_slow_the_log() -> None:
+    started = time.perf_counter()
+    redact_token("GET /" + "%" * 60_000 + "?" + "%5F&" * 15_000)
+    assert time.perf_counter() - started < 5
 
 
 @pytest.mark.parametrize("path", CALLBACKS)

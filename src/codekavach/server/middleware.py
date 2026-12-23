@@ -21,6 +21,7 @@ import re
 import secrets
 from collections.abc import Awaitable, Callable
 from typing import Final
+from urllib.parse import unquote
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
@@ -47,6 +48,7 @@ DOCS_PATH: Final = "/api/docs"
 
 
 _TOKEN_PARAM: Final = re.compile(r"(?i)(access_token=)[^&\s\"]*")
+_PARAM_ENDS: Final = re.compile(r"([?&\s\"])")
 # Every sign-in callback (/auth/<provider>/callback) carries the one-time code and the state. The
 # rule names no provider, so a provider added later is covered from its first request.
 _SSO_CALLBACK: Final = re.compile(r"(?i)(/auth/[^/?\s\"]+/callback/?\?)[^\s\"]*")
@@ -55,7 +57,18 @@ ACCESS_LOGGER: Final = "uvicorn.access"
 
 def redact_token(text: str) -> str:
     """``text`` without ``access_token`` values and without a sign-in callback's query."""
-    return _SSO_CALLBACK.sub(r"\1[redacted]", _TOKEN_PARAM.sub(r"\1[redacted]", text))
+    text = _TOKEN_PARAM.sub(r"\1[redacted]", text)
+    if "%" in text:
+        # The server decodes a name before it reads it, so "access%5Ftoken" carries a token too.
+        text = "".join(_without_encoded_token(part) for part in _PARAM_ENDS.split(text))
+    return _SSO_CALLBACK.sub(r"\1[redacted]", text)
+
+
+def _without_encoded_token(part: str) -> str:
+    name, equals, _value = part.partition("=")
+    if equals and "%" in name and unquote(name).lower() == "access_token":
+        return f"{name}=[redacted]"
+    return part
 
 
 class TokenRedactor(logging.Filter):
