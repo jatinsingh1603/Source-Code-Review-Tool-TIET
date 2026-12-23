@@ -4,7 +4,7 @@
 
 **Privacy-preserving, LLM-assisted secure source code review.**
 
-**Live demo:** <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/>, the dashboard in mock mode: sample data only, answered in your browser, with no server and no model behind it. Sign in as `admin` / `kavach-admin` or choose *Try the offline demo*. To scan real code, [install CodeKavach](docs/demo/install.md).
+**Hosted preview:** <https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/>, a preview of the dashboard: sample data only, answered in your browser, with no server and no model behind it. Sign in as `admin` / `kavach-admin` (a sample sign-in: no account exists there) or choose *Explore the preview*. To scan real code, [install CodeKavach](docs/demo/install.md).
 *Kavach* (कवच) means armour: CodeKavach lets an organisation get a standards-based security review of its source code from any large language model, **while keeping secrets and personal data local, and minimising and measuring how much business logic is disclosed to the LLM provider.**
 
 > Status: a working product for a local demonstration and hand-over: web dashboard, REST API, CLI, privacy layer with an egress ledger, audit reports and an evaluation harness. Known limits of the privacy approach are stated below and in the [whitepaper](docs/guide/whitepaper.md). Follow progress on the [project board](../../projects) and in the [issue tracker](../../issues).
@@ -21,8 +21,9 @@ CodeKavach finds vulnerabilities in source code with deterministic engines, lets
 **With Docker** (dashboard, REST API and CLI in one container; needs Docker with the compose plugin):
 
 ```bash
-cp .env.example .env          # set CODEKAVACH_ADMIN_PASSWORD; add CODEKAVACH_AGENTROUTER_API_KEY for a real model
+cp .env.example .env          # add CODEKAVACH_AGENTROUTER_API_KEY for a real model
 docker compose up -d --build  # then open http://127.0.0.1:8080 and log in as admin
+docker compose logs codekavach  # shows the first password of admin once; you choose your own at sign-in
 ```
 
 **With uv** (CLI, or the server from a checkout; uv installs Python 3.12 if needed):

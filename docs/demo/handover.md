@@ -28,7 +28,7 @@ Without Docker: `uv sync --all-extras` and `uv run codekavach serve` (dashboard 
 
 | Credential | Where | Default | What to do |
 |------------|-------|---------|------------|
-| Dashboard admin password | `CODEKAVACH_ADMIN_PASSWORD` in `.env` | `kavach-admin` (a published default) | Change it before the port is reachable by anyone else; then recreate the container. Do not expose the port on a LAN with the default. |
+| Dashboard admin password | `CODEKAVACH_ADMIN_PASSWORD` in `.env` | none: the server generates one and shows it once | Sign in and choose your own; the server asks for it before anything else works. |
 | Vault passphrase | `CODEKAVACH_VAULT_PASSPHRASE` in `.env` | `change-me-vault-passphrase` | Set a long random value. It derives the key of the pseudonym vault. See rotation. |
 | Model API key | `CODEKAVACH_AGENTROUTER_API_KEY` (or the key of whichever provider you configure) in `.env` | empty | Use your own key. Never commit `.env`. |
 | GitHub Action key | Repository secret `CODEKAVACH_AGENTROUTER_API_KEY` | not set | Add it under Settings, Secrets and variables, Actions, if you want a real model in CI. Without it the Action uses the mock provider. |

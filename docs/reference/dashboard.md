@@ -9,7 +9,7 @@ The dashboard is the browser front end of `codekavach serve`. It is a static sin
 uv run codekavach serve --host 127.0.0.1 --port 8080
 ```
 
-Open `http://127.0.0.1:8080` and sign in as `admin` with the password printed at start-up (`CODEKAVACH_ADMIN_PASSWORD`, default `kavach-admin`). A project called "KavachBank (sample)" exists on first start. To use the real model, set `CODEKAVACH_AGENTROUTER_API_KEY` (or configure a key file reference) before starting the server and choose the AgentRouter provider in the new scan wizard; the Mock and Replay providers work offline.
+Open `http://127.0.0.1:8080` and sign in as `admin` with the password printed at the first start (or the one in `CODEKAVACH_ADMIN_PASSWORD`). The dashboard then asks for a new password before it opens. A project called "KavachBank (sample)" exists on first start. To use the real model, set `CODEKAVACH_AGENTROUTER_API_KEY` (or configure a key file reference) before starting the server and choose the AgentRouter provider in the new scan wizard; the Mock and Replay providers work offline.
 
 For a demonstration without a server, `npm run dev:mock` (or any page opened with `?mock`) runs the dashboard on built-in sample data and says so in a banner.
 
@@ -68,8 +68,8 @@ from live values still sit in the code and move to placeholders as they are next
 ## A seeded server for tests and demonstrations
 
 `uv run python tools/seed_demo_server.py --port 8765` creates a throwaway data directory with an
-admin, an auditor, a developer and a viewer (demo passwords `kavach-<role>`, admin
-`kavach-admin`), a developer API token and a finished scan of the KavachBank sample, prints them
+admin, an auditor, a developer and a viewer (passwords `kavach-<role>`, admin
+`seeded-admin-password`), a developer API token and a finished scan of the KavachBank sample, prints them
 as JSON, and serves the API and dashboard until Ctrl+C. `--seed-only` prints and exits. Never
 point it at a real server's data directory.
 

@@ -27,14 +27,33 @@ The build context is filtered by [`.dockerignore`](../../.dockerignore). It excl
 ## Run with Docker Compose
 
 ```console
-$ cp .env.example .env     # set CODEKAVACH_ADMIN_PASSWORD and, optionally, the AgentRouter key
+$ cp .env.example .env     # optionally set the AgentRouter key
 $ docker compose up -d --build
 $ docker compose ps        # STATUS shows (healthy) once /api/v1/health answers
+$ docker compose logs codekavach   # the first password of admin, shown once
 ```
+
+### First sign-in
+
+No password is built in. At its first start the server creates the account `admin` with the password in `CODEKAVACH_ADMIN_PASSWORD` or in the file that `CODEKAVACH_ADMIN_PASSWORD_FILE` names. With neither it generates one, prints it once in its log and keeps it in `/data/initial-admin-password`, readable by the server's user only, until `admin` has signed in:
+
+```console
+$ docker compose exec codekavach cat /data/initial-admin-password
+```
+
+The first sign-in asks for a new password, and nothing else works before that. The same holds for every password somebody else chose: an account that an administrator creates or resets, and `codekavach serve init-admin`. `CODEKAVACH_FORCE_PASSWORD_CHANGE=0` turns the rule off, for example when a secret store owns the passwords. Accounts that sign in with Google or OpenID Connect have no password here and are not asked.
+
+Lost the password of every administrator? Whoever may read the data volume can set a new temporary one; it ends the sessions and revokes the API tokens of that account:
+
+```console
+$ docker compose exec codekavach codekavach admin reset-password
+```
+
+Releases before this one created `admin` with a published password. The first start after the upgrade replaces it if it is still in use, as at a first start, and revokes that account's sessions and API tokens.
 
 | Setting in `.env` | Meaning |
 |-------------------|---------|
-| `CODEKAVACH_ADMIN_PASSWORD` | Password of the `admin` account created on first start |
+| `CODEKAVACH_ADMIN_PASSWORD` | First password of the `admin` account; empty has the server generate one ([First sign-in](#first-sign-in)) |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | Key for the `agentrouter` provider; empty keeps the stack offline |
 | `CODEKAVACH_VAULT_PASSPHRASE` | Derives the pseudonym vault key. Empty: the server generates one in the data volume (`/data/vault.passphrase`). Keep it, or old vaults become unreadable |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and others, `GITHUB_TOKEN` | Keys of hosted providers ([below](#hosted-providers)) and of GitHub; none sends anything by itself |
@@ -166,6 +185,8 @@ $ helm install codekavach deploy/helm/codekavach -n codekavach \
     --set image.repository=registry.example/codekavach --set image.tag=0.1.0
 $ kubectl -n codekavach port-forward svc/codekavach 8080:8080
 ```
+
+`CODEKAVACH_ADMIN_PASSWORD` is optional: without it the server generates the first password, as described under [First sign-in](#first-sign-in).
 
 What the chart sets up:
 

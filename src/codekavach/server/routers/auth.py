@@ -2,16 +2,22 @@
 
 Owning epic: E32.
 
-Login is rate-limited per client address and per user name and answers an unknown user and a
-wrong password identically (same code, same work through ``DUMMY_HASH``). Every login, logout and
+Login takes the user name or the e-mail address of the account. It is rate-limited per client
+address and per name as typed, and answers an unknown account and a wrong password identically
+(same code, same work through ``DUMMY_HASH``). Every login, logout and
 user change is audited. Changing a user's role, password or active flag revokes their tokens.
 ``codekavach.server.accounts`` decides which accounts an administrator may see and change.
+
+A password somebody else chose (the first administrator's, one an administrator set or reset) is
+temporary: the login answer says ``must_change_password``, and until the user has chosen their own
+with ``POST /me/password`` every other route answers ``403 password_change_required``.
 """
 
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select
+from sqlalchemy.orm import Session
 
 from codekavach.server import audit
 from codekavach.server.accounts import (
@@ -37,6 +43,7 @@ from codekavach.server.auth.passwords import (
     DUMMY_HASH,
     hash_password,
     needs_rehash,
+    password_problem,
     verify_password,
 )
 from codekavach.server.auth.sessions import clear_session_cookies, is_secure, set_session_cookies
@@ -46,16 +53,34 @@ from codekavach.server.db.tenancy import TenantId, TenantMismatchError, add_memb
 from codekavach.server.errors import ApiError
 from codekavach.server.rbac import Permission
 from codekavach.server.schemas import LoginBody, UserCreate, UserUpdate
-from codekavach.server.state import new_id
+from codekavach.server.state import ADMIN_USERNAME, new_id
 
 router = APIRouter(tags=["auth"])
+
+
+def account_for(session: Session, typed: str) -> User | None:
+    """The account a person means by ``typed``: its user name or e-mail address, in any case.
+
+    A user name wins over an e-mail address, and the exact spelling over another case. An address
+    that several accounts carry names none of them: addresses are not verified, so one person's
+    entry must not decide whose sign-in it is.
+    """
+    named = select(User).where(func.lower(User.username) == typed.lower())
+    found = session.scalars(named).all()
+    exact = [user for user in found if user.username == typed]
+    if not found and "@" in typed:
+        found = session.scalars(
+            select(User).where(func.lower(User.email) == typed.lower()).limit(2)
+        ).all()
+    matches = exact or found
+    return matches[0] if len(matches) == 1 else None
 
 
 @router.post("/auth/login")
 def login(
     body: LoginBody, request: Request, response: Response, state: StateDep, session: SessionDep
 ) -> dict[str, Any]:
-    """Exchange a user name and password for a bearer token (and browser session cookies)."""
+    """Exchange a user name or e-mail address and a password for a token (and session cookies)."""
     client = client_of(request)
     keys = (f"ip:{client}", f"user:{body.username.lower()}")
     for key in keys:
@@ -66,7 +91,7 @@ def login(
             raise ApiError(429, "rate_limited", "too many login attempts; try again shortly",
                            hint=f"retry after {int(wait)} s",
                            headers={"Retry-After": str(int(wait))})  # fmt: skip
-    user = session.scalars(select(User).where(User.username == body.username)).first()
+    user = account_for(session, body.username)
     valid = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is None or not valid or not user.active:
         audit.record(state.db, actor=body.username[:64], action="auth.login", outcome="failed",
@@ -85,6 +110,9 @@ def login(
     # users sharing one address (behind a proxy) do not use up each other's budget.
     state.login_limiter.undo(keys[0])
     state.login_limiter.reset(keys[1])
+    if user.username == ADMIN_USERNAME:
+        state.discard_initial_password()
+    must_change = state.config.force_password_change and bool(user.must_change_password)
     audit.record(state.db, actor=user.username, action="auth.login", client=client)
     set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
                         secure=is_secure(request))  # fmt: skip
@@ -92,7 +120,11 @@ def login(
         "token": token,
         "token_type": "bearer",
         "expires_in": state.config.token_ttl_seconds,
-        "user": user_json(user, role=scope.role, tenant_id=scope.tenant_id),
+        "must_change_password": must_change,
+        "user": {
+            **user_json(user, role=scope.role, tenant_id=scope.tenant_id),
+            "must_change_password": must_change,
+        },
     }
 
 
@@ -121,6 +153,13 @@ def logout(
     return {"ok": True}
 
 
+def check_password(password: str) -> None:
+    """Refuse a password no account may have; the request schema already checked its length."""
+    problem = password_problem(password, minimum=1)
+    if problem is not None:
+        raise ApiError(400, "unusable_password", f"the password {problem}")
+
+
 AdminDep = Depends(require(Permission.users_admin))
 
 
@@ -139,6 +178,7 @@ def create_user(
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
     """Create a user in the caller's organisation."""
+    check_password(body.password)
     # Case-insensitive: "Admin" beside "admin" would be a look-alike in the audit trail.
     exists = session.scalars(
         select(User).where(func.lower(User.username) == body.username.lower())
@@ -152,6 +192,7 @@ def create_user(
         email=body.email,
         role="viewer",  # add_member raises it for the default organisation
         password_hash=hash_password(body.password),
+        must_change_password=body.must_change_password,
     )
     session.add(user)
     session.flush()
@@ -189,8 +230,10 @@ def update_user(
         # A role is read on every request; signing a shared account out elsewhere is not ours.
         revoke = revoke or may_change(session, principal, user.id)
     if "password" in changes:
+        check_password(changes["password"])
         user.password_hash = hash_password(changes.pop("password"))
-    for key in ("full_name", "email", "active"):
+        changes.setdefault("must_change_password", user.id != principal.user_id)
+    for key in ("full_name", "email", "active", "must_change_password"):
         if key in changes:
             setattr(user, key, changes[key])
     if revoke:

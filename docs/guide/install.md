@@ -17,12 +17,12 @@ Supported platforms: Linux (x86-64 and arm64) and macOS. Windows through WSL 2 o
 ```console
 $ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
 $ cd codekavach
-$ cp .env.example .env        # set CODEKAVACH_ADMIN_PASSWORD; add the AgentRouter key for a real model
+$ cp .env.example .env        # add the AgentRouter key for a real model
 $ docker compose up -d --build
-$ docker compose logs -f codekavach    # wait for the health check; Ctrl-C to stop following
+$ docker compose logs -f codekavach    # shows the first admin password once; Ctrl-C to stop following
 ```
 
-Open `http://127.0.0.1:8080` and log in as `admin` with the password from `.env` (default `kavach-admin`). The first build takes a few minutes; later starts take seconds. State (database, vaults, ledgers, reports) lives in the Docker volume `codekavach_codekavach-data` and survives `docker compose down`. `docker compose down -v` deletes it.
+Open `http://127.0.0.1:8080` and log in as `admin` with the password from the log (or from `CODEKAVACH_ADMIN_PASSWORD` in `.env`, if you set one); you then choose your own ([First sign-in](deploy.md#first-sign-in)). The first build takes a few minutes; later starts take seconds. State (database, vaults, ledgers, reports) lives in the Docker volume `codekavach_codekavach-data` and survives `docker compose down`. `docker compose down -v` deletes it.
 
 The same image runs the CLI:
 

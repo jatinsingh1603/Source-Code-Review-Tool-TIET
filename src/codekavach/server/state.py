@@ -7,6 +7,11 @@ rate limiter. ``bootstrap`` prepares the data directory, generates the server's 
 file on first start (mode 0600, kept in the process environment only as the value of
 ``CODEKAVACH_SERVER_VAULT_PASSPHRASE``), seeds the ``admin`` account and the
 "KavachBank (sample)" project, and fails over scans orphaned by a previous process.
+
+No password is built in. The first ``admin`` password is the operator's, or one generated here,
+shown once by ``serve`` and kept in a private file until ``admin`` first signs in; both are
+temporary. An installation of an earlier release whose ``admin`` still has the published default
+gets a new password the same way at its first start with this release.
 """
 
 import os
@@ -19,8 +24,22 @@ from typing import TYPE_CHECKING, Any, Final
 from sqlalchemy import func, select
 
 from codekavach.core.log import get_logger
-from codekavach.server.auth.passwords import hash_password
-from codekavach.server.config import VAULT_PASSPHRASE_ENV, ServerConfig
+from codekavach.server import audit
+from codekavach.server.auth.passwords import (
+    FORMER_DEFAULT_PASSWORD,
+    generate_password,
+    hash_password,
+    password_problem,
+    verify_password,
+)
+from codekavach.server.auth.tokens import revoke_user_tokens
+from codekavach.server.config import (
+    FILE_MODE,
+    VAULT_PASSPHRASE_ENV,
+    AdminPasswordError,
+    ServerConfig,
+    configured_admin_password,
+)
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import Membership, Project, SettingRow, User
 from codekavach.server.db.secrets import load_server_key
@@ -36,10 +55,13 @@ from codekavach.server.events import EventHub
 from codekavach.server.key_refs import check_provider_key_ref
 
 if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
     from codekavach.config import Settings
 
 _log = get_logger("codekavach.server.state")
 
+ADMIN_USERNAME: Final = "admin"
 SAMPLE_PROJECT_ID: Final = "prj_kavachbank_sample"
 SAMPLE_NAME: Final = "KavachBank (sample)"
 SETTINGS_KEY: Final = "server"
@@ -150,6 +172,9 @@ class ServerState:
             QueueRunner(self) if config.job_mode == "queue" else JobRunner(self, config.workers)
         )
         self.started_at = time.time()
+        self._generated_admin_password: str | None = None
+        # What this start did to the ``admin`` password: None, "created" or "replaced".
+        self.admin_account: str | None = None
 
     # --- settings ------------------------------------------------------------------------
 
@@ -235,6 +260,58 @@ class ServerState:
         )
         return settings.model_copy(update={"reporting": reporting})
 
+    # --- the first administrator -----------------------------------------------------------
+
+    def _new_admin_password(self, *, replacing: bool) -> str:
+        """The operator's password, or a generated one that is also written to the private file.
+
+        Raises:
+            AdminPasswordError: the operator's password is unreadable, too short or public. When an
+                installed server's published default is being replaced, such a password is passed
+                over instead, so the upgrade does not stop the server.
+        """
+        configured = self.config.admin_password or configured_admin_password()
+        problem = password_problem(configured) if configured is not None else None
+        if configured is not None and problem is None:
+            return configured
+        if problem is not None and not replacing:
+            raise AdminPasswordError(f"the first administrator's password {problem}")
+        generated = generate_password()
+        path = self.config.initial_password_path
+        path.unlink(missing_ok=True)
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(generated + "\n")
+        self._generated_admin_password = generated
+        return generated
+
+    def take_generated_admin_password(self) -> str | None:
+        """The password generated at this start, once; ``None`` afterwards or when none was."""
+        value, self._generated_admin_password = self._generated_admin_password, None
+        return value
+
+    def discard_initial_password(self) -> None:
+        """Delete the file with the generated password (``admin`` signed in)."""
+        self._generated_admin_password = None
+        try:
+            self.config.initial_password_path.unlink(missing_ok=True)
+        except OSError as error:
+            _log.warning("initial_password_file_not_removed", error_type=type(error).__name__)
+
+    def _retire_published_password(self, session: "Session") -> bool:
+        """Replace the published default of earlier releases where ``admin`` still has it."""
+        admin = session.scalars(select(User).where(User.username == ADMIN_USERNAME)).first()
+        if admin is None or not verify_password(FORMER_DEFAULT_PASSWORD, admin.password_hash):
+            return False
+        admin.password_hash = hash_password(self._new_admin_password(replacing=True))
+        admin.must_change_password = True
+        revoked = revoke_user_tokens(session, admin.id)
+        audit.record(self.db, actor="server", action="user.password_reset", resource=admin.id,
+                     client="local",
+                     detail={"reason": "published_default", "revoked": revoked})  # fmt: skip
+        self.admin_account = "replaced"
+        return True
+
     # --- lifecycle -----------------------------------------------------------------------
 
     def bootstrap(self) -> dict[str, Any]:
@@ -247,15 +324,19 @@ class ServerState:
             if users == 0:
                 admin = User(
                     id=new_id("usr"),
-                    username="admin",
+                    username=ADMIN_USERNAME,
                     full_name="Administrator",
                     role="admin",
-                    password_hash=hash_password(self.config.admin_password),
+                    password_hash=hash_password(self._new_admin_password(replacing=False)),
+                    must_change_password=True,
                 )
                 session.add(admin)
                 session.flush()
                 add_member(session, DEFAULT_TENANT, admin.id, "admin")
                 seeded["admin_created"] = True
+                self.admin_account = "created"
+            else:
+                seeded["admin_password_replaced"] = self._retire_published_password(session)
             seeded["accounts_adopted"] = adopt_accounts(session)
             operators = session.scalar(
                 select(func.count())

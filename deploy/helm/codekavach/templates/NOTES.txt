@@ -11,7 +11,9 @@ CodeKavach is starting.
 {{- end }}
 
 2. Log in as "admin" with the CODEKAVACH_ADMIN_PASSWORD stored in the secret
-   "{{ .Values.secrets.existingSecret }}".
+   "{{ .Values.secrets.existingSecret }}"; the first sign-in asks for a new one. If the secret has
+   no such key, the server generated a password. Read it before the first sign-in:
+   kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "codekavach.fullname" . }} -- cat /data/initial-admin-password
 
 3. Egress is default-deny{{ if .Values.networkPolicy.enabled }} (NetworkPolicy enabled){{ else }} only if your cluster enforces it (networkPolicy.enabled=false){{ end }}.
    Remote providers work only for hosts listed in networkPolicy.providerEgress with CIDRs.

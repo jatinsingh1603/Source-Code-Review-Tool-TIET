@@ -61,8 +61,13 @@ x-ollama: &ollama
   # No published port: only CodeKavach reaches it, on the compose network.
 
 x-server-env: &server-env
-  # Plain value: password of the built-in "admin" account created on first start.
-  CODEKAVACH_ADMIN_PASSWORD: ${CODEKAVACH_ADMIN_PASSWORD:-kavach-admin}
+  # Plain value: the first password of the built-in "admin" account. Empty: the server generates one,
+  # prints it once in its log and keeps it in /data/initial-admin-password until admin signs in.
+  CODEKAVACH_ADMIN_PASSWORD: ${CODEKAVACH_ADMIN_PASSWORD:-}
+  # Plain value: a file inside the container that holds that password instead (a mounted secret).
+  CODEKAVACH_ADMIN_PASSWORD_FILE: ${CODEKAVACH_ADMIN_PASSWORD_FILE:-}
+  # Plain value: 0 lets accounts keep a password somebody else set for them.
+  CODEKAVACH_FORCE_PASSWORD_CHANGE: ${CODEKAVACH_FORCE_PASSWORD_CHANGE:-1}
   # Secret value read at run time: passphrase that derives the pseudonym vault key. Empty: the
   # server generates one in the data volume (/data/vault.passphrase, mode 0600) and keeps it.
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}

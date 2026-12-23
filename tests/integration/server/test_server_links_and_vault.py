@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
+from tests.support.server import ADMIN_PASSWORD
 
 API = "/api/v1"
 
@@ -22,12 +23,12 @@ def ready(
 ) -> Iterator[tuple[TestClient, dict[str, str], str]]:
     config = ServerConfig(
         data_dir=tmp_path_factory.mktemp("links"), ui_dir=None, workers=1,
-        admin_password="kavach-admin", login_attempts_per_minute=1000,
+        admin_password=ADMIN_PASSWORD, force_password_change=False, login_attempts_per_minute=1000,
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:
         login = client.post(
-            f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+            f"{API}/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD}
         )
         admin = {"Authorization": f"Bearer {login.json()['token']}"}
         projects = client.get(f"{API}/projects", headers=admin).json()

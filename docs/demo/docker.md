@@ -17,7 +17,9 @@ Image: `ghcr.io/jatinsingh1603/codekavach` (tags `<version>` and `latest` for a 
 Needs Docker with Compose v2 and `curl`. No clone of the full toolchain is needed beyond this repository (for the compose files).
 
 ```bash
-scripts/demo-docker.sh --seed
+scripts/demo-docker.sh          # prints where to read the first admin password
+# sign in once and choose a password, then add a sample scan:
+CODEKAVACH_ADMIN_PASSWORD=<your password> scripts/demo-docker.sh --seed
 ```
 
 Expected output (abridged):
@@ -27,7 +29,7 @@ Pulling ghcr.io/jatinsingh1603/codekavach:main ...
 Waiting for http://127.0.0.1:8080/api/v1/health ... ok
 CodeKavach is running.
   Dashboard : http://127.0.0.1:8080
-  Login     : admin / kavach-admin
+  Login     : admin; the password you configured or chose at the first sign-in
 ```
 
 `--seed` runs one sample scan of the bundled KavachBank project with the offline mock provider, so the dashboard has findings the moment you log in. Stop with `scripts/demo-docker.sh --down` (`--purge` also deletes the data volume). `make demo-docker` is the same as `--seed`.
@@ -57,11 +59,10 @@ Without cloning anything:
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 -v codekavach-data:/data \
-  -e CODEKAVACH_ADMIN_PASSWORD='choose-a-password' \
   ghcr.io/jatinsingh1603/codekavach:latest
 ```
 
-Open http://127.0.0.1:8080 and sign in as `admin`.
+Open http://127.0.0.1:8080 and sign in as `admin` with the password shown at the start; you then choose your own.
 
 With Compose (this repository):
 

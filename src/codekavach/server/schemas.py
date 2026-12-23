@@ -23,7 +23,7 @@ class _Body(BaseModel):
 class LoginBody(_Body):
     """``POST /auth/login``."""
 
-    username: str = Field(min_length=1, max_length=64)
+    username: str = Field(min_length=1, max_length=256)  # or the account's e-mail address
     password: str = Field(min_length=1, max_length=256)
 
 
@@ -136,6 +136,8 @@ class UserCreate(_Body):
     full_name: str = Field(default="", max_length=128)
     display_name: str | None = Field(default=None, max_length=128)
     email: str = Field(default="", max_length=256, pattern=EMAIL_PATTERN)
+    # The administrator chose the password, so it is temporary unless they say otherwise.
+    must_change_password: bool = True
 
 
 class UserUpdate(_Body):
@@ -147,6 +149,8 @@ class UserUpdate(_Body):
     display_name: str | None = Field(default=None, max_length=128)
     email: str | None = Field(default=None, max_length=256, pattern=EMAIL_PATTERN)
     active: bool | None = None
+    # With a new password: whether it is temporary (default: yes, for anybody but yourself).
+    must_change_password: bool | None = None
 
 
 class GithubSyncBody(_Body):

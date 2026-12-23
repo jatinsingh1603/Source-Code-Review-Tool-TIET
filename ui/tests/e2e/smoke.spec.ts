@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** Demo credentials printed by tools/seed_demo_server.py. */
 const USERS = {
-  admin: "kavach-admin",
+  admin: "seeded-admin-password",
   auditor: "kavach-auditor",
   developer: "kavach-developer",
   viewer: "kavach-viewer",

@@ -6,6 +6,10 @@ The stored form is ``scrypt$<n>$<r>$<p>$<salt hex>$<hash hex>``, so parameters c
 and ``needs_rehash`` tells when a stored hash is weaker than the current parameters. Verification
 uses ``hmac.compare_digest``. ``DUMMY_HASH`` lets the login route spend the same time on an
 unknown user as on a wrong password.
+
+``FORMER_DEFAULT_PASSWORD`` was the documented first admin password of earlier releases. It is
+public, so no account may have it: the server refuses it wherever a password is set and replaces it
+where an older installation still uses it.
 """
 
 import hashlib
@@ -19,6 +23,8 @@ P: Final = 1
 DKLEN: Final = 32
 SALT_BYTES: Final = 16
 PREFIX: Final = "scrypt"
+MIN_PASSWORD_LENGTH: Final = 10
+FORMER_DEFAULT_PASSWORD: Final = "kavach-admin"  # noqa: S105 - public, refused everywhere
 
 
 def _derive(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
@@ -44,6 +50,20 @@ def verify_password(password: str, stored: str) -> bool:
     except (ValueError, TypeError):
         return False
     return hmac.compare_digest(candidate, bytes.fromhex(digest))
+
+
+def password_problem(password: str, *, minimum: int = MIN_PASSWORD_LENGTH) -> str | None:
+    """Why ``password`` cannot be an account's password, in words without the value, or ``None``."""
+    if len(password) < minimum:
+        return f"needs at least {minimum} characters"
+    if password.strip().lower() == FORMER_DEFAULT_PASSWORD:
+        return "is the published default of earlier releases; choose another one"
+    return None
+
+
+def generate_password() -> str:
+    """A random password of 24 URL-safe characters (144 bits)."""
+    return secrets.token_urlsafe(18)
 
 
 def needs_rehash(stored: str) -> bool:

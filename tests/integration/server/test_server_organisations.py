@@ -31,15 +31,16 @@ from codekavach.server.db.tenancy import (
     ensure_default_tenant,
     scope_for,
 )
+from tests.support.server import ADMIN_PASSWORD as ADMIN
 
 API = "/api/v1"
-ADMIN = "kavach-admin"
 PASSWORD = "a-long-password-1"  # pragma: allowlist secret
 Headers = dict[str, str]
 
 
 def _config(data: Path, **changes: Any) -> ServerConfig:
     return ServerConfig(data_dir=data, ui_dir=None, workers=1, admin_password=ADMIN,
+                        force_password_change=False,
                         login_attempts_per_minute=1000, seed=False, **changes)  # fmt: skip
 
 

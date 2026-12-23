@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 API = "/api/v1"
-ADMIN_PASSWORD = "kavach-admin"  # noqa: S105 - the documented demo default
+ADMIN_PASSWORD = "seeded-admin-password"  # noqa: S105 - for the throwaway directory only
 ROLES = ("auditor", "developer", "viewer")
 
 
@@ -30,7 +30,8 @@ def seed(data_dir: Path) -> dict[str, Any]:
     from codekavach.server.app import create_app  # noqa: PLC0415
     from codekavach.server.config import ServerConfig  # noqa: PLC0415
 
-    config = ServerConfig(data_dir=data_dir, ui_dir=None, workers=1, admin_password=ADMIN_PASSWORD)
+    config = ServerConfig(data_dir=data_dir, ui_dir=None, workers=1,
+                          admin_password=ADMIN_PASSWORD, force_password_change=False)  # fmt: skip
     app = create_app(config)
     users: dict[str, dict[str, str]] = {"admin": {"username": "admin", "password": ADMIN_PASSWORD}}
     with TestClient(app) as client:
@@ -92,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     from codekavach.server.app import create_app  # noqa: PLC0415
     from codekavach.server.config import ServerConfig  # noqa: PLC0415
 
-    config = ServerConfig(data_dir=data_dir, workers=1, admin_password=ADMIN_PASSWORD)
+    config = ServerConfig(data_dir=data_dir, workers=1, force_password_change=False)
     if args.ui_dir is not None:
         config.ui_dir = args.ui_dir.resolve()
     uvicorn.run(create_app(config), host="127.0.0.1", port=args.port, log_level="warning")

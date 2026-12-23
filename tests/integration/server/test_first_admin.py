@@ -1,0 +1,324 @@
+"""The first administrator: no built-in password, a forced change, and the recovery command."""
+
+import sqlite3
+import stat
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+pytest.importorskip("fastapi")
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from codekavach.server import audit
+from codekavach.server.app import create_app
+from codekavach.server.auth.passwords import FORMER_DEFAULT_PASSWORD, hash_password
+from codekavach.server.auth.tokens import issue_token
+from codekavach.server.config import (
+    ADMIN_PASSWORD_ENV,
+    ADMIN_PASSWORD_FILE_ENV,
+    FORCE_PASSWORD_CHANGE_ENV,
+    INITIAL_PASSWORD_FILE,
+    AdminPasswordError,
+    ServerConfig,
+)
+from codekavach.server.db.engine import Database
+from codekavach.server.db.models import AuditEvent, User
+from tests.support.cli import run_cli
+from tests.support.server import ADMIN_PASSWORD
+
+API = "/api/v1"
+NEW_PASSWORD = "chosen-by-the-admin-42"  # pragma: allowlist secret
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_password(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (ADMIN_PASSWORD_ENV, ADMIN_PASSWORD_FILE_ENV, FORCE_PASSWORD_CHANGE_ENV):
+        monkeypatch.delenv(name, raising=False)
+
+
+@contextmanager
+def _serve(data: Path, **changes: Any) -> Iterator[tuple[TestClient, Any]]:
+    config = ServerConfig(data_dir=data, ui_dir=None, workers=1, seed=False, **changes)
+    app = create_app(config)
+    with TestClient(app) as client:
+        yield client, app.state.server
+
+
+def _login(client: TestClient, password: str, username: str = "admin") -> Any:
+    response = client.post(f"{API}/auth/login", json={"username": username, "password": password})
+    client.cookies.clear()  # each call authenticates with the header it names
+    return response
+
+
+def _bearer(response: Any) -> dict[str, str]:
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+def _change(client: TestClient, headers: dict[str, str], old: str, new: str) -> Any:
+    body = {"current_password": old, "new_password": new}
+    return client.post(f"{API}/me/password", json=body, headers=headers)
+
+
+def test_no_password_is_built_in(tmp_path: Path) -> None:
+    with _serve(tmp_path) as (client, _):
+        for guess in (FORMER_DEFAULT_PASSWORD, "admin", "password", "changeme"):
+            assert _login(client, guess).status_code == 401
+
+
+def test_generated_password_is_handed_out_once_and_kept_in_a_private_file(tmp_path: Path) -> None:
+    with _serve(tmp_path) as (client, state):
+        path = state.config.initial_password_path
+        assert path.name == INITIAL_PASSWORD_FILE
+        assert stat.S_IMODE(path.stat().st_mode) == 0o600 or sys.platform == "win32"
+        password = state.take_generated_admin_password()
+        assert password is not None and len(password) >= 20
+        assert state.take_generated_admin_password() is None
+        assert path.read_text(encoding="utf-8").strip() == password
+        # Only the hash is stored: the value is nowhere in the database files.
+        for file in tmp_path.glob("server.db*"):
+            assert password.encode() not in file.read_bytes()
+        assert _login(client, password).status_code == 200
+        assert not path.exists(), "the file goes when admin first signs in"
+
+
+def test_first_sign_in_must_choose_a_new_password(tmp_path: Path) -> None:
+    with _serve(tmp_path) as (client, state):
+        password = state.take_generated_admin_password()
+        response = _login(client, password)
+        assert response.json()["must_change_password"] is True
+        assert response.json()["user"]["must_change_password"] is True
+        headers = _bearer(response)
+        blocked = client.get(f"{API}/projects", headers=headers)
+        assert blocked.status_code == 403
+        assert blocked.json()["error"]["code"] == "password_change_required"
+        assert client.post(f"{API}/users", json={}, headers=headers).status_code == 403
+        assert (
+            client.post(f"{API}/me/tokens", json={"name": "x"}, headers=headers).status_code == 403
+        )
+        me = client.get(f"{API}/auth/me", headers=headers)
+        assert me.status_code == 200 and me.json()["must_change_password"] is True
+        assert _change(client, headers, password, password).status_code == 400
+        assert _change(client, headers, password, "short").status_code == 422
+        public = _change(client, headers, password, FORMER_DEFAULT_PASSWORD)
+        assert public.json()["error"]["code"] == "unusable_password"
+        assert _change(client, headers, password, NEW_PASSWORD).status_code == 200
+        assert client.get(f"{API}/projects", headers=headers).status_code == 200
+        assert client.get(f"{API}/auth/me", headers=headers).json()["must_change_password"] is False
+        assert _login(client, password).status_code == 401
+        assert _login(client, NEW_PASSWORD).json()["must_change_password"] is False
+
+
+def test_a_cookie_session_meets_the_same_gate(tmp_path: Path) -> None:
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, _):
+        client.post(f"{API}/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD})
+        blocked = client.get(f"{API}/projects")
+        assert blocked.json()["error"]["code"] == "password_change_required"
+        csrf = {"X-CSRF-Token": client.cookies["ck_csrf"]}
+        assert _change(client, csrf, ADMIN_PASSWORD, NEW_PASSWORD).status_code == 200
+        assert client.get(f"{API}/projects").status_code == 200
+
+
+def test_a_single_sign_on_session_has_no_password_to_replace(tmp_path: Path) -> None:
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, state):
+        with state.db.transaction() as session:
+            admin = session.scalars(select(User)).one()
+            assert admin.must_change_password is True
+            token = issue_token(session, admin, 600, single_sign_on=True)
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.get(f"{API}/projects", headers=headers).status_code == 200
+        assert client.get(f"{API}/auth/me", headers=headers).json()["must_change_password"] is False
+
+
+def test_a_supplied_password_is_temporary_too_and_leaves_no_file(tmp_path: Path) -> None:
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, state):
+        assert state.take_generated_admin_password() is None
+        assert not state.config.initial_password_path.exists()
+        response = _login(client, ADMIN_PASSWORD)
+        assert response.json()["must_change_password"] is True
+        assert client.get(f"{API}/scans", headers=_bearer(response)).status_code == 403
+
+
+def test_password_file_and_opt_out_come_from_the_environment(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = tmp_path / "admin-secret"
+    secret.write_text(ADMIN_PASSWORD + "\n", encoding="utf-8")
+    monkeypatch.setenv(ADMIN_PASSWORD_FILE_ENV, str(secret))
+    monkeypatch.setenv(FORCE_PASSWORD_CHANGE_ENV, "0")
+    with _serve(tmp_path / "data") as (client, _):
+        response = _login(client, ADMIN_PASSWORD)
+        assert response.json()["must_change_password"] is False
+        assert client.get(f"{API}/projects", headers=_bearer(response)).status_code == 200
+    secret.unlink()  # needed for the first start only
+    with _serve(tmp_path / "data") as (client, _):
+        assert _login(client, ADMIN_PASSWORD).status_code == 200
+
+
+def test_unusable_supplied_passwords_stop_the_first_start(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ADMIN_PASSWORD_FILE_ENV, str(tmp_path / "missing"))
+    with pytest.raises(AdminPasswordError, match="cannot be read"), _serve(tmp_path / "a"):
+        pass
+    for unusable, words in (("short", "at least 10"), (FORMER_DEFAULT_PASSWORD, "published")):
+        with (
+            pytest.raises(AdminPasswordError, match=words) as refused,
+            _serve(tmp_path / "b", admin_password=unusable),
+        ):
+            pass
+        assert unusable not in str(refused.value)
+
+
+@pytest.mark.parametrize("configured", [None, FORMER_DEFAULT_PASSWORD, ADMIN_PASSWORD])
+def test_an_older_installation_loses_the_published_password(
+    tmp_path: Path, configured: str | None
+) -> None:
+    """The upgrade replaces it before the server answers, and ends the sessions it opened."""
+    with (
+        _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (_, state),
+        state.db.transaction() as session,
+    ):
+        admin = session.scalars(select(User)).one()
+        admin.password_hash = hash_password(FORMER_DEFAULT_PASSWORD)
+        admin.must_change_password = None
+        stolen = issue_token(session, admin, 600)
+    with _serve(tmp_path, admin_password=configured) as (client, state):
+        assert state.admin_account == "replaced"
+        generated = state.take_generated_admin_password()
+        assert (generated is None) == (configured == ADMIN_PASSWORD)
+        assert _login(client, FORMER_DEFAULT_PASSWORD).status_code == 401
+        old = {"Authorization": f"Bearer {stolen}"}
+        assert client.get(f"{API}/auth/me", headers=old).status_code == 401
+        assert _login(client, generated or ADMIN_PASSWORD).json()["must_change_password"] is True
+    with _serve(tmp_path, admin_password=configured) as (client, state):
+        assert state.admin_account is None, "once"
+
+
+def test_a_password_an_admin_sets_for_someone_is_temporary(tmp_path: Path) -> None:
+    given, reset_to = "set-by-the-admin", "reset-by-the-admin"
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, _):
+        admin = _bearer(_login(client, ADMIN_PASSWORD))
+        assert _change(client, admin, ADMIN_PASSWORD, NEW_PASSWORD).status_code == 200
+        user = {"username": "meera", "password": given, "role": "developer"}
+        public = {**user, "password": FORMER_DEFAULT_PASSWORD}
+        assert client.post(f"{API}/users", json=public, headers=admin).status_code == 400
+        created = client.post(f"{API}/users", json=user, headers=admin)
+        assert created.status_code == 201, created.text
+        assert created.json()["must_change_password"] is True
+        path = f"{API}/users/{created.json()['id']}"
+        meera = _login(client, given, "meera")
+        assert client.get(f"{API}/findings", headers=_bearer(meera)).status_code == 403
+        assert _change(client, _bearer(meera), given, "meera-own-password").status_code == 200
+        assert client.get(f"{API}/projects", headers=_bearer(meera)).status_code == 200
+        # An administrator's reset makes it temporary again; a service account can be exempted.
+        reset = client.patch(path, json={"password": reset_to}, headers=admin)
+        assert reset.json()["must_change_password"] is True
+        exempt = client.patch(path, json={"must_change_password": False}, headers=admin)
+        assert exempt.json()["must_change_password"] is False
+        service = {"password": given, "must_change_password": False}
+        assert (
+            client.patch(path, json=service, headers=admin).json()["must_change_password"] is False
+        )
+
+
+def test_init_admin_sets_a_temporary_password(tmp_path: Path) -> None:
+    arguments = ["serve", "init-admin", "--email", "asha@example.org", "--password-stdin",
+                 "--data-dir", str(tmp_path)]  # fmt: skip
+    refused = run_cli(arguments, input=FORMER_DEFAULT_PASSWORD + "\n")
+    assert refused.exit_code != 0 and "published" in refused.stderr
+    made = run_cli(arguments, input=ADMIN_PASSWORD + "\n")
+    assert made.exit_code == 0, made.stderr
+    with _serve(tmp_path) as (client, state):
+        assert state.admin_account is None, "no second administrator is made"
+        signed_in = _login(client, ADMIN_PASSWORD, "asha@example.org")
+        assert signed_in.json()["must_change_password"] is True
+
+
+def test_reset_password_command_recovers_the_admin(tmp_path: Path) -> None:
+    command = ["admin", "reset-password", "--data-dir", str(tmp_path)]
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (client, state):
+        old = _bearer(_login(client, ADMIN_PASSWORD))
+        result = run_cli(command)
+        assert result.exit_code == 0, result.stderr
+        temporary = result.stdout.strip()
+        assert len(temporary) >= 20 and "\n" not in temporary
+        assert temporary not in result.stderr
+        assert client.get(f"{API}/auth/me", headers=old).status_code == 401, "sessions revoked"
+        assert _login(client, ADMIN_PASSWORD).status_code == 401
+        assert _login(client, temporary).json()["must_change_password"] is True
+        chosen = run_cli([*command, "--password-stdin"], input=NEW_PASSWORD + "\n")
+        assert chosen.exit_code == 0, chosen.stderr
+        assert NEW_PASSWORD not in chosen.stdout + chosen.stderr
+        assert _login(client, NEW_PASSWORD).status_code == 200
+        audit.flush(state.db)
+        with state.db.transaction() as session:
+            rows = session.scalars(select(AuditEvent).where(AuditEvent.actor == "cli:admin"))
+            assert [row.action for row in rows] == ["user.password_reset"] * 2
+            assert audit.verify_audit_chain(session)[0]
+
+
+def test_reset_password_command_refuses_what_it_cannot_do(tmp_path: Path) -> None:
+    missing = run_cli(["admin", "reset-password", "--data-dir", str(tmp_path / "none")])
+    assert missing.exit_code != 0
+    assert "no server database" in missing.stderr
+    command = ["admin", "reset-password", "--data-dir", str(tmp_path)]
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD):
+        unknown = run_cli([*command, "--username", "ghost"])
+        assert unknown.exit_code != 0
+        assert "no account named ghost" in unknown.stderr
+        short = run_cli([*command, "--password-stdin"], input="short\n")
+        assert short.exit_code != 0
+        assert "at least 10" in short.stderr
+
+
+def test_an_older_database_gains_the_new_columns(tmp_path: Path) -> None:
+    db = Database(tmp_path / "server.db")
+    with db.transaction() as session:
+        session.add(User(id="usr_old", username="old", role="viewer", password_hash="x"))
+    db.dispose()
+    with sqlite3.connect(tmp_path / "server.db") as connection:
+        connection.execute("ALTER TABLE users DROP COLUMN must_change_password")
+        connection.execute("ALTER TABLE session_tokens DROP COLUMN single_sign_on")
+    connection.close()
+    again = Database(tmp_path / "server.db")
+    with again.transaction() as session:
+        assert not session.scalars(select(User)).one().must_change_password
+    again.dispose()
+
+
+def test_sign_in_takes_the_email_address_in_any_case(tmp_path: Path) -> None:
+    def add(username: str, email: str) -> None:
+        body = {"username": username, "password": f"{username}-password", "email": email}
+        assert client.post(f"{API}/users", json=body, headers=admin).status_code == 201
+
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD, login_attempts_per_minute=100) as (
+        client,
+        _,
+    ):
+        admin = _bearer(_login(client, ADMIN_PASSWORD))
+        _change(client, admin, ADMIN_PASSWORD, NEW_PASSWORD)
+        add("eve", "Eve@x.org")
+        for typed in ("eve", "EVE", "Eve@x.org", "eve@X.ORG"):
+            signed_in = _login(client, "eve-password", typed)
+            assert signed_in.status_code == 200, typed
+            assert signed_in.json()["user"]["username"] == "eve"
+        unknown = _login(client, "eve-password", "nobody@x.org")
+        wrong = _login(client, "not-the-password", "eve@x.org")
+        assert unknown.status_code == wrong.status_code == 401
+        assert unknown.json()["error"] == wrong.json()["error"]
+        # A user name wins over somebody else's address.
+        add("team@x.org", "")
+        add("omar", "team@x.org")
+        assert _login(client, "omar-password", "team@x.org").status_code == 401
+        assert _login(client, "team@x.org-password", "team@x.org").status_code == 200
+        # Two accounts with one address: it names neither, and both user names still work.
+        add("mallory", "eve@x.org")
+        for password in ("eve-password", "mallory-password"):
+            assert _login(client, password, "eve@x.org").status_code == 401
+        assert _login(client, "eve-password", "eve").status_code == 200

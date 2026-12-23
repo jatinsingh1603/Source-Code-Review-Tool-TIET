@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
+from tests.support.server import ADMIN_PASSWORD
 
 API = "/api/v1"
 
@@ -20,7 +21,8 @@ API = "/api/v1"
 def client(tmp_path: Path) -> Iterator[TestClient]:
     config = ServerConfig(
         data_dir=tmp_path, ui_dir=None, workers=1,
-        admin_password="kavach-admin", login_attempts_per_minute=1000, seed=False,
+        admin_password=ADMIN_PASSWORD,
+        force_password_change=False, login_attempts_per_minute=1000, seed=False,
     )  # fmt: skip
     with TestClient(create_app(config)) as test_client:
         yield test_client
@@ -40,7 +42,7 @@ def _project(client: TestClient, headers: dict[str, str], name: str) -> dict[str
 
 
 def test_tenants_isolate_projects_and_provider_keys(client: TestClient) -> None:
-    admin = _login(client, "admin", "kavach-admin")
+    admin = _login(client, "admin", ADMIN_PASSWORD)
     orgs = client.get(f"{API}/orgs", headers=admin).json()
     assert [org["slug"] for org in orgs] == ["default"]
 
@@ -110,7 +112,7 @@ def _user_id(client: TestClient, admin: dict[str, str], username: str) -> str:
 
 
 def test_projects_page_with_a_cursor(client: TestClient) -> None:
-    admin = _login(client, "admin", "kavach-admin")
+    admin = _login(client, "admin", ADMIN_PASSWORD)
     for index in range(5):
         _project(client, admin, f"paged {index}")
     seen: list[str] = []

@@ -30,7 +30,9 @@ def token_hash(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def issue_token(session: Session, user: User, ttl_seconds: int) -> str:
+def issue_token(
+    session: Session, user: User, ttl_seconds: int, *, single_sign_on: bool = False
+) -> str:
     """A new token for ``user``; the plaintext is returned once and never stored."""
     raw = TOKEN_PREFIX + secrets.token_urlsafe(32)
     session.add(
@@ -38,9 +40,16 @@ def issue_token(session: Session, user: User, ttl_seconds: int) -> str:
             token_hash=token_hash(raw),
             user_id=user.id,
             expires_at=utcnow() + timedelta(seconds=ttl_seconds),
+            single_sign_on=single_sign_on,
         )
     )
     return raw
+
+
+def used_single_sign_on(session: Session, raw: str) -> bool:
+    """Whether ``raw`` is a session opened by single sign-on, so no local password was used."""
+    row = session.get(SessionToken, token_hash(raw))
+    return row is not None and bool(row.single_sign_on)
 
 
 def authenticate_token(session: Session, raw: str) -> User | None:

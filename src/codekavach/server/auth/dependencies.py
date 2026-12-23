@@ -11,18 +11,30 @@ the permission. A permission over the whole server is held in the default organi
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
 from codekavach.server.auth.sessions import csrf_ok, session_token
-from codekavach.server.auth.tokens import authenticate_token
+from codekavach.server.auth.tokens import authenticate_token, used_single_sign_on
 from codekavach.server.db.tenancy import DEFAULT_TENANT, TenantMismatchError, scope_for
 from codekavach.server.errors import ApiError
 from codekavach.server.rbac import SERVER_PERMISSIONS, Permission, permitted
 from codekavach.server.state import ServerState
+
+# All that somebody whose password another person chose may call before choosing their own: who am
+# I, my display preferences (the shell reads them at sign-in), change my password, sign out.
+PASSWORD_CHANGE_ROUTES: Final = frozenset(
+    {
+        ("GET", "/api/v1/auth/me"),
+        ("GET", "/api/v1/me"),
+        ("GET", "/api/v1/me/preferences"),
+        ("POST", "/api/v1/me/password"),
+        ("POST", "/api/v1/auth/logout"),
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -34,6 +46,7 @@ class Principal:
     role: str
     token: str
     tenant_id: str = DEFAULT_TENANT
+    password_change_required: bool = False
 
     def can(self, permission: Permission) -> bool:
         """Whether the caller holds ``permission`` in the organisation they act in."""
@@ -125,7 +138,20 @@ def current_principal(request: Request, state: StateDep) -> Principal:
             if named is None:
                 raise no_organisation() from exc
             raise ApiError(403, "tenant_forbidden", "you are not a member of that tenant") from exc
-        principal = Principal(user.id, user.username, scope.role, raw, scope.tenant_id)
+        # A session opened by single sign-on used no local password, so it has none to replace.
+        must_change = (
+            state.config.force_password_change
+            and bool(user.must_change_password)
+            and not used_single_sign_on(session, raw)
+        )
+        principal = Principal(user.id, user.username, scope.role, raw, scope.tenant_id, must_change)
+    if must_change and (request.method, request.url.path) not in PASSWORD_CHANGE_ROUTES:
+        raise ApiError(
+            403,
+            "password_change_required",
+            "choose a new password before using the server",
+            "POST /api/v1/me/password with current_password and new_password",
+        )
     request.state.principal = principal
     audit.acting_in(principal.tenant_id)
     return principal

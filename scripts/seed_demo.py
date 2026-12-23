@@ -7,8 +7,8 @@
 What it does, in order (every number on the dashboard is the output of a real scan; nothing is
 written to the database directly):
 
-1. Logs in as ``admin`` (password from ``--password`` or ``CODEKAVACH_ADMIN_PASSWORD``, default
-   ``kavach-admin``).
+1. Logs in as ``admin`` with the password from ``--password`` or ``CODEKAVACH_ADMIN_PASSWORD``: the
+   one you chose at the first sign-in, not the first password itself.
 2. Makes sure three projects exist: the KavachBank sample the server already seeds, plus
    ``fixtures/demo-ledgerly`` (Python) and ``fixtures/demo-shopfront`` (Node), the last two as
    uploaded archives, so the server may run on another machine or in a container.
@@ -45,7 +45,6 @@ import httpx
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_PASSWORD = "kavach-admin"  # noqa: S105 - the documented demo default, not a secret
 SAMPLE_ID = "prj_kavachbank_sample"
 TERMINAL = {"completed", "failed", "cancelled"}
 
@@ -306,13 +305,15 @@ def main() -> int:
     parser.add_argument("--username", default="admin")
     parser.add_argument(
         "--password",
-        default=os.environ.get("CODEKAVACH_ADMIN_PASSWORD", DEFAULT_PASSWORD),
-        help="admin password (default: $CODEKAVACH_ADMIN_PASSWORD or the demo default)",
+        default=os.environ.get("CODEKAVACH_ADMIN_PASSWORD", ""),
+        help="admin password (default: $CODEKAVACH_ADMIN_PASSWORD)",
     )
     parser.add_argument(
         "--again", action="store_true", help="scan again even if projects have scans"
     )
     args = parser.parse_args()
+    if not args.password:
+        parser.error("give the admin password with --password or CODEKAVACH_ADMIN_PASSWORD")
     api = Api(args.url)
     wait_for_health(api)
     api.login(args.username, args.password)

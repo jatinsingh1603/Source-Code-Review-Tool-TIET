@@ -448,11 +448,13 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | Variable | Meaning |
 |----------|---------|
 | `CODEKAVACH_ACCEPT_EGRESS` | Approve sending sanitised payloads to a remote provider (CI). |
-| `CODEKAVACH_ADMIN_PASSWORD` | Server: password of the admin account made on first start. |
+| `CODEKAVACH_ADMIN_PASSWORD` | Server: first password of the admin account; unset, the server generates one. |
+| `CODEKAVACH_ADMIN_PASSWORD_FILE` | Server: file that holds the first password of the admin account. |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | Secret: API key of the agentrouter provider. |
 | `CODEKAVACH_CONFIG` | Configuration file to use instead of the discovered project file. |
 | `CODEKAVACH_DEBUG` | Print tracebacks and debug logs on stderr. |
 | `CODEKAVACH_DEV` | Server: allow the Vite development server through CORS when true. |
+| `CODEKAVACH_FORCE_PASSWORD_CHANGE` | Server: 0 lets accounts keep a password that somebody else set for them. |
 | `CODEKAVACH_GOOGLE_ALLOWED_DOMAINS` | Server: e-mail domains that may sign in with Google. |
 | `CODEKAVACH_GOOGLE_ALLOWED_EMAILS` | Server: e-mail addresses that may sign in with Google. |
 | `CODEKAVACH_GOOGLE_CLIENT_ID` | Server: OAuth client id of the Google sign-in. |

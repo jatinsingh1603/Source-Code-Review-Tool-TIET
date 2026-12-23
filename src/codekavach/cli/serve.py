@@ -3,11 +3,14 @@
 Owning epic: E32.
 
 The command builds a ``ServerConfig`` from its options, creates the FastAPI application and runs
-it with Uvicorn. On first start it creates the ``admin`` account (password from
-``CODEKAVACH_ADMIN_PASSWORD``, default ``kavach-admin``) and the "KavachBank (sample)" project and
-prints the address. It prints the admin password only when it is the public default; a password
-set through the environment never reaches stdout, stderr or container logs. The server is
-imported only when the command runs, so ``codekavach --help`` does not load FastAPI.
+it with Uvicorn. On first start it creates the ``admin`` account and the "KavachBank (sample)"
+project and prints the address. The password of ``admin`` comes from ``CODEKAVACH_ADMIN_PASSWORD``
+or the file that ``CODEKAVACH_ADMIN_PASSWORD_FILE`` names; such a password never reaches stdout,
+stderr or container logs. Without either the server generates one, prints it once in the start-up
+banner and keeps it in ``<data dir>/initial-admin-password`` (mode 0600) until ``admin`` first
+signs in. Either way the first sign-in must choose a new password. ``codekavach admin
+reset-password`` recovers a lost one. The server is imported only when the command runs, so
+``codekavach --help`` does not load FastAPI.
 """
 
 import sys
@@ -20,6 +23,7 @@ from codekavach.cli.errors import UsageError
 
 if TYPE_CHECKING:
     from codekavach.server.config import ServerConfig
+    from codekavach.server.state import ServerState
 
 # Seconds Ctrl+C waits for open connections (a dashboard's live scan log) before closing them;
 # the running scans are then cancelled and marked failed on the next start.
@@ -70,8 +74,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
 
         from codekavach.server.app import create_app  # noqa: PLC0415
         from codekavach.server.config import (  # noqa: PLC0415
-            ADMIN_PASSWORD_ENV,
-            DEFAULT_ADMIN_PASSWORD,
+            AdminPasswordError,
             ServerConfig,
         )
     except ImportError as error:
@@ -97,7 +100,14 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     if worker:
         _run_worker(config)
         return
-    app = create_app(config)
+    try:
+        app = create_app(config)
+    except AdminPasswordError as error:
+        raise UsageError(
+            str(error),
+            code="admin_password_unusable",
+            hint="set another CODEKAVACH_ADMIN_PASSWORD, or leave it out to have one generated",
+        ) from None
     shown = "localhost" if host in {"127.0.0.1", "0.0.0.0"} else host  # noqa: S104 - display only
     ui = config.ui_dir if config.ui_dir is not None else "not built (API only)"
     typer.echo(
@@ -108,10 +118,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
                 f"  API docs:    http://{shown}:{port}/api/docs",
                 f"  data dir:    {config.data_dir}",
                 f"  dashboard files: {ui}",
-                # Only the public default is shown: a chosen password must not reach the logs.
-                f"  admin login: admin / {DEFAULT_ADMIN_PASSWORD}  (default; change it in Users)"
-                if config.admin_password == DEFAULT_ADMIN_PASSWORD
-                else f"  admin login: admin / (password from {ADMIN_PASSWORD_ENV})",
+                *_admin_lines(app.state.server),
                 *_sign_in_lines(config),
             ]
         ),
@@ -127,6 +134,36 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
+
+
+def _admin_lines(server: "ServerState") -> list[str]:
+    """What the banner says about ``admin``; a password only when this start generated it."""
+    path = server.config.initial_password_path
+    generated = server.take_generated_admin_password()
+    if generated is not None:
+        what = (
+            "  First start: the administrator account was created with a generated password."
+            if server.admin_account == "created"
+            else "  The account admin still had the published password of earlier releases.\n"
+            "  It now has a generated one; its sessions and API tokens were revoked."
+        )
+        return [
+            "",
+            what,
+            "    user name: admin",
+            f"    password:  {generated}",
+            "  It is shown this once. You choose a new one at the first sign-in; until then it is",
+            f"  also in {path} (readable by the server's user only).",
+            "",
+        ]
+    if server.admin_account is not None:
+        return [
+            "  admin login: admin / (the password you configured); the first sign-in must choose "
+            "a new one"
+        ]
+    if path.is_file():
+        return [f"  admin login: admin / (the generated password in {path}; not used yet)"]
+    return ["  lost the admin password? run: codekavach admin reset-password"]
 
 
 def _sign_in_lines(config: "ServerConfig") -> list[str]:

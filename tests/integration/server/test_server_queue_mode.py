@@ -17,6 +17,7 @@ from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import FindingRow, JobRow, utcnow
 from codekavach.server.jobs import queue
 from codekavach.server.jobs.worker import run_worker
+from tests.support.server import ADMIN_PASSWORD
 
 API = "/api/v1"
 
@@ -27,12 +28,13 @@ def ready(
 ) -> Iterator[tuple[TestClient, Any, dict[str, str]]]:
     config = ServerConfig(
         data_dir=tmp_path_factory.mktemp("queue"), ui_dir=None, workers=1,
-        admin_password="kavach-admin", login_attempts_per_minute=1000, job_mode="queue",
+        admin_password=ADMIN_PASSWORD,
+        force_password_change=False, login_attempts_per_minute=1000, job_mode="queue",
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:
         login = client.post(
-            f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+            f"{API}/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD}
         )
         yield client, app.state.server, {"Authorization": f"Bearer {login.json()['token']}"}
 
@@ -96,13 +98,14 @@ def test_a_scan_runs_in_a_child_process_and_stops_at_the_time_limit(
 ) -> None:
     config = ServerConfig(
         data_dir=tmp_path_factory.mktemp("isolated"), ui_dir=None, workers=1,
-        admin_password="kavach-admin", login_attempts_per_minute=1000, job_mode="queue",
+        admin_password=ADMIN_PASSWORD,
+        force_password_change=False, login_attempts_per_minute=1000, job_mode="queue",
         scan_isolation="process",
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:
         login = client.post(
-            f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"}
+            f"{API}/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD}
         )
         admin = {"Authorization": f"Bearer {login.json()['token']}"}
         state = app.state.server

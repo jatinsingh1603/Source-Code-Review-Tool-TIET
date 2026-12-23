@@ -20,7 +20,7 @@ $ curl -s http://127.0.0.1:8080/api/v1/health
 
 | Variable | Kind | Meaning |
 |----------|------|---------|
-| `CODEKAVACH_ADMIN_PASSWORD` | value | Password of the first `admin` account. Default `kavach-admin`: change it. |
+| `CODEKAVACH_ADMIN_PASSWORD` | value | First password of the `admin` account. Empty: the server generates one ([First sign-in](deploy.md#first-sign-in)). |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | secret | Key for the `agentrouter` provider. Empty keeps the stack offline. |
 | `CODEKAVACH_VAULT_PASSPHRASE` | secret | Derives the key of the pseudonym vault. Keep it: changing it makes existing vaults unreadable. |
 | `CODEKAVACH_BIND`, `CODEKAVACH_PORT` | value | Where the dashboard listens on the host. The default `127.0.0.1:8080` is reachable from this machine only; use `0.0.0.0` to expose it on the LAN, and then put TLS in front of it. |
@@ -38,14 +38,14 @@ Other deployments: a Helm chart (`deploy/helm`), an air-gapped bundle, a compose
 
 ```console
 $ uv sync --extra server --extra reports
-$ CODEKAVACH_ADMIN_PASSWORD=... uv run codekavach serve --host 127.0.0.1 --port 8080
+$ uv run codekavach serve --host 127.0.0.1 --port 8080
 ```
 
 The release wheel and the server image carry the dashboard. In a checkout, build it once with `cd ui && npm ci && npm run build`; `serve` finds `ui/dist`, or take `--ui-dir`. Interactive API documentation is at `/api/docs`.
 
 ## 2. Users and roles
 
-The first start creates `admin`. Create further accounts under **Admin, Users** (or `POST /api/v1/users`).
+The first start creates `admin` with a temporary password: yours, or one the server generates and shows once ([First sign-in](deploy.md#first-sign-in)). A password you set for somebody else is temporary too: they choose their own when they sign in, by user name or by e-mail address. For a service account, send `"must_change_password": false` with `POST` or `PATCH /api/v1/users`. An e-mail address that two accounts carry signs in neither. Create further accounts under **Admin, Users** (or `POST /api/v1/users`).
 
 | Role | Can do |
 |------|--------|
@@ -91,7 +91,7 @@ A scan's findings can be synced to issues in the client's repository: `POST /api
 
 ## 7. Operations checklist
 
-- [ ] `CODEKAVACH_ADMIN_PASSWORD` changed; default account password rotated.
+- [ ] `admin` has signed in and chosen a password; `/data/initial-admin-password` is gone.
 - [ ] `CODEKAVACH_VAULT_PASSPHRASE` set, stored in a password manager and included in the disaster-recovery plan.
 - [ ] Dashboard reachable only through TLS if it is not bound to localhost.
 - [ ] Organisation policy in place; minimum level agreed with the security team.

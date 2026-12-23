@@ -128,7 +128,7 @@ def _sign_in(
         raise google.SsoError("not_allowed") from None
     state.login_limiter.undo(limit_key)  # a completed sign-in costs nothing, as a password login
     user.last_login = utcnow()
-    token = issue_token(session, user, state.config.token_ttl_seconds)
+    token = issue_token(session, user, state.config.token_ttl_seconds, single_sign_on=True)
     audit.record(state.db, actor=user.username, action="auth.login", client=client,
                  detail={"method": "google"})  # fmt: skip
     return token

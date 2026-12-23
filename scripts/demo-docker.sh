@@ -2,7 +2,8 @@
 # Bring up the CodeKavach stack from the PUBLISHED image and make the dashboard demo-ready.
 #
 #   scripts/demo-docker.sh              pull ghcr image, start, wait for health, print URL + login
-#   scripts/demo-docker.sh --seed       also run a sample scan (mock provider, no key) via the API
+#   scripts/demo-docker.sh --seed       also run a sample scan (mock provider, no key) via the API;
+#                                       needs CODEKAVACH_ADMIN_PASSWORD, the password admin has now
 #   scripts/demo-docker.sh --build      build the image locally instead of pulling (offline rehearsal)
 #   scripts/demo-docker.sh --down       stop the stack (keeps data); add --purge to delete the volume
 #
@@ -16,7 +17,6 @@ IMAGE="${CODEKAVACH_IMAGE:-ghcr.io/jatinsingh1603/codekavach:main}"
 PORT="${CODEKAVACH_PORT:-8080}"
 BASE="http://127.0.0.1:${PORT}"
 ADMIN_USER="${CODEKAVACH_ADMIN_USER:-admin}"
-ADMIN_PASSWORD="${CODEKAVACH_ADMIN_PASSWORD:-kavach-admin}"
 WAIT_SECONDS="${CODEKAVACH_WAIT_SECONDS:-120}"
 
 seed=0 build=0 down=0 purge=0
@@ -26,7 +26,7 @@ for arg in "$@"; do
     --build) build=1 ;;
     --down) down=1 ;;
     --purge) purge=1 ;;
-    -h | --help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,11p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -35,7 +35,7 @@ command -v docker >/dev/null || { echo "docker is not installed" >&2; exit 1; }
 docker compose version >/dev/null 2>&1 || { echo "docker compose v2 is required" >&2; exit 1; }
 command -v curl >/dev/null || { echo "curl is required" >&2; exit 1; }
 
-export CODEKAVACH_IMAGE="$IMAGE" CODEKAVACH_PORT="$PORT" CODEKAVACH_ADMIN_PASSWORD="$ADMIN_PASSWORD"
+export CODEKAVACH_IMAGE="$IMAGE" CODEKAVACH_PORT="$PORT"
 
 if [ "$build" = 1 ]; then
   export CODEKAVACH_IMAGE="${CODEKAVACH_IMAGE_LOCAL:-codekavach:local}"
@@ -88,16 +88,20 @@ echo " ok"
 curl -fsS "${BASE}/api/v1/health"
 echo
 
-if [ "$seed" = 1 ]; then
-  scripts/demo-docker-seed.sh "$BASE" "$ADMIN_USER" "$ADMIN_PASSWORD"
+password_hint="the password you configured or chose at the first sign-in"
+if "${compose[@]}" exec -T codekavach test -f /data/initial-admin-password 2>/dev/null; then
+  password_hint="first password: ${compose[*]} exec codekavach cat /data/initial-admin-password"
 fi
-
 cat <<EOF
 
 CodeKavach is running.
   Dashboard : ${BASE}
   API docs  : ${BASE}/api/docs
-  Login     : ${ADMIN_USER} / ${ADMIN_PASSWORD}   (change CODEKAVACH_ADMIN_PASSWORD in .env for anything beyond a demo)
+  Login     : ${ADMIN_USER}; ${password_hint}
   Image     : ${CODEKAVACH_IMAGE}
   Stop      : scripts/demo-docker.sh --down
 EOF
+
+if [ "$seed" = 1 ]; then
+  scripts/demo-docker-seed.sh "$BASE" "$ADMIN_USER"
+fi

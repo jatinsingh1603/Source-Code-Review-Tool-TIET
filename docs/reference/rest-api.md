@@ -20,16 +20,18 @@ uv run codekavach serve --host 127.0.0.1 --port 8080
 | `--workers` | `2` | Scans that may run at the same time; the rest wait as `queued`. |
 | `--print-openapi` | | Print the OpenAPI document and exit. |
 
-On first start the server creates the user `admin` with the password from
-`CODEKAVACH_ADMIN_PASSWORD` (default `kavach-admin`, printed at start; change it under Users) and
-the project **KavachBank (sample)** (source type `sample`, `fixtures/kavachbank`). Interactive API
+On first start the server creates the user `admin`, with the password from
+`CODEKAVACH_ADMIN_PASSWORD` or a generated one that it prints once
+([First sign-in](../guide/deploy.md#first-sign-in)), and the project **KavachBank (sample)** (source type `sample`, `fixtures/kavachbank`). Interactive API
 documentation is at `/api/docs`.
 
 Environment:
 
 | Variable | Effect |
 |----------|--------|
-| `CODEKAVACH_ADMIN_PASSWORD` | Password of the first `admin` account. |
+| `CODEKAVACH_ADMIN_PASSWORD` | First password of the `admin` account, 10 characters or more; unset, the server generates one. |
+| `CODEKAVACH_ADMIN_PASSWORD_FILE` | File that holds that password instead; read at the first start only. |
+| `CODEKAVACH_FORCE_PASSWORD_CHANGE=0` | Let accounts keep a password that somebody else set for them. |
 | `CODEKAVACH_DEV=1` | Allow the Vite dev server (`http://localhost:5173`) through CORS. CORS is off otherwise. |
 | `CODEKAVACH_SERVER_DATA_DIR` | Default of `--data-dir`. |
 | `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Comma-separated references that `provider_key_refs` may name besides each provider's documented variable: `env:NAME`, `keyring:NAME`, `file:/path/key`, or `file:/run/secrets/` (with the final slash) for every file in that directory. |
@@ -58,9 +60,17 @@ then start a scan with `{"provider": "agentrouter", "send": true}`.
 `POST /api/v1/auth/login {username, password}` returns `{token, user}`. Send the token as
 `Authorization: Bearer <token>`. `EventSource` and download links that cannot send headers may pass
 `?access_token=<token>` on `GET` requests only; the server redacts it from its access log. Tokens expire after 12 hours and are revoked by `POST /auth/logout`, by a
-role or password change and by deactivating the user. Passwords are hashed with scrypt; login is
+role or password change and by deactivating the user. `username` may
+also be the e-mail address of the account, in any case, when no other account carries it. Passwords
+are hashed with scrypt; login is
 limited per client address and per user name and answers an unknown user and a wrong password the
 same way.
+
+A password that somebody else chose is temporary: the login answer and `GET /auth/me` say
+`must_change_password: true`, and every route but `GET /auth/me`, `GET /me`, `GET /me/preferences`,
+`POST /me/password` and `POST /auth/logout` answers `403 password_change_required` until
+`POST /me/password {current_password, new_password}` has set a new one. `POST /users` and
+`PATCH /users/{id}` take `must_change_password: false` for a service account.
 
 | Permission | admin | auditor | developer | viewer |
 |------------|:-----:|:-------:|:---------:|:------:|

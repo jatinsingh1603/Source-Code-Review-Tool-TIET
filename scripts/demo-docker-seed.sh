@@ -2,12 +2,13 @@
 # Seed a running CodeKavach server with one sample scan so the dashboard has data.
 # Uses the REST API only (curl, no jq) and the offline "mock" provider: no key, no network.
 #
-#   scripts/demo-docker-seed.sh http://127.0.0.1:8080 admin kavach-admin
+#   scripts/demo-docker-seed.sh http://127.0.0.1:8080 admin <password>
 set -euo pipefail
 
 BASE="${1:-http://127.0.0.1:8080}"
 USER_NAME="${2:-admin}"
-PASSWORD="${3:-kavach-admin}"
+PASSWORD="${3:-${CODEKAVACH_ADMIN_PASSWORD:-}}"
+[ -n "$PASSWORD" ] || { echo "give the admin password as the third argument" >&2; exit 2; }
 API="${BASE}/api/v1"
 TIMEOUT="${CODEKAVACH_SEED_TIMEOUT:-300}"
 
@@ -19,6 +20,12 @@ login=$(curl -fsS -X POST "${API}/auth/login" -H 'Content-Type: application/json
   echo "login failed: check the admin password" >&2
   exit 1
 }
+case "$login" in
+  *'"must_change_password":true'*)
+    echo "sign in at ${BASE} once and choose a password, then run this with the new one" >&2
+    exit 1
+    ;;
+esac
 token=$(printf '%s' "$login" | field token)
 [ -n "$token" ] || { echo "no token in login response" >&2; exit 1; }
 auth=(-H "Authorization: Bearer ${token}")

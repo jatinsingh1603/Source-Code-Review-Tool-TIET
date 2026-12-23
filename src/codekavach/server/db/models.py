@@ -39,6 +39,9 @@ class User(ServerBase):
     email: Mapped[str] = mapped_column(String(256), default="")
     role: Mapped[str] = mapped_column(String(16))
     password_hash: Mapped[str] = mapped_column(String(256))
+    # Somebody else chose the password (first start, an administrator, a reset), so the user must
+    # choose their own. Nullable, so an older database gains the column in place: NULL means no.
+    must_change_password: Mapped[bool | None] = mapped_column(default=False)
     active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     last_login: Mapped[datetime | None] = mapped_column(default=None)
@@ -54,6 +57,8 @@ class SessionToken(ServerBase):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     expires_at: Mapped[datetime]
     revoked: Mapped[bool] = mapped_column(default=False)
+    # Opened by single sign-on; NULL (an older row) means no.
+    single_sign_on: Mapped[bool | None] = mapped_column(default=False)
 
 
 class Project(ServerBase):

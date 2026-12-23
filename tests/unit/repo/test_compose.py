@@ -19,8 +19,8 @@ ENV_EXAMPLE = ROOT / ".env.example"
 HELM_VALUES = ROOT / "deploy" / "helm" / "codekavach" / "values.yaml"
 ALLOWLIST = "CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST"
 OLLAMA_VARIABLES = ("OLLAMA_HOST", "CODEKAVACH_OLLAMA_TRUST_TIER", ALLOWLIST)
-# A documented plain value, not a secret: the first-start password, set in .env.
-PLAIN_DEFAULTS = {"CODEKAVACH_ADMIN_PASSWORD"}
+# A switch whose name happens to contain a secret-like word.
+PLAIN_SWITCHES = {"CODEKAVACH_FORCE_PASSWORD_CHANGE"}
 SECRETISH = re.compile(r"KEY|SECRET|PASSPHRASE|TOKEN|PASSWORD|CREDENTIAL")
 
 pytestmark = pytest.mark.unit
@@ -35,11 +35,11 @@ def _compose() -> dict[str, Any]:
 def test_no_default_in_the_file_is_a_secret_value() -> None:
     text = COMPOSE.read_text(encoding="utf-8")
     for name, default in re.findall(r"\$\{(\w+):-([^}]*)\}", text):
-        if SECRETISH.search(name) and name not in PLAIN_DEFAULTS:
+        if SECRETISH.search(name) and name not in PLAIN_SWITCHES:
             assert default == "", f"{name} has a default value"
     for service in _compose()["services"].values():
         for name, value in (service.get("environment") or {}).items():
-            if SECRETISH.search(name) and name not in PLAIN_DEFAULTS:
+            if SECRETISH.search(name) and name not in PLAIN_SWITCHES:
                 assert value in ("", f"${{{name}:-}}") or re.fullmatch(r"\$\{\w+:-\}", value), name
 
 

@@ -10,8 +10,9 @@ pytest.importorskip("uvicorn")
 
 import uvicorn
 
+from codekavach.cli.errors import UsageError
 from codekavach.cli.serve import serve_command
-from codekavach.server.config import ADMIN_PASSWORD_ENV, DEFAULT_ADMIN_PASSWORD
+from codekavach.server.config import ADMIN_PASSWORD_ENV, ADMIN_PASSWORD_FILE_ENV
 
 
 def _banner(
@@ -35,16 +36,33 @@ def test_chosen_password_is_not_printed(
     monkeypatch.setenv(ADMIN_PASSWORD_ENV, chosen)
     out = _banner(tmp_path, monkeypatch, capsys)
     assert chosen not in out
-    assert ADMIN_PASSWORD_ENV in out
+    assert "the password you configured" in out
 
 
-def test_default_password_is_printed_as_a_warning(
+def test_a_generated_password_is_printed_at_the_first_start_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    monkeypatch.delenv(ADMIN_PASSWORD_ENV, raising=False)
+    for name in (ADMIN_PASSWORD_ENV, ADMIN_PASSWORD_FILE_ENV):
+        monkeypatch.delenv(name, raising=False)
     out = _banner(tmp_path, monkeypatch, capsys)
-    assert f"admin / {DEFAULT_ADMIN_PASSWORD}" in out
-    assert "change it" in out
+    file = tmp_path / "data" / "initial-admin-password"
+    password = file.read_text(encoding="utf-8").strip()
+    assert out.count(password) == 1
+    assert "It is shown this once" in out
+    again = _banner(tmp_path, monkeypatch, capsys)
+    assert password not in again
+    assert str(file) in again, "until admin signs in, the banner says where it is"
+    file.unlink()
+    assert "codekavach admin reset-password" in _banner(tmp_path, monkeypatch, capsys)
+
+
+def test_an_unusable_configured_password_is_refused_without_echoing_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv(ADMIN_PASSWORD_ENV, "tiny-one")
+    with pytest.raises(UsageError, match="at least 10 characters") as refused:
+        _banner(tmp_path, monkeypatch, capsys)
+    assert "tiny-one" not in str(refused.value)
 
 
 def test_google_sign_in_is_announced_without_its_secret(

@@ -223,8 +223,6 @@ Not fixed:
   and per user name (10 a minute by default). Ten wrong passwords for `admin` from anywhere block
   the real admin's login for up to a minute, and everybody behind one reverse proxy or NAT shares
   the address counter. There is no per-account back-off beyond that window and no MFA.
-- **The default admin password is public (medium).** Without `CODEKAVACH_ADMIN_PASSWORD` the first
-  start creates `admin` / `kavach-admin` and prints it; nothing forces a change at first login.
 - **The JSON body limit equals the upload limit (low).** Every route accepts a body of up to
   about 201 MiB (the upload limit plus 1 MiB), the unauthenticated login route included; field
   length limits are applied only after the body has been read into memory.

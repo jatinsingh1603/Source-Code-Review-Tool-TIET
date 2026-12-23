@@ -29,7 +29,7 @@ If `ps` stays at `(health: starting)` for more than a minute, run `docker compos
 
 ## 2. Log in
 
-Open `http://127.0.0.1:8080`. Log in as `admin` with the password from `.env` (default `kavach-admin`; the server also prints it in its log at first start). The Overview shows open findings by severity, the privacy score, bytes egressed, the zero-leak check, the trend across scans, the risk matrix, the OWASP heatmap and the privacy guard status. Choose the project in the first pill of the top bar.
+Open `http://127.0.0.1:8080`. Log in as `admin` with the password from `.env`; without one the server generates it and prints it once in its log. Choose your own when asked. The Overview shows open findings by severity, the privacy score, bytes egressed, the zero-leak check, the trend across scans, the risk matrix, the OWASP heatmap and the privacy guard status. Choose the project in the first pill of the top bar.
 
 The project **KavachBank (sample)** is created on first start from `fixtures/kavachbank`, a small banking application with planted vulnerabilities and planted secrets. Its ground truth is in `fixtures/kavachbank/ground-truth/manifest.yaml`.
 

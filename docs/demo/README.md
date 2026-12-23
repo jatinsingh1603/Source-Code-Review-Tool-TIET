@@ -6,7 +6,7 @@ Audience: security people. They will probe the privacy claim harder than anythin
 
 ## Hosted demo (no install)
 
-<https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> is the dashboard published to GitHub Pages in mock mode, for anyone who wants to look before or after the session. It is a static site: every API call is answered in the browser from synthetic sample data (`ui/src/mock`), so nothing is scanned and nothing is sent anywhere. A strip at the top of each page says so and links to [`install.md`](install.md). Sign in as `admin` / `kavach-admin` (or `auditor`, `developer`, `viewer` with `kavach-<role>`), or choose **Try the offline demo**. **Sign in with Google** there is a demo sign-in: it shows the sample data under your own name and needs `https://jatinsingh1603.github.io` among the OAuth client's authorised JavaScript origins. Google sign-in on a real server is optional and off by default ([`deploy.md`](../guide/deploy.md#google-sign-in)). The [Pages workflow](../../.github/workflows/pages.yml) republishes it on every push to `main` that changes `ui/`.
+<https://jatinsingh1603.github.io/Source-Code-Review-Tool-TIET/> is the dashboard published to GitHub Pages in mock mode, for anyone who wants to look before or after the session. It is a static site: every API call is answered in the browser from synthetic sample data (`ui/src/mock`), so nothing is scanned and nothing is sent anywhere. A strip at the top of each page says so and links to [`install.md`](install.md). Sign in as `admin` / `kavach-admin` (or `auditor`, `developer`, `viewer` with `kavach-<role>`), or choose **Explore the preview**; no account exists there. **Sign in with Google** there is a demo sign-in: it shows the sample data under your own name and needs `https://jatinsingh1603.github.io` among the OAuth client's authorised JavaScript origins. Google sign-in on a real server is optional and off by default ([`deploy.md`](../guide/deploy.md#google-sign-in)). The [Pages workflow](../../.github/workflows/pages.yml) republishes it on every push to `main` that changes `ui/`.
 
 | | Hosted demo (GitHub Pages) | Docker or local install |
 |---|---|---|
@@ -83,7 +83,7 @@ Do this the day before and again 30 minutes before. Tick each item; if one fails
 A dashboard with history is more convincing than an empty one. With the server running (`docker compose up -d` or `uv run codekavach serve`), from a checkout:
 
 ```console
-$ export CODEKAVACH_ADMIN_PASSWORD=...          # the admin password from .env; omit for the default
+$ export CODEKAVACH_ADMIN_PASSWORD=...          # the password you chose at the first sign-in
 $ uv run python scripts/seed_demo.py            # two to five minutes; add --url http://host:8080 for another address
 KavachBank (sample)
   KavachBank at L1: completed, 59 findings (11 critical, 26 high), 14 payloads, 0 blocked

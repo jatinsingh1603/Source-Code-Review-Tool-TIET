@@ -47,6 +47,7 @@ def user_json(user: User, *, role: str, tenant_id: str) -> dict[str, Any]:
         "tenant_id": tenant_id,
         "operator": Permission.settings_write in permissions,
         "active": user.active,
+        "must_change_password": bool(user.must_change_password),
         "created_at": as_utc(user.created_at),
         "last_login": as_utc(user.last_login),
         "permissions": sorted(str(item) for item in permissions),
@@ -67,6 +68,8 @@ def own_json(session: Session, user: User, principal: Principal) -> dict[str, An
         if item.tenant_id in names
     ]
     body = user_json(user, role=principal.role, tenant_id=principal.tenant_id)
+    # What this session has to do, which is not the stored flag after a single sign-on.
+    body["must_change_password"] = principal.password_change_required
     return {**body, "organisations": organisations}
 
 

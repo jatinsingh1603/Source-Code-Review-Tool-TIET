@@ -36,6 +36,7 @@ _KIND_OF: Final = {"SECRET": "secret", "PII": "pii", "TERM": "literal"}
 # Server variables that are not configuration and must not reach a scan's loader.
 SERVER_ONLY_VARIABLES: Final = (
     "CODEKAVACH_ADMIN_PASSWORD",
+    "CODEKAVACH_FORCE_PASSWORD_CHANGE",
     "CODEKAVACH_SERVER_",
     "CODEKAVACH_GOOGLE_",
     "CODEKAVACH_OIDC_",

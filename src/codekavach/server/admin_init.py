@@ -7,7 +7,8 @@ command read from standard input. Without a named organisation that is the defau
 administrators also run the server; an administrator of any other organisation gets no role outside
 it. It refuses to run a second time for the same organisation
 unless ``force`` is given, which then sets the administrator's password and role again. The
-password is never printed or logged.
+password is never printed or logged, and it is temporary: the administrator chooses their own at
+the first sign-in.
 """
 
 import re
@@ -16,7 +17,8 @@ from typing import Final
 
 from sqlalchemy import func, select
 
-from codekavach.server.auth.passwords import hash_password
+from codekavach.server.auth.passwords import hash_password, password_problem
+from codekavach.server.auth.tokens import revoke_user_tokens
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import Membership, User
@@ -45,6 +47,8 @@ def init_admin(
         raise ValueError("give the administrator's e-mail address (64 characters at most)")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", tenant_slug):
         raise ValueError("the organisation's short name uses lower-case letters, digits and -")
+    if (problem := password_problem(password)) is not None:
+        raise ValueError(f"the password {problem}")
     config.prepare()
     db = Database(config.db_path, url=config.database_url)
     try:
@@ -74,11 +78,14 @@ def init_admin(
                     email=address,
                     role="viewer",  # add_member raises it for the default organisation
                     password_hash=hash_password(password),
+                    must_change_password=True,
                 )
                 session.add(user)
                 session.flush()
             else:
+                revoke_user_tokens(session, user.id)
                 user.password_hash = hash_password(password)
+                user.must_change_password = True
                 user.active = True
             add_member(session, TenantId(tenant.id), user.id, "admin")
         return outcome

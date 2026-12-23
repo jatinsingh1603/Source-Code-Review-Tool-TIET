@@ -83,8 +83,8 @@ if [ "${MODE}" = docker ]; then
 
 Installed. Next steps:
   cd ${TARGET}
-  edit .env (set CODEKAVACH_ADMIN_PASSWORD)
   docker compose up -d --no-build                   # dashboard on http://127.0.0.1:8080
+  docker compose logs codekavach                    # shows the first password of "admin", once
 Offline providers: mock, replay, or a local Ollama model (compose profile airgapped); check a
 weight file first with ${HERE}/install.sh --model FILE.
 EOF

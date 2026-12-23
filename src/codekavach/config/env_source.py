@@ -54,6 +54,8 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_LOG_THIRD_PARTY",
         # E32/E39: the dashboard server and its container (compose sets these for every process)
         "CODEKAVACH_ADMIN_PASSWORD",
+        "CODEKAVACH_ADMIN_PASSWORD_FILE",
+        "CODEKAVACH_FORCE_PASSWORD_CHANGE",
         "CODEKAVACH_AGENTROUTER_API_KEY",
         "CODEKAVACH_DEV",
         "CODEKAVACH_GOOGLE_ALLOWED_DOMAINS",
@@ -118,7 +120,13 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         "CODEKAVACH_LOG_THIRD_PARTY": "Show log events of third-party libraries when true.",
         # The two names below are variable names, not values.
         "CODEKAVACH_ADMIN_PASSWORD": (  # pragma: allowlist secret
-            "Server: password of the admin account made on first start."
+            "Server: first password of the admin account; unset, the server generates one."
+        ),
+        "CODEKAVACH_ADMIN_PASSWORD_FILE": (  # pragma: allowlist secret
+            "Server: file that holds the first password of the admin account."
+        ),
+        "CODEKAVACH_FORCE_PASSWORD_CHANGE": (  # pragma: allowlist secret
+            "Server: 0 lets accounts keep a password that somebody else set for them."
         ),
         "CODEKAVACH_AGENTROUTER_API_KEY": (  # pragma: allowlist secret
             "Secret: API key of the agentrouter provider."

@@ -13,12 +13,13 @@ You need one of two things.
 ```console
 $ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
 $ cd codekavach
-$ cp .env.example .env          # set CODEKAVACH_ADMIN_PASSWORD
+$ cp .env.example .env
 $ docker compose up -d --build
 $ docker compose ps             # wait for (healthy)
+$ docker compose logs codekavach   # shows the first password of admin, once
 ```
 
-Open <http://127.0.0.1:8080> and log in as `admin` with the password from `.env`. If you did not set one, the default is `kavach-admin`; change it under **Admin, Users** after the first login.
+Open <http://127.0.0.1:8080> and log in as `admin` with the password from the log, or the one you put in `.env` as `CODEKAVACH_ADMIN_PASSWORD`. You choose a new password at once; see [First sign-in](deploy.md#first-sign-in). Later you can sign in with your user name or your e-mail address.
 
 **uv (command line, or the server from a checkout).** [uv](https://docs.astral.sh/uv/) installs Python 3.12 for you.
 

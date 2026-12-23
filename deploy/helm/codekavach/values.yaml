@@ -28,8 +28,9 @@ secrets:
   existingSecret: codekavach-secrets
   # Keys read from that Secret into the environment. A missing optional key is ignored.
   keys:
+    # Optional: without it the server generates the first admin password in the data volume.
     - name: CODEKAVACH_ADMIN_PASSWORD
-      optional: false
+      optional: true
     # Optional: without it the server generates a passphrase in the data volume.
     - name: CODEKAVACH_SERVER_VAULT_PASSPHRASE
       optional: true

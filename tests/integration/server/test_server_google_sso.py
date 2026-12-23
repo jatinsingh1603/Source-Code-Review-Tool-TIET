@@ -19,6 +19,7 @@ from codekavach.server.app import create_app
 from codekavach.server.auth import google
 from codekavach.server.config import ServerConfig
 from codekavach.server.middleware import ACCESS_LOGGER
+from tests.support.server import ADMIN_PASSWORD
 
 API = "/api/v1"
 CLIENT_ID = "test-client.apps.googleusercontent.com"
@@ -28,7 +29,8 @@ BASE = "http://testserver"
 def _config(tmp_path: Any, sso: google.GoogleSso | None, attempts: int = 1000) -> ServerConfig:
     return ServerConfig(
         # pragma: allowlist nextline secret
-        data_dir=tmp_path, ui_dir=None, workers=1, admin_password="kavach-admin",
+        data_dir=tmp_path, ui_dir=None, workers=1, admin_password=ADMIN_PASSWORD,
+        force_password_change=False,
         login_attempts_per_minute=attempts, google=sso,
     )  # fmt: skip
 
@@ -269,7 +271,7 @@ def test_existing_user_keeps_their_role(flow: Flow, tmp_path: Any) -> None:
     client = first.client
     admin = client.post(
         f"{API}/auth/login",
-        json={"username": "admin", "password": "kavach-admin"},  # pragma: allowlist secret
+        json={"username": "admin", "password": ADMIN_PASSWORD},  # pragma: allowlist secret
     ).json()["token"]
     headers = {"Authorization": f"Bearer {admin}"}
     users = client.get(f"{API}/users", headers=headers).json()
@@ -301,7 +303,7 @@ def test_the_callback_query_is_kept_out_of_the_access_log(
 
 
 def _admin_headers(client: TestClient) -> dict[str, str]:
-    login = client.post(f"{API}/auth/login", json={"username": "admin", "password": "kavach-admin"})
+    login = client.post(f"{API}/auth/login", json={"username": "admin", "password": ADMIN_PASSWORD})
     return {"Authorization": f"Bearer {login.json()['token']}"}
 
 
