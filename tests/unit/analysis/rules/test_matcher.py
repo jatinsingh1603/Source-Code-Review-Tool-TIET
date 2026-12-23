@@ -1,5 +1,6 @@
 """The structural matcher: compilation, binding, constraints, clauses and taint (E16-02)."""
 
+import keyword
 import string
 from typing import Any
 
@@ -363,7 +364,7 @@ def test_without_a_taint_engine_the_sink_patterns_match_and_are_marked() -> None
 # --- the structural property ---------------------------------------------------------------
 
 identifiers = st.text(alphabet=string.ascii_lowercase, min_size=3, max_size=10).filter(
-    lambda name: name not in {"def", "for", "not", "and", "del", "try", "pass", "none", "true"}
+    lambda name: not keyword.iskeyword(name) and not keyword.issoftkeyword(name)
 )
 
 

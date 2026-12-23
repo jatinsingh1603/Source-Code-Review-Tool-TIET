@@ -1,10 +1,9 @@
 {
-  "certain_candidates": 5,
-  "certain_matched": 4,
+  "certain_candidates": 6,
+  "certain_matched": 5,
   "engine_version": "0.1.0.dev0",
   "measured_on": "2026-12-23",
   "missed": [
-    "KB-VULN-002",
     "KB-VULN-005"
   ],
   "negative_control_hits": 1,
@@ -12,7 +11,7 @@
   "per_class": {
     "command_injection": {
       "control_hits": 0,
-      "found": 0,
+      "found": 1,
       "planted": 1
     },
     "insecure_deserialisation": {
@@ -41,10 +40,10 @@
       "planted": 1
     }
   },
-  "planted_found": 4,
+  "planted_found": 5,
   "planted_in_scope": 6,
-  "precision": 0.8,
-  "recall": 0.6666666666666666,
+  "precision": 0.8333333333333334,
+  "recall": 0.8333333333333334,
   "uncertain_candidates": 1,
   "unmatched_certain": [
     "services/web/renderer.js:22"

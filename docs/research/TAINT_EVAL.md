@@ -15,26 +15,26 @@ authorisation and IDOR are rule or semantic findings and are not scored here.
 
 ## Result
 
-Engine version 0.1.0.dev0, measured on 2026-12-23: recall 0.67, precision 0.80.
+Engine version 0.1.0.dev0, measured on 2026-12-23: recall 0.83, precision 0.83.
 The test fails if a later change gives a lower figure than the recorded one.
 
 | Measure | Value |
 |---|---|
 | Planted weaknesses in scope | 6 |
-| Found | 4 (recall 0.67) |
-| Certain candidates in the scored classes | 5, of which 4 match a planted weakness (precision 0.80) |
+| Found | 5 (recall 0.83) |
+| Certain candidates in the scored classes | 6, of which 5 match a planted weakness (precision 0.83) |
 | Uncertain candidates | 1 |
 | Negative controls in scope | 6, with 1 certain hit |
 
-Found: SQL injection (KB-VULN-001), path traversal (003), SSRF (004, which needs the cross-file
+Found: SQL injection (KB-VULN-001), command injection (002, from the JSON body a handler in another
+file reads with `request.get_json()`), path traversal (003), SSRF (004, which needs the cross-file
 summary: the route handler is in one file and the request is in another), reflected XSS (010).
 
-## Misses and the false positive, explained
+## The miss and the false positive, explained
 
-* KB-VULN-002 (command injection in `reports.py`) and KB-VULN-005 (`pickle.loads` in
-  `serialisation.py`): in the sample, the vulnerable function is a plain helper taking its data as
-  a parameter and nothing in the project calls it from a handler. Without a caller or a framework
-  entry point the parameter has no source, so the engine reports no flow. This is the intended
+* KB-VULN-005 (`pickle.loads` in `serialisation.py`): in the sample, the vulnerable function is a
+  plain helper taking its data as a parameter and nothing in the project calls it from a handler.
+  Without a caller or a framework entry point the parameter has no source, so the engine reports no flow. This is the intended
   behaviour of an entry-point-seeded analysis and is the recall cost of it; a library-mode
   setting that seeds every public parameter is a possible follow-up and would trade precision.
 * The one control hit is KB-SAFE-010 (`renderGreetingSafely`, `escapeHtml(req.query.name)`): the
@@ -48,3 +48,21 @@ One small synthetic application with one planted instance per class: the figures
 measurement, not an estimate of production performance. The public benchmark subsets (OWASP
 Benchmark and similar) are not run here; they are fetched at test time under the licence rule of
 the issue and are not part of this result.
+
+## What the engine does not follow
+
+A flow through one of these is missed, so the absence of a taint finding is not a proof:
+
+* an override in a subclass when the code only names the base class, interface or abstract class (an
+  injected `Repository` that another class implements), Python properties, and a variable that can
+  hold objects of two classes (the first one counts);
+* methods of an object that a function builds and returns (`module.exports = () => ({ run() {} })`),
+  `Object.assign(exports, ...)`, and names computed at run time;
+* the parameter of a callback that the library fills from an argument
+  (`[value].forEach((item) => run(item))`), and what an inner function assigns to a variable of the
+  function around it;
+* text given to a TypeORM query builder method such as `.where(text)`; `query` is covered.
+
+The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
+`typeof`, a value formatted by `pg-format`, a click option with a numeric type, and one entry of a
+Python dictionary when another entry of it is outside data.
