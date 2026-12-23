@@ -131,6 +131,8 @@ export default function ProvidersPage() {
                         {c}
                       </span>
                     ))}
+                    {p.terms?.aggregator && <span className="chip">{t("providersPage.intermediary")}</span>}
+                    {p.terms?.verified === false && <span className="chip">{t("providersPage.terms_not_verified")}</span>}
                     {settings?.default_provider === p.id && <span className="chip fixed">{t("providersPage.default")}</span>}
                   </div>
                   {p.hint && <p className="sub">To use this provider, {p.hint}.</p>}
@@ -172,6 +174,12 @@ export default function ProvidersPage() {
                       {p.trust_tier ?? (p.local ? "local" : "remote")}
                       {p.min_level ? ` · needs ${p.min_level} or stricter` : ""}
                     </dd>
+                    {p.retention_note && (
+                      <>
+                        <dt>{t("providersPage.data_use")}</dt>
+                        <dd className="xs">{p.retention_note}</dd>
+                      </>
+                    )}
                     <dt>{t("providersPage.cost")}</dt>
                     <dd className={p.local ? undefined : "faint"}>{p.kind === "mock" || p.kind === "replay" ? "None" : p.local ? "Your hardware" : "Not tracked in this build"}</dd>
                   </dl>

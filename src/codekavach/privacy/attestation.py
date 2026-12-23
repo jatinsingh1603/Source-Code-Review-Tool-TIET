@@ -22,6 +22,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from codekavach.config import Settings
+from codekavach.config.provider_terms import recipient_of
 from codekavach.core.log import get_logger
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import PrivacyLevel, TrustTier
@@ -73,6 +74,7 @@ class Attestation(BaseModel):
     provider: str | None = None
     model: str | None = None
     provider_tier: str = "local"
+    provider_terms: str | None = None  # who receives payloads and what they keep
     payloads: int = 0
     blocked: int = 0
     withheld: int = 0
@@ -125,6 +127,7 @@ class Attestation(BaseModel):
             "provider": self.provider,
             "model": self.model,
             "provider_tier": self.provider_tier,
+            "provider_terms": self.provider_terms,
             "withheld": self.withheld,
             "levels_by_candidate": self.levels_by_candidate,
             "policy_hash": self.policy_hash,
@@ -216,6 +219,8 @@ def _text(att: dict[str, Any]) -> str:
         _chain_line(att),
         _score_line(att["score"]),
     ]
+    if att["terms"]:
+        lines.append(f"Provider {att['provider']}: {att['terms']}")
     if att["local"] and att["entries"]:
         lines.append(
             "The provider answered inside the trust boundary: the ledger shows what would have "
@@ -380,6 +385,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     else:
         leak = f"{count_words(len(terms), 'term')}, {count_words(occurrences, 'occurrence')}"
     local = tier is TrustTier.LOCAL
+    provider_terms = recipient_of(provider, settings) if provider else None
     text = _text(
         {
             "scan_id": scan_id,
@@ -400,6 +406,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "policy_hash": next(iter(hashes))[:16] if len(hashes) == 1 else None,
             "score": score.score,
             "local": local,
+            "terms": provider_terms,
         }
     )
     return Attestation(
@@ -408,6 +415,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         provider=provider,
         model=model,
         provider_tier=tier.value,
+        provider_terms=provider_terms,
         payloads=count,
         blocked=blocked,
         withheld=withheld,

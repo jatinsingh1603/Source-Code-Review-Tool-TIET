@@ -318,7 +318,8 @@
   <tr><th scope="row">Privacy level (default)</th><td>{{ att.default_level }}</td></tr>
   {% for pattern, level in att.levels %}<tr><th scope="row">Path pattern {{ pattern }}</th><td>{{ level }}</td></tr>{% endfor %}
   <tr><th scope="row">Provider and model</th><td>{{ att.provider or 'none' }} / {{ att.model or 'none' }} ({{ 'local' if att.provider_is_local else 'remote' }})</td></tr>
-  <tr><th scope="row">Policy hash</th><td class="hash">{{ att.policy_text }}</td></tr>
+  {% if att.provider_terms %}<tr><th scope="row">Recipient of payloads</th><td>{{ att.provider_terms }}</td></tr>
+  {% endif %}  <tr><th scope="row">Policy hash</th><td class="hash">{{ att.policy_text }}</td></tr>
   {% for group, level, count in att.levels_by_path_group %}<tr><th scope="row">Candidates under {{ group }}</th><td>{{ level }}: {{ count }}</td></tr>{% endfor %}
   {% for provider, level in att.levels_by_provider %}<tr><th scope="row">Sent to {{ provider }}</th><td>{{ level }}</td></tr>{% endfor %}
   <tr><th scope="row">Never-send candidates</th><td>{{ att.never_send_paths }}</td></tr>

@@ -504,6 +504,12 @@
       "line": null,
       "source": null
     },
+    "llm.provider_terms_file": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "llm.providers.mock.allow_insecure_http": {
       "contributors": [],
       "layer": "default",
@@ -1753,6 +1759,7 @@
       "max_retries": 2,
       "model": null,
       "prompt_version": null,
+      "provider_terms_file": null,
       "providers": {
         "mock": {
           "allow_insecure_http": false,

@@ -211,6 +211,8 @@ READ_THROUGH = {
 }
 # Checked when the configuration is loaded, and that check is all they are for.
 ONLY_VALIDATION = {("ProviderSettings", "allow_insecure_http")}
+# Read by codekavach.config.provider_terms, which every description of a provider goes through.
+READ_IN_CONFIG = {("LLMSettings", "provider_terms_file")}
 # The kind has no adapter in this build (docs/reference/providers.md says so), so it cannot run.
 NO_ADAPTER = {("ProviderSettings", "command")}
 
@@ -232,7 +234,7 @@ def test_every_setting_has_a_reader() -> None:
     for model in (LLMSettings, ProviderSettings, BudgetSettings, DefenceSettings):
         for name in model.model_fields:
             key = (model.__name__, name)
-            if key in ONLY_VALIDATION | NO_ADAPTER:
+            if key in ONLY_VALIDATION | READ_IN_CONFIG | NO_ADAPTER:
                 continue
             if READ_THROUGH.get(key, name) not in read:
                 unread.append(".".join(key))

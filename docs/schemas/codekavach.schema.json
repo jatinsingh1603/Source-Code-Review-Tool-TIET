@@ -1361,6 +1361,22 @@
           "description": "Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version.",
           "title": "Prompt Version"
         },
+        "provider_terms_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider.",
+          "title": "Provider Terms File",
+          "x-ck-restricted": true,
+          "x-ck-volatile": true
+        },
         "providers": {
           "additionalProperties": {
             "$ref": "#/$defs/ProviderSettings"

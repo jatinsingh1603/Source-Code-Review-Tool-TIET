@@ -4,10 +4,10 @@
 *  lab          ollama     qwen2.5-coder:7b  yes      local     127.0.0.1          local   L1         not-required  missing
    agentrouter  openai     gpt-5.6-sol       yes      remote    agentrouter.org    public  L3         not-set       missing
    ollama       ollama     -                 yes      local     127.0.0.1          local   L1         not-required  missing
-mock: Runs on this machine; nothing is retained by a third party.
-primary: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
+mock: Answers on this machine; nothing is sent to a provider.
+primary: Hosted by Anthropic: payloads leave the machine. Anthropic keeps requests and answers for up to 30 days; it does not train on them without your permission. Zero retention is possible after approval; not covered: Claude Opus 5.6, Claude Fable 5 to 5.2 and Claude Mythos 5 to 5.2, unless your organisation qualifies; content flagged as a violation of the usage policy, kept for up to 2 years. Read on 2026-12-24: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention.
 lab: Runs on this machine; nothing is retained by a third party.
-agentrouter: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
+agentrouter: Intermediary: AgentRouter receives every payload in addition to the vendor of the model and is an additional data processor. Terms not verified: read the retention and training terms of AgentRouter before you send code. The preset sends the client identification headers of the Codex CLI, because the gateway refuses other clients: confirm that the gateway permits this before you use it.
 ollama: Runs on this machine; nothing is retained by a third party.
 agentrouter: not configured; set CODEKAVACH_AGENTROUTER_API_KEY to the API key, or CODEKAVACH_AGENTROUTER_API_KEY_FILE to the path of a file holding it; the key value is never shown
 ollama: not configured; set OLLAMA_HOST to the address of the server and CODEKAVACH_OLLAMA_MODEL to a model it has pulled

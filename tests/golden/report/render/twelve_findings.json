@@ -2199,6 +2199,7 @@
     "policy_hashes_seen": 0,
     "provider": "mock",
     "provider_is_local": true,
+    "provider_terms": null,
     "requests_blocked": 0,
     "requests_sent": 0,
     "retention": "kept until the vault is destroyed",

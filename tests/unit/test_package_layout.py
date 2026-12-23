@@ -418,6 +418,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.config.plaintext",
         "codekavach.config.profiles",
         "codekavach.config.provenance",
+        "codekavach.config.provider_terms",
         "codekavach.config.render",
         "codekavach.config.schema",
         "codekavach.config.orgpolicy.discovery",

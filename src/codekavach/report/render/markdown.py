@@ -212,6 +212,7 @@ def _tail_lines(doc: ReportDocument) -> list[str]:
         "",
         f"- Privacy level: {md(att.default_level)}; provider {md(att.provider or 'none')} / "
         f"{md(att.model or 'none')}",
+        *([f"- Recipient of payloads: {md(att.provider_terms)}"] if att.provider_terms else []),
         f"- Ledger entries: {att.ledger_entries}; sent {att.requests_sent}, blocked "
         f"{att.requests_blocked}",
         f"- Ledger head: `{md(att.ledger_head_hash or 'none')}`; chain {md(att.chain_text)}",

@@ -139,9 +139,9 @@ def test_tier_derivation_table(kind: ProviderKind, host: str) -> None:
     provider = llm(p={"kind": kind, **fields}).providers["p"]
     if kind in {ProviderKind.MOCK, ProviderKind.REPLAY}:
         expected = TrustTier.LOCAL
-    elif kind in {ProviderKind.OPENAI_COMPATIBLE, ProviderKind.LITELLM, ProviderKind.OLLAMA}:
+    elif kind in {ProviderKind.OPENAI_COMPATIBLE, ProviderKind.OLLAMA}:
         expected = TrustTier.LOCAL if host in LOOPBACK else TrustTier.PUBLIC
-    else:
+    else:  # a LiteLLM proxy passes payloads on, wherever it runs (ADR-0017)
         expected = TrustTier.PUBLIC
     assert provider.effective_trust_tier is expected
     assert provider.is_remote is (expected is TrustTier.PUBLIC)

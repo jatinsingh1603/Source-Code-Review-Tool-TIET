@@ -59,6 +59,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0014](0014-server-roles-are-held-per-organisation.md) | Server roles are held per organisation | Proposed | 2026-12-23 | | #273 (E33-03) |
 | [0015](0015-public-security-values-in-payloads.md) | Public security values in payloads | Proposed | 2026-12-23 | | #253 (E26-02) |
 | [0016](0016-files-that-ship-beside-the-code.md) | Files that ship beside the code | Accepted | 2026-12-24 | | #287 (E39-01) |
+| [0017](0017-provider-terms-are-data.md) | Provider terms are data, and an intermediary is a processor | Proposed | 2026-12-24 | | #241 (E22-01) |
 
 ### Amendment records
 

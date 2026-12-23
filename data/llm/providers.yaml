@@ -1,0 +1,158 @@
+# What each provider kind and preset does with the payloads it receives (E22-04).
+#
+# Read by codekavach.config.provider_terms. An entry records what the provider's own page said on
+# the day it was read ("checked"); it is not a contract and not advice. Contracts differ and pages
+# change: check yours. Where nobody has read a page, "checked" is left out and every fact is
+# "unknown", which is shown as "terms not verified". Never fill in a value you did not read.
+#
+#   hosting         offline (answers on this machine), self (a server you run), vendor (the company
+#                   that runs the model), aggregator (an intermediary that passes payloads on to a
+#                   model vendor and so is one more data processor) or depends (on base_url)
+#   hosts           the hosts these terms are about; * matches any characters
+#   retention_days  the longest time in days that requests and answers are kept in normal use,
+#                   depends (see note) or unknown
+#   training        no (not without your permission), depends or unknown
+#   zero_retention  agreement (after approval), self-service, depends, not-found (the page names
+#                   none) or unknown; zero_retention_exclusions says what such a programme leaves out
+#
+# An operator replaces entries with a file of the same form (llm.provider_terms_file).
+schema_version: 1
+kinds:
+  anthropic:
+    operator: Anthropic
+    hosting: vendor
+    hosts: [api.anthropic.com]
+    retention_days: 30
+    training: "no"
+    zero_retention: agreement
+    zero_retention_exclusions:
+      - Claude Opus 5.6, Claude Fable 5 to 5.2 and Claude Mythos 5 to 5.2, unless your organisation qualifies
+      - content flagged as a violation of the usage policy, kept for up to 2 years
+    docs_url: https://platform.claude.com/docs/en/manage-claude/api-and-data-retention
+    checked: 2026-12-24
+  openai:
+    operator: OpenAI
+    hosting: vendor
+    hosts: [api.openai.com, "*.api.openai.com"]
+    retention_days: 30
+    training: "no"
+    zero_retention: agreement
+    zero_retention_exclusions:
+      - endpoints that keep state, such as files, conversations and fine-tuning
+    docs_url: https://developers.openai.com/api/docs/guides/your-data
+    checked: 2026-12-24
+  gemini:
+    operator: Google
+    hosting: vendor
+    hosts: [generativelanguage.googleapis.com]
+    retention_days: depends
+    training: depends
+    zero_retention: not-found
+    note: >-
+      On the unpaid service Google uses requests and answers to improve its products and people may
+      read them, so use a paid key; the paid service logs them for a limited time that the page does
+      not state.
+    docs_url: https://ai.google.dev/gemini-api/terms
+    checked: 2026-12-24
+  xai:
+    operator: xAI
+    hosting: vendor
+    hosts: [api.x.ai, "*.api.x.ai"]
+    retention_days: 30
+    training: "no"
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - the batch, files and collections APIs and deferred completions, which are then unavailable
+    docs_url: https://docs.x.ai/developers/faq/security
+    checked: 2026-12-24
+  bedrock:
+    operator: Amazon Web Services
+    hosting: vendor
+    hosts: ["bedrock-runtime.*.amazonaws.com"]
+    retention_days: depends
+    training: unknown
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - models that require retention, such as Claude Opus 5.6, which keep up to 30 days unless your account is approved
+    note: >-
+      Retention follows the data retention mode of the account and the model; mode none keeps
+      nothing. Content is not shared with the vendor of the model.
+    docs_url: https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html
+    checked: 2026-12-24
+  azure-openai:
+    operator: Microsoft
+    hosting: vendor
+    hosts: ["*.openai.azure.com", "*.services.ai.azure.com", "*.cognitiveservices.azure.com"]
+    retention_days: depends
+    training: "no"
+    zero_retention: agreement
+    zero_retention_exclusions:
+      - models first offered on or after 15 January 2027, for which modified abuse monitoring ends
+    note: >-
+      Prompts and answers that abuse monitoring flags may be stored for human review; the page does
+      not state for how long.
+    docs_url: https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy
+    checked: 2026-12-24
+  vertex:
+    operator: Google Cloud
+    hosting: vendor
+    hosts: [aiplatform.googleapis.com, "*-aiplatform.googleapis.com"]
+    retention_days: depends
+    training: "no"
+    zero_retention: depends
+    zero_retention_exclusions:
+      - partner models, which follow the programme of their vendor
+    note: >-
+      Caches are kept for up to 24 hours, and Google may log prompts to detect abuse. Some partner
+      models, such as Claude Opus 5.6, keep requests for up to 30 days.
+    docs_url: https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention
+    checked: 2026-12-24
+  ollama:
+    operator: you
+    hosting: self
+  openai-compatible:
+    operator: whoever runs the server at base_url
+    hosting: depends
+  litellm:
+    operator: whoever runs the LiteLLM proxy
+    hosting: aggregator
+    note: What the models behind the proxy keep is decided by their vendors.
+  cli-bridge:
+    operator: whoever the command line tool sends to
+    hosting: depends
+  mock:
+    operator: this machine
+    hosting: offline
+  replay:
+    operator: this machine
+    hosting: offline
+presets:
+  agentrouter:
+    operator: AgentRouter
+    hosting: aggregator
+    hosts: [agentrouter.org]
+    note: >-
+      The preset sends the client identification headers of the Codex CLI, because the gateway
+      refuses other clients: confirm that the gateway permits this before you use it.
+  openrouter:
+    operator: OpenRouter
+    hosting: aggregator
+    hosts: [openrouter.ai]
+    retention_days: depends
+    training: depends
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - plugins and tools, which follow the terms of whoever runs them
+    note: >-
+      OpenRouter says that it stores no prompts unless you switch logging on; the company that
+      serves the model follows its own policy, which differs per model.
+    docs_url: https://openrouter.ai/docs/guides/privacy/provider-logging
+    checked: 2026-12-24
+  openai: {same_as: openai}
+  anthropic: {same_as: anthropic}
+  gemini: {same_as: gemini}
+  xai: {same_as: xai}
+  ollama: {same_as: ollama}
+  ollama-openai: {same_as: ollama}
+  lmstudio: {same_as: ollama}
+  vllm: {same_as: ollama}

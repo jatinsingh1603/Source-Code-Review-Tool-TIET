@@ -573,6 +573,7 @@ def build_docx(  # noqa: PLR0912, PLR0915
             [
                 ("Privacy level", att.default_level),
                 ("Provider / model", f"{att.provider or 'none'} / {att.model or 'none'}"),
+                *((("Recipient of payloads", att.provider_terms),) if att.provider_terms else ()),
                 ("Ledger entries", str(att.ledger_entries)),
                 ("Payloads sent / blocked", f"{att.requests_sent} / {att.requests_blocked}"),
                 ("Tokens (prompt / completion)", f"{att.tokens_prompt} / {att.tokens_completion}"),

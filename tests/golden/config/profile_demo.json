@@ -126,6 +126,7 @@
     "max_retries": 2,
     "model": null,
     "prompt_version": null,
+    "provider_terms_file": null,
     "providers": {
       "mock": {
         "allow_insecure_http": false,

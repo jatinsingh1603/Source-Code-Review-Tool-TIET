@@ -138,6 +138,8 @@ class PrivacyAttestation(KavachModel):
     provider: str | None = None
     model: str | None = None
     provider_is_local: bool = True
+    # Who received the payloads and what they keep; None when they stayed on the machine.
+    provider_terms: str | None = None
     offline_notice: str | None = None
     disclosure: tuple[tuple[str, str], ...] = ()
     ledger_head_hash: str | None = None

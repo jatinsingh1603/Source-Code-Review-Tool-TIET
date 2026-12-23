@@ -20,21 +20,38 @@ Every provider kind CodeKavach knows, the wire format its adapter speaks, and ho
 | `vertex` | Google Vertex AI | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `xai` | xAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 
-## Retention notes
+## Retention, training and processors
 
-- `anthropic`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `azure-openai`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `bedrock`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `cli-bridge`: Not available in this build.
-- `gemini`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `litellm`: Retention depends on where base_url points: local servers keep nothing off the machine, hosted gateways follow their own terms.
-- `mock`: Runs on this machine; nothing is retained by a third party.
-- `ollama`: Runs on this machine; nothing is retained by a third party.
-- `openai`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `openai-compatible`: Retention depends on where base_url points: local servers keep nothing off the machine, hosted gateways follow their own terms.
-- `replay`: Runs on this machine; nothing is retained by a third party.
-- `vertex`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
-- `xai`: Hosted: payloads leave the machine; check the vendor's data-retention and training terms for your account before use.
+What each provider's own page said on the day it was read. It is not a contract: check yours. "unknown" means that nobody has read a page, so the terms are not verified. An intermediary passes payloads on to the vendor of the model and is an additional data processor. `llm.provider_terms_file` replaces entries with your own.
+
+| provider | operator | intermediary | days kept | trains | zero retention | read |
+|----------|----------|--------------|-----------|--------|----------------|------|
+| kind `anthropic` | Anthropic | no | 30 | no | agreement | [2026-12-24](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) |
+| kind `azure-openai` | Microsoft | no | depends | no | agreement | [2026-12-24](https://learn.microsoft.com/en-us/azure/foundry/responsible-ai/openai/data-privacy) |
+| kind `bedrock` | Amazon Web Services | no | depends | unknown | self-service | [2026-12-24](https://docs.aws.amazon.com/bedrock/latest/userguide/data-retention.html) |
+| kind `gemini` | Google | no | depends | depends | not-found | [2026-12-24](https://ai.google.dev/gemini-api/terms) |
+| kind `litellm` | whoever runs the LiteLLM proxy | yes | unknown | unknown | unknown | not read |
+| kind `openai` | OpenAI | no | 30 | no | agreement | [2026-12-24](https://developers.openai.com/api/docs/guides/your-data) |
+| kind `vertex` | Google Cloud | no | depends | no | depends | [2026-12-24](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention) |
+| kind `xai` | xAI | no | 30 | no | self-service | [2026-12-24](https://docs.x.ai/developers/faq/security) |
+| preset `agentrouter` | AgentRouter | yes | unknown | unknown | unknown | not read |
+| preset `openrouter` | OpenRouter | yes | depends | depends | self-service | [2026-12-24](https://openrouter.ai/docs/guides/privacy/provider-logging) |
+
+- kind `anthropic`: zero retention leaves out Claude Opus 5.6, Claude Fable 5 to 5.2 and Claude Mythos 5 to 5.2, unless your organisation qualifies.
+- kind `anthropic`: zero retention leaves out content flagged as a violation of the usage policy, kept for up to 2 years.
+- kind `azure-openai`: zero retention leaves out models first offered on or after 15 January 2027, for which modified abuse monitoring ends.
+- kind `azure-openai`: Prompts and answers that abuse monitoring flags may be stored for human review; the page does not state for how long.
+- kind `bedrock`: zero retention leaves out models that require retention, such as Claude Opus 5.6, which keep up to 30 days unless your account is approved.
+- kind `bedrock`: Retention follows the data retention mode of the account and the model; mode none keeps nothing. Content is not shared with the vendor of the model.
+- kind `gemini`: On the unpaid service Google uses requests and answers to improve its products and people may read them, so use a paid key; the paid service logs them for a limited time that the page does not state.
+- kind `litellm`: What the models behind the proxy keep is decided by their vendors.
+- kind `openai`: zero retention leaves out endpoints that keep state, such as files, conversations and fine-tuning.
+- kind `vertex`: zero retention leaves out partner models, which follow the programme of their vendor.
+- kind `vertex`: Caches are kept for up to 24 hours, and Google may log prompts to detect abuse. Some partner models, such as Claude Opus 5.6, keep requests for up to 30 days.
+- kind `xai`: zero retention leaves out the batch, files and collections APIs and deferred completions, which are then unavailable.
+- preset `agentrouter`: The preset sends the client identification headers of the Codex CLI, because the gateway refuses other clients: confirm that the gateway permits this before you use it.
+- preset `openrouter`: zero retention leaves out plugins and tools, which follow the terms of whoever runs them.
+- preset `openrouter`: OpenRouter says that it stores no prompts unless you switch logging on; the company that serves the model follows its own policy, which differs per model.
 
 ## Presets
 

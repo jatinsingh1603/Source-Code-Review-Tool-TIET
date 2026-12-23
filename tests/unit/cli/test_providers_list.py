@@ -89,7 +89,7 @@ def test_table_matches_the_golden_file(cli: Cli, project: Path, adapters_install
     assert [line.split()[1] for line in lines if line.startswith("*")] == ["lab"]
     assert lines[-1] == 'default: lab (llm.default_provider = "auto")'
     assert "warning[auto_resolution_unavailable]" not in result.stderr
-    assert "gateway" not in result.stdout  # disabled providers need --all
+    assert "llm.internal.example" not in result.stdout  # disabled providers need --all
 
 
 def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: None) -> None:
@@ -120,12 +120,24 @@ def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: N
             "local": False,
         },
         "default": False,
-        "retention_note": (
-            "Hosted: payloads leave the machine; check the vendor's data-retention and training "
-            "terms for your account before use."
-        ),
+        "retention_note": rows["primary"]["retention_note"],
+        "terms": {
+            "operator": "Anthropic",
+            "aggregator": False,
+            "verified": True,
+            "retention_days": 30,
+            "training": "no",
+            "zero_retention": "agreement",
+            "zero_retention_exclusions": rows["primary"]["terms"]["zero_retention_exclusions"],
+            "docs_url": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention",
+            "checked": rows["primary"]["terms"]["checked"],
+        },
         "hint": None,
     }
+    assert "keeps requests and answers for up to 30 days" in rows["primary"]["retention_note"]
+    gateway = rows["agentrouter"]
+    assert (gateway["terms"]["aggregator"], gateway["terms"]["verified"]) == (True, False)
+    assert "Codex CLI" in gateway["retention_note"]
     assert (rows["mock"]["default"], rows["mock"]["credential"]) == (False, "not-required")
     assert (rows["lab"]["locality"], rows["lab"]["adapter"]) == ("local", "missing")
     assert rows["lab"]["capabilities"] is None
@@ -210,7 +222,12 @@ def test_llm_disabled_and_all(cli: Cli, project: Path, adapters_installed: None)
     assert "llm.internal.example" in shown.stdout
     assert "8443" not in shown.stdout
     assert "/v1" not in shown.stdout
-    assert "https://" not in shown.stdout + listing(cli, project, "--all", "--json").stdout
+    machine = listing(cli, project, "--all", "--json")
+    said = shown.stdout + machine.stdout
+    for row in by_id(machine).values():  # the only addresses are the pages the terms are from
+        if row["terms"]["docs_url"] is not None:
+            said = said.replace(row["terms"]["docs_url"], "")
+    assert "https://" not in said
 
 
 def test_kinds(

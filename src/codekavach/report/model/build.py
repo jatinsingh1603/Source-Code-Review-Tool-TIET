@@ -25,6 +25,7 @@ from codekavach.analysis.taint.lowering import (
 )
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
+from codekavach.config.provider_terms import recipient_of
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
@@ -340,6 +341,9 @@ def _attestation(
         provider=scan.provider,
         model=scan.model,
         provider_is_local=local,
+        provider_terms=recipient_of(scan.provider, settings)
+        if settings is not None and scan.provider
+        else None,
         offline_notice=notice,
         disclosure=summary.disclosure + stated,
         ledger_head_hash=summary.head_hash,

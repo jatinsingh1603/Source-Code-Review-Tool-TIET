@@ -216,7 +216,9 @@ exposure account), `max_payload_bytes`, `rate_per_minute`, `llm.budget.max_reque
 
 `GET /providers` (R) adds per provider: `wire` (request protocol, for example `OpenAI Responses
 API`), `endpoint` (base URL), `models` (the default model, then those of `options.models`), `preset`,
-`hint` (for a built-in provider that is not enabled yet: the variables to set), and `key_ref_status: [{ref, state, present}]` where
+`hint` (for a built-in provider that is not enabled yet: the variables to set), `retention_note` (who receives payloads and what they keep, in
+words) and `terms` (the same as `{operator, aggregator, verified, retention_days, training, zero_retention,
+zero_retention_exclusions, docs_url, checked}`), and `key_ref_status: [{ref, state, present}]` where
 `state` is `set`, `not-set`, `backend-unavailable` or `error`; only references and their state
 are returned, not key values.
 

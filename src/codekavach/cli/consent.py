@@ -238,14 +238,18 @@ class EgressConsent:
 
 
 def consent_summary(
-    *, provider_id: str, provider: ProviderSettings, model: str | None, level: PrivacyLevel
+    *, provider_id: str, provider: ProviderSettings, settings: Settings, level: PrivacyLevel
 ) -> RenderableType:
-    """The panel shown before the question."""
+    """The panel shown before the question: what leaves, to whom, and what they keep."""
+    from codekavach.config.provider_terms import describe_provider  # noqa: PLC0415
+
+    model = settings.llm.model or provider.model
     lines = [
         f"Provider: {provider_id} (kind {provider.kind.value}, host {provider.host or 'unknown'})",
         f"Model: {model or 'provider default'}",
         f"Privacy level: {level.value}. {LEVEL_LINES[level]}",
         DISCLOSURE,
+        f"Recipient: {describe_provider(provider_id, provider, settings)[0]}",
     ]
     return Panel(Text("\n".join(lines)), title=PANEL_TITLE, title_align="left")
 
@@ -343,9 +347,10 @@ def ensure_egress_consent(
         if earlier is not None:  # E25-02: a weaker level than the one consented to asks again
             raise downgrade_refusal(provider_id, earlier.level, level)
         raise refusal(provider_id, level)
-    model = cli_ctx.settings.llm.model or provider.model
     get_err_console().print(
-        consent_summary(provider_id=provider_id, provider=provider, model=model, level=level)
+        consent_summary(
+            provider_id=provider_id, provider=provider, settings=cli_ctx.settings, level=level
+        )
     )
     if not confirm(ctx, question(provider_id, provider, level)):
         raise refusal(provider_id, level)
@@ -427,11 +432,13 @@ def grant_command(
         out.info(f"provider {provider_id} at {granted_level.value} sends nothing off the machine")
         out.result({"granted": False, "reason": "not-required", "path": None})
         return
-    model = cli_ctx.settings.llm.model or provider.model
     if is_interactive(ctx):
         get_err_console().print(
             consent_summary(
-                provider_id=provider_id, provider=provider, model=model, level=granted_level
+                provider_id=provider_id,
+                provider=provider,
+                settings=cli_ctx.settings,
+                level=granted_level,
             )
         )
     if not confirm(ctx, question(provider_id, provider, granted_level), assume_yes=yes):

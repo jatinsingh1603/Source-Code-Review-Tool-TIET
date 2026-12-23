@@ -51,6 +51,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "llm.providers.**",
     "llm.defence.**",
     "llm.require_zero_retention",
+    "llm.provider_terms_file",
     "engines.options.*.executable",
     "engines.options.*.args",
     "engines.options.*.env_passthrough",

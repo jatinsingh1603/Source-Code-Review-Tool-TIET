@@ -23,6 +23,7 @@ from codekavach.config.models.llm import (
     builtin_provider,
     key_available,
 )
+from codekavach.config.provider_terms import describe_provider
 from codekavach.llm.providers.registry import REGISTRY, load_provider_metadata
 
 
@@ -119,6 +120,7 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
         row = metadata.get(kind)
         caps = spec.capabilities if spec is not None else None
         tier = provider.effective_trust_tier
+        note, terms = describe_provider(provider_id, provider, settings)
         rows.append(
             {
                 "id": provider_id,
@@ -148,7 +150,8 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
                     "context_window": caps.context_window if caps else None,
                     "streaming": False,
                 },
-                "retention_note": row.retention_note if row is not None else "",
+                "retention_note": note,
+                "terms": terms,
             }
         )
     return rows

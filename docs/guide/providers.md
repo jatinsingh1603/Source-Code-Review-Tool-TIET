@@ -36,19 +36,19 @@ Local models mean the lowest disclosure (L0 sends nothing), at the price of weak
 
 ## Hosted providers
 
-A hosted provider receives prepared payloads. Check its data-retention and training terms for your account before use; CodeKavach does not paraphrase vendor terms.
+A hosted provider receives prepared payloads. What it keeps, whether it trains on them and whether it passes them on is a matter of its terms and your contract: see [what a provider does with payloads](#what-a-provider-does-with-payloads), and check your own contract before use.
 
 | Id | Kind | Key variable | Notes |
 |----|------|--------------|-------|
-| `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | Preset: base URL `https://agentrouter.org/v1`, model `gpt-5.6-sol`, Responses wire format. Used for the project demo. |
+| `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | An intermediary; read [Using AgentRouter](#using-agentrouter) first. Preset: base URL `https://agentrouter.org/v1`, model `gpt-5.6-sol`, Responses wire format. |
 | `openai` | OpenAI | `OPENAI_API_KEY` | Responses API; `options.wire_api = "chat"` uses Chat Completions. |
 | `anthropic` | Anthropic Messages API | `ANTHROPIC_API_KEY` | Some models need 30-day retention; see [models and retention](#anthropic-models-and-retention). |
 | `gemini`, `vertex` | Google | `GEMINI_API_KEY` / Vertex credentials | |
 | `xai` | xAI | `XAI_API_KEY` | |
 | `bedrock` | AWS Bedrock (Converse) | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `aws_profile` | Needs `region`. |
 | `azure-openai` | Azure OpenAI | `AZURE_OPENAI_API_KEY` | For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
-| `openrouter` | OpenAI-compatible | `OPENROUTER_API_KEY` | Chat completions. |
-| `litellm`, `openai-compatible` | Any gateway | per provider | Point `base_url` at your gateway. |
+| `openrouter` | OpenAI-compatible | `OPENROUTER_API_KEY` | An intermediary. Chat completions. |
+| `litellm`, `openai-compatible` | Any gateway | per provider | Point `base_url` at your gateway. A LiteLLM proxy is an intermediary: also on this machine it counts as local only with an explicit `trust_tier`. |
 
 ### Using AgentRouter
 
@@ -59,7 +59,43 @@ $ export CODEKAVACH_AGENTROUTER_API_KEY=...            # or put it in .env for c
 $ codekavach scan ./myproject --provider agentrouter --privacy-level L3 --accept-egress
 ```
 
-In the dashboard choose `agentrouter` in the scan wizard. The adapter sends the headers the gateway requires and uses structured output so that the verdict is parsed rather than scraped. An unset key makes the provider show as not configured, and a scan with it fails before anything is sent.
+Three things to settle before you use it for client code:
+
+- **It is an additional data processor.** AgentRouter is a gateway, not the vendor of the model. It receives every payload, and so does the vendor behind it. Your client's agreement must cover both.
+- **Its terms are not verified.** Nobody in this project has read AgentRouter's retention and training terms, so CodeKavach states none. The recorded conformance answer of the gateway said `store: true` although the request asked for `store: false`; when an answer says so, the scan [warns about it](#notices-about-the-model-review).
+- **The preset identifies itself as another client.** It sends the client identification headers of the Codex CLI (`user-agent: codex_cli_rs/0.50.0` and `originator: codex_cli_rs`), because the gateway refuses other clients. Confirm with the operator of the gateway that this is permitted for your account. No other provider or preset sends such headers.
+
+The model of the preset is not offered to every key. When the gateway says that it is not, the error names the setting: `llm.providers.agentrouter.model`, or `--model` for one run.
+
+In the dashboard choose `agentrouter` in the scan wizard. The answer is requested as structured output, so that the verdict is parsed rather than scraped. An unset key makes the provider show as not configured, and a scan with it fails before anything is sent.
+
+### What a provider does with payloads
+
+`codekavach providers list`, the question that asks for consent, the **Providers** page, the privacy attestation and the report all say who receives the payloads, how long they are kept, whether they are used for training, and what a zero-retention programme leaves out. The facts, with the page each was read from and the day, are in the [provider reference](../reference/providers.md#retention-training-and-processors). They describe the provider's standard terms, not your contract. "Terms not verified" means that nobody has read a page; nothing is guessed.
+
+The host decides which entry applies: an `openai` provider whose `base_url` is a gateway is not described with OpenAI's terms. An **intermediary** (AgentRouter, OpenRouter, a LiteLLM proxy) passes payloads on to the vendor of the model and is an additional data processor. It is in the `public` tier, also at a loopback address, unless you write a `trust_tier` ([ADR-0017](../adr/0017-provider-terms-are-data.md)).
+
+If your contract says something else, keep your own record and name it in your user configuration:
+
+```toml
+[llm]
+provider_terms_file = "/etc/codekavach/provider-terms.yaml"   # an absolute path
+```
+
+```yaml
+schema_version: 1
+providers:              # by provider id; kinds: and presets: work too
+  primary:
+    operator: Anthropic
+    hosting: vendor     # vendor, aggregator, self or depends
+    retention_days: 0
+    training: "no"
+    zero_retention: agreement
+    note: Zero-retention addendum of 1 March 2026.
+    checked: 2026-12-01
+```
+
+The file changes the wording only. To let `llm.require_zero_retention` accept a provider, set `zero_retention = true` on it.
 
 ### Configuring any provider
 

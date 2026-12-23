@@ -16,6 +16,7 @@ from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import build_attestation
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.report.model import build_report_document
+from codekavach.report.render.html import render_html
 from tests.support.factories import make_scan
 
 # The settings of today: the scan ran at L3 when L1 was not yet configured.
@@ -111,3 +112,25 @@ def test_never_send_paths_and_retained_comments_are_stated(
     assert "1 candidate(s) were on never-send paths." in attestation.attestation_text
     assert ("comments_retained" in attestation.attestation_text) is retained
     assert "src/" not in attestation.attestation_text  # counts only, no per-file listing
+
+
+def test_the_attestation_and_the_report_name_an_intermediary(tmp_path: Path) -> None:
+    settings = Settings.model_validate({"llm": {"default_provider": "agentrouter"}})
+    layout, scan_id = _stored_scan(tmp_path, PrivacyLevel.L3)
+    attestation = build_attestation(layout, scan_id, settings)
+    processor = "AgentRouter receives every payload in addition to the vendor of the model"
+    assert processor in str(attestation.to_api()["provider_terms"])
+    assert f"Provider agentrouter: Intermediary: {processor}" in attestation.attestation_text
+    scan = make_scan(privacy_level=PrivacyLevel.L3, provider="agentrouter")
+    document = build_report_document(scan, [], settings)
+    assert document.privacy_attestation is not None
+    assert processor in str(document.privacy_attestation.provider_terms)
+    assert processor in render_html(document)
+
+
+def test_a_mock_scan_names_no_recipient(tmp_path: Path) -> None:
+    settings = Settings.model_validate({"llm": {"default_provider": "mock"}})
+    layout, scan_id = _stored_scan(tmp_path, PrivacyLevel.L3)
+    attestation = build_attestation(layout, scan_id, settings)
+    assert attestation.provider_terms is None
+    assert "Provider mock" not in attestation.attestation_text

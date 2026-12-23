@@ -14,7 +14,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from codekavach.config.endpoints import endpoint_hint, endpoint_problem
-from codekavach.config.errors import DEFAULT_SEVERITY, ConfigErrorCode, ConfigIssue
+from codekavach.config.errors import (
+    DEFAULT_SEVERITY,
+    ConfigError,
+    ConfigErrorCode,
+    ConfigIssue,
+)
 from codekavach.config.models.llm import (
     AUTO,
     ProviderKind,
@@ -135,6 +140,32 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             f"llm.default_provider '{name}' cannot be reached at host {provider.host}: "
             f"{problem.value}, so every request would be blocked",
             hint=endpoint_hint(problem, name, provider),
+        )
+
+
+def _terms_rules(settings: Settings, out: _Collector) -> None:
+    """The operator's provider terms can be used, and name no local-looking intermediary."""
+    if settings.llm.provider_terms_file is None:
+        return
+    # Imported at call time: YAML is not needed to load a configuration without such a file.
+    from codekavach.config.provider_terms import (  # noqa: PLC0415
+        TERMS_FILE_KEY,
+        intermediary_without_tier,
+    )
+
+    try:
+        names = intermediary_without_tier(settings)
+    except ConfigError as error:
+        for issue in error.issues:
+            out.add(issue.code, TERMS_FILE_KEY, issue.message, hint=issue.hint)
+        return
+    for name in names:
+        out.add(
+            ConfigErrorCode.CK_CFG_033,
+            f"llm.providers.{name}.trust_tier",
+            f"provider '{name}' is an intermediary according to {TERMS_FILE_KEY}, so its address "
+            "does not make it local",
+            hint="set trust_tier; use local only when every model behind it runs on this machine",
         )
 
 
@@ -325,6 +356,7 @@ def semantic_checks(
     """Every cross-section problem of ``settings``: errors and warnings, in rule order."""
     out = _Collector(origins)
     _llm_rules(settings, out)
+    _terms_rules(settings, out)
     _request_rules(settings, out)
     _cost_rules(settings, out)
     _privacy_rules(settings, out)

@@ -108,6 +108,7 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
         builtin_hint,
         builtin_provider,
     )
+    from codekavach.config.provider_terms import describe_provider  # noqa: PLC0415
 
     adapters = _adapters(settings)
     rows = []
@@ -125,6 +126,7 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
         )
         model = provider.model or settings.llm.model
         adapter = adapters.get(kind)
+        note, terms = describe_provider(provider_id, provider, settings)
         rows.append(
             {
                 "id": provider_id,
@@ -148,6 +150,8 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
                 "min_level": str(settings.privacy.floor_for_tier(
                     provider.effective_trust_tier).value),
                 "capabilities": _capabilities(adapter),
+                "retention_note": note,
+                "terms": terms,
             }
         )  # fmt: skip
     return rows

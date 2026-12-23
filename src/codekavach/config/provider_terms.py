@@ -1,0 +1,328 @@
+"""What each provider does with the payloads it receives: retention, training, processors (E22-04).
+
+Owning epic: E22 (used by E03, E05, E28, E31 and E32).
+
+The facts are data, in ``data/llm/providers.yaml``: one entry per provider kind and per preset,
+each with the page it was read from and the day it was read. A provider is matched by the host it
+contacts, not by its kind, so an ``openai`` entry that points at a gateway is not described with
+OpenAI's terms. Where no page was read the sentence says "terms not verified"; nothing is guessed.
+``llm.provider_terms_file`` names a file of the same form whose entries replace the shipped ones,
+for an operator whose contract says something else.
+
+An **aggregator** passes payloads on to the vendor of the model: it is one more data processor, and
+every description says so. The listing, the consent question, the dashboard, the attestation and
+the report all take their sentence from here.
+"""
+
+import fnmatch
+import os
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Final, Literal
+from urllib.parse import urlsplit
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from codekavach.config.constants import MAX_CONFIG_BYTES
+from codekavach.config.errors import ConfigError, ConfigErrorCode
+from codekavach.config.models.llm import (
+    AGGREGATOR_KINDS,
+    ProviderKind,
+    ProviderSettings,
+    builtin_provider,
+    is_loopback_host,
+)
+from codekavach.config.models.root import Settings
+from codekavach.config.toml_source import read_bounded_text
+from codekavach.core.models import TrustTier
+
+DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
+TERMS_FILE_KEY: Final = "llm.provider_terms_file"
+NOT_VERIFIED: Final = "Terms not verified"
+_OFFLINE: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
+
+Unknown = Literal["unknown"]
+
+
+class _Entry(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
+
+
+class ProviderTerms(_Entry):
+    """What one provider's own page said on the day it was read."""
+
+    operator: str = Field(min_length=1, max_length=120)
+    hosting: Literal["offline", "self", "vendor", "aggregator", "depends"]
+    hosts: tuple[str, ...] = ()
+    retention_days: int | Literal["depends"] | Unknown = "unknown"
+    training: Literal["no", "depends"] | Unknown = "unknown"
+    zero_retention: Literal["agreement", "self-service", "depends", "not-found"] | Unknown = (
+        "unknown"
+    )
+    zero_retention_exclusions: tuple[str, ...] = ()
+    note: str = Field(default="", max_length=600)
+    docs_url: str | None = Field(default=None, max_length=500)
+    checked: date | None = None
+
+    @model_validator(mode="after")
+    def _facts_have_a_date(self) -> "ProviderTerms":
+        facts = (self.retention_days, self.training, self.zero_retention)
+        if self.checked is None and any(fact != "unknown" for fact in facts):
+            raise ValueError("terms need the date they were checked")
+        if self.docs_url is not None and urlsplit(self.docs_url).scheme != "https":
+            raise ValueError("docs_url must be an https address")
+        if isinstance(self.retention_days, int) and self.retention_days < 0:
+            raise ValueError("retention_days must not be negative")
+        return self
+
+    @property
+    def aggregator(self) -> bool:
+        """Whether the provider passes payloads on to the vendor of the model."""
+        return self.hosting == "aggregator"
+
+
+class TermsDocument(_Entry):
+    """A terms file: entries by kind, by preset and, in an operator's file, by provider id."""
+
+    schema_version: Literal[1]
+    kinds: dict[str, ProviderTerms] = Field(default_factory=dict)
+    presets: dict[str, ProviderTerms] = Field(default_factory=dict)
+    providers: dict[str, ProviderTerms] = Field(default_factory=dict)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _follow_references(cls, value: Any) -> Any:
+        """``{same_as: <kind>}`` in ``presets`` stands for the entry of that kind."""
+        if not isinstance(value, dict) or not isinstance(value.get("presets"), dict):
+            return value
+        kinds = value.get("kinds")
+        kinds = kinds if isinstance(kinds, dict) else {}
+        presets = {
+            name: kinds.get(entry["same_as"], entry)
+            if isinstance(entry, dict) and set(entry) == {"same_as"}
+            else entry
+            for name, entry in value["presets"].items()
+        }
+        return {**value, "presets": presets}
+
+
+def data_file(*parts: str) -> Path:
+    """A file below ``data/``: at ``$CODEKAVACH_DATA_DIR``, or of the checkout, wheel or image."""
+    override = os.environ.get(DATA_DIR_ENV)
+    if override:
+        return Path(override).joinpath(*parts)
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        candidate = parent.joinpath("data", *parts)
+        if candidate.is_file():
+            return candidate
+    return here.parents[3].joinpath("data", *parts)
+
+
+def _parse(text: str, source: str) -> TermsDocument:
+    try:
+        return TermsDocument.model_validate(yaml.safe_load(text))
+    except yaml.YAMLError:
+        raise ConfigError.single(
+            ConfigErrorCode.CK_CFG_003, "the file is not valid YAML", key=TERMS_FILE_KEY,
+            source=source,
+        ) from None  # fmt: skip
+    except ValidationError as error:
+        first = error.errors(include_input=False, include_url=False)[0]
+        where = ".".join(str(part) for part in first["loc"]) or "the file"
+        raise ConfigError.single(
+            ConfigErrorCode.CK_CFG_003, f"provider terms: {where}: {first['msg']}",
+            key=TERMS_FILE_KEY, source=source,
+        ) from None  # fmt: skip
+
+
+@lru_cache(maxsize=4)
+def _shipped(path: Path) -> TermsDocument:
+    return _parse(path.read_text(encoding="utf-8"), str(path))
+
+
+def shipped_terms() -> TermsDocument:
+    """The entries that ship with this release."""
+    return _shipped(data_file("llm", "providers.yaml"))
+
+
+def load_overrides(path: Path) -> TermsDocument:
+    """The operator's own entries.
+
+    Raises:
+        ConfigError: CK-CFG-005 when the file cannot be read, CK-CFG-003 when it is not valid.
+    """
+    text, _ = read_bounded_text(path.expanduser(), max_bytes=MAX_CONFIG_BYTES, confine_to=None)
+    return _parse(text, str(path))
+
+
+def _matching(host: str, document: TermsDocument) -> ProviderTerms | None:
+    for entries in (document.presets, document.kinds):
+        for terms in entries.values():
+            if any(fnmatch.fnmatchcase(host, pattern.lower()) for pattern in terms.hosts):
+                return terms
+    return None
+
+
+def terms_of(
+    provider_id: str, provider: ProviderSettings, overrides: TermsDocument | None = None
+) -> ProviderTerms | None:
+    """The terms that apply to ``provider``, or ``None`` when nobody has read any.
+
+    In order: the operator's entry for this provider id; an entry (the operator's first) that names
+    the host; the operator's entry for the kind; the shipped entry of a kind that names no hosts.
+    A kind whose entry names hosts is not used for another host.
+    """
+    documents = [item for item in (overrides, shipped_terms()) if item is not None]
+    if overrides is not None and provider_id in overrides.providers:
+        return overrides.providers[provider_id]
+    if provider.kind not in _OFFLINE and provider.host:
+        for document in documents:
+            if (found := _matching(provider.host.lower().rstrip("."), document)) is not None:
+                return found
+    for document in documents:
+        terms = document.kinds.get(provider.kind.value)
+        if terms is not None and not terms.hosts:
+            return terms
+    return None
+
+
+_TRAINING: Final = {
+    "no": "it does not train on them without your permission",
+    "depends": "whether it trains on them depends on the service and your settings",
+}
+_ZERO_RETENTION: Final = {
+    "agreement": "Zero retention is possible after approval",
+    "self-service": "Zero retention can be switched on in your account",
+    "depends": "Zero retention depends on the model and the settings of your account",
+    "not-found": "Its page names no zero-retention programme",
+}
+
+
+def _kept(days: int | str) -> str:
+    if days == 0:
+        return "keeps no requests or answers"
+    if isinstance(days, int):
+        return f"keeps requests and answers for up to {days} days"
+    return "keeps requests and answers for a time that depends on the service and the model"
+
+
+def _facts(terms: ProviderTerms) -> list[str]:
+    said = f"{terms.operator} {_kept(terms.retention_days)}"
+    if terms.training in _TRAINING:
+        said += f"; {_TRAINING[terms.training]}"
+    sentences = [said]
+    if terms.zero_retention in _ZERO_RETENTION:
+        zero = _ZERO_RETENTION[terms.zero_retention]
+        if terms.zero_retention_exclusions:
+            zero += f"; not covered: {'; '.join(terms.zero_retention_exclusions)}"
+        sentences.append(zero)
+    return sentences
+
+
+def _describe(provider: ProviderSettings, terms: ProviderTerms | None) -> list[str]:
+    host = provider.host or "this provider"
+    if provider.kind in _OFFLINE:
+        return ["Answers on this machine; nothing is sent to a provider"]
+    sentences = []
+    if terms is not None and terms.aggregator:
+        name = terms.operator[0].upper() + terms.operator[1:]
+        sentences.append(
+            f"Intermediary: {name} receives every payload in addition to the vendor of the "
+            "model and is an additional data processor"
+        )
+    elif not provider.is_remote:
+        return ["Runs on this machine; nothing is retained by a third party"]
+    elif terms is not None and terms.hosting == "vendor":
+        sentences.append(f"Hosted by {terms.operator}: payloads leave the machine")
+    elif provider.effective_trust_tier is TrustTier.PRIVATE:
+        return [f"Your own server at {host}, as its trust tier says: what it keeps is set there"]
+    else:
+        sentences.append(f"Payloads leave the machine for {host}")
+    if terms is not None and terms.checked is not None:
+        sentences += _facts(terms)
+    else:
+        whose = terms.operator if terms is not None and terms.aggregator else host
+        sentences.append(
+            f"{NOT_VERIFIED}: read the retention and training terms of {whose} before you send code"
+        )
+    if terms is not None and terms.note:
+        sentences.append(terms.note.rstrip("."))
+    if provider.is_remote and provider.zero_retention:
+        sentences.append("Your configuration declares zero retention for this provider")
+    if terms is not None and terms.checked is not None:
+        page = f": {terms.docs_url}" if terms.docs_url else ""
+        sentences.append(f"Read on {terms.checked.isoformat()}{page}")
+    return sentences
+
+
+def overrides_of(settings: Settings) -> TermsDocument | None:
+    """The operator's entries of ``settings``, when a file is named."""
+    path = settings.llm.provider_terms_file
+    return load_overrides(path) if path is not None else None
+
+
+def describe_provider(
+    provider_id: str, provider: ProviderSettings, settings: Settings
+) -> tuple[str, dict[str, Any]]:
+    """The sentences for people and the facts for programs about ``provider``.
+
+    Raises:
+        ConfigError: the operator's terms file cannot be used.
+    """
+    terms = terms_of(provider_id, provider, overrides_of(settings))
+    applies = provider.is_remote or (terms is not None and terms.aggregator)
+    known = terms if applies else None
+    facts = {
+        "operator": terms.operator if terms is not None else None,
+        "aggregator": known is not None and known.aggregator,
+        # null when no third party is involved, so that there are no terms to check
+        "verified": (known is not None and known.checked is not None) if applies else None,
+        "retention_days": known.retention_days if known is not None else "unknown",
+        "training": known.training if known is not None else "unknown",
+        "zero_retention": known.zero_retention if known is not None else "unknown",
+        "zero_retention_exclusions": list(known.zero_retention_exclusions) if known else [],
+        "docs_url": known.docs_url if known is not None else None,
+        "checked": known.checked.isoformat() if known is not None and known.checked else None,
+    }
+    return ". ".join(_describe(provider, terms)) + ".", facts
+
+
+def recipient_of(provider_id: str, settings: Settings) -> str | None:
+    """Who received the payloads of a scan by ``provider_id``, for its attestation and report.
+
+    ``None`` when they stayed on this machine, or when the provider is not known here any more.
+    """
+    provider = settings.llm.providers.get(provider_id)
+    if provider is None:
+        try:
+            provider = builtin_provider(provider_id)
+        except (KeyError, ValueError):
+            return None
+    try:
+        text, facts = describe_provider(provider_id, provider, settings)
+    except ConfigError:  # the file was valid when the settings were loaded
+        return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
+    return text if provider.is_remote or facts["aggregator"] else None
+
+
+def intermediary_without_tier(settings: Settings) -> list[str]:
+    """Providers the operator's file calls intermediaries and that count as local by address.
+
+    An intermediary passes payloads on, so a loopback address says nothing about where they end.
+    """
+    overrides = overrides_of(settings)
+    if overrides is None:
+        return []
+    return [
+        provider_id
+        for provider_id, provider in settings.llm.providers.items()
+        if provider.enabled
+        and provider.trust_tier is None
+        and provider.kind not in _OFFLINE | AGGREGATOR_KINDS
+        and is_loopback_host(provider.host)
+        and (terms := terms_of(provider_id, provider, overrides)) is not None
+        and terms.aggregator
+    ]

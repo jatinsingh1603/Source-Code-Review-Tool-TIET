@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Final
 
 from codekavach.config.models.llm import BUILTIN_PROVIDERS, PRESETS
+from codekavach.config.provider_terms import shipped_terms
 from codekavach.llm.providers.registry import REGISTRY, load_provider_metadata
 
 OUTPUT: Final = Path("docs") / "reference" / "providers.md"
@@ -24,6 +25,45 @@ _VERIFICATION: Final = {
 
 def _flag(value: bool) -> str:
     return "yes" if value else "no"
+
+
+def _terms_lines() -> list[str]:
+    """The shipped record of what each hosted provider keeps, from ``data/llm/providers.yaml``."""
+    shipped = shipped_terms()
+    rows = {
+        **{f"kind `{name}`": terms for name, terms in shipped.kinds.items()},
+        **{
+            f"preset `{name}`": terms
+            for name, terms in shipped.presets.items()
+            if name not in shipped.kinds
+        },
+    }
+    lines = [
+        "",
+        "## Retention, training and processors",
+        "",
+        "What each provider's own page said on the day it was read. It is not a contract: check "
+        'yours. "unknown" means that nobody has read a page, so the terms are not verified. An '
+        "intermediary passes payloads on to the vendor of the model and is an additional data "
+        "processor. `llm.provider_terms_file` replaces entries with your own.",
+        "",
+        "| provider | operator | intermediary | days kept | trains | zero retention | read |",
+        "|----------|----------|--------------|-----------|--------|----------------|------|",
+    ]
+    notes = []
+    for name, terms in sorted(rows.items()):
+        if terms.hosting not in {"vendor", "aggregator"}:
+            continue
+        read = f"[{terms.checked}]({terms.docs_url})" if terms.checked else "not read"
+        lines.append(
+            f"| {name} | {terms.operator} | {_flag(terms.aggregator)} | {terms.retention_days} | "
+            f"{terms.training} | {terms.zero_retention} | {read} |"
+        )
+        notes += [f"- {name}: zero retention leaves out {x}." for x in
+                  terms.zero_retention_exclusions]  # fmt: skip
+        if terms.note:
+            notes.append(f"- {name}: {terms.note}")
+    return [*lines, "", *notes]
 
 
 def render() -> str:
@@ -47,13 +87,7 @@ def render() -> str:
             f"| `{kind}` | {row.display_name} | {row.wire_format} | {_flag(row.local)} | "
             f"{_flag(row.needs_key)} | {modes} | {_VERIFICATION[row.verification]} |"
         )
-    lines += [
-        "",
-        "## Retention notes",
-        "",
-    ]
-    for kind, row in sorted(load_provider_metadata().items()):
-        lines.append(f"- `{kind}`: {row.retention_note}")
+    lines += _terms_lines()
     lines += [
         "",
         "## Presets",

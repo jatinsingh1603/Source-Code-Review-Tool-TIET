@@ -112,10 +112,11 @@ class TaskName(StrEnum):
 
 _ALWAYS_LOCAL = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 # Local only on a loopback host: an Ollama server elsewhere is self-hosted, not local.
-_HOST_DERIVED = frozenset(
-    {ProviderKind.OPENAI_COMPATIBLE, ProviderKind.LITELLM, ProviderKind.OLLAMA}
-)
+_HOST_DERIVED = frozenset({ProviderKind.OPENAI_COMPATIBLE, ProviderKind.OLLAMA})
 _OFFLINE = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
+# Intermediaries: they pass payloads on to the vendors of the models behind them, so an address on
+# this machine does not make them local. Only an explicit ``trust_tier`` does.
+AGGREGATOR_KINDS: Final = frozenset({ProviderKind.LITELLM})
 _TWO_WIRE_FORMATS = frozenset(
     {
         ProviderKind.OPENAI,
@@ -840,6 +841,14 @@ class LLMSettings(SectionModel):
         ),
         json_schema_extra=restricted(),
     )
+    provider_terms_file: Path | None = Field(
+        default=None,
+        description=(
+            "Your own record of providers' retention and training terms (YAML, absolute path); its "
+            "entries replace the shipped ones in every place that describes a provider."
+        ),
+        json_schema_extra={**restricted(), **volatile()},
+    )
     tasks: list[TaskName] = Field(
         default_factory=lambda: [
             TaskName.TRIAGE,
@@ -981,6 +990,16 @@ class LLMSettings(SectionModel):
         if len(added) == len(providers):
             return value
         return {**value, "providers": added}
+
+    @field_validator("provider_terms_file")
+    @classmethod
+    def _terms_file_is_absolute(cls, value: Path | None) -> Path | None:
+        if value is None:
+            return None
+        path = value.expanduser()
+        if not path.is_absolute():
+            raise ValueError(f"{INVALID} llm.provider_terms_file must be an absolute path")
+        return path
 
     @field_validator("task_shares")
     @classmethod

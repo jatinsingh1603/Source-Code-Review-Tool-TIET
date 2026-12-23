@@ -198,18 +198,10 @@ def provider_rows(
 ) -> list[dict[str, Any]]:
     """One JSON-ready row per configured provider."""
     from codekavach.config.models.llm import builtin_hint  # noqa: PLC0415
+    from codekavach.config.provider_terms import describe_provider  # noqa: PLC0415
 
     settings = cli_ctx.settings
     installed = adapters(settings)
-    try:
-        metadata = load_backend(
-            "codekavach.llm.providers.registry",
-            "load_provider_metadata",
-            feature="provider retention notes",
-            epic="E22",
-        )()
-    except BackendUnavailableError:
-        metadata = {}
     rows: list[dict[str, Any]] = []
     for provider_id, provider, builtin in _listed_providers(settings):
         if not provider.enabled and not include_disabled:
@@ -223,6 +215,7 @@ def provider_rows(
         else:
             state, refs = credential_state(provider, cli_ctx, check=check_secrets)
         adapter = installed.get(kind)
+        note, terms = describe_provider(provider_id, provider, settings)
         rows.append(
             {
                 "id": provider_id,
@@ -239,7 +232,8 @@ def provider_rows(
                 "adapter": "available" if adapter is not None else "missing",
                 "capabilities": capabilities(adapter),
                 "default": provider_id == default,
-                "retention_note": metadata[kind].retention_note if kind in metadata else "",
+                "retention_note": note,
+                "terms": terms,
                 "hint": builtin_hint(provider_id) if builtin else None,
             }
         )

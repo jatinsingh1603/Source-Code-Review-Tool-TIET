@@ -450,6 +450,8 @@ export interface PrivacySummary {
   later_reviews?: { payloads: number; bytes_sent: number; tokens_sent: number; blocked: number };
   send?: boolean;
   provider_tier?: string;
+  /** Who receives payloads and what they keep, in the server's words. */
+  provider_terms?: string | null;
   levels_by_candidate?: Record<string, number>;
   policy_rules?: Record<string, number>;
   score_components?: { name: string; value: number | null; raw?: string; unit?: string; kind?: string; basis?: string }[];
@@ -574,6 +576,9 @@ export interface ProviderInfo {
   preset?: string | null;
   /** Built-in providers that are not enabled yet: which variables to set. */
   hint?: string | null;
+  /** Who receives the payloads and what they keep, in the server's words. */
+  retention_note?: string;
+  terms?: { operator: string | null; aggregator: boolean; verified: boolean | null; docs_url: string | null; checked: string | null };
   key_ref_status?: { ref: string; state: string; present: boolean }[];
 }
 

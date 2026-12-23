@@ -323,6 +323,8 @@ level = "L3"
 # allow_remote = true
 #~ True forbids every hosted provider not declared zero_retention; restricted and tighten-only.
 # require_zero_retention = false
+#~ Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider.
+#? provider_terms_file = ""
 #~ LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent.
 # tasks = ["triage", "explain", "remediate", "summarise"]
 #~ Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it.

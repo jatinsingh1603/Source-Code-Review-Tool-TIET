@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import stat
@@ -10,6 +11,7 @@ from typing import Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from rich.console import Console
 
 from codekavach.cli import consent as consent_module
 from codekavach.cli.consent import (
@@ -328,6 +330,9 @@ def test_answering_on_a_terminal(
     declined = remote_scan(cli, project, tty=True, input="n\n")
     assert declined.exit_code == 3
     assert "Remote egress" in declined.stderr
+    panel = " ".join(declined.stderr.replace("│", " ").split())
+    assert "Recipient: Hosted by Anthropic" in panel
+    assert "keeps requests and answers for up to 30 days" in panel
     assert "Send sanitised payloads to primary (api.anthropic.com) at level L3? [y/N]" in (
         declined.stderr
     )
@@ -501,6 +506,20 @@ def test_status_reports_an_invalid_store(cli: Cli, project: Path, isolated_home:
     assert result.exit_code == 0
     assert "warning[consent_store_invalid]" in result.stderr
     assert "no consent has been recorded" in result.stdout
+
+
+def test_the_question_names_an_additional_processor() -> None:
+    config = settings()
+    gateway = ProviderSettings.model_validate({"preset": "agentrouter"})
+    console = Console(width=400, file=io.StringIO())
+    console.print(
+        consent_module.consent_summary(
+            provider_id="agentrouter", provider=gateway, settings=config, level=PrivacyLevel.L3
+        )
+    )
+    text = console.file.getvalue()  # type: ignore[attr-defined]
+    assert "is an additional data processor" in text
+    assert "Terms not verified" in text and "Codex CLI" in text
 
 
 def test_summary_wording_is_measured() -> None:

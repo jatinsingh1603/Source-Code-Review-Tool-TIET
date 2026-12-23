@@ -204,6 +204,7 @@
       "model": null,
       "allow_remote": true,
       "require_zero_retention": false,
+      "provider_terms_file": null,
       "tasks": [
         "triage",
         "explain",
@@ -990,6 +991,12 @@
       "contributors": []
     },
     "llm.prompt_version": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.provider_terms_file": {
       "layer": "default",
       "source": null,
       "line": null,

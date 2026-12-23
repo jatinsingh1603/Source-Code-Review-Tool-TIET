@@ -24,6 +24,16 @@ describe("Providers page", () => {
     expect(screen.getByText("a-1 · b-2")).toBeTruthy();
   });
 
+  it("names an intermediary and terms nobody has read", async () => {
+    const note = "Intermediary: Gate receives every payload in addition to the vendor of the model.";
+    const terms = { operator: "Gate", aggregator: true, verified: false, docs_url: null, checked: null };
+    await serveApi({ "GET /providers": [{ ...ROW, retention_note: note, terms }] });
+    renderPage(<ProvidersPage />);
+    expect(await screen.findByText(note)).toBeTruthy();
+    expect(screen.getByText("Intermediary")).toBeTruthy();
+    expect(screen.getByText("Terms not verified")).toBeTruthy();
+  });
+
   it("says how to enable a built-in provider that has no key to miss", async () => {
     const hint = "set OLLAMA_HOST to the address of the server and CODEKAVACH_OLLAMA_MODEL to a model it has pulled";
     await serveApi({

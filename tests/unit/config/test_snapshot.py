@@ -130,6 +130,7 @@ def _choices(annotation: Any) -> list[Any]:
 EXTRA_CANDIDATES: dict[str, list[Any]] = {
     "privacy.literals.keep_numbers": [[7]],
     "llm.prompt_version": ["v1"],
+    "llm.provider_terms_file": ["/etc/codekavach/provider-terms.yaml"],
     "llm.task_shares": [{"discover": 0.5}],
     "scan.stage_timeouts": [{"parse": 60}],
     "privacy.provider_tier_levels": [{"local": "L2", "private": "L2", "public": "L3"}],

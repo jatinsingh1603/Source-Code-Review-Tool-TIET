@@ -23,6 +23,7 @@ from typing import Final
 from urllib.parse import urlsplit
 
 from codekavach.config.models.llm import (
+    AGGREGATOR_KINDS,
     PRESETS,
     ProviderKind,
     ProviderSettings,
@@ -124,6 +125,13 @@ def endpoint_hint(problem: EndpointProblem, provider_id: str, provider: Provider
     """What to change so that ``provider`` can be reached; names settings and the host only."""
     key = f"llm.providers.{provider_id}"
     host = provider.host or "?"
+    if provider.kind in AGGREGATOR_KINDS and is_loopback_host(host) and not provider.trust_tier:
+        return (
+            f"a gateway passes payloads on, so its address does not make it local: set "
+            f'{key}.trust_tier = "local" only when every model behind it runs on this machine, '
+            f'otherwise "private" with {key}.allow_insecure_http = true and "{host}" on '
+            f"{ALLOWLIST_KEY}"
+        )
     if problem is EndpointProblem.HOST:
         return f'add "{host}" to {ALLOWLIST_KEY} to permit sending to this host{_preset(provider)}'
     if problem is EndpointProblem.IP_LITERAL:
