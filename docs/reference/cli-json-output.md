@@ -18,6 +18,9 @@ goes to stderr. The schema is `docs/schemas/cli/envelope.schema.json`.
 A scan that finds a high-severity issue has `ok: false`, `exit_code: 1` and empty `errors`;
 consumers tell "completed with findings" from "failed" by `exit_code`.
 
+`report_files` in the `data` of `scan` is a list of strings, the absolute path of each report file
+the scan wrote. `codekavach report --json` describes its files with format, size and SHA-256.
+
 ## Example
 
 `codekavach doctor --json` with a failing check:

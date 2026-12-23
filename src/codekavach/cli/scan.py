@@ -319,6 +319,7 @@ def _announce_fallback(out: Output, provider: ProviderChoice) -> None:
 
 
 def _report_files(outcome: Any) -> tuple[Path, ...]:
+    """The files the report stage wrote, from its ``report.outputs`` record."""
     try:
         from codekavach.core.pipeline.keys import REPORT_OUTPUTS  # noqa: PLC0415
         from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
@@ -330,8 +331,8 @@ def _report_files(outcome: Any) -> tuple[Path, ...]:
         value = store.get_json(REPORT_OUTPUTS)
     except Exception:  # noqa: BLE001 - report files are optional information
         return ()
-    items = value.get("files", []) if isinstance(value, dict) else value
-    return tuple(Path(str(item)) for item in items) if isinstance(items, list) else ()
+    items = value if isinstance(value, list) else []
+    return tuple(Path(str(item["path"])) for item in items if isinstance(item, dict))
 
 
 def _findings(outcome: Any) -> "tuple[Finding, ...]":
@@ -573,7 +574,7 @@ def _renderer(
                 "provider is local/mock: payloads were recorded but not transmitted", markup=False
             )
         for path in result.report_files:
-            console.print(f"report: {path}", markup=False)
+            console.print(f"report: {path}", markup=False, soft_wrap=True)
         console.print(f"next: codekavach privacy inspect --scan {result.scan_id}", markup=False)
         console.print(f"next: codekavach report --scan {result.scan_id}", markup=False)
 

@@ -46,6 +46,22 @@ def test_json_data(project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert re.fullmatch(r"scan_[0-9A-Z]{26}", data["scan_id"])
 
 
+def test_the_report_files_are_paths_of_the_files_written(tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("x = 1\n", encoding="utf-8")
+    args = ["scan", str(project), "--no-llm", "--offline"]
+    environment = {"CODEKAVACH_REPORTING__FORMATS": "html,json,sarif"}
+    result = run_cli([*args, "--json"], home=tmp_path / "home", env=environment)
+    assert result.exit_code == 0, result.stderr
+    files = [Path(item) for item in result.json["data"]["report_files"]]
+    assert {path.name for path in files} == {"report.html", "report.json", "report.sarif"}
+    assert all(path.is_absolute() and path.is_file() for path in files)
+    shown = run_cli(args, home=tmp_path / "home", env=environment)
+    lines = [line.removeprefix("report: ") for line in shown.stdout.splitlines()]
+    assert {str(path) for path in files} <= set(lines)
+
+
 @pytest.mark.skipif(
     not (KAVACHBANK / "codekavach.toml").exists(),
     reason="Demo 1 path: needs the kavachbank fixture and the M1 stages",
