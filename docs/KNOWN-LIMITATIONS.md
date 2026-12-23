@@ -236,8 +236,9 @@ Not fixed:
   attestation download needs `report:read`, the ledger pages need `privacy:read_ledger`; the
   attestation is the summary the report also prints.
 - **Viewers see provider configuration (informational).** `GET /providers` and `GET /settings`
-  show every role the provider endpoints, the names of the key references and whether each
-  reference is set. No key value is returned.
+  show every role the provider endpoints, and `GET /providers` whether each provider has a key and
+  the documented variable it would come from. Where the operator keeps a key of their own choosing
+  is shown to a server operator only. No key value is returned.
 - **Denied requests grow the audit log without bound (informational).** Each 403 writes an audit
   event; a logged-in user can add rows as fast as they can send requests.
 - **Unknown API paths answer without a request id (informational).** The JSON 404 for a route
