@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "49b818f405340911fc5c68e1294a6e843c50790264e7d53e7f3e393a20b2cf9d",
+  "fingerprint": "4cec1bd2fa9dab0f96e5c8532c45552282f9ecca65dd147b8bf99bc11bd1de22",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -576,6 +576,18 @@
       "line": null,
       "source": null
     },
+    "llm.providers.mock.price_input_per_mtok": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.price_output_per_mtok": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "llm.providers.mock.region": {
       "contributors": [],
       "layer": "default",
@@ -589,6 +601,12 @@
       "source": null
     },
     "llm.providers.mock.zero_retention": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.reasoning_effort": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1722,7 +1740,7 @@
       "enabled": true,
       "few_shot": true,
       "few_shot_examples": 2,
-      "max_output_tokens": 2048,
+      "max_output_tokens": 8192,
       "max_repair_attempts": 1,
       "max_retries": 2,
       "model": null,
@@ -1741,11 +1759,14 @@
           "model": null,
           "options": {},
           "preset": null,
+          "price_input_per_mtok": null,
+          "price_output_per_mtok": null,
           "region": null,
           "trust_tier": null,
           "zero_retention": false
         }
       },
+      "reasoning_effort": null,
       "require_zero_retention": false,
       "review_limit": null,
       "review_mode": "combined",
@@ -1760,7 +1781,7 @@
         "remediate",
         "summarise"
       ],
-      "temperature": 0.0,
+      "temperature": null,
       "timeout_seconds": 120
     },
     "logging": {

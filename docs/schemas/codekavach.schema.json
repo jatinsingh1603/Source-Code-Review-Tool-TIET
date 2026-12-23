@@ -1310,8 +1310,8 @@
           "type": "integer"
         },
         "max_output_tokens": {
-          "default": 2048,
-          "description": "Maximum output tokens per request.",
+          "default": 8192,
+          "description": "Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room.",
           "maximum": 65536,
           "minimum": 64,
           "title": "Max Output Tokens",
@@ -1370,6 +1370,18 @@
           "type": "object",
           "x-ck-restricted": true
         },
+        "reasoning_effort": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ReasoningEffort"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How much a reasoning model may think: none, minimal, low, medium, high, xhigh or max; unset leaves the vendor's default."
+        },
         "require_zero_retention": {
           "default": false,
           "description": "True forbids every hosted provider not declared zero_retention; restricted and tighten-only.",
@@ -1425,10 +1437,17 @@
           "type": "array"
         },
         "temperature": {
-          "default": 0.0,
-          "description": "Sampling temperature, 0.0 to 2.0.",
-          "title": "Temperature",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because current reasoning models refuse a request that carries one.",
+          "title": "Temperature"
         },
         "timeout_seconds": {
           "default": 120,
@@ -2198,7 +2217,7 @@
             }
           ],
           "default": null,
-          "description": "AWS profile name (bedrock).",
+          "description": "AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables.",
           "title": "Aws Profile"
         },
         "azure_deployment": {
@@ -2318,6 +2337,32 @@
           "description": "Named preset that fills base_url, model, key reference and options.",
           "title": "Preset"
         },
+        "price_input_per_mtok": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Your price for a million input tokens in US dollars; needed for cost limits.",
+          "title": "Price Input Per Mtok"
+        },
+        "price_output_per_mtok": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Your price for a million output tokens in US dollars; needed for cost limits.",
+          "title": "Price Output Per Mtok"
+        },
         "region": {
           "anyOf": [
             {
@@ -2383,6 +2428,20 @@
       },
       "title": "PseudonymSettings",
       "type": "object"
+    },
+    "ReasoningEffort": {
+      "description": "How much a reasoning model may think before it answers; not every vendor has every level.",
+      "enum": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ],
+      "title": "ReasoningEffort",
+      "type": "string"
     },
     "ReportFormat": {
       "description": "Report output formats (requirement R8).",

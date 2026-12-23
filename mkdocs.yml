@@ -272,3 +272,4 @@ nav:
           - "ADR-0010: privacy level semantics": adr/0010-privacy-level-semantics.md
           - "ADR-0011: privacy score components": adr/0011-privacy-score-components.md
           - "ADR-0012: provider endpoints and plain HTTP": adr/0012-provider-endpoints-and-plain-http.md
+          - "ADR-0013: prices are not shipped": adr/0013-prices-are-not-shipped.md

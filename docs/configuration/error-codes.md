@@ -241,3 +241,11 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 **Meaning.** `project.state_dir` or `reporting.output_dir` is in an unsafe place.
 **Typical cause.** The output directory is the project root or inside the state directory that holds the vault, or the state directory is writable by others.
 **Fix.** Choose a different directory, for example `reporting.output_dir = "codekavach-report"`.
+
+## Budget (08x)
+
+### CK-CFG-080
+
+**Meaning.** (Warning.) A cost limit is set, but the selected provider has no prices, so the limit cannot be applied.
+**Typical cause.** `llm.budget.max_cost_usd` or `max_cost_usd_per_day` without `price_input_per_mtok` and `price_output_per_mtok` in the provider's table. CodeKavach ships no price list ([ADR-0013](../adr/0013-prices-are-not-shipped.md)).
+**Fix.** Enter what you pay per million input and output tokens, or limit `max_requests` or the token totals instead.

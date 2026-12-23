@@ -55,6 +55,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0010](0010-privacy-level-semantics.md) | Privacy level semantics | Proposed | 2026-11-13 | | #250 (E25-02) |
 | [0011](0011-privacy-score-components.md) | Privacy score components | Proposed | 2026-12-19 | | #258 (E28-03) |
 | [0012](0012-provider-endpoints-and-plain-http.md) | Provider endpoints and plain HTTP | Proposed | 2026-12-23 | | #241 (E22-01) |
+| [0013](0013-prices-are-not-shipped.md) | Prices are not shipped | Accepted | 2026-12-23 | | #243 (E22-03) |
 
 ### Amendment records
 

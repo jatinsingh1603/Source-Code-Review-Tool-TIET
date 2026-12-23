@@ -6,7 +6,6 @@ provider_tier_levels = { local = "L3", private = "L3", public = "L4" }
 never_send = ["**/secrets/**", "**/keys/**", "**/certs/**", "**/*.keystore", "**/*.der", "**/*.crt"]
 
 [llm]
-temperature = 0.0
 max_retries = 1
 
 [reporting]

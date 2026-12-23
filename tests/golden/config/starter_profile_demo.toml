@@ -325,10 +325,12 @@ level = "L3"
 # tasks = ["triage", "explain", "remediate", "summarise"]
 #~ Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it.
 # task_shares = {discover = 0.25, authz = 0.25}
-#~ Sampling temperature, 0.0 to 2.0.
-# temperature = 0.0
-#~ Maximum output tokens per request.
-# max_output_tokens = 2048
+#~ Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because current reasoning models refuse a request that carries one.
+#? temperature = 0.0
+#~ Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room.
+# max_output_tokens = 8192
+#~ How much a reasoning model may think: none, minimal, low, medium, high, xhigh or max; unset leaves the vendor's default.
+#? reasoning_effort = ""
 #~ Timeout of one request in seconds.
 # timeout_seconds = 120
 #~ Retries of a failed request.
@@ -364,11 +366,13 @@ level = "L3"
 #~ trust_tier: Trust tier; derived from the kind and host when unset.
 #~ zero_retention: Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention.
 #~ region: Cloud region (bedrock).
-#~ aws_profile: AWS profile name (bedrock).
+#~ aws_profile: AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables.
 #~ azure_deployment: Deployment name (azure-openai).
 #~ api_version: API version (azure-openai).
 #~ cassette_dir: Directory of recorded responses (replay).
 #~ command: Command line of the local CLI to run (cli-bridge).
+#~ price_input_per_mtok: Your price for a million input tokens in US dollars; needed for cost limits.
+#~ price_output_per_mtok: Your price for a million output tokens in US dollars; needed for cost limits.
 #~ options: Adapter-specific options.
 # [llm.providers.primary]
 # kind = "anthropic"

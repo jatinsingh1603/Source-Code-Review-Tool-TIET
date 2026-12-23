@@ -119,7 +119,7 @@
     "enabled": true,
     "few_shot": true,
     "few_shot_examples": 2,
-    "max_output_tokens": 2048,
+    "max_output_tokens": 8192,
     "max_repair_attempts": 1,
     "max_retries": 2,
     "model": null,
@@ -139,11 +139,14 @@
         "model": null,
         "options": {},
         "preset": null,
+        "price_input_per_mtok": null,
+        "price_output_per_mtok": null,
         "region": null,
         "trust_tier": null,
         "zero_retention": false
       }
     },
+    "reasoning_effort": null,
     "require_zero_retention": false,
     "review_limit": null,
     "review_mode": "combined",
@@ -158,7 +161,7 @@
       "remediate",
       "summarise"
     ],
-    "temperature": 0.0,
+    "temperature": null,
     "timeout_seconds": 120
   },
   "logging": {

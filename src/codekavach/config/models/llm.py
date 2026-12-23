@@ -20,7 +20,7 @@ which needs none; failing that, ``mock``.
 import ipaddress
 import os
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from enum import StrEnum
@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, AnyHttpUrl, Field, field_validator, model_validator
 
+from codekavach.config.aws import aws_credentials
 from codekavach.config.keys import KEY_REQUIRED_KINDS, SecretRef, effective_key_refs
 from codekavach.config.models.base import (
     INVALID,
@@ -85,6 +86,18 @@ class ReviewMode(StrEnum):
     AUTO = "auto"
 
 
+class ReasoningEffort(StrEnum):
+    """How much a reasoning model may think before it answers; not every vendor has every level."""
+
+    NONE = "none"
+    MINIMAL = "minimal"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    XHIGH = "xhigh"
+    MAX = "max"
+
+
 class TaskName(StrEnum):
     """The LLM tasks a scan may run."""
 
@@ -103,6 +116,15 @@ _HOST_DERIVED = frozenset(
     {ProviderKind.OPENAI_COMPATIBLE, ProviderKind.LITELLM, ProviderKind.OLLAMA}
 )
 _OFFLINE = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
+_TWO_WIRE_FORMATS = frozenset(
+    {
+        ProviderKind.OPENAI,
+        ProviderKind.OPENAI_COMPATIBLE,
+        ProviderKind.LITELLM,
+        ProviderKind.XAI,
+        ProviderKind.AZURE_OPENAI,
+    }
+)
 _REQUIRED_BY_KIND: dict[ProviderKind, tuple[str, ...]] = {
     ProviderKind.OPENAI_COMPATIBLE: ("base_url",),
     ProviderKind.AZURE_OPENAI: ("base_url",),
@@ -398,7 +420,14 @@ def _check_non_negative(value: float | None) -> float | None:
     return value
 
 
+def _check_price(value: float | None) -> float | None:
+    if value is not None and not 0 <= value < float("inf"):
+        raise ValueError(f"{INVALID} a provider's price must be a finite number, 0 or more")
+    return value
+
+
 ModelName = Annotated[str | None, AfterValidator(_check_model)]
+Price = Annotated[float | None, AfterValidator(_check_price)]
 ProviderId = Annotated[str, AfterValidator(_check_provider_id)]
 PromptVersion = Annotated[str | None, AfterValidator(_check_prompt_version)]
 NonNegativeInt = Annotated[int | None, AfterValidator(_check_non_negative)]
@@ -463,7 +492,13 @@ class ProviderSettings(SectionModel):
         json_schema_extra=restricted(),
     )
     region: str | None = Field(default=None, description="Cloud region (bedrock).")
-    aws_profile: str | None = Field(default=None, description="AWS profile name (bedrock).")
+    aws_profile: str | None = Field(
+        default=None,
+        description=(
+            "AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* "
+            "variables."
+        ),
+    )
     azure_deployment: str | None = Field(
         default=None, description="Deployment name (azure-openai)."
     )
@@ -475,6 +510,14 @@ class ProviderSettings(SectionModel):
         default=None,
         description="Command line of the local CLI to run (cli-bridge).",
         json_schema_extra=restricted(),
+    )
+    price_input_per_mtok: Price = Field(
+        default=None,
+        description="Your price for a million input tokens in US dollars; needed for cost limits.",
+    )
+    price_output_per_mtok: Price = Field(
+        default=None,
+        description="Your price for a million output tokens in US dollars; needed for cost limits.",
     )
     options: dict[str, str | int | float | bool] = Field(
         default_factory=dict, description="Adapter-specific options."
@@ -583,6 +626,30 @@ class ProviderSettings(SectionModel):
         location = self.options.get("location")
         return None if location is None else str(location)
 
+    @property
+    def prices(self) -> tuple[float, float] | None:
+        """US dollars per million input and output tokens, or ``None`` unless both are set.
+
+        The typed fields win; ``options`` of the same names, the form before those fields
+        existed, are still read.
+        """
+        found: list[float] = []
+        for name in ("price_input_per_mtok", "price_output_per_mtok"):
+            value: object = getattr(self, name)
+            if value is None:
+                value = self.options.get(name)
+            if isinstance(value, bool) or not isinstance(value, int | float) or value < 0:
+                return None
+            found.append(float(value))
+        return found[0], found[1]
+
+    def _check_options(self, key: str) -> None:
+        for name, (valid, expected) in REQUEST_OPTIONS.items():
+            if name in self.options and not valid(self.options[name]):
+                raise ValueError(f"{INVALID} {key}.options.{name} must be {expected}")
+        if "wire_api" in self.options and self.kind not in _TWO_WIRE_FORMATS:
+            raise ValueError(f"{INVALID} {key}.options.wire_api does nothing for kind {self.kind}")
+
     def check(self, provider_id: str) -> None:
         """Raise ``ValueError`` (033 or 034) when required fields or the endpoint are unsafe."""
         key = f"llm.providers.{provider_id}"
@@ -600,6 +667,7 @@ class ProviderSettings(SectionModel):
         for name, region in (("region", self.region), ("options.location", self._location())):
             if region is not None and not _REGION.fullmatch(region):
                 raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
+        self._check_options(key)
         if self.base_url is None:
             return
         host = self.host or ""
@@ -616,6 +684,62 @@ class ProviderSettings(SectionModel):
                 f"{BAD_URL} {key}.base_url for host {host} must use https "
                 "(or set allow_insecure_http)"
             )
+
+
+def _whole(low: int, high: int) -> Callable[[object], bool]:
+    return lambda value: (
+        isinstance(value, int) and not isinstance(value, bool) and low <= value <= high
+    )
+
+
+def _number(low: float, high: float) -> Callable[[object], bool]:
+    return lambda value: (
+        isinstance(value, int | float) and not isinstance(value, bool) and low <= value <= high
+    )
+
+
+_MODES: Final = ("json_schema", "tool", "forced_tool", "json_object", "prompt")
+# The options every adapter reads, with what each must be. An option of this list with a value the
+# adapter could not use is an error, not a silent default.
+REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = MappingProxyType(
+    {
+        "temperature": (_number(0.0, 2.0), "a number from 0.0 to 2.0"),
+        "max_output_tokens": (_whole(64, 65536), "a whole number from 64 to 65536"),
+        "reasoning_effort": (
+            lambda value: value in {level.value for level in ReasoningEffort},
+            f"one of {', '.join(level.value for level in ReasoningEffort)}",
+        ),
+        "structured_mode": (lambda value: value in _MODES, f"one of {', '.join(_MODES)}"),
+        "context_window": (
+            _whole(1024, 10_000_000),
+            "a whole number of tokens from 1024 to 10000000",
+        ),
+        "wire_api": (lambda value: value in {"responses", "chat"}, "responses or chat"),
+        "price_input_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
+        "price_output_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
+    }
+)
+
+# What the adapters of codekavach.llm.providers support, stated here so that a value a provider
+# does not have is an error of the configuration and not of a scan that is already running.
+_CLAUDE_KINDS: Final = frozenset({ProviderKind.ANTHROPIC, ProviderKind.BEDROCK})
+_GEMINI_KINDS: Final = frozenset({ProviderKind.GEMINI, ProviderKind.VERTEX})
+
+
+def supported_modes(kind: ProviderKind) -> tuple[str, ...]:
+    """The values of ``options.structured_mode`` a provider of ``kind`` has."""
+    if kind in _CLAUDE_KINDS:
+        return ("json_schema", "tool", "forced_tool", "prompt")
+    return ("json_schema", "json_object", "prompt")
+
+
+def supported_efforts(kind: ProviderKind) -> tuple[str, ...]:
+    """The values of ``reasoning_effort`` a provider of ``kind`` has."""
+    if kind in _CLAUDE_KINDS:
+        return ("low", "medium", "high", "xhigh", "max")
+    if kind in _GEMINI_KINDS:
+        return ("minimal", "low", "medium", "high", "xhigh")
+    return tuple(level.value for level in ReasoningEffort)
 
 
 DEFAULT_INSTRUCTION_GLOBS: Final = (
@@ -736,11 +860,27 @@ class LLMSettings(SectionModel):
             "discovery run cannot starve it."
         ),
     )
-    temperature: float = Field(default=0.0, description="Sampling temperature, 0.0 to 2.0.")
+    temperature: float | None = Field(
+        default=None,
+        description=(
+            "Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because "
+            "current reasoning models refuse a request that carries one."
+        ),
+    )
     max_output_tokens: Annotated[int, in_range(64, 65536, "llm.max_output_tokens")] = Field(
-        default=2048,
-        description="Maximum output tokens per request.",
+        default=8192,
+        description=(
+            "Maximum output tokens per request, hidden reasoning included; an answer cut off at "
+            "this limit is asked once more with twice the room."
+        ),
         json_schema_extra=bounds(64, 65536),
+    )
+    reasoning_effort: ReasoningEffort | None = Field(
+        default=None,
+        description=(
+            "How much a reasoning model may think: none, minimal, low, medium, high, xhigh or "
+            "max; unset leaves the vendor's default."
+        ),
     )
     timeout_seconds: Annotated[int, in_range(1, 3600, "llm.timeout_seconds")] = Field(
         default=120,
@@ -852,8 +992,8 @@ class LLMSettings(SectionModel):
 
     @field_validator("temperature")
     @classmethod
-    def _check_temperature(cls, value: float) -> float:
-        if not 0.0 <= value <= 2.0:
+    def _check_temperature(cls, value: float | None) -> float | None:
+        if value is not None and not 0.0 <= value <= 2.0:
             raise ValueError(f"{INVALID} llm.temperature must be between 0.0 and 2.0")
         return value
 
@@ -948,21 +1088,19 @@ class LLMSettings(SectionModel):
         return MOCK, mock if mock is not None else ProviderSettings(kind=ProviderKind.MOCK), reason
 
 
-AWS_CREDENTIAL_VARIABLES: Final = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
-
-
 def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = None) -> bool:
     """Whether the provider's key reference looks resolvable, without reading any value.
 
     ``env:`` must be set and non-empty, ``file:`` must name an existing file, ``keyring:`` counts
-    as present. A provider without a reference needs one only for the hosted kinds.
+    as present. A provider without a reference needs one only for the hosted kinds. Bedrock has no
+    key reference: the access keys of its ``aws_profile``, or the ``AWS_*`` variables, count.
     """
     environ = os.environ if env is None else env
+    if provider.kind is ProviderKind.BEDROCK:
+        return aws_credentials(provider.aws_profile, environ) is not None
     refs: tuple[str, ...]
     if provider.api_key:
         refs = (provider.api_key,)
-    elif provider.kind is ProviderKind.BEDROCK:  # signs with the AWS variables, holds no API key
-        return all(environ.get(name, "").strip() for name in AWS_CREDENTIAL_VARIABLES)
     else:
         refs = effective_key_refs(provider.kind.value, None)
         if not refs:

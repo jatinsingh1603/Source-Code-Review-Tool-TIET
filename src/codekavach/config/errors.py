@@ -59,10 +59,16 @@ class ConfigErrorCode(StrEnum):
     CK_CFG_060 = "CK-CFG-060"  # unknown or malformed CODEKAVACH_* variable
     CK_CFG_061 = "CK-CFG-061"  # malformed or conflicting --set override
     CK_CFG_070 = "CK-CFG-070"  # unsafe state_dir or output_dir location
+    CK_CFG_080 = "CK-CFG-080"  # a cost limit the selected provider has no prices for (warning)
 
 
 _WARNINGS = frozenset(
-    {ConfigErrorCode.CK_CFG_006, ConfigErrorCode.CK_CFG_013, ConfigErrorCode.CK_CFG_038}
+    {
+        ConfigErrorCode.CK_CFG_006,
+        ConfigErrorCode.CK_CFG_013,
+        ConfigErrorCode.CK_CFG_038,
+        ConfigErrorCode.CK_CFG_080,
+    }
 )
 DEFAULT_SEVERITY: Mapping[ConfigErrorCode, Severity] = MappingProxyType(
     {code: ("warning" if code in _WARNINGS else "error") for code in ConfigErrorCode}

@@ -144,6 +144,66 @@ def test_038_public_tier_warning() -> None:
     assert codes(ok) == []
 
 
+@pytest.mark.parametrize(
+    ("llm", "key"),
+    [
+        (
+            {"providers": {"p": {**LOCAL, "options": {"structured_mode": "tool"}}}},
+            "llm.providers.p.options.structured_mode",
+        ),
+        (
+            {"providers": {"p": {**CLOUD, "options": {"reasoning_effort": "minimal"}}}},
+            "llm.providers.p.options.reasoning_effort",
+        ),
+        (
+            {"providers": {"p": CLOUD}, "default_provider": "p", "reasoning_effort": "none"},
+            "llm.reasoning_effort",
+        ),
+    ],
+)
+def test_003_a_mode_or_an_effort_the_provider_does_not_have(llm: dict[str, Any], key: str) -> None:
+    egress = {"egress": {"provider_host_allowlist": ["api.anthropic.com"]}}
+    issues = semantic_checks(build({"llm": llm, "privacy": egress}), {}, project_root=ROOT)
+    assert [(i.code.value, i.key, i.severity) for i in issues] == [("CK-CFG-003", key, "error")]
+
+
+def test_a_global_effort_is_checked_for_the_selected_provider_only() -> None:
+    llm = {
+        "providers": {"p": LOCAL, "other": CLOUD},
+        "default_provider": "p",
+        "reasoning_effort": "none",
+    }
+    assert codes(build({"llm": llm})) == []
+
+
+COST = {"max_cost_usd": 1.0, "max_cost_usd_per_day": 5.0}
+PRICED = {"price_input_per_mtok": 2.0, "price_output_per_mtok": 10.0}
+
+
+def _with_cost_limit(provider: dict[str, Any], **llm: Any) -> Settings:
+    return build({"llm": {"providers": {"p": provider}, "budget": COST, **llm}})
+
+
+def test_080_a_cost_limit_without_prices_is_named_for_each_limit() -> None:
+    s = _with_cost_limit(LOCAL)
+    issues = semantic_checks(s, {}, project_root=ROOT)
+    assert [(i.code.value, i.key, i.severity) for i in issues] == [
+        ("CK-CFG-080", "llm.budget.max_cost_usd", "warning"),
+        ("CK-CFG-080", "llm.budget.max_cost_usd_per_day", "warning"),
+    ]
+    assert "price_input_per_mtok" in (issues[0].hint or "")
+    only_one = {**LOCAL, "price_input_per_mtok": 2.0}
+    assert codes(_with_cost_limit(only_one)) == ["CK-CFG-080"] * 2
+
+
+def test_080_is_silent_when_the_limit_can_be_applied_or_is_not_needed() -> None:
+    assert codes(_with_cost_limit({**LOCAL, **PRICED})) == []
+    assert codes(_with_cost_limit({**LOCAL, "options": PRICED})) == []  # the earlier form
+    assert codes(_with_cost_limit(LOCAL, enabled=False)) == []
+    assert codes(build({"llm": {"budget": COST}})) == []  # the mock costs nothing
+    assert codes(build({"llm": {"providers": {"p": LOCAL}}})) == []
+
+
 # path rules
 
 

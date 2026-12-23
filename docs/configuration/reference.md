@@ -218,8 +218,9 @@ Language models and their providers.
 | `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |
 | `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise \| authz] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` |  | LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. |
 | `llm.task_shares` | table | `{ discover = 0.25, authz = 0.25 }` | `CODEKAVACH_LLM__TASK_SHARES` |  | Largest share of the reviewed candidates for which each follow-up task may run (0 to 1; a task not listed may run for all). Triage is never limited, so a large discovery run cannot starve it. |
-| `llm.temperature` | float | `0.0` | `CODEKAVACH_LLM__TEMPERATURE` |  | Sampling temperature, 0.0 to 2.0. |
-| `llm.max_output_tokens` | int | `2048` | `CODEKAVACH_LLM__MAX_OUTPUT_TOKENS` |  | Maximum output tokens per request. |
+| `llm.temperature` | float \| unset | unset | `CODEKAVACH_LLM__TEMPERATURE` |  | Sampling temperature, 0.0 to 2.0; unset sends none to a hosted provider, because current reasoning models refuse a request that carries one. |
+| `llm.max_output_tokens` | int | `8192` | `CODEKAVACH_LLM__MAX_OUTPUT_TOKENS` |  | Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room. |
+| `llm.reasoning_effort` | none \| minimal \| low \| medium \| high \| xhigh \| max \| unset | unset | `CODEKAVACH_LLM__REASONING_EFFORT` |  | How much a reasoning model may think: none, minimal, low, medium, high, xhigh or max; unset leaves the vendor's default. |
 | `llm.timeout_seconds` | int | `120` | `CODEKAVACH_LLM__TIMEOUT_SECONDS` | volatile | Timeout of one request in seconds. |
 | `llm.max_retries` | int | `2` | `CODEKAVACH_LLM__MAX_RETRIES` | volatile | Retries of a failed request. |
 | `llm.max_repair_attempts` | int | `1` | `CODEKAVACH_LLM__MAX_REPAIR_ATTEMPTS` | volatile | Times an answer that fails to parse or validate is asked again. |
@@ -254,11 +255,13 @@ Language models and their providers.
 | `llm.providers.*.trust_tier` | local \| private \| public \| unset | unset |  | restricted | Trust tier; derived from the kind and host when unset. |
 | `llm.providers.*.zero_retention` | bool | `false` |  | restricted | Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention. |
 | `llm.providers.*.region` | str \| unset | unset |  | restricted | Cloud region (bedrock). |
-| `llm.providers.*.aws_profile` | str \| unset | unset |  | restricted | AWS profile name (bedrock). |
+| `llm.providers.*.aws_profile` | str \| unset | unset |  | restricted | AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables. |
 | `llm.providers.*.azure_deployment` | str \| unset | unset |  | restricted | Deployment name (azure-openai). |
 | `llm.providers.*.api_version` | str \| unset | unset |  | restricted | API version (azure-openai). |
 | `llm.providers.*.cassette_dir` | path \| unset | unset |  | restricted | Directory of recorded responses (replay). |
 | `llm.providers.*.command` | list[str] \| unset | unset |  | restricted | Command line of the local CLI to run (cli-bridge). |
+| `llm.providers.*.price_input_per_mtok` | float \| unset | unset |  | restricted | Your price for a million input tokens in US dollars; needed for cost limits. |
+| `llm.providers.*.price_output_per_mtok` | float \| unset | unset |  | restricted | Your price for a million output tokens in US dollars; needed for cost limits. |
 | `llm.providers.*.options` | table | `{}` |  | restricted | Adapter-specific options. |
 
 Defaults too long for the table:

@@ -15,7 +15,13 @@ from urllib.parse import urlsplit
 
 from codekavach.config.endpoints import endpoint_hint, endpoint_problem
 from codekavach.config.errors import DEFAULT_SEVERITY, ConfigErrorCode, ConfigIssue
-from codekavach.config.models.llm import AUTO, ProviderSettings
+from codekavach.config.models.llm import (
+    AUTO,
+    ProviderKind,
+    ProviderSettings,
+    supported_efforts,
+    supported_modes,
+)
 from codekavach.config.models.root import Settings
 from codekavach.config.provenance import Origin
 from codekavach.core.models import PrivacyLevel, TrustTier
@@ -38,6 +44,11 @@ UNSKIPPABLE_WITH_LLM: tuple[str, ...] = ("privacy-prepare", "restore")
 LLM_STAGE = "llm-review"
 PUBLIC_TIER_FLOOR = PrivacyLevel.L3
 AIRGAPPED = "airgapped"
+OFFLINE_KINDS = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
+COST_HINT = (
+    "set price_input_per_mtok and price_output_per_mtok of llm.providers.{name} to what you pay "
+    "per million tokens, or limit max_requests or the token totals instead."
+)
 L0_HINT = "choose a local provider, set llm.enabled = false, or use a level from L1 to L4."
 
 
@@ -124,6 +135,59 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             f"llm.default_provider '{name}' cannot be reached at host {provider.host}: "
             f"{problem.value}, so every request would be blocked",
             hint=endpoint_hint(problem, name, provider),
+        )
+
+
+def _request_rules(settings: Settings, out: _Collector) -> None:
+    """A structured mode or a reasoning effort the provider does not have."""
+    llm = settings.llm
+    if not llm.enabled:
+        return
+    selected, _ = llm.selected_provider()
+    for name, provider in llm.providers.items():
+        if not provider.enabled or provider.kind in OFFLINE_KINDS:
+            continue
+        key = f"llm.providers.{name}.options"
+        checks = [
+            (f"{key}.structured_mode", provider.options.get("structured_mode"), supported_modes),
+            (
+                f"{key}.reasoning_effort",
+                provider.options.get("reasoning_effort"),
+                supported_efforts,
+            ),
+        ]
+        if name == selected and "reasoning_effort" not in provider.options:
+            checks.append(("llm.reasoning_effort", llm.reasoning_effort, supported_efforts))
+        for where, value, supported in checks:
+            known = supported(provider.kind)
+            if value is not None and str(value) not in known:
+                out.add(
+                    ConfigErrorCode.CK_CFG_003,
+                    where,
+                    f"{where} '{value}' does not exist for provider '{name}' of kind "
+                    f"{provider.kind}; use one of {', '.join(known)}",
+                )
+
+
+def _cost_rules(settings: Settings, out: _Collector) -> None:
+    """A cost limit needs prices: without them nothing would ever reach it."""
+    llm = settings.llm
+    limits = [
+        name
+        for name in ("max_cost_usd", "max_cost_usd_per_day")
+        if getattr(llm.budget, name) is not None
+    ]
+    if not llm.enabled or not limits:
+        return
+    name, provider = llm.selected_provider()
+    if provider.kind in OFFLINE_KINDS or provider.prices is not None:
+        return
+    for limit in limits:
+        out.add(
+            ConfigErrorCode.CK_CFG_080,
+            f"llm.budget.{limit}",
+            f"llm.budget.{limit} cannot be applied: provider '{name}' has no prices",
+            hint=COST_HINT.format(name=name),
         )
 
 
@@ -261,6 +325,8 @@ def semantic_checks(
     """Every cross-section problem of ``settings``: errors and warnings, in rule order."""
     out = _Collector(origins)
     _llm_rules(settings, out)
+    _request_rules(settings, out)
+    _cost_rules(settings, out)
     _privacy_rules(settings, out)
     _vault_rules(settings, out)
     _egress_rules(settings, out)
