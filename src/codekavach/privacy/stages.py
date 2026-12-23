@@ -44,30 +44,19 @@ that the restore stage and ``privacy inspect`` can show them beside the payloads
 
 from __future__ import annotations
 
-import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import cache
 from pathlib import Path
 from typing import Final
+from weakref import WeakValueDictionary
 
-from codekavach.analysis.rules.errors import RuleLoadError
-from codekavach.analysis.rules.loader import (
-    PACK_FILE,
-    default_rules_root,
-    licence_directories,
-    load_pack,
-)
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
-from codekavach.core.models import Candidate, RawCode
-from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
+from codekavach.core.models import Candidate, ContextRequest
+from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import CandidateKind, Confidence, PrivacyLevel, Severity
 from codekavach.core.models.payload import (
-    MAX_STUB_SUMMARIES,
-    MAX_SUMMARY_LENGTH,
-    PayloadFacts,
     SanitisedPayload,
 )
 from codekavach.core.models.slice import CodeSlice
@@ -76,8 +65,6 @@ from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemQueued
 from codekavach.core.pipeline.items import (
     ITEM_EXCEPTION,
-    PRIVACY_PSEUDONYMISE_FAILED,
-    PRIVACY_REDACTION_FAILED,
     PRIVACY_VALIDATION_FAILED,
     guard_item,
 )
@@ -85,9 +72,9 @@ from codekavach.core.pipeline.stage import StageCategory
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
 from codekavach.parsing.symbols import SymbolsArtefact
+from codekavach.privacy.context import ContextService, Publish, policy_view
 from codekavach.privacy.detect.pii.builtin import pii_detectors
 from codekavach.privacy.detect.registry import DetectorRegistry
-from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.secrets.builtin import register_secret_detectors
 from codekavach.privacy.detect.terms import register_term_detector
 from codekavach.privacy.egress.aggregation import (
@@ -98,11 +85,11 @@ from codekavach.privacy.egress.aggregation import (
     key_from_salt,
 )
 from codekavach.privacy.egress.session import EgressSession
-from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.ir.extract import FactExtractor
 from codekavach.privacy.ir.payload import FactRecord, build_l4_payload
 from codekavach.privacy.ir.schema import AbstractionError
 from codekavach.privacy.levels import UNIT_BUDGET_FACTOR, level_available, plan_for
+from codekavach.privacy.payload_facts import prompt_rule, stub_of
 from codekavach.privacy.policy.decision import PolicyDecision
 from codekavach.privacy.policy.engine import PolicyEngine
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
@@ -119,13 +106,13 @@ from codekavach.privacy.pseudonymise.linkage import (
 from codekavach.privacy.pseudonymise.perturb import enabled_perturbations
 from codekavach.privacy.pseudonymise.policy import LiteralPolicy
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
-from codekavach.privacy.redact.redactor import Redactor
+from codekavach.privacy.restore.engine import RestoreEngine
+from codekavach.privacy.sanitise import SanitiseError, Sanitiser
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
 from codekavach.privacy.slicing.select import StrategySelector
-from codekavach.privacy.slicing.stubs import is_valid_summary
 from codekavach.privacy.vault.errors import VaultError
 from codekavach.privacy.vault.keys import KeySource
 from codekavach.privacy.vault.lifecycle import apply_retention
@@ -147,39 +134,6 @@ _CWE_PRIORITY: Final = (
     (327, 328, 330, 338, 326, 916, 295, 297, 319),
     (79, 352, 601, 1021, 434, 400, 770, 209, 532, 200),
 )
-_RULE_UNSAFE: Final = frozenset(
-    chr(code) for code in range(128) if not (chr(code).isalnum() or chr(code) in "_.:/-")
-)
-_COMMENT_MARKS: Final = ("#", "//", "--")
-# The rule ids of these engines are built from CodeKavach's own vocabulary.
-_OWN_ENGINES: Final = frozenset(
-    {
-        "codekavach.rules",
-        "codekavach-taint",
-        "codekavach-sca",
-        "codekavach-secrets",
-        "codekavach-iac",
-    }
-)
-# The engine of rule packs: shipped packs and a project's own packs (``engines.rule_paths``).
-_RULES_ENGINE: Final = "codekavach-rules"
-# Rule ids a third-party engine numbers itself, so no client word can be one of them.
-_ENGINE_RULE_IDS: Final = {
-    "bandit": re.compile(r"B\d{3}"),
-    "gosec": re.compile(r"G\d{3}"),
-    "devskim": re.compile(r"DS\d{6}"),
-    "eslint-security": re.compile(r"security/detect(?:-[a-z]+)+"),
-}
-CUSTOM_RULE: Final = "custom-rule"
-_SINK_CLAUSE: Final = "calls sink family: "
-
-
-class _FailedError(Exception):
-    """One candidate failed at a step; ``code`` is the item error code and the only message."""
-
-    def __init__(self, code: str) -> None:
-        super().__init__(code)
-        self.code = code
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,104 +167,6 @@ def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
     )
 
 
-def stub_of(payload: SanitisedPayload) -> PayloadStub:
-    """``payload`` without its text, for the artefact store."""
-    return PayloadStub(
-        id=payload.id,
-        candidate_id=payload.candidate_id,
-        slice_id=payload.slice_id,
-        level=payload.level,
-        pseudonym_count=payload.pseudonym_count,
-        line_map=payload.line_map,
-        payload_hash=payload.payload_hash,
-        facts=payload.facts,
-    )
-
-
-@cache
-def _bundled_rule_ids() -> frozenset[str]:
-    """The ids of the rules in the packs CodeKavach ships; empty when none can be read."""
-    root = default_rules_root()
-    if root is None:
-        return frozenset()
-    found: set[str] = set()
-    for licence in licence_directories(root):
-        for directory in sorted((licence / "packs").iterdir()):
-            if not (directory / PACK_FILE).is_file():
-                continue
-            try:
-                found.update(rule.id for rule in load_pack(directory).rules)
-            except (RuleLoadError, OSError):
-                _log.warning("bundled_rule_pack_unreadable", pack=directory.name)
-    return frozenset(found)
-
-
-def prompt_rule(candidate: Candidate) -> str:
-    """The rule a prompt may name for ``candidate``: its id when the id is public, else a token.
-
-    A rule id is written by whoever wrote the rule. The ids of CodeKavach's own engines and of
-    its shipped packs, and the numbered ids a third-party engine fixes itself (``B608``,
-    ``G201``), are public. A rule of a project's own pack, a custom Semgrep or Opengrep rule, an
-    imported SARIF file or any other engine names its rule as the client likes
-    (``kavachbank.loan-festival-bonus-sql``), so the prompt gets ``custom-rule`` and the CWE
-    numbers instead.
-    """
-    rule_id = candidate.rule_id
-    engine = candidate.engine
-    if engine in _OWN_ENGINES:
-        return _safe_rule(rule_id)
-    if engine == _RULES_ENGINE and rule_id in _bundled_rule_ids():
-        return _safe_rule(rule_id)
-    pattern = _ENGINE_RULE_IDS.get(engine)
-    if pattern is not None and pattern.fullmatch(rule_id):
-        return rule_id
-    return CUSTOM_RULE
-
-
-def _safe_rule(rule_id: str) -> str:
-    """``rule_id`` restricted to the characters a prompt fact may hold."""
-    cleaned = "".join("_" if char in _RULE_UNSAFE or ord(char) > 127 else char for char in rule_id)
-    cleaned = cleaned.lstrip("_.:/-")[:128]
-    return cleaned or "unknown"
-
-
-def _summaries(slice_: CodeSlice) -> tuple[str, ...]:
-    """The effect-summary lines the slicer wrote into the stubs, in the fixed grammar only."""
-    found: list[str] = []
-    for stub in slice_.stubs:
-        for line in stub.signature.expose().splitlines():
-            text = line.strip()
-            for mark in _COMMENT_MARKS:
-                if text.startswith(mark):
-                    text = text[len(mark) :].strip()
-                    break
-            else:
-                continue
-            if len(text) <= MAX_SUMMARY_LENGTH and is_valid_summary(text) and text not in found:
-                found.append(text)
-    return tuple(found[:MAX_STUB_SUMMARIES])
-
-
-def _sink_family(summaries: tuple[str, ...]) -> str | None:
-    for line in summaries:
-        for clause in line.split("; "):
-            if clause.startswith(_SINK_CLAUSE):
-                return clause[len(_SINK_CLAUSE) :]
-    return None
-
-
-def facts_of(candidate: Candidate, slice_: CodeSlice) -> PayloadFacts:
-    """The prompt facts of ``candidate``: rule, CWE, sink family, strategy, stub summaries."""
-    summaries = _summaries(slice_)
-    return PayloadFacts(
-        rule=prompt_rule(candidate),
-        cwe=tuple(candidate.cwe),
-        sink_family=_sink_family(summaries),
-        strategy=slice_.strategy.value,
-        stub_summaries=summaries,
-    )
-
-
 def detector_registry(settings: Settings) -> DetectorRegistry:
     """The secret, personal-data and domain-term detectors that ``settings`` enable."""
     registry = register_secret_detectors(DetectorRegistry())
@@ -331,18 +187,23 @@ _POLICIES: dict[str, dict[str, tuple[str, str]]] = {}
 # each request with ``aggregation_budget``; a resumed scan without this entry re-checks nothing
 # here, but the guard still enforces the in-memory per-scan ceiling.
 _OVER_BUDGET: dict[str, frozenset[str]] = {}
+# The context service of each running scan. It refers to the parsed repository, so it lives only as
+# long as the scan's own artefact store holds it (``privacy.context``, never written to disk).
+_SERVICES: WeakValueDictionary[str, ContextService] = WeakValueDictionary()
+# What the review stage may do with a payload besides sending it: ask for a wider one (E23-03).
+Expander = Callable[[SanitisedPayload, tuple[ContextRequest, ...]], SanitisedPayload | None]
 
 
 @contextmanager
-def open_egress_session(
+def _open(
     *,
     settings: Settings,
     state_dir: Path,
     scan_id: str,
     consent: ConsentDecision | None,
-    dry_run: bool = False,
-) -> Iterator[EgressSession]:
-    """An ``EgressSession`` over the scan's vault, closed together with the vault.
+    dry_run: bool,
+) -> Iterator[tuple[EgressSession, Vault]]:
+    """The scan's vault and an ``EgressSession`` over it, closed together.
 
     This is the composition point of the egress path. It sits here, in the package that already
     owns the vault for the prepare stage, because the LLM layer may not import the vault even
@@ -368,7 +229,64 @@ def open_egress_session(
             over_budget=_OVER_BUDGET.pop(scan_id, frozenset()),
         ) as session,
     ):
+        yield session, vault
+
+
+@contextmanager
+def open_egress_session(
+    *,
+    settings: Settings,
+    state_dir: Path,
+    scan_id: str,
+    consent: ConsentDecision | None,
+    dry_run: bool = False,
+) -> Iterator[EgressSession]:
+    """The egress session of a scan, for requests that carry no candidate's code."""
+    with _open(
+        settings=settings, state_dir=state_dir, scan_id=scan_id, consent=consent, dry_run=dry_run
+    ) as (session, _vault):
         yield session
+
+
+@contextmanager
+def open_review_session(
+    *,
+    settings: Settings,
+    state_dir: Path,
+    scan_id: str,
+    consent: ConsentDecision | None,
+    dry_run: bool = False,
+    publish: Publish | None = None,
+    stage: str = "llm-review",
+) -> Iterator[tuple[EgressSession, Expander]]:
+    """The egress session of a scan and the callable that answers its context requests.
+
+    The callable is all the review stage learns about the context service: it takes a payload and
+    the model's requests and returns a wider payload or ``None``. It is bound to the open vault
+    here, in the one package that may hold both.
+
+    Raises:
+        RuntimeError: the context loop is on and the prepare stage of this scan left no service.
+            A review that silently ignored the model's requests would look like one that works.
+    """
+    service = _SERVICES.get(scan_id)
+    if service is None and settings.privacy.slice.max_needs_context_rounds > 0:
+        raise RuntimeError("the scan has no context service; run privacy-prepare first")
+    with _open(
+        settings=settings, state_dir=state_dir, scan_id=scan_id, consent=consent, dry_run=dry_run
+    ) as (session, vault):
+        symbols = RestoreEngine(vault, scan_id=scan_id)
+
+        def expand(
+            payload: SanitisedPayload, requests: tuple[ContextRequest, ...]
+        ) -> SanitisedPayload | None:
+            if service is None:
+                return None
+            return service.expand(
+                payload, requests, store=vault, symbols=symbols, publish=publish, stage=stage
+            )
+
+        yield session, expand
 
 
 def _names(
@@ -414,11 +332,13 @@ class PrivacyPrepareStage:
             keys.PAYLOAD_INDEX,
             keys.POLICY_DECISIONS,
             keys.FACT_RECORDS,
+            keys.CONTEXT_SERVICE,
         }
     )
     # Sanitised text is held by the ledger only and never reloaded from an artefact, so the store
-    # keeps the payloads in memory; the slices, the index and the figures are written to disk.
-    transient_provides = frozenset({keys.PAYLOADS_SANITISED})
+    # keeps the payloads in memory; the slices, the index and the figures are written to disk. The
+    # context service refers to the parsed repository and the pseudonym generator: memory only.
+    transient_provides = frozenset({keys.PAYLOADS_SANITISED, keys.CONTEXT_SERVICE})
     category = StageCategory.PRIVACY
 
     def run(self, ctx: RunContext) -> None:  # noqa: PLR0915 - one linear sequence of steps
@@ -506,6 +426,14 @@ class PrivacyPrepareStage:
                 generator = PseudonymGenerator(
                     salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
                 )
+            sanitiser = Sanitiser(
+                settings=ctx.config,
+                registry=registry,
+                numbering=numbering,
+                engine=engine,
+                salt=ctx.scan_salt,
+                scan_id=str(ctx.scan_id),
+            )
             only = frozenset(ctx.config.llm.review_only)
             if only:  # the on-demand review of chosen findings: the others are not reviewed
                 candidates = [c for c in candidates if c.fingerprint in only]
@@ -567,7 +495,8 @@ class PrivacyPrepareStage:
                 if limit is not None and len(payloads) >= limit:
                     # A dependency or configuration finding has no code slice either: it would
                     # not have been sent without the limit, so the limit is not its reason.
-                    sliceable = self._sliceable(ctx, candidate, level, index=index, budget=budget)
+                    view = policy_view(index, policy, tier, candidate, level)
+                    sliceable = self._sliceable(ctx, candidate, level, index=view, budget=budget)
                     ctx.fail_item(str(candidate.id), REVIEW_LIMIT if sliceable else SLICE_FAILED)
                     limited += sliceable  # kept, not sent
                     continue
@@ -584,16 +513,14 @@ class PrivacyPrepareStage:
                             ctx,
                             candidate,
                             decision,
-                            index=index,
+                            index=policy_view(index, policy, tier, candidate, level),
                             extractor=extractor,
                             budget=budget,
-                            registry=registry,
-                            numbering=numbering,
+                            sanitiser=sanitiser,
                             generator=names,
-                            engine=engine,
                             vault=vault,
                         )
-                    except _FailedError as failure:
+                    except SanitiseError as failure:
                         ctx.fail_item(str(candidate.id), failure.code)
                         continue
                     keep(outcome)
@@ -649,6 +576,24 @@ class PrivacyPrepareStage:
             *exposure,
             ("budget_blocked", str(len(over_budget))),
         )
+        service = ContextService(
+            settings=ctx.config,
+            index=index,
+            policy=policy,
+            tier=tier,
+            sanitiser=sanitiser,
+            generator=generator,
+            disclosure=disclosure,
+            account=account,
+            budget=budget_limit,
+            provider_id=provider_id,
+            scan_id=str(ctx.scan_id),
+            candidates=by_id,
+            prepared=ranked,
+            rows=rows,
+        )
+        _SERVICES[ctx.scan_id] = service
+        ctx.artefacts.put(keys.CONTEXT_SERVICE, service, persist=False)
         ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=rows))
         ctx.artefacts.put(keys.POLICY_DECISIONS, decisions)
         ctx.artefacts.put(keys.SLICES, slices)
@@ -665,7 +610,7 @@ class PrivacyPrepareStage:
         index: ParseIndex,
         budget: SliceBudget,
     ) -> CodeSlice:
-        """The original slice ``level`` sends for ``candidate`` (raises ``_FailedError``)."""
+        """The original slice ``level`` sends for ``candidate`` (raises ``SanitiseError``)."""
         try:
             selector = StrategySelector.from_settings(ctx.config)
             ceiling = plan_for(level).strategy_ceiling
@@ -674,7 +619,7 @@ class PrivacyPrepareStage:
                 budget = SliceBudget(budget.max_tokens * UNIT_BUDGET_FACTOR)
             return selector.build(candidate, index, budget=budget)
         except (SlicingError, KeyError):
-            raise _FailedError(SLICE_FAILED) from None
+            raise SanitiseError(SLICE_FAILED) from None
 
     @classmethod
     def _sliceable(
@@ -689,7 +634,7 @@ class PrivacyPrepareStage:
         """Whether ``candidate`` has a code slice to send (nothing is redacted or recorded)."""
         try:
             cls._slice(ctx, candidate, level, index=index, budget=budget)
-        except _FailedError:
+        except SanitiseError:
             return False
         return True
 
@@ -703,47 +648,19 @@ class PrivacyPrepareStage:
         index: ParseIndex,
         extractor: FactExtractor,
         budget: SliceBudget,
-        registry: DetectorRegistry,
-        numbering: PlaceholderNumbering,
+        sanitiser: Sanitiser,
         generator: PseudonymGenerator,
-        engine: Pseudonymiser,
         vault: Vault,
     ) -> _Outcome:
         level = decision.level
         slice_ = cls._slice(ctx, candidate, level, index=index, budget=budget)
         if level is PrivacyLevel.L4:
             return cls._abstract(ctx, candidate, decision, slice_, index=index, extractor=extractor)
+        payload, batch = sanitiser.run(candidate, slice_, level, generator=generator)
         try:
-            layout = engine.layout(slice_, level)
-            spans = detect_all(
-                RawCode(layout.text),
-                path=candidate.locations[0].path,
-                language=slice_.language,
-                settings=ctx.config,
-                registry=registry,
-            )
-            redaction = Redactor().redact(layout.text, spans, numbering=numbering)
-        except RedactionError:
-            raise _FailedError(PRIVACY_REDACTION_FAILED) from None
-        try:
-            result = engine.process(
-                slice_,
-                redaction,
-                salt=ctx.scan_salt,
-                level=level,
-                scan_id=ctx.scan_id,
-                generator=generator,
-            )
-        except (PseudonymError, NotImplementedError):
-            raise _FailedError(PRIVACY_PSEUDONYMISE_FAILED) from None
-        try:
-            vault.put(result.batch)
+            vault.put(batch)
         except VaultError:
-            raise _FailedError(VAULT_FAILED) from None
-        try:
-            payload = result.payload.model_copy(update={"facts": facts_of(candidate, slice_)})
-        except ValueError:
-            raise _FailedError(PRIVACY_VALIDATION_FAILED) from None
+            raise SanitiseError(VAULT_FAILED) from None
         return _Outcome(payload, slice_)
 
     @staticmethod
@@ -761,7 +678,7 @@ class PrivacyPrepareStage:
         if candidate.taint_path is not None:
             path = candidate.taint_path.sink.location.path
         if not index.has_parsed(path):
-            raise _FailedError(SLICE_FAILED)
+            raise SanitiseError(SLICE_FAILED)
         parsed = index.parsed_of(path)
         symbols = index.symbols_of(path)
         try:
@@ -780,6 +697,6 @@ class PrivacyPrepareStage:
                 question_set_version=ctx.config.privacy.ir.question_set_version,
             )
         except (AbstractionError, ValueError):
-            raise _FailedError(PRIVACY_VALIDATION_FAILED) from None
+            raise SanitiseError(PRIVACY_VALIDATION_FAILED) from None
         record = FactRecord(candidate_id=candidate.id, bundle=bundle, index=facts)
         return _Outcome(payload, slice_, record)

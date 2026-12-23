@@ -14,14 +14,16 @@ saw is excluded). Sending third-party code is a free re-identification for an ad
 why vendored files are excluded and not merely deprioritised.
 """
 
+import copy
 from collections.abc import Callable, Mapping
-from typing import Any, Final
+from typing import Any, Final, Self
 
 from tree_sitter import Node
 
 from codekavach.config import Settings
 from codekavach.core.models import Language, Location, RawCode, RepoPath
 from codekavach.ingest.models import SourceFile
+from codekavach.parsing.callgraph import module_ids
 from codekavach.parsing.functions import FunctionRange, function_ranges
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.spec import REGISTRY, UnknownLanguageError
@@ -68,6 +70,19 @@ class ParseIndex:
         self._ranges: dict[str, tuple[FunctionRange, ...]] = {}
         self._defuse: dict[str, DefUseIndex] = {}
         self._calls: dict[str, list[Node]] = {}
+        self._modules: dict[str, str | None] = {}
+
+    def withholding(self, never_send: NeverSend) -> Self:
+        """This index with ``never_send`` added to what is excluded; the caches are shared.
+
+        Used for one candidate: a file whose own policy is stricter than the level the candidate
+        is sent at (it is pinned to L4, for example) must not reach the payload through a taint
+        path, a stub or a context round.
+        """
+        base = self._never_send
+        view = copy.copy(self)
+        view._never_send = lambda path: base(path) or never_send(path)
+        return view
 
     @property
     def callgraph(self) -> Any:
@@ -107,6 +122,35 @@ class ParseIndex:
         for path in sorted(self._ast):
             found.extend((path, r) for r in self.function_ranges_of(path) if r.symbol_name == name)
         return tuple(found)
+
+    def paths_defining(self, name: str) -> tuple[RepoPath, ...]:
+        """The files whose symbol table defines ``name``, in path order; nothing is parsed."""
+        return tuple(
+            path
+            for path in sorted(self._symbols)
+            if any(s.name == name and s.is_definition for s in self._symbols[path].symbols)
+        )
+
+    def module_of(self, node: str) -> tuple[RepoPath, str] | None:
+        """The file and the qualified name behind a call graph node, or ``None``.
+
+        A node is ``<module>.<qualified name>``, or the module alone for module-level code. A
+        module name that two files share stands for neither.
+        """
+        if not self._modules:
+            for path, file in self._files.items():
+                for module in module_ids(path, file.language):
+                    self._modules[module] = None if module in self._modules else path
+        head, rest = node, ""
+        while head:
+            if head in self._modules:
+                found = self._modules[head]
+                return None if found is None else (found, rest)
+            head, dot, tail = head.rpartition(".")
+            if not dot:
+                return None
+            rest = f"{tail}.{rest}" if rest else tail
+        return None
 
     def is_excluded(self, path: str) -> tuple[bool, str]:
         """Whether ``path`` must not be sliced, and the reason (``""`` when it may be)."""

@@ -118,13 +118,17 @@
         "model": "mock-1",
         "task": "triage",
         "prompt_version": null,
+        "prompt_hash": null,
         "level": "L3",
         "ledger_seq": 0,
+        "from_cache": false,
+        "context_rounds": 0,
         "is_vulnerable": true,
         "confidence": "high",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "exploit_preconditions": [],
         "missing_facts": [],
+        "context_requests": [],
         "discovered": []
       }
     ],

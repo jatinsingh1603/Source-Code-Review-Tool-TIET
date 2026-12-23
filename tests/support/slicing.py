@@ -8,6 +8,7 @@ from codekavach.core.models import Candidate, Language, TaintPath, TaintRole, Ta
 from codekavach.core.models.text import split_lines
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing import REGISTRY, parse
+from codekavach.parsing.callgraph import build_call_graph
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.symbols import build_symbol_table
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
@@ -31,6 +32,7 @@ def make_index(
     generated: tuple[str, ...] = (),
     minified: tuple[str, ...] = (),
     never_send: Callable[[str], bool] | None = None,
+    call_graph: bool = False,
 ) -> ParseIndex:
     """A ``ParseIndex`` over ``sources`` (path to text), parsed with the real parser."""
     internal = {path.split("/")[0].rsplit(".", 1)[0] for path in sources}
@@ -61,7 +63,8 @@ def make_index(
             DefaultImportResolver(language, internal_names=internal),
             project_root=Path(),
         )
-    return ParseIndex(files=files, ast=ast, symbols=symbols, never_send=never_send)
+    graph = build_call_graph(tuple(ast.values()), symbols) if call_graph else None
+    return ParseIndex(files=files, ast=ast, symbols=symbols, callgraph=graph, never_send=never_send)
 
 
 def candidate_at(path: str, line: int, *more: tuple[str, int], **overrides: Any) -> Candidate:

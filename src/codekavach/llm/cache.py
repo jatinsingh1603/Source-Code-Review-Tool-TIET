@@ -5,8 +5,11 @@ Owning epic: E22 to E24. Normative layout: docs/ARCHITECTURE.md section 3.
 A second scan of unchanged code with the same scan salt produces the same payloads (I5), so the
 same question would be asked again. The cache answers it from disk instead: no egress, no ledger
 entry, no tokens. The key is SHA-256 over the provider kind, the endpoint host, the model, the
-task, the prompt version and hash, the payload hash and the sample index, so changing the
-prompt, the model or the sample is a miss.
+task, the prompt version and hash, the payload hash, the variant hash and the sample index, so
+changing the prompt, the model or the sample is a miss. The variant hash covers what a request says
+beyond the payload (the review perspective, the earlier answer a follow-up task builds on, and the
+notice that no further context is available), so two requests about one payload that ask different
+things never share an answer.
 
 **What is stored** is the provider's response body for a 2xx answer that parsed as a verdict: text
 in pseudonym space, the same class of data as the ledger's completed entries and the replay
@@ -27,7 +30,7 @@ from typing import Final
 CACHE_DIR: Final = "llm-cache"
 _FILE_MODE: Final = 0o600
 _DIR_MODE: Final = 0o700
-_VERSION: Final = 1
+_VERSION: Final = 2
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +45,7 @@ class CacheKey:
     prompt_hash: str
     payload_hash: str
     sample: int = 0
+    variant: str = ""
 
     @property
     def digest(self) -> str:
@@ -57,6 +61,7 @@ class CacheKey:
                 self.prompt_hash,
                 self.payload_hash,
                 self.sample,
+                self.variant,
             ],
             separators=(",", ":"),
         )

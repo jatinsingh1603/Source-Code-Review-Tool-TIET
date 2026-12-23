@@ -67,7 +67,9 @@ def test_the_declarations_match_the_pipeline_table() -> None:
     assert info.requires == frozenset(
         {keys.VERDICTS_RAW, keys.PAYLOADS_SANITISED, keys.SLICES, keys.CANDIDATES}
     )
-    assert info.provides == frozenset({keys.VERDICTS_RESTORED})
+    assert info.provides == frozenset(
+        {keys.VERDICTS_RESTORED, keys.EXPANDED_SLICES, keys.EXPANDED_INDEX, keys.DISCLOSED}
+    )
     assert info.category is StageCategory.RESTORE
     assert info.failure_policy is FailurePolicy.FAIL_CLOSED
 

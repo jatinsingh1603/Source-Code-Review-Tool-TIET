@@ -240,6 +240,8 @@ class _Progress:
                 str(data.get("severity") or "medium"),
                 [int(c) for c in cwe if isinstance(c, int)] if isinstance(cwe, list) else [],
             )
+        elif kind == "item.context":
+            self._context_round(data)
         elif kind == "item.reviewed":
             self._verdict(data)
         elif kind == "item.failed" and data.get("error_code") == "llm_review_limit":
@@ -251,6 +253,16 @@ class _Progress:
         elif kind == "warning":
             code = str(data.get("code"))
             self.log.append("log", {"level": "warning", "message": WARNING_WORDS.get(code, code)})
+
+    def _context_round(self, data: dict[str, Any]) -> None:
+        """The model asked for more code: say how much was given, never what or why not."""
+        given, refused = int(data.get("delivered") or 0), int(data.get("refused") or 0)
+        message = (
+            f"The model asked for more code: {given} added after sanitising, {refused} refused."
+            if given
+            else "The model asked for more code: none was given."
+        )
+        self.log.append("log", {"level": "info", "message": message})
 
     def _verdict(self, data: dict[str, Any]) -> None:
         """A model verdict landed: stream it as a live ``finding`` event (codes only)."""

@@ -120,15 +120,23 @@ class ScanSummary(KavachModel):
     candidates_total: int = Field(ge=0)
     candidates_reviewed_by_llm: int = Field(ge=0)
     candidates_abstained: int = Field(
-        default=0, ge=0, description="Findings whose L4 review abstained (E27-02)."
+        default=0, ge=0, description="Findings the model reviewed without reaching a verdict."
     )
     abstained_fact_kinds: tuple[tuple[str, int], ...] = Field(
-        default=(), description="The fact kinds those abstentions asked for, with their counts."
+        default=(), description="The fact kinds L4 abstentions asked for, with their counts."
     )
     discovered_by_model: int = Field(
         default=0,
         ge=0,
         description="Issues the discover task suggested near hotspots; counted apart (E23-02).",
+    )
+    context_rounds: int = Field(
+        default=0,
+        ge=0,
+        description="Times the model was given more code, each a further guarded request (E23-03).",
+    )
+    context_expansions: int = Field(
+        default=0, ge=0, description="Pieces of code those rounds added to a payload."
     )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
@@ -168,6 +176,8 @@ class ScanSummary(KavachModel):
         candidates_reviewed_by_llm: int,
         egress: EgressTotals,
         duration_seconds: float,
+        context_rounds: int = 0,
+        context_expansions: int = 0,
     ) -> Self:
         """Aggregate findings; the result does not depend on the order of ``findings``."""
         items = list(findings)
@@ -203,6 +213,8 @@ class ScanSummary(KavachModel):
             discovered_by_model=sum(
                 len(review.discovered) for f in items for review in f.provenance.llm_reviews
             ),
+            context_rounds=context_rounds,
+            context_expansions=context_expansions,
             egress=egress,
             duration_seconds=duration_seconds,
         )

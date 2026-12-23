@@ -178,7 +178,7 @@ def _merged(resolved: list[_Resolved]) -> list[_Resolved]:
 # --- Python: a block that opens must not be left empty ----------------------------------------
 
 
-def _blocks(root: Node, language: Language) -> list[tuple[int, int, int, Lines | None]]:
+def opening_blocks(root: Node, language: Language) -> list[tuple[int, int, int, Lines | None]]:
     """``(header line, block first, block last, header of the block's first statement)``."""
     found: list[tuple[int, int, int, Lines | None]] = []
     stack = [root]
@@ -235,7 +235,7 @@ class _Plan:
             if file.language is Language.PYTHON and file.tree is not None:
                 blocks = self.block_cache.get(path)
                 if blocks is None:
-                    blocks = _blocks(file.tree.root_node, file.language)
+                    blocks = opening_blocks(file.tree.root_node, file.language)
                     self.block_cache[path] = blocks
                 lines = close_blocks(blocks, lines)
             taken = runs(lines)

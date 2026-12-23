@@ -5,13 +5,21 @@ from pathlib import Path
 import pytest
 
 from codekavach.core.models.candidate import Candidate
-from codekavach.core.models.enums import Confidence, FindingStatus, Severity
+from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.enums import (
+    Confidence,
+    ContextKind,
+    FindingStatus,
+    PrivacyLevel,
+    Severity,
+)
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.summary import ScanSummary
+from codekavach.core.models.verdict import ReviewProvenance
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory, describe_stage
 from codekavach.core.store.memory import InMemoryArtefactStore
-from codekavach.privacy.restore.models import RestoredVerdict
+from codekavach.privacy.restore.models import RestoredContext, RestoredVerdict
 from codekavach.risk.severity import map_severity
 from codekavach.risk.stage import RateStage
 from tests.support.factories import (
@@ -177,3 +185,60 @@ def test_a_candidate_whose_file_is_missing_still_becomes_a_finding_without_evide
     RateStage().run(ctx)
     (finding,) = store.get_list(keys.FINDINGS, Finding)
     assert finding.evidence == ()
+
+
+# --- provenance of the review (E23-02, E23-03) -------------------------------------------------
+
+
+def produced_by(**fields: object) -> ReviewProvenance:
+    given: dict[str, object] = {
+        "provider": "mock",
+        "model": "mock-1",
+        "task": "review",
+        "prompt_version": "v2",
+        "prompt_hash": "ab" * 32,
+        "level": PrivacyLevel.L3,
+        "payload_hash": "cd" * 32,
+        "ledger_seq": 7,
+        **fields,
+    }
+    return ReviewProvenance.model_validate(given)
+
+
+def test_the_review_names_the_request_that_produced_the_verdict(tmp_path: Path) -> None:
+    given = verdict(True, provenance=produced_by(context_rounds=1))
+    (finding,), _, _ = rate(tmp_path, [make_candidate()], [given])
+    (review,) = finding.provenance.llm_reviews
+    assert (review.task, review.prompt_version, review.prompt_hash) == ("review", "v2", "ab" * 32)
+    assert (review.ledger_seq, review.from_cache, review.context_rounds) == (7, False, 1)
+    assert not review.abstained and review.context_requests == ()
+
+
+def test_an_answer_from_the_cache_keeps_its_review(tmp_path: Path) -> None:
+    given = verdict(True, provenance=produced_by(ledger_seq=None, from_cache=True))
+    (finding,), _, _ = rate(tmp_path, [make_candidate()], [given])
+    (review,) = finding.provenance.llm_reviews
+    assert review.from_cache and review.ledger_seq is None
+
+
+def test_an_undecided_review_is_an_abstention_that_says_what_was_missing(tmp_path: Path) -> None:
+    asked = RestoredContext(kind=ContextKind.CALLER, symbol="load_account", reason="Who calls it?")
+    given = verdict(None, needs_context=(asked,), provenance=produced_by())
+    sure = make_candidate(engine_confidence=Confidence.HIGH)
+    (finding,), summary, _ = rate(tmp_path, [sure], [given])
+    (review,) = finding.provenance.llm_reviews
+    assert review.abstained and review.missing_facts == ()
+    ((kind, symbol, reason),) = [(r.kind, r.symbol, r.reason) for r in review.context_requests]
+    assert (kind, symbol, reason) == (ContextKind.CALLER, "load_account", "Who calls it?")
+    assert summary.candidates_abstained == 1 and summary.abstained_fact_kinds == ()
+    assert finding.confidence is Confidence.HIGH  # the engine's confidence is untouched
+
+
+def test_the_summary_counts_the_context_rounds_of_the_scan(tmp_path: Path) -> None:
+    store = InMemoryArtefactStore()
+    store.put(keys.CANDIDATES, [make_candidate()])
+    rows = (("context_rounds", "3"), ("context_expansions", "4"))
+    store.put(keys.DISCLOSED, DisclosureRows(rows=rows))
+    RateStage().run(make_run_context(store=store, project_root=tmp_path).for_stage("rate"))
+    summary = store.get(keys.SCAN_SUMMARY, ScanSummary)
+    assert (summary.context_rounds, summary.context_expansions) == (3, 4)

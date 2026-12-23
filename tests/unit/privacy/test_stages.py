@@ -16,13 +16,15 @@ from codekavach.llm.stages import LlmReviewStage
 from codekavach.parsing.stage import ParseStage
 from codekavach.privacy.egress.guard import MIN_STATIC_CHARS, mask_static
 from codekavach.privacy.egress.scanners import OriginalMatcher
-from codekavach.privacy.stages import (
+from codekavach.privacy.payload_facts import (
     CUSTOM_RULE,
-    PrivacyPrepareStage,
     _safe_rule,
     _summaries,
     facts_of,
     prompt_rule,
+)
+from codekavach.privacy.stages import (
+    PrivacyPrepareStage,
     review_rank,
 )
 from tests.support.factories import make_candidate, make_slice

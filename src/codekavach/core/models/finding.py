@@ -19,6 +19,7 @@ from codekavach.core.models.base import DataClassification, KavachModel, Version
 from codekavach.core.models.enums import (
     CandidateKind,
     Confidence,
+    ContextKind,
     DetectionOrigin,
     FindingStatus,
     Language,
@@ -117,8 +118,22 @@ class ModelDiscovery(KavachModel):
     )
 
 
+class ReviewContextRequest(KavachModel):
+    """What an undecided model still wanted to see, with the real name restored."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    kind: ContextKind
+    symbol: str = Field(max_length=512)
+    reason: str = Field(default="", max_length=1000)
+
+
 class LLMReviewRef(KavachModel):
-    """One LLM review of the finding, shown to the auditor; it never changes the status."""
+    """One LLM review of the finding, shown to the auditor; it never changes the status.
+
+    The task, the prompt, the payload and the ledger entry are those of the request whose answer
+    was kept (``ReviewProvenance``), recorded when it was sent.
+    """
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
 
@@ -126,8 +141,19 @@ class LLMReviewRef(KavachModel):
     model: str = Field(min_length=1, max_length=128)
     task: str = Field(min_length=1, max_length=64)
     prompt_version: str | None = None
+    prompt_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     level: PrivacyLevel
     ledger_seq: int | None = Field(default=None, ge=0)
+    from_cache: bool = Field(
+        default=False,
+        description=(
+            "Answered from the response cache: an earlier scan sent the same request, so this "
+            "scan has no ledger entry for it."
+        ),
+    )
+    context_rounds: int = Field(
+        default=0, ge=0, description="How many times the model was given more code before it."
+    )
     is_vulnerable: bool | None
     confidence: Confidence
     reasoning: str = Field(
@@ -145,6 +171,11 @@ class LLMReviewRef(KavachModel):
         max_length=9,
         description="At L4, the fact kinds the model said it would need: an abstention (E27-02).",
     )
+    context_requests: tuple[ReviewContextRequest, ...] = Field(
+        default=(),
+        max_length=3,
+        description="The code an undecided model still asked for, at the levels that send code.",
+    )
     discovered: tuple[ModelDiscovery, ...] = Field(
         default=(),
         max_length=5,
@@ -153,8 +184,8 @@ class LLMReviewRef(KavachModel):
 
     @property
     def abstained(self) -> bool:
-        """True when the model could not judge from what it was given and said what it lacked."""
-        return self.is_vulnerable is None and bool(self.missing_facts)
+        """True when the model gave no verdict: the finding needs a person to decide."""
+        return self.is_vulnerable is None
 
 
 class Provenance(KavachModel):

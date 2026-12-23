@@ -4,7 +4,7 @@ from importlib.metadata import entry_points
 from typing import Any
 
 from codekavach.config import Settings
-from codekavach.core.pipeline.events import ItemReviewed, WarningRaised
+from codekavach.core.pipeline.events import ItemContext, ItemReviewed, WarningRaised
 from codekavach.server.jobs.scan import STAGE_LABELS, _floor_words, _opening_words, _Progress
 
 
@@ -50,6 +50,31 @@ def test_a_known_warning_code_is_worded() -> None:
 
 def test_an_unknown_warning_code_is_shown_as_it_is() -> None:
     assert _logged("something_new") == "something_new"
+
+
+def _context_line(delivered: int, refused: int) -> str:
+    log = _Log()
+    progress = _Progress.__new__(_Progress)
+    progress.log = log  # type: ignore[assignment]
+    progress.handle(
+        ItemContext(
+            scan_id="scn_1",
+            stage="llm-review",
+            item_id="cand_1",
+            round=1,
+            outcome="expanded" if delivered else "refused",
+            delivered=delivered,
+            refused=refused,
+        )
+    )
+    ((kind, data),) = log.lines
+    assert (kind, data["level"]) == ("log", "info")
+    return str(data["message"])
+
+
+def test_a_context_round_says_how_much_code_was_added_and_no_more() -> None:
+    assert _context_line(2, 1).endswith("2 added after sanitising, 1 refused.")
+    assert _context_line(0, 1).endswith("none was given.")
 
 
 def _verdict_line(verdict: str, confidence: str) -> str:

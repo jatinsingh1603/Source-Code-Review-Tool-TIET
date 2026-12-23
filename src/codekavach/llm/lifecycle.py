@@ -6,9 +6,10 @@ Owning epic: E22.
 flow is unchanged while every request gains:
 
 1. **a cache lookup** (``llm.cache``): an answer stored for the same provider kind, host, model,
-   task, prompt version and hash, payload hash and sample index is returned without egress and
-   without a ledger entry. The sample index is the number of earlier requests for the same task
-   and payload in this scan, so consensus samples and context rounds are cached apart;
+   task, prompt version and hash, payload hash, variant hash and sample index is returned without
+   egress and without a ledger entry, marked ``from_cache``. The sample index is the number of
+   earlier requests for the same task, payload and variant in this scan; a context round has a
+   payload of its own and the final request a variant of its own, so none shares an answer;
 2. **a budget check** (``llm.budget``): once a limit is reached, no request is sent and the
    dispatch fails with ``error_kind = "budget_exhausted"``; deterministic findings are untouched;
 3. **retries with backoff** for a transient answer (408, 429, 5xx) or a connection failure, up to
@@ -88,7 +89,7 @@ class ManagedSession:
         self._sleep = sleep
         self._rng = rng if rng is not None else random.Random()  # noqa: S311 - jitter only
         self._lock = threading.Lock()  # dispatch may run on several threads at once
-        self._samples: Counter[tuple[str, str]] = Counter()
+        self._samples: Counter[tuple[str, str, str]] = Counter()
         # Answers waiting for the reviewer's output defence before they may be cached.
         self._pending: dict[int, tuple[Dispatch, CacheKey]] = {}
         self.retries = 0
@@ -122,7 +123,7 @@ class ManagedSession:
         return self._budget
 
     def _key(self, request: PreparedRequest, task: str, payload: SanitisedPayload) -> CacheKey:
-        sample_key = (task, payload.payload_hash)
+        sample_key = (task, payload.payload_hash, request.variant_hash)
         with self._lock:
             sample = self._samples[sample_key]
             self._samples[sample_key] += 1
@@ -135,6 +136,7 @@ class ManagedSession:
             prompt_hash=request.prompt_hash,
             payload_hash=payload.payload_hash,
             sample=sample,
+            variant=request.variant_hash,
         )
 
     def _backoff(self, attempt: int, result: Dispatch) -> float:
@@ -187,7 +189,7 @@ class ManagedSession:
             hit = self._cache.get(key)
             if hit is not None:
                 self._budget.cache_hits += 1
-                return Dispatch("answered", status=hit.status, body=hit.body)
+                return Dispatch("answered", status=hit.status, body=hit.body, from_cache=True)
         attempt = 0
         while True:
             if not offline and not self._reserve():

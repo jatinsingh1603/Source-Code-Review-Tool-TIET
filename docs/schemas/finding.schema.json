@@ -32,6 +32,18 @@
       "title": "Confidence",
       "type": "string"
     },
+    "ContextKind": {
+      "description": "Kind of additional context a model may ask for.",
+      "enum": [
+        "callee_body",
+        "caller",
+        "type_definition",
+        "config_value",
+        "other"
+      ],
+      "title": "ContextKind",
+      "type": "string"
+    },
     "DetectionOrigin": {
       "description": "Whether a finding was first detected by deterministic analysis or by a model.",
       "enum": [
@@ -217,10 +229,27 @@
     },
     "LLMReviewRef": {
       "additionalProperties": false,
-      "description": "One LLM review of the finding, shown to the auditor; it never changes the status.",
+      "description": "One LLM review of the finding, shown to the auditor; it never changes the status.\n\nThe task, the prompt, the payload and the ledger entry are those of the request whose answer\nwas kept (``ReviewProvenance``), recorded when it was sent.",
       "properties": {
         "confidence": {
           "$ref": "#/$defs/Confidence"
+        },
+        "context_requests": {
+          "default": [],
+          "description": "The code an undecided model still asked for, at the levels that send code.",
+          "items": {
+            "$ref": "#/$defs/ReviewContextRequest"
+          },
+          "maxItems": 3,
+          "title": "Context Requests",
+          "type": "array"
+        },
+        "context_rounds": {
+          "default": 0,
+          "description": "How many times the model was given more code before it.",
+          "minimum": 0,
+          "title": "Context Rounds",
+          "type": "integer"
         },
         "discovered": {
           "default": [],
@@ -241,6 +270,12 @@
           "maxItems": 5,
           "title": "Exploit Preconditions",
           "type": "array"
+        },
+        "from_cache": {
+          "default": false,
+          "description": "Answered from the response cache: an earlier scan sent the same request, so this scan has no ledger entry for it.",
+          "title": "From Cache",
+          "type": "boolean"
         },
         "is_vulnerable": {
           "anyOf": [
@@ -284,6 +319,19 @@
           "minLength": 1,
           "title": "Model",
           "type": "string"
+        },
+        "prompt_hash": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Hash"
         },
         "prompt_version": {
           "anyOf": [
@@ -576,6 +624,32 @@
         "title"
       ],
       "title": "Reference",
+      "type": "object"
+    },
+    "ReviewContextRequest": {
+      "additionalProperties": false,
+      "description": "What an undecided model still wanted to see, with the real name restored.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ContextKind"
+        },
+        "reason": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Reason",
+          "type": "string"
+        },
+        "symbol": {
+          "maxLength": 512,
+          "title": "Symbol",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "symbol"
+      ],
+      "title": "ReviewContextRequest",
       "type": "object"
     },
     "RiskRating": {

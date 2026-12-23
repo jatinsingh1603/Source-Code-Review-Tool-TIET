@@ -21,7 +21,7 @@ from typing import Annotated, Any, ClassVar, Literal, Self
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel, VersionedModel
-from codekavach.core.models.enums import Confidence, ContextKind
+from codekavach.core.models.enums import Confidence, ContextKind, PrivacyLevel
 from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.taxonomy import CweId
 
@@ -29,6 +29,16 @@ MAX_CWES = 5
 MAX_CONTEXT_REQUESTS = 3
 MAX_CITED_LINES = 20
 MAX_LINE = 100_000
+# The kinds of context the privacy layer can answer; the answer schemas offer no other.
+# ``config_value`` stays in the enum, so a stored verdict or a model that names it still parses.
+SUPPORTED_CONTEXT_KINDS = frozenset(
+    {
+        ContextKind.CALLEE_BODY,
+        ContextKind.CALLER,
+        ContextKind.TYPE_DEFINITION,
+        ContextKind.OTHER,
+    }
+)
 
 _FORBIDDEN_CHARACTERS = re.compile(
     "[\x00-\x08\x0b-\x1f\x7f\u202a-\u202e\u2066-\u2069]"  # keeps \t (x09) and \n (x0a)
@@ -187,6 +197,32 @@ class DiscoveredHotspot(KavachModel):
     task: Literal["discover", "authz"] = "discover"
 
 
+class ReviewProvenance(KavachModel):
+    """Which request produced a verdict: the prompt, the payload and the ledger entry.
+
+    Recorded by the review stage from the request it sent, so a report never has to guess the task
+    or look for "the last entry of this candidate". With several samples it describes the sample
+    whose verdict was kept. An answer served from the response cache left the machine in an
+    earlier scan: this scan has no ledger entry for it, so ``ledger_seq`` is empty and
+    ``from_cache`` says why.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    provider: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=128)
+    task: str = Field(min_length=1, max_length=64)
+    prompt_version: str = Field(min_length=1, max_length=16)
+    prompt_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    level: PrivacyLevel
+    payload_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    ledger_seq: int | None = Field(default=None, ge=0)
+    from_cache: bool = False
+    context_rounds: int = Field(
+        default=0, ge=0, description="Context rounds delivered before this answer."
+    )
+
+
 class CandidateVerdict(KavachModel):
     """One model answer for one candidate, as ``verdicts.raw`` carries it (pseudonym space)."""
 
@@ -194,6 +230,13 @@ class CandidateVerdict(KavachModel):
 
     candidate_id: CandidateIdField
     verdict: LLMVerdict
+    provenance: ReviewProvenance | None = Field(
+        default=None,
+        description=(
+            "The request that produced the verdict. Its payload hash also names the payload "
+            "(the first one, or one extended by a context round) the cited lines refer to."
+        ),
+    )
     exploit_preconditions: tuple[Annotated[UntrustedText, Field(max_length=200)], ...] = Field(
         default=(),
         max_length=5,

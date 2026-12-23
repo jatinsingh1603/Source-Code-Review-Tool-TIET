@@ -118,20 +118,22 @@ def document_content_hash(doc: ReportDocument) -> str:
 
 
 def _prompt_hashes(doc: ReportDocument) -> tuple[tuple[str, str], ...]:
-    """``(task/version, sha256)`` of each published prompt template a model review used."""
+    """``(task/version, sha256)`` of each prompt whose answer a finding of this report rests on.
+
+    The hash is the one recorded with the answer: it covers the task template, the shared primer
+    and, when used, the example bank (``TemplatedTask.prompt_hash``). A review stored before the
+    hash was recorded falls back to the published template of its task and version.
+    """
     from codekavach.llm.prompts.loader import PUBLISHED  # noqa: PLC0415 - a constant table
 
     used = {
-        (review.task, review.prompt_version)
+        (f"{review.task}/{review.prompt_version}", digest)
         for finding in doc.findings
         for review in finding.provenance.llm_reviews
         if review.prompt_version
+        and (digest := review.prompt_hash or PUBLISHED.get((review.task, review.prompt_version)))
     }
-    return tuple(
-        (f"{task}/{version}", PUBLISHED[(task, version)])
-        for task, version in sorted(used)
-        if (task, version) in PUBLISHED
-    )
+    return tuple(sorted(used))
 
 
 def _model_identifier(doc: ReportDocument) -> str | None:

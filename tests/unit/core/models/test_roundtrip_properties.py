@@ -26,6 +26,8 @@ from codekavach.core.models import (
     PlaceholderRef,
     Provenance,
     Reference,
+    ReviewContextRequest,
+    ReviewProvenance,
     SnippetLine,
     StageResult,
     StatusChange,
@@ -37,7 +39,13 @@ from codekavach.core.models import (
 from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.egress import EgressRecord, EgressRecordV1
-from codekavach.core.models.enums import Language, PrivacyLevel, ScanStatus, SegmentRole
+from codekavach.core.models.enums import (
+    ContextKind,
+    Language,
+    PrivacyLevel,
+    ScanStatus,
+    SegmentRole,
+)
 from codekavach.core.models.evidence import Evidence
 from codekavach.core.models.export import EXPORTED_MODELS
 from codekavach.core.models.finding import Finding, RiskRating
@@ -117,6 +125,25 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     LLMReviewRef: s.findings()
     .filter(lambda finding: finding.provenance.llm_reviews)
     .map(lambda finding: finding.provenance.llm_reviews[0]),
+    ReviewContextRequest: st.builds(
+        ReviewContextRequest,
+        kind=st.sampled_from(ContextKind),
+        symbol=st.text(alphabet="abc xyz_", min_size=1, max_size=40),
+        reason=st.text(alphabet="abc xyz.", max_size=60),
+    ),
+    ReviewProvenance: st.builds(
+        ReviewProvenance,
+        provider=st.just("mock"),
+        model=st.just("mock-1"),
+        task=st.sampled_from(["triage", "review", "abstract_triage"]),
+        prompt_version=st.sampled_from(["v1", "v2"]),
+        prompt_hash=st.just("ab" * 32),
+        level=st.sampled_from(PrivacyLevel),
+        payload_hash=st.just("cd" * 32),
+        ledger_seq=st.none() | st.integers(0, 10_000),
+        from_cache=st.booleans(),
+        context_rounds=st.integers(0, 5),
+    ),
     TaxonomyRef: s.findings()
     .filter(lambda finding: finding.owasp)
     .map(lambda finding: finding.owasp[0]),

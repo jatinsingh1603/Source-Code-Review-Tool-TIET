@@ -125,8 +125,15 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `candidates.raw` | `analyse-*` | Multi-provider; raw code. |
 | `candidates` | `aggregate` | Raw code. |
 | `payloads.sanitised` | `privacy-prepare` | The only input of an LLM stage. |
+| `slices` | `privacy-prepare` | Raw code: the original slice of each payload. |
+| `payloads.index` | `privacy-prepare` | Each payload without its text. |
+| `privacy.disclosure` | `privacy-prepare` | What the first payloads disclose; counts only. |
+| `privacy.context` | `privacy-prepare` | Transient; raw code. The service that answers context requests. An LLM stage may not read it. |
 | `verdicts.raw` | `llm-review` | In pseudonym space. |
 | `verdicts.restored` | `restore` | |
+| `slices.expanded` | `restore` | Raw code: the wider slice of each context round. |
+| `payloads.expanded` | `restore` | Each payload of a context round, without its text. |
+| `privacy.disclosed` | `restore` | `privacy.disclosure` with the context rounds counted; consumers prefer it. |
 | `findings` | `rate` | |
 | `scan.summary` | `rate` | |
 | `report.outputs` | `report` | |
@@ -209,6 +216,7 @@ Every event has `scan_id`, `at` and `seq`; the bus numbers events 1, 2, 3, ... i
 | `StageSkipped` | `stage.skipped` | `stage`, `reason_code`, `blocked_by` |
 | `ItemFailed` | `item.failed` | `stage`, `item_id`, `error_code` |
 | `ItemQueued` | `item.queued` | `stage`, `item_id`, `rank`, `total`, `severity`, `cwe` |
+| `ItemContext` | `item.context` | `stage`, `item_id`, `round`, `outcome`, `delivered`, `refused` |
 | `ItemReviewed` | `item.reviewed` | `stage`, `item_id`, `verdict`, `confidence`, `current`, `total` |
 | `WarningRaised` | `warning` | `stage`, `code` |
 | `ScanCancelled` | `scan.cancelled` | `stages_completed` |

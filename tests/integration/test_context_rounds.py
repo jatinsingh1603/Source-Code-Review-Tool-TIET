@@ -1,0 +1,322 @@
+"""The context loop in a real scan: every further slice takes the whole road again (E23-03).
+
+A scripted model asks for a function it saw only as a stub and changes its verdict once it has read
+it. The stages, the guard, the vault and the ledger are the shipped ones; only the answers are
+scripted. The checks are what the loop must never get wrong: a further payload is a payload of its
+own (hash, guard decision, ledger entry), a refused file stays refused, a secret inside the added
+code never leaves, and the number of requests is bounded.
+"""
+
+import json
+import re
+import socket
+from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
+from codekavach.core.models.enums import Confidence, EgressOutcome
+from codekavach.core.models.slice import CodeSlice
+from codekavach.core.models.summary import ScanSummary
+from codekavach.core.models.verdict import CandidateVerdict
+from codekavach.core.pipeline import keys
+from codekavach.core.pipeline.events import Event, InMemoryEventBus
+from codekavach.privacy.attestation import build_attestation
+from codekavach.privacy.egress.guard import EgressGuard
+from codekavach.privacy.egress.models import EgressDecision
+from codekavach.privacy.inspect_source import open_payload_source
+from codekavach.privacy.restore.engine import RestoreEngine
+from codekavach.privacy.vault.store import Vault
+from tests.support.context_scan import (
+    CANARY_KEY,
+    PROJECT,
+    ScriptedProvider,
+    called,
+    code_of,
+    line_with,
+    scan_with,
+    settings_overrides,
+    verdict,
+    write_project,
+)
+from tests.support.faults import PrivacyStep, inject_failure
+
+SENT = EgressOutcome.SENT
+MARK = "raise ValueError"  # only the validator's body holds it
+
+pytestmark = pytest.mark.privacy
+
+
+@pytest.fixture(autouse=True)
+def no_sockets(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("a socket was opened")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    yield
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    return write_project(tmp_path)
+
+
+def asks_for_the_validator(prompt: str) -> dict[str, Any]:
+    return verdict(
+        None, ask=[("callee_body", called(prompt)[0])], reasoning="I cannot see the check."
+    )
+
+
+def always_undecided(prompt: str) -> dict[str, Any]:
+    names = called(prompt)
+    return verdict(None, ask=[("callee_body", names[0])], reasoning="Still not enough code.")
+
+
+def dismisses(prompt: str) -> dict[str, Any]:
+    checked = called(prompt)[0]
+    return verdict(
+        False,
+        confidence="high",
+        cited=[line_with(prompt, MARK)],
+        reasoning=f"{checked} accepts digits only.",
+    )
+
+
+def test_the_model_asks_reads_the_function_and_changes_its_verdict(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    decisions: list[EgressDecision] = []
+    evaluate = EgressGuard.evaluate
+
+    def watched(self: EgressGuard, *args: Any, **kwargs: Any) -> EgressDecision:
+        decisions.append(evaluate(self, *args, **kwargs))
+        return decisions[-1]
+
+    monkeypatch.setattr(EgressGuard, "evaluate", watched)
+    provider = ScriptedProvider(script=[asks_for_the_validator, dismisses])
+    done = scan_with(monkeypatch, root, provider)
+
+    # two requests, each evaluated by the guard and ledgered under a hash of its own
+    assert len(provider.prompts) == 2
+    assert [d.allowed for d in decisions] == [True, True]
+    sent = done.ledger(SENT)
+    assert len(sent) == 2 and sent[0].payload_hash != sent[1].payload_hash
+
+    # the second payload is the first slice with the validator's body, under the same names
+    first, second = (code_of(prompt) for prompt in provider.prompts)
+    wanted = called(first)[0]
+    assert MARK not in first and MARK in second
+    assert f"def {wanted}(" in second and called(second) == called(first)
+    assert done.texts()[1] in provider.prompts[1]
+
+    # nothing of the client's in either payload
+    for text in done.texts():
+        for word in (CANARY_KEY, "clean_account", "get_balance", "validators", "partner_key"):
+            assert word not in text
+        assert "unrelated" not in text
+
+    # the verdict is the second one, and its citation lands in the second file
+    restored = done.verdict()
+    assert restored.is_vulnerable is False
+    assert [(c.path, c.start_line) for c in restored.cited_locations] == [("app/validators.py", 4)]
+    assert "clean_account accepts digits only" in restored.reasoning
+
+    # the finding stands, ranked by the changed verdict, and names the request that decided
+    finding = done.finding()
+    (review,) = finding.provenance.llm_reviews
+    assert review.is_vulnerable is False and finding.confidence is not Confidence.HIGH
+    assert review.ledger_seq == sent[1].seq and review.context_rounds == 1
+    assert (review.task, review.from_cache) == ("triage", False)
+
+
+def test_the_rounds_are_counted_wherever_disclosure_is_reported(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    provider = ScriptedProvider(script=[asks_for_the_validator, dismisses])
+    done = scan_with(monkeypatch, root, provider)
+    store = done.store
+    before = store.get(keys.DISCLOSURE, DisclosureRows)
+    after = store.get(keys.DISCLOSED, DisclosureRows)
+    assert (before.get("context_rounds"), after.get("context_rounds")) == ("0", "1")
+    assert after.get("context_requests") == "1" and after.get("context_requests_refused") == "0"
+    assert int(after.get("lines_disclosed")) > int(before.get("lines_disclosed"))
+    assert int(after.get("exposure_symbols").split("/")[0]) > int(
+        before.get("exposure_symbols").split("/")[0]
+    )
+    summary = store.get(keys.SCAN_SUMMARY, ScanSummary)
+    assert (summary.context_rounds, summary.context_expansions) == (1, 1)
+    attested = build_attestation(done.outcome.state_dir, done.scan_id, done.settings)
+    assert attested.disclosure["context_rounds"] == "1"
+    assert attested.payloads == 2
+    # ``privacy inspect`` shows both payloads, each beside the slice it was built from
+    source = open_payload_source(done.layout, done.scan_id, done.settings)
+    shown = source.payloads(done.scan_id)
+    assert [p.payload_hash for p in shown] == [r.payload_hash for r in done.ledger(SENT)]
+    files = [slice_.files for p in shown if (slice_ := source.slice_of(p)) is not None]
+    assert files == [("app/views.py",), ("app/validators.py", "app/views.py")]
+    (stub,) = store.get_list(keys.EXPANDED_INDEX, PayloadStub)
+    (slice_,) = store.get_list(keys.EXPANDED_SLICES, CodeSlice)
+    assert stub.slice_id == slice_.id
+
+
+@pytest.mark.parametrize(("cap", "requests"), [(0, 1), (1, 3), (2, 4)])
+def test_the_round_cap_bounds_the_requests(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cap: int, requests: int
+) -> None:
+    """Undecided for ever: the first answer, one per round, and one closing request."""
+    files = {
+        **PROJECT,
+        "app/validators.py": (
+            "from app.digits import only_digits\n\n\ndef clean_account(typed):\n"
+            "    checked = only_digits(typed)\n    return checked\n"
+        ),
+        "app/digits.py": (
+            "from app.ranges import in_range\n\n\ndef only_digits(typed):\n"
+            "    checked = in_range(typed)\n    return checked\n"
+        ),
+        "app/ranges.py": "def in_range(typed):\n    return typed if typed.isdigit() else None\n",
+    }
+
+    def goes_on(prompt: str) -> dict[str, Any]:
+        (stubbed,) = re.findall(r"def (fn_\d+)\(.*\): \.\.\.", code_of(prompt)) or ["fn_1"]
+        return verdict(None, ask=[("callee_body", stubbed)])
+
+    root = write_project(tmp_path, files)
+    provider = ScriptedProvider(script=[goes_on])
+    done = scan_with(monkeypatch, root, provider, settings_overrides(max_needs_context_rounds=cap))
+    assert len(provider.prompts) == requests
+    assert len(done.ledger(SENT)) == requests
+    closing = ["no further context is available" in prompt for prompt in provider.prompts]
+    assert closing == [False] * (requests - 1) + [cap > 0]
+    raw = done.store.get_list(keys.VERDICTS_RAW, CandidateVerdict)
+    assert raw[0].provenance is not None and raw[0].provenance.context_rounds == cap
+    assert done.verdict().is_vulnerable is None
+
+
+def test_a_blocked_further_payload_ends_the_loop_and_the_finding_stays(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    evaluate = EgressGuard.evaluate
+
+    def blocks_the_second(
+        self: EgressGuard, body: bytes, meta: Any, **kwargs: Any
+    ) -> EgressDecision:
+        if MARK.encode() not in body:
+            return evaluate(self, body, meta, **kwargs)
+        return evaluate(self, body + CANARY_KEY.encode(), meta, **kwargs)
+
+    monkeypatch.setattr(EgressGuard, "evaluate", blocks_the_second)
+    provider = ScriptedProvider(script=[asks_for_the_validator, dismisses])
+    done = scan_with(monkeypatch, root, provider)
+    assert len(provider.prompts) == 1  # the provider never saw the second payload
+    assert [r.outcome for r in done.ledger()] == [
+        EgressOutcome.SENT,
+        EgressOutcome.COMPLETED,
+        EgressOutcome.BLOCKED,
+    ]
+    finding = done.finding()
+    assert finding.provenance.llm_reviews[0].is_vulnerable is None
+    assert finding.provenance.llm_reviews[0].ledger_seq == done.ledger(SENT)[0].seq
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        PrivacyStep.DETECTION,
+        PrivacyStep.REDACTION,
+        PrivacyStep.PSEUDONYMISATION,
+        PrivacyStep.VALIDATION,
+        PrivacyStep.VAULT_WRITE,
+    ],
+    ids=str,
+)
+def test_a_privacy_step_that_breaks_during_a_round_adds_nothing(
+    monkeypatch: pytest.MonkeyPatch, root: Path, step: PrivacyStep
+) -> None:
+    def breaks_then_asks(prompt: str) -> dict[str, Any]:
+        inject_failure(monkeypatch, step, "raise")  # the first payload is already prepared
+        return asks_for_the_validator(prompt)
+
+    provider = ScriptedProvider(script=[breaks_then_asks, always_undecided])
+    done = scan_with(monkeypatch, root, provider)
+    assert len(provider.prompts) == 2 and MARK not in provider.prompts[1]
+    assert "no further context is available" in provider.prompts[1]
+    assert len({record.payload_hash for record in done.ledger()}) == 1
+    assert done.finding().provenance.llm_reviews[0].is_vulnerable is None
+
+
+def test_an_exhausted_budget_gives_nothing_and_one_closing_request(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    overrides = settings_overrides()
+    # the first slice shows 11 of the 30 lines; the validator would pass 40 percent
+    overrides["privacy"]["egress"] = {"aggregation_budget_pct": 40.0}
+    provider = ScriptedProvider(script=[always_undecided])
+    done = scan_with(monkeypatch, root, provider, overrides)
+    assert len(provider.prompts) == 2
+    assert all(MARK not in prompt for prompt in provider.prompts)
+    assert "no further context is available" in provider.prompts[1]
+    rows = done.store.get(keys.DISCLOSED, DisclosureRows)
+    assert rows.get("context_rounds") == "0" and rows.get("context_requests_refused") == "1"
+
+
+@pytest.mark.parametrize("position", [1, 2])
+def test_a_file_the_policy_withholds_is_never_opened_by_a_request(
+    monkeypatch: pytest.MonkeyPatch, root: Path, position: int
+) -> None:
+    """1 is in a file pinned to L4 (the candidate is at L3), 2 in a never-send file."""
+
+    def asks(prompt: str) -> dict[str, Any]:
+        return verdict(None, ask=[("callee_body", called(prompt)[position])])
+
+    provider = ScriptedProvider(script=[asks])
+    done = scan_with(monkeypatch, root, provider)
+    assert len(provider.prompts) == 2 and len(done.ledger(SENT)) == 2
+    for text in (*provider.prompts, *done.texts()):
+        assert "premium_ceiling" not in text and "unlock-phrase" not in text
+    # the prompt says that nothing more comes, never why
+    assert "no further context is available" in provider.prompts[1]
+    for word in ("policy", "never-send", "L4", "excluded", "withheld"):
+        assert word not in provider.prompts[1].replace(provider.prompts[0], "")
+    assert done.store.get_list(keys.EXPANDED_SLICES, CodeSlice) == []
+
+
+def test_a_name_the_payload_never_showed_does_not_reach_the_vault(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise AssertionError("the vault was asked about an unknown name")
+
+    monkeypatch.setattr(RestoreEngine, "resolve_symbol", refuse)
+    monkeypatch.setattr(Vault, "lookup", refuse)
+
+    def invents(prompt: str) -> dict[str, Any]:
+        return verdict(None, ask=[("callee_body", "fn_987")])
+
+    provider = ScriptedProvider(script=[invents])
+    done = scan_with(monkeypatch, root, provider)
+    assert len(provider.prompts) == 1  # the output defence refuses an answer about a made-up name
+    assert done.store.get(keys.DISCLOSED, DisclosureRows).get("context_requests") == "0"
+
+
+def test_the_events_of_a_round_say_how_many_and_nothing_else(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    seen: list[Event] = []
+    publish = InMemoryEventBus.publish
+
+    def watched(self: InMemoryEventBus, event: Event) -> Any:
+        seen.append(event)
+        return publish(self, event)
+
+    monkeypatch.setattr(InMemoryEventBus, "publish", watched)
+    provider = ScriptedProvider(script=[asks_for_the_validator, always_undecided])
+    scan_with(monkeypatch, root, provider)
+    rounds = [event.to_dict() for event in seen if event.kind == "item.context"]
+    assert [(r["round"], r["outcome"], r["delivered"], r["refused"]) for r in rounds] == [
+        (1, "expanded", 1, 0),
+        (1, "refused", 0, 1),
+    ]
+    assert "fn_" not in json.dumps(rounds) and "clean_account" not in json.dumps(rounds)

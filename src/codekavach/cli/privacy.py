@@ -68,8 +68,8 @@ class PayloadSource(Protocol):
     def payloads(self, scan_id: str) -> "Sequence[SanitisedPayload]":
         """Every payload prepared in the scan."""
 
-    def slice_for(self, candidate_id: str) -> "CodeSlice | None":
-        """The slice a payload was built from."""
+    def slice_of(self, payload: "SanitisedPayload") -> "CodeSlice | None":
+        """The slice ``payload`` was built from."""
 
     def candidate(self, candidate_id: str) -> "Candidate | None":
         """The candidate of a payload."""
@@ -337,7 +337,7 @@ def collect(
         entry = Entry(
             payload=payload,
             candidate=source.candidate(candidate_id),
-            slice=source.slice_for(candidate_id),
+            slice=source.slice_of(payload),
             outcome=source.ledger_outcome(payload.payload_hash),
             hash_ok=hash_matches(payload),
         )

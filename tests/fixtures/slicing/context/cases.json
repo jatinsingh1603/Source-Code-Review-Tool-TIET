@@ -47,7 +47,7 @@
     {"name": "per_request_link_mode", "request": {"kind": "callee_body", "symbol": "fn_2"},
      "settings": {"privacy": {"pseudonym": {"link_mode": "per_request"}}},
      "expect": {"refusal": "link_mode_per_request"}},
-    {"name": "type_definition_not_supported", "request": {"kind": "type_definition", "symbol": "fn_2"},
+    {"name": "configuration_value_not_supported", "request": {"kind": "config_value", "symbol": "fn_2"},
      "expect": {"refusal": "kind_not_supported"}},
     {"name": "does_not_fit_the_slice_budget", "request": {"kind": "callee_body", "symbol": "fn_8"},
      "settings": {"privacy": {"slice": {"max_tokens": 64}}},

@@ -93,6 +93,18 @@
     ]
   },
   {
+    "event": "item.context",
+    "scan_id": "scan_01J8ZC3W6T5X0Q9V7R4M2N1K8P",
+    "at": "2026-09-24T10:00:00Z",
+    "seq": 0,
+    "stage": "llm-review",
+    "item_id": "cand_01ARYZ6S41",
+    "round": 1,
+    "outcome": "expanded",
+    "delivered": 2,
+    "refused": 1
+  },
+  {
     "event": "item.reviewed",
     "scan_id": "scan_01J8ZC3W6T5X0Q9V7R4M2N1K8P",
     "at": "2026-09-24T10:00:00Z",

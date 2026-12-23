@@ -163,6 +163,8 @@ forbidden_modules =
     codekavach.privacy.slicing
     codekavach.privacy.detect
     codekavach.privacy.redact
+    codekavach.privacy.sanitise
+    codekavach.privacy.context
     codekavach.privacy.pseudonymise
     codekavach.privacy.ir
     codekavach.privacy.restore
@@ -317,6 +319,7 @@ source_modules =
     codekavach.server
     codekavach.privacy.attest
     codekavach.privacy.attestation
+    codekavach.privacy.context
     codekavach.privacy.detect
     codekavach.privacy.egress
     codekavach.privacy.errors
@@ -324,9 +327,11 @@ source_modules =
     codekavach.privacy.suggest
     codekavach.privacy.ir
     codekavach.privacy.levels
+    codekavach.privacy.payload_facts
     codekavach.privacy.policy
     codekavach.privacy.pseudonymise
     codekavach.privacy.redact
+    codekavach.privacy.sanitise
     codekavach.privacy.slicing
 forbidden_modules =
     codekavach.privacy.vault.models

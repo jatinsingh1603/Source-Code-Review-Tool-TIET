@@ -196,6 +196,24 @@ class ItemQueued(Event):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ItemContext(Event):
+    """The model asked for more code about a candidate, and the privacy layer answered or refused.
+
+    ``round`` is the number of context rounds delivered for the candidate so far, ``outcome`` is
+    ``expanded`` or ``refused``, and ``delivered`` and ``refused`` count the requests of this
+    round. What was asked for, and why something was refused, is never in the event.
+    """
+
+    kind: ClassVar[str] = "item.context"
+    stage: str
+    item_id: str
+    round: int
+    outcome: str
+    delivered: int
+    refused: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ItemReviewed(Event):
     """The model's verdict on one candidate landed (pseudonym space; no text, tokens only).
 
@@ -252,6 +270,7 @@ EVENT_TYPES: Mapping[str, type[Event]] = MappingProxyType(
             StageSkipped,
             ItemFailed,
             ItemQueued,
+            ItemContext,
             ItemReviewed,
             WarningRaised,
             ScanCancelled,

@@ -136,7 +136,7 @@
   "properties": {
     "abstained_fact_kinds": {
       "default": [],
-      "description": "The fact kinds those abstentions asked for, with their counts.",
+      "description": "The fact kinds L4 abstentions asked for, with their counts.",
       "items": {
         "maxItems": 2,
         "minItems": 2,
@@ -207,7 +207,7 @@
     },
     "candidates_abstained": {
       "default": 0,
-      "description": "Findings whose L4 review abstained (E27-02).",
+      "description": "Findings the model reviewed without reaching a verdict.",
       "minimum": 0,
       "title": "Candidates Abstained",
       "type": "integer"
@@ -220,6 +220,20 @@
     "candidates_total": {
       "minimum": 0,
       "title": "Candidates Total",
+      "type": "integer"
+    },
+    "context_expansions": {
+      "default": 0,
+      "description": "Pieces of code those rounds added to a payload.",
+      "minimum": 0,
+      "title": "Context Expansions",
+      "type": "integer"
+    },
+    "context_rounds": {
+      "default": 0,
+      "description": "Times the model was given more code, each a further guarded request (E23-03).",
+      "minimum": 0,
+      "title": "Context Rounds",
       "type": "integer"
     },
     "discovered_by_model": {

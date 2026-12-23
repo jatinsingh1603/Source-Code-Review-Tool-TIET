@@ -19,6 +19,7 @@ from codekavach.core.models.finding import ModelDiscovery
 from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.location import Location
 from codekavach.core.models.taxonomy import CweId
+from codekavach.core.models.verdict import ReviewProvenance
 
 DroppedSection = Literal[
     "reasoning",
@@ -88,6 +89,8 @@ class RestoredVerdict(KavachModel):
     remediation: str = ""
     exploit_preconditions: tuple[str, ...] = ()
     needs_context: tuple[RestoredContext, ...] = ()
+    # Which request produced the verdict: task, prompt, payload and ledger entry (no text).
+    provenance: ReviewProvenance | None = None
     cited_locations: tuple[Location, ...] = ()
     # Issues the discover task suggested, each restored to a real line; reported apart (E23-02).
     discovered: tuple[ModelDiscovery, ...] = ()

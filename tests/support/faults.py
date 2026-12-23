@@ -19,7 +19,7 @@ from typing import Any, Literal
 
 import pytest
 
-from codekavach.privacy import stages
+from codekavach.privacy import sanitise
 from codekavach.privacy.egress.guard import EgressGuard
 from codekavach.privacy.pseudonymise import engine
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
@@ -48,7 +48,7 @@ def _raising(*args: object, **kwargs: object) -> Any:
 
 _TARGETS: dict[PrivacyStep, tuple[object, str]] = {
     PrivacyStep.SLICING: (StrategySelector, "build"),
-    PrivacyStep.DETECTION: (stages, "detect_all"),
+    PrivacyStep.DETECTION: (sanitise, "detect_all"),
     PrivacyStep.REDACTION: (Redactor, "redact"),
     PrivacyStep.PSEUDONYMISATION: (Pseudonymiser, "process"),
     PrivacyStep.VALIDATION: (engine, "check_against"),

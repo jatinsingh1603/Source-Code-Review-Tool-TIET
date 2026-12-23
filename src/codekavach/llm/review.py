@@ -18,25 +18,39 @@ nothing else (no batching across candidates). The answer is folded into an ``LLM
 (``verdict_of``) and then goes through the same output defence, consensus and calibration as a
 triage verdict; extra consensus samples and context rounds use the same task.
 
-Context loop: when a verdict has ``needs_context`` and the privacy layer exposes a context
-resolver (``CONTEXT_FACTORY``), up to ``MAX_CONTEXT_ROUNDS`` extra slices are fetched through it,
-already sanitised, and triage is asked again with them inside the same delimited, guard-scanned
-request. Without a resolver the loop does nothing and the undecided verdict is kept as it is.
+Context loop (E23-03): when a verdict asks for more code and is not a high-confidence decision, the
+request goes to the privacy layer through the opaque ``ContextExpander`` the stage passed in. The
+expander answers with a new ``SanitisedPayload`` that holds the first slice and the added code, was
+built by the whole privacy pipeline and has its own hash and line map; the review question is then
+asked again about that payload, guarded and ledgered like the first request. At most
+``privacy.slice.max_needs_context_rounds`` rounds are asked for (0 turns the loop off). When the cap
+is reached, or the privacy layer gives nothing (a refusal, an exhausted budget), and the model is
+still undecided, one closing request says that no further context is available, and the model
+decides or abstains. The model is never told why nothing was given. A follow-up that is blocked or
+fails ends the loop and the last answer stands. Every later request about the candidate (consensus
+samples, explain, remediate) is about the payload the loop ended with, so all cited lines refer to
+one payload, and ``Outcome.provenance`` names it.
 """
 
-import importlib
+import hashlib
+import json
 import math
 import threading
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from pydantic import BaseModel, ValidationError
 
 from codekavach.core.log import get_logger
-from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.enums import Confidence, PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.core.models.verdict import DiscoveredHotspot, LLMVerdict
+from codekavach.core.models.verdict import (
+    ContextRequest,
+    DiscoveredHotspot,
+    LLMVerdict,
+    ReviewProvenance,
+)
 from codekavach.llm.consensus import ConsensusResult, calibrate, vote
 from codekavach.llm.defence.injection import new_canary
 from codekavach.llm.defence.output import (
@@ -82,8 +96,9 @@ from codekavach.llm.tasks.templated import PERSPECTIVES, PromptBoundaryError, Te
 from codekavach.privacy.egress.session import Dispatch, EgressSession
 
 _log = get_logger("codekavach.llm.review")
-CONTEXT_FACTORY: Final = ("codekavach.privacy.stages", "resolve_context")
-MAX_CONTEXT_ROUNDS: Final = 2
+# The privacy layer's answer to a request for more code: a new payload with the first slice and the
+# added code, or ``None`` when nothing may or can be added. Opaque here on purpose (I2, I3).
+ContextExpander = Callable[[SanitisedPayload, tuple[ContextRequest, ...]], SanitisedPayload | None]
 MAX_IMPACT: Final = 2000
 MAX_REMEDIATION: Final = 4000
 TRIAGE_TASK: Final = "triage"
@@ -93,9 +108,27 @@ COMBINED_TASK: Final = "review"
 class _Bound:
     """A task with fixed render options, so a provider's ``prepare(task, payload)`` sees them."""
 
-    def __init__(self, task: TemplatedTask, **options: str) -> None:
+    def __init__(
+        self,
+        task: TemplatedTask,
+        *,
+        perspective: str | None = None,
+        prior: str = "",
+        closing: bool = False,
+        canary: str = "",
+        mark: Callable[[str], str] = str,
+    ) -> None:
         self._task = task
-        self._options = options
+        self._options: dict[str, Any] = {
+            "perspective": perspective,
+            "prior": mark(prior),
+            "closing": closing,
+            "canary": canary,
+        }
+        # What this request says beyond the payload; the canary and the datamark delimiters are
+        # random per scan and per request, so they are left out.
+        material = json.dumps([perspective, prior, closing], separators=(",", ":"))
+        self.variant_hash = hashlib.sha256(material.encode("utf-8")).hexdigest()
         self.name = task.name
         self.prompt_version = task.prompt_version
 
@@ -159,6 +192,7 @@ class ReviewCounts:
     rejected: int = 0
     enriched: int = 0
     context_rounds: int = 0
+    context_closed: int = 0
     injection_suspected: int = 0
     calls: int = 0
     repaired: int = 0
@@ -176,11 +210,22 @@ class ReviewCounts:
         return {name: getattr(self, name) for name in self.__slots__}
 
 
+@dataclass(frozen=True, slots=True)
+class _Sample:
+    """One accepted answer, the payload it is about and the request that produced it."""
+
+    verdict: LLMVerdict
+    payload: SanitisedPayload
+    provenance: ReviewProvenance
+    preconditions: tuple[str, ...] = ()
+
+
 @dataclass(slots=True)
 class Outcome:
     """The result of reviewing one candidate: a verdict, or the failure code."""
 
     verdict: LLMVerdict | None = None
+    provenance: ReviewProvenance | None = None
     failure: str | None = None
     consensus: ConsensusResult | None = None
     notes: list[str] = field(default_factory=list)
@@ -188,13 +233,15 @@ class Outcome:
     discovered: tuple[DiscoveredHotspot, ...] = ()
 
 
-def _resolver() -> Callable[..., str | None] | None:
-    module, attribute = CONTEXT_FACTORY
-    try:
-        found = getattr(importlib.import_module(module), attribute, None)
-    except ImportError:
-        return None
-    return found if callable(found) else None
+def wants_context(verdict: LLMVerdict) -> bool:
+    """Whether ``verdict`` is worth another disclosure: it asks for code and is not already sure.
+
+    A model that decided with high confidence gains nothing from a further slice, so its request
+    is not honoured: every round shows the provider more of the client's code.
+    """
+    return bool(verdict.needs_context) and (
+        verdict.is_vulnerable is None or verdict.confidence is not Confidence.HIGH
+    )
 
 
 def strings_of(value: Any) -> Iterator[str]:
@@ -281,7 +328,13 @@ class Reviewer:
         combined: bool = False,
         defence: ReviewDefence | None = None,
         quota: TaskQuota | None = None,
+        expand: ContextExpander | None = None,
+        max_context_rounds: int = 0,
     ) -> None:
+        if max_context_rounds > 0 and expand is None:
+            raise ValueError("a context loop needs the privacy layer's context expander")
+        self._expand = expand
+        self._rounds = max(0, max_context_rounds)
         self._defence = defence or ReviewDefence()
         self._quota = quota or TaskQuota({}, 0)
         self._canary = (canary or new_canary()) if self._defence.canary else ""
@@ -297,7 +350,6 @@ class Reviewer:
         self.prompts: dict[str, tuple[str, str]] = {}
         self._tasks: dict[str, TemplatedTask] = {}
         self._shingles: dict[str, frozenset[tuple[str, ...]]] = {}
-        self._last_preconditions: tuple[str, ...] = ()
 
     # -- plumbing --------------------------------------------------------------------------
 
@@ -309,7 +361,9 @@ class Reviewer:
             self._shingles[name] = prompt_shingles(task.rubric_text())
         return self._tasks[name]
 
-    def _dispatch(self, bound: _Bound, payload: SanitisedPayload) -> Dispatch:
+    def _dispatch(
+        self, bound: _Bound, payload: SanitisedPayload
+    ) -> tuple[PreparedRequest, Dispatch]:
         provider = self._provider
         request: PreparedRequest = provider.prepare(bound, payload)
         respond = (
@@ -317,8 +371,9 @@ class Reviewer:
             if isinstance(provider, OfflineProvider)
             else None
         )
+        request = replace(request, variant_hash=bound.variant_hash)
         self.counts.calls += 1
-        return self._session.dispatch(
+        result = self._session.dispatch(
             request,
             provider=provider.id,
             model=request.model,
@@ -328,6 +383,7 @@ class Reviewer:
             static_text=bound.static_text(payload),
             wait_seconds=self._wait,
         )
+        return request, result
 
     def _accept(self, result: Dispatch) -> None:
         """Let the session cache an answer that passed the output defence."""
@@ -340,10 +396,12 @@ class Reviewer:
         payload: SanitisedPayload,
         facts: CandidateFacts,
         perspective: str,
-        context: str,
         name: str | None = None,
-    ) -> tuple[LLMVerdict | None, str | None]:
-        """One triage call: ``(verdict, failure_code)``; both None for a dry run.
+        *,
+        closing: bool = False,
+        rounds: int = 0,
+    ) -> tuple[_Sample | None, str | None]:
+        """One triage call: ``(sample, failure_code)``; both None for a dry run.
 
         An answer that does not parse against the schema is asked again, at most
         ``repair_attempts`` times (E22-03). A refusal is recorded and never asked again, and an
@@ -351,9 +409,11 @@ class Reviewer:
         either: the same material would provoke the same answer.
         """
         for attempt in range(self._repairs + 1):
-            verdict, failure = self._triage_attempt(payload, facts, perspective, context, name)
+            sample, failure = self._triage_attempt(
+                payload, facts, perspective, name, closing=closing, rounds=rounds
+            )
             if failure != _UNPARSABLE:
-                return verdict, failure
+                return sample, failure
             if attempt < self._repairs:
                 self.counts.repaired += 1
                 _log.info("llm_output_reask", attempt=attempt + 1)
@@ -364,9 +424,11 @@ class Reviewer:
         payload: SanitisedPayload,
         facts: CandidateFacts,
         perspective: str,
-        context: str,
         name: str | None = None,
-    ) -> tuple[LLMVerdict | None, str | None]:
+        *,
+        closing: bool = False,
+        rounds: int = 0,
+    ) -> tuple[_Sample | None, str | None]:
         if self._defence.halted:
             return None, HALTED
         name = name or self._first
@@ -374,11 +436,11 @@ class Reviewer:
         bound = _Bound(
             task,
             perspective=perspective,
-            context=self._defence.mark(context),
+            closing=closing,
             canary=self._canary,
         )
         try:
-            result = self._dispatch(bound, payload)
+            request, result = self._dispatch(bound, payload)
         except (PromptBoundaryError, BoundaryForgery):
             # the material holds the delimiter twice over: nothing ambiguous is sent
             self.counts.rejected += 1
@@ -429,9 +491,20 @@ class Reviewer:
             if rejected.reason == CANARY_LEAK and self._defence.halt_on_canary():
                 _log.warning("llm_defence_halt", code=CANARY_LEAK)
             return None, "invalid"
-        self._last_preconditions = self._preconditions(raw, name)
         self._accept(result)
-        return cleaned, None
+        provenance = ReviewProvenance(
+            provider=self._provider.id,
+            model=request.model,
+            task=name,
+            prompt_version=task.prompt_version,
+            prompt_hash=task.prompt_hash,
+            level=payload.level,
+            payload_hash=payload.payload_hash,
+            ledger_seq=result.ledger_seq,
+            from_cache=result.from_cache,
+            context_rounds=rounds,
+        )
+        return _Sample(cleaned, payload, provenance, self._preconditions(raw, name)), None
 
     def _preconditions(self, raw: RawResponse, name: str) -> tuple[str, ...]:
         """The triage answer's exploit preconditions, each through the output checks.
@@ -522,9 +595,9 @@ class Reviewer:
             self.counts.task_share_spent += 1
             return None
         task = self._task(name)
-        bound = _Bound(task, prior=self._defence.mark(prior), canary=self._canary)
+        bound = _Bound(task, prior=prior, canary=self._canary, mark=self._defence.mark)
         try:
-            result = self._dispatch(bound, payload)
+            _, result = self._dispatch(bound, payload)
         except (PromptBoundaryError, BoundaryForgery):
             return None
         if result.kind != "answered":
@@ -557,25 +630,23 @@ class Reviewer:
         # each of which would ask for more than the level allows (E27-02).
         abstract = payload.level is PrivacyLevel.L4
         first = ABSTRACT_TASK if abstract else self._first
-        verdicts: list[LLMVerdict] = []
-        context = ""
-        preconditions: tuple[str, ...] = ()
+        samples: list[_Sample] = []
         for index in range(self._samples):
             perspective = PERSPECTIVES[index % len(PERSPECTIVES)]
-            verdict, failure = self._triage_once(payload, facts, perspective, context, first)
-            if verdict is None:
+            rounds = samples[0].provenance.context_rounds if samples else 0
+            sample, failure = self._triage_once(payload, facts, perspective, first, rounds=rounds)
+            if sample is None:
                 if index == 0 or failure == "blocked":
                     return Outcome(failure=failure or "dry_run")
                 continue
-            verdicts.append(verdict)
-            if index == 0:
-                preconditions = self._last_preconditions
-            if index == 0 and verdict.needs_context and not abstract:
-                extra = self._context_rounds(payload, facts, verdict, perspective)
-                if extra is not None:
-                    verdicts[-1] = extra[0]
-                    context = extra[1]
+            if index == 0 and not abstract:
+                sample = self._context_loop(sample, perspective)
+                # every later request is about the payload this answer is about
+                payload, facts = sample.payload, CandidateFacts.from_payload(sample.payload)
+            samples.append(sample)
+        verdicts = [sample.verdict for sample in samples]
         combined = vote(verdicts)
+        winner = samples[combined.winner]
         merged = combined.verdict
         task = self._task(first)
         suspected = bool(task.last_suspected)
@@ -587,15 +658,16 @@ class Reviewer:
         )
         merged = merged.model_copy(update={"confidence": confidence})
         if abstract:
-            return Outcome(verdict=merged, consensus=combined)
+            return Outcome(verdict=merged, provenance=winner.provenance, consensus=combined)
         if merged.is_vulnerable and self._first == COMBINED_TASK:
             merged = self._carry_enrichment(merged, verdicts)
         if merged.is_vulnerable and not (self._first == COMBINED_TASK and _enriched(merged)):
             merged = self._enrich(payload, facts, merged)
         return Outcome(
             verdict=merged,
+            provenance=winner.provenance,
             consensus=combined,
-            preconditions=preconditions,
+            preconditions=winner.preconditions,
             discovered=(
                 self._discover(payload, facts, merged) + self._authz(payload, facts, merged)
             )[:MAX_DISCOVERED],
@@ -683,31 +755,40 @@ class Reviewer:
                 )
         return merged
 
-    def _context_rounds(
-        self,
-        payload: SanitisedPayload,
-        facts: CandidateFacts,
-        verdict: LLMVerdict,
-        perspective: str,
-    ) -> tuple[LLMVerdict, str] | None:
-        resolve = _resolver()
-        if resolve is None:
-            return None
-        gathered = ""
-        current = verdict
-        for _ in range(MAX_CONTEXT_ROUNDS):
-            if not current.needs_context:
+    def _context_loop(self, first: _Sample, perspective: str) -> _Sample:
+        """Ask again with the code the model requested; the last accepted answer is returned.
+
+        At most ``max_context_rounds`` expansions are requested, then at most one closing request,
+        so a candidate's triage costs at most ``max_context_rounds + 2`` answers.
+        """
+        current = first
+        if self._expand is None or self._rounds == 0:
+            return current
+        for number in range(1, self._rounds + 1):
+            if not wants_context(current.verdict):
+                return current
+            wider = self._expand(current.payload, current.verdict.needs_context)
+            if wider is None:
                 break
-            extra = resolve(payload, tuple(current.needs_context))
-            if not extra:
-                break
-            gathered += ("\n" if gathered else "") + extra
             self.counts.context_rounds += 1
-            again, _failure = self._triage_once(payload, facts, perspective, gathered)
+            again, _failure = self._triage_once(
+                wider, CandidateFacts.from_payload(wider), perspective, rounds=number
+            )
             if again is None:
-                break
+                return current  # blocked, failed or unusable: the last accepted answer stands
             current = again
-        return (current, gathered) if gathered else None
+        if current.verdict.is_vulnerable is None:
+            self.counts.context_closed += 1
+            final, _failure = self._triage_once(
+                current.payload,
+                CandidateFacts.from_payload(current.payload),
+                perspective,
+                closing=True,
+                rounds=current.provenance.context_rounds,
+            )
+            if final is not None:
+                current = final
+        return current
 
     def _enrich(
         self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict

@@ -13,11 +13,18 @@ The stage reads ``candidates`` only as a declared dependency; it does not use it
 An L4 payload (E27-02) is restored by ``restore_abstract`` against its record under
 ``privacy.facts``: no vault lookup, and the cited fact lines are traced to the locations the fact
 extractor recorded. A verdict on an L4 payload with no record fails that candidate closed.
+
+**Context rounds (E23-03).** A verdict may be about a payload that a context round widened, and its
+cited lines are lines of that payload. The verdict names its payload by hash, and the stage restores
+it against that payload and the slice it was built from, never against the first one. What the
+rounds disclosed is written here too, for the report, ``privacy inspect`` and the attestation: the
+slice and the stub of every further payload, and the disclosure figures with the rounds counted.
 """
 
 from pydantic import BaseModel
 
 from codekavach.core.log import get_logger
+from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.slice import CodeSlice
@@ -27,7 +34,9 @@ from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import RESTORE_FAILED, guard_item
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
+from codekavach.privacy.context import ContextService, Expansion
 from codekavach.privacy.ir.payload import FactRecord
+from codekavach.privacy.payload_facts import stub_of
 from codekavach.privacy.restore.engine import RestoreEngine
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.facts import restore_abstract
@@ -37,6 +46,30 @@ from codekavach.privacy.vault.salt import vault_path
 from codekavach.privacy.vault.store import Vault
 
 _log = get_logger("codekavach.privacy.restore")
+
+
+def _expansions(ctx: RunContext) -> tuple[Expansion, ...]:
+    """What the context rounds of this scan produced; publishes the record of it."""
+    service = (
+        ctx.artefacts.get_object(keys.CONTEXT_SERVICE)
+        if ctx.artefacts.has(keys.CONTEXT_SERVICE)
+        else None
+    )
+    if not isinstance(service, ContextService):
+        ctx.artefacts.put(keys.EXPANDED_SLICES, [])
+        ctx.artefacts.put(keys.EXPANDED_INDEX, [])
+        rows = (
+            ctx.artefacts.get(keys.DISCLOSURE, DisclosureRows)
+            if ctx.artefacts.has(keys.DISCLOSURE)
+            else DisclosureRows()
+        )
+        ctx.artefacts.put(keys.DISCLOSED, rows)
+        return ()
+    made = service.expansions
+    ctx.artefacts.put(keys.EXPANDED_SLICES, [item.slice_ for item in made])
+    ctx.artefacts.put(keys.EXPANDED_INDEX, [stub_of(item.payload) for item in made])
+    ctx.artefacts.put(keys.DISCLOSED, service.disclosure_rows())
+    return made
 
 
 def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> list[Model]:
@@ -59,14 +92,17 @@ class RestoreStage:
 
     name = "restore"
     requires = frozenset({keys.VERDICTS_RAW, keys.PAYLOADS_SANITISED, keys.SLICES, keys.CANDIDATES})
-    optional_requires = frozenset({keys.FACT_RECORDS})
-    provides = frozenset({keys.VERDICTS_RESTORED})
+    optional_requires = frozenset({keys.FACT_RECORDS, keys.CONTEXT_SERVICE, keys.DISCLOSURE})
+    provides = frozenset(
+        {keys.VERDICTS_RESTORED, keys.EXPANDED_SLICES, keys.EXPANDED_INDEX, keys.DISCLOSED}
+    )
     category = StageCategory.RESTORE
     version = "1"
 
     def run(self, ctx: RunContext) -> None:
         """Restore each verdict, isolate failures per candidate and publish the restored list."""
         verdicts = _read(ctx, keys.VERDICTS_RAW, CandidateVerdict)
+        expanded = _expansions(ctx)
         if not verdicts:
             ctx.artefacts.put(keys.VERDICTS_RESTORED, [])
             return
@@ -75,6 +111,7 @@ class RestoreStage:
             for payload in _read(ctx, keys.PAYLOADS_SANITISED, SanitisedPayload)
         }
         slices = {slice_.candidate_id: slice_ for slice_ in _read(ctx, keys.SLICES, CodeSlice)}
+        wider = {(e.payload.candidate_id, e.payload.payload_hash): e for e in expanded}
         records = (
             {record.candidate_id: record for record in _read(ctx, keys.FACT_RECORDS, FactRecord)}
             if ctx.artefacts.has(keys.FACT_RECORDS)
@@ -93,13 +130,24 @@ class RestoreStage:
             for item in verdicts:
                 with guard_item(ctx, str(item.candidate_id), RESTORE_FAILED):
                     payload = payloads.get(item.candidate_id)
+                    slice_ = slices.get(item.candidate_id)
+                    source = item.provenance
+                    if source is not None and payload is not None:
+                        found = wider.get((item.candidate_id, source.payload_hash))
+                        if found is not None:
+                            payload, slice_ = found.payload, found.slice_
+                        elif source.payload_hash != payload.payload_hash:
+                            raise RestoreError("a verdict names a payload this scan never made")
                     if payload is not None and payload.level is PrivacyLevel.L4:
                         record = records.get(item.candidate_id)
                         if record is None:
                             raise RestoreError("an L4 verdict has no fact record")
-                        restored.append(restore_abstract(item.verdict, payload, record))
+                        restored.append(
+                            restore_abstract(item.verdict, payload, record).evolve(
+                                provenance=source
+                            )
+                        )
                         continue
-                    slice_ = slices.get(item.candidate_id)
                     if payload is None or slice_ is None:
                         raise RestoreError("a verdict has no payload or no slice")
                     restored.append(
@@ -109,7 +157,7 @@ class RestoreStage:
                             slice_,
                             preconditions=item.exploit_preconditions,
                             discovered=item.discovered,
-                        )
+                        ).evolve(provenance=source)
                     )
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)

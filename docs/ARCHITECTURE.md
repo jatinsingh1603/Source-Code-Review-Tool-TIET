@@ -72,6 +72,8 @@ src/codekavach/
     iac/               IaC, container, pipeline configuration
     aggregate/         fingerprints, dedup, correlation, baselines, suppressions
   privacy/
+    sanitise.py        one slice through detection, redaction, pseudonymisation and validation
+    context.py         the context rounds: a model's request becomes a new sanitised payload
     policy/            levels, policy-as-code, path overrides, provider trust tiers
     detect/            secret, PII and domain-term detectors used for redaction
     redact/            typed placeholder substitution
@@ -208,7 +210,19 @@ class LLMProvider(Protocol):
 
 Sending is done by the egress transport, not by the provider. Adapters: LiteLLM, Anthropic, OpenAI, Google Gemini, xAI, AWS Bedrock, Azure OpenAI, Ollama, generic OpenAI-compatible (vLLM, SGLang, LM Studio), `mock` (deterministic, for tests and demos), `replay` (recorded cassettes, for CI), and a local CLI bridge for subscription-based tools.
 
-Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a hotspot slice), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the orchestrator then asks the privacy layer for an additional slice, which goes through the same guard.
+Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a hotspot slice), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
+
+### 7.1 Context rounds
+
+A model that cannot decide names what it still needs to see: the body of a function (`callee_body`), the callers of a function (`caller`) or a type (`type_definition`), up to three pieces per answer. The review stage hands the request to an opaque callable it got with its egress session (`codekavach.privacy.stages.open_review_session`) and receives a new `SanitisedPayload` or nothing. The privacy package does everything in between (`codekavach.privacy.context`):
+
+1. A name the payload does not show is refused before the vault is asked about it.
+2. The policy of every file is checked on its own. A file that is never-send, at L0, or under a rule stricter than the level of the candidate is refused, never sent at the weaker level.
+3. The exposure budgets of the scan, the engagement and the provider are checked for the wider slice.
+4. The first slice and the added code become one slice, and that slice goes through detection, redaction, pseudonymisation and validation from the start. Its payload has its own hash and its own line map; nothing is added to a payload that exists.
+5. The new mappings are stored and the disclosure is recorded before the payload is returned, so the guard scans the next request against the new names too.
+
+Each round is one more request, with its own guard decision and its own ledger entry. `privacy.slice.max_needs_context_rounds` caps the rounds per candidate (default 2, 0 turns them off). When the cap is reached or nothing can be given, a model that is still undecided is asked once more to decide with what it has, and may abstain. The model is told only that no further context is available, never why. A verdict that is already decided with high confidence starts no round. The report, `privacy inspect` and the attestation show the rounds.
 
 Deterministic findings are never discarded because a model disagrees. The model's verdict changes confidence and ordering and is shown to the auditor.
 

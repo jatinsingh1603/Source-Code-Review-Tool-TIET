@@ -158,9 +158,7 @@ def scan_dataset(
                     # An L4 payload is cut from no code: its slice is built and kept locally to
                     # derive the facts, but none of its lines is sent, so it covers nothing.
                     slice_ = (
-                        source.slice_for(str(payload.candidate_id))
-                        if payload.level is not PrivacyLevel.L4
-                        else None
+                        source.slice_of(payload) if payload.level is not PrivacyLevel.L4 else None
                     )
                     segments = (
                         tuple(

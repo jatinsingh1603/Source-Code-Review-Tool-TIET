@@ -43,6 +43,7 @@ class ConsensusResult:
     votes_safe: int
     abstained: int
     tie: bool
+    winner: int = 0  # the position of the representative sample, whose request is cited
 
 
 def vote(verdicts: Sequence[LLMVerdict]) -> ConsensusResult:
@@ -61,6 +62,7 @@ def vote(verdicts: Sequence[LLMVerdict]) -> ConsensusResult:
     tie = len(yes) == len(no)
     winners = yes if len(yes) >= len(no) else no
     best = max(winners, key=lambda item: _ORDER.index(item.confidence))
+    winner = next(position for position, item in enumerate(verdicts) if item is best)
     counts = Counter(number for item in winners for number in item.cwe)
     cwe = (
         tuple(number for number, count in counts.most_common() if count * 2 >= len(winners))
@@ -77,6 +79,7 @@ def vote(verdicts: Sequence[LLMVerdict]) -> ConsensusResult:
         votes_safe=len(no),
         abstained=abstained,
         tie=tie,
+        winner=winner,
     )
 
 

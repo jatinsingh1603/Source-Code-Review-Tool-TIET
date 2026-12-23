@@ -1,6 +1,7 @@
 """The payloads of a stored scan, rebuilt for ``privacy inspect``.
 
-Owning epic: E13. MVP; extended by E11, which adds the context rounds of a scan.
+Owning epic: E13. MVP; extended by E23, which adds the payloads of the context rounds: each is
+listed after the first payload of its candidate, with the wider slice it was built from.
 
 A sanitised payload's text is held by the ledger only: no artefact serialises it. A scan therefore
 stores a ``PayloadStub`` (the payload minus its text) beside the slices and the candidates, and this
@@ -37,14 +38,20 @@ class StoredPayloadSource:
         self._reader: LedgerReader = open_reader(layout, settings=settings)
         self._scan_id = scan_id
         self._slices: dict[str, CodeSlice] | None = None
+        self._by_id: dict[str, CodeSlice] = {}
         self._candidates: dict[str, Candidate] | None = None
 
     def payloads(self, scan_id: str) -> Sequence[SanitisedPayload]:
-        """Every payload of the scan whose text the ledger holds."""
+        """Every payload of the scan whose text the ledger holds, context rounds included."""
         if not self._store.has(keys.PAYLOAD_INDEX):
             return ()
         rebuilt: list[SanitisedPayload] = []
-        for stub in self._store.get_list(keys.PAYLOAD_INDEX, PayloadStub):
+        stubs = self._store.get_list(keys.PAYLOAD_INDEX, PayloadStub)
+        if self._store.has(keys.EXPANDED_INDEX):
+            order = {str(stub.candidate_id): number for number, stub in enumerate(stubs)}
+            stubs += self._store.get_list(keys.EXPANDED_INDEX, PayloadStub)
+            stubs.sort(key=lambda stub: order.get(str(stub.candidate_id), len(order)))
+        for stub in stubs:
             text = self._reader.payload_text(stub.payload_hash)
             if text is None:
                 _log.info("inspect_payload_not_in_ledger")
@@ -62,12 +69,24 @@ class StoredPayloadSource:
         return rebuilt
 
     def slice_for(self, candidate_id: str) -> CodeSlice | None:
-        """The slice a payload was built from."""
+        """The first slice of a candidate, before any context round."""
+        return self._load().get(candidate_id)
+
+    def slice_of(self, payload: SanitisedPayload) -> CodeSlice | None:
+        """The slice ``payload`` was built from, whichever round it belongs to."""
+        first = self._load().get(str(payload.candidate_id))
+        return self._by_id.get(str(payload.slice_id), first)
+
+    def _load(self) -> dict[str, CodeSlice]:
         if self._slices is None:
-            has = self._store.has(keys.SLICES)
-            slices = self._store.get_list(keys.SLICES, CodeSlice) if has else []
+            slices: list[CodeSlice] = []
+            if self._store.has(keys.SLICES):
+                slices = self._store.get_list(keys.SLICES, CodeSlice)
             self._slices = {str(item.candidate_id): item for item in slices}
-        return self._slices.get(candidate_id)
+            if self._store.has(keys.EXPANDED_SLICES):
+                slices = [*slices, *self._store.get_list(keys.EXPANDED_SLICES, CodeSlice)]
+            self._by_id = {str(item.id): item for item in slices}
+        return self._slices
 
     def candidate(self, candidate_id: str) -> Candidate | None:
         """The candidate of a payload."""

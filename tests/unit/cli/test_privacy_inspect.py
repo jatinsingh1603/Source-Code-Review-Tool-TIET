@@ -44,8 +44,8 @@ class FakeSource:
         assert scan_id == SCAN_ID
         return self.payload_list
 
-    def slice_for(self, candidate_id: str) -> CodeSlice | None:
-        return self.slices.get(candidate_id)
+    def slice_of(self, payload: SanitisedPayload) -> CodeSlice | None:
+        return self.slices.get(str(payload.candidate_id))
 
     def candidate(self, candidate_id: str) -> Candidate | None:
         return self.candidates.get(candidate_id)

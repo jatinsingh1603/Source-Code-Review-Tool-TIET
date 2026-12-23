@@ -54,6 +54,7 @@ from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import OfflineProvider, ProviderError, RawResponse
 from codekavach.llm.providers.factory import build_provider
 from codekavach.llm.review import (
+    ContextExpander,
     Outcome,
     ReviewCounts,
     ReviewDefence,
@@ -70,6 +71,7 @@ from codekavach.privacy.egress.session import EgressSession
 
 _log = get_logger("codekavach.llm.stages")
 SESSION_FACTORY = ("codekavach.privacy.stages", "open_egress_session")
+REVIEW_FACTORY = ("codekavach.privacy.stages", "open_review_session")
 MAX_TIMEOUT_SECONDS: Final = 3600
 
 
@@ -101,14 +103,16 @@ def _cache_state(enabled: bool, *, no_send: bool, fresh_names: bool) -> str:
 
 def _open_session(
     ctx: RunContext, settings: Settings | None = None
-) -> AbstractContextManager[EgressSession]:
-    """The egress session of this scan, built by the privacy package that owns the vault.
+) -> AbstractContextManager[tuple[EgressSession, ContextExpander]]:
+    """The egress session and the context expander of this scan, built by the privacy package.
 
     Named and imported at run time, not at import time: the LLM layer may not import the vault,
-    even through another module (I3), and the session it receives cannot read a mapping record.
+    even through another module (I3), and what it receives cannot read a mapping record: a session
+    that sends sanitised payloads, and a callable from a payload to a wider payload. A factory that
+    does not exist is an error here, never a review without a context loop.
     """
-    module, attribute = SESSION_FACTORY
-    factory: Callable[..., AbstractContextManager[EgressSession]] = getattr(
+    module, attribute = REVIEW_FACTORY
+    factory: Callable[..., AbstractContextManager[tuple[EgressSession, ContextExpander]]] = getattr(
         importlib.import_module(module), attribute
     )
     if ctx.state_dir is None:
@@ -119,6 +123,8 @@ def _open_session(
         scan_id=ctx.scan_id,
         consent=ctx.consent,
         dry_run=ctx.no_send,
+        publish=ctx.events.publish,
+        stage=ctx.stage or LlmReviewStage.name,
     )
 
 
@@ -256,7 +262,8 @@ class LlmReviewStage:
                 summary=estimate.describe(),
             )
         verdicts: list[CandidateVerdict] = []
-        with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as egress:
+        with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
+            egress, expand = opened
             # E22-03: the response cache, the scan budget and retries wrap the egress session
             llm = ctx.config.llm
             # per_request pseudonyms make every payload unique, so a cached verdict never matches
@@ -309,6 +316,8 @@ class LlmReviewStage:
                     combined=combined,
                     defence=defence,
                     quota=quota,
+                    expand=expand,
+                    max_context_rounds=ctx.config.privacy.slice.max_needs_context_rounds,
                 )
 
             # One reviewer per worker: a reviewer's tasks keep per-call state (the injection
@@ -341,6 +350,7 @@ class LlmReviewStage:
                                     CandidateVerdict(
                                         candidate_id=payload.candidate_id,
                                         verdict=outcome.verdict,
+                                        provenance=outcome.provenance,
                                         exploit_preconditions=outcome.preconditions,
                                         discovered=outcome.discovered,
                                     )

@@ -23,8 +23,12 @@ Key                    Constant                Produced by                 Notes
 ``privacy.disclosure``  ``DISCLOSURE``           privacy-prepare (E13-03)    metadata
 ``payloads.index``      ``PAYLOAD_INDEX``       privacy-prepare (E13-03)    metadata
 ``privacy.policy``      ``POLICY_DECISIONS``    privacy-prepare (E25-03)    metadata, path-free
+``privacy.context``    ``CONTEXT_SERVICE``     privacy-prepare (E23-03)    transient, raw code
 ``verdicts.raw``       ``VERDICTS_RAW``        llm-review (E23)            pseudonym space
 ``verdicts.restored``  ``VERDICTS_RESTORED``   restore (E10)
+``slices.expanded``    ``EXPANDED_SLICES``     restore (E23-03)            raw code
+``payloads.expanded``  ``EXPANDED_INDEX``      restore (E23-03)            metadata
+``privacy.disclosed``  ``DISCLOSED``           restore (E23-03)            metadata, final
 ``findings``           ``FINDINGS``            rate (E29)
 ``scan.summary``       ``SCAN_SUMMARY``        rate (E29)
 ``report.outputs``     ``REPORT_OUTPUTS``      report (E30, E31)
@@ -57,6 +61,13 @@ CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"
 FACT_RECORDS: Final = "privacy.facts"
 PAYLOADS_SANITISED: Final = "payloads.sanitised"
+# The context rounds of the review (E23-03). The service object lives in memory only; the restore
+# stage writes what the rounds produced, in the order they ran: the slice and the stub of every
+# further payload, and the disclosure figures with the rounds counted.
+CONTEXT_SERVICE: Final = "privacy.context"
+EXPANDED_SLICES: Final = "slices.expanded"
+EXPANDED_INDEX: Final = "payloads.expanded"
+DISCLOSED: Final = "privacy.disclosed"
 VERDICTS_RAW: Final = "verdicts.raw"
 DISCLOSURE: Final = "privacy.disclosure"
 PAYLOAD_INDEX: Final = "payloads.index"
@@ -77,7 +88,18 @@ SCAN_RECORD: Final = "scan.record"
 # can show it beside the payload; being in this set is what keeps an LLM stage from reading it.
 # ``privacy.facts`` holds, for each L4 payload, where every fact came from (file and line).
 RAW_CODE_KEYS: Final = frozenset(
-    {FILES, AST, SYMBOLS, CALL_GRAPH, CANDIDATES_RAW, CANDIDATES, SLICES, FACT_RECORDS}
+    {
+        FILES,
+        AST,
+        SYMBOLS,
+        CALL_GRAPH,
+        CANDIDATES_RAW,
+        CANDIDATES,
+        SLICES,
+        EXPANDED_SLICES,
+        FACT_RECORDS,
+        CONTEXT_SERVICE,
+    }
 )
 SANITISED_KEYS: Final = frozenset({PAYLOADS_SANITISED, VERDICTS_RAW})
 

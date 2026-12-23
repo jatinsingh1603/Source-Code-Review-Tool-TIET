@@ -197,6 +197,14 @@ def _files(store: OnDiskArtefactStore) -> tuple[tuple[str, str, int], ...]:
     return tuple(sorted(rows))
 
 
+def _disclosure(store: OnDiskArtefactStore) -> tuple[tuple[str, str], ...]:
+    """The disclosure figures of a scan, with its context rounds counted when the review ran."""
+    for key in (keys.DISCLOSED, keys.DISCLOSURE):
+        if store.has(key):
+            return store.get(key, DisclosureRows).rows
+    return ()
+
+
 def summarise_ledger(
     state_dir: Path, scan_id: str, settings: Settings, *, zero_leak: ZeroLeak | None = None
 ) -> LedgerSummary:
@@ -243,8 +251,7 @@ def summarise_ledger(
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
         groups, never_send = _policy_groups(store)
-        if store.has(keys.DISCLOSURE):
-            disclosure = store.get(keys.DISCLOSURE, DisclosureRows).rows
+        disclosure = _disclosure(store)
         if store.has(keys.ITEM_FAILURES):
             raw = store.get_json(keys.ITEM_FAILURES)
             if isinstance(raw, list):

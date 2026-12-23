@@ -108,6 +108,9 @@ class PreparedRequest:
     prompt_version: str
     prompt_hash: str
     candidate_id: str = field(default="")
+    # SHA-256 over the render options that change the prompt but not the payload (the review
+    # perspective, the earlier answer, the context notice); part of the response cache key.
+    variant_hash: str = field(default="")
 
     def __repr__(self) -> str:
         return (

@@ -24,6 +24,7 @@ controls are the aggregation budget, the per-request pseudonym mode and the stub
 Everything here is a count or a fraction. ``as_attestation_rows`` holds no path and no name.
 """
 
+import threading
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
@@ -157,13 +158,15 @@ class ScanDisclosure:
 
     ``repo_lines`` is the inventory's total (``ParseIndex.total_lines``). The object is the one
     the aggregation budget reads, so a slice is recorded here before it is prepared for egress.
-    Recording is order-independent: every figure is a set, a sum or an interval union.
+    Recording is order-independent: every figure is a set, a sum or an interval union. A context
+    round records while the guard reads on another thread, so both take the record's own lock.
     """
 
     def __init__(self, repo_lines: int) -> None:
         if repo_lines < 1:
             raise ValueError("a repository has at least one line")
         self._repo_lines = repo_lines
+        self._lock = threading.RLock()
         self._intervals: dict[str, IntervalSet] = {}
         self._functions: set[tuple[str, str]] = set()
         self._edges: set[tuple[tuple[str, str], tuple[str, str]]] = set()
@@ -187,40 +190,47 @@ class ScanDisclosure:
         index: ParseIndex,
         *,
         expansion: bool = False,
+        added: int = 1,
     ) -> SliceDisclosure:
-        """Add ``slice_``; ``expansion`` marks a context round (counted against the candidate)."""
-        for segment in slice_.segments:
-            self._intervals.setdefault(segment.path, IntervalSet()).add(
-                segment.region.start_line, segment.region.end_line
-            )
-        functions = _function_keys(slice_, index)
-        together = sorted(functions | _stub_keys(slice_))
-        self._functions.update(functions)
-        self._edges.update(combinations(together, 2))
-        self._strategies[slice_.strategy.value] += 1
-        self._lines_total += slice_.total_lines
-        self._tokens += slice_.token_estimate
-        self._slices += 1
-        if expansion:
-            self._expansions += 1
-            self._rounds[slice_.candidate_id] += 1
+        """Add ``slice_``; ``expansion`` marks the slice of one context round of its candidate.
+
+        A round may answer several requests at once: ``added`` is how many pieces of code it added.
+        """
+        with self._lock:
+            for segment in slice_.segments:
+                self._intervals.setdefault(segment.path, IntervalSet()).add(
+                    segment.region.start_line, segment.region.end_line
+                )
+            functions = _function_keys(slice_, index)
+            together = sorted(functions | _stub_keys(slice_))
+            self._functions.update(functions)
+            self._edges.update(combinations(together, 2))
+            self._strategies[slice_.strategy.value] += 1
+            self._lines_total += slice_.total_lines
+            self._tokens += slice_.token_estimate
+            self._slices += 1
+            if expansion:
+                self._expansions += added
+                self._rounds[slice_.candidate_id] += 1
         return measure(slice_, index)
 
     def would_reach_pct(self, slice_: CodeSlice) -> float:
         """The union percentage after ``slice_`` is added; nothing is recorded."""
-        extra = 0
-        for segment in slice_.segments:  # the segments of one slice never overlap (CodeSlice)
-            start, end = segment.region.start_line, segment.region.end_line
-            known = self._intervals.get(segment.path)
-            extra += (end - start + 1) - (known.covered(start, end) if known else 0)
-        return (self.union_lines + extra) / self._repo_lines * _PERCENT
+        with self._lock:
+            extra = 0
+            for segment in slice_.segments:  # the segments of one slice never overlap (CodeSlice)
+                start, end = segment.region.start_line, segment.region.end_line
+                known = self._intervals.get(segment.path)
+                extra += (end - start + 1) - (known.covered(start, end) if known else 0)
+            return (self.union_lines + extra) / self._repo_lines * _PERCENT
 
     # ---- reading -----------------------------------------------------------------------
 
     @property
     def union_lines(self) -> int:
         """Distinct lines disclosed over the scan."""
-        return sum(found.total for found in self._intervals.values())
+        with self._lock:
+            return sum(found.total for found in self._intervals.values())
 
     @property
     def repo_pct(self) -> float:
@@ -249,8 +259,13 @@ class ScanDisclosure:
 
     @property
     def expansions(self) -> int:
-        """Context rounds delivered over the scan."""
+        """Definitions and callers added by context rounds over the scan."""
         return self._expansions
+
+    @property
+    def rounds(self) -> int:
+        """Context rounds delivered over the scan, for all candidates together."""
+        return sum(self._rounds.values())
 
     @property
     def tokens(self) -> int:
@@ -276,6 +291,7 @@ class ScanDisclosure:
             ("tokens_estimated", str(self._tokens)),
             ("repository_fraction_pct", f"{self.repo_pct:.2f}"),
             ("call_edges", str(self.call_edges)),
+            ("context_rounds", str(self.rounds)),
             ("context_expansions", str(self._expansions)),
         ]
         rows.extend((f"strategy_{name}", str(count)) for name, count in self.strategy_mix())

@@ -200,8 +200,10 @@ def _gather(
     if store is not None:
         if store.has(keys.POLICY_DECISIONS):
             rows = store.get_list(keys.POLICY_DECISIONS, PolicyDecisionRow)
-        if store.has(keys.DISCLOSURE):
-            disclosure = dict(store.get(keys.DISCLOSURE, DisclosureRows).rows)
+        # the figures with the context rounds counted, when the review ran
+        key = keys.DISCLOSED if store.has(keys.DISCLOSED) else keys.DISCLOSURE
+        if store.has(key):
+            disclosure = dict(store.get(key, DisclosureRows).rows)
     return rows, disclosure
 
 
@@ -300,6 +302,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         from codekavach.core.models.disclosure import PayloadStub  # noqa: PLC0415
 
         stubs = store.get_list(keys.PAYLOAD_INDEX, PayloadStub)
+        if store.has(keys.EXPANDED_INDEX):
+            stubs += store.get_list(keys.EXPANDED_INDEX, PayloadStub)
         count = len(stubs)
         payload_levels = [s.level for s in stubs]
         pseudonyms = sum(s.pseudonym_count for s in stubs)

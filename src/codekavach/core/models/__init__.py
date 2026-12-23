@@ -69,6 +69,7 @@ from codekavach.core.models.finding import (
     LLMReviewRef,
     ModelDiscovery,
     Provenance,
+    ReviewContextRequest,
     RiskRating,
 )
 from codekavach.core.models.fingerprint import (
@@ -170,6 +171,7 @@ from codekavach.core.models.verdict import (
     ContextRequest,
     DiscoveredHotspot,
     LLMVerdict,
+    ReviewProvenance,
 )
 
 __all__ = [
@@ -227,6 +229,8 @@ __all__ = [
     "RawCode",
     "Reference",
     "RepoPath",
+    "ReviewContextRequest",
+    "ReviewProvenance",
     "RiskRating",
     "SanitisedPayload",
     "SanitisedText",

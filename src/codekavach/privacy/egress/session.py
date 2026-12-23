@@ -89,6 +89,7 @@ class Dispatch:
     error_kind: str | None = None
     ledger_seq: int | None = None  # the ``sent`` (or ``blocked``) entry of this request
     refusal: str | None = None  # why the transport's connection policy refused, if it did
+    from_cache: bool = False  # answered by the response cache: nothing left, no ledger entry
 
     def __repr__(self) -> str:
         return f"Dispatch({self.kind}, block={self.block_code}, status={self.status})"

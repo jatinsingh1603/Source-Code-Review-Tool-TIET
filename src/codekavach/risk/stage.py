@@ -26,10 +26,10 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
+from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import (
     Confidence,
     DetectionOrigin,
-    EgressOutcome,
     FindingStatus,
     Language,
     PrivacyLevel,
@@ -42,6 +42,7 @@ from codekavach.core.models.finding import (
     Likelihood,
     LLMReviewRef,
     Provenance,
+    ReviewContextRequest,
 )
 from codekavach.core.models.ids import ScanId, new_finding_id
 from codekavach.core.models.location import Location
@@ -66,11 +67,6 @@ from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotat
 _log = get_logger(__name__)
 
 RATE_FAILED: Final = "rate_failed"
-TASK: Final = "triage"
-PROMPT_VERSION: Final = "v1"
-# The task the review stage uses for an L4 payload (codekavach.llm.tasks.abstract, E27-02).
-ABSTRACT_TASK: Final = "abstract_triage"
-Reviewed = dict[str, tuple[str, str, int, PrivacyLevel]]
 
 
 def _restored(ctx: RunContext) -> dict[str, RestoredVerdict]:
@@ -88,21 +84,48 @@ def _restored(ctx: RunContext) -> dict[str, RestoredVerdict]:
     return {str(item.candidate_id): item for item in items}
 
 
-def _ledger_entries(ctx: RunContext) -> Reviewed:
-    """Per candidate: provider, model, ledger sequence and level of its request, when ledgered."""
-    if ctx.state_dir is None:
-        return {}
-    wanted = {EgressOutcome.SENT, EgressOutcome.NOT_SENT_DRY_RUN}
-    try:
-        reader = open_reader(ctx.state_dir, settings=ctx.config)
-        return {
-            str(record.candidate_id): (record.provider, record.model, record.seq, record.level)
-            for record in reader.records(ctx.scan_id)
-            if record.outcome in wanted and record.candidate_id is not None
-        }
-    except Exception:  # noqa: BLE001 - provenance is best effort; the finding does not need it
-        _log.warning("rate_ledger_unreadable")
-        return {}
+def _review_ref(usable: RestoredVerdict) -> LLMReviewRef | None:
+    """The review of a finding, from the request that produced the verdict; never guessed."""
+    source = usable.provenance
+    if source is None:
+        _log.warning("rate_verdict_without_provenance")
+        return None
+    undecided = usable.is_vulnerable is None
+    abstract = source.level is PrivacyLevel.L4
+    asked = usable.needs_context if undecided else ()
+    return LLMReviewRef(
+        provider=source.provider,
+        model=source.model,
+        task=source.task,
+        prompt_version=source.prompt_version,
+        prompt_hash=source.prompt_hash,
+        level=source.level,
+        ledger_seq=source.ledger_seq,
+        from_cache=source.from_cache,
+        context_rounds=source.context_rounds,
+        is_vulnerable=usable.is_vulnerable,
+        confidence=usable.confidence,
+        reasoning=usable.reasoning[:4000],
+        exploit_preconditions=usable.exploit_preconditions[:5],
+        missing_facts=tuple(item.symbol for item in asked)[:9] if abstract else (),
+        context_requests=()
+        if abstract
+        else tuple(
+            ReviewContextRequest(
+                kind=item.kind, symbol=item.symbol[:512], reason=item.reason[:1000]
+            )
+            for item in asked[:3]
+        ),
+        discovered=usable.discovered[:5],
+    )
+
+
+def _context_figures(ctx: RunContext) -> tuple[int, int]:
+    """The context rounds of the scan and the pieces of code they added, as recorded."""
+    if not ctx.artefacts.has(keys.DISCLOSED):
+        return 0, 0
+    rows = ctx.artefacts.get(keys.DISCLOSED, DisclosureRows)
+    return int(rows.get("context_rounds")), int(rows.get("context_expansions"))
 
 
 def _totals(ctx: RunContext) -> EgressTotals:
@@ -241,7 +264,6 @@ def build_finding(
     verdict: RestoredVerdict | None,
     *,
     cache: dict[str, RawCode | None],
-    ledger: Reviewed,
     rater: Rater | None = None,
 ) -> Finding:
     """One finding from ``candidate`` and, when it has a usable answer, its restored verdict."""
@@ -267,32 +289,7 @@ def build_finding(
     )
     severity = rating.severity
     notes = rater.annotations(tuple(cwe))
-    reviews: tuple[LLMReviewRef, ...] = ()
-    entry = ledger.get(str(candidate.id))
-    if usable is not None and entry is not None:
-        provider, model, seq, level = entry
-        abstract = level is PrivacyLevel.L4
-        missing = (
-            tuple(item.symbol for item in usable.needs_context)[:9]
-            if abstract and usable.is_vulnerable is None
-            else ()
-        )
-        reviews = (
-            LLMReviewRef(
-                provider=provider,
-                model=model,
-                task=ABSTRACT_TASK if abstract else TASK,
-                prompt_version=PROMPT_VERSION,
-                level=level,
-                ledger_seq=seq,
-                is_vulnerable=usable.is_vulnerable,
-                confidence=usable.confidence,
-                reasoning=usable.reasoning[:4000],
-                exploit_preconditions=usable.exploit_preconditions[:5],
-                missing_facts=missing,
-                discovered=usable.discovered[:5],
-            ),
-        )
+    review = _review_ref(usable) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
         f"CVSS v4.0 {rating.cvss4_score} ({rating.nomenclature}); "
         f"OWASP impact {rating.owasp.impact_band}"
@@ -335,7 +332,7 @@ def build_finding(
                     engine_version=candidate.engine_version,
                 ),
             ),
-            llm_reviews=reviews,
+            llm_reviews=() if review is None else (review,),
             codekavach_version=__version__,
         ),
         fingerprint=candidate.fingerprint,
@@ -355,7 +352,7 @@ class RateStage:
     name = "rate"
     version = "1"
     requires = frozenset({keys.CANDIDATES})
-    optional_requires = frozenset({keys.VERDICTS_RESTORED, keys.FILES})
+    optional_requires = frozenset({keys.VERDICTS_RESTORED, keys.FILES, keys.DISCLOSED})
     provides = frozenset({keys.FINDINGS, keys.SCAN_SUMMARY})
     category = StageCategory.RATE
 
@@ -363,7 +360,6 @@ class RateStage:
         """Publish a finding per candidate that could be built, and a summary of them."""
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         verdicts = _restored(ctx)
-        ledger = _ledger_entries(ctx)
         cache: dict[str, RawCode | None] = {}
         rater = Rater()
         findings: list[Finding] = []
@@ -376,7 +372,6 @@ class RateStage:
                         candidate,
                         verdicts.get(str(candidate.id)),
                         cache=cache,
-                        ledger=ledger,
                         rater=rater,
                     )
                 )
@@ -384,6 +379,7 @@ class RateStage:
         files = (
             ctx.artefacts.get_list(keys.FILES, SourceFile) if ctx.artefacts.has(keys.FILES) else []
         )
+        rounds, expansions = _context_figures(ctx)
         summary = ScanSummary.from_findings(
             findings,
             files_scanned=len(files),
@@ -392,6 +388,8 @@ class RateStage:
             candidates_reviewed_by_llm=sum(1 for v in verdicts.values() if not v.verdict_dropped),
             egress=_totals(ctx),
             duration_seconds=0.0,
+            context_rounds=rounds,
+            context_expansions=expansions,
         )
         _log.info("findings_rated", findings=len(findings), candidates=len(candidates))
         ctx.artefacts.put(keys.FINDINGS, findings)

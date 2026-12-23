@@ -626,6 +626,16 @@ def _all_calls(root: Node) -> list[Node]:
     return _calls_in(root, 1, last(root))
 
 
+def calls_named(parsed: ParseIndex, path: str, names: frozenset[str]) -> list[int]:
+    """The lines of ``path`` on which a function or method called one of ``names`` is called."""
+    found: list[int] = []
+    for call in parsed.calls_of(path, _all_calls):
+        node = _callee_name_node(call)
+        if node is not None and (node.text or b"").decode("utf-8", errors="replace") in names:
+            found.append(first(call))
+    return sorted(set(found))
+
+
 def callees_of(segments: Sequence[SliceSegment], parsed: ParseIndex) -> tuple[Symbol, ...]:
     """The callee occurrences in the text of ``segments``, as symbols of the file's table.
 
