@@ -48,20 +48,20 @@ A **policy** (organisation and project) sets floors and per-path, per-rule and p
 The project measures rather than asserts. The evaluation harness (see the [Evaluation guide](evaluation.md)) reports:
 
 - **Detection quality** at each level and for each provider: precision, recall and F1 with bootstrap confidence intervals, against labelled datasets.
-- **Canary exposure**: planted secrets, personal data, business terms and injected unique identifiers searched for in every payload. Secrets, personal data and canary identifiers must be zero.
+- **Canary exposure**: planted secrets, personal data, business terms and injected unique identifiers searched for in every payload. Secrets, personal data and listed business terms must be zero at every level, canary identifiers from L2 up.
 - **Identifier recovery**, **sector inference** and **slice stitching**: how much of the real code base an observer could rebuild from the payloads.
 - **A privacy score per scan**, with each component labelled as measured, indicative or not computed.
 
-Result of the first run on the synthetic KavachBank fixture with the offline mock provider ([`docs/research/results/`](../research/results/README.md)):
+Result of the run of 2026-12-23 (commit `8d3d7109`) on the synthetic KavachBank fixture with the offline mock provider ([`docs/research/results/`](../research/results/README.md) has the command and the full files):
 
 | Level | Canary gate | Identifier recovery | Code coverage | Pairs linkable |
 |-------|-------------|--------------------:|--------------:|---------------:|
-| L1 | pass (names visible by design) | 0.73 | 0.14 | 1.00 |
-| L2 | pass | 0.19 | 0.12 | 0.16 |
-| L3 | pass | 0.19 | 0.12 | 0.16 |
-| L4 | pass (nothing sent) | 0.00 | 0.00 | 0.00 |
+| L1 | pass (names visible by design) | 0.99 | 0.45 | 0.15 |
+| L2 | pass | 0.17 | 0.21 | 0.11 |
+| L3 | pass | 0.19 | 0.08 | 0.19 |
+| L4 | pass (facts, no code) | not measured | 0.00 | 0.00 |
 
-Reading it: moving from L1 to L2 removes most of the readable names; L4 sends no code. The engines found all ten planted vulnerabilities. These numbers come from one small synthetic project and a heuristic adversary; they show that the method works and the harness runs, not that the figures generalise.
+Reading it: moving from L1 to L2 removes most of the readable names, and L3 sends less than half as much of the code as L2. L3 is not lower than L2 in every column: about one name in five in the code sent is still readable, whole or in part, and more pairs of payloads can be linked. L4 sends abstract facts instead of code, so identifier recovery does not apply to it. The engines found all ten planted vulnerabilities. These numbers come from one small synthetic project and a heuristic adversary; they show that the method works and the harness runs, not that the figures generalise.
 
 ## 5. Known limits
 

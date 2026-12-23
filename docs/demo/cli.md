@@ -52,7 +52,7 @@ When the variable is set and the `agentrouter` provider exists in this build, th
 | 9 | `codekavach privacy explain <file>` | Why this file is at this level, axis by axis. | Privacy decisions are explainable. |
 | 10 | `codekavach report . --format ...` | One scan, several readers: HTML and PDF for people, SARIF for code scanning, XLSX for triage, DOCX for the client. | The formats that exist in this build are produced; the script asks the build which ones. |
 | 11 | `codekavach sync github --repo example-org/kavachbank --dry-run` | Findings become issues on a board, and the dry run changes nothing. | The tracker integration, without a token. |
-| 12 | `codekavach eval leakage --level L3` | Privacy measured, not asserted: attack the payloads and report what is recovered. | Measurement exists. Shown only when the command is in the build. |
+| 12 | `codekavach eval leakage --scan latest` | Privacy measured, not asserted: attack the payloads of the scan made in step 5 and report what is recovered. | The measurement works on any project. It gives no score, because sector and F1 need labelled data, and it says so. |
 
 ## If something fails
 

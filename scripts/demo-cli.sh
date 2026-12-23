@@ -164,8 +164,8 @@ step "Send findings to GitHub (dry run)" "Issues and a project board; here only 
   "findings reach the client's tracker without code leaving, and dry-run changes nothing" -- \
   sync github . --repo example-org/kavachbank --dry-run
 
-step "Leakage: what could a curious provider learn?" "Beyond verbatim terms: attack the payloads and measure." \
-  "privacy is measured, not asserted" -- eval leakage --level L3
+step "Leakage: what could a curious provider learn?" "Beyond verbatim terms: attack the payloads of the scan above and measure." \
+  "privacy is measured, not asserted" -- eval leakage --scan latest
 
 printf '\n%s== Done: %d ok, %d skipped (not in this build), %d failed ==%s\n' "$B$C" "$OK" "$SKIP" "$FAIL" "$Z"
 printf '%s  files: %s%s\n' "$D" "$OUT" "$Z"

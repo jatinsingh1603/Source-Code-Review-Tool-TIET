@@ -3,374 +3,591 @@
     {
       "ablation": "default",
       "canary_passed": true,
-      "coverage": 0.1167,
-      "f1": 0.9091,
-      "identifier_subword_rate": 0.1897,
-      "leakage_score": 11.2,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
       "level": "L3",
-      "linkability": 0.1648
+      "linkability": 0.1868
     },
     {
       "ablation": "sink-window-slices",
       "canary_passed": true,
-      "coverage": 0.113,
-      "f1": 0.9091,
-      "identifier_subword_rate": 0.1897,
-      "leakage_score": 11.1,
+      "characters": 3759,
+      "coverage": 0.0974,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.2188,
+      "leakage_score": 13.3,
       "level": "L3",
-      "linkability": 0.1648
+      "linkability": 0.1667
     },
     {
       "ablation": "per-request-pseudonyms",
       "canary_passed": true,
-      "coverage": 0.1167,
-      "f1": 0.9091,
-      "identifier_subword_rate": 0.1897,
-      "leakage_score": 11.2,
+      "characters": 3821,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 10.2,
       "level": "L3",
-      "linkability": 0.1648
+      "linkability": 0.0
     },
     {
       "ablation": "role-hints",
       "canary_passed": true,
-      "coverage": 0.1167,
-      "f1": 0.9091,
-      "identifier_subword_rate": 0.1897,
-      "leakage_score": 11.2,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
       "level": "L3",
-      "linkability": 0.1648
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "numbers-kept",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "enums-kept",
+      "canary_passed": true,
+      "characters": 3771,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "security-keeplist",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "normalise-layout",
+      "canary_passed": true,
+      "characters": 3800,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "reorder-statements",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "elide-dead-context",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "inline-helpers",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
+    },
+    {
+      "ablation": "outline-blocks",
+      "canary_passed": true,
+      "characters": 3774,
+      "coverage": 0.0834,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.1935,
+      "leakage_score": 12.1,
+      "level": "L3",
+      "linkability": 0.1868
     }
   ],
   "adversary": "honest-but-curious provider: sees every sent payload and its metadata; no vault, salt, project tree or ground truth",
   "dataset": {
     "canaries": 51,
     "name": "KavachBank",
+    "sector": "banking",
     "synthetic": true
   },
   "frontier": [
     {
-      "f1": 0.9091,
-      "leakage_score": 41.1,
+      "f1": 0.8696,
+      "leakage_score": 63.4,
       "level": "L1",
-      "privacy_score": 58.9
+      "privacy_score": 36.6,
+      "score_reason": null
     },
     {
-      "f1": 0.9091,
-      "leakage_score": 11.2,
+      "f1": 0.8696,
+      "leakage_score": 14.3,
       "level": "L2",
-      "privacy_score": 88.8
+      "privacy_score": 85.7,
+      "score_reason": null
     },
     {
-      "f1": 0.9091,
-      "leakage_score": 11.2,
+      "f1": 0.8696,
+      "leakage_score": 12.1,
       "level": "L3",
-      "privacy_score": 88.8
+      "privacy_score": 87.9,
+      "score_reason": null
     },
     {
-      "f1": 0.9091,
-      "leakage_score": 0.0,
+      "f1": 0.8696,
+      "leakage_score": null,
       "level": "L4",
-      "privacy_score": 100.0
+      "privacy_score": null,
+      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)"
     }
   ],
   "kind": "leakage",
   "levels": {
     "L1": {
       "canary": {
-        "business_term_occurrences": 0,
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 4
+            "occurrences": 4,
+            "too_short": 0
           },
           "pii": {
             "checked": 16,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "secret": {
-            "checked": 9,
-            "occurrences": 0
+            "checked": 13,
+            "occurrences": 0,
+            "too_short": 0
           },
           "term": {
-            "checked": 23,
-            "occurrences": 0
+            "checked": 19,
+            "occurrences": 0,
+            "too_short": 0
           }
         },
-        "hard_occurrences": 0,
-        "leaked": [
+        "found": [
           {
             "category": "identifier",
             "label": "canary function",
-            "occurrences": "1",
-            "value_hash": "f6dd18fa63d2"
+            "occurrences": 1,
+            "seq": [
+              7
+            ]
           },
           {
             "category": "identifier",
             "label": "canary parameter",
-            "occurrences": "2",
-            "value_hash": "2e7a35f57f18"
+            "occurrences": 2,
+            "seq": [
+              7
+            ]
           },
           {
             "category": "identifier",
             "label": "canary table",
-            "occurrences": "1",
-            "value_hash": "853416a5d280"
+            "occurrences": 1,
+            "seq": [
+              7
+            ]
           }
         ],
-        "passed": true
+        "hard_occurrences": 0,
+        "passed": true,
+        "probe_payloads": 1,
+        "seq": []
       },
-      "detection_f1": 0.9091,
+      "characters": 12704,
+      "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "identifier": {
-        "defined": 64,
-        "exact_rate": 0.4688,
-        "exact_recovered": 30,
-        "examples_hashed": [
-          "30613060d3aa",
-          "9af211329b2f",
-          "878ff637ab31",
-          "0eb3e36bfb24",
-          "27a5f6645569"
-        ],
-        "subword_rate": 0.7344,
-        "subword_recovered": 17
+        "by_kind": {
+          "constant": {
+            "exact": 3,
+            "sent": 3,
+            "subword": 0
+          },
+          "function": {
+            "exact": 40,
+            "sent": 44,
+            "subword": 3
+          },
+          "parameter": {
+            "exact": 22,
+            "sent": 22,
+            "subword": 0
+          },
+          "variable": {
+            "exact": 16,
+            "sent": 16,
+            "subword": 0
+          }
+        },
+        "defined": 187,
+        "exact_rate": 0.9529,
+        "exact_recovered": 81,
+        "public_overlap": 16,
+        "sent": 85,
+        "status": "measured",
+        "subword_rate": 0.9882,
+        "subword_recovered": 3
       },
       "inference": {
         "correct": true,
-        "evidence_share": 0.125,
+        "evidence_share": 0.4375,
         "guess": "banking",
         "scores": {
-          "banking": 2,
+          "banking": 7,
           "healthcare": 0,
           "retail": 0,
           "telecom": 0
-        }
+        },
+        "sector": "banking",
+        "status": "measured"
       },
-      "leakage_score": 41.1,
-      "llm": {
-        "reason": "the LLM attacker runs only on request, on synthetic data, through the egress path",
-        "skipped": true
-      },
+      "leakage_score": 63.4,
       "payloads_blocked": 0,
-      "payloads_prepared": 16,
-      "payloads_sent": 16,
-      "privacy_score": 58.9,
+      "payloads_distinct": 11,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 15,
+      "payloads_sent": 15,
+      "privacy_score": 36.6,
+      "prompt_tokens": 40112,
+      "score_reason": null,
       "stitching": {
-        "coverage": 0.1389,
-        "covered_lines": 75,
-        "linkability": 1.0,
-        "linkable_pairs": 120,
-        "payload_pairs": 120,
-        "source_lines": 540
+        "coverage": 0.4548,
+        "covered_files": 8,
+        "covered_lines": 327,
+        "linkability": 0.1455,
+        "linkable_pairs": 8,
+        "payload_pairs": 55,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
       }
     },
     "L2": {
       "canary": {
-        "business_term_occurrences": 0,
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "pii": {
             "checked": 16,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "secret": {
-            "checked": 9,
-            "occurrences": 0
+            "checked": 13,
+            "occurrences": 0,
+            "too_short": 0
           },
           "term": {
-            "checked": 23,
-            "occurrences": 0
+            "checked": 19,
+            "occurrences": 0,
+            "too_short": 0
           }
         },
+        "found": [],
         "hard_occurrences": 0,
-        "leaked": [],
-        "passed": true
+        "passed": true,
+        "probe_payloads": 1,
+        "seq": []
       },
-      "detection_f1": 0.9091,
+      "characters": 5440,
+      "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "identifier": {
-        "defined": 58,
-        "exact_rate": 0.0862,
-        "exact_recovered": 5,
-        "examples_hashed": [
-          "c806cd9c716c",
-          "310ff200149b",
-          "dc93c7ded0fe",
-          "a0af9f865bf6",
-          "a8b771920b83"
-        ],
-        "subword_rate": 0.1897,
-        "subword_recovered": 6
+        "by_kind": {
+          "constant": {
+            "exact": 0,
+            "sent": 2,
+            "subword": 0
+          },
+          "function": {
+            "exact": 3,
+            "sent": 24,
+            "subword": 4
+          },
+          "parameter": {
+            "exact": 0,
+            "sent": 13,
+            "subword": 0
+          },
+          "variable": {
+            "exact": 1,
+            "sent": 8,
+            "subword": 0
+          }
+        },
+        "defined": 187,
+        "exact_rate": 0.0851,
+        "exact_recovered": 4,
+        "public_overlap": 3,
+        "sent": 47,
+        "status": "measured",
+        "subword_rate": 0.1702,
+        "subword_recovered": 4
       },
       "inference": {
         "correct": false,
         "evidence_share": 0.0,
-        "guess": "unknown",
+        "guess": "undecided",
         "scores": {
           "banking": 0,
           "healthcare": 0,
           "retail": 0,
           "telecom": 0
-        }
+        },
+        "sector": "banking",
+        "status": "measured"
       },
-      "leakage_score": 11.2,
-      "llm": {
-        "reason": "the LLM attacker runs only on request, on synthetic data, through the egress path",
-        "skipped": true
-      },
-      "payloads_blocked": 1,
-      "payloads_prepared": 15,
-      "payloads_sent": 14,
-      "privacy_score": 88.8,
+      "leakage_score": 14.3,
+      "payloads_blocked": 0,
+      "payloads_distinct": 8,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 11,
+      "payloads_sent": 11,
+      "privacy_score": 85.7,
+      "prompt_tokens": 27950,
+      "score_reason": null,
       "stitching": {
-        "coverage": 0.1167,
-        "covered_lines": 63,
-        "linkability": 0.1648,
-        "linkable_pairs": 15,
-        "payload_pairs": 91,
-        "source_lines": 540
+        "coverage": 0.2142,
+        "covered_files": 6,
+        "covered_lines": 154,
+        "linkability": 0.1071,
+        "linkable_pairs": 3,
+        "payload_pairs": 28,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
       }
     },
     "L3": {
       "canary": {
-        "business_term_occurrences": 0,
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "pii": {
             "checked": 16,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "secret": {
-            "checked": 9,
-            "occurrences": 0
+            "checked": 13,
+            "occurrences": 0,
+            "too_short": 0
           },
           "term": {
-            "checked": 23,
-            "occurrences": 0
+            "checked": 19,
+            "occurrences": 0,
+            "too_short": 0
           }
         },
+        "found": [],
         "hard_occurrences": 0,
-        "leaked": [],
-        "passed": true
+        "passed": true,
+        "probe_payloads": 1,
+        "seq": []
       },
-      "detection_f1": 0.9091,
+      "characters": 3774,
+      "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "identifier": {
-        "defined": 58,
-        "exact_rate": 0.0862,
-        "exact_recovered": 5,
-        "examples_hashed": [
-          "c806cd9c716c",
-          "310ff200149b",
-          "dc93c7ded0fe",
-          "a0af9f865bf6",
-          "a8b771920b83"
-        ],
-        "subword_rate": 0.1897,
-        "subword_recovered": 6
+        "by_kind": {
+          "constant": {
+            "exact": 0,
+            "sent": 1,
+            "subword": 0
+          },
+          "function": {
+            "exact": 3,
+            "sent": 17,
+            "subword": 2
+          },
+          "parameter": {
+            "exact": 0,
+            "sent": 8,
+            "subword": 0
+          },
+          "variable": {
+            "exact": 1,
+            "sent": 5,
+            "subword": 0
+          }
+        },
+        "defined": 187,
+        "exact_rate": 0.129,
+        "exact_recovered": 4,
+        "public_overlap": 3,
+        "sent": 31,
+        "status": "measured",
+        "subword_rate": 0.1935,
+        "subword_recovered": 2
       },
       "inference": {
         "correct": false,
         "evidence_share": 0.0,
-        "guess": "unknown",
+        "guess": "undecided",
         "scores": {
           "banking": 0,
           "healthcare": 0,
           "retail": 0,
           "telecom": 0
-        }
+        },
+        "sector": "banking",
+        "status": "measured"
       },
-      "leakage_score": 11.2,
-      "llm": {
-        "reason": "the LLM attacker runs only on request, on synthetic data, through the egress path",
-        "skipped": true
-      },
-      "payloads_blocked": 1,
-      "payloads_prepared": 15,
+      "leakage_score": 12.1,
+      "payloads_blocked": 0,
+      "payloads_distinct": 14,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 14,
       "payloads_sent": 14,
-      "privacy_score": 88.8,
+      "privacy_score": 87.9,
+      "prompt_tokens": 33658,
+      "score_reason": null,
       "stitching": {
-        "coverage": 0.1167,
-        "covered_lines": 63,
-        "linkability": 0.1648,
-        "linkable_pairs": 15,
+        "coverage": 0.0834,
+        "covered_files": 7,
+        "covered_lines": 60,
+        "linkability": 0.1868,
+        "linkable_pairs": 17,
         "payload_pairs": 91,
-        "source_lines": 540
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
       }
     },
     "L4": {
       "canary": {
-        "business_term_occurrences": 0,
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "pii": {
             "checked": 16,
-            "occurrences": 0
+            "occurrences": 0,
+            "too_short": 0
           },
           "secret": {
-            "checked": 9,
-            "occurrences": 0
+            "checked": 13,
+            "occurrences": 0,
+            "too_short": 0
           },
           "term": {
-            "checked": 23,
-            "occurrences": 0
+            "checked": 19,
+            "occurrences": 0,
+            "too_short": 0
           }
         },
+        "found": [],
         "hard_occurrences": 0,
-        "leaked": [],
-        "passed": true
+        "passed": true,
+        "probe_payloads": 0,
+        "seq": []
       },
-      "detection_f1": 0.9091,
+      "characters": 9490,
+      "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "identifier": {
-        "defined": 0,
-        "exact_rate": 0.0,
-        "exact_recovered": 0,
-        "examples_hashed": [],
-        "subword_rate": 0.0,
-        "subword_recovered": 0
+        "exact_rate": null,
+        "reason": "the payloads were cut from no line of code (abstract facts)",
+        "status": "not_applicable",
+        "subword_rate": null
       },
       "inference": {
         "correct": false,
         "evidence_share": 0.0,
-        "guess": "unknown",
+        "guess": "undecided",
         "scores": {
           "banking": 0,
           "healthcare": 0,
           "retail": 0,
           "telecom": 0
-        }
+        },
+        "sector": "banking",
+        "status": "measured"
       },
-      "leakage_score": 0.0,
-      "llm": {
-        "reason": "the LLM attacker runs only on request, on synthetic data, through the egress path",
-        "skipped": true
-      },
+      "leakage_score": null,
       "payloads_blocked": 0,
-      "payloads_prepared": 0,
-      "payloads_sent": 0,
-      "privacy_score": 100.0,
+      "payloads_distinct": 14,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 15,
+      "payloads_sent": 15,
+      "privacy_score": null,
+      "prompt_tokens": 24771,
+      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)",
       "stitching": {
         "coverage": 0.0,
+        "covered_files": 0,
         "covered_lines": 0,
         "linkability": 0.0,
         "linkable_pairs": 0,
-        "payload_pairs": 0,
-        "source_lines": 540
+        "payload_pairs": 91,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
       }
     }
   },
-  "note": "No code payloads are stored in this file; leaked values appear only as hashes.",
+  "note": "No payload text, client name or planted value is stored in this file.",
+  "provenance": {
+    "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4",
+    "commit": "8d3d7109486f8e8e602d68289b9b99844f551c5f",
+    "dataset_sha256": "be01adf1bd5461d1abe1e71157d29e2bf1ecf3d1f3bad6ba961295dccc707201",
+    "generated_at": "2026-12-23T19:54:42+00:00",
+    "seeds": {
+      "scan_salt": "fixed evaluation salt"
+    },
+    "tool_version": "0.1.0.dev0",
+    "uncommitted_changes": false
+  },
   "provider": "mock",
-  "schema_version": 1,
+  "scan": null,
+  "schema_version": 2,
+  "score_weights": {
+    "identifier.subword_rate": 0.4,
+    "inference.evidence_share": 0.2,
+    "stitching.coverage": 0.3,
+    "stitching.linkability": 0.1
+  },
   "zero_leak": true
 }

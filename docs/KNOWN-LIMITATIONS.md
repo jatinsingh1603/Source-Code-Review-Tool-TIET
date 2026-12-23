@@ -187,9 +187,6 @@ Not fixed:
   `codekavach demo` writes a PDF. Without the PDF engine's system libraries the run ends with exit
   0 and "skipped pdf: the PDF engine is not available"; XLSX and DOCX need the optional extras
   (`uv sync --all-extras`), without which `codekavach report` exits 4 for those formats.
-- **README "Known limits" predates the leakage evaluation (low).** It says "until those
-  measurements exist"; `codekavach eval leakage` now produces them (identifier recovery and a
-  leakage score on the sample). The sentence errs on the cautious side.
 - **Two links point at documents that are not written (low).** `CONTRIBUTING.md` links
   `CODE_OF_CONDUCT.md` and `SECURITY.md` links `docs/THREAT_MODEL.md`; the docs check reports both
   as known and passes.

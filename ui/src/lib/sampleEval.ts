@@ -8,7 +8,6 @@
  * read from the JSON files the evaluation harness wrote.
  */
 import mockResults from "@/data/sample-eval/kavachbank-mock-detection.json";
-import routerResults from "@/data/sample-eval/kavachbank-agentrouter-L3-detection.json";
 import leakage from "@/data/sample-eval/kavachbank-mock-leakage.json";
 import type { EvaluationData } from "@/components/Frontier";
 
@@ -31,10 +30,11 @@ interface DetectionFile {
 }
 export interface LevelLeak {
   detection_f1?: number;
-  identifier?: { exact_rate?: number; defined?: number };
-  inference?: { evidence_share?: number };
-  stitching?: { coverage?: number; linkability?: number };
-  canary?: { by_category?: Record<string, { checked: number; occurrences: number }> };
+  /** A rate is null when the attack was not run or does not apply; `reason` says which. */
+  identifier?: { subword_rate?: number | null; defined?: number; reason?: string };
+  inference?: { evidence_share?: number | null; reason?: string };
+  stitching?: { coverage?: number | null; linkability?: number | null; reason?: string };
+  canary?: { passed?: boolean; by_category?: Record<string, { checked?: number; occurrences: number }>; seq?: number[] };
 }
 
 function armName(a: Arm): string {
@@ -58,23 +58,31 @@ function bench(file: DetectionFile, label: string) {
     }));
 }
 
-/** Frontier points, leakage bars and attacker rows from a leakage run's per-level results. */
-export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationData, "frontier" | "leakage" | "attacks"> {
-  const by = (f: (v: LevelLeak) => number | undefined) =>
+/** Frontier points, leakage bars, attacker rows and the canary gate from a leakage run's per-level results. */
+export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationData, "frontier" | "leakage" | "attacks" | "gate"> {
+  const by = (f: (v: LevelLeak) => number | null | undefined) =>
     Object.fromEntries(Object.entries(levels).map(([l, v]) => [l, f(v) ?? null])) as Record<string, number | null>;
   return {
-    frontier: Object.entries(levels).map(([lvl, v]) => ({ arm: lvl, f1: v.detection_f1 ?? 0, recovery: v.identifier?.exact_rate ?? 0 })),
+    frontier: Object.entries(levels).map(([lvl, v]) => ({ arm: lvl, f1: v.detection_f1 ?? 0, recovery: v.identifier?.subword_rate ?? null })),
     leakage: Object.entries(levels).map(([level, v]) => ({
       level,
-      recovery: v.identifier?.exact_rate ?? 0,
-      note: level === "L1" ? "real names are sent" : undefined,
+      recovery: v.identifier?.subword_rate ?? null,
+      note: typeof v.identifier?.subword_rate === "number" ? (level === "L1" ? "real names are sent" : undefined) : v.identifier?.reason,
     })),
+    gate: Object.entries(levels)
+      .filter(([, v]) => v.canary !== undefined)
+      .map(([level, v]) => ({
+        level,
+        passed: v.canary?.passed ?? null,
+        found: Object.fromEntries(Object.entries(v.canary?.by_category ?? {}).map(([name, row]) => [name, row.occurrences])),
+        seq: v.canary?.seq ?? [],
+      })),
     attacks: [
       {
         experiment: "Identifier recovery",
-        description: "Read project-defined identifiers off the payloads, verbatim",
-        by_level: by((v) => v.identifier?.exact_rate),
-        reading: "Share of defined identifiers recovered",
+        description: "Read the project's own names off the payloads, whole or by their distinctive words",
+        by_level: by((v) => v.identifier?.subword_rate),
+        reading: "Share of the names in the code that was sent",
       },
       {
         experiment: "Business inference",
@@ -88,30 +96,15 @@ export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationDa
         by_level: by((v) => v.stitching?.linkability),
         reading: "Share of payload pairs that can be linked",
       },
-      {
-        experiment: "Secret extraction",
-        description: "Find planted secrets in the payloads",
-        by_level: by((v) => {
-          const s = v.canary?.by_category?.secret;
-          return s ? (s.checked ? s.occurrences / s.checked : 0) : undefined;
-        }),
-        reading: "Planted secrets found verbatim",
-      },
     ],
   };
 }
 
 export function sampleEvaluation(): EvaluationData {
   const m = mockResults as unknown as DetectionFile;
-  const r = routerResults as unknown as DetectionFile;
   const levels = (leakage as unknown as { levels: Record<string, LevelLeak> }).levels;
   const n = m.dataset.vulnerabilities ?? 0;
-  const benchmarks = [
-    // Two separate runs, each with its own engines-only baseline: label them apart so a reader
-    // never compares the model arm of one run with the baseline of the other.
-    ...bench(r, `${r.dataset.name} · ${n} planted · AgentRouter run`),
-    ...bench(m, `${m.dataset.name} · ${n} planted · Mock run`),
-  ];
+  const benchmarks = bench(m, `${m.dataset.name} · ${n} planted · Mock run`);
   const engines = m.arms.find((a) => a.arm === "engines-only");
   const views = levelViews(levels);
   return {
