@@ -16,15 +16,17 @@ Versioning: ``schema_version`` is part of the hashed bytes and entries are never
 (``MIGRATABLE = False``), because rewriting an entry would break the chain. Version 2 (E25-03)
 adds ``policy_hash`` (the hash of the policy that governed the request) and ``policy_rule_key``
 (the path-free key of the winning policy contribution, for example ``classification:pci``).
-Version-1 entries are read by ``EgressRecordV1``, a read-only subclass that has neither field, so
-their hashed bytes are exactly the bytes that were sealed; ``load_egress_record`` picks the class
-by each entry's ``schema_version``, and a chain may mix both versions.
+Version 3 adds ``retention_basis``: on what ground anything is known about what the recipient
+keeps. Older entries are read by ``EgressRecordV1`` and ``EgressRecordV2``, read-only subclasses
+without the later fields, so their hashed bytes are exactly the bytes that were sealed;
+``load_egress_record`` picks the class by each entry's ``schema_version``, and a chain may mix the
+versions.
 """
 
 import json
 import unicodedata
 from datetime import UTC, datetime
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
@@ -42,6 +44,15 @@ BLOCK_CODE_PATTERN = r"^[a-z][a-z0-9_]{1,47}$"
 # The path-free key of a policy contribution: ``<axis>:<key>``; no ``/``, ``.``, ``*`` or space.
 POLICY_RULE_KEY_PATTERN = r"^[a-z_]+:[A-Za-z0-9_-]{0,64}$"
 
+RetentionBasis = Literal["local", "own_server", "declared", "vendor_terms", "unverified"]
+"""What is known about retention by the recipient, at the time of the request.
+
+``local``: the provider is on this machine. ``own_server``: the operator's own server (private
+tier). ``declared``: the operator declared ``zero_retention`` for a third party. ``vendor_terms``:
+the terms of the third party were read; they may allow it to keep requests. ``unverified``: a third
+party whose terms nobody has read.
+"""
+
 
 class TokenCounts(KavachModel):
     """Token counts of one request; estimated until the provider reports them."""
@@ -57,7 +68,7 @@ class EgressRecord(VersionedModel):
     """One ledger entry: what left (or would have left) the machine, and when."""
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
-    SCHEMA_VERSION: ClassVar[int] = 2
+    SCHEMA_VERSION: ClassVar[int] = 3
     MIGRATABLE: ClassVar[bool] = False
 
     seq: int = Field(ge=1)
@@ -78,6 +89,7 @@ class EgressRecord(VersionedModel):
     ref_seq: int | None = Field(default=None, ge=1)
     policy_hash: str | None = Field(default=None, pattern=HEX64_PATTERN)
     policy_rule_key: str | None = Field(default=None, pattern=POLICY_RULE_KEY_PATTERN)
+    retention_basis: RetentionBasis | None = None
 
     @field_validator("provider", "model")
     @classmethod
@@ -128,6 +140,7 @@ class EgressRecord(VersionedModel):
         ref_seq: int | None = None,
         policy_hash: str | None = None,
         policy_rule_key: str | None = None,
+        retention_basis: RetentionBasis | None = None,
     ) -> Self:
         """Build the next entry after ``prev`` (or the genesis entry) with its hashes filled in."""
         fields: dict[str, Any] = {
@@ -152,6 +165,10 @@ class EgressRecord(VersionedModel):
             fields |= {"policy_hash": policy_hash, "policy_rule_key": policy_rule_key}
         elif policy_hash is not None or policy_rule_key is not None:
             raise ValueError("version-1 entries carry no policy fields")
+        if cls.SCHEMA_VERSION >= 3:  # version 3 added the basis for retention
+            fields["retention_basis"] = retention_basis
+        elif retention_basis is not None:
+            raise ValueError("entries before version 3 carry no retention_basis")
         draft = cls.model_construct(**fields, entry_hash="")
         return cls.model_validate({**fields, "entry_hash": draft.compute_entry_hash()})
 
@@ -169,13 +186,28 @@ class EgressRecord(VersionedModel):
             raise ModelError(f"timestamp regression at entry {self.seq}")
 
 
-class EgressRecordV1(EgressRecord):
-    """A version-1 ledger entry, read-only: no policy fields, hashed exactly as it was sealed.
+class EgressRecordV2(EgressRecord):
+    """A version-2 ledger entry, read-only: no ``retention_basis``, hashed exactly as sealed.
 
-    The two fields are redeclared as excluded constants, so they are absent from the dump, from
-    ``canonical_json`` and therefore from the entry hash; a version-1 line that names either one
-    is rejected.
+    The field is redeclared as an excluded constant, so it is absent from the dump, from
+    ``canonical_json`` and therefore from the entry hash; a line that names it is rejected.
     """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+    SCHEMA_VERSION: ClassVar[int] = 2
+
+    retention_basis: None = Field(default=None, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _no_retention_key(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "retention_basis" in data:
+            raise ValueError("entries before version 3 carry no retention_basis")
+        return data
+
+
+class EgressRecordV1(EgressRecordV2):
+    """A version-1 ledger entry, read-only: no policy fields either, in the same way."""
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
     SCHEMA_VERSION: ClassVar[int] = 1
@@ -191,7 +223,11 @@ class EgressRecordV1(EgressRecord):
         return data
 
 
-EGRESS_RECORD_CLASSES: dict[int, type[EgressRecord]] = {1: EgressRecordV1, 2: EgressRecord}
+EGRESS_RECORD_CLASSES: dict[int, type[EgressRecord]] = {
+    1: EgressRecordV1,
+    2: EgressRecordV2,
+    3: EgressRecord,
+}
 
 
 def load_egress_record(raw: str | bytes) -> EgressRecord:

@@ -286,8 +286,9 @@ def test_every_ledger_entry_records_the_policy_hash_and_rule_key(sent: Run) -> N
     rows = {str(row.candidate_id): row for row in sent.policy_rows}
     assert sent.ledger
     for record in sent.ledger:
-        assert record.schema_version == 2
+        assert record.schema_version == 3
         assert record.policy_hash and record.policy_rule_key
+        assert record.retention_basis == "local"  # the mock provider
         row = rows[str(record.candidate_id)]
         assert (record.policy_hash, record.policy_rule_key) == (row.policy_hash, row.rule_key)
         assert "/" not in record.policy_rule_key

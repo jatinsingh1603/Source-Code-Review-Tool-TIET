@@ -13,6 +13,7 @@ from codekavach.core.models.egress import (
     GENESIS_PREV_HASH,
     EgressRecord,
     EgressRecordV1,
+    EgressRecordV2,
     TokenCounts,
     load_egress_record,
 )
@@ -56,6 +57,7 @@ EXPECTED_PROPERTIES = {
     "ref_seq",
     "policy_hash",
     "policy_rule_key",
+    "retention_basis",
 }
 
 
@@ -321,22 +323,26 @@ VECTOR_V2_BYTES = (
 
 
 def test_vector_v2() -> None:
-    record = seal(policy_hash=POLICY_HASH, policy_rule_key="classification:pci")
+    record = seal(
+        record_class=EgressRecordV2, policy_hash=POLICY_HASH, policy_rule_key="classification:pci"
+    )
     assert canonical_json(record, exclude=frozenset({"entry_hash"})).decode() == VECTOR_V2_BYTES
     assert record.entry_hash == VECTOR_V2_HASH
-    assert EgressRecord.SCHEMA_VERSION == 2
-    assert type(load_egress_record(record.model_dump_json())) is EgressRecord
+    assert type(load_egress_record(record.model_dump_json())) is EgressRecordV2
 
 
-def test_a_chain_mixing_both_versions_verifies() -> None:
+def test_a_chain_mixing_every_version_verifies() -> None:
     old = golden_chain()
-    new = seal(old[-1], policy_hash=POLICY_HASH, policy_rule_key="base:")
+    new = seal(
+        old[-1], record_class=EgressRecordV2, policy_hash=POLICY_HASH, policy_rule_key="base:"
+    )
     newer = seal(
         new,
         outcome=EgressOutcome.COMPLETED,
         ref_seq=new.seq,
         policy_hash=POLICY_HASH,
         policy_rule_key="base:",
+        retention_basis="unverified",
     )
     lines = [record.model_dump_json() for record in [*old, new, newer]]
     previous: EgressRecord | None = None
@@ -344,7 +350,7 @@ def test_a_chain_mixing_both_versions_verifies() -> None:
         record = load_egress_record(line)
         record.verify_link(previous)
         previous = record
-    assert [load_egress_record(x).schema_version for x in lines] == [1, 1, 1, 2, 2]
+    assert [load_egress_record(x).schema_version for x in lines] == [1, 1, 1, 2, 3]
 
 
 def test_policy_fields_are_tamper_evident() -> None:
@@ -376,3 +382,29 @@ def test_a_version_1_entry_carries_no_policy_fields() -> None:
         load_egress_record(json.dumps(data))
     with pytest.raises(ValueError, match="version-1"):
         seal(record_class=EgressRecordV1, policy_hash=POLICY_HASH, policy_rule_key="base:")
+
+
+# version 3: the basis for what is known about retention
+
+
+def test_the_retention_basis_is_tamper_evident_and_a_closed_vocabulary() -> None:
+    record = seal(retention_basis="unverified")
+    assert EgressRecord.SCHEMA_VERSION == record.schema_version == 3
+    data = json.loads(record.model_dump_json())
+    assert type(load_egress_record(json.dumps(data))) is EgressRecord
+    data["retention_basis"] = "declared"
+    with pytest.raises(ValidationError, match="entry_hash"):
+        load_egress_record(json.dumps(data))
+    with pytest.raises(ValidationError, match="retention_basis"):
+        seal(retention_basis="trust me")
+
+
+@pytest.mark.parametrize("old", [EgressRecordV1, EgressRecordV2])
+def test_an_older_entry_carries_no_retention_basis(old: type[EgressRecord]) -> None:
+    data = json.loads(seal(record_class=old).model_dump_json())
+    assert "retention_basis" not in data
+    data["retention_basis"] = None
+    with pytest.raises(ValidationError, match="before version 3"):
+        load_egress_record(json.dumps(data))
+    with pytest.raises(ValueError, match="before version 3"):
+        seal(record_class=old, retention_basis="local")

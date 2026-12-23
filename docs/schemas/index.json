@@ -21,8 +21,8 @@
     {
       "file": "egress_record.schema.json",
       "name": "EgressRecord",
-      "schema_version": 2,
-      "sha256": "a84bee70380d5c7d827ae9f30a3a3a3fc2fdc254e6ba8c6b91514b547d1f4614"
+      "schema_version": 3,
+      "sha256": "8f22fe287da2d414096c1fe236bd882d5b52fb9eaecb3927eabaed462fe2572d"
     },
     {
       "file": "evidence.schema.json",

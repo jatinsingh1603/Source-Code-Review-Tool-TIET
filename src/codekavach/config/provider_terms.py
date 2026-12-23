@@ -39,6 +39,7 @@ from codekavach.config.models.llm import (
 from codekavach.config.models.root import Settings
 from codekavach.config.toml_source import read_bounded_text
 from codekavach.core.models import TrustTier
+from codekavach.core.models.egress import RetentionBasis
 
 DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 TERMS_FILE_KEY: Final = "llm.provider_terms_file"
@@ -352,6 +353,25 @@ def recipient_of(provider_id: str, settings: Settings) -> str | None:
     except ConfigError:  # the file was valid when the settings were loaded
         return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
     return text if facts["verified"] is not None else None
+
+
+def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:
+    """What the ledger records about retention by the recipient of a request."""
+    provider = recorded_provider(provider_id, settings)
+    if provider is None:
+        return "unverified"
+    try:
+        terms = terms_of(provider_id, provider, overrides_of(settings))
+    except ConfigError:  # the file was valid when the settings were loaded
+        return "unverified"
+    if terms is None or terms.hosting not in {"aggregator", "vendor"}:
+        if not provider.is_remote:
+            return "local"
+        if provider.effective_trust_tier is TrustTier.PRIVATE:
+            return "own_server"
+    if provider.zero_retention:
+        return "declared"
+    return "vendor_terms" if terms is not None and terms.checked is not None else "unverified"
 
 
 def intermediary_without_tier(settings: Settings) -> list[str]:

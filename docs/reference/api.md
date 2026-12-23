@@ -113,7 +113,8 @@ is not in the scan answers `404 finding_not_in_scan`.
 `GET /scans/{id}/ledger` (L): parameters `q` (seq, hashes, candidate, finding, provider, model,
 task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `offset`, `limit`,
 `format=jsonl`. Response adds `total`, `offset`, `limit`, `bytes_total`; each entry adds `bytes`,
-`lines_sent` and `policy_rule_key`. `format=jsonl` downloads the matching entries as JSON Lines
+`lines_sent`, `policy_rule_key` and `retention_basis` (`local`, `own_server`, `declared`, `vendor_terms`,
+`unverified`, or null for an entry written before it was recorded). `format=jsonl` downloads the matching entries as JSON Lines
 (metadata and hashes only, never payload text); the export is audited.
 
 `GET /scans/{id}/ledger/{seq}` (O) adds `path`, `start_line`, `slice_lines[]`, `source_line`

@@ -59,7 +59,7 @@
       "type": "object"
     }
   },
-  "$id": "urn:codekavach:schema:egress_record:2",
+  "$id": "urn:codekavach:schema:egress_record:3",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "One ledger entry: what left (or would have left) the machine, and when.",
@@ -174,13 +174,32 @@
       "default": null,
       "title": "Request Hash"
     },
+    "retention_basis": {
+      "anyOf": [
+        {
+          "enum": [
+            "local",
+            "own_server",
+            "declared",
+            "vendor_terms",
+            "unverified"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Retention Basis"
+    },
     "scan_id": {
       "pattern": "^scan_[0-7][0-9A-HJKMNP-TV-Z]{25}$",
       "title": "Scan Id",
       "type": "string"
     },
     "schema_version": {
-      "default": 2,
+      "default": 3,
       "title": "Schema Version",
       "type": "integer"
     },
@@ -227,5 +246,5 @@
   "title": "EgressRecord",
   "type": "object",
   "x-data-classification": "metadata",
-  "x-schema-version": 2
+  "x-schema-version": 3
 }

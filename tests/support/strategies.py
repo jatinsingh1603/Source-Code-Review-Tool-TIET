@@ -19,7 +19,11 @@ from hypothesis import strategies as st
 from hypothesis.strategies import SearchStrategy
 
 from codekavach.core.models.candidate import Candidate
-from codekavach.core.models.egress import EgressRecord, EgressRecordV1, TokenCounts
+from codekavach.core.models.egress import (
+    EGRESS_RECORD_CLASSES,
+    EgressRecord,
+    TokenCounts,
+)
 from codekavach.core.models.enums import (
     CandidateKind,
     Confidence,
@@ -775,14 +779,15 @@ def findings() -> SearchStrategy[Finding]:
 
 
 @functools.cache
-def egress_chains(max_size: int = 20, version: int = 2) -> SearchStrategy[list[EgressRecord]]:
+def egress_chains(max_size: int = 20, version: int = 3) -> SearchStrategy[list[EgressRecord]]:
     """Sealed ledger chains mixing sent, blocked, completed and failed entries.
 
     Completed and failed entries refer to an earlier sent entry; timestamps never decrease.
-    ``version=1`` seals every entry with ``EgressRecordV1`` (no policy fields); version-2 entries
-    carry a policy hash and a path-free rule key, or neither.
+    ``version=1`` seals every entry with ``EgressRecordV1`` (no policy fields); later entries
+    carry a policy hash and a path-free rule key, or neither, and version-3 entries may say on what
+    basis anything is known about retention.
     """
-    record_class: type[EgressRecord] = EgressRecordV1 if version == 1 else EgressRecord
+    record_class: type[EgressRecord] = EGRESS_RECORD_CLASSES[version]
 
     @st.composite
     def build(draw: st.DrawFn) -> list[EgressRecord]:
@@ -833,6 +838,11 @@ def egress_chains(max_size: int = 20, version: int = 2) -> SearchStrategy[list[E
                     policy_rule_key=(
                         rng.choice(("base:", "path_rule:0", "classification:pci"))
                         if governed
+                        else None
+                    ),
+                    retention_basis=(
+                        rng.choice((None, "local", "declared", "unverified"))
+                        if version >= 3
                         else None
                     ),
                 )

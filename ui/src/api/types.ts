@@ -491,6 +491,8 @@ export interface LedgerEntry {
   bytes?: number | null;
   lines_sent?: number | null;
   policy_rule_key?: string | null;
+  /** What is known about retention by the recipient; null for entries written before version 3. */
+  retention_basis?: "local" | "own_server" | "declared" | "vendor_terms" | "unverified" | null;
 }
 
 export type MarkupKind = "secret" | "pii" | "identifier" | "literal";

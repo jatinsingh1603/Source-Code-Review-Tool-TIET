@@ -38,7 +38,7 @@ from codekavach.core.models import (
 )
 from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
-from codekavach.core.models.egress import EgressRecord, EgressRecordV1
+from codekavach.core.models.egress import EgressRecord, EgressRecordV1, EgressRecordV2
 from codekavach.core.models.enums import (
     ContextKind,
     Language,
@@ -79,6 +79,7 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     Finding: s.findings(),
     EgressRecord: s.egress_chains(max_size=5).map(lambda chain: chain[-1]),
     EgressRecordV1: s.egress_chains(max_size=5, version=1).map(lambda chain: chain[-1]),
+    EgressRecordV2: s.egress_chains(max_size=5, version=2).map(lambda chain: chain[-1]),
     Project: s.projects(),
     Scan: s.scans(),
     ScanSummary: s.summaries(),

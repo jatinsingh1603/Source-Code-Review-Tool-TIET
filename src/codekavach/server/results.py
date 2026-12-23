@@ -798,6 +798,7 @@ class ScanResults:
                     "bytes": size[0] if size else None,
                     "lines_sent": size[1] if size else None,
                     "policy_rule_key": record.policy_rule_key,
+                    "retention_basis": record.retention_basis,
                     "block_code": record.block_code,
                     "ref_seq": record.ref_seq,
                     "candidate_id": candidate,

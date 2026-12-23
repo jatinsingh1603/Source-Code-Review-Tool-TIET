@@ -74,6 +74,17 @@ function download(name: string, text: string, type: string) {
 }
 
 /** Egress Ledger (SCREENS.md §12): every outbound payload, hash-chained. */
+/** What the ledger says is known about retention by the recipient, as a sentence. */
+function retentionText(basis: NonNullable<LedgerEntry["retention_basis"]>): string {
+  return {
+    local: t("ledgerPage.retention_local"),
+    own_server: t("ledgerPage.retention_own_server"),
+    declared: t("ledgerPage.retention_declared"),
+    vendor_terms: t("ledgerPage.retention_vendor_terms"),
+    unverified: t("ledgerPage.retention_unverified"),
+  }[basis];
+}
+
 export default function LedgerPage() {
   const [params, setParams] = useSearchParams();
   const { scanId, scans, loading: scansLoading } = useSelectedScan();
@@ -519,6 +530,12 @@ export default function LedgerPage() {
                   <dd>
                     <Hash value={detail.data.entry.entry_hash} />
                   </dd>
+                  {detail.data.entry.retention_basis && (
+                    <>
+                      <dt>{t("ledgerPage.retention")}</dt>
+                      <dd>{retentionText(detail.data.entry.retention_basis)}</dd>
+                    </>
+                  )}
                   <dt>{t("ledgerPage.leak_check")}</dt>
                   <dd>
                     {z?.checked

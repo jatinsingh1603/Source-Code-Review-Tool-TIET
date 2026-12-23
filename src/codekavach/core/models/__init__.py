@@ -23,6 +23,7 @@ from codekavach.core.models.canonical import (
 from codekavach.core.models.egress import (
     EgressRecord,
     EgressRecordV1,
+    EgressRecordV2,
     TokenCounts,
     load_egress_record,
 )
@@ -193,6 +194,7 @@ __all__ = [
     "EgressOutcome",
     "EgressRecord",
     "EgressRecordV1",
+    "EgressRecordV2",
     "EgressTotals",
     "EngineRef",
     "Evidence",

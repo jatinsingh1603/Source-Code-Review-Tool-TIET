@@ -39,6 +39,7 @@ from types import TracebackType
 from typing import Any, Final, Literal, Protocol, Self
 
 from codekavach.config import Settings
+from codekavach.config.provider_terms import retention_basis
 from codekavach.core.log import get_logger
 from codekavach.core.models.egress import TokenCounts
 from codekavach.core.models.enums import EgressOutcome
@@ -252,6 +253,7 @@ class EgressSession:
                 request_hash=hashlib.sha256(request.body).hexdigest(),
                 block_code=block_code,
                 ref_seq=ref_seq,
+                retention_basis=retention_basis(provider, self._settings),
                 **self._governed(payload),
             )
 

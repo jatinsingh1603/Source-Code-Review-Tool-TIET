@@ -28,6 +28,8 @@ Every hosted provider was described with one sentence: check the vendor's terms.
 
 6. OpenRouter lets a request exclude companies that keep or train on it. Requests to `openrouter.ai` carry `provider.data_collection = "deny"` ([OpenRouter documentation](https://openrouter.ai/docs/guides/routing/provider-selection)), and `provider.zdr = true` when the provider is declared `zero_retention`. If no company is left, OpenRouter refuses the request; an operator who accepts that a model's host keeps requests writes `options.data_collection = "allow"`.
 
+7. Every ledger entry records the ground for what is known about retention (`retention_basis`: `local`, `own_server`, `declared`, `vendor_terms` or `unverified`), so a later change of the configuration or of the terms data does not change what an auditor reads about an earlier request. This is version 3 of the ledger entry; older entries keep their version and their hashes.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: a consent is given for a named recipient with known terms, and the attestation records who received payloads.

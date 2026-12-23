@@ -67,6 +67,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.models.egress import (
     HEX64_PATTERN,
     EgressRecord,
+    RetentionBasis,
     TokenCounts,
     load_egress_record,
 )
@@ -176,6 +177,7 @@ class EgressDraft:
     ref_seq: int | None = None
     policy_hash: str | None = None
     policy_rule_key: str | None = None
+    retention_basis: RetentionBasis | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -287,6 +289,7 @@ def _as_draft(value: EgressRecord | EgressDraft) -> EgressDraft:
         ref_seq=value.ref_seq,
         policy_hash=value.policy_hash,
         policy_rule_key=value.policy_rule_key,
+        retention_basis=value.retention_basis,
     )
 
 
@@ -1040,6 +1043,7 @@ class LedgerWriter(LedgerReader):
                 ref_seq=draft.ref_seq,
                 policy_hash=draft.policy_hash,
                 policy_rule_key=draft.policy_rule_key,
+                retention_basis=draft.retention_basis,
             )
             self._write_line(sealed)  # the index catches up on its next use, from the chain
         _LOG.info("ledger_append", seq=sealed.seq, outcome=sealed.outcome.value)

@@ -79,7 +79,7 @@ def test_payload_override_recomputes_hash() -> None:
 def test_egress_chain() -> None:
     chain = make_egress_chain(5)
     assert len(chain) == 5
-    assert chain[0].schema_version == 2
+    assert chain[0].schema_version == 3
     assert make_egress_chain(1, record_class=EgressRecordV1)[0].entry_hash == VECTOR_HASH
     previous = None
     for record in chain:

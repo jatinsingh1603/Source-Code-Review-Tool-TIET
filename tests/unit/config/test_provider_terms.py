@@ -15,6 +15,7 @@ from codekavach.config.provider_terms import (
     data_file,
     describe_provider,
     recipient_of,
+    retention_basis,
     shipped_terms,
     terms_of,
 )
@@ -221,3 +222,23 @@ def test_a_scan_that_stayed_here_names_no_recipient() -> None:
     assert recipient_of("mock", Settings()) is None
     assert "gone is not in the configuration any more" in str(recipient_of("gone", Settings()))
     assert "additional data processor" in str(recipient_of("agentrouter", Settings()))
+
+
+@pytest.mark.parametrize(
+    ("values", "basis"),
+    [
+        ({"kind": "mock"}, "local"),
+        ({"kind": "openai-compatible", "base_url": "http://127.0.0.1:1234/v1"}, "local"),
+        ({"kind": "ollama", "base_url": "https://gpu.internal", "trust_tier": "private"},
+         "own_server"),
+        ({"kind": "anthropic", "zero_retention": True}, "declared"),
+        ({"kind": "anthropic"}, "vendor_terms"),
+        ({"kind": "anthropic", "trust_tier": "local"}, "vendor_terms"),
+        ({"kind": "openai", "preset": "agentrouter"}, "unverified"),
+        ({"kind": "openai-compatible", "base_url": "https://models.example.com"}, "unverified"),
+    ],
+)  # fmt: skip
+def test_the_ground_for_what_is_known_about_retention(values: dict[str, Any], basis: str) -> None:
+    settings = Settings.model_validate({"llm": {"providers": {"used": {"model": "m", **values}}}})
+    assert retention_basis("used", settings) == basis
+    assert retention_basis("removed-since", settings) == "unverified"

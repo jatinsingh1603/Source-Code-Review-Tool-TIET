@@ -38,7 +38,19 @@ Resolution is strictest-wins over the settings (already floored by the organisat
 
 `codekavach privacy explain <file|candidate-id>` prints each contribution, its source and which one won. Decisions are stored per candidate in the `privacy.policy` artefact as `(level, withheld, rule_key, policy_hash, block_code)`, where `block_code` says why a withheld candidate was withheld (`policy_never_send` or `level_unavailable`): no path, pattern or language, so the record is safe outside the client environment. The `rule_key` has the shape `<axis>:<index-or-tag>` and matches `^[a-z_]+:[A-Za-z0-9_-]{0,64}$`.
 
-Each egress ledger entry (schema v2) carries `policy_hash` and `policy_rule_key`, both set or both empty, next to the decision artefact and the attestation.
+Each egress ledger entry (since schema v2) carries `policy_hash` and `policy_rule_key`, both set or both empty, next to the decision artefact and the attestation.
+
+Since schema v3 an entry also carries `retention_basis`, on what ground anything is known about what the recipient keeps:
+
+| `retention_basis` | Meaning |
+|-------------------|---------|
+| `local` | The provider is on this machine. |
+| `own_server` | Your own server, as its `private` trust tier says. |
+| `declared` | A third party for which the configuration declares `zero_retention = true`. |
+| `vendor_terms` | A third party whose terms were read; they may allow it to keep requests. |
+| `unverified` | A third party whose terms nobody has read. |
+
+It records what was known when the request was made and proves nothing about what the recipient did. With `llm.require_zero_retention` only `local` and providers with `zero_retention = true` are sent anything.
 
 ## Exposure budgets
 
