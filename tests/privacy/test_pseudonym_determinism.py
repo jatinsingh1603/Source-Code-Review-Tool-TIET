@@ -32,6 +32,7 @@ from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
     SecurityRole,
+    late_number,
 )
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 
@@ -412,3 +413,27 @@ def test_a_repr_of_a_generator_holds_no_name(salt: ScanSalt, originals: set[str]
     generator = PseudonymGenerator(salt)
     generator.prepare(FN, originals)
     assert repr(generator) == f"PseudonymGenerator({len(originals)} names)"
+
+
+@given(st.permutations([f"late_name_{n}" for n in range(15)]))
+def test_a_name_first_met_after_seal_is_numbered_by_what_it_is(order: list[str]) -> None:
+    """The context rounds of a scan meet new names in the order the provider answers (I5)."""
+
+    def tokens(names: list[str]) -> dict[str, str]:
+        generator = PseudonymGenerator(ScanSalt(bytes(range(32))))
+        generator.prepare(PseudonymKind.FN, ["known_a", "known_b"])
+        before = {name: generator.token(PseudonymKind.FN, name) for name in ("known_a", "known_b")}
+        generator.seal()
+        found = {name: generator.token(PseudonymKind.FN, name) for name in names}
+        assert {name: generator.token(PseudonymKind.FN, name) for name in before} == before
+        assert set(before.values()) == {"fn_1", "fn_2"}
+        return found
+
+    found = tokens(order)
+    assert found == tokens(sorted(order)) and len(set(found.values())) == len(order)
+    assert all(re.fullmatch(PSEUDONYM_SHAPE, token) for token in found.values())
+
+
+def test_two_late_names_with_one_digest_stay_apart() -> None:
+    first = late_number(b"\0" * 32, ())
+    assert late_number(b"\0" * 32, (first,)) == first + 1

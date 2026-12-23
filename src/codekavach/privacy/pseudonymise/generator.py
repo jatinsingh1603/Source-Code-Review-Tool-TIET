@@ -25,7 +25,11 @@ set and gives a different numbering; that is what ``per_scan`` means.
 A name that ``prepare`` did not see is numbered after the prepared ones when it is first asked
 for. It stays unique and the numbering stays dense, and the token holds for the life of the
 generator, but its number then depends on arrival order, so a caller that wants I5 for a name
-must prepare it.
+must prepare it, or ``seal`` the generator first.
+
+**After ``seal``** a new name's number is taken from its own digest (``late_number``) instead of
+from its arrival. The context rounds of a scan need this: which reviewer asks first depends on the
+network, and the payload of one finding must not depend on another finding's timing (I5).
 
 **Linkability is a setting, not a verdict.** ``privacy.pseudonym.link_mode = "per_scan"`` keeps
 one generator for the scan: data flow stays intact across payloads and the verdict cache works, at
@@ -51,7 +55,7 @@ that.
 import hashlib
 import hmac
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, Self
 
@@ -121,6 +125,25 @@ _MEANINGFUL: Final = frozenset(
 )
 
 
+LATE_NUMBERS: Final = range(100_000, 1_000_000)
+"""The numbers of names and values first met after ``seal``, far above the dense ones."""
+
+
+def late_number(digest: bytes, taken: Collection[int]) -> int:
+    """The number in ``LATE_NUMBERS`` that ``digest`` stands for, or the next one not ``taken``.
+
+    Raises:
+        PseudonymError: every number is taken.
+    """
+    start = int.from_bytes(digest[:8], "big") % len(LATE_NUMBERS)
+    used = frozenset(taken)
+    for step in range(len(LATE_NUMBERS)):
+        number = LATE_NUMBERS[(start + step) % len(LATE_NUMBERS)]
+        if number not in used:
+            return number
+    raise PseudonymError("every late number of one kind is taken")
+
+
 class PseudonymGenerator:
     """Turns names into tokens for one scan, or for one request in ``per_request`` mode.
 
@@ -128,13 +151,14 @@ class PseudonymGenerator:
     not kept in an attribute, and no ``repr``, log line or message here shows them.
     """
 
-    __slots__ = ("_floor", "_mac", "_numbers", "_role_hints")
+    __slots__ = ("_floor", "_mac", "_numbers", "_role_hints", "_sealed")
 
     def __init__(self, salt: ScanSalt, *, role_hints: bool = False) -> None:
         self._mac = hmac.new(salt.reveal(), digestmod=hashlib.sha256)
         self._numbers: dict[PseudonymKind, dict[str, int]] = {kind: {} for kind in PseudonymKind}
         self._role_hints = role_hints
         self._floor: dict[PseudonymKind, int] = {}
+        self._sealed = False
 
     def __repr__(self) -> str:
         return f"PseudonymGenerator({sum(map(len, self._numbers.values()))} names)"
@@ -158,6 +182,14 @@ class PseudonymGenerator:
         """The last number of each kind used so far, to pass as ``after`` to the next request."""
         return {kind: self._floor.get(kind, 0) + len(self._numbers[kind]) for kind in PseudonymKind}
 
+    def seal(self) -> None:
+        """From now on a new name is numbered by its own digest and not by its arrival.
+
+        Every token given so far stays. Two new names whose digests meet are still kept apart;
+        only then does the number of the second depend on the order.
+        """
+        self._sealed = True
+
     def prepare(self, kind: PseudonymKind | str, originals: Iterable[str]) -> None:
         """Number ``originals`` of ``kind`` in HMAC order, after any name already numbered.
 
@@ -169,7 +201,7 @@ class PseudonymGenerator:
         numbers = self._numbers[pseudonym_kind]
         unseen = {original for original in originals if original not in numbers}
         for original in sorted(unseen, key=lambda name: self._digest(pseudonym_kind, name)):
-            numbers[original] = self._next_number(pseudonym_kind, numbers)
+            numbers[original] = self._next_number(pseudonym_kind, numbers, original)
 
     def token(
         self, kind: PseudonymKind | str, original: str, role: SecurityRole | None = None
@@ -181,7 +213,8 @@ class PseudonymGenerator:
         numbers = self._numbers[pseudonym_kind]
         number = numbers.get(original)
         if number is None:
-            number = numbers[original] = self._next_number(pseudonym_kind, numbers)
+            number = self._next_number(pseudonym_kind, numbers, original)
+            numbers[original] = number
         base = f"{pseudonym_kind.value}_{number}"
         return f"{base}_{role.value}" if role is not None and self._role_hints else base
 
@@ -206,9 +239,11 @@ class PseudonymGenerator:
         mac.update(f"{kind.value}:{original}".encode("utf-8", "surrogatepass"))
         return mac.digest()
 
-    def _next_number(self, kind: PseudonymKind, numbers: dict[str, int]) -> int:
-        """The next free number; each new token is checked here, once."""
+    def _next_number(self, kind: PseudonymKind, numbers: dict[str, int], original: str) -> int:
+        """The number of a new name; each new token is checked here, once."""
         number = self._floor.get(kind, 0) + len(numbers) + 1
+        if self._sealed:
+            number = late_number(self._digest(kind, original), numbers.values())
         token = f"{kind.value}_{number}"
         if not _TOKEN.match(token) or token in _MEANINGFUL:
             raise PseudonymError("a generated token does not have the meaning-free shape")

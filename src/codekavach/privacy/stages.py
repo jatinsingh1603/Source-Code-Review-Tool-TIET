@@ -592,6 +592,10 @@ class PrivacyPrepareStage:
             *exposure,
             ("budget_blocked", str(len(over_budget))),
         )
+        # A context round may meet names and secrets no payload has yet, in an order that depends on
+        # which review asks first: they are numbered by what they are (invariant I5).
+        generator.seal()
+        numbering.seal()
         service = ContextService(
             settings=ctx.config,
             index=index,

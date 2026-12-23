@@ -26,10 +26,11 @@ sees ``None``, because "that file may not be sent" says something about the clie
 reasons are logged and counted here, and an ``item.context`` event says how many requests were
 answered, never what was asked.
 
-One lock covers a round. The scan's pseudonym generator numbers new names in the order they
-arrive, so two rounds at once could not both be consistent. The numbers of names first seen in a
-context round therefore depend on the order in which the reviews asked, and only those: every
-payload prepared before the review keeps its bytes (invariant I5).
+One lock covers a round, because the pseudonym generator, the placeholder numbering and the
+exposure account are shared. The order in which reviews ask depends on the network, so a name or a
+secret first met in a round is numbered by its own digest and not by its arrival
+(``PseudonymGenerator.seal``): the wider payload of a finding does not depend on what other
+findings asked for (invariant I5).
 """
 
 import re

@@ -3,6 +3,8 @@
 import threading
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from codekavach.core.models import PlaceholderKind
 from codekavach.core.pipeline.salt import ScanSalt
@@ -109,3 +111,25 @@ def test_concurrent_use_assigns_each_value_one_unique_index() -> None:
         thread.join()
     assert all(len(indices) == 1 for indices in seen.values())
     assert sorted(next(iter(i)) for i in seen.values()) == list(range(1, 201))
+
+
+@given(st.permutations([f"value-{n}" for n in range(12)]), st.integers(0, 12))
+def test_after_seal_the_index_does_not_depend_on_the_order(order: list[str], known: int) -> None:
+    def indices(values: list[str]) -> dict[str, int]:
+        numbering = PlaceholderNumbering(ScanSalt(bytes(range(32))))
+        before = {
+            value: numbering.index_for(PlaceholderKind.SECRET, "aws_access_key", value)
+            for value in (f"value-{n}" for n in range(known))
+        }
+        numbering.seal()
+        after = {
+            value: numbering.index_for(PlaceholderKind.SECRET, "aws_access_key", value)
+            for value in values
+        }
+        assert after == {**after, **before}  # an index given before stays
+        return after
+
+    found = indices(order)
+    assert found == indices(sorted(order))
+    assert len(set(found.values())) == len(order)
+    assert max(found.values()) <= numbering_module.MAX_INDEX

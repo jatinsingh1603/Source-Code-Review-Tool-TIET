@@ -441,3 +441,39 @@ def test_a_parameter_named_like_a_word_of_the_request_costs_no_review(
     assert any("returns_value; argument_0_flows_to_return" in text for text in done.texts())
     for text in done.texts():
         assert not set(SHARED_WORDS) & set(re.findall(r"[\w$]+", text))
+
+
+def test_a_wider_payload_does_not_depend_on_what_other_findings_asked(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Which review asks first depends on the network; the names of a round must not (I5)."""
+    finder = (
+        "from app.NAME_check import check_NAME\n\n\n"
+        "def find_NAME(cursor, wanted):\n    checked = check_NAME(wanted)\n"
+        '    cursor.execute("SELECT id FROM NAME WHERE id = " + checked)\n'
+    )
+    checker = (
+        'def check_NAME(typed):\n    NAME_key = "KEY"\n    if not typed.isdigit():\n'
+        "        raise ValueError(NAME_key)\n    NAME_number = int(typed)\n"
+        "    return str(NAME_number)\n"
+    )
+    files: dict[str, str] = {}
+    for name, key in (("orders", CANARY_KEY), ("refunds", "AKIAI44QH8DHBEXAMPLE")):
+        files[f"app/{name}.py"] = finder.replace("NAME", name)
+        files[f"app/{name}_check.py"] = checker.replace("NAME", name).replace("KEY", key)
+    seen: list[set[str]] = []
+    for number, first_asks in enumerate((True, False)):
+        provider = ScriptedProvider(
+            script=[
+                asks_for_the_validator if first_asks else lambda _: verdict(True),
+                *([lambda _: verdict(True)] if first_asks else []),
+                asks_for_the_validator,
+                lambda _: verdict(True),
+            ]
+        )
+        root = write_project(tmp_path / str(number), files)
+        done = scan_with(monkeypatch, root, provider)
+        assert len(provider.prompts) == (4 if first_asks else 3)
+        seen.append({text for text in done.texts() if MARK in text})
+        assert all("<SECRET:aws_access_key:" in text for text in seen[-1])
+    assert (len(seen[0]), len(seen[1])) == (2, 1) and seen[1] < seen[0]

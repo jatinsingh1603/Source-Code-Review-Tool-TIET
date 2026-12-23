@@ -5,6 +5,8 @@ Owning epic: E08.
 The model must be able to tell "the same key used twice" from "two different keys" without seeing
 either (``docs/research/INSIGHTS.md`` section 3.3 item 8), so the index is keyed on the **value**,
 not the occurrence, and lives for a whole scan: the same secret in two files gets the same index.
+After ``seal`` a new value's index comes from its digest instead of its arrival, for the context
+rounds, whose order depends on the network (see ``PseudonymGenerator.seal``).
 
 The dictionary key is ``hmac_sha256(scan_salt, kind NUL subtype NUL value)`` cut to 16 bytes, not
 the value, so a memory dump, a ``repr`` or a pickle of this object cannot yield a secret.
@@ -21,15 +23,16 @@ from typing import Final
 from codekavach.core.models import PlaceholderKind
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.privacy.errors import RedactionError
+from codekavach.privacy.pseudonymise.generator import late_number
 
 MAX_INDEX: Final = 999_999  # the placeholder grammar allows six digits (E02-12)
 _KEY_BYTES: Final = 16
 
 
 class PlaceholderNumbering:
-    """Per-scan, value-keyed, 1-based, contiguous-per-bucket placeholder indices."""
+    """Per-scan, value-keyed placeholder indices: 1-based and contiguous per bucket until sealed."""
 
-    __slots__ = ("_buckets", "_lock", "_salt")
+    __slots__ = ("_buckets", "_lock", "_salt", "_sealed")
     __ck_never_persist__ = True
 
     def __init__(self, salt: ScanSalt) -> None:
@@ -38,6 +41,11 @@ class PlaceholderNumbering:
         self._salt = salt
         self._buckets: dict[tuple[PlaceholderKind, str], dict[bytes, int]] = {}
         self._lock = threading.Lock()
+        self._sealed = False
+
+    def seal(self) -> None:
+        """From now on a new value is numbered by its own digest; indices given so far stay."""
+        self._sealed = True
 
     def _digest(self, kind: PlaceholderKind, subtype: str, value: str) -> bytes:
         message = f"{kind.value}\x00{subtype}\x00{value}".encode("utf-8", errors="surrogatepass")
@@ -55,6 +63,8 @@ class PlaceholderNumbering:
             index = bucket.get(digest)
             if index is None:
                 index = len(bucket) + 1
+                if self._sealed:
+                    index = late_number(digest, bucket.values())
                 if index > MAX_INDEX:
                     raise RedactionError("too many distinct values of one placeholder type")
                 bucket[digest] = index
