@@ -26,13 +26,14 @@ import contextlib
 import dataclasses
 import importlib.metadata
 import json
+import re
 import sys
 import threading
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 from codekavach.config import LoadedConfig, Settings
@@ -43,7 +44,7 @@ from codekavach.core.models import Language, ScanStatus
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.ids import new_project_id, new_scan_id
-from codekavach.core.models.scan import Project, Scan
+from codekavach.core.models.scan import GIT_COMMIT_PATTERN, Project, Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.notices import fallback_notice
@@ -196,6 +197,31 @@ def minimal_summary(store: ArtefactStore, duration_seconds: float) -> ScanSummar
     )
 
 
+_COMMIT: Final = re.compile(GIT_COMMIT_PATTERN)
+_MAX_BRANCH: Final = 255
+
+
+def _revision(store: ArtefactStore) -> dict[str, str | bool | None]:
+    """The git fields of the scan record from ``scan.inventory``; ``None`` for what is not usable.
+
+    The artefact is read as plain JSON, because this layer may not import the ingest package. A
+    missing or damaged artefact, or one field of the wrong kind, never fails a finished scan.
+    """
+    value: object = None
+    if store.has(keys.INVENTORY):
+        try:
+            value = store.get_json(keys.INVENTORY)
+        except ArtefactError:
+            _log.warning("inventory_unreadable", key=keys.INVENTORY)
+    found = value if isinstance(value, dict) else {}
+    commit, branch, dirty = (found.get(name) for name in ("git_commit", "git_branch", "git_dirty"))
+    return {
+        "git_commit": commit if isinstance(commit, str) and _COMMIT.fullmatch(commit) else None,
+        "git_branch": branch if isinstance(branch, str) and len(branch) <= _MAX_BRANCH else None,
+        "git_dirty": dirty if isinstance(dirty, bool) else None,
+    }
+
+
 def _summary(store: ArtefactStore, duration_seconds: float) -> ScanSummary:
     if store.has(keys.SCAN_SUMMARY):
         try:
@@ -229,6 +255,7 @@ def assemble_scan(
             "config_hash": config_hash(settings),
             "privacy_level": settings.privacy.level,
             "languages": _languages(store),
+            **_revision(store),
             "stages": tuple(run.to_stage_result() for run in result.stage_runs),
             "summary": summary,
         }

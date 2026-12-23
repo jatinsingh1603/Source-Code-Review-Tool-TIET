@@ -31,6 +31,7 @@ from typing import Any, Final
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import EvidenceView, FindingView
+from codekavach.report.model.scope import Target
 from codekavach.report.render.annex import add_annex_docx, annex_data, annex_for
 from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import disclosure_label
@@ -403,6 +404,14 @@ def _fill_contents(b: _Builder, toc: Any) -> None:
         result.add_text(name)
 
 
+def _target(target: Target) -> str:
+    """One code base in scope with its revision, as the HTML report states it."""
+    if not target.commit:
+        return target.repository
+    changed = ", with uncommitted changes" if target.dirty else ""
+    return f"{target.repository} @ {target.commit[:12]}{changed}"
+
+
 def build_docx(  # noqa: PLR0912, PLR0915
     doc: ReportDocument,
     out: Path,
@@ -490,8 +499,7 @@ def build_docx(  # noqa: PLR0912, PLR0915
                 ("Client", doc.scope.client_name),
                 ("Engagement", f"{doc.scope.engagement_id}: {doc.scope.engagement_type}"),
                 ("Period", f"{doc.scope.period_start} to {doc.scope.period_end}"),
-                *((("Target", t.repository + (f" @ {t.commit[:12]}" if t.commit else "")))
-                  for t in doc.scope.targets),
+                *(("Target", _target(t)) for t in doc.scope.targets),
                 ("Files analysed", f"{doc.coverage.files_analysed} files, "
                  f"{doc.coverage.lines_analysed:,} lines"),
             ]

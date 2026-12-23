@@ -18,6 +18,7 @@ class Target(KavachModel):
     repository: str
     commit: str | None = None
     branch: str | None = None
+    dirty: bool | None = None  # uncommitted changes; None when not known
     languages: tuple[str, ...] = ()
     paths_included: tuple[str, ...] = ()
     paths_excluded: tuple[str, ...] = ()

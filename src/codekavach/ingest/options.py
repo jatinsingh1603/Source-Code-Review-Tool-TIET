@@ -34,6 +34,9 @@ class IngestOptions:
     diff_since: str | None = None
     include_deleted: bool = False
     subprojects: tuple[str, ...] = ()
+    # Whether the tree held uncommitted changes, when the caller copied it from a repository it
+    # could ask itself (the server's intake); ``None`` lets the ingest stage ask.
+    dirty: bool | None = None
 
     def to_mapping(self) -> dict[str, object]:
         """The JSON-able form, holding only what differs from the defaults."""
@@ -46,6 +49,7 @@ class IngestOptions:
             "stdin_filename",
             "diff_since",
             "include_deleted",
+            "dirty",
         ):
             if getattr(self, name) != getattr(default, name):
                 out[name] = getattr(self, name)
@@ -75,6 +79,7 @@ class IngestOptions:
             diff_since=_text(raw, "diff_since"),
             include_deleted=_flag(raw, "include_deleted"),
             subprojects=_texts(raw, "subprojects"),
+            dirty=None if raw.get("dirty") is None else _flag(raw, "dirty"),
         )
 
 

@@ -2385,6 +2385,7 @@
     "finished_at": "2026-10-05T04:30:04+00:00",
     "git_branch": null,
     "git_commit": null,
+    "git_dirty": null,
     "id": "scan_01ARYZ6S410000000000000000",
     "model": "mock-1",
     "privacy_level": "L3",

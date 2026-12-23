@@ -371,6 +371,26 @@ def _attestation(
     )
 
 
+def _revision_statement(scan: Scan) -> str:
+    """Which version of the code the report is about, as far as the scan could tell."""
+    if scan.git_commit is None:
+        return (
+            "The code reviewed is the copy supplied for the scan; no version-control revision "
+            "was recorded for it."
+        )
+    if scan.git_dirty is None:
+        return (
+            "The code reviewed was read from a working tree at the commit above; whether it held "
+            "uncommitted changes is not known."
+        )
+    if scan.git_dirty:
+        return (
+            "The code reviewed is the commit above with uncommitted changes, so the commit alone "
+            "does not reproduce it."
+        )
+    return "The code reviewed is the version identified by the commit above."
+
+
 def _taint_gaps(ledger: LedgerSummary | None, settings: Settings | None) -> tuple[str, ...]:
     """What data-flow analysis left out: all of it when switched off, else per language."""
     if settings is not None and not settings.engines.native.taint:
@@ -706,6 +726,7 @@ def build_report_document(
                 repository=project,
                 commit=scan.git_commit,
                 branch=scan.git_branch,
+                dirty=scan.git_dirty,
                 languages=tuple(languages),
                 paths_excluded=tuple(settings.scan.exclude) if settings is not None else (),
             ),
@@ -720,7 +741,7 @@ def build_report_document(
             "environment during model-assisted review.",
         ),
         assumptions=(
-            "The code reviewed is the version identified by the commit above.",
+            _revision_statement(scan),
             "Configuration and secrets supplied at deployment time are outside the scope.",
         ),
     )

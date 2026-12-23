@@ -49,6 +49,7 @@ def build_json(doc: ReportDocument) -> dict[str, Any]:
             "config_hash": doc.scan.config_hash,
             "git_commit": doc.scan.git_commit,
             "git_branch": doc.scan.git_branch,
+            "git_dirty": doc.scan.git_dirty,
         },
         "summary": doc.facts.model_dump(mode="json") if doc.facts else None,
         "executive_summary": [block.model_dump(mode="json") for block in doc.executive],

@@ -234,6 +234,8 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
         run_properties["git_commit"] = doc.scan.git_commit
     if doc.scan.git_branch:
         run_properties["git_branch"] = doc.scan.git_branch
+    if doc.scan.git_dirty is not None:
+        run_properties["git_dirty"] = doc.scan.git_dirty
     return {
         "$schema": SARIF_SCHEMA,
         "version": "2.1.0",

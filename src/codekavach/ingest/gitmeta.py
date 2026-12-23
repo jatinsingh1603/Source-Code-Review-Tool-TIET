@@ -10,7 +10,11 @@ dirty flag needs ``git status`` and is therefore captured only on request, and `
 "not known", never "clean".
 
 ``git`` is an untrusted-repository execution vector (CVE-2024-32002, hooks, ``core.fsmonitor``),
-so it runs with hooks and fsmonitor switched off, without optional locks and without a prompt.
+so it runs with hooks and fsmonitor switched off, without optional locks, without a prompt, without
+the ``GIT_*`` variables of the caller and never above the repository it was given. It does not look
+inside submodules, whose configuration is another repository's. A content filter is a command that
+``git status`` would run, so a repository whose own configuration names one is not asked: its dirty
+flag stays "not known". (A filter of the user's own configuration, such as Git LFS, is trusted.)
 Everything in ``.git`` is attacker-controlled: names are validated, reads are size-bounded and a
 ref that resolves outside the git directory is ignored.
 """
@@ -19,6 +23,7 @@ import os
 import re
 import shutil
 import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from typing import ClassVar, Final
 
@@ -35,7 +40,10 @@ GITMODULES_MAX_BYTES: Final = 1024 * 1024
 MAX_SUBMODULES: Final = 1000
 
 _COMMIT = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
-_REF_NAME = re.compile(r"^refs/[A-Za-z0-9._/+@-]{1,500}$")
+# git-check-ref-format: no space, control character or any of ~^:?*[\\
+_REF_NAME = re.compile(r"^refs/[^\x00-\x20\x7f~^:?*\[\\]{1,500}$")
+_FILTER_COMMANDS: Final = r"^filter\..*\.(clean|process)$"
+_REPOSITORY_SCOPES: Final = ("local", "worktree")
 _HEADS = "refs/heads/"
 _SUBMODULE_PATH = re.compile(r"^[ \t]*path[ \t]*=[ \t]*(\S[^\r\n]*?)[ \t]*$", re.MULTILINE)
 
@@ -82,6 +90,35 @@ def _git_dir(root: Path) -> Path | None:
         return None
 
 
+def _common_dir(git_dir: Path) -> Path:
+    """Where the refs of a linked worktree live; ``git_dir`` itself for every other repository."""
+    text = _read_small(git_dir / "commondir", HEAD_FILE_MAX_BYTES)
+    if text is None or not text.strip():
+        return git_dir
+    target = Path(text.strip())
+    common = target if target.is_absolute() else git_dir / target
+    try:
+        return common.resolve() if common.is_dir() else git_dir
+    except OSError:
+        return git_dir
+
+
+def find_repository(start: Path, ceiling: Path) -> Path | None:
+    """The nearest directory at or above ``start`` that holds ``.git``, not above ``ceiling``.
+
+    ``None`` when there is none. Outside ``ceiling`` only ``start`` itself is looked at: the scan
+    was not asked about the directories above it.
+    """
+    try:
+        here, top = start.resolve(), ceiling.resolve()
+    except OSError:
+        return None
+    candidates = [here]
+    if here != top and here.is_relative_to(top):
+        candidates += [parent for parent in here.parents if parent.is_relative_to(top)]
+    return next((item for item in candidates if _git_dir(item) is not None), None)
+
+
 def _inside(path: Path, directory: Path) -> bool:
     try:
         path.resolve().relative_to(directory.resolve())
@@ -110,7 +147,7 @@ def _packed_ref(git_dir: Path, ref: str) -> str | None:
 
 
 def _resolve_ref(git_dir: Path, ref: str) -> str | None:
-    if not _REF_NAME.match(ref) or ".." in ref.split("/"):
+    if not _REF_NAME.match(ref) or ".." in ref or not ref.isprintable():
         return None
     ref_file = git_dir / ref
     if _inside(ref_file, git_dir):
@@ -131,12 +168,17 @@ def _commit_and_branch(git_dir: Path) -> tuple[str | None, str | None]:
         return None, None
     ref = head.removeprefix("ref:").strip()
     branch = ref.removeprefix(_HEADS) if ref.startswith(_HEADS) else None
-    if branch is not None and (not branch or len(branch) > MAX_BRANCH_LENGTH):
+    if branch is not None and (
+        not branch or len(branch) > MAX_BRANCH_LENGTH or not branch.isprintable()
+    ):
         branch = None
-    return _resolve_ref(git_dir, ref), branch
+    return _resolve_ref(_common_dir(git_dir), ref), branch
 
 
-def _is_dirty(root: Path, timeout: float) -> bool | None:
+def _git(
+    root: Path, *arguments: str, timeout: float
+) -> "subprocess.CompletedProcess[bytes] | None":
+    """Run a read-only ``git`` command at ``root``; ``None`` when it cannot run."""
     git = shutil.which("git")
     if git is None:
         return None
@@ -149,12 +191,17 @@ def _is_dirty(root: Path, timeout: float) -> bool | None:
         "--no-optional-locks",
         "-C",
         str(root),
-        "status",
-        "--porcelain",
+        *arguments,
     ]
-    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"}
+    inherited = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env = {
+        **inherited,
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_OPTIONAL_LOCKS": "0",
+        "GIT_CEILING_DIRECTORIES": str(root.resolve().parent),
+    }
     try:
-        completed = subprocess.run(
+        return subprocess.run(
             command,
             capture_output=True,
             check=False,
@@ -163,7 +210,39 @@ def _is_dirty(root: Path, timeout: float) -> bool | None:
             stdin=subprocess.DEVNULL,
         )
     except (OSError, subprocess.SubprocessError):
-        _log.debug("git_status_unavailable")
+        _log.debug("git_unavailable")
+        return None
+
+
+def _has_own_filters(root: Path, timeout: float) -> bool:
+    """Whether the repository's own configuration names a filter command, or could not be asked.
+
+    Only the names of the settings are printed, never a value, so no remote URL is read.
+    """
+    asked = _git(
+        root, "config", "--show-scope", "--includes", "--name-only", "-z",
+        "--get-regexp", _FILTER_COMMANDS, timeout=timeout,
+    )  # fmt: skip
+    if asked is None or asked.returncode not in {0, 1}:  # 1: no such setting
+        return True
+    scopes = asked.stdout.decode("utf-8", "replace").split("\0")[::2]
+    return any(scope in _REPOSITORY_SCOPES for scope in scopes)
+
+
+def _is_dirty(root: Path, timeout: float, exclude: Sequence[Path]) -> bool | None:
+    if _has_own_filters(root, timeout):
+        _log.debug("git_status_not_asked")
+        return None
+    top = root.resolve()
+    inside = [path.resolve() for path in exclude if path.resolve().is_relative_to(top)]
+    left_out = [
+        f":(exclude,literal){path.relative_to(top).as_posix()}" for path in inside if path != top
+    ]
+    completed = _git(
+        root, "status", "--porcelain", "--ignore-submodules=dirty", "--", ".", *left_out,
+        timeout=timeout,
+    )  # fmt: skip
+    if completed is None:
         return None
     if completed.returncode != 0:
         _log.debug("git_status_failed", returncode=completed.returncode)
@@ -200,16 +279,21 @@ def unfetched_submodules(root: Path) -> tuple[str, ...]:
 
 
 def read_git_metadata(
-    root: Path, *, check_dirty: bool = False, timeout: float = STATUS_TIMEOUT_SECONDS
+    root: Path,
+    *,
+    check_dirty: bool = False,
+    timeout: float = STATUS_TIMEOUT_SECONDS,
+    exclude: Sequence[Path] = (),
 ) -> GitMetadata:
     """The commit, branch and (when ``check_dirty``) dirtiness of the repository at ``root``.
 
     A directory that is not a git repository, or a repository that cannot be read, gives
-    all-``None`` metadata; this never raises. The remote URL is not read.
+    all-``None`` metadata; this never raises. The remote URL is not read. ``exclude`` names
+    directories whose content does not count as a change (the reports this tool writes).
     """
     git_dir = _git_dir(root)
     if git_dir is None:
         return GitMetadata()
     commit, branch = _commit_and_branch(git_dir)
-    dirty = _is_dirty(root, timeout) if check_dirty else None
+    dirty = _is_dirty(root, timeout, exclude) if check_dirty else None
     return GitMetadata(commit=commit, branch=branch, dirty=dirty)

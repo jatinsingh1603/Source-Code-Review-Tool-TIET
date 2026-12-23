@@ -67,7 +67,7 @@
   <tr><th scope="row">Prepared for</th><td>{{ doc.control.prepared_for }}</td></tr>
   <tr><th scope="row">Scan identifier</th><td class="mono">{% if doc.scan_reference %}{{ doc.scan_reference }} (pipeline {{ doc.scan.id }}){% else %}{{ doc.scan.id }}{% endif %}</td></tr>
   <tr><th scope="row">Configuration digest</th><td class="mono">{{ doc.scan.config_hash }}</td></tr>
-  {% if doc.scan.git_commit %}<tr><th scope="row">Commit</th><td class="mono">{{ doc.scan.git_commit }}{% if doc.scan.git_branch %} ({{ doc.scan.git_branch }}){% endif %}</td></tr>{% endif %}
+  {% if doc.scan.git_commit %}<tr><th scope="row">Commit</th><td class="mono">{{ doc.scan.git_commit }}{% if doc.scan.git_branch %} ({{ doc.scan.git_branch }}){% endif %}{% if doc.scan.git_dirty %} with uncommitted changes{% endif %}</td></tr>{% endif %}
 </table>
 <h3>Version history</h3>
 <table><thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Author</th><th scope="col">Change</th><th scope="col">State</th></tr></thead><tbody>
@@ -140,7 +140,7 @@
   <tr><th scope="row">Engagement</th><td>{{ doc.scope.engagement_id }}: {{ doc.scope.engagement_type }}</td></tr>
   <tr><th scope="row">Review period</th><td>{{ doc.scope.period_start }}{% if doc.scope.period_end != doc.scope.period_start %} to {{ doc.scope.period_end }}{% endif %}</td></tr>
   {% for t in doc.scope.targets %}
-  <tr><th scope="row">Target</th><td>{{ t.repository }}{% if t.commit %} at <span class="mono">{{ t.commit[:12] }}</span>{% endif %}{% if t.branch %} ({{ t.branch }}){% endif %}</td></tr>
+  <tr><th scope="row">Target</th><td>{{ t.repository }}{% if t.commit %} at <span class="mono">{{ t.commit[:12] }}</span>{% endif %}{% if t.branch %} ({{ t.branch }}){% endif %}{% if t.commit and t.dirty %}, with uncommitted changes{% endif %}</td></tr>
   <tr><th scope="row">Languages</th><td>{{ t.languages|join(', ') or 'n/a' }}</td></tr>
   {% if t.paths_excluded %}<tr><th scope="row">Excluded paths</th><td class="mono">{{ t.paths_excluded|join(', ') }}</td></tr>{% endif %}
   {% endfor %}

@@ -12,6 +12,7 @@ Key                    Constant                Produced by                 Notes
 ``files``              ``FILES``               ingest (E06)                raw code
 ``languages``          ``LANGUAGES``           ingest (E06)
 ``ingest.coverage``    ``INGEST_COVERAGE``     ingest (E06-03)             counts and notes
+``scan.inventory``     ``INVENTORY``           ingest (E06-02)             totals and git revision
 ``ast``                ``AST``                 parse (E07)                 transient, raw code
 ``symbols``            ``SYMBOLS``             parse (E07)                 raw code
 ``callgraph``          ``CALL_GRAPH``          parse (E07)                 raw code
@@ -54,6 +55,7 @@ TARGET: Final = "scan.target"
 FILES: Final = "files"
 LANGUAGES: Final = "languages"
 INGEST_COVERAGE: Final = "ingest.coverage"
+INVENTORY: Final = "scan.inventory"
 AST: Final = "ast"
 SYMBOLS: Final = "symbols"
 CALL_GRAPH: Final = "callgraph"
@@ -92,6 +94,7 @@ SCAN_RECORD: Final = "scan.record"
 RAW_CODE_KEYS: Final = frozenset(
     {
         FILES,
+        INVENTORY,  # a branch name can name a client or a ticket
         AST,
         SYMBOLS,
         CALL_GRAPH,

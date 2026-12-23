@@ -26,6 +26,8 @@ from pathlib import Path, PurePosixPath
 from typing import Final
 from urllib.parse import urlsplit
 
+from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
+
 COPY_IGNORE: Final = (".git", ".codekavach", "node_modules", ".venv", "__pycache__", "ground-truth")
 SAMPLE_IGNORE: Final = (*COPY_IGNORE, "cassettes")
 GIT_TIMEOUT_SECONDS: Final = 300
@@ -308,8 +310,31 @@ def assert_safe_git_ref(ref: str) -> str:
     return ref
 
 
-def clone_git(url: str, destination: Path, *, ref: str | None = None) -> Path:
-    """Shallow-clone ``url`` (already checked) into ``destination`` with hardened options."""
+def mark_revision(root: Path, revision: GitMetadata) -> None:
+    """Make ``root`` a project root whose ``.git`` names ``revision`` and nothing else.
+
+    The marker keeps the configuration loader from climbing into the server's data directory. The
+    real ``.git`` of a source is never kept: it holds the remote URL, and an uploaded one could
+    hold commands. The commit and the branch are enough for the scan record.
+    """
+    marker = root / ".git"
+    if marker.is_dir() and not marker.is_symlink():
+        shutil.rmtree(marker)
+    else:
+        marker.unlink(missing_ok=True)
+    marker.mkdir()
+    if revision.commit is None:
+        return
+    if revision.branch is None:
+        (marker / "HEAD").write_text(f"{revision.commit}\n", encoding="utf-8")
+        return
+    ref = f"refs/heads/{revision.branch}"
+    (marker / "HEAD").write_text(f"ref: {ref}\n", encoding="utf-8")
+    (marker / "packed-refs").write_text(f"{revision.commit} {ref}\n", encoding="utf-8")
+
+
+def clone_git(url: str, destination: Path, *, ref: str | None = None) -> GitMetadata:
+    """Shallow-clone ``url`` (already checked) into ``destination``; returns what was cloned."""
     git = shutil.which("git")
     if git is None:
         raise IntakeError("git_unavailable", "git is not installed on the server")
@@ -345,8 +370,9 @@ def clone_git(url: str, destination: Path, *, ref: str | None = None) -> Path:
         reason = _git_reason(error.stderr)
         message = f"the git clone failed: {reason}" if reason else "the git clone failed"
         raise IntakeError("git_clone_failed", message) from None
+    revision = read_git_metadata(destination)
     shutil.rmtree(destination / ".git", ignore_errors=True)
     for path in destination.rglob("*"):
         if path.is_symlink():
             path.unlink()
-    return destination
+    return revision.model_copy(update={"dirty": None if revision.commit is None else False})

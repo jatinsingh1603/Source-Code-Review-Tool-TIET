@@ -20,6 +20,12 @@ later stage reads files from it (``ctx.source_root``) and the runner removes it 
 ``discover``; a third artefact, ``ingest.coverage``, records what was left out and why. A base that
 cannot be resolved scans everything and warns (``diff_base_unresolved``); a requested sub-project
 that matches nothing fails the stage, because an empty scan reads as a clean one.
+
+**The revision.** ``scan.inventory`` carries the totals of the scanned files and the commit, branch
+and dirty flag of the repository they came from; the runner copies them into the ``Scan`` record
+(ADR-0007). A local target asks ``git status``, also when it is a directory below the repository
+root; a clone is clean by construction; an archive and standard input have no revision, even if an
+archive holds a ``.git`` directory, because nothing shows that its files belong to that commit.
 """
 
 import tempfile
@@ -35,12 +41,18 @@ from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import StateLayout
 from codekavach.ingest.diff import resolve_diff
-from codekavach.ingest.discovery import DiscoveryReport, discover
-from codekavach.ingest.gitmeta import unfetched_submodules
+from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
+from codekavach.ingest.gitmeta import (
+    GitMetadata,
+    find_repository,
+    read_git_metadata,
+    unfetched_submodules,
+)
 from codekavach.ingest.limits import IngestLimits
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
 from codekavach.ingest.sources.base import Source
+from codekavach.ingest.sources.git import GitSource
 from codekavach.ingest.sources.selection import select_source
 from codekavach.ingest.sources.workdir import remove_tree
 from codekavach.ingest.subprojects import detect_subprojects, select_subprojects
@@ -152,13 +164,46 @@ def _read_from_target(ctx: RunContext, target: str) -> None:
         ctx.scan_root.set(path.resolve())
 
 
+def _revision(
+    ctx: RunContext, source: Source, target: str, root: Path, known_dirty: bool | None
+) -> GitMetadata:
+    """The commit, branch and dirty flag of the scanned files; all ``None`` where unknown."""
+    if isinstance(source, GitSource):
+        cloned = read_git_metadata(root)
+        return cloned.model_copy(update={"dirty": None if cloned.commit is None else False})
+    if source.owns_root:
+        return GitMetadata()
+    path = Path(target)
+    repository = find_repository(path if path.is_dir() else path.parent, ctx.project_root)
+    if repository is None:
+        return GitMetadata()
+    if known_dirty is not None:
+        return read_git_metadata(repository).model_copy(update={"dirty": known_dirty})
+    reports = ctx.project_root / ctx.config.reporting.output_dir
+    return read_git_metadata(repository, check_dirty=True, exclude=(reports,))
+
+
+def _inventory(files: list[SourceFile], revision: GitMetadata) -> dict[str, object]:
+    """The ``scan.inventory`` record: totals and revision, with no path and no remote."""
+    totals = build_inventory(files)
+    return {
+        "git_commit": revision.commit,
+        "git_branch": revision.branch,
+        "git_dirty": revision.dirty,
+        "file_count": totals.total_files,
+        "line_count": totals.total_lines,
+        "bytes": totals.total_bytes,
+        "by_language": {language.value: lines for language, lines in totals.languages},
+    }
+
+
 class IngestStage:
     """Discovers, filters and classifies the files of the scan target."""
 
     name = "ingest"
     version = "1"
     requires = frozenset({keys.TARGET})
-    provides = frozenset({keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE})
+    provides = frozenset({keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.INVENTORY})
     category = StageCategory.INGEST
 
     def run(self, ctx: RunContext) -> None:
@@ -191,9 +236,11 @@ class IngestStage:
         ctx.emit_progress(len(files), len(files), "files")
         if not files:
             ctx.warn("no_files_found")
+        revision = _revision(ctx, source, target, root, options.dirty)
         ctx.artefacts.put(keys.FILES, files)
         ctx.artefacts.put(keys.LANGUAGES, languages)
         ctx.artefacts.put(keys.INGEST_COVERAGE, report.as_record())
+        ctx.artefacts.put(keys.INVENTORY, _inventory(files, revision))
 
 
 def _by_value(language: Language) -> str:

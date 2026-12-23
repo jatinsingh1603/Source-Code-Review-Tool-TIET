@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.ingest import gitmeta
-from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
+from codekavach.ingest.gitmeta import GitMetadata, find_repository, read_git_metadata
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
 OTHER = "fedcba9876543210fedcba9876543210fedcba98"  # pragma: allowlist secret
@@ -196,10 +196,11 @@ def test_git_runs_with_hooks_and_fsmonitor_off_and_no_optional_locks(
 
     monkeypatch.setattr(subprocess, "run", spy)
     read_git_metadata(tmp_path, check_dirty=True)
-    (command,) = seen
-    assert f"core.hooksPath={os.devnull}" in command
-    assert "core.fsmonitor=false" in command
-    assert "--no-optional-locks" in command
+    assert [("status" in command) for command in seen] == [False, True]  # config, then status
+    for command in seen:
+        assert f"core.hooksPath={os.devnull}" in command
+        assert "core.fsmonitor=false" in command
+        assert "--no-optional-locks" in command
 
 
 def test_dirty_is_none_when_git_is_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -221,3 +222,61 @@ def test_dirty_is_none_when_git_status_fails(
     monkeypatch.setattr(shutil, "which", lambda _name: "git")
     monkeypatch.setattr(subprocess, "run", failing)
     assert read_git_metadata(root, check_dirty=True).dirty is None
+
+
+@pytest.fixture
+def committed(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    (root / "app").mkdir(parents=True)
+    _git(root, "init", "-q", "-b", "main")
+    (root / "app" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    _git(root, "add", ".")
+    _git(root, "commit", "-q", "-m", "init")
+    return root
+
+
+@needs_git
+def test_a_filter_of_the_repository_is_never_run_and_the_flag_is_not_known(committed: Path) -> None:
+    ran = committed.parent / "ran"
+    _git(committed, "config", "filter.x.clean", f"touch '{ran}'; cat")
+    (committed / ".gitattributes").write_text("*.py filter=x\n", encoding="utf-8")
+    (committed / "app" / "a.py").write_text("x = 2\n", encoding="utf-8")
+    metadata = read_git_metadata(committed, check_dirty=True)
+    assert metadata.dirty is None and metadata.commit is not None
+    assert not ran.exists()
+
+
+@needs_git
+def test_the_callers_git_variables_do_not_redirect_the_question(
+    committed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path))
+    assert read_git_metadata(committed, check_dirty=True).dirty is False
+
+
+@needs_git
+def test_the_reports_the_tool_wrote_are_not_a_change(committed: Path) -> None:
+    out = committed / "codekavach-report"
+    out.mkdir()
+    (out / "report.html").write_text("x", encoding="utf-8")
+    assert read_git_metadata(committed, check_dirty=True).dirty is True
+    assert read_git_metadata(committed, check_dirty=True, exclude=(out,)).dirty is False
+
+
+@needs_git
+def test_a_linked_worktree_has_the_commit_of_its_branch(committed: Path) -> None:
+    linked = committed.parent / "linked"
+    _git(committed, "worktree", "add", "-q", "-b", "fix/#12", str(linked))
+    metadata = read_git_metadata(linked, check_dirty=True)
+    assert (metadata.branch, metadata.dirty) == ("fix/#12", False)
+    assert metadata.commit == read_git_metadata(committed).commit is not None
+
+
+def test_the_repository_above_a_target_is_found_but_not_above_the_project(tmp_path: Path) -> None:
+    root = _repo(tmp_path, "ref: refs/heads/main\n", ref_file=COMMIT)
+    below = root / "services" / "api"
+    below.mkdir(parents=True)
+    assert find_repository(below, root) == root.resolve()
+    assert find_repository(below, root / "services") is None
+    assert find_repository(root, below) == root.resolve()  # the target itself is always looked at

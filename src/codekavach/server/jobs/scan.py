@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any, Final
 
 from codekavach.config.models.llm import AUTO
 from codekavach.core.log import get_logger
+from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
 from codekavach.server.events import EventLog
 from codekavach.server.insights import carry_triage
@@ -37,6 +38,7 @@ from codekavach.server.jobs.workspace import (
     clone_git,
     copy_tree,
     extract_archive,
+    mark_revision,
 )
 from codekavach.server.results import (
     SEVERITY_ORDER,
@@ -334,7 +336,9 @@ class _Progress:
         )
 
 
-def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> None:
+def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadata:
+    """Bring the project's source into the scan workspace; returns the revision it is of."""
+    revision = GitMetadata()
     config = job.state.config
     source = paths.source
     if source.exists():
@@ -347,7 +351,9 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> None:
     elif project.source_type == "path":
         if not config.allow_local_paths:
             raise IntakeError("path_source_disabled", "local path sources are disabled")
-        copy_tree(Path(project.source_path or ""), source)
+        original = Path(project.source_path or "")
+        copy_tree(original, source)
+        revision = read_git_metadata(original, check_dirty=True)
     elif project.source_type == "upload":
         archive = config.uploads_dir / project.id / (project.upload_name or "")
         if not project.upload_name or not archive.is_file():
@@ -360,12 +366,11 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> None:
         extract_archive(archive, source, limits)
     elif project.source_type == "git":
         url = assert_safe_clone_url(project.source_url or "", config.git_allowed_hosts)
-        clone_git(url, source, ref=project.source_ref)
+        revision = clone_git(url, source, ref=project.source_ref)
     else:
         raise IntakeError("source_type_unknown", f"unknown source type {project.source_type}")
-    # An empty .git marks the project root, as the demo does, so the configuration loader does
-    # not climb into the server's data directory.
-    (source / ".git").mkdir(exist_ok=True)
+    mark_revision(source, revision)
+    return revision
 
 
 def server_policy(data_dir: Path) -> Path | None:
@@ -481,11 +486,11 @@ def execute_scan(job: ScanJob) -> None:
             "stage", {"name": "intake", "status": "started", "label": STAGE_LABELS["intake"]}
         )
         log.append("log", {"level": "info", "message": f"Source type: {project.source_type}"})
-        _materialise(project, paths, job)
+        revision = _materialise(project, paths, job)
         log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
         if job.token.is_cancelled:
             raise ScanCancelled
-        outcome, settings = _run_pipeline(job, scan, paths, progress)
+        outcome, settings = _run_pipeline(job, scan, paths, progress, revision.dirty)
         if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
             raise ScanCancelled
         if outcome.result.status.value == "failed":
@@ -607,7 +612,11 @@ def _low_confidence(confidence: object) -> bool:
 
 
 def _run_pipeline(
-    job: ScanJob, scan: dict[str, Any], paths: ScanPaths, progress: _Progress
+    job: ScanJob,
+    scan: dict[str, Any],
+    paths: ScanPaths,
+    progress: _Progress,
+    dirty: bool | None,
 ) -> tuple[Any, Any]:
     from codekavach.config import load_settings  # noqa: PLC0415
     from codekavach.core.pipeline.context import ConsentDecision  # noqa: PLC0415
@@ -654,6 +663,7 @@ def _run_pipeline(
             consent=consent,
             persist=False,
             no_send=not scan["send"],
+            ingest_options=None if dirty is None else {"dirty": dirty},
             policy_file=server_policy(state.config.data_dir),
         )
     finally:

@@ -119,6 +119,7 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `scan.target` | the runner | `{"target": ...}`; the initial key. |
 | `files` | `ingest` | Raw code. |
 | `languages` | `ingest` | |
+| `scan.inventory` | `ingest` | Totals of the scanned files and the commit, branch and dirty flag of their repository; no path and no remote URL. An LLM stage may not read it. |
 | `ast` | `parse` | Transient; raw code. |
 | `symbols` | `parse` | Raw code. |
 | `callgraph` | `parse` | Raw code. |

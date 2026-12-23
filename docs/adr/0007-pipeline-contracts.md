@@ -153,7 +153,7 @@ Reference contract for the default pipeline. Keys are the constants of E04-03. O
 
 | Stage | Category | requires | optional_requires | provides |
 |---|---|---|---|---|
-| `ingest` | INGEST | `scan.target` | | `files`, `languages` |
+| `ingest` | INGEST | `scan.target` | | `files`, `languages`, `ingest.coverage`, `scan.inventory` |
 | `parse` | PARSE | `files`, `languages` | | `ast` (transient), `symbols`, `callgraph` |
 | `analyse-*` | ANALYSE | `files` plus what the analysis needs | | `candidates.raw` (one part per stage); `analyse-taint` also `taint.coverage` |
 | `aggregate` | AGGREGATE | `candidates.raw` | | `candidates` |
@@ -163,6 +163,8 @@ Reference contract for the default pipeline. Keys are the constants of E04-03. O
 | `rate` | RATE | `candidates` | `verdicts.restored`, `privacy.disclosed`, `taint.coverage` | `findings`, `scan.summary` |
 | `report` | REPORT | `findings` | `scan.summary` | `report.outputs` |
 | `sync` | SYNC | `findings` | | `sync.result` |
+
+`scan.inventory` (issue #312) carries the file totals and the commit, branch and dirty flag of the scanned repository. The runner reads it as plain JSON when it assembles the `Scan`, because `core` may not import `codekavach.ingest`; a missing or damaged artefact leaves the fields empty and does not fail the scan. A narrow seam on `RunContext` through which a stage could add facts to the scan record was considered and rejected: a declared artefact is visible in the plan, is stored with the scan, and is there again after a resume. The dirty flag comes from `git status`, which is asked for a local target only: a clone is clean by construction, and an archive or standard input has no revision. `git status` runs with hooks and fsmonitor off, does not enter submodules, and is not run at all when the repository's own configuration names a content filter, because that would run a command chosen by the scanned code; the flag is then "not known". The remote URL is never read into the artefact.
 
 The optional requirement on `verdicts.restored` is what lets a scan finish from deterministic evidence when the LLM path is disabled, skipped or locked out (D6).
 
