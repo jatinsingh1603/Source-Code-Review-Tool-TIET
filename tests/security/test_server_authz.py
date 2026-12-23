@@ -21,10 +21,11 @@ import yaml
 
 pytest.importorskip("fastapi")
 
+from fastapi import APIRouter, FastAPI, WebSocket
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
-from starlette.routing import Mount, Route
+from starlette.routing import Mount, Route, WebSocketRoute
 
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
@@ -59,6 +60,7 @@ from codekavach.server.db.tenancy import (
 from codekavach.server.rbac import SERVER_PERMISSIONS, Permission, Role, held
 from codekavach.server.results import ScanPaths
 from codekavach.server.state import ServerState
+from tests.support.postgres import fresh_database
 from tests.unit.server.test_route_permissions import _api_routes, _guard
 
 pytestmark = pytest.mark.security
@@ -207,8 +209,15 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
 
 @pytest.fixture(scope="module")
 def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Server]:
-    config = ServerConfig(data_dir=tmp_path_factory.mktemp("authz"), ui_dir=None, workers=1,
-                          sample_dir=None, api_requests_per_minute=0)  # fmt: skip
+    """The server on SQLite, or on PostgreSQL with row-level security when one is offered."""
+    with fresh_database() as url:
+        config = ServerConfig(data_dir=tmp_path_factory.mktemp("authz"), ui_dir=None, workers=1,
+                              sample_dir=None, api_requests_per_minute=0, database_url=url,
+                              row_level_security=url is not None)  # fmt: skip
+        yield from _served_with(config)
+
+
+def _served_with(config: ServerConfig) -> Iterator[Server]:
     with TestClient(create_app(config), follow_redirects=False) as client:
         state: ServerState = client.app.state.server  # type: ignore[attr-defined]
         with state.db.transaction() as session:
@@ -275,7 +284,19 @@ def _served(app: Any) -> dict[str, str | None]:
         elif type(route) is Route:
             for method in (route.methods or set()) - {"HEAD", "OPTIONS"}:
                 found[f"{method} {route.path}"] = None
+    # A web socket carries no method and no guard this walk could read, so it is never skipped.
+    for path in _sockets(app.routes):
+        found[f"WEBSOCKET {path}"] = None
     return found
+
+
+def _sockets(routes: Any) -> Iterator[str]:
+    for route in routes:
+        if isinstance(route, WebSocketRoute):
+            yield route.path
+        inner = getattr(route, "original_router", None)
+        if inner is not None:
+            yield from _sockets(inner.routes)
 
 
 def unclassified(served: dict[str, str | None], rules: list[Rule]) -> tuple[set[str], set[str]]:
@@ -298,6 +319,18 @@ def test_a_new_route_without_a_line_fails_the_check(server: Server) -> None:
     assert unclassified(served, RULES) == ({"GET /api/v1/brand-new"}, set())
     fewer = [rule for rule in RULES if rule.route != "GET /api/v1/users"]
     assert unclassified(_served(server.client.app), fewer)[0] == {"GET /api/v1/users"}
+
+
+def test_a_web_socket_cannot_be_added_unseen() -> None:
+    router = APIRouter(prefix="/api/v1")
+
+    @router.websocket("/live")
+    async def live(_socket: WebSocket) -> None:
+        """Never called."""
+
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    app.include_router(router)
+    assert set(_served(app)) == {"WEBSOCKET /api/v1/live"}
 
 
 def test_the_guard_of_each_route_asks_for_the_permission_listed(server: Server) -> None:

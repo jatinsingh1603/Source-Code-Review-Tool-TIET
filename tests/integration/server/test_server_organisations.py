@@ -19,7 +19,7 @@ from codekavach.server.admin_init import init_admin
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.engine import Database
-from codekavach.server.db.models import Membership, SettingRow, User, utcnow
+from codekavach.server.db.models import Membership, Project, SettingRow, User, utcnow
 from codekavach.server.db.tenancy import (
     ADOPTED_KEY,
     DEFAULT_TENANT,
@@ -246,6 +246,68 @@ def test_server_paths_and_the_server_github_token_are_the_operators(client: Test
     assert refused.status_code == 403
     assert refused.json()["error"]["code"] == "operator_required"
     assert client.post(url, json={"repo": "a/b"}, headers=lead).status_code == 200
+
+
+def test_where_the_server_keeps_a_key_is_the_operators_to_know(
+    client: TestClient, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    key_file = tmp_path_factory.mktemp("secrets") / "agentrouter.key"
+    key_file.write_text("synthetic", encoding="utf-8")
+    config = client.app.state.server.config  # type: ignore[attr-defined]
+    config.provider_key_refs = (f"file:{key_file}",)
+    admin = _login(client, "admin", ADMIN)
+    refs = {"provider_key_refs": {"agentrouter": f"file:{key_file}"}}
+    assert client.put(f"{API}/settings", json=refs, headers=admin).status_code == 200
+    incomplete = {"provider_key_refs": {"openai": "env:OPENAI_API_KEY"}}
+    refused = client.put(f"{API}/settings", json=incomplete, headers=admin)
+    assert refused.status_code == 400
+    assert refused.json()["error"]["code"] == "provider_incomplete"
+    acme = _org(client, admin, "acme")
+    eve = _account(client, admin, "eve")
+    assert _member(client, admin, acme, eve, "admin") == 200
+
+    def row(headers: Headers) -> dict[str, Any]:
+        response = client.get(f"{API}/providers", headers=headers)
+        assert response.status_code == 200, response.text
+        return next(item for item in response.json() if item["id"] == "agentrouter")
+
+    assert row(admin)["key_refs"] == [f"file:{key_file}"]
+    login = _login(client, "eve")
+    for headers in (login, _in(login, acme)):
+        seen = row(headers)
+        assert str(key_file) not in str(seen)
+        assert seen["key_refs"] == ["set by the operator"]
+        assert seen["key_ref_status"] == [
+            {"ref": "set by the operator", "state": "set", "present": True}
+        ]
+
+
+def test_a_server_path_saved_before_the_rule_is_not_read_for_another_organisation(
+    client: TestClient, tmp_path: Path
+) -> None:
+    """Administrators of any organisation could save one; the row must not outlive the fix."""
+    host = tmp_path / "host"
+    host.mkdir()
+    (host / "private.py").write_text("limit = 1\n", encoding="utf-8")
+    admin = _login(client, "admin", ADMIN)
+    acme = _org(client, admin, "acme")
+    state = client.app.state.server  # type: ignore[attr-defined]
+    with state.db.transaction() as session:
+        for name, tenant in (("theirs", acme), ("ours", DEFAULT_TENANT)):
+            session.add(Project(id=name, name=name, source_type="path", source_path=str(host),
+                                tenant_id=tenant))  # fmt: skip
+    outcomes = {}
+    for project, headers in (("theirs", _in(admin, acme)), ("ours", admin)):
+        counted = client.get(f"{API}/projects/{project}/inventory", headers=headers).json()
+        started = client.post(f"{API}/projects/{project}/scans", json={"provider": "mock"},
+                              headers=headers)  # fmt: skip
+        assert started.status_code == 201, started.text
+        scan = started.json()["id"]
+        state.runner.wait(scan, timeout=120)
+        row = client.get(f"{API}/scans/{scan}", headers=headers).json()
+        copied = (state.config.scans_dir / scan / "src" / "private.py").is_file()
+        outcomes[project] = (row["status"], copied, counted["totals"] is not None)
+    assert outcomes == {"theirs": ("failed", False, False), "ours": ("completed", True, True)}
 
 
 def test_the_baseline_of_a_comparison_is_a_scan_of_the_same_project(client: TestClient) -> None:

@@ -31,7 +31,7 @@ from codekavach.core.log import get_logger
 from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow
-from codekavach.server.db.tenancy import visible, where_visible
+from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
@@ -187,7 +187,12 @@ def _source_root(state: ServerState, project: Project) -> tuple[Path, tuple[str,
     ignore: tuple[str, ...]
     if project.source_type == "sample" and config.sample_dir is not None:
         root, ignore = config.sample_dir, SAMPLE_IGNORE
-    elif project.source_type == "path" and config.allow_local_paths and project.source_path:
+    elif (
+        project.source_type == "path"
+        and config.allow_local_paths
+        and tenant_of(project) == DEFAULT_TENANT  # as the scan job requires
+        and project.source_path
+    ):
         root, ignore = Path(project.source_path), COPY_IGNORE
     else:
         return None

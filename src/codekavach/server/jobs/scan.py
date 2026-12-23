@@ -30,7 +30,7 @@ from codekavach.core.log import get_logger
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
 from codekavach.server import vault_access
 from codekavach.server.db.models import FindingRow, Project, ScanRow, Tenant, utcnow
-from codekavach.server.db.tenancy import DEFAULT_TENANT
+from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
 from codekavach.server.insights import carry_triage
 from codekavach.server.jobs.workspace import (
@@ -362,6 +362,11 @@ def _materialise(project: Project, paths: ScanPaths, job: ScanJob) -> GitMetadat
     elif project.source_type == "path":
         if not config.allow_local_paths:
             raise IntakeError("path_source_disabled", "local path sources are disabled")
+        if tenant_of(project) != DEFAULT_TENANT:  # saved before only operators could (ADR-0014)
+            raise IntakeError(
+                "path_source_forbidden",
+                "only a project of the default organisation may read a directory on the server",
+            )
         original = Path(project.source_path or "")
         copy_tree(original, source)
         revision = read_git_metadata(original, check_dirty=True)
