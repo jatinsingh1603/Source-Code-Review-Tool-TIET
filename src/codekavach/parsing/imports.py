@@ -38,6 +38,7 @@ settles is ``internal`` and conservative.
 
 import importlib.resources
 import json
+import posixpath
 import re
 from collections.abc import Callable, Iterable, Mapping
 from functools import cache
@@ -56,6 +57,7 @@ Origin = Literal["internal", "third_party", "stdlib"]
 
 MAX_CONFIG_BYTES: Final = 256 * 1024
 MAX_MODULE_LENGTH: Final = 512
+MAX_EXTENDS: Final = 5
 DATA_PACKAGE: Final = "codekavach.parsing.data"
 _PYTHON_ROOTS: Final = ("", "src")
 _JS_SUFFIXES: Final = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
@@ -810,6 +812,117 @@ def _load_js_config(root: Path) -> _JsConfig:
     return _JsConfig(tuple(patterns), base_url)
 
 
+class PathAliases(NamedTuple):
+    """The module aliases one JavaScript or TypeScript configuration declares.
+
+    ``folder`` is the directory of the configuration and ``base`` its ``baseUrl``, both relative
+    to the project root. ``paths`` maps a pattern with at most one ``*`` to its targets, which are
+    paths relative to the project root.
+    """
+
+    folder: str
+    base: str | None
+    paths: tuple[tuple[str, tuple[str, ...]], ...]
+
+    def candidates(self, module: str) -> list[str]:
+        """The project paths ``module`` can stand for, without a suffix, the closest match first."""
+        found: list[tuple[int, str]] = []
+        for pattern, targets in self.paths:
+            prefix, star, suffix = pattern.partition("*")
+            if star:
+                if len(module) < len(prefix) + len(suffix):
+                    continue
+                if not (module.startswith(prefix) and module.endswith(suffix)):
+                    continue
+                middle = module[len(prefix) : len(module) - len(suffix)]
+            elif module != pattern:
+                continue
+            else:
+                middle = ""
+            found.extend((-len(prefix), target.replace("*", middle, 1)) for target in targets)
+        ordered = [target for _, target in sorted(found, key=lambda item: item[0])]
+        if self.base is not None:
+            ordered.append(f"{self.base}/{module}" if self.base else module)
+        return ordered
+
+
+def _inside(folder: str, relative: str) -> str | None:
+    """``relative`` to ``folder`` as a project path, or ``None`` when it leaves the project."""
+    joined = posixpath.normpath(posixpath.join(folder or ".", relative))
+    if joined.startswith(("..", "/")):
+        return None
+    return "" if joined == "." else joined
+
+
+def _compiler_options(root: Path, config: str, depth: int = 0) -> tuple[dict[str, object], str]:
+    """The ``baseUrl`` and ``paths`` of ``config`` or of the project file it extends.
+
+    The second value is the folder the paths are relative to.
+    """
+    folder = posixpath.dirname(config)
+    target = _contained(root, config)
+    document = _read_json(target) if target is not None else {}
+    options = document.get("compilerOptions")
+    if isinstance(options, dict) and ("paths" in options or "baseUrl" in options):
+        return options, folder
+    extends = document.get("extends")
+    if isinstance(extends, str) and extends.startswith(".") and depth < MAX_EXTENDS:
+        parent = _inside(folder, extends if extends.endswith(".json") else f"{extends}.json")
+        if parent is not None:
+            return _compiler_options(root, parent, depth + 1)
+    return {}, folder
+
+
+def load_path_aliases(root: Path, paths: Iterable[str]) -> tuple[PathAliases, ...]:
+    """The aliases that apply to the project files ``paths``, the deepest folder first.
+
+    ``tsconfig.json`` and ``jsconfig.json`` give ``baseUrl`` and ``paths``, ``package.json`` its
+    ``imports`` map. The files are untrusted data: read with the size cap, parsed as JSON and never
+    followed outside the project.
+    """
+    folders = {""}
+    for path in paths:
+        folder = posixpath.dirname(path)
+        while folder and folder not in folders:
+            folders.add(folder)
+            folder = posixpath.dirname(folder)
+    found: list[PathAliases] = []
+    for folder in sorted(folders, key=lambda item: (-item.count("/") - bool(item), item)):
+        prefix = f"{folder}/" if folder else ""
+        for name in ("tsconfig.json", "jsconfig.json"):
+            options, origin = _compiler_options(root, f"{prefix}{name}")
+            declared = options.get("baseUrl")
+            base = _inside(origin, declared) if isinstance(declared, str) else None
+            relative_to = origin if base is None else base
+            mapping = options.get("paths")
+            entries = _alias_targets(mapping if isinstance(mapping, dict) else {}, relative_to)
+            if entries or base is not None:
+                found.append(PathAliases(folder, base, entries))
+        package = _contained(root, f"{prefix}package.json")
+        imports = _read_json(package).get("imports") if package is not None else None
+        if isinstance(imports, dict):
+            entries = _alias_targets(imports, folder)
+            if entries:
+                found.append(PathAliases(folder, None, entries))
+    return tuple(found)
+
+
+def _alias_targets(
+    mapping: Mapping[object, object], folder: str
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each pattern with its targets as project paths; targets outside the project are dropped."""
+    entries: list[tuple[str, tuple[str, ...]]] = []
+    for pattern, value in mapping.items():
+        options = value if isinstance(value, list) else [value]
+        if isinstance(value, dict):  # conditional imports: { "default": "./src/x.js" }
+            options = list(value.values())
+        targets = [_inside(folder, item) for item in options if isinstance(item, str)]
+        kept = tuple(target for target in targets if target)
+        if isinstance(pattern, str) and kept:
+            entries.append((pattern, kept))
+    return tuple(entries)
+
+
 _RESOLVABLE: Final = frozenset(
     {
         Language.PYTHON,
@@ -1275,12 +1388,14 @@ __all__ = [
     "ImportRef",
     "ImportResolver",
     "Origin",
+    "PathAliases",
     "RawImport",
     "UnsupportedLanguage",
     "attach_imports",
     "c_header_names",
     "cpp_header_names",
     "extract_imports",
+    "load_path_aliases",
     "node_builtin_names",
     "php_builtin_names",
     "python_stdlib_names",
