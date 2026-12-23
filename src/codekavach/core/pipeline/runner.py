@@ -291,9 +291,8 @@ def _record_fallback(state_dir: Path, scan_id: str, settings: Settings) -> None:
     """Keep with the scan why ``auto`` fell back to ``mock``, for the summary and the report."""
     if not settings.llm.enabled or settings.privacy.level is PrivacyLevel.L0:
         return
-    reason = settings.llm.select_provider()[2]
-    if reason is not None:
-        add_notices(state_dir, scan_id, [fallback_notice(reason)])
+    if settings.llm.select_provider()[2] is not None:
+        add_notices(state_dir, scan_id, [fallback_notice(settings.llm.passed_over())])
 
 
 def run_scan(

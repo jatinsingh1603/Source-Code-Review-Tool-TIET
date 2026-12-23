@@ -200,9 +200,10 @@ def _llm_rules(data: Mapping[str, Any], policy: OrgPolicy, name: str) -> list[Vi
                     clamp_to=False,
                 )
             )
-        if rules.allowed_base_url_hosts is not None and provider.is_remote:
-            host = (provider.host or "").lower()
-            if provider.base_url is None:
+        # The host decides, not the trust tier: a tier is what the configuration says of itself.
+        if rules.allowed_base_url_hosts is not None and not is_loopback_host(provider.host):
+            host = (provider.host or "").lower()  # base_url, or the vendor's own endpoint
+            if not host:
                 found.append(
                     Violation(
                         f"{key}.base_url",
@@ -214,7 +215,7 @@ def _llm_rules(data: Mapping[str, Any], policy: OrgPolicy, name: str) -> list[Vi
                         clamp_to=False,
                     )
                 )
-            elif host not in allowed_hosts and not is_loopback_host(host):
+            elif host not in allowed_hosts:
                 found.append(
                     Violation(
                         f"{key}.base_url",

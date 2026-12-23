@@ -216,3 +216,18 @@ def test_a_blocked_probe_is_not_reported_as_a_bad_answer(
     assert probe(remote_off)["reason_code"] == "remote_not_allowed"
     answered = {"kind": "openai-compatible", "base_url": "http://127.0.0.1:9/v1"}
     assert probe(configured(answered))["reason_code"] == "bad_response"  # it did answer: "{}"
+
+
+def test_zero_retention_is_enforced_by_the_guard_too(probe: Callable[..., dict[str, Any]]) -> None:
+    """Whoever names the provider: the choice of the scan is not the only check."""
+
+    def required(**fields: Any) -> Settings:
+        found = configured({"kind": "anthropic", **fields}, "api.anthropic.com")
+        llm = found.llm.model_copy(update={"require_zero_retention": True})
+        return found.model_copy(update={"llm": llm})
+
+    assert dispatch(required()) == ("provider_not_allowed", [])
+    assert dispatch(required(zero_retention=True)) == (None, ["api.anthropic.com"])
+    data = probe(required())
+    assert data["reason_code"] == "zero_retention_required"
+    assert "zero_retention = true" in data["hint"]

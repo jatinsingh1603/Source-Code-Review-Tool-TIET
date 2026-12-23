@@ -63,7 +63,7 @@ Three things to settle before you use it for client code:
 
 - **It is an additional data processor.** AgentRouter is a gateway, not the vendor of the model. It receives every payload, and so does the vendor behind it. Your client's agreement must cover both.
 - **Its terms are not verified.** Nobody in this project has read AgentRouter's retention and training terms, so CodeKavach states none. The recorded conformance answer of the gateway said `store: true` although the request asked for `store: false`; when an answer says so, the scan [warns about it](#notices-about-the-model-review).
-- **The preset identifies itself as another client.** It sends the client identification headers of the Codex CLI (`user-agent: codex_cli_rs/0.50.0` and `originator: codex_cli_rs`), because the gateway refuses other clients. Confirm with the operator of the gateway that this is permitted for your account. No other provider or preset sends such headers.
+- **The preset identifies itself as another client.** It sends the client identification headers of the Codex CLI (`user-agent: codex_cli_rs/0.50.0` and `originator: codex_cli_rs`), because the gateway refuses other clients. Confirm with the operator of the gateway that this is permitted for your account. No other provider or preset sends such headers, and the preset does not send them to another host when you change its `base_url`.
 
 The model of the preset is not offered to every key. When the gateway says that it is not, the error names the setting: `llm.providers.agentrouter.model`, or `--model` for one run.
 
@@ -95,7 +95,7 @@ providers:              # by provider id; kinds: and presets: work too
     checked: 2026-12-01
 ```
 
-The file changes the wording only. To let `llm.require_zero_retention` accept a provider, set `zero_retention = true` on it.
+An entry under `kinds:` or `presets:` that names no `hosts` replaces the shipped one for the vendor's own hosts. The file changes the wording only. To let `llm.require_zero_retention` accept a provider, set `zero_retention = true` on it.
 
 ### Configuring any provider
 
@@ -160,7 +160,7 @@ provider_host_allowlist = ["10.0.0.5"]
 
 Every address the host name resolves to must be loopback or private (10/8, 172.16/12, 192.168/16, fc00::/7). The request goes to the address that was checked, directly and not through a proxy, so a name that is re-pointed afterwards changes nothing. Plain HTTP to a public address is refused whatever the settings say (`public_address_not_allowed`).
 
-A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach.
+A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach. Over HTTPS too, a `local` provider that is not at a loopback address must be on the allow-list, and its name must resolve to loopback or private addresses only.
 
 ### Request settings
 
@@ -179,6 +179,7 @@ These exist in `options` only:
 | `structured_mode` | Pins how the answer's shape is asked for: `json_schema` (the default where it exists), `tool` (a strict tool the model may call), `forced_tool` (for Claude models older than structured outputs), `json_object` or `prompt`. The [provider reference](../reference/providers.md) lists the modes of each kind. |
 | `context_window` | The model's context window in tokens, for a model whose window differs from the adapter's assumption. A prompt that does not fit is not sent. For Ollama it is also the upper limit of `num_ctx`; the default is 32768. |
 | `wire_api` | `responses` or `chat`, for `openai`, `openai-compatible`, `litellm`, `xai` and `azure-openai`. |
+| `data_collection` | For OpenRouter only: `deny` (the default) asks it to use only companies that neither keep nor train on requests, `allow` lifts that. With `zero_retention = true` on the provider the request also asks for zero-retention endpoints only (`zdr`). |
 
 When a provider answers 400 or 422, the request is sent once more in another form: without the setting the answer names, or with the next weaker structured mode. It passes the egress guard and the ledger again, so the ledger shows both requests. What worked is used for the rest of the scan. After two such attempts without success no more are made. A mode you pinned is not changed.
 
@@ -221,7 +222,7 @@ Three things change what the verdicts of a scan are worth, so they are said by t
 
 | Code | Meaning | What to do |
 |------|---------|------------|
-| `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message gives the reason: none configured, remote not allowed, zero retention required, or no key. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
+| `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message names each provider that was passed over and the reason: remote not allowed, zero retention required, or no key; or that none is configured. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
 | `model_not_available` | The provider answered that it does not know the model, or does not offer it to your key. Such an answer is not retried. If the model has not answered before, no further candidate is sent. | Set `llm.providers.<id>.model` (or `--model` for one run) to a model your key may use. |
 | `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
 

@@ -26,6 +26,8 @@ Every hosted provider was described with one sentence: check the vendor's terms.
 4. An intermediary is in the `public` trust tier unless the operator writes `trust_tier`. For LiteLLM this changes the default: a proxy at `127.0.0.1` was local by its address and is not any more, because the address says nothing about the models behind it.
 5. The operator can replace entries with `llm.provider_terms_file`. The setting is restricted, so a scanned repository cannot describe a provider as harmless. The file changes wording only; `zero_retention` and `trust_tier` stay the settings that permit something.
 
+6. OpenRouter lets a request exclude companies that keep or train on it. Requests to `openrouter.ai` carry `provider.data_collection = "deny"` ([OpenRouter documentation](https://openrouter.ai/docs/guides/routing/provider-selection)), and `provider.zdr = true` when the provider is declared `zero_retention`. If no company is left, OpenRouter refuses the request; an operator who accepts that a model's host keeps requests writes `options.data_collection = "allow"`.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: a consent is given for a named recipient with known terms, and the attestation records who received payloads.

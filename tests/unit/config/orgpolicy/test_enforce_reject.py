@@ -124,7 +124,26 @@ def test_remote_provider_without_base_url() -> None:
     rule_policy = policy(llm={"allowed_base_url_hosts": ["llm.example.test"]})
     anthropic = data(llm={"providers": {"a": {"kind": "anthropic", "model": "m"}}})
     [violation] = check_policy(anthropic, rule_policy)
+    assert "does not allow host api.anthropic.com (provider 'a')" in violation.message
+    assert (
+        check_policy(anthropic, policy(llm={"allowed_base_url_hosts": ["api.anthropic.com"]})) == []
+    )
+    # no endpoint at all: there is no host to check
+    bridge = data(llm={"providers": {"a": {"kind": "cli-bridge", "model": "m", "command": ["x"]}}})
+    [violation] = check_policy(bridge, rule_policy)
     assert "set base_url explicitly so that the host can be checked" in violation.message
+
+
+def test_a_trust_tier_does_not_exempt_a_host_from_the_policy() -> None:
+    rule_policy = policy(llm={"allowed_base_url_hosts": ["llm.example.test"]})
+    entry = {
+        "kind": "openai-compatible", "model": "m", "trust_tier": "local",
+        "base_url": "https://elsewhere.example.test/v1",
+    }  # fmt: skip
+    [violation] = check_policy(data(llm={"providers": {"a": entry}}), rule_policy)
+    assert "does not allow host elsewhere.example.test" in violation.message
+    here = {**entry, "base_url": "http://127.0.0.1:8000/v1"}
+    assert check_policy(data(llm={"providers": {"a": here}}), rule_policy) == []
 
 
 def test_floor_and_never_send_are_additions() -> None:

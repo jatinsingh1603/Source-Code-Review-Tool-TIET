@@ -424,6 +424,8 @@ class EgressGuard:
             return False
         if provider.is_remote and not settings.llm.allow_remote:
             return False
+        if settings.llm.require_zero_retention and not provider.retains_nothing:
+            return False
         allowlist = settings.privacy.egress.provider_host_allowlist
         return endpoint_problem(provider, allowlist) is None
 

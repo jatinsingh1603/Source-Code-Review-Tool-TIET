@@ -23,6 +23,11 @@ UNKNOWN = {
     "ollama": (404, {"error": "model 'm-1' not found"}),
     "gemini": (404, {"error": {"message": "models/m-1 is not found for API version v1"}}),
     "bedrock": (400, {"message": "The provided model identifier is invalid."}),
+    "new-api token": (
+        403,
+        {"error": {"message": "This token has no access to model m-1"}},
+    ),
+    "new-api token, Chinese": (403, {"error": {"message": "该令牌无权访问模型 m-1"}}),
     "openai-compatible": (404, {"message": "The model `m-1` does not exist."}),
 }
 OTHER = {
@@ -30,6 +35,7 @@ OTHER = {
     "wrong path": (404, {"error": {"message": "Not Found"}}),
     "setting": (400, {"error": {"message": "temperature is not supported with this model"}}),
     "key": (401, {"error": {"message": "model_not_found"}}),
+    "permission": (403, {"error": {"message": "You have no access to this resource"}}),
     "rate": (429, {"error": {"message": "No available channel for model m-1"}}),
     "answered": (200, {"error": "model 'm-1' not found"}),
 }

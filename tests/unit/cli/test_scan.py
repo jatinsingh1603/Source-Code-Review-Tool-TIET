@@ -144,11 +144,11 @@ _FALLBACKS = {
     ),
     "zero_retention_required": (
         f"[llm]\nallow_remote = true\nrequire_zero_retention = true\n{_REMOTE}",
-        "llm.require_zero_retention is true",
+        "provider cloud is not declared zero_retention, which llm.require_zero_retention",
     ),
     "no_key_available": (
         f'{_LOCAL}api_key = "env:CK_TEST_UNSET_KEY"\n',
-        "the API key of the configured provider is not set",
+        "the API key of provider lab is not set",
     ),
 }
 

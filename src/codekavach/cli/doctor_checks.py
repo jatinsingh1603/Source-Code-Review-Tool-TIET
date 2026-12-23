@@ -888,8 +888,10 @@ def _local_only_probe(settings: "Settings") -> Probe:
         problems: list[JsonValue] = []
         details: dict[str, JsonValue] = {}
         if settings.llm.enabled:
-            provider_id, provider, _reason = settings.llm.select_provider()
+            provider_id, provider, reason = settings.llm.select_provider()
             details["provider"] = provider_id
+            if reason is not None:  # why auto chose mock
+                details["fallback_reason"] = reason
             if provider.is_remote:
                 problems.append(f"llm provider {provider_id} is remote")
             if settings.llm.allow_remote:

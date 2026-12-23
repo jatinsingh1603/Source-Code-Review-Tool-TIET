@@ -35,7 +35,7 @@ uv run codekavach scan PATH --provider mock                    # scan your own p
 uv run codekavach serve --host 127.0.0.1 --port 8080       # dashboard at http://127.0.0.1:8080
 ```
 
-The sample project **KavachBank (sample)** is ready to scan in the dashboard. Without a key, scan with the `mock` or `replay` provider; nothing leaves the machine. With a key: `uv run codekavach scan PATH --provider agentrouter --accept-egress`.
+The sample project **KavachBank (sample)** is ready to scan in the dashboard. Without a key, scan with the `mock` or `replay` provider; nothing leaves the machine. With a key: `uv run codekavach scan PATH --provider agentrouter --accept-egress`. AgentRouter is a gateway: it receives every payload in addition to the vendor of the model, and its terms have not been verified by this project. Read [Using AgentRouter](docs/guide/providers.md#using-agentrouter) before you send client code.
 
 ## Documentation
 

@@ -8,7 +8,7 @@ Notices are kept with the scan (``codekavach.core.store.usage``) and shown by th
 its JSON, the server's scan record and the report, so that all four say the same.
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final
@@ -17,15 +17,14 @@ MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
 RESPONSE_STORED: Final = "response_stored_by_provider"
 
+_NO_PROVIDER: Final = "no provider is configured and enabled"
 _FALLBACK_REASONS: Final[Mapping[str, str]] = MappingProxyType(
     {
-        "no_provider_configured": "no provider is configured",
-        "remote_not_allowed": ("the configured provider is remote and llm.allow_remote is false"),
+        "remote_not_allowed": "{ids} may not be used while llm.allow_remote is false",
         "zero_retention_required": (
-            "llm.require_zero_retention is true and the configured provider is not declared "
-            "zero_retention"
+            "{ids} is not declared zero_retention, which llm.require_zero_retention demands"
         ),
-        "no_key_available": "the API key of the configured provider is not set",
+        "no_key_available": "the API key of {ids} is not set",
     }
 )
 
@@ -38,9 +37,19 @@ class Notice:
     message: str
 
 
-def fallback_notice(reason: str) -> Notice:
-    """Why ``llm.default_provider = "auto"`` chose ``mock``, and what its verdicts are worth."""
-    why = _FALLBACK_REASONS.get(reason, reason)
+def fallback_notice(passed_over: Sequence[tuple[str, str]]) -> Notice:
+    """Why ``llm.default_provider = "auto"`` chose ``mock``, and what its verdicts are worth.
+
+    ``passed_over`` holds the id and the reason of each provider that ``auto`` could not use
+    (``LLMSettings.passed_over``); none means that no provider is configured.
+    """
+    by_reason: dict[str, list[str]] = {}
+    for provider_id, reason in passed_over:
+        by_reason.setdefault(reason, []).append(provider_id)
+    why = "; ".join(
+        _FALLBACK_REASONS[reason].format(ids=f"provider {' and '.join(ids)}")
+        for reason, ids in by_reason.items()
+    ) or _NO_PROVIDER  # fmt: skip
     return Notice(
         MOCK_FALLBACK,
         f"The offline mock provider was used because {why}. Its verdicts are illustrative: no "

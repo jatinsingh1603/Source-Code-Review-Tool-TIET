@@ -81,9 +81,14 @@ REASON_HINTS: Final[Mapping[str, str]] = {
         '`trust_tier = "private"`'
     ),
     "public_address_not_allowed": (
-        "plain http is refused because the host resolves to a public address; use https"
+        "the host resolves to a public address, where neither plain http nor "
+        '`trust_tier = "local"` is accepted; use https and leave trust_tier out'
     ),
     "remote_not_allowed": "set llm.allow_remote = true, or test a local provider",
+    "zero_retention_required": (
+        "llm.require_zero_retention is true: set zero_retention = true on this provider when your "
+        "contract says so"
+    ),
     "consent_missing": "approve egress to this provider: `codekavach privacy consent grant`",
     "level_not_permitted": "privacy.level is weaker than this provider's trust tier permits",
     "rate_limited": "the provider throttled the probe; try again later",

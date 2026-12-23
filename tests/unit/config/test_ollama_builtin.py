@@ -52,6 +52,8 @@ def settings(monkeypatch: pytest.MonkeyPatch, *hosts: str, **env: str) -> Settin
         ("a b", None),
         ("http://ollama?x=1", None),
         ("[::1", None),
+        ("0x7f.1", "http://127.0.0.1:11434"),
+        ("999.1.1.1", None),  # no address, and pydantic refuses it: it must not stop a start
     ],
 )
 def test_the_address_is_read_as_ollama_reads_it(raw: str, url: str | None) -> None:
@@ -100,6 +102,8 @@ def test_the_tier_follows_the_address(
         {"CODEKAVACH_OLLAMA_MODEL": MODEL},
         {"OLLAMA_HOST": "ftp://x", "CODEKAVACH_OLLAMA_MODEL": MODEL},
         {"OLLAMA_HOST": " ", "CODEKAVACH_OLLAMA_MODEL": " "},
+        {"OLLAMA_HOST": "999.1.1.1", "CODEKAVACH_OLLAMA_MODEL": MODEL},
+        {"OLLAMA_HOST": "ollama", "CODEKAVACH_OLLAMA_TRUST_TIER": "mine"},
     ],
 )
 def test_half_a_configuration_adds_nothing_and_breaks_nothing(
@@ -134,7 +138,7 @@ def test_a_configured_entry_wins_and_auto_never_picks_the_built_in_one(
 
 
 def test_a_wrong_tier_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(ValueError, match="trust_tier"):
+    with pytest.raises(ValueError, match=r"CODEKAVACH_OLLAMA_TRUST_TIER.*local, private or public"):
         settings(
             monkeypatch,
             OLLAMA_HOST="ollama",

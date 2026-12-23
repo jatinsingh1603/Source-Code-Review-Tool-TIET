@@ -22,7 +22,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from codekavach.config import Settings
-from codekavach.config.provider_terms import recipient_of
+from codekavach.config.provider_terms import recipient_of, recorded_tier
 from codekavach.core.log import get_logger
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.enums import PrivacyLevel, TrustTier
@@ -305,6 +305,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         reader = None
     if store is None and not entries:
         raise UnknownScanError(f"nothing is stored about scan {scan_id!r}")
+    if entries and provider:
+        tier = recorded_tier(provider, settings)  # of the scan's provider, not of today's default
 
     payload_levels: list[PrivacyLevel] = []
     placeholders: Counter[str] = Counter()

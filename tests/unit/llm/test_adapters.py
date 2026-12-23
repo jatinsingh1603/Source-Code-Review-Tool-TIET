@@ -312,7 +312,43 @@ def test_an_overridden_preset_url_is_not_implicitly_allowed() -> None:
         {"preset": "agentrouter", "base_url": "https://elsewhere.example/v1"}
     )
     assert moved.preset_host is None
+    # what identifies the client to that gateway is sent to no other host
+    assert not [name for name in moved.options if name.startswith("header:")]
+    assert moved.options["wire_api"] == "responses"
+    own = ProviderSettings.model_validate(
+        {"preset": "agentrouter", "base_url": "https://agentrouter.org/v1/"}
+    )
+    assert own.options["header:originator"] == "codex_cli_rs"
     assert PRESETS["agentrouter"].kind is ProviderKind.OPENAI
+
+
+@pytest.mark.parametrize("wire", ["chat", "responses"])
+def test_openrouter_is_asked_for_no_retention_and_no_training(
+    monkeypatch: pytest.MonkeyPatch, wire: str
+) -> None:
+    monkeypatch.setenv("OPENROUTER_API_KEY", "synthetic")
+
+    def body(**fields: Any) -> dict[str, Any]:
+        options = {"wire_api": wire, **fields.pop("options", {})}
+        entry = {"preset": "openrouter", "model": "m-1", "options": options, **fields}
+        adapter = build_adapter("p", ProviderSettings.model_validate(entry))
+        found: dict[str, Any] = json.loads(adapter.prepare(TASK, payload()).body)
+        return found
+
+    assert body()["provider"] == {"data_collection": "deny"}
+    assert body(zero_retention=True)["provider"] == {"data_collection": "deny", "zdr": True}
+    allowed = body(options={"data_collection": "allow"})
+    assert allowed["provider"] == {"data_collection": "allow"}
+    assert "provider" not in body(base_url="https://gateway.example.test/v1")
+
+
+def test_data_collection_is_refused_where_it_does_nothing() -> None:
+    entry = {"kind": "openai", "model": "m", "options": {"data_collection": "deny"}}
+    with pytest.raises(ValueError, match=r"read for openrouter\.ai only"):
+        LLMSettings.model_validate({"providers": {"p": entry}})
+    router = {"preset": "openrouter", "model": "m", "options": {"data_collection": "no"}}
+    with pytest.raises(ValueError, match="deny or allow"):
+        LLMSettings.model_validate({"providers": {"p": router}})
 
 
 def test_vertex_needs_project_and_location() -> None:

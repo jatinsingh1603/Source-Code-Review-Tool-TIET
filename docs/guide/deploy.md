@@ -78,7 +78,7 @@ CODEKAVACH_LLM__PROVIDERS__GATEWAY__MODEL=qwen2.5-coder-32b
 CODEKAVACH_LLM__PROVIDERS__GATEWAY__API_KEY=env:OPENAI_API_KEY
 ```
 
-Run `docker compose up -d` again. The provider appears on the Providers page, where **Run health checks** sends a constant test request. Which hosts are permitted without being listed is in the [provider guide](providers.md#configuring-any-provider). `GITHUB_TOKEN` in `.env` lets the server read private repositories and post findings.
+Keep the keys in `.env`: a key variable written in `.env.providers` is ignored, because the compose file sets each of them from `.env`. Run `docker compose up -d` again. The provider appears on the Providers page, where **Run health checks** sends a constant test request. Which hosts are permitted without being listed is in the [provider guide](providers.md#configuring-any-provider). `GITHUB_TOKEN` in `.env` lets the server read private repositories and post findings.
 
 ### Local model (profile `local-llm`)
 

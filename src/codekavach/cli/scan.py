@@ -102,6 +102,7 @@ class ProviderChoice:
     remote: bool
     model: str | None
     fallback_reason: str | None = None  # why ``auto`` chose ``mock``
+    passed_over: tuple[tuple[str, str], ...] = ()  # the providers it could not use, with why
 
 
 @dataclass(frozen=True)
@@ -291,6 +292,7 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
         model=llm.model or provider.model,
         # at L0 nothing is prepared for a model, so it does not matter which one was chosen
         fallback_reason=reason if str(cli_ctx.privacy_level.value) != "L0" else None,
+        passed_over=llm.passed_over(),
     )
 
 
@@ -314,7 +316,7 @@ def _announce_fallback(out: Output, provider: ProviderChoice) -> None:
     from codekavach.core.notices import fallback_notice  # noqa: PLC0415
 
     if provider.fallback_reason is not None:
-        notice = fallback_notice(provider.fallback_reason)
+        notice = fallback_notice(provider.passed_over)
         out.warn(notice.code, notice.message, hint=FALLBACK_HINTS.get(provider.fallback_reason))
 
 

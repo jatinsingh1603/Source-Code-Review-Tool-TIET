@@ -45,6 +45,7 @@ Highest priority first.
 
 - Vulnerabilities in `fixtures/kavachbank/` and other deliberately vulnerable samples. They are vulnerable on purpose.
 - Missed detections and false positives. These are ordinary bugs: please open a normal issue.
+- What a model provider or a gateway does with the payloads you chose to send it. A gateway such as AgentRouter is an additional data processor; [the provider guide](docs/guide/providers.md#what-a-provider-does-with-payloads) says what is known of each. A wrong statement there is an ordinary bug.
 - Findings that require an already compromised client machine or a malicious administrator.
 - Vulnerabilities in third-party engines or providers themselves. Report them upstream, and tell us if our integration makes them worse.
 - Output of automated scanners without a demonstrated impact.

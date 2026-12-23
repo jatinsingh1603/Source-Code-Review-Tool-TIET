@@ -36,7 +36,7 @@ The file is TOML 1.0 named `policy.toml`. Every rule is optional; a rule that is
 | `llm.allow_remote` | boolean | False forbids every remote provider. | `allow_remote = false` |
 | `llm.allowed_kinds` | list of provider kinds | Provider kinds that may be configured. | `allowed_kinds = ["ollama", "azure-openai"]` |
 | `llm.allowed_providers` | list of ids | Provider ids that may be used; an empty list means any id. | `allowed_providers = ["internal"]` |
-| `llm.allowed_base_url_hosts` | list of hosts | Hosts that a remote provider's `base_url` may point at. A remote provider without an explicit `base_url` is refused so that the host can be checked. | `allowed_base_url_hosts = ["llm.internal.examplebank.example"]` |
+| `llm.allowed_base_url_hosts` | list of hosts | Hosts that a provider may send to: that of its `base_url`, or of the vendor's own endpoint when it has none. A loopback address is always permitted; a `trust_tier` exempts no other host. | `allowed_base_url_hosts = ["llm.internal.examplebank.example"]` |
 | `integrations.allow_github` | boolean | False forbids the GitHub integration. | `allow_github = false` |
 | `integrations.allowed_github_api_hosts` | list of hosts | Hosts that `integrations.github.api_url` may point at. | `allowed_github_api_hosts = ["api.github.com"]` |
 | `project_config.allow_trust` | boolean | False ignores every way of trusting a project file. | `allow_trust = false` |

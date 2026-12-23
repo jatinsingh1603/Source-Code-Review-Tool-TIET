@@ -157,16 +157,28 @@ def scan_env(home: Path, passphrase_env: str) -> dict[str, str]:
 
 
 def load_scan_settings(paths: ScanPaths, home: Path, passphrase_env: str) -> "Settings":
-    """The settings a stored scan ran with (overrides re-applied)."""
-    from codekavach.config import load_settings  # noqa: PLC0415
+    """The settings a stored scan ran with (overrides re-applied).
+
+    Reading a result asks no model. When the provider the scan used has been removed or may not be
+    used any more, the settings are read with the model review off, so that the scan still opens.
+    """
+    from codekavach.config import ConfigError, load_settings  # noqa: PLC0415
 
     overrides: dict[str, Any] = {}
     if paths.settings_json.is_file():
         overrides = json.loads(paths.settings_json.read_text(encoding="utf-8"))
-    loaded = load_settings(
-        target=paths.source, env=scan_env(home, passphrase_env), cli_overrides=overrides or None
-    )
-    return loaded.settings
+    env = scan_env(home, passphrase_env)
+    try:
+        return load_settings(target=paths.source, env=env, cli_overrides=overrides or None).settings
+    except ConfigError as error:
+        codes = sorted({str(issue.code) for issue in error.issues})
+        _log.warning("scan_settings_without_provider", codes=codes)
+    llm = {
+        **(overrides.get("llm") or {}), "enabled": False, "default_provider": "auto", "model": None,
+    }  # fmt: skip
+    return load_settings(
+        target=paths.source, env=env, cli_overrides={**overrides, "llm": llm}
+    ).settings
 
 
 def read_findings(paths: ScanPaths, core_scan_id: str) -> "list[Finding]":

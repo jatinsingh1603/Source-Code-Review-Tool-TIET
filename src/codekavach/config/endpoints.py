@@ -9,12 +9,14 @@ to) before it sends.
 
 * **https** to a host that is on ``privacy.egress.provider_host_allowlist`` or that belongs to the
   unchanged endpoint of a preset. A provider without a ``base_url`` uses its vendor's fixed
-  endpoint (``ProviderSettings.endpoint``), and that host must be listed like any other.
+  endpoint (``ProviderSettings.endpoint``), and that host must be listed like any other. A
+  ``local`` tier does not change this: only a loopback host needs no entry, and the transport
+  refuses a local provider whose name resolves to a public address.
 * **plain http** to the machine itself for a local provider. To any other host only when all four
   hold: ``allow_insecure_http = true``, the host is on the allow-list, ``trust_tier`` is written
   out as ``private`` or ``local``, and the address is private or loopback.
-* **An address instead of a name** only for a provider that is local, or whose tier is written out
-  as ``private`` and whose address is in a private range.
+* **An address instead of a name** only for a provider whose tier is ``local`` or written out as
+  ``private``, and only an address in a private range.
 """
 
 from collections.abc import Sequence
@@ -72,13 +74,15 @@ def target_problem(
     tier = provider.effective_trust_tier
     local = tier is TrustTier.LOCAL
     literal = is_address_literal(host)
-    if literal and not local and not (tier is TrustTier.PRIVATE and is_private_host(host)):
+    if literal and (tier not in _EXPLICIT_TIERS or not is_private_host(host)):
         return EndpointProblem.IP_LITERAL
     if scheme == "http":
         return _http_problem(host, provider, allowlist, literal=literal, local=local)
     if scheme != "https":
         return EndpointProblem.SCHEME
-    if local or host_allowed(host, allowlist) or host == provider.preset_host:
+    if local and is_loopback_host(host):
+        return None
+    if host_allowed(host, allowlist) or host == provider.preset_host:
         return None
     return EndpointProblem.HOST
 

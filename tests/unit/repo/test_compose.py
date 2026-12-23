@@ -213,6 +213,9 @@ def test_env_example_and_the_compose_file_name_the_same_variables() -> None:
 def test_further_providers_come_from_a_file_that_is_never_committed_or_built_in() -> None:
     (extra,) = _compose()["services"]["codekavach"]["env_file"]
     assert extra == {"path": ".env.providers", "required": False}
+    # "environment" wins over "env_file", so a key written there would be silently emptied
+    guide = (ROOT / "docs" / "guide" / "deploy.md").read_text(encoding="utf-8")
+    assert "a key variable written in `.env.providers` is ignored" in guide
     for ignore in (".gitignore", ".dockerignore"):
         assert ".env.*" in (ROOT / ignore).read_text(encoding="utf-8").splitlines()
 

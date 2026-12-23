@@ -28,7 +28,7 @@ field raises ``ProviderRefused``.
 
 from typing import Any, ClassVar, Final
 
-from codekavach.config.models.llm import ProviderKind
+from codekavach.config.models.llm import OPENROUTER_HOST, ProviderKind
 from codekavach.llm.providers.base import ProviderCapabilities, StructuredMode
 from codekavach.llm.providers.http import HttpProvider, schema_name
 from codekavach.llm.providers.request import RequestSettings
@@ -44,7 +44,26 @@ _STRICT_MODES: Final = (
 )
 
 
-class OpenAIResponsesProvider(HttpProvider):
+class OpenAIStyleProvider(HttpProvider):
+    """What the two OpenAI wire formats share."""
+
+    def no_retention(self) -> dict[str, Any]:
+        """The fields that ask a gateway for no retention and no training, where it has them.
+
+        OpenRouter chooses among companies that serve a model: ``data_collection: deny`` leaves
+        out those that keep or train on requests, and ``zdr`` those without zero retention.
+        """
+        if self._settings.host != OPENROUTER_HOST:
+            return {}
+        wanted: dict[str, Any] = {
+            "data_collection": str(self._options.get("data_collection", "deny"))
+        }
+        if self._settings.zero_retention:
+            wanted["zdr"] = True
+        return {"provider": wanted}
+
+
+class OpenAIResponsesProvider(OpenAIStyleProvider):
     """The OpenAI Responses API (``/responses``)."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.OPENAI
@@ -70,6 +89,7 @@ class OpenAIResponsesProvider(HttpProvider):
             "max_output_tokens": request.max_output_tokens,
             "stream": False,
             "store": False,
+            **self.no_retention(),
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
             document["text"] = {
@@ -96,7 +116,7 @@ class CompatibleResponsesProvider(OpenAIResponsesProvider):
     needs_key: ClassVar[bool] = False
 
 
-class OpenAIChatProvider(HttpProvider):
+class OpenAIChatProvider(OpenAIStyleProvider):
     """Chat Completions (``/chat/completions``), for OpenAI and every compatible server."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.OPENAI_COMPATIBLE
@@ -130,6 +150,7 @@ class OpenAIChatProvider(HttpProvider):
             ],
             limit: request.max_output_tokens,
             "stream": False,
+            **self.no_retention(),
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
             document["response_format"] = {

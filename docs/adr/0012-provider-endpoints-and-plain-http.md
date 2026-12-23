@@ -45,12 +45,15 @@ Options 2 and 4.
 
 The transport resolves the name for each such request, checks all addresses and connects to those addresses, with the name in the `Host` header. It does not resolve the name a second time, so an answer that changes after the check (DNS rebinding) has no effect. Such a request never goes through the configured proxy, which could otherwise carry clear text out of the network. If a connection cannot be made the next checked address is tried; once a connection exists the body is not sent again.
 
-An IP address in `base_url` is accepted for a provider whose tier is written out as `private` when the address is in a private range, over HTTPS or under the rule above.
+An IP address in `base_url` is accepted for a provider whose tier is written out as `private` or `local` when the address is in a private range, over HTTPS or under the rule above.
+
+**A `local` tier must be true of the address.** `trust_tier = "local"` lifts consent, `allow_remote = false` and the stricter privacy floor. Over HTTPS it was accepted for any host, so one wrong line could send lightly prepared payloads to a public address without a question. A local provider at a host that is not loopback must now be on the allow-list like any other, every address of the name must be loopback or private, and the request goes to the checked address; the certificate is still verified for the name. Otherwise the request is refused with `public_address_not_allowed`.
 
 ### Consequences (positive, negative, neutral)
 
 - Positive: the documented examples work, self-hosted models work, and a blocked request names the setting.
 - Negative: a vendor used without its preset needs one more line of configuration. The payload crosses the operator's network unencrypted when plain HTTP is accepted, and anyone on that network segment can read it.
+- Negative: a `local` provider that is reached over HTTPS by a name needs its host on the allow-list, which it did not before.
 - Neutral: a stored consent now records the vendor's host instead of an empty one, so consent given for such a provider is asked for once more.
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)

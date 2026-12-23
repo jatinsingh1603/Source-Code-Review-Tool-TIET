@@ -83,6 +83,8 @@ def _refusal_reason(provider_id: str, settings: Settings, result: Dispatch) -> s
         provider = settings.llm.providers[provider_id]
         if provider.is_remote and not settings.llm.allow_remote:
             return "remote_not_allowed"
+        if settings.llm.require_zero_retention and not provider.retains_nothing:
+            return "zero_retention_required"
         problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
         if problem is not None:
             return problem.value

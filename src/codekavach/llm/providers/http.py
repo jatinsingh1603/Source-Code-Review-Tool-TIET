@@ -38,7 +38,12 @@ from typing import Any, ClassVar, Final
 
 from pydantic import SecretStr
 
-from codekavach.config.models.llm import ProviderKind, ProviderSettings, ReasoningEffort
+from codekavach.config.models.llm import (
+    HEADER_OPTION_PREFIX,
+    ProviderKind,
+    ProviderSettings,
+    ReasoningEffort,
+)
 from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.providers.base import (
@@ -66,7 +71,6 @@ TOOL_INSTRUCTION: Final = (
 SCHEMA_INSTRUCTION: Final = (
     "Answer with exactly one JSON object and nothing else. It must match this JSON Schema:"
 )
-HEADER_OPTION_PREFIX: Final = "header:"
 DEFAULT_ANSWER_TOKENS: Final = 1500  # for a task that does not say how much room it needs
 _LIMIT_FIELDS: Final = frozenset({"max_tokens", "max_completion_tokens"})
 

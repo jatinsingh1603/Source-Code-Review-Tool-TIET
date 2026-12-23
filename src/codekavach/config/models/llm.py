@@ -29,7 +29,14 @@ from types import MappingProxyType
 from typing import Annotated, Any, Final, Self
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, AnyHttpUrl, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    AnyHttpUrl,
+    Field,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 from codekavach.config.aws import aws_credentials
 from codekavach.config.keys import (
@@ -154,6 +161,8 @@ _REGION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
 _VERTEX_HOST = "aiplatform.googleapis.com"
 
 AGENTROUTER = "agentrouter"
+HEADER_OPTION_PREFIX: Final = "header:"  # ``options."header:<name>"`` adds a request header
+OPENROUTER_HOST: Final = "openrouter.ai"
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,6 +262,7 @@ BUILTIN_PROVIDERS: Final[Mapping[str, str]] = MappingProxyType(
 )
 
 
+_URL: Final = TypeAdapter(AnyHttpUrl)
 _OLLAMA_PORTS: Final[Mapping[str, int]] = MappingProxyType({"http": 80, "https": 443})
 
 
@@ -286,7 +296,11 @@ def ollama_base_url(raw: str) -> str | None:
     if port is None:
         port = _OLLAMA_PORTS[scheme] if separator else 11434
     shown = f"[{host}]" if ":" in host else host
-    return f"{scheme}://{shown}:{port}{parts.path.rstrip('/')}"
+    try:  # as the settings model reads it: 0x7f.1 is 127.0.0.1, and 999.1.1.1 is nothing
+        read = _URL.validate_python(f"{scheme}://{shown}:{port}{parts.path}")
+    except ValueError:
+        return None
+    return f"{scheme}://{read.host}:{port}{(read.path or '').rstrip('/')}"
 
 
 def _ollama_entry(env: Mapping[str, str]) -> dict[str, Any]:
@@ -308,7 +322,12 @@ def _ollama_entry(env: Mapping[str, str]) -> dict[str, Any]:
         entry["allow_insecure_http"] = insecure
         if insecure or is_private_host(host or ""):
             entry["trust_tier"] = TrustTier.PRIVATE
-    if tier := env.get(OLLAMA_TIER_VARIABLE, "").strip():
+    if tier := env.get(OLLAMA_TIER_VARIABLE, "").strip().lower():
+        if tier not in {member.value for member in TrustTier}:
+            raise ValueError(
+                f"{INVALID} {OLLAMA_TIER_VARIABLE}, the trust_tier of the provider ollama, must be "
+                "local, private or public"
+            )
         entry["trust_tier"] = tier
     return entry
 
@@ -332,8 +351,16 @@ def _builtin_enabled(provider_id: str) -> bool:
 
 
 def builtin_provider(provider_id: str) -> "ProviderSettings":
-    """A built-in provider as the environment describes it, whether or not it is enabled."""
-    return ProviderSettings.model_validate(_builtin_entry(provider_id))
+    """A built-in provider as the environment describes it, whether or not it is enabled.
+
+    It only describes: a trust tier that is not one is left out here and an error once the provider
+    is used, so that a page or a list of providers still opens.
+    """
+    try:
+        entry = _builtin_entry(provider_id)
+    except ValueError:
+        entry = _ollama_entry({**os.environ, OLLAMA_TIER_VARIABLE: ""})
+    return ProviderSettings.model_validate(entry)
 
 
 def builtin_hint(provider_id: str) -> str | None:
@@ -459,6 +486,13 @@ class BudgetSettings(SectionModel):
     )
 
 
+def _host_of(url: object) -> str | None:
+    try:
+        return urlsplit(str(url)).hostname
+    except ValueError:
+        return None
+
+
 class ProviderSettings(SectionModel):
     """One named LLM provider."""
 
@@ -545,7 +579,12 @@ class ProviderSettings(SectionModel):
         if preset.api_key is not None:
             merged["api_key"] = _preset_key_ref(preset.api_key)
         merged.update({key: item for key, item in value.items() if item is not None})
-        options = dict(preset.options)
+        # A header that identifies the client is for the preset's own gateway, no other host.
+        own = _host_of(merged.get("base_url")) == _host_of(preset.base_url)
+        options = {
+            name: item for name, item in preset.options.items()
+            if own or not name.startswith(HEADER_OPTION_PREFIX)
+        }  # fmt: skip
         options.update(value.get("options") or {})
         merged["options"] = options
         return merged
@@ -655,6 +694,10 @@ class ProviderSettings(SectionModel):
                 raise ValueError(f"{INVALID} {key}.options.{name} must be {expected}")
         if "wire_api" in self.options and self.kind not in _TWO_WIRE_FORMATS:
             raise ValueError(f"{INVALID} {key}.options.wire_api does nothing for kind {self.kind}")
+        if "data_collection" in self.options and self.host != OPENROUTER_HOST:
+            raise ValueError(
+                f"{INVALID} {key}.options.data_collection is read for {OPENROUTER_HOST} only"
+            )
 
     def check(self, provider_id: str) -> None:
         """Raise ``ValueError`` (033 or 034) when required fields or the endpoint are unsafe."""
@@ -721,6 +764,7 @@ REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = Map
             "a whole number of tokens from 1024 to 10000000",
         ),
         "wire_api": (lambda value: value in {"responses", "chat"}, "responses or chat"),
+        "data_collection": (lambda value: value in {"deny", "allow"}, "deny or allow"),
         "price_input_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
         "price_output_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
     }
@@ -1082,6 +1126,25 @@ class LLMSettings(SectionModel):
         """
         return self.select_provider()[:2]
 
+    def passed_over(self) -> tuple[tuple[str, str], ...]:
+        """``(provider id, reason)`` of each enabled provider that ``auto`` may not use.
+
+        The reasons are those of ``select_provider``.
+        """
+        found = []
+        for provider_id, provider in self.providers.items():
+            if provider.kind in _OFFLINE or not provider.enabled:
+                continue
+            if provider_id in BUILTIN_PROVIDERS and provider.preset == provider_id:
+                continue  # added from its preset, not configured: never chosen implicitly
+            if provider.is_remote and not self.allow_remote:
+                found.append((provider_id, "remote_not_allowed"))
+            elif self.require_zero_retention and not provider.retains_nothing:
+                found.append((provider_id, "zero_retention_required"))
+            elif not key_available(provider):
+                found.append((provider_id, "no_key_available"))
+        return tuple(found)
+
     def select_provider(self) -> tuple[str, ProviderSettings, str | None]:
         """Like ``selected_provider``, with the fallback reason when ``mock`` was chosen.
 
@@ -1091,23 +1154,16 @@ class LLMSettings(SectionModel):
         """
         if self.default_provider != AUTO:
             return self.default_provider, self.providers[self.default_provider], None
-        reason = "no_provider_configured"
+        skipped = dict(self.passed_over())
         for provider_id, provider in self.providers.items():
-            if provider.kind in _OFFLINE or not provider.enabled:
+            if provider.kind in _OFFLINE or not provider.enabled or provider_id in skipped:
                 continue
             if provider_id in BUILTIN_PROVIDERS and provider.preset == provider_id:
-                continue  # added from its preset, not configured: never chosen implicitly
-            if provider.is_remote and not self.allow_remote:
-                reason = "remote_not_allowed"
-                continue
-            if self.require_zero_retention and not provider.retains_nothing:
-                reason = "zero_retention_required"
-                continue
-            if not key_available(provider):
-                if reason == "no_provider_configured":
-                    reason = "no_key_available"
                 continue
             return provider_id, provider, None
+        # A setting that forbids providers says more than a missing key: the last such one wins.
+        settings = [reason for reason in skipped.values() if reason != "no_key_available"]
+        reason = (settings or list(skipped.values()) or ["no_provider_configured"])[-1]
         mock = self.providers.get(MOCK)
         return MOCK, mock if mock is not None else ProviderSettings(kind=ProviderKind.MOCK), reason
 

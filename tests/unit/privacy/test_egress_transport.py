@@ -340,6 +340,57 @@ def test_a_host_that_does_not_resolve_is_refused() -> None:
     assert caught.value.reason == Refusal.UNRESOLVED
 
 
+BOX = "https://box.example.test"
+
+
+@pytest.mark.parametrize(
+    ("url", "listed", "addresses", "reason"),
+    [
+        (BOX, True, ["10.0.0.5"], None),
+        (BOX, True, ["127.0.0.1"], None),
+        (BOX, False, ["10.0.0.5"], Refusal.HOST),
+        (BOX, True, ["93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (BOX, True, ["10.0.0.5", "93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (BOX, True, ["169.254.169.254"], Refusal.PUBLIC_ADDRESS),
+        ("https://93.184.216.34", True, [], Refusal.IP_LITERAL),
+        ("https://127.0.0.1:8443", False, [], None),
+    ],
+)
+def test_a_local_provider_over_https_stays_on_the_private_network(
+    url: str, listed: bool, addresses: list[str], reason: str | None
+) -> None:
+    """``local`` needs no consent and permits L1, so it has to be true of the address too."""
+    host = httpx.URL(url).host
+    settings_ = Settings.model_validate(
+        {
+            "llm": {
+                "providers": {
+                    "lan": {
+                        "kind": "openai-compatible", "model": "m", "base_url": url,
+                        "trust_tier": "local",
+                    }
+                }
+            },
+            "privacy": {"egress": {"provider_host_allowlist": [host] if listed else []}},
+        }
+    )  # fmt: skip
+    rig = Rig(settings_=settings_, table={host: addresses})
+    ticket = Rig().ticket().model_copy(update={"provider": "lan"})
+    rig.guard._book.add(ticket)  # what the guard thinks is tested elsewhere
+    if reason is not None:
+        with pytest.raises(TransportRefused) as caught:
+            rig.transport.send(request(url), ticket)
+        assert caught.value.reason == reason
+        assert rig.wire.requests == []
+        return
+    rig.transport.send(request(url), ticket)
+    (sent,) = rig.wire.requests
+    # the checked address is dialled; the certificate is checked for the name
+    assert sent.url.host == (addresses or [host])[0]
+    assert sent.extensions["sni_hostname"] == host
+    assert sent.headers["host"] == httpx.URL(url).netloc.decode()
+
+
 # --- plain HTTP to a server on the operator's own network (ADR-0012) -------------------------
 
 LAN_HOST = "ollama"

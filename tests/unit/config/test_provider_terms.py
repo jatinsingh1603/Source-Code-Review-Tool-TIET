@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from codekavach.config import Settings
-from codekavach.config.endpoints import endpoint_hint, endpoint_problem
+from codekavach.config.endpoints import EndpointProblem, endpoint_hint, endpoint_problem
 from codekavach.config.errors import ConfigError, ConfigIssue
 from codekavach.config.models.llm import AGGREGATOR_KINDS, PRESETS, ProviderKind, ProviderSettings
 from codekavach.config.provider_terms import (
@@ -152,9 +152,14 @@ def test_the_operators_file_replaces_an_entry(tmp_path: Path) -> None:
     ("content", "words"),
     [
         ("schema_version: 1\nproviders: {p: {operator: X}}\n", "hosting"),
-        ("schema_version: 1\nkinds: {p: {operator: X, hosting: vendor, retention_days: 3}}\n",
+        ("schema_version: 1\nkinds: {xai: {operator: X, hosting: vendor, retention_days: 3}}\n",
          "need the date"),
         ("a: [", "not valid YAML"),
+        ("schema_version: 1\nkinds: {antropic: {operator: X, hosting: vendor}}\n",
+         "kinds has no antropic"),
+        ("schema_version: 1\npresets: {mine: {operator: X, hosting: vendor}}\n",
+         "presets has no mine"),
+        ("schema_version: 1\npresets: {openai: {same_as: [x]}}\n", "presets.openai"),
     ],
 )  # fmt: skip
 def test_a_file_that_cannot_be_used_is_a_configuration_error(
@@ -169,6 +174,30 @@ def test_a_file_that_cannot_be_used_is_a_configuration_error(
     with pytest.raises(ConfigError):
         told(settings, kind="anthropic")
     assert "cannot be used" in str(recipient_of("primary", settings))
+
+
+@pytest.mark.parametrize(("section", "name"), [("kinds", "anthropic"), ("presets", "agentrouter")])
+def test_an_entry_by_kind_or_preset_replaces_the_shipped_one(
+    tmp_path: Path, section: str, name: str
+) -> None:
+    """It names no hosts, so it is about the hosts of the shipped entry, and about no other."""
+    path = tmp_path / "terms.yaml"
+    entry = "{operator: Contract Ltd, hosting: vendor, retention_days: 0, checked: 2026-12-01}"
+    path.write_text(f"schema_version: 1\n{section}: {{{name}: {entry}}}\n", encoding="utf-8")
+    settings = settings_with(path)
+    own = provider(**{"kind" if section == "kinds" else "preset": name})
+    assert "Contract Ltd keeps no requests" in describe_provider("p", own, settings)[0]
+    away = provider(kind=own.kind, base_url="https://gateway.example.org")
+    assert "Contract Ltd" not in describe_provider("p", away, settings)[0]
+
+
+def test_a_local_tier_does_not_turn_a_vendor_into_this_machine() -> None:
+    claimed = provider(kind="openai", trust_tier="local")
+    text, facts = describe_provider("p", claimed, Settings())
+    assert "Hosted by OpenAI: payloads leave the machine" in text and facts["verified"] is True
+    assert endpoint_problem(claimed, []) is EndpointProblem.HOST
+    named = told(kind="openai-compatible", base_url="https://box.example.org", trust_tier="local")
+    assert named == "Runs at box.example.org, which your trust tier declares to be this machine."
 
 
 def test_a_relative_path_is_refused() -> None:
@@ -190,5 +219,5 @@ def test_an_intermediary_of_the_file_needs_a_tier_at_a_local_address(tmp_path: P
 
 def test_a_scan_that_stayed_here_names_no_recipient() -> None:
     assert recipient_of("mock", Settings()) is None
-    assert recipient_of("gone", Settings()) is None
+    assert "gone is not in the configuration any more" in str(recipient_of("gone", Settings()))
     assert "additional data processor" in str(recipient_of("agentrouter", Settings()))

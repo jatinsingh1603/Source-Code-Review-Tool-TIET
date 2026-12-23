@@ -16,7 +16,8 @@ second client for convenience; an exception needs its own record (cross-epic dec
 **What a send is.** ``Transport.send(request, ticket)`` checks, in this order and before any byte
 leaves: the method, the URL (no credentials in it; the scheme, host and allow-list rule of
 ``codekavach.config.endpoints``, ADR-0012; no private or link-local address for a public provider;
-loopback or private addresses only for plain HTTP), the header allow-list, that
+loopback or private addresses only for plain HTTP and for a local provider), the header allow-list,
+that
 the ticket's payload hash is in the body, and finally the ticket itself against the guard's live
 book (process-local, unexpired, unconsumed). A refusal before the ticket check does not burn the
 ticket. Certificate verification is always on and there is no argument that turns it off; redirects
@@ -36,10 +37,11 @@ payload-hash prefix), and no exception or ``repr`` carries one either.
   cloud-routing tags, and the attestation records the provider and model used.
 * A proxy is a new trust boundary (adversary A4, ``docs/research/INSIGHTS.md`` section 4.1). It is
   used only when ``privacy.egress.proxy_url`` is set, and ``attestation()`` reports it.
-* **DNS rebinding.** Plain HTTP connects to the very addresses that were checked, never to the
-  name, so a resolver that answers differently a moment later changes nothing; it also never goes
-  through the proxy. For HTTPS ``httpx`` resolves the name again when it connects, and what binds
-  the peer to the name there is certificate verification, together with the host allow-list.
+* **DNS rebinding.** Plain HTTP, and any request to a ``local`` provider, connects to the very
+  addresses that were checked, never to the name, so a resolver that answers differently a moment
+  later changes nothing; it also never goes through the proxy. For other HTTPS ``httpx`` resolves
+  the name again when it connects, and what binds the peer to the name there is certificate
+  verification, together with the host allow-list.
 """
 
 import hashlib
@@ -107,7 +109,7 @@ class Refusal:
     IP_LITERAL: Final = EndpointProblem.IP_LITERAL.value
     UNRESOLVED: Final = "host_not_resolved"
     PRIVATE_ADDRESS: Final = "private_address_not_allowed"
-    PUBLIC_ADDRESS: Final = "public_address_not_allowed"  # plain HTTP off the private network
+    PUBLIC_ADDRESS: Final = "public_address_not_allowed"  # plain HTTP or a local tier, off the LAN
     HEADER: Final = "header_not_allowed"
     BODY_HASH: Final = "payload_hash_not_in_body"
     PROVIDER: Final = "provider_not_usable"
@@ -292,7 +294,10 @@ class _Policy:
         return found
 
     def check_url(self, url: str, provider: ProviderSettings) -> tuple[str, ...]:
-        """Check the target; returns the addresses to connect to for plain HTTP, else nothing."""
+        """Check the target; returns the addresses to connect to, or nothing to use the name.
+
+        Plain HTTP and a ``local`` provider are pinned to the addresses checked here.
+        """
         try:
             parts = urlsplit(url)
             host = parts.hostname
@@ -307,15 +312,23 @@ class _Policy:
             raise TransportRefused(problem.value)
         if parts.scheme == "http":
             return self._http_addresses(host, provider)
-        if provider.effective_trust_tier is TrustTier.PUBLIC and not _only_global(
-            self._addresses_of(host)
-        ):
+        tier = provider.effective_trust_tier
+        if tier is TrustTier.PUBLIC and not _only_global(self._addresses_of(host)):
             raise TransportRefused(Refusal.PRIVATE_ADDRESS)
+        if tier is TrustTier.LOCAL:
+            # "local" lifts consent and lowers the privacy floor, so it has to be true
+            addresses = self._literal_or_resolved(host)
+            if not _private_only(addresses):
+                raise TransportRefused(Refusal.PUBLIC_ADDRESS)
+            return addresses
         return ()
+
+    def _literal_or_resolved(self, host: str) -> tuple[str, ...]:
+        return (host,) if _is_ip_literal(host) else self._addresses_of(host, fresh=True)
 
     def _http_addresses(self, host: str, provider: ProviderSettings) -> tuple[str, ...]:
         """The checked addresses of a plain-HTTP host, resolved now and used for the connection."""
-        addresses = (host,) if _is_ip_literal(host) else self._addresses_of(host, fresh=True)
+        addresses = self._literal_or_resolved(host)
         if is_loopback_host(host):
             if not _loopback_only(addresses):
                 raise TransportRefused(Refusal.SCHEME)
@@ -335,7 +348,7 @@ class _Policy:
     ) -> tuple[ProviderSettings, tuple[str, ...]]:
         """Every check that does not consume the ticket; raises ``TransportRefused``.
 
-        Returns the provider and, for plain HTTP, the addresses the request must go to.
+        Returns the provider and, when they are pinned, the addresses the request must go to.
         """
         if request.method.upper() not in ALLOWED_METHODS:
             raise TransportRefused(Refusal.METHOD)
@@ -548,18 +561,22 @@ class Transport:
         if not addresses:
             client = self._client(provider)
             return self._exchange(client, request, httpx.URL(request.url), request.headers)
-        # Plain HTTP: connect to the checked addresses themselves, directly and in order. The next
-        # one is tried only when no connection was made, so the body is sent at most once.
+        # Connect to the checked addresses themselves, directly and in order. The next one is tried
+        # only when no connection was made, so the body is sent at most once. With TLS the
+        # certificate must still be the one of the name (``sni_hostname``).
         url = httpx.URL(request.url)
         headers = {**request.headers, "host": url.netloc.decode("ascii")}
         client = self._client(provider, direct=True)
         for address in addresses[:-1]:
             try:
-                return self._exchange(client, request, url.copy_with(host=address), headers)
+                return self._exchange(
+                    client, request, url.copy_with(host=address), headers, url.host
+                )
             except TransportError as error:
                 if error.kind != "connect":
                     raise
-        return self._exchange(client, request, url.copy_with(host=addresses[-1]), headers)
+        last = url.copy_with(host=addresses[-1])
+        return self._exchange(client, request, last, headers, url.host)
 
     def _exchange(
         self,
@@ -567,7 +584,9 @@ class Transport:
         request: OutboundRequest,
         url: httpx.URL,
         headers: Mapping[str, str],
+        name: str | None = None,
     ) -> OutboundResponse:
+        """One exchange; with a pinned ``url`` the certificate is checked for ``name``."""
         total = float(self._settings.llm.timeout_seconds)
         started = self._clock()
         try:
@@ -576,6 +595,7 @@ class Transport:
                 url,
                 headers=dict(headers),
                 content=request.body,
+                extensions={"sni_hostname": name} if name and url.scheme == "https" else None,
             ) as reply:
                 if 300 <= reply.status_code < 400:
                     raise TransportError("redirect")

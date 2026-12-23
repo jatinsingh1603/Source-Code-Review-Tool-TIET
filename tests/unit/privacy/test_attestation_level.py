@@ -7,13 +7,18 @@ from pathlib import Path
 import pytest
 
 from codekavach.config import Settings
+from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.disclosure import PayloadStub
-from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.egress import TokenCounts
+from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
 from codekavach.core.models.ids import new_candidate_id, new_payload_id
+from codekavach.core.models.text import SanitisedText
+from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import build_attestation
+from codekavach.privacy.egress.ledger import EgressDraft, open_writer
 from codekavach.privacy.policy.records import PolicyDecisionRow, WithheldCode
 from codekavach.report.model import build_report_document
 from codekavach.report.render.html import render_html
@@ -134,3 +139,53 @@ def test_a_mock_scan_names_no_recipient(tmp_path: Path) -> None:
     attestation = build_attestation(layout, scan_id, settings)
     assert attestation.provider_terms is None
     assert "Provider mock" not in attestation.attestation_text
+
+
+def _sent_by(layout: StateLayout, scan_id: str, provider: str) -> None:
+    """One ledgered request of ``scan_id`` to ``provider``."""
+    body = SanitisedText("def fn_1(): pass")
+    ledger = open_writer(layout.root, encrypt_at_rest=False, settings=LOWERED)
+    ledger.append(
+        EgressDraft(
+            timestamp=utc_now(),
+            scan_id=scan_id,
+            candidate_id=None,
+            provider=provider,
+            model="m-1",
+            task="triage",
+            level=PrivacyLevel.L3,
+            payload_hash=sha256_hex(body.expose()),
+            token_counts=TokenCounts(prompt=1),
+            outcome=EgressOutcome.SENT,
+        ),
+        body,
+    )
+
+
+@pytest.mark.parametrize(
+    ("provider", "tier"),
+    [("claude", "public"), ("lab", "private"), ("removed", "public"), ("mock", "local")],
+)
+def test_the_tier_is_that_of_the_provider_in_the_ledger(
+    tmp_path: Path, provider: str, tier: str
+) -> None:
+    """Attested later, with ``auto`` or another provider selected, a scan does not turn local."""
+    configured = {
+        "claude": {"preset": "anthropic", "model": "m-1"},
+        "lab": {
+            "kind": "ollama", "model": "m-1", "base_url": "http://10.0.0.5:11434",
+            "trust_tier": "private", "allow_insecure_http": True,
+        },
+    }  # fmt: skip
+    settings = Settings.model_validate(
+        {"llm": {"default_provider": "mock", "providers": configured}}
+    )
+    layout, scan_id = _stored_scan(tmp_path, PrivacyLevel.L3)
+    _sent_by(layout, scan_id, provider)
+    attestation = build_attestation(layout, scan_id, settings)
+    assert (attestation.provider, attestation.provider_tier) == (provider, tier)
+    inside = "inside the trust boundary" in attestation.attestation_text
+    assert inside is (tier == "local")
+    scan = make_scan(privacy_level=PrivacyLevel.L3, provider=provider)
+    report = build_report_document(scan, [], settings).privacy_attestation
+    assert report is not None and report.provider_is_local is (tier == "local")

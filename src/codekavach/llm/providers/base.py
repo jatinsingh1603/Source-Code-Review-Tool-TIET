@@ -110,6 +110,7 @@ _MODEL_UNKNOWN: Final = re.compile(
     r"model_not_found|model_not_available|unknown_model|invalid_model|deploymentnotfound"
     r"|no available channel for model|无可用渠道"
     r"|model identifier is invalid"
+    r"|\b(?:no|not have) access to (?:the )?model\b|无权访问模型"
     r"|not_found_error.{0,80}\bmodel: "
     r"|\bmodels?\b[^{}]{0,200}?\b(?:does not exist|(?:is |was )?not found)\b"
     r"|\bmodel\W{1,4}[\w./:-]{1,120}\W{1,4}is not (?:supported|available)\b",

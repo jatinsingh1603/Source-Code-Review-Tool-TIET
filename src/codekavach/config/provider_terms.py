@@ -29,6 +29,8 @@ from codekavach.config.constants import MAX_CONFIG_BYTES
 from codekavach.config.errors import ConfigError, ConfigErrorCode
 from codekavach.config.models.llm import (
     AGGREGATOR_KINDS,
+    BUILTIN_PROVIDERS,
+    PRESETS,
     ProviderKind,
     ProviderSettings,
     builtin_provider,
@@ -100,12 +102,24 @@ class TermsDocument(_Entry):
         kinds = value.get("kinds")
         kinds = kinds if isinstance(kinds, dict) else {}
         presets = {
-            name: kinds.get(entry["same_as"], entry)
+            name: kinds.get(str(entry["same_as"]), entry)
             if isinstance(entry, dict) and set(entry) == {"same_as"}
             else entry
             for name, entry in value["presets"].items()
         }
         return {**value, "presets": presets}
+
+    @model_validator(mode="after")
+    def _names_exist(self) -> "TermsDocument":
+        """An entry under a name nobody has would replace nothing, silently."""
+        for section, names, known in (
+            ("kinds", self.kinds, {kind.value for kind in ProviderKind}),
+            ("presets", self.presets, set(PRESETS)),
+        ):
+            if unknown := sorted(set(names) - known):
+                choices = ", ".join(sorted(known))
+                raise ValueError(f"{section} has no {', '.join(unknown)}; choose from {choices}")
+        return self
 
 
 def data_file(*parts: str) -> Path:
@@ -159,9 +173,12 @@ def load_overrides(path: Path) -> TermsDocument:
 
 
 def _matching(host: str, document: TermsDocument) -> ProviderTerms | None:
-    for entries in (document.presets, document.kinds):
-        for terms in entries.values():
-            if any(fnmatch.fnmatchcase(host, pattern.lower()) for pattern in terms.hosts):
+    """The entry of ``document`` for ``host``; one that names no hosts has the shipped entry's."""
+    shipped = shipped_terms()
+    for entries, base in ((document.presets, shipped.presets), (document.kinds, shipped.kinds)):
+        for name, terms in entries.items():
+            hosts = terms.hosts or (base[name].hosts if name in base else ())
+            if any(fnmatch.fnmatchcase(host, pattern.lower()) for pattern in hosts):
                 return terms
     return None
 
@@ -173,6 +190,7 @@ def terms_of(
 
     In order: the operator's entry for this provider id; an entry (the operator's first) that names
     the host; the operator's entry for the kind; the shipped entry of a kind that names no hosts.
+    An operator's entry that names no hosts replaces the shipped one for the hosts that one names.
     A kind whose entry names hosts is not used for another host.
     """
     documents = [item for item in (overrides, shipped_terms()) if item is not None]
@@ -182,8 +200,11 @@ def terms_of(
         for document in documents:
             if (found := _matching(provider.host.lower().rstrip("."), document)) is not None:
                 return found
+    kind = provider.kind.value
+    if shipped_terms().kinds[kind].hosts:
+        return None  # a vendor's terms, and this is not the vendor's host
     for document in documents:
-        terms = document.kinds.get(provider.kind.value)
+        terms = document.kinds.get(kind)
         if terms is not None and not terms.hosts:
             return terms
     return None
@@ -233,10 +254,12 @@ def _describe(provider: ProviderSettings, terms: ProviderTerms | None) -> list[s
             f"Intermediary: {name} receives every payload in addition to the vendor of the "
             "model and is an additional data processor"
         )
-    elif not provider.is_remote:
-        return ["Runs on this machine; nothing is retained by a third party"]
     elif terms is not None and terms.hosting == "vendor":
         sentences.append(f"Hosted by {terms.operator}: payloads leave the machine")
+    elif not provider.is_remote:
+        if is_loopback_host(provider.host):
+            return ["Runs on this machine; nothing is retained by a third party"]
+        return [f"Runs at {host}, which your trust tier declares to be this machine"]
     elif provider.effective_trust_tier is TrustTier.PRIVATE:
         return [f"Your own server at {host}, as its trust tier says: what it keeps is set there"]
     else:
@@ -273,7 +296,10 @@ def describe_provider(
         ConfigError: the operator's terms file cannot be used.
     """
     terms = terms_of(provider_id, provider, overrides_of(settings))
-    applies = provider.is_remote or (terms is not None and terms.aggregator)
+    # a third party receives payloads, whatever trust tier the operator wrote
+    applies = provider.is_remote or (
+        terms is not None and terms.hosting in {"aggregator", "vendor"}
+    )
     known = terms if applies else None
     facts = {
         "operator": terms.operator if terms is not None else None,
@@ -290,22 +316,42 @@ def describe_provider(
     return ". ".join(_describe(provider, terms)) + ".", facts
 
 
+def recorded_provider(provider_id: str, settings: Settings) -> ProviderSettings | None:
+    """The provider a stored scan names: as configured now, or as built in, or ``None``."""
+    provider = settings.llm.providers.get(provider_id)
+    if provider is None and provider_id in BUILTIN_PROVIDERS:
+        provider = builtin_provider(provider_id)
+    if provider is None and provider_id in {kind.value for kind in _OFFLINE}:
+        provider = ProviderSettings(kind=ProviderKind(provider_id))
+    return provider
+
+
+def recorded_tier(provider_id: str, settings: Settings) -> TrustTier:
+    """The trust tier of the provider a stored scan names; ``public`` when it is not known here.
+
+    The settings a scan is attested under need not select the provider it ran with, so the tier is
+    read from the provider in the ledger and an unknown one is never called local.
+    """
+    provider = recorded_provider(provider_id, settings)
+    return provider.effective_trust_tier if provider is not None else TrustTier.PUBLIC
+
+
 def recipient_of(provider_id: str, settings: Settings) -> str | None:
     """Who received the payloads of a scan by ``provider_id``, for its attestation and report.
 
-    ``None`` when they stayed on this machine, or when the provider is not known here any more.
+    ``None`` when they stayed on this machine.
     """
-    provider = settings.llm.providers.get(provider_id)
+    provider = recorded_provider(provider_id, settings)
     if provider is None:
-        try:
-            provider = builtin_provider(provider_id)
-        except (KeyError, ValueError):
-            return None
+        return (
+            f"{NOT_VERIFIED}: the provider {provider_id} is not in the configuration any more, so "
+            "who received the payloads is not known here."
+        )
     try:
         text, facts = describe_provider(provider_id, provider, settings)
     except ConfigError:  # the file was valid when the settings were loaded
         return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
-    return text if provider.is_remote or facts["aggregator"] else None
+    return text if facts["verified"] is not None else None
 
 
 def intermediary_without_tier(settings: Settings) -> list[str]:

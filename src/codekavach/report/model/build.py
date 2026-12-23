@@ -24,8 +24,7 @@ from codekavach.analysis.taint.lowering import (
     get_lowering,
 )
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderSettings
-from codekavach.config.provider_terms import recipient_of
+from codekavach.config.provider_terms import recipient_of, recorded_provider
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
@@ -285,14 +284,6 @@ def summarise_ledger(
     )
 
 
-def _preset_is_remote(provider_id: str) -> bool:
-    """Whether the built-in preset ``provider_id`` sends to a remote host (unknown: remote)."""
-    try:
-        return bool(ProviderSettings.model_validate({"preset": provider_id}).is_remote)
-    except Exception:  # noqa: BLE001 - an unknown id is treated as remote, the safe reading
-        return True
-
-
 def _attestation(
     scan: Scan, settings: Settings | None, ledger: LedgerSummary | None
 ) -> PrivacyAttestation:
@@ -311,16 +302,11 @@ def _attestation(
         )
         days = privacy.vault.retention_days
         retention = f"{days} days" if days is not None else "kept until the vault is destroyed"
-        if scan.provider is not None and scan.provider in settings.llm.providers:
-            provider = settings.llm.providers[scan.provider]
-            local = not provider.is_remote
-            if provider.kind.value in {"mock", "replay"}:
+        if scan.provider is not None:
+            provider = recorded_provider(scan.provider, settings)
+            local = provider is not None and not provider.is_remote  # not known here: not local
+            if provider is not None and provider.kind.value in {"mock", "replay"}:
                 notice = OFFLINE_NOTICE.format(kind=provider.kind.value)
-        elif scan.provider in {"mock", "replay"}:
-            notice = OFFLINE_NOTICE.format(kind=scan.provider)
-        elif scan.provider is not None and _preset_is_remote(scan.provider):
-            # A built-in preset (for example agentrouter) that the settings do not list.
-            local = False
     elif scan.provider in {"mock", "replay"}:
         notice = OFFLINE_NOTICE.format(kind=scan.provider)
     if scan.provider is not None and scan.provider not in {"mock", "replay"} and settings is None:
