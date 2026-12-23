@@ -216,10 +216,6 @@ Not fixed:
 - **No per-project access control (medium, by design).** Roles are global: every authenticated
   user, a viewer included, reads every project, scan, finding (with its code excerpt), scan log
   and report. There is no project membership, so there is no cross-project boundary to test.
-- **An admin may name any secret reference as a provider key (medium).** `PUT /settings` accepts
-  `provider_key_refs` such as `env:CODEKAVACH_SERVER_VAULT_PASSPHRASE` or `file:/etc/passwd`; the
-  value would then be sent as the API key to that provider's endpoint. GitHub sync has an
-  allow-list of references (`github_token_refs`); provider keys have none. Admin only.
 - **Login throttling can lock out a real user (medium).** Attempts are counted per client address
   and per user name (10 a minute by default). Ten wrong passwords for `admin` from anywhere block
   the real admin's login for up to a minute, and everybody behind one reverse proxy or NAT shares

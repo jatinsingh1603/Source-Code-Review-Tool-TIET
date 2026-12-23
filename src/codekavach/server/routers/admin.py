@@ -49,6 +49,7 @@ from codekavach.server.db.tenancy import (
     visible,
 )
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.key_refs import KeyRefNotAllowedError, check_vault_key_ref
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.auth import user_json
@@ -347,6 +348,13 @@ def create_organisation(
     """Create a tenant; the caller becomes its admin."""
     if session.scalars(select(Tenant).where(Tenant.slug == body.slug)).first() is not None:
         raise ApiError(409, "tenant_exists", f"a tenant with the slug {body.slug} exists")
+    if body.vault_key_ref:
+        try:
+            check_vault_key_ref(body.vault_key_ref, state.config)
+        except KeyRefNotAllowedError as exc:
+            raise ApiError(400, "key_ref_not_allowed", str(exc)) from None
+        except ValueError as exc:
+            raise ApiError(400, "invalid_tenant", str(exc)) from None
     try:
         tenant = bootstrap_tenant(
             session,

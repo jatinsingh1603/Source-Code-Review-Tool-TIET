@@ -32,6 +32,7 @@ from codekavach.server.db.tenancy import (
     retention_sweep,
 )
 from codekavach.server.events import EventHub
+from codekavach.server.key_refs import check_provider_key_ref
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
@@ -152,14 +153,37 @@ class ServerState:
     # --- settings ------------------------------------------------------------------------
 
     def get_settings(self) -> dict[str, Any]:
-        """The server settings merged over the defaults."""
+        """The server settings merged over the defaults.
+
+        A stored key reference the server does not allow (written by an older release, or allowed
+        once and since taken off the operator's list) is left out, so it is never resolved.
+        """
         with self.db.transaction() as session:
             row = session.get(SettingRow, SETTINGS_KEY)
             stored = dict(row.value) if row is not None else {}
-        return {**DEFAULT_SETTINGS, **stored}
+        merged = {**DEFAULT_SETTINGS, **stored}
+        refs = merged.get("provider_key_refs")
+        merged["provider_key_refs"] = self._allowed_refs(refs if isinstance(refs, dict) else {})
+        return merged
+
+    def _allowed_refs(self, refs: dict[str, Any]) -> dict[str, str]:
+        kept: dict[str, str] = {}
+        for provider_id, ref in refs.items():
+            try:
+                check_provider_key_ref(str(ref), str(provider_id), self.config)
+            except ValueError:
+                _log.warning("server_provider_key_ref_ignored", provider=str(provider_id)[:64])
+                continue
+            kept[str(provider_id)] = str(ref)
+        return kept
 
     def put_settings(self, values: dict[str, Any]) -> dict[str, Any]:
-        """Store the known keys of ``values`` and return the merged settings."""
+        """Store the known keys of ``values`` and return the merged settings.
+
+        Raises:
+            KeyRefNotAllowedError: a provider key reference the server does not allow.
+            ValueError: a provider key that is not a reference.
+        """
         current = self.get_settings()
         refs = values.get("provider_key_refs")
         if refs is not None:
@@ -168,7 +192,10 @@ class ServerState:
                 for ref in refs.values()
             ):
                 raise ValueError("provider keys are accepted only as env:, file: or keyring: refs")
-            values = {**values, "provider_key_refs": {k: v for k, v in refs.items() if v}}
+            chosen = {provider_id: ref for provider_id, ref in refs.items() if ref}
+            for provider_id, ref in chosen.items():
+                check_provider_key_ref(ref, provider_id, self.config)
+            values = {**values, "provider_key_refs": chosen}
         current.update({key: value for key, value in values.items() if key in DEFAULT_SETTINGS})
         with self.db.transaction() as session:
             row = session.get(SettingRow, SETTINGS_KEY)

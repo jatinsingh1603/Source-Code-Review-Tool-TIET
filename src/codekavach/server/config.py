@@ -21,6 +21,7 @@ from codekavach.server.auth.google import GoogleSso
 from codekavach.server.auth.google import from_env as google_from_env
 from codekavach.server.auth.oidc import OidcConfig
 from codekavach.server.auth.oidc import from_env as oidc_from_env
+from codekavach.server.key_refs import PROVIDER_KEY_REFS_ENV, VAULT_KEY_REFS_ENV, refs_from_env
 
 ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variable name
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
@@ -106,6 +107,14 @@ class ServerConfig:
     # The only secret references a GitHub sync may name: any other reference could make the
     # server send another secret (a provider key, the vault passphrase) to GitHub as a token.
     github_token_refs: tuple[str, ...] = ("env:GITHUB_TOKEN", "env:GH_TOKEN")
+    # References a provider key may name besides the variables documented for that provider, and
+    # the only ones a tenant's vault key may name (codekavach.server.key_refs).
+    provider_key_refs: tuple[str, ...] = field(
+        default_factory=lambda: refs_from_env(PROVIDER_KEY_REFS_ENV)
+    )
+    vault_key_refs: tuple[str, ...] = field(
+        default_factory=lambda: refs_from_env(VAULT_KEY_REFS_ENV)
+    )
     # Optional Google sign-in; None (off) unless the CODEKAVACH_GOOGLE_* variables are set.
     google: GoogleSso | None = field(default_factory=google_from_env)
     # Optional OpenID Connect sign-in; None (off) unless the CODEKAVACH_OIDC_* variables are set.

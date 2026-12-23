@@ -32,6 +32,8 @@ Environment:
 | `CODEKAVACH_ADMIN_PASSWORD` | Password of the first `admin` account. |
 | `CODEKAVACH_DEV=1` | Allow the Vite dev server (`http://localhost:5173`) through CORS. CORS is off otherwise. |
 | `CODEKAVACH_SERVER_DATA_DIR` | Default of `--data-dir`. |
+| `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Comma-separated references that `provider_key_refs` may name besides each provider's documented variable: `env:NAME`, `keyring:NAME`, `file:/path/key`, or `file:/run/secrets/` (with the final slash) for every file in that directory. |
+| `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Comma-separated references that a tenant's `vault_key_ref` may name; none by default. A reference listed here is never accepted as a provider key. |
 | `CODEKAVACH_<SECTION>__<KEY>` | Passed to every scan's configuration, as for the CLI (providers, vault key source). |
 | `CODEKAVACH_AGENTROUTER_API_KEY` and other provider key variables | Read by the provider adapters when a scan uses them; the server stores only references. |
 
@@ -41,8 +43,13 @@ To scan with the AgentRouter gateway (OpenAI Responses API, model `gpt-5.6-sol`)
 ```bash
 curl -s -X PUT localhost:8080/api/v1/settings -H "Authorization: Bearer $TOKEN" \
   -H 'content-type: application/json' \
-  -d '{"provider_key_refs": {"agentrouter": "file:/path/to/agentrouter.key"}}'
+  -d '{"provider_key_refs": {"agentrouter": "file:/run/secrets/agentrouter.key"}}'
 ```
+
+A provider key may name only the variable documented for that provider (or the file its
+`<VARIABLE>_FILE` names) and what the operator lists in `CODEKAVACH_SERVER_PROVIDER_KEY_REFS`; the
+example needs `CODEKAVACH_SERVER_PROVIDER_KEY_REFS=file:/run/secrets/`. Any other reference answers
+`400 key_ref_not_allowed`. The server's own secrets and its data directory are always refused.
 
 then start a scan with `{"provider": "agentrouter", "send": true}`.
 
@@ -97,7 +104,7 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /scans/{id}/ledger`, `GET /scans/{id}/ledger/{seq}`, `POST /scans/{id}/ledger/verify` | Egress ledger entries; one entry with `payload_text`, `original_text` and change `markup`; chain and payload verification. |
 | `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes. |
 | `GET /providers`, `POST /providers/{id}/test` | Configured LLM providers (keys as references only; the `agentrouter` preset is always listed). The test sends one constant synthetic payload through the egress guard, ledger and transport and returns `{ok, latency_ms, model, message}`. |
-| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`). |
+| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`). |
 | `GET/PUT /policy` | The privacy policy (`codekavach.policy.toml`) applied to every server scan, validated before it is saved. |
 | `GET/POST /users`, `PATCH/DELETE /users/{id}` | User administration. |
 | `GET /audit` | Audit events and chain state. |

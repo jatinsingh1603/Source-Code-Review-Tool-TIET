@@ -497,6 +497,24 @@ def test_stats_and_settings(
     )
     assert literal.status_code == 400
     assert literal.json()["error"]["code"] == "key_not_reference"
+    for forbidden in (
+        "env:CODEKAVACH_SERVER_VAULT_PASSPHRASE",
+        "env:CODEKAVACH_ADMIN_PASSWORD",
+        "file:/etc/passwd",
+    ):
+        refused = client.put(
+            "/api/v1/settings", json={"provider_key_refs": {"openai": forbidden}}, headers=admin
+        )
+        assert refused.status_code == 400, forbidden
+        assert refused.json()["error"]["code"] == "key_ref_not_allowed"
+    vault = {"name": "Refs", "slug": "refs", "vault_key_ref": "env:CODEKAVACH_SERVER_KEY"}
+    refused = client.post("/api/v1/orgs", json=vault, headers=admin)
+    assert refused.status_code == 400
+    assert refused.json()["error"]["code"] == "key_ref_not_allowed"
+    # The operator's list makes a reference of their own choosing available.
+    server[0].app.state.server.config.provider_key_refs = (  # type: ignore[attr-defined]
+        "env:CODEKAVACH_TEST_UNSET_KEY",
+    )
     reference = client.put(
         "/api/v1/settings",
         json={"provider_key_refs": {"agentrouter": "env:CODEKAVACH_TEST_UNSET_KEY"}},

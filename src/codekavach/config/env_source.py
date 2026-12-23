@@ -55,7 +55,15 @@ RESERVED_ENV: frozenset[str] = frozenset(
         # E32/E39: the dashboard server and its container (compose sets these for every process)
         "CODEKAVACH_ADMIN_PASSWORD",
         "CODEKAVACH_AGENTROUTER_API_KEY",
+        "CODEKAVACH_SERVER_DATABASE_URL",
         "CODEKAVACH_SERVER_DATA_DIR",
+        "CODEKAVACH_SERVER_INVARIANTS_REPORT",
+        "CODEKAVACH_SERVER_JOB_MODE",
+        "CODEKAVACH_SERVER_KEY",
+        "CODEKAVACH_SERVER_PROVIDER_KEY_REFS",
+        "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY",
+        "CODEKAVACH_SERVER_SCAN_ISOLATION",
+        "CODEKAVACH_SERVER_VAULT_KEY_REFS",
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE",
         # Test-harness switches exported by CI for the whole job
         "CODEKAVACH_PERF_FACTOR",
@@ -97,7 +105,19 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         "CODEKAVACH_AGENTROUTER_API_KEY": (  # pragma: allowlist secret
             "Secret: API key of the agentrouter provider."
         ),
+        "CODEKAVACH_SERVER_DATABASE_URL": "Server: PostgreSQL URL to use instead of SQLite.",
         "CODEKAVACH_SERVER_DATA_DIR": "Server: data directory (the --data-dir option).",
+        "CODEKAVACH_SERVER_INVARIANTS_REPORT": "Server: JUnit XML of the recorded privacy suite.",
+        "CODEKAVACH_SERVER_JOB_MODE": "Server: run scans here (local) or in workers (queue).",
+        "CODEKAVACH_SERVER_KEY": "Secret: 64 hex characters that wrap every tenant's data key.",
+        "CODEKAVACH_SERVER_PROVIDER_KEY_REFS": (
+            "Server: further secret references a provider key may name (comma-separated)."
+        ),
+        "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY": "Server: PostgreSQL row-level security when true.",
+        "CODEKAVACH_SERVER_SCAN_ISOLATION": "Server: run a queued scan in a thread or a process.",
+        "CODEKAVACH_SERVER_VAULT_KEY_REFS": (
+            "Server: the secret references a tenant's vault key may name (comma-separated)."
+        ),
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE": "Secret: vault passphrase of the server.",
         "CODEKAVACH_PERF_FACTOR": "Test harness: multiplier for performance budgets.",
         "CODEKAVACH_TEST_NETWORK": "Test harness: allow tests marked network to open sockets.",

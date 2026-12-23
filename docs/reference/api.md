@@ -281,7 +281,7 @@ is `429 rate_limited` with `Retry-After`. Health probes and event streams are no
 | `GET /retention` | A | `{scans, oldest_scan_at, newest_scan_at, scans_bytes, uploads_bytes, database_bytes, vault_retention_days, ledger_payloads, audit_retention_days, automatic_purge, how_to_purge}`. |
 | `POST /retention/sweep` | A | Delete audit events and report records older than the retention now: `{retention_days, removed: {audit_events, report_artefacts}}`. |
 | `GET /orgs` | A | The caller's tenants: `[{id, name, slug, vault_key_custody, vault_key_ref, created_at, role}]`. |
-| `POST /orgs {name, slug, vault_key_custody?, vault_key_ref?}` | A | Create a tenant; the caller becomes its admin. `409 tenant_exists` for a taken slug. |
+| `POST /orgs {name, slug, vault_key_custody?, vault_key_ref?}` | A | Create a tenant; the caller becomes its admin. `409 tenant_exists` for a taken slug, `400 key_ref_not_allowed` for a `vault_key_ref` the operator did not list in `CODEKAVACH_SERVER_VAULT_KEY_REFS`. |
 | `PUT /orgs/{id}/members/{user_id} {role}` | A | Give a user a role in a tenant the caller administers (`404` otherwise). |
 | `DELETE /orgs/{id}/members/{user_id}` | A | Remove a member (never the caller). |
 | `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, key_fingerprint, options, updated_at}]`, never a key; the fingerprint is the first 16 hex characters of the key's SHA-256. |
