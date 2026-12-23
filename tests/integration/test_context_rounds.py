@@ -477,3 +477,42 @@ def test_a_wider_payload_does_not_depend_on_what_other_findings_asked(
         seen.append({text for text in done.texts() if MARK in text})
         assert all("<SECRET:aws_access_key:" in text for text in seen[-1])
     assert (len(seen[0]), len(seen[1])) == (2, 1) and seen[1] < seen[0]
+
+
+def test_a_follow_up_is_not_lost_to_a_word_of_the_models_own_reasoning(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The model writes "customer" in English; the scanned code has a parameter of that name.
+
+    The guard blocks the request, as it must. The follow-up is then asked with the verdict alone,
+    and the name still leaves in no request.
+    """
+    source = (
+        "def get_balance(cursor, customer):\n"
+        '    cursor.execute("SELECT balance FROM t WHERE id = " + customer)\n'
+        "    return cursor.fetchone()\n"
+    )
+    root = write_project(tmp_path, {"app/__init__.py": "", "app/views.py": source})
+    overrides = settings_overrides()
+    overrides["llm"] = {"review_mode": "separate", "tasks": ["triage", "remediate"]}
+    said = "A customer number of the request reaches the query."
+    fix = {
+        "analysis": "The query is built by concatenation.",
+        "guidance": "Bind the value as a parameter.",
+        "secure_example": "",
+        "secure_example_language": "",
+        "defence_in_depth": [],
+    }
+    provider = ScriptedProvider(
+        script=[lambda _: verdict(True, confidence="high", reasoning=said), lambda _: fix]
+    )
+    done = scan_with(monkeypatch, root, provider, overrides)
+    assert [(r.task, r.outcome) for r in done.ledger()] == [
+        ("triage", EgressOutcome.SENT),
+        ("triage", EgressOutcome.COMPLETED),
+        ("remediate", EgressOutcome.BLOCKED),
+        ("remediate", EgressOutcome.SENT),
+        ("remediate", EgressOutcome.COMPLETED),
+    ]
+    assert len(provider.prompts) == 2 and "customer" not in "".join(provider.prompts)
+    assert "Bind the value as a parameter." in done.verdict().remediation

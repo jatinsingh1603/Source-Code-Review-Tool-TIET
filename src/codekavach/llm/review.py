@@ -160,6 +160,7 @@ MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
 # classes also gets the authorisation review when ``authz`` is enabled (E23-02).
 AUTHZ_CWES: Final = frozenset({284, 285, 425, 566, 639, 862, 863, 1220})
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
+_REASONING: Final = "\nreasoning: "  # between the verdict and the words of an earlier answer
 
 
 class TaskQuota:
@@ -607,16 +608,28 @@ class Reviewer:
         facts: CandidateFacts,
         prior: str,
     ) -> A | None:
-        """One explain, remediate or classify call; None on any problem (the verdict stays)."""
+        """One explain, remediate or classify call; None on any problem (the verdict stays).
+
+        ``prior`` ends with the model's own reasoning. That is English, and a word of it can be a
+        name of the scanned code ("the customer id reaches the query"), which the guard blocks
+        without knowing that the model never saw the name. The task is then asked once more with
+        the verdict alone.
+        """
         if self._defence.halted:
             return None
         if not self._quota.take(name):
             self.counts.task_share_spent += 1
             return None
         task = self._task(name)
-        bound = _Bound(task, prior=prior, canary=self._canary, mark=self._defence.mark)
+
+        def ask(earlier: str) -> Dispatch:
+            bound = _Bound(task, prior=earlier, canary=self._canary, mark=self._defence.mark)
+            return self._dispatch(bound, payload)[1]
+
         try:
-            _, result = self._dispatch(bound, payload)
+            result = ask(prior)
+            if result.kind == "blocked":
+                result = ask(prior.partition(_REASONING)[0])
         except (PromptBoundaryError, BoundaryForgery, PromptTooLarge):
             return None
         if result.kind != "answered":
@@ -710,7 +723,7 @@ class Reviewer:
         """
         if "authz" not in self._enabled or not AUTHZ_CWES.intersection(facts.cwe):
             return ()
-        prior = f"is_vulnerable: {verdict.is_vulnerable}\nreasoning: {verdict.reasoning}"
+        prior = f"is_vulnerable: {verdict.is_vulnerable}{_REASONING}{verdict.reasoning}"
         answer = self._enrich_call("authz", AuthzAnswer, payload, facts, prior)
         if answer is None:
             return ()
@@ -750,7 +763,7 @@ class Reviewer:
             return ()
         if payload.facts.strategy != DISCOVERY_STRATEGY:
             return ()
-        prior = f"is_vulnerable: {verdict.is_vulnerable}\nreasoning: {verdict.reasoning}"
+        prior = f"is_vulnerable: {verdict.is_vulnerable}{_REASONING}{verdict.reasoning}"
         answer = self._enrich_call("discover", DiscoverAnswer, payload, facts, prior)
         if answer is None:
             return ()
@@ -827,8 +840,8 @@ class Reviewer:
     ) -> LLMVerdict:
         """The enabled follow-up tasks; ``written``: impact and remediation are there already."""
         prior = (
-            f"is_vulnerable: {verdict.is_vulnerable}\nconfidence: {verdict.confidence.value}\n"
-            f"reasoning: {verdict.reasoning}"
+            f"is_vulnerable: {verdict.is_vulnerable}\nconfidence: {verdict.confidence.value}"
+            f"{_REASONING}{verdict.reasoning}"
         )
         impact, remediation = verdict.impact, verdict.remediation
         done = False
