@@ -697,7 +697,9 @@ export default function FindingsPage() {
                       </td>
                       <td>
                         {v ? (
-                          <Verdict kind={v.kind} />
+                          <Verdict kind={v.kind}>
+                            {v.undecided ? t("findingDetailPage.undecided") : undefined}
+                          </Verdict>
                         ) : f.llm_reviewed ? (
                           <span className="vd">{t("findingsPage.reviewed")}</span>
                         ) : (

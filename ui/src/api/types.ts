@@ -239,14 +239,28 @@ export interface Evidence {
   taint_path?: TaintStep[];
 }
 
+/** What a model that could not decide still needed to see. */
+export interface ContextNeed {
+  kind: string;
+  symbol: string;
+  reason: string;
+}
+
 export interface LlmVerdict {
-  is_vulnerable: boolean;
+  /** null: the model could not decide. */
+  is_vulnerable: boolean | null;
   confidence: number | string;
   reasoning: string;
   impact?: string | null;
   remediation?: string | null;
   model?: string;
   provider?: string;
+  /** What an undecided model asked for, in real names. */
+  needs?: ContextNeed[] | null;
+  /** Further context the model asked for and got before it answered. */
+  context_rounds?: number | null;
+  /** The answer came from the response cache; this scan sent nothing for it. */
+  from_cache?: boolean | null;
   /** API gaps (optional). */
   exploit_scenario?: string | null;
   temperature?: number | null;
@@ -261,6 +275,7 @@ export interface LlmVerdict {
     confidence?: number | string | null;
     ledger_seq?: number | null;
     outcome?: string;
+    from_cache?: boolean | null;
   }[] | null;
   consensus?: { samples: number; votes_vulnerable: number; votes_safe: number; abstained?: number; agreement?: number | null } | null;
   remediation_example?: { language?: string; code: string } | null;
@@ -339,7 +354,8 @@ export interface Finding {
       model: string;
       level?: PrivacyLevel;
       ledger_seq?: number | null;
-      is_vulnerable?: boolean;
+      is_vulnerable?: boolean | null;
+      from_cache?: boolean;
       confidence?: number | string;
       reasoning?: string;
       task?: string;

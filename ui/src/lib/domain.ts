@@ -23,7 +23,9 @@ export function bySeverity(a: Finding, b: Finding): number {
  * LLM verdict for the `.vd` badge (COMPONENTS.md §6): confirmed = vulnerable
  * and confidence >= 0.8; likely = vulnerable below 0.8; needs review =
  * confidence below 0.65; false positive = status false_positive or the model
- * said not vulnerable. `null` when no model reviewed the finding.
+ * said not vulnerable. A model that could not decide (`is_vulnerable` null) is
+ * "needs review" with `undecided` set, never a false positive. `null` when no model
+ * reviewed the finding.
  */
 export function verdictOf(
   f: Pick<Finding, "llm" | "status" | "llm_reviewed"> & {
@@ -31,7 +33,7 @@ export function verdictOf(
     confidence?: number | string;
     llm_confidence?: number | string | null;
   },
-): { kind: VerdictKind; conf: number | null } | null {
+): { kind: VerdictKind; conf: number | null; undecided?: boolean } | null {
   if (f.status === "false_positive") return { kind: "fp", conf: null };
   const llm =
     f.llm ??
@@ -41,10 +43,13 @@ export function verdictOf(
   if (!llm) {
     // List rows carry the server's verdict word but not the model's confidence.
     if (f.verdict === "not_vulnerable") return { kind: "fp", conf: null };
-    if (f.verdict === "uncertain") return { kind: "rev", conf: null };
+    if (f.verdict === "uncertain") return { kind: "rev", conf: null, undecided: true };
     if (f.verdict === "vulnerable") return { kind: "like", conf: null };
     return null;
   }
+  // Before the negation test: null is no answer, not "not vulnerable".
+  if (llm.is_vulnerable === null || llm.is_vulnerable === undefined)
+    return { kind: "rev", conf: null, undecided: true };
   const c = confidenceFraction(llm.confidence);
   if (!llm.is_vulnerable) return { kind: "fp", conf: c };
   if (c !== null && c < 0.65) return { kind: "rev", conf: c };

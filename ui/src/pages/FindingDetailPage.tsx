@@ -23,6 +23,7 @@ import { refusalText } from "@/lib/permissions";
 import { useShell } from "@/app/shell-context";
 import { ApiError } from "@/api/client";
 import { useFollowScanProject } from "@/app/useSelectedScan";
+import { UndecidedNote } from "@/components/UndecidedNote";
 import { enginesOf, locationOf, verdictOf } from "@/lib/domain";
 import {
   capitalise,
@@ -370,7 +371,11 @@ export default function FindingDetailPage() {
               </span>
               {v && (
                 <Verdict kind={v.kind}>
-                  {v.kind === "fp" ? VERDICT_LABEL.fp : `${VERDICT_LABEL[v.kind]} by LLM`}
+                  {v.undecided
+                    ? t("findingDetailPage.undecided_header")
+                    : v.kind === "fp"
+                      ? VERDICT_LABEL.fp
+                      : `${VERDICT_LABEL[v.kind]} by LLM`}
                   {v.conf !== null ? ` · ${v.conf.toFixed(2)}` : ""}
                 </Verdict>
               )}
@@ -1066,7 +1071,9 @@ function ReasonTab({
   const agree = cons
     ? f.llm?.is_vulnerable === false
       ? cons.votes_safe
-      : cons.votes_vulnerable
+      : f.llm?.is_vulnerable === true
+        ? cons.votes_vulnerable
+        : (cons.abstained ?? 0)
     : reviews.filter((r) => r.is_vulnerable === f.llm?.is_vulnerable).length;
   const samples = cons?.samples ?? reviews.length;
   const { scenario } = splitImpact(f.llm?.impact ?? null);
@@ -1075,7 +1082,13 @@ function ReasonTab({
       <div className="row" style={{ gap: 24 }}>
         <div>
           <div className="xs faint">{t("findingDetailPage.verdict")}</div>
-          {v ? <Verdict kind={v.kind} /> : "—"}
+          {v ? (
+            <Verdict kind={v.kind}>
+              {v.undecided ? t("findingDetailPage.undecided") : undefined}
+            </Verdict>
+          ) : (
+            "—"
+          )}
         </div>
         <div>
           <div className="xs faint">{t("findingDetailPage.confidence")}</div>
@@ -1099,6 +1112,7 @@ function ReasonTab({
           </span>
         </div>
       </div>
+      <UndecidedNote verdict={f.llm} />
       <div>
         <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.rationale")}</h3>
         <p className="sm muted" style={{ whiteSpace: "pre-line" }}>
@@ -1127,13 +1141,14 @@ function ReasonTab({
             <tbody>
               {runs.map((r, i) => {
                 const c = confidenceFraction(r.confidence ?? null);
+                // A ledger row is a request without a verdict of its own; a review without one is undecided.
                 const vk =
-                  r.is_vulnerable === null || r.is_vulnerable === undefined
+                  "source" in r && r.source === "ledger"
                     ? null
                     : verdictOf({
                         status: f.status,
                         llm: {
-                          is_vulnerable: !!r.is_vulnerable,
+                          is_vulnerable: r.is_vulnerable ?? null,
                           confidence: r.confidence ?? 0,
                           reasoning: "",
                         },
@@ -1141,14 +1156,24 @@ function ReasonTab({
                 return (
                   <tr key={i}>
                     <td className="mono">{i + 1}</td>
-                    <td>{vk ? <Verdict kind={vk.kind} /> : "—"}</td>
+                    <td>
+                      {vk ? (
+                        <Verdict kind={vk.kind}>
+                          {vk.undecided ? t("findingDetailPage.undecided") : undefined}
+                        </Verdict>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
                     <td className="num mono">
                       {c === null ? (r.confidence ?? "—") : c.toFixed(2)}
                     </td>
                     <td className="mono sm">
                       {r.ledger_seq !== undefined && r.ledger_seq !== null
                         ? `#${fmtSeq(r.ledger_seq)}`
-                        : "—"}
+                        : r.from_cache
+                          ? t("findingDetailPage.from_cache")
+                          : "—"}
                     </td>
                   </tr>
                 );
