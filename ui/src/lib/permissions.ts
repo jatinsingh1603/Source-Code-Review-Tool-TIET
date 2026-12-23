@@ -89,9 +89,11 @@ const PERMISSION_WORDS: Record<string, string> = {
 /**
  * A refusal (HTTP 403) worded for a person: the server's "the role viewer lacks the permission
  * settings:write" becomes "Your role (Viewer) cannot do this: it needs the Admin role. ...".
- * Text that is already worded is kept.
+ * Text that is already worded is kept, and so is a refusal that has nothing to do with the role
+ * (`account_shared`, `operator_required`, `no_organisation`): its own code says so.
  */
-export function forbiddenText(message: string): string {
+export function forbiddenText(message: string, code = "forbidden"): string {
+  if (code !== "forbidden" && !code.startsWith("http_")) return message;
   const m = /role (\w+) lacks the permission ([\w:]+)/i.exec(message);
   if (!m) {
     return message.startsWith("Your role")

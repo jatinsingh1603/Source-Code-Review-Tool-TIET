@@ -9,12 +9,12 @@ import "../design/tokens.css";
 import "../design/components.css";
 import "./styles/index.css";
 import { api, ApiError } from "./api/client";
-import { isMockMode } from "./lib/env";
+import { isMockMode, MOCK_AVAILABLE } from "./lib/env";
 import { applyPreferences } from "./lib/prefs";
 import { router } from "./app/router";
 
 async function bootstrap() {
-  if (isMockMode()) {
+  if (MOCK_AVAILABLE && isMockMode()) {
     const { installMockBackend } = await import("./mock/backend");
     installMockBackend(api);
   }

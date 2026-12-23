@@ -81,7 +81,7 @@ export function errorText(error: unknown): string {
         ? `This ${what} does not exist, or it was deleted. Check the address, or open it from the list.`
         : `${error.message} Check the address, or open it from the list.`;
     }
-    if (error.status === 403) return forbiddenText(error.message);
+    if (error.status === 403) return forbiddenText(error.message, error.code);
     const quiet = !error.code || error.code.startsWith("http_") || error.code === "validation_error";
     return `${error.message}${quiet ? "" : ` (${error.code})`}`;
   }

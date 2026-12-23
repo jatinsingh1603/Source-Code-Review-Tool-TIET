@@ -49,3 +49,10 @@ test("the API's browser session needs the CSRF token to change anything", async 
   );
   expect(refused).toBe(403);
 });
+
+test("a link cannot put sample data on the address of a real server", async ({ page }) => {
+  await page.goto("/login?mock");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByText(/sample data/i)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Explore the preview" })).toHaveCount(0);
+});

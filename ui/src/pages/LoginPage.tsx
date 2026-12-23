@@ -7,7 +7,7 @@ import { ApiError } from "@/api/client";
 import { api } from "@/api/client";
 import { Icon, Logo } from "@/components/ui";
 import { MockBar } from "@/components/layout/MockBar";
-import { HOSTED_PREVIEW } from "@/lib/env";
+import { HOSTED_PREVIEW, SAMPLE_ADMIN } from "@/lib/env";
 import { GoogleSignIn, OidcSignIn } from "@/components/GoogleSignIn";
 import { ssoErrorMessage } from "@/lib/sso";
 
@@ -58,7 +58,8 @@ export default function LoginPage() {
 
   /** The hosted preview has no server to hold accounts: open it with its sample administrator. */
   const explorePreview = () => {
-    void login("admin", "kavach-admin").then(() => navigate("/start", { replace: true }));
+    if (!SAMPLE_ADMIN) return;
+    void login(SAMPLE_ADMIN.username, SAMPLE_ADMIN.password).then(() => navigate("/start", { replace: true }));
   };
 
   const host = typeof window !== "undefined" ? window.location.host : "";
@@ -126,9 +127,9 @@ export default function LoginPage() {
           {signedOutElsewhere && !error && (
             <div className="banner sm">{t("loginPage.you_signed_out_in_another")}</div>
           )}
-          {api.isMock && !error && (
+          {SAMPLE_ADMIN && api.isMock && !error && (
             <div className="banner info sm">
-              Sample data in your browser. Sign in as <b>{t("loginPage.admin")}</b> / <b>{t("loginPage.kavach_admin")}</b> (also auditor, developer or viewer
+              Sample data in your browser. Sign in as <b>{SAMPLE_ADMIN.username}</b> / <b>{SAMPLE_ADMIN.password}</b> (also auditor, developer or viewer
               with <b>kavach-&lt;role&gt;</b>), or choose Explore the preview.
             </div>
           )}
@@ -180,7 +181,7 @@ export default function LoginPage() {
             onError={setError}
           />
           <OidcSignIn />
-          {api.isMock && (
+          {SAMPLE_ADMIN && api.isMock && (
             <>
               <div className="hr" />
               <button className="btn ghost" type="button" style={{ width: "100%" }} onClick={explorePreview}>

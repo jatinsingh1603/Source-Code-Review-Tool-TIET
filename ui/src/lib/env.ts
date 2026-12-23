@@ -1,13 +1,23 @@
 /**
  * Mock mode serves the dashboard from in-browser fixture data so it can be
  * developed and previewed without a running server. Enable it with
- * `VITE_MOCK=1` at build or dev time, or by opening any page with `?mock`
- * (persisted for the tab; `?mock=0` turns it off again).
+ * `VITE_MOCK=1` at build or dev time, or on the development server by opening
+ * any page with `?mock` (persisted for the tab; `?mock=0` turns it off again).
+ *
+ * The dashboard that `codekavach serve` delivers has no mock mode: a link must
+ * not be able to put sample findings on the address of a real server. The build
+ * drops the sample data and its sign-in with it.
  */
 const KEY = "ck-mock";
+const MOCK_BUILD = import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true";
+export const MOCK_AVAILABLE = MOCK_BUILD || !import.meta.env.PROD;
+
+/** The sample account of mock mode; an account of no server. */
+export const SAMPLE_ADMIN = MOCK_AVAILABLE ? { username: "admin", password: "kavach-admin" } : null;
 
 export function isMockMode(): boolean {
-  if (import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true") return true;
+  if (!MOCK_AVAILABLE) return false;
+  if (MOCK_BUILD) return true;
   if (typeof window === "undefined") return false;
   try {
     const params = new URLSearchParams(window.location.search);
@@ -49,8 +59,7 @@ export function routerPath(pathname: string = window.location.pathname, base: st
  * A static build of mock mode with no CodeKavach server behind it (the GitHub
  * Pages preview), so the dashboard says plainly that it shows sample data.
  */
-export const HOSTED_PREVIEW =
-  import.meta.env.PROD && (import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true");
+export const HOSTED_PREVIEW = import.meta.env.PROD && MOCK_BUILD;
 
 /** Where a visitor of the hosted preview learns to install the real thing. */
 export const INSTALL_DOCS_URL =

@@ -168,6 +168,12 @@ describe("errorText", () => {
     expect(text).not.toContain("privacy:read_original");
   });
 
+  it("keeps the reason of a refusal that has nothing to do with the role", () => {
+    const shared = "This account also belongs to another organisation.";
+    expect(errorText(new ApiError(403, "account_shared", shared))).toBe(shared);
+    expect(errorText(new ApiError(403, "http_403", "Forbidden"))).toMatch(/^Your role cannot do this/);
+  });
+
   it("gives the same refusal without asking the server, which would log a denied access", () => {
     const asked = errorText(new ApiError(403, "forbidden", "the role viewer lacks the permission privacy:read_original"));
     expect(refusalText("viewer", "privacy:read_original")).toBe(asked);

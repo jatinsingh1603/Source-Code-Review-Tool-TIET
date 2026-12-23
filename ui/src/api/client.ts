@@ -338,7 +338,7 @@ export class ApiClient {
       }
       // Every refusal reads as the role it needs, in toasts as well as on pages.
       if (env.code === "password_change_required") this.passwordChangeHandler?.();
-      else if (res.status === 403) message = forbiddenText(message);
+      else if (res.status === 403) message = forbiddenText(message, env.code);
       if (res.status === 401) this.handleUnauthorised(path);
       throw new ApiError(res.status, env.code, message, env.detail, retryAfter);
     }
