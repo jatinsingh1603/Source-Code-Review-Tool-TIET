@@ -22,22 +22,41 @@ sinks:
   - {id: javascript.sink.sql.prisma-raw, symbol: prisma.client.Prisma.raw, arg: 0, context: sql, requires: ["@prisma/client"]}
   # a pool or connection of a library the project does not import by name, such as a wrapper
   - {id: javascript.sink.sql.database-query, symbol: mariadb.Connection.query, arg: 0, context: sql, keys: [text, sql]}
-  - {id: javascript.sink.nosql.mongo-find, symbol: mongodb.Collection.find, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-find-one, symbol: mongodb.Collection.findOne, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-find-one-and-update, symbol: mongodb.Collection.findOneAndUpdate, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-find-one-and-delete, symbol: mongodb.Collection.findOneAndDelete, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-find-one-and-replace, symbol: mongodb.Collection.findOneAndReplace, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-update-one, symbol: mongodb.Collection.updateOne, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-update-many, symbol: mongodb.Collection.updateMany, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-replace-one, symbol: mongodb.Collection.replaceOne, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-delete-one, symbol: mongodb.Collection.deleteOne, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-delete-many, symbol: mongodb.Collection.deleteMany, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
-  - {id: javascript.sink.nosql.mongo-count-documents, symbol: mongodb.Collection.countDocuments, arg: 0, context: nosql, skip_keys: [$eq, where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-find, symbol: mongodb.Collection.find, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-find-one, symbol: mongodb.Collection.findOne, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-find-one-and-update, symbol: mongodb.Collection.findOneAndUpdate, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-find-one-and-delete, symbol: mongodb.Collection.findOneAndDelete, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-find-one-and-replace, symbol: mongodb.Collection.findOneAndReplace, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-update-one, symbol: mongodb.Collection.updateOne, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-update-many, symbol: mongodb.Collection.updateMany, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-replace-one, symbol: mongodb.Collection.replaceOne, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-delete-one, symbol: mongodb.Collection.deleteOne, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-delete-many, symbol: mongodb.Collection.deleteMany, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-count-documents, symbol: mongodb.Collection.countDocuments, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-count, symbol: mongodb.Collection.count, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-distinct, symbol: mongodb.Collection.distinct, arg: 1, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongo-aggregate, symbol: mongodb.Collection.aggregate, arg: 0, context: nosql, keys: [$match], skip_keys: [$eq], requires: [mongodb, mongoose, mongoist, monk]}
+  - {id: javascript.sink.nosql.mongoose-exists, symbol: mongoose.Model.exists, arg: 0, context: nosql, skip_keys: [$eq, where], text_keys: [$where], requires: [mongoose]}
+  - {id: javascript.sink.code.mongoose-where, symbol: mongoose.Query.$where, arg: 0, context: js, requires: [mongoose]}
 sanitisers:
   - {id: javascript.sanitiser.mysql-escape, symbol: mysql.escape, covers: [sql]}
   - {id: javascript.sanitiser.mysql-escape-id, symbol: mysql.escapeId, covers: [sql]}
   - {id: javascript.sanitiser.mysql2-escape, symbol: mysql2.escape, covers: [sql]}
   - {id: javascript.sanitiser.mysql2-escape-id, symbol: mysql2.escapeId, covers: [sql]}
+  # escaping by a connection, pool or client object
+  - {id: javascript.sanitiser.mysql-connection-escape, symbol: mysql.Connection.escape, covers: [sql], binds: true, requires: [mysql, mysql2]}
+  - {id: javascript.sanitiser.mysql-connection-escape-id, symbol: mysql.Connection.escapeId, covers: [sql], binds: true, requires: [mysql, mysql2]}
+  - {id: javascript.sanitiser.pg-escape-literal, symbol: pg.Client.escapeLiteral, covers: [sql], binds: true, requires: [pg]}
+  - {id: javascript.sanitiser.pg-escape-identifier, symbol: pg.Client.escapeIdentifier, covers: [sql], binds: true, requires: [pg]}
+  # format(text, values): the values are escaped, the text is not
+  - {id: javascript.sanitiser.mysql-format, symbol: mysql.format, arg: 1, covers: [sql], binds: true}
+  - {id: javascript.sanitiser.mysql2-format, symbol: mysql2.format, arg: 1, covers: [sql], binds: true}
+  # template tags that send each substitution as a bound value
+  - {id: javascript.sanitiser.sql-template-strings, symbol: sql-template-strings, covers: [sql]}
+  - {id: javascript.sanitiser.sql-template-strings-named, symbol: sql-template-strings.SQL, covers: [sql]}
+  - {id: javascript.sanitiser.sql-template-tag, symbol: sql-template-tag, covers: [sql]}
+  - {id: javascript.sanitiser.slonik-sql, symbol: slonik.sql, covers: [sql]}
+  - {id: javascript.sanitiser.prisma-sql, symbol: prisma.client.Prisma.sql, covers: [sql]}
   - {id: javascript.sanitiser.mongodb-object-id, symbol: mongodb.ObjectId, covers: [nosql]}
   - {id: javascript.sanitiser.mongoose-object-id, symbol: mongoose.Types.ObjectId, covers: [nosql]}
   - {id: javascript.sanitiser.mongo-sanitize, symbol: mongo-sanitize, covers: [nosql]}

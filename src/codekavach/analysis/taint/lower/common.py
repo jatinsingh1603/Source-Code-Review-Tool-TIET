@@ -6,6 +6,7 @@ statement, and enforces the node, block and time caps. It does not fold constant
 reorder anything or resolve names beyond the symbol table: when in doubt it emits ``Unknown``.
 """
 
+import re
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
@@ -41,6 +42,8 @@ from codekavach.parsing.symbols import SymbolTable
 
 CLOCK_EVERY: Final = 256
 MAX_TEXT: Final = 512
+_FIRST_NAME: Final = re.compile(r"(?:new )?[\w$]{1,200}")
+_METHOD_NAME: Final = re.compile(r"\.[\w$]{1,200}\Z")
 
 
 class Skip(Exception):  # noqa: N818 - control flow, not an error condition
@@ -51,10 +54,11 @@ class Skip(Exception):  # noqa: N818 - control flow, not an error condition
         self.reason = reason
 
 
-def aliases_of(symbols: SymbolTable) -> dict[str, str]:
+def aliases_of(symbols: SymbolTable, language: Language) -> dict[str, str]:
     """Local name to qualified dotted name, from the symbol table's imports.
 
-    ``import a.b`` binds ``a``, which stands for ``a`` and not for ``a.b``.
+    ``import a.b`` binds ``a``, which stands for ``a`` and not for ``a.b``. The default import of
+    a JavaScript package (``import cp from 'child_process'``) stands for the package.
     """
     found: dict[str, str] = {}
     for ref in symbols.imports:
@@ -64,7 +68,10 @@ def aliases_of(symbols: SymbolTable) -> dict[str, str]:
         member = ref.imported
         if binds_first_segment(ref):
             module = ref.bound
-        found[ref.bound] = module if member in (None, "*") else f"{module}.{member}"
+        whole = member in (None, "*") or (
+            member == "default" and language is not Language.PYTHON and not module.startswith(".")
+        )
+        found[ref.bound] = module if whole else f"{module}.{member}"
     return found
 
 
@@ -86,6 +93,13 @@ def imports_of(symbols: SymbolTable) -> list[IRImport]:
     return found
 
 
+def _shortened(callee: str) -> str:
+    """A callee too long to keep, such as a chain of calls: its first name and its method."""
+    first, method = _FIRST_NAME.match(callee), _METHOD_NAME.search(callee)
+    tail = method[0] if method is not None else ""
+    return f"{first[0] if first is not None else ''}(...){tail}"[:MAX_TEXT]
+
+
 @dataclass(slots=True)
 class Context:
     """Per-file state: where nodes are, how names resolve and how much work is allowed."""
@@ -103,7 +117,7 @@ class Context:
     _locations: dict[tuple[int, int], Location] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        self.aliases = aliases_of(self.symbols)
+        self.aliases = aliases_of(self.symbols, self.language)
         self.imports = imports_of(self.symbols)
         self.deadline = time.monotonic() + self.settings.timeout_seconds
 
@@ -130,10 +144,14 @@ class Context:
 
     def callee(self, node: Node | None, text: str | None = None) -> CalleeRef:
         """A callee reference: its text and, when its head is imported, the dotted symbol."""
-        raw = (text if text is not None else self.text(node))[:MAX_TEXT]
+        raw = text if text is not None else self.text(node)
+        if len(raw) > MAX_TEXT:
+            raw = _shortened(raw)
         head, dot, rest = raw.partition(".")
         target = self.aliases.get(head)
         symbol = None if target is None else target + (dot + rest if dot else "")
+        if symbol is not None and len(symbol) > MAX_TEXT:
+            symbol = _shortened(symbol)
         return CalleeRef(text=raw, symbol=symbol)
 
     def shape(self, literal: str) -> str:

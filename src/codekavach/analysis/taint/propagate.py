@@ -519,6 +519,9 @@ def _source_of(run: _Run, place: Place) -> CatalogueEntry | None:
 
 def _source_called(run: _Run, call: Call) -> CatalogueEntry | None:
     """The source ``call`` is, whatever the handler calls the request object."""
+    method = last_segment(call.callee.text)
+    if call.receiver is not None and STRING_METHODS.get(method) in TEXT_OPERATIONS:
+        return None  # ``req.body.name.trim()`` makes text of a source, which the receiver is
     entry = run.binding.source_for_call(call)
     known = run.objects.get(call.receiver.base) if call.receiver is not None else None
     if entry is None and known is not None and call.receiver is not None:
@@ -580,7 +583,10 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
         binder = binding.binder_for(call)
         if binder is not None:  # the driver receives these arguments apart from the query text
             covers = frozenset(binder.covers)
-            args = [with_cleared(facts, covers) for facts in args]
+            args = [
+                with_cleared(facts, covers) if binder.arg in {None, i} else facts
+                for i, facts in enumerate(args)
+            ]
             kwargs = [(key, with_cleared(facts, covers)) for key, facts in kwargs]
         inputs = merge(receiver, *args, *(facts for _, facts in kwargs))
         result = _result(run, call, method, inputs)
@@ -918,12 +924,16 @@ def _part_of(
     run: _Run, value: Expr, entry: CatalogueEntry, location: Location, state: TaintState
 ) -> Facts:
     """The facts of the members of an object argument that ``entry`` says are dangerous."""
+    if isinstance(value, Op) and value.operator == "array":
+        return merge(*(_part_of(run, item, entry, location, state) for item in value.operands))
     if isinstance(value, Op) and value.operator == "object":
         found: list[Facts] = []
         for operand in value.operands:
             key = _pair_key(operand)
             if key is None or not isinstance(operand, Op):
                 found.append(_part_of(run, operand, entry, location, state))
+            elif key in entry.text_keys:
+                found.append(_as_code(_eval(run, operand.operands[1], location, state)))
             elif key not in entry.skip_keys and (not entry.keys or key in entry.keys):
                 nested = operand.operands[1]
                 inner = entry.model_copy(update={"keys": ()})
@@ -933,8 +943,22 @@ def _part_of(
         return _eval(run, value, location, state)
     if entry.keys:
         limit = run.settings.max_access_path
-        return merge(*(state.read(value.extend(f".{key}", limit)) for key in entry.keys))
-    return state.read_without(value, frozenset(entry.skip_keys))
+        wanted = [
+            place.extend(f".{key}", limit)
+            for place in (value, value.extend(ANY_INDEX, limit))
+            for key in entry.keys
+        ]
+        return merge(*(state.read_without(p, frozenset(entry.skip_keys)) for p in wanted))
+    facts = state.read_without(value, frozenset((*entry.skip_keys, *entry.text_keys)))
+    return merge(facts, _as_code(state.read_below(value, frozenset(entry.text_keys))))
+
+
+def _as_code(facts: Facts) -> Facts:
+    """Facts of a value the database runs as a script: that it is text does not make it safe."""
+    return {
+        origin: fact if "js" in fact.cleared else replace(fact, cleared=fact.cleared - TEXT_CLEARS)
+        for origin, fact in facts.items()
+    }
 
 
 def _flow(origin: str, fact: Fact, sink: SinkMatch, call: Call, index: int) -> FlowWitness:

@@ -97,8 +97,8 @@ a function that is not in the project is not, because a dependency usually retur
 
 A typed route converter (`<int:id>`) and, with `converts: true`, a numeric annotation make the value
 harmless in a query and a command. An annotation or converter that lists its values (`Literal["a", "b"]`, an
-enumeration of the project, `<any(new, sale):kind>`) makes it harmless everywhere. A TypeScript annotation does not, because nothing checks it at
-run time; a NestJS `ParseIntPipe` does. A source `pattern` of the form `"@Param(...) $X"` marks a
+enumeration of the project, `<any(new, sale):kind>`) makes it harmless everywhere. A TypeScript
+annotation does not, because nothing checks it at run time; a NestJS `ParseIntPipe` does. A source `pattern` of the form `"@Param(...) $X"` marks a
 parameter by its own decorator. A pattern of no known form is reported in the log and has no effect.
 
 ### Sinks that take a query
@@ -106,7 +106,8 @@ parameter by its own decorator. A pattern of no known form is reported in the lo
 A database call mixes the dangerous text with values the driver sends separately, so an entry can
 say which part counts. `keys` names the only members of an object argument that hold query text
 (`text` in `pool.query({text, values})`); `skip_keys` names members that are harmless at any depth
-(`$eq` in a MongoDB filter); `kwargs` names keyword arguments. With `requires`, a common method name
+(`$eq` in a MongoDB filter); `text_keys` names members that hold a script (`$where`), for which being
+text is no protection; `kwargs` names keyword arguments. With `requires`, a common method name
 such as `execute` or `find` is a sink only in a project that imports the library. An entry whose
 method is called on an object of unknown type, or on one another file of the project exports, matches
 by name and the candidate carries `taint.sink_match=method`.
@@ -114,8 +115,9 @@ by name and the candidate carries `taint.sink_match=method`.
 The `nosql` context is about query operators, not quotes: `{"$ne": null}` needs an object, so any
 value turned into text or a number is harmless there. A source may list `covers` for contexts in
 which it arrives harmless; a route parameter is always text and covers `nosql`. A sanitiser with
-`binds: true` is a query-builder method such as `filter_by` or `bindparams`: its arguments, not the
-query it is called on, become bound values. An npm scope or subpath is written with dots, so
+`binds: true` is a query-builder method such as `filter_by` or `bindparams`: its arguments (with
+`arg`, only that one), not the query it is called on, become bound values. It matches by method name
+unless the call resolves to another library. An npm scope or subpath is written with dots, so
 `@prisma/client` is `prisma.client`.
 
 Authoring helpers beyond E16-02: a catalogue id ending in `.*` selects every entry with that

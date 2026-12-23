@@ -51,7 +51,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "5"
+VERSION: Final = "6"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -276,6 +276,12 @@ class _Lowerer:
             self.assign_to(left, self.expr(right), node)
             return None
         dest = self.target_place(left)
+        if right.type == "lambda" and left.type == "identifier":  # called by this name
+            qualname = f"{self.scope}.{dest.base}".lstrip(".")
+            self.queue.append(_Function(right, qualname, ()))
+            value = function_const(qualname)
+            self.b.emit(Assign(target=dest, value=value, location=self.ctx.loc(node)))
+            return dest
         self._used_dest = False
         value = self.expr(right, dest=dest)
         if not self._used_dest:

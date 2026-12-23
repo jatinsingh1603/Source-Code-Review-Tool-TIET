@@ -40,6 +40,39 @@ PYTHON: dict[str, dict[str, str]] = {
         "routes.py": handler("from svc import Service", "s = Service()\ns(request.args['q'])"),
         "svc.py": SERVICE.replace("def run", "def __call__"),
     },
+    "constructor_that_takes_keyword_arguments": {
+        "routes.py": handler("from job import Job", "Job(name='n', value=request.args['q']).run()"),
+        "job.py": (
+            "import os\n\nclass Job:\n    def __init__(self, **options):\n"
+            "        self.value = options['value']\n\n    def run(self):\n"
+            "        os.system('ls ' + self.value)\n"
+        ),
+    },
+    "unpacked_arguments": {
+        "routes.py": handler("from svc import run", "run(*[request.args['q']])"),
+        "svc.py": RUN,
+    },
+    "method_that_returns_its_object": {
+        "routes.py": handler("from job import Job", "Job().add(request.args['q']).run()"),
+        "job.py": (
+            "import os\n\nclass Job:\n    def add(self, value):\n        self.value = value\n"
+            "        return self\n\n    def run(self):\n        os.system('ls ' + self.value)\n"
+        ),
+    },
+    "factory_without_an_annotation": {
+        "routes.py": handler("from svc import get", "get().run(request.args['q'])"),
+        "svc.py": f"{SERVICE}\ndef get():\n    service = Service()\n    return service\n",
+    },
+    "lambda_with_a_name": {
+        "routes.py": handler("from svc import run", "run(request.args['q'])"),
+        "svc.py": "import os\n\nrun = lambda value: os.system('ls ' + value)\n",
+    },
+    "overloaded_function": {
+        "routes.py": handler("from svc import run", "run(request.args['q'])"),
+        "svc.py": f"from typing import overload\n{RUN}".replace(
+            "def run(value)", "@overload\ndef run(value: str) -> None: ...\n\ndef run(value)"
+        ),
+    },
     "from_package_import_module": {
         "app/routes.py": handler("from . import svc", "svc.run(request.args['q'])"),
         "app/svc.py": RUN,
@@ -183,6 +216,43 @@ NODE: dict[str, dict[str, str]] = {
     "exports_member_function": {
         "routes.js": route(REQUIRE),
         "svc.js": EXEC + "exports.run = function (x) { exec('ls ' + x); };\n",
+    },
+    "module_required_inside_an_object": {
+        "routes.js": route("const api = require('./api');", "api.svc.run(req.query.q);"),
+        "api/index.js": "module.exports = { svc: require('./svc') };\n",
+        "api/svc.js": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "instance_inside_an_exported_object": {
+        "routes.js": route("const api = require('./api');", "api.svc.run(req.query.q);"),
+        "api.js": "const Svc = require('./svc');\nmodule.exports = { svc: new Svc() };\n",
+        "svc.js": EXEC + "module.exports = class { run(x) { exec('ls ' + x); } };\n",
+    },
+    "method_named_in_brackets": {
+        "routes.js": route("const svc = require('./svc');", "svc['run'](req.query.q);"),
+        "svc.js": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "destructured_parameter": {
+        "routes.js": route("const svc = require('./svc');", "svc.run({ a: 1, x: req.query.q });"),
+        "svc.js": EXEC + "exports.run = ({ a, x }) => { exec('ls ' + x); };\n",
+    },
+    "parameter_after_a_pattern": {
+        "routes.js": route("const svc = require('./svc');", "svc.run({ a: 1 }, req.query.q);"),
+        "svc.js": EXEC + "exports.run = ({ a, b }, x) => { exec('ls ' + x); };\n",
+    },
+    "default_exported_instance": {
+        "routes.ts": route("import svc from './svc';"),
+        "svc.ts": TS_SERVICE + "export default new Svc();\n",
+    },
+    "typescript_export_assignment": {
+        "routes.ts": route("import Svc = require('./svc');", "new Svc().run(req.query.q);"),
+        "svc.ts": TS_SERVICE.replace("export class", "class") + "export = Svc;\n",
+    },
+    "static_factory": {
+        "routes.js": route("const Svc = require('./svc');", "Svc.create().run(req.query.q);"),
+        "svc.js": (
+            EXEC + "class Svc { static create() { return new Svc(); }\n"
+            "  run(x) { exec('ls ' + x); } }\nmodule.exports = Svc;\n"
+        ),
     },
     "module_exports_member_arrow": {
         "routes.js": route("const { run } = require('./svc');", "run(req.query.q);"),
@@ -357,6 +427,24 @@ CLEAN: dict[str, dict[str, str]] = {
             EXEC + "module.exports = { run(x) { exec('ls ' + x); }, safe(x) { exec('ls'); } };\n"
         ),
     },
+    "other_member_of_a_destructured_parameter": {
+        "routes.js": route("const svc = require('./svc');", "svc.run({ y: req.query.q, x: 1 });"),
+        "svc.js": EXEC + "exports.run = ({ x, y }) => { exec('ls ' + x); };\n",
+    },
+    "other_member_of_a_destructured_object": {
+        "routes.js": route(
+            "const svc = require('./svc');",
+            "const o = { y: req.query.q };\n  const { x, y } = o;\n  svc.run(x);",
+        ),
+        "svc.js": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "accessor_that_quotes_what_it_returns": {
+        "routes.py": handler("import os\nfrom svc import name", "os.system('ls ' + name())"),
+        "svc.py": (
+            "import shlex\nfrom flask import request\n\n"
+            "def name():\n    return shlex.quote(request.args['q'])\n"
+        ),
+    },
     "alias_leaving_the_project": {
         "tsconfig.json": '{"compilerOptions": {"paths": {"@app/*": ["../../svc/*"]}}}',
         "routes.ts": route("import { Svc } from '@app/svc';", "new Svc().run(req.query.q);"),
@@ -368,6 +456,19 @@ CLEAN: dict[str, dict[str, str]] = {
 @pytest.mark.parametrize("name", sorted(CLEAN))
 def test_a_call_that_does_not_reach_the_command_gives_no_flow(tmp_path: Path, name: str) -> None:
     assert found(scan(tmp_path, CLEAN[name])) == []
+
+
+def test_what_an_accessor_does_not_know_is_passed_on(tmp_path: Path) -> None:
+    """A value that went through a call of another library is as uncertain as in one function."""
+    files = {
+        "routes.py": handler("import os\nfrom svc import name", "os.system('ls ' + name())"),
+        "svc.py": (
+            "import other\nfrom flask import request\n\n"
+            "def name():\n    return other.lookup(request.args['q'])\n"
+        ),
+    }
+    (candidate,) = scan(tmp_path, files)
+    assert dict(candidate.properties)["taint.uncertain"] == "true"
 
 
 def test_the_closest_module_of_the_same_name_wins(tmp_path: Path) -> None:

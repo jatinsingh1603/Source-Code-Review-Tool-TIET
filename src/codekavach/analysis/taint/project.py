@@ -8,13 +8,15 @@ no types:
   resolved against the package of the importing file) and names a package ``__init__`` or a
   JavaScript module re-exports, followed until a definition is found;
 * *receivers*: a local variable, parameter, field or module variable whose type is visible as a
-  constructor call, an annotation or the return annotation of a project function; ``self`` and
-  ``this`` in a method; ``super``;
+  constructor call, an annotation, or what a project function is annotated to return or returns;
+  ``self`` and ``this`` in a method; ``super``;
 * *methods*: looked up in the class, then in its project base classes.
 
 A call that none of this settles has no target and is an unknown callee for the propagation. Not
-followed: values stored in containers, an override in a subclass of the declared type, and names
-computed at run time.
+followed: values stored in containers, an override in a subclass of the declared type, members of
+an object a function builds and returns, variables an inner function or callback takes from the
+function around it, and names computed at run time. A variable that is given objects of two classes
+counts as the first of them.
 
 A module name matches a file on whole path segments only: ``app.svc`` is ``app/svc.py`` or
 ``src/app/svc.py`` but not ``myapp/svc.py``. When several files match, the one closest to the
@@ -40,6 +42,7 @@ from codekavach.analysis.taint.ir import (
     IRModule,
     Op,
     Place,
+    Return,
 )
 from codekavach.parsing.imports import PathAliases
 
@@ -176,7 +179,9 @@ class ProjectIndex:
         self.modules[path] = module
         self._js_modules.clear()
         for function in module.functions:
-            self.functions.setdefault((path, function.qualname), function)
+            known = self.functions.get((path, function.qualname))
+            if known is None or _is_overload(known):  # typing.overload: the last one has the body
+                self.functions[(path, function.qualname)] = function
             if function.method_of is not None:
                 self._members.setdefault((path, function.method_of), []).append(function.qualname)
         self._classes[path] = {item.name: item for item in module.classes}
@@ -573,8 +578,26 @@ class ProjectIndex:
         if entity.kind == "class":
             return Entity("instance", entity.path, entity.name)
         made_by = self.functions.get((entity.path, entity.name))
-        returns = None if made_by is None else made_by.returns
-        return None if returns is None else self._typed(returns, entity.path)
+        return None if made_by is None else self._returned(made_by, entity.path)
+
+    def _returned(self, function: IRFunction, path: str) -> Entity | None:
+        """The object a function returns: by its annotation, else if its body shows it."""
+        if function.returns is not None:
+            return self._typed(function.returns, path)
+        if self._nesting >= MAX_NESTING:
+            return None
+        self._nesting += 1
+        try:
+            for block in function.blocks:
+                for stmt in block.stmts:
+                    value = stmt.value if isinstance(stmt, Return) else None
+                    parts = parts_of(value) if isinstance(value, Place) else None
+                    entity = None if parts is None else self.resolve(parts, path, function)
+                    if entity is not None and entity.kind == "instance":
+                        return entity
+        finally:
+            self._nesting -= 1
+        return None
 
     # --- modules -----------------------------------------------------------------------------
 
@@ -721,6 +744,10 @@ def _required(module: IRModule) -> list[str]:
         if isinstance(value, Const) and value.kind == "str" and value.shape:
             found.append(value.shape)
     return found
+
+
+def _is_overload(function: IRFunction) -> bool:
+    return any(name.rpartition(".")[2] == "overload" for name in function.decorators)
 
 
 def _calls_super(call: Call) -> bool:

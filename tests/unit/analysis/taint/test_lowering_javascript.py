@@ -11,7 +11,7 @@ def test_declarations_destructuring_and_member_reads() -> None:
     code = "function h(req) {\n  const { name } = req.query;\n  const p = req.body.id;\n}\n"
     function = function_of(lower_source(code, JS), "h")
     assigns = {s.target.text: s.value for s in statements(function) if isinstance(s, Assign)}
-    assert assigns["name"] == Place(base="req", steps=(".query",))
+    assert assigns["name"] == Place(base="req", steps=(".query", ".name"))
     assert assigns["p"] == Place(base="req", steps=(".body", ".id"))
 
 

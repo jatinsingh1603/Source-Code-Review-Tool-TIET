@@ -254,8 +254,8 @@ class IRFunction(_IRModel):
 
     ``signature`` describes the parameters in the order of ``params``; ``annotations`` holds the
     declared types of local places; ``destructured`` maps a name bound by ``const { a: b } = value``
-    to the member it takes (empty when it is not a direct one); ``method_of`` is the class a method
-    belongs to.
+    to the member it takes (empty when it is not a direct one) unless the value it is assigned says
+    so itself; ``method_of`` is the class a method belongs to.
     """
 
     name: str = Field(max_length=512)

@@ -54,7 +54,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "4"
+VERSION: Final = "5"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -92,6 +92,12 @@ FIELD_TYPES: Final = frozenset({"public_field_definition", "field_definition"})
 PARAMETER_PROPERTY: Final = frozenset({"accessibility_modifier", "readonly", "override_modifier"})
 EXPORTS: Final = "module.exports"
 MAX_NAME: Final = 1024
+
+
+def _dotted_place(qualname: str) -> Place | None:
+    """The place a qualified name such as ``module.exports.users`` stands for."""
+    base, *names = qualname.split(".")
+    return Place(base=base, steps=tuple(f".{n}" for n in names)) if all((base, *names)) else None
 
 
 def unwrap(node: Node) -> Node:
@@ -278,16 +284,20 @@ class _Lowerer:
             self.b.emit(Assign(target=field, value=Place(base=name), location=self.ctx.loc(param)))
 
     def pattern_names(self, node: Node) -> list[str]:
+        return [self.ctx.text(found) for found in self.pattern_nodes(node)]
+
+    def pattern_nodes(self, node: Node) -> list[Node]:
+        """The identifiers a pattern binds."""
         if node.type in {"identifier", "shorthand_property_identifier_pattern"}:
-            return [self.ctx.text(node)]
+            return [node]
         if node.type in {"assignment_pattern", "object_assignment_pattern"}:
             left = node.child_by_field_name("left")  # the default is an expression, not a name
-            return self.pattern_names(left) if left is not None else []
-        found: list[str] = []
+            return self.pattern_nodes(left) if left is not None else []
+        found: list[Node] = []
         for child in node.named_children:
             if child.type in {"type_annotation", "comment"}:
                 continue
-            found.extend(self.pattern_names(child))
+            found.extend(self.pattern_nodes(child))
         return found
 
     def members_taken(self, pattern: Node) -> dict[str, str]:
@@ -424,7 +434,11 @@ class _Lowerer:
             return
         value = node.child_by_field_name("value")
         if value is not None:
-            self.named_value(value, Place(base="module", steps=(".exports", ".default")), node)
+            self.store(value, Place(base="module", steps=(".exports", ".default")), node)
+            return
+        if any(child.type == "=" for child in node.children) and node.named_children:
+            # TypeScript's ``export = Service``
+            self.store(node.named_children[-1], Place(base="module", steps=(".exports",)), node)
             return
         declaration = node.child_by_field_name("declaration")
         if declaration is None:
@@ -554,18 +568,38 @@ class _Lowerer:
             return self.object_literal(value, qualname)
         if value.type in {"identifier", "member_expression"}:
             self.ctx.bindings.setdefault(qualname, self.ctx.text(value))
-        return self.expr(value)
+        required = self.required(value)
+        if required is not None:  # { users: require('./users') }
+            self.ctx.imports.append(
+                IRImport(bound=qualname, module=required[0], member=required[1])
+            )
+        dest = _dotted_place(qualname)
+        if dest is None or value.type != "new_expression":
+            return self.expr(value)
+        self._used_dest = False
+        return self.expr(value, dest=dest)
+
+    def required(self, node: Node) -> tuple[str, str | None] | None:
+        """The module and member of ``require('./x')`` or ``require('./x').member``."""
+        member = None
+        if node.type == "member_expression":
+            member = self.ctx.text(node.child_by_field_name("property"))
+            node = node.child_by_field_name("object") or node
+        arguments = node.child_by_field_name("arguments")
+        first = arguments.named_children[:1] if arguments is not None else []
+        callee = self.ctx.text(node.child_by_field_name("function"))
+        if node.type != "call_expression" or callee != "require" or not first:
+            return None
+        return (self.string_value(first[0]), member) if first[0].type == "string" else None
 
     def spread(self, value: Node, prefix: str) -> None:
         """``...require('./x')`` and ``...other`` make the members of another object ours."""
         if value.type == "identifier":
             self.ctx.bindings.setdefault(f"{prefix}.*", self.ctx.text(value))
             return
-        arguments = value.child_by_field_name("arguments")
-        callee = self.ctx.text(value.child_by_field_name("function"))
-        first = arguments.named_children[:1] if arguments is not None else []
-        if callee == "require" and first and first[0].type == "string" and prefix == EXPORTS:
-            self.exported_import("*", self.string_value(first[0]), "*")
+        required = self.required(value)
+        if required is not None and required[1] is None and prefix == EXPORTS:
+            self.exported_import("*", required[0], "*")
 
     @staticmethod
     def member(name: str, value: Expr) -> Op:
@@ -596,14 +630,24 @@ class _Lowerer:
     def assign_into(self, target: Node, value: Node, anchor: Node) -> None:
         if target.type in PATTERNS:
             result = self.expr(value)
-            self.b.destructured |= dict.fromkeys(self.pattern_names(target), "")
-            self.b.destructured |= self.members_taken(target)
-            for pname in self.pattern_names(target):
+            members = self.member_paths(target)
+            for bound in self.pattern_nodes(target):
+                name = self.ctx.text(bound)
+                taken = result
+                if name in members and isinstance(taken, Place):
+                    for member in members[name].split("."):
+                        taken = with_step(taken, f".{member}", self.ctx)
+                else:
+                    self.b.destructured[name] = self.members_taken(target).get(name, "")
+                # each name at its own place in the file: they are different values of one source
                 self.b.emit(
-                    Assign(target=Place(base=pname), value=result, location=self.ctx.loc(anchor))
+                    Assign(target=Place(base=name), value=taken, location=self.ctx.loc(bound))
                 )
             return
-        dest = self.target_place(target)
+        self.store(value, self.target_place(target), anchor)
+
+    def store(self, value: Node, dest: Place, anchor: Node) -> None:
+        """Assign ``value`` to ``dest``; a function or class takes the name of that place."""
         if self.named_value(value, dest, anchor):
             return
         self._used_dest = False
@@ -970,11 +1014,15 @@ class _Lowerer:
         function = node.child_by_field_name("function") or node.child_by_field_name("constructor")
         arguments = node.child_by_field_name("arguments")
         function = unwrap(function) if function is not None else None
-        receiver = (
-            self.place_of(function.child_by_field_name("object"))
-            if function is not None and function.type == "member_expression"
-            else None
-        )
+        receiver = None
+        named = None  # the member a call such as ``service["run"]()`` names
+        if function is not None and function.type in {"member_expression", "subscript_expression"}:
+            receiver = self.place_of(function.child_by_field_name("object"))
+        if function is not None and function.type == "subscript_expression":
+            named = function.child_by_field_name("index")
+            if named is not None and named.type != "string":
+                self.expr(named)
+                named = None
         if function is not None and function.type in FUNCTION_TYPES:
             self.expr(function)  # an immediately invoked function: its body runs here
         if arguments is not None and arguments.type == "template_string":
@@ -989,6 +1037,8 @@ class _Lowerer:
         if dest is not None and not discard:
             self._used_dest = True
         text = self.ctx.text(function)
+        if receiver is not None and named is not None:
+            text = f"{receiver.text}.{self.string_value(named)}"
         if node.type == "new_expression":
             text = "new " + text
         callee = self.ctx.callee(function, text)

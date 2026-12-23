@@ -95,8 +95,10 @@ class CatalogueEntry(_RuleModel):
 
     A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
     ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
-    ``skip_keys`` the keys below which nothing counts. A sanitiser with ``binds`` is a query-builder
-    method that passes its arguments, not its receiver, to the driver as bound values. The
+    ``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code
+    (``$where``), so being text does not make it harmless. A sanitiser with ``binds`` is a method
+    that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
+    that argument. The
     ``covers`` of a source are the contexts in which the value is harmless as it arrives.
     """
 
@@ -114,6 +116,7 @@ class CatalogueEntry(_RuleModel):
     kwargs: tuple[str, ...] = Field(default=(), max_length=16)
     keys: tuple[str, ...] = Field(default=(), max_length=16)
     skip_keys: tuple[str, ...] = Field(default=(), max_length=16)
+    text_keys: tuple[str, ...] = Field(default=(), max_length=16)
     binds: bool = False
     description: str = Field(default="", max_length=500)
 

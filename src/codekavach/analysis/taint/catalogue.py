@@ -133,7 +133,7 @@ class Binding:
         self._sources_by_head: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.sinks: dict[str, list[tuple[CatalogueEntry, str, str]]] = {}
         self.sanitisers: dict[str, list[tuple[CatalogueEntry, str]]] = {}
-        self.binders: dict[str, CatalogueEntry] = {}
+        self.binders: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         # answers by name: the passes over a loop ask for the same few names again and again
         self._place_sources: dict[tuple[str, str], CatalogueEntry | None] = {}
         self._call_sources: dict[tuple[str | None, str], CatalogueEntry | None] = {}
@@ -162,7 +162,7 @@ class Binding:
             if sink is not None:
                 self.sinks.setdefault(last_segment(name), []).append((entry, name, sink))
         elif kind == "sanitiser" and entry.binds:
-            self.binders.setdefault(last_segment(name), entry)
+            self.binders.setdefault(last_segment(name), []).append((entry, name))
         elif kind == "sanitiser":
             self.sanitisers.setdefault(last_segment(name), []).append((entry, name))
 
@@ -231,10 +231,19 @@ class Binding:
         return found[0] if found else None
 
     def binder_for(self, call: Call) -> CatalogueEntry | None:
-        """The query-builder method the call is, by name: its arguments become bound values."""
+        """The method the call is, if it hands arguments to the driver as bound values.
+
+        A method of a class matches by name, unless the call resolves to another library: the
+        ``escape`` of a database connection is not the one of ``validator``.
+        """
         if call.receiver is None:
             return None
-        return self.binders.get(last_segment(call.callee.text))
+        text = call.callee.text
+        symbol = None if _head(text) in self.internal else call.callee.symbol
+        for entry, name in self.binders.get(last_segment(text), ()):
+            if self._call_matches(name, symbol, text, has_receiver=True) is not None:
+                return entry
+        return None
 
     def sanitiser_for(self, call: Call) -> CatalogueEntry | None:
         """The sanitiser entry the call matches, if any (resolved and global matches only)."""

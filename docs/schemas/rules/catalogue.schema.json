@@ -2,7 +2,7 @@
   "$defs": {
     "CatalogueEntry": {
       "additionalProperties": false,
-      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.\n\n``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``\nlimits an entry to projects that import one of the listed packages. The taint engine reads both,\nand ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may\ngive ``seeds.object`` too.\n\nA sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,\n``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and\n``skip_keys`` the keys below which nothing counts. A sanitiser with ``binds`` is a query-builder\nmethod that passes its arguments, not its receiver, to the driver as bound values. The\n``covers`` of a source are the contexts in which the value is harmless as it arrives.",
+      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.\n\n``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``\nlimits an entry to projects that import one of the listed packages. The taint engine reads both,\nand ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may\ngive ``seeds.object`` too.\n\nA sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,\n``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and\n``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code\n(``$where``), so being text does not make it harmless. A sanitiser with ``binds`` is a method\nthat passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only\nthat argument. The\n``covers`` of a source are the contexts in which the value is harmless as it arrives.",
       "properties": {
         "arg": {
           "anyOf": [
@@ -151,6 +151,15 @@
           ],
           "default": null,
           "title": "Symbol"
+        },
+        "text_keys": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 16,
+          "title": "Text Keys",
+          "type": "array"
         },
         "type": {
           "default": "",

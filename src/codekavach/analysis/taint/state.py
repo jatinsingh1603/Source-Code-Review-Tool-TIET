@@ -184,6 +184,17 @@ class TaintState:
         ]
         return merge(*found) if found else {}
 
+    def read_below(self, place: Place, names: frozenset[str]) -> Facts:
+        """Only the facts stored below ``place`` under a member called one of ``names``."""
+        depth = len(place.steps)
+        wanted = {f".{name}" for name in names}
+        found = [
+            facts
+            for stored, facts in self.entries.values()
+            if stored.related(place) and not wanted.isdisjoint(stored.steps[depth:])
+        ]
+        return merge(*found) if found else {}
+
     def write(self, place: Place, facts: Facts) -> None:
         """Store ``facts`` at ``place``: a strong write replaces it and the paths below it."""
         key = place.text

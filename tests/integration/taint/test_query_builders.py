@@ -26,6 +26,7 @@ TYPEORM = "import { DataSource } from 'typeorm';\nconst source = new DataSource(
 MONGO = "const { MongoClient, ObjectId } = require('mongodb');\n"
 MONGOOSE = "const mongoose = require('mongoose');\nconst User = mongoose.model('User');\n"
 ALCHEMY = "from sqlalchemy import select, text, update\nfrom sqlalchemy.orm import Session\n"
+LONG = ".filter(status_of_the_order=1)" * 20  # a chain longer than a kept callee
 DJANGO = "from django.db.models.expressions import RawSQL\nfrom shop.models import User\n"
 
 
@@ -87,6 +88,63 @@ RAW: dict[str, tuple[str, dict[str, str]]] = {
         NOSQL,
         node(MONGO, "await db.collection('u').find(JSON.parse(String(req.body.filter)));"),
     ),
+    "mysql_format_text": (SQL, node(MYSQL, "db.query(mysql.format('x ' + req.query.q, [1]));")),
+    "escape_of_another_library": (
+        SQL,
+        node(
+            "const validator = require('validator');\n" + MYSQL,
+            "db.query('x ' + validator.escape(req.query.q));",
+        ),
+    ),
+    "text_added_to_a_tagged_query": (
+        SQL,
+        node(
+            "const SQL = require('sql-template-strings');\n" + PG,
+            "const s = SQL`select ${req.query.a}`;\n  s.append(req.query.b);\n"
+            "  await pool.query(s);",
+        ),
+    ),
+    "query_text_that_was_trimmed": (SQL, node(PG, "await pool.query('x ' + req.query.q.trim());")),
+    "mongo_where_script": (
+        "taint.http_param.nosql",
+        node(MONGOOSE, "await User.find({ $where: 'this.a == ' + req.query.q });"),
+    ),
+    "mongo_where_script_in_a_variable": (
+        "taint.http_param.nosql",
+        node(
+            MONGOOSE,
+            "const f = { a: 1 };\n  f.$where = `this.a == ${req.params.q}`;\n  await User.find(f);",
+        ),
+    ),
+    "mongoose_where_method": (
+        "taint.http_param.code",
+        node(MONGOOSE, "await User.$where('this.a == ' + req.query.q);"),
+    ),
+    "mongo_aggregate": (
+        NOSQL,
+        node(MONGOOSE, "await User.aggregate([{ $match: { a: req.body.a } }]);"),
+    ),
+    "mongo_aggregate_in_a_variable": (
+        NOSQL,
+        node(MONGOOSE, "const p = [{ $match: { a: req.body.a } }];\n  await User.aggregate(p);"),
+    ),
+    "mongoose_exists": (NOSQL, node(MONGOOSE, "await User.exists({ a: req.body.a });")),
+    "mongo_other_field_than_the_checked_one": (
+        NOSQL,
+        node(
+            MONGOOSE,
+            "const { user, pass } = req.body;\n  if (!USERS.includes(user)) { return null; }\n"
+            "  await User.findOne({ user, pass });",
+        ),
+    ),
+    "raw_method_after_a_long_chain": (
+        SQL,
+        node(KNEX, f"await knex('t'){LONG}.whereRaw('a = ' + req.query.q);"),
+    ),
+    "raw_method_after_a_long_chain_on_an_import": (
+        SQL,
+        python(DJANGO, f"return User.objects{LONG}.extra(where=['a = ' + q])"),
+    ),
     "sqlalchemy_text": (SQL, python(ALCHEMY, "db.execute(text('select ' + q))")),
     "sqlalchemy_execute": (SQL, python(ALCHEMY, "db.execute(statement='select ' + q)")),
     "sqlalchemy_session_of_the_project": (
@@ -116,6 +174,31 @@ CLEAN: dict[str, dict[str, str]] = {
     ),
     "mysql_values": node(MYSQL, "db.query('select ?', [req.query.q], done);"),
     "mysql_escape": node(MYSQL, "db.query('select ' + mysql.escape(req.query.q), done);"),
+    "mysql_connection_escape": node(MYSQL, "db.query('x ' + db.escape(req.query.q), done);"),
+    "mysql_format_values": node(MYSQL, "db.query(mysql.format('select ?', [req.query.q]), done);"),
+    "mysql_default_import": node(
+        MYSQL.replace("const mysql = require('mysql')", "import mysql from 'mysql'"),
+        "db.query('x ' + mysql.escape(req.query.q), done);",
+    ),
+    "pg_escape_literal": node(PG, "await pool.query('x ' + pool.escapeLiteral(req.query.q));"),
+    "pg_tagged_query": node(
+        "const SQL = require('sql-template-strings');\n" + PG,
+        "await pool.query(SQL`select ${req.query.q}`);",
+    ),
+    "mongo_text_of_a_field": node(
+        MONGO, "await db.collection('u').findOne({ a: req.body.a.toString() });"
+    ),
+    "mongo_where_number": node(
+        MONGOOSE, "await User.find({ $where: `this.a == ${Number(req.query.q)}` });"
+    ),
+    "mongo_aggregate_page_size": node(
+        MONGOOSE, "await User.aggregate([{ $match: { a: 1 } }, { $limit: req.body.n }]);"
+    ),
+    "psycopg_composed_query": python(
+        "from psycopg2 import sql\n",
+        "db.cursor().execute(sql.SQL('x {}').format(sql.Literal(q)))",
+        "db",
+    ),
     "mysql2_values": node(MYSQL2, "await db.execute('select ?', [req.query.q]);"),
     "knex_bindings": node(KNEX, "await knex.raw('select ?', [req.query.q]);"),
     "knex_where": node(KNEX, "await knex('t').where({ a: req.query.q });"),

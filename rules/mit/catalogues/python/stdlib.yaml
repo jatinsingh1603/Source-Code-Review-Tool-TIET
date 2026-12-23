@@ -46,3 +46,7 @@ sanitisers:
   - {id: python.sanitiser.path-basename, symbol: os.path.basename, covers: [path]}
   - {id: python.sanitiser.bleach-clean, symbol: bleach.clean, covers: [html]}
   - {id: python.sanitiser.strip-tags, symbol: django.utils.html.strip_tags, covers: [html]}
+  - {id: python.sanitiser.psycopg2-literal, symbol: psycopg2.sql.Literal, covers: [sql]}
+  - {id: python.sanitiser.psycopg2-identifier, symbol: psycopg2.sql.Identifier, covers: [sql]}
+  - {id: python.sanitiser.psycopg-literal, symbol: psycopg.sql.Literal, covers: [sql]}
+  - {id: python.sanitiser.psycopg-identifier, symbol: psycopg.sql.Identifier, covers: [sql]}

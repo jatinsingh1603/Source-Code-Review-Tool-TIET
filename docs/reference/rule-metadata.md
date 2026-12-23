@@ -136,8 +136,10 @@ give ``seeds.object`` too.
 
 A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
 ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
-``skip_keys`` the keys below which nothing counts. A sanitiser with ``binds`` is a query-builder
-method that passes its arguments, not its receiver, to the driver as bound values. The
+``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code
+(``$where``), so being text does not make it harmless. A sanitiser with ``binds`` is a method
+that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
+that argument. The
 ``covers`` of a source are the contexts in which the value is harmless as it arrives.
 
 | Field | Type | Required | Meaning |
@@ -156,7 +158,8 @@ method that passes its arguments, not its receiver, to the driver as bound value
 | `kwargs` | `tuple[str, ...]` | no | Keyword arguments of a sink that are dangerous, besides the one at `arg`. |
 | `keys` | `tuple[str, ...]` | no | For a sink that also takes an object, the only keys whose values are dangerous, such as `text`. |
 | `skip_keys` | `tuple[str, ...]` | no | Keys of an object argument, at any depth, whose values are harmless, such as `$eq`. |
-| `binds` | `bool` | no | True for a query-builder method that passes its arguments to the driver as bound values. |
+| `text_keys` | `tuple[str, ...]` | no | Keys of an object argument whose value is a script, such as `$where`. |
+| `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
 | `description` | `str` | no | What the entry is. |
 
 ## EntrySeeds
