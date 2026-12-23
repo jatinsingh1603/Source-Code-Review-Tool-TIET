@@ -437,3 +437,26 @@ def test_a_name_first_met_after_seal_is_numbered_by_what_it_is(order: list[str])
 def test_two_late_names_with_one_digest_stay_apart() -> None:
     first = late_number(b"\0" * 32, ())
     assert late_number(b"\0" * 32, (first,)) == first + 1
+
+
+def test_no_token_is_a_name_of_the_scanned_code() -> None:
+    names = ["var_1", "Var_3", "var_4_cred", "fn_2", "variable_2", "var_02", "var_" + "9" * 5000]
+    generator = PseudonymGenerator(SALT)
+    generator.reserve(names)
+    generator.prepare(PseudonymKind.VAR, ["a", "b", "c"])
+    tokens = {token for _, _, token in generator.assignments()}
+    assert tokens == {"var_2", "var_5", "var_6"}
+    assert [generator.token(PseudonymKind.FN, name) for name in "xy"] == ["fn_1", "fn_3"]
+    later = generator.for_request(b"nonce", after=generator.high_water())
+    later.reserve(["var_7"])
+    assert later.token(PseudonymKind.VAR, "d") == "var_8"
+
+
+def test_a_late_token_is_no_reserved_name_either() -> None:
+    first = PseudonymGenerator(SALT)
+    first.seal()
+    taken = first.token(PseudonymKind.VAR, "met late")
+    second = PseudonymGenerator(SALT)
+    second.reserve([taken])
+    second.seal()
+    assert second.token(PseudonymKind.VAR, "met late") != taken

@@ -31,6 +31,10 @@ must prepare it, or ``seal`` the generator first.
 from its arrival. The context rounds of a scan need this: which reviewer asks first depends on the
 network, and the payload of one finding must not depend on another finding's timing (I5).
 
+**Names that look like tokens.** Code can hold a variable called ``var_1`` of its own. If a token
+had the same text, nobody could tell which of the two a payload means, and validation would refuse
+every payload that holds both. ``reserve`` takes such names, and their numbers are left out.
+
 **Linkability is a setting, not a verdict.** ``privacy.pseudonym.link_mode = "per_scan"`` keeps
 one generator for the scan: data flow stays intact across payloads and the verdict cache works, at
 the cost of cross-request linkability at the provider (metric M8 in docs/research/INSIGHTS.md
@@ -151,13 +155,14 @@ class PseudonymGenerator:
     not kept in an attribute, and no ``repr``, log line or message here shows them.
     """
 
-    __slots__ = ("_floor", "_mac", "_numbers", "_role_hints", "_sealed")
+    __slots__ = ("_last", "_mac", "_numbers", "_reserved", "_role_hints", "_sealed")
 
     def __init__(self, salt: ScanSalt, *, role_hints: bool = False) -> None:
         self._mac = hmac.new(salt.reveal(), digestmod=hashlib.sha256)
         self._numbers: dict[PseudonymKind, dict[str, int]] = {kind: {} for kind in PseudonymKind}
         self._role_hints = role_hints
-        self._floor: dict[PseudonymKind, int] = {}
+        self._last: dict[PseudonymKind, int] = dict.fromkeys(PseudonymKind, 0)
+        self._reserved: dict[PseudonymKind, set[int]] = {kind: set() for kind in PseudonymKind}
         self._sealed = False
 
     def __repr__(self) -> str:
@@ -175,12 +180,25 @@ class PseudonymGenerator:
         mac = self._mac.copy()
         mac.update(nonce)
         request = type(self)(ScanSalt(mac.digest()), role_hints=self._role_hints)
-        request._floor = dict(after or {})
+        request._last.update(after or {})
+        request._reserved = self._reserved
         return request
 
     def high_water(self) -> dict[PseudonymKind, int]:
         """The last number of each kind used so far, to pass as ``after`` to the next request."""
-        return {kind: self._floor.get(kind, 0) + len(self._numbers[kind]) for kind in PseudonymKind}
+        return dict(self._last)
+
+    def reserve(self, names: Iterable[str]) -> None:
+        """Never give out a token that is one of ``names``; names of another shape are ignored.
+
+        Call it before the first token, with the names of the scanned code.
+        """
+        for name in names:
+            shape = _TOKEN.match(name.lower())
+            if shape is not None:
+                number = name.split("_")[1]
+                if len(number) <= len(str(LATE_NUMBERS.stop)):  # no longer one is given out
+                    self._reserved[PseudonymKind(shape.group(1))].add(int(number))
 
     def seal(self) -> None:
         """From now on a new name is numbered by its own digest and not by its arrival.
@@ -241,9 +259,15 @@ class PseudonymGenerator:
 
     def _next_number(self, kind: PseudonymKind, numbers: dict[str, int], original: str) -> int:
         """The number of a new name; each new token is checked here, once."""
-        number = self._floor.get(kind, 0) + len(numbers) + 1
+        reserved = self._reserved[kind]
         if self._sealed:
-            number = late_number(self._digest(kind, original), numbers.values())
+            taken = reserved.union(numbers.values()) if reserved else numbers.values()
+            number = late_number(self._digest(kind, original), taken)
+        else:
+            number = self._last[kind] + 1
+            while number in reserved:
+                number += 1
+            self._last[kind] = number
         token = f"{kind.value}_{number}"
         if not _TOKEN.match(token) or token in _MEANINGFUL:
             raise PseudonymError("a generated token does not have the meaning-free shape")

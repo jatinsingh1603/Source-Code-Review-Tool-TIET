@@ -15,7 +15,7 @@ why vendored files are excluded and not merely deprioritised.
 """
 
 import copy
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any, Final, Self
 
 from tree_sitter import Node
@@ -147,6 +147,12 @@ class ParseIndex:
             if self.language_of(path) is language
             and any(s.name == name for s in self._symbols[path].symbols)
         )
+
+    def names(self) -> Iterator[str]:
+        """Every name in the symbol tables and every part of a path, with repetitions."""
+        for path, table in self._symbols.items():
+            yield from (symbol.name for symbol in table.symbols)
+            yield from (part for item in path.split("/") for part in item.split("."))
 
     def module_of(self, node: str) -> tuple[RepoPath, str] | None:
         """The file and the qualified name behind a call graph node, or ``None``.

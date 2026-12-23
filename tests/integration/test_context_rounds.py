@@ -516,3 +516,21 @@ def test_a_follow_up_is_not_lost_to_a_word_of_the_models_own_reasoning(
     ]
     assert len(provider.prompts) == 2 and "customer" not in "".join(provider.prompts)
     assert "Bind the value as a parameter." in done.verdict().remediation
+
+
+@pytest.mark.parametrize("name", ["file_1", "param_1", "var_1", "Fn_1"])
+def test_a_name_that_looks_like_a_stand_in_costs_no_review(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
+) -> None:
+    """Decompiled and generated code has such names; the numbers they use are left out."""
+    source = (
+        "def get_balance(cursor, NAME):\n"
+        '    cursor.execute("SELECT balance FROM t WHERE id = " + NAME)\n'
+        "    return cursor.fetchone()\n"
+    ).replace("NAME", name)
+    root = write_project(tmp_path, {"app/__init__.py": "", "app/views.py": source})
+    provider = ScriptedProvider(script=[lambda _: verdict(True, confidence="high")])
+    done = scan_with(monkeypatch, root, provider)
+    assert [r.outcome for r in done.ledger()] == [EgressOutcome.SENT, EgressOutcome.COMPLETED]
+    assert not re.search(rf"\b{name}\b", code_of(provider.prompts[0]))
+    assert done.verdict().is_vulnerable is True

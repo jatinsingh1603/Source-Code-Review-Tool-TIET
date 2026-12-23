@@ -401,6 +401,8 @@ class PrivacyPrepareStage:
         registry = detector_registry(ctx.config)
         numbering = PlaceholderNumbering(ctx.scan_salt)
         generator = PseudonymGenerator(ctx.scan_salt)
+        scanned_names = frozenset(index.names())
+        generator.reserve(scanned_names)
         # per_request: a fresh, unlinkable generator per payload whose numbers continue after
         # the ones already used, so each token still names one original for the restore stage.
         link_mode = LinkMode(ctx.config.privacy.pseudonym.link_mode)
@@ -442,6 +444,7 @@ class PrivacyPrepareStage:
                 generator = PseudonymGenerator(
                     salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
                 )
+                generator.reserve(scanned_names)
             sanitiser = Sanitiser(
                 settings=ctx.config,
                 registry=registry,
