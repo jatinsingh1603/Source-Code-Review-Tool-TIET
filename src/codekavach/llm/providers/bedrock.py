@@ -6,17 +6,18 @@ Owning epic: E22.
 schema goes into ``outputConfig.textFormat`` (as a JSON string, which is what Converse takes) and
 the answer is the text of the reply. ``options.structured_mode`` can pin a tool route instead:
 ``tool`` offers a strict ``record_verdict`` tool, ``forced_tool`` also names it in
-``toolChoice``, for models without structured output. When a model refuses one route the lifecycle
-tries the other once, as for the Anthropic API.
+``toolChoice``, for models without structured output. When a model refuses the schema the lifecycle
+steps down as for the Anthropic API. An answer that could not be held to the schema is a 400 here;
+it is treated as the stop reason of the Anthropic API is: discarded and asked for again.
 
 **Signing.** No AWS SDK: it would bring its own HTTP client, and ADR-0003 allows one. The request
-is signed here with SigV4 (HMAC-SHA256 from the standard library) at prepare time; the transport
-sends the headers unchanged. Credentials come from the access keys of ``aws_profile`` when the
+is signed here with SigV4 (HMAC-SHA256 from the standard library); the transport sends the headers
+unchanged. Credentials come from the access keys of ``aws_profile`` when the
 provider names one, otherwise from ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` and, if set,
 ``AWS_SESSION_TOKEN``. SSO, assumed roles and instance roles are not resolved: export the
 variables, for example with ``aws configure export-credentials``.
-A signature is valid for about five minutes, which is far longer than the guard and the
-transport take; a retry prepares, and therefore signs, again.
+A signature is valid for about five minutes, so the lifecycle signs again right before every
+attempt (``PreparedRequest.renew``): a wait for budget or a retry cannot outlive one.
 
 ``sign_v4`` is tested against the published AWS example request, so the algorithm is checked
 offline; a live Bedrock call has not been verified from this repository.
@@ -144,6 +145,7 @@ class BedrockProvider(HttpProvider):
     efforts: ClassVar[frozenset[str]] = CLAUDE_EFFORTS
     weaker_modes: ClassVar[Mapping[str, str]] = CLAUDE_WEAKER_MODES
     needs_key: ClassVar[bool] = False
+    signs_requests: ClassVar[bool] = True
 
     def __init__(
         self,

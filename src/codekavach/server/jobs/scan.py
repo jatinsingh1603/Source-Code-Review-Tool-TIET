@@ -110,7 +110,7 @@ ITEM_FAILURE_WORDS: Final = {
     ),
     "llm_budget_exhausted": ("a limit of llm.budget was reached, so nothing was sent", "warning"),
     "llm_prompt_too_large": (
-        "the prompt did not fit the model's context window, so nothing was sent",
+        "the prompt did not fit the model's context window, so the model did not judge the code",
         "warning",
     ),
     "llm_output_truncated": ("the model's answer was cut off at the output limit", "warning"),

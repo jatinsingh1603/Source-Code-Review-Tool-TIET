@@ -413,7 +413,7 @@ class ErrorSession:
         return Dispatch("answered", status=self.status, body=b'{"error":"denied"}')
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 413])
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
 def test_an_http_error_is_a_failure_and_never_asked_again(status: int) -> None:
     session = ErrorSession(status)
     rv = Reviewer(
@@ -460,14 +460,15 @@ def test_a_dismissive_model_cannot_drop_the_candidate_only_lower_its_confidence(
 class BodySession:
     """Answers every triage call with the next scripted body (the last one repeats)."""
 
-    def __init__(self, *bodies: bytes) -> None:
+    def __init__(self, *bodies: bytes, status: int = 200) -> None:
         self.bodies = list(bodies)
+        self.status = status
         self.calls = 0
 
     def dispatch(self, request: PreparedRequest, **kwargs: object) -> Dispatch:
         self.calls += 1
         body = self.bodies.pop(0) if len(self.bodies) > 1 else self.bodies[0]
-        return Dispatch("answered", status=200, body=body)
+        return Dispatch("answered", status=self.status, body=body)
 
 
 GOOD = json.dumps(
@@ -477,7 +478,7 @@ UNPARSABLE = json.dumps({"choices": [{"message": {"content": "I think it is fine
 REFUSAL = json.dumps({"choices": [{"message": {"refusal": "I can't help with that."}}]}).encode()
 
 
-def body_reviewer(session: BodySession, repairs: int) -> Reviewer:
+def body_reviewer(session: BodySession, repairs: int, *, combined: bool = False) -> Reviewer:
     from codekavach.config.models.llm import ProviderSettings  # noqa: PLC0415
     from codekavach.llm.providers.openai_api import OpenAIChatProvider  # noqa: PLC0415
 
@@ -495,6 +496,7 @@ def body_reviewer(session: BodySession, repairs: int) -> Reviewer:
         wait_seconds=0.0,
         build_task=build_task,
         repair_attempts=repairs,
+        combined=combined,
     )
 
 
@@ -522,16 +524,39 @@ def test_a_refusal_is_recorded_and_never_asked_again() -> None:
     assert outcome.failure == "refused" and session.calls == 1 and rv.counts.refused == 1
 
 
+@pytest.mark.parametrize(
+    ("message", "failure", "calls"),
+    [
+        ({"code": "content_filter", "message": "The prompt was filtered."}, "refused", 1),
+        ({"code": "context_length_exceeded", "message": "Too long."}, "prompt_too_large", 1),
+        ({"message": "The response could not be completed to match the schema."}, "invalid", 2),
+        ({"message": "Something else is wrong."}, "failed", 1),
+    ],
+)
+@pytest.mark.parametrize("combined", [False, True])
+def test_a_400_is_reported_under_the_name_of_its_cause(
+    message: dict[str, str], failure: str, calls: int, combined: bool
+) -> None:
+    session = BodySession(json.dumps({"error": message}).encode(), status=400)
+    rv = body_reviewer(session, 1, combined=combined)
+    assert rv.review(payload()).failure == failure
+    assert session.calls == calls
+
+
 # --- the combined review (one request per candidate) ------------------------------------------
 
 
 def combined_reviewer(
-    session: ScriptedSession, *, consensus: int = 1, canary: str | None = None
+    session: ScriptedSession,
+    *,
+    consensus: int = 1,
+    canary: str | None = None,
+    also: frozenset[str] = frozenset(),
 ) -> Reviewer:
     return Reviewer(
         MockProvider(),
         session,  # type: ignore[arg-type]
-        tasks=frozenset({"explain", "remediate"}),
+        tasks=frozenset({"explain", "remediate"}) | also,
         consensus=consensus,
         wait_seconds=0.0,
         build_task=build_task,
@@ -550,6 +575,39 @@ def test_the_combined_review_asks_once_and_carries_impact_and_remediation() -> N
     assert "Attack scenario:" in merged.impact and "Model-assessed severity:" in merged.impact
     assert "Secure example:" in merged.remediation and "```python" in merged.remediation
     assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v2"
+
+
+def test_an_enabled_classification_also_runs_after_the_combined_review() -> None:
+    """The combined answer holds the impact and the fix, but not the classification."""
+
+    def classify(task: str, content: dict[str, object]) -> dict[str, object]:
+        return {**content, "primary_cwe": 564} if task == "classify" else content
+
+    session = ScriptedSession(classify)
+    outcome = combined_reviewer(session, also=frozenset({"classify"})).review(vulnerable_payload())
+    assert session.tasks == ["review", "classify"]
+    assert outcome.verdict is not None and outcome.verdict.cwe[0] == 564
+    assert "Attack scenario:" in outcome.verdict.impact
+
+
+class ShortOfBudget(ScriptedSession):
+    """The budget ends after ``allowed`` requests."""
+
+    def __init__(self, allowed: int) -> None:
+        super().__init__()
+        self.allowed = allowed
+
+    def dispatch(self, request: PreparedRequest, **kwargs: object) -> Dispatch:
+        if len(self.tasks) >= self.allowed:
+            return Dispatch("failed", error_kind="budget_exhausted")
+        return super().dispatch(request, **kwargs)
+
+
+def test_the_votes_a_budget_left_out_are_counted() -> None:
+    rv = combined_reviewer(ShortOfBudget(1), consensus=3)
+    outcome = rv.review(vulnerable_payload())
+    assert outcome.verdict is not None
+    assert rv.counts.over_budget == 0 and rv.counts.follow_ups_over_budget == 2
 
 
 def test_the_combined_review_request_carries_exactly_one_payload() -> None:

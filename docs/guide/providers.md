@@ -181,7 +181,11 @@ These exist in `options` only:
 | `wire_api` | `responses` or `chat`, for `openai`, `openai-compatible`, `litellm`, `xai` and `azure-openai`. |
 | `data_collection` | For OpenRouter only: `deny` (the default) asks it to use only companies that neither keep nor train on requests, `allow` lifts that. With `zero_retention = true` on the provider the request also asks for zero-retention endpoints only (`zdr`). |
 
-When a provider answers 400 or 422, the request is sent once more in another form: without the setting the answer names, or with the next weaker structured mode. It passes the egress guard and the ledger again, so the ledger shows both requests. What worked is used for the rest of the scan. After two such attempts without success no more are made. A mode you pinned is not changed.
+When a provider answers 400 or 422, the request is sent again in another form: without the setting the answer names, with the output limit or the context window it states, or with the next weaker structured mode. If the new form is refused for another reason, one more change is made; if the answer is the same, none is. Each request passes the egress guard and the ledger, so the ledger shows all of them. What worked is used for the rest of the scan. After two candidates for which no change helped, no more changes are tried. A mode you pinned is not changed.
+
+A 400 that is about the code and not about the request is never answered with a changed request: a content filter that stopped the prompt, a prompt that is too long, and Bedrock's report that an answer could not be held to the schema (the same request is then asked again).
+
+A busy provider (408, 429, 500, 502, 503, 504 and 529) is asked again up to `llm.max_retries` times, after the time its `Retry-After` names. A 429 that says that the account's quota or spend limit is used up is not repeated.
 
 ### Prices and limits
 
@@ -211,8 +215,8 @@ The estimate printed before the first request is an upper figure for the request
 |------|---------|------------|
 | `llm_budget_exhausted` | A limit of `llm.budget` was reached; the candidate was not sent. | Raise the limit, or review fewer candidates with `llm.review_limit`. |
 | `llm_output_truncated` | The answer was cut off, also with twice the room. | Raise `max_output_tokens`, or lower `reasoning_effort`. |
-| `llm_prompt_too_large` | The prompt does not fit the context window; it was not sent. | Set `context_window` to the model's real window, or use a model with a larger one. |
-| `llm_refused` | The model or its content filter declined. | Use another model for this code. |
+| `llm_prompt_too_large` | The prompt does not fit the context window. It was not sent, or the provider refused it for its length. | Set `context_window` to the model's real window, or use a model with a larger one. |
+| `llm_refused` | The model, or a content filter in front of it, declined. | Use another model for this code. |
 | `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
 | `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. |
 

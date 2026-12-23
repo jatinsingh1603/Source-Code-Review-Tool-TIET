@@ -11,10 +11,13 @@ reply. Two tool routes can be pinned with ``options.structured_mode``:
 * ``forced_tool`` names the tool in ``tool_choice``, for models older than structured outputs.
   Current Claude models answer 400 to a forced tool.
 
-When a model refuses the schema route the lifecycle tries the forced tool once, and the other way
-round, so both generations are reviewed without configuration. ``temperature`` is sent only when
-the operator set it: current models refuse a request that carries one. A ``refusal`` stop reason
-raises ``ProviderRefused`` and ``max_tokens`` raises ``ProviderTruncated``.
+When a model refuses the schema the lifecycle tries the forced tool, which is what models from
+before structured outputs understand; when that is refused too, the schema is stated in the
+prompt. An organisation with its own encryption keys needs the last step: structured outputs are
+not offered to it for every model, and current models refuse the forced tool. ``temperature`` is
+sent only when the operator set it: current models refuse a request that carries one. A
+``refusal`` stop reason raises ``ProviderRefused`` and ``max_tokens`` raises
+``ProviderTruncated``.
 """
 
 from collections.abc import Mapping
@@ -38,13 +41,11 @@ CLAUDE_MODES: Final = (
     StructuredMode.FORCED_TOOL,
     StructuredMode.PROMPT,
 )
-# A model that refuses one of these takes the other: the forced tool is what models from before
-# structured outputs understand, and what the models after them refuse.
+# The steps down from the schema; a mode the operator pinned is not changed.
 CLAUDE_WEAKER_MODES: Final = MappingProxyType(
     {
         StructuredMode.JSON_SCHEMA: StructuredMode.FORCED_TOOL,
-        StructuredMode.TOOL: StructuredMode.FORCED_TOOL,
-        StructuredMode.FORCED_TOOL: StructuredMode.TOOL,
+        StructuredMode.FORCED_TOOL: StructuredMode.PROMPT,
     }
 )
 CLAUDE_EFFORTS: Final = frozenset({"low", "medium", "high", "xhigh", "max"})

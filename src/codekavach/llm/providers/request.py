@@ -74,6 +74,20 @@ class RequestSettings:
             return None
         return replace(self, max_output_tokens=wanted)
 
+    def within(self, output: int | None, window: int | None) -> "RequestSettings | None":
+        """The settings under limits a provider stated, or ``None`` when they already are.
+
+        A stated ``output`` limit is exact; without one the window is applied, and the size of the
+        prompt decides what it leaves.
+        """
+        if output is not None:
+            if output >= self.max_output_tokens:
+                return None
+            return replace(self, max_output_tokens=output)
+        if window is None or (self.context_window is not None and self.context_window <= window):
+            return None
+        return replace(self, context_window=window)
+
     @property
     def key(self) -> str:
         """The settings that can change an accepted answer, as one line.

@@ -58,7 +58,10 @@ class ProviderTruncated(ProviderParseError):  # noqa: N818 - named like its sibl
 
 
 class PromptTooLarge(ProviderError):  # noqa: N818 - named like its siblings
-    """The prompt leaves no room for an answer in the model's context window; nothing is sent."""
+    """The prompt leaves no room for an answer in the model's context window.
+
+    Raised before anything is sent, or for an answer in which the provider says so.
+    """
 
 
 class ProviderUnavailable(ProviderParseError):  # noqa: N818 - the name is the issue's wording
@@ -86,21 +89,164 @@ class Adjustment:
     """What the provider's answer said was wrong with a request, so one other can be built.
 
     ``rejected`` is a 400 or 422: ``named`` holds the request fields its body mentions, out of
-    ``ADJUSTABLE_FIELDS``. ``truncated`` is an answer cut off at the output limit.
+    ``ADJUSTABLE_FIELDS``, ``most_output`` the largest output limit it says the model takes,
+    ``window`` the context window it states and ``room`` what the prompt leaves of it.
+    ``truncated`` is an answer cut off at the output limit.
     """
 
     reason: Literal["rejected", "truncated"]
     named: frozenset[str] = frozenset()
+    most_output: int | None = None
+    window: int | None = None
+    room: int | None = None
+
+    @property
+    def states_a_limit(self) -> bool:
+        """Whether the answer says how large the request may be."""
+        return any(each is not None for each in (self.most_output, self.window, self.room))
+
+    def for_other_prompts(self) -> "Adjustment":
+        """The same change without what holds for one prompt only."""
+        if self.room is None:
+            return self
+        return Adjustment(self.reason, window=self.window)
 
 
 ADJUSTABLE_FIELDS: Final = ("temperature", "effort", "max_tokens", "max_completion_tokens")
 _MAX_ERROR_BYTES: Final = 65_536
+_MAX_ERROR_STRING: Final = 1000
+_MAX_ERROR_STRINGS: Final = 200
+# Where a server repeats the request it refused (the validation errors of FastAPI and vLLM). That is
+# the client's code, which may itself talk about models, filters and token limits.
+_ECHOES: Final = frozenset({"input", "ctx", "body", "request"})
+# An identifier that differs between two answers with the same message.
+_REQUEST_ID: Final = re.compile(r"\b(?=[\w-]*\d)[\w-]{12,}\b")
+# The words in which a refusal states the largest output the model gives: Anthropic ("max_tokens:
+# 8192 > 4096, which is ..."), OpenAI ("supports at most 4096 completion tokens"), Bedrock ("exceeds
+# the model limit of 4096").
+_MOST_OUTPUT: Final = re.compile(
+    r"max_tokens: \d{1,9} > (\d{3,7})\b"
+    r"|at most (\d{3,7}) (?:completion|output) tokens"
+    r"|maximum tokens you requested exceeds the model limit of (\d{3,7})\b"
+)
+# The words in which a refusal states the context window and the size of the prompt, so that the
+# room for an answer is their difference: vLLM, OpenAI and servers that copied it, Anthropic.
+_ROOM: Final = tuple(
+    re.compile(words)
+    for words in (
+        r"maximum context length is (?P<window>\d{1,9}) tokens and your request has "
+        r"(?P<prompt>\d{1,9}) input tokens",
+        r"maximum context length is (?P<window>\d{1,9}) tokens[^()]{0,120}"
+        r"\((?P<prompt>\d{1,9}) in (?:the |your )?(?:messages|prompt|input)",
+        r"exceed context limit: (?P<prompt>\d{1,9}) \+ \d{1,9} > (?P<window>\d{1,9})",
+    )
+)
+_LEAST_ROOM: Final = 256  # below this no answer to any task fits
+
+
+def _error_text(body: bytes) -> str:
+    """What an error answer says: its strings in order, each cut, without an echoed request."""
+    raw = body[:_MAX_ERROR_BYTES].decode("utf-8", errors="replace")
+    try:
+        document = json.loads(raw)
+    except (ValueError, RecursionError):
+        return raw[:_MAX_ERROR_STRING]
+    said: list[str] = []
+    waiting = [document]
+    while waiting and len(said) < _MAX_ERROR_STRINGS:
+        node = waiting.pop()
+        if isinstance(node, str):
+            said.append(node[:_MAX_ERROR_STRING])
+        elif isinstance(node, dict):
+            waiting.extend(reversed([v for key, v in node.items() if key not in _ECHOES]))
+        elif isinstance(node, list):
+            waiting.extend(reversed(node))
+    return "\n".join(said)
 
 
 def rejection_of(body: bytes) -> Adjustment:
-    """The adjustment a 400 or 422 answer asks for; only fixed field names are looked for."""
-    text = body[:_MAX_ERROR_BYTES].decode("utf-8", errors="replace").lower()
-    return Adjustment("rejected", frozenset(name for name in ADJUSTABLE_FIELDS if name in text))
+    """The adjustment a 400 or 422 answer asks for; only fixed names and one number are read."""
+    text = _error_text(body).lower()
+    named = {name for name in ADJUSTABLE_FIELDS if name in text}
+    if "thinking" in text:  # what Ollama and Gemini call the reasoning effort
+        named.add("effort")
+    limit = _MOST_OUTPUT.search(text)
+    most = next((int(group) for group in limit.groups() if group), None) if limit else None
+    window, room = _room_left(text)
+    return Adjustment("rejected", frozenset(named), most, window, room)
+
+
+def _room_left(text: str) -> tuple[int | None, int | None]:
+    """The context window a refusal states and what the prompt leaves of it for the answer."""
+    for words in _ROOM:
+        found = words.search(text)
+        if found is not None:
+            window = int(found["window"])
+            return window, window - int(found["prompt"])
+    return None, None
+
+
+# What an error answer can say besides "this request is malformed". None of these is mended by
+# building the request differently, and each has a name of its own for the reader of the scan.
+Complaint = Literal["filtered", "prompt_too_long", "schema_not_enforced"]
+_COMPLAINT_STATUSES: Final = frozenset({400, 403, 413, 422})
+_COMPLAINTS: Final[tuple[tuple[Complaint, re.Pattern[str]], ...]] = (
+    # Azure answers 400 with the code content_filter when its filter stops the prompt; OpenAI and
+    # gateways have codes of their own, OpenRouter and xAI a sentence.
+    (
+        "filtered",
+        re.compile(
+            r"\bcontent_filter\b|responsibleaipolicyviolation|\bcontent_policy_violation\b"
+            r"|\b(?:prompt|input) was flagged\b|\bcontent violates usage guidelines\b",
+            re.IGNORECASE,
+        ),
+    ),
+    # Bedrock's form of the stop reason schema_enforcement_failed: the request is valid.
+    (
+        "schema_not_enforced",
+        re.compile(r"response could not be completed to match the schema", re.IGNORECASE),
+    ),
+    # OpenAI and compatible servers, Anthropic, Bedrock and Gemini, in this order.
+    (
+        "prompt_too_long",
+        re.compile(
+            r"\bcontext_length_exceeded\b|maximum context length is \d"
+            r"|\bprompt is too long\b|\binput is too long for requested model\b"
+            r"|exceed context limit"
+            r"|input token count[^{}]{0,40}exceeds the maximum",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+
+def complaint_of(status: int, body: bytes) -> Complaint | None:
+    """What an error answer says about the material itself, if it does; the text is not kept."""
+    if status not in _COMPLAINT_STATUSES:
+        return None
+    text = _error_text(body)
+    name = next((name for name, words in _COMPLAINTS if words.search(text)), None)
+    if status == 413:
+        return name or "prompt_too_long"
+    if name == "prompt_too_long" and (_room_left(text.lower())[1] or 0) >= _LEAST_ROOM:
+        return None  # it is the output limit that does not fit beside this prompt
+    return name
+
+
+# Error codes of a spent account. They come with the status of a rate limit, but no waiting inside
+# a scan ends them.
+_ACCOUNT_SPENT: Final = re.compile(r"\binsufficient_quota\b|\benforced_spend_limit_reached\b")
+
+
+def account_spent(body: bytes) -> bool:
+    """Whether an error answer says that the account's quota or spend limit is used up."""
+    return _ACCOUNT_SPENT.search(_error_text(body)) is not None
+
+
+def same_complaint(first: bytes, second: bytes) -> bool:
+    """Whether two error answers carry the same message, request identifiers aside."""
+    one, other = (_REQUEST_ID.sub("", _error_text(body)) for body in (first, second))
+    return one == other
 
 
 # How providers and gateways say that a model is unknown or not offered to the caller's key. The
@@ -128,8 +274,7 @@ def model_unknown(status: int, body: bytes) -> bool:
     """
     if 200 <= status < 400 or status in _NOT_ABOUT_THE_MODEL:
         return False
-    text = body[:_MAX_ERROR_BYTES].decode("utf-8", errors="replace")
-    return _MODEL_UNKNOWN.search(text) is not None
+    return _MODEL_UNKNOWN.search(_error_text(body)) is not None
 
 
 def stored_by_provider(body: bytes) -> bool:
@@ -191,6 +336,8 @@ class PreparedRequest:
     output_limit: int = 0
     # The settings that shape the answer, in one line, for the response cache and the log.
     settings_key: str = ""
+    # The headers of one attempt, for a service whose signature carries the time it was made.
+    renew: "Callable[[], Mapping[str, str]] | None" = field(default=None, compare=False)
     # Builds the one other request an ``Adjustment`` allows, or ``None`` when there is none.
     adjust: "Callable[[Adjustment], PreparedRequest | None] | None" = field(
         default=None, compare=False
@@ -290,6 +437,8 @@ _REFUSED: Final = frozenset(
         "PROHIBITED_CONTENT",
         "BLOCKLIST",
         "SPII",
+        "ESCALATION",
+        "MODEL_ARMOR",  # Vertex AI
     }
 )
 _CUT_OFF: Final = frozenset(
@@ -310,8 +459,11 @@ _NOT_ENFORCED: Final = frozenset(
         "malformed_tool_use",
         "MALFORMED_FUNCTION_CALL",  # Gemini
         "MALFORMED_RESPONSE",
+        "UNEXPECTED_TOOL_CALL",
+        "TOO_MANY_TOOL_CALLS",
     }
 )
+SCHEMA_NOT_ENFORCED: Final = "schema_not_enforced"
 OUTPUT_TRUNCATED: Final = "output_truncated"
 CONTEXT_WINDOW_FULL: Final = "context_window_full"
 
@@ -341,7 +493,7 @@ def _check_finish(document: dict[str, Any]) -> None:
     if reason in _WINDOW_FULL:
         raise ProviderTruncated(CONTEXT_WINDOW_FULL)
     if reason in _NOT_ENFORCED:
-        raise ProviderParseError("schema_not_enforced")
+        raise ProviderParseError(SCHEMA_NOT_ENFORCED)
 
 
 def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
@@ -521,18 +673,35 @@ def verdict_from_text(text: str) -> LLMVerdict:
     return verdict
 
 
+def text_of(raw: RawResponse) -> str:
+    """The model's text in ``raw``; an error status raises what the answer says is wrong.
+
+    Raises:
+        ProviderRefused: a content filter stopped the prompt or the answer, or the model refused.
+        PromptTooLarge: the provider says that the prompt does not fit the model.
+        ProviderTruncated: the answer was cut off.
+        ProviderUnavailable: any other status that is not 2xx (the reason names the status only).
+        ProviderParseError: the envelope has no usable content.
+    """
+    if 200 <= raw.status < 300:
+        return extract_content(raw.body)
+    complaint = complaint_of(raw.status, raw.body)
+    if complaint == "filtered":
+        raise ProviderRefused("prompt_filtered")
+    if complaint == "prompt_too_long":
+        raise PromptTooLarge("prompt_refused_as_too_long")
+    if complaint == "schema_not_enforced":
+        raise ProviderParseError(SCHEMA_NOT_ENFORCED)
+    raise ProviderUnavailable(f"http_status_{raw.status}", raw.status)
+
+
 def parse_response(raw: RawResponse) -> LLMVerdict:
     """The verdict in a successful response (shared by the adapters).
 
     Raises:
-        ProviderUnavailable: the status is not 2xx (the reason names the status only).
-        ProviderRefused: the model refused.
-        ProviderTruncated: the answer was cut off.
-        ProviderParseError: the answer is not a schema-valid verdict.
+        ProviderError: as ``text_of``, or the answer is not a schema-valid verdict.
     """
-    if not 200 <= raw.status < 300:
-        raise ProviderUnavailable(f"http_status_{raw.status}", raw.status)
-    return verdict_from_text(extract_content(raw.body))
+    return verdict_from_text(text_of(raw))
 
 
 class ProviderRegistry:

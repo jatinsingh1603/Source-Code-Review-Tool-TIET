@@ -157,6 +157,8 @@ def test_the_estimate_follows_the_settings() -> None:
     assert combined.requests == 4
     separate = preflight(payloads, _settings(review_mode="separate"), provider()).estimate
     assert separate.requests == 12  # triage, explain and remediate for each
+    classified = _settings(tasks=["triage", "explain", "remediate", "classify"])
+    assert preflight(payloads, classified, provider()).estimate.requests == 8
     sampled = preflight(payloads, _settings(consensus=3), provider()).estimate
     assert sampled.requests == 12
     room = preflight(payloads, _settings(max_output_tokens=100), provider()).estimate

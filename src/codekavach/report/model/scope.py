@@ -75,7 +75,7 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
     "llm_review_limit": "over the per-scan review limit, ranked out by severity (llm.defence)",
     "llm_payload_too_long": "the code slice was longer than llm.defence.max_payload_lines",
     "llm_budget_exhausted": "a limit of llm.budget was reached before these were sent",
-    "llm_prompt_too_large": "the prompt did not fit the model's context window; not sent",
+    "llm_prompt_too_large": "the prompt did not fit the model's context window",
     "llm_output_truncated": "the model's answer was cut off at the output limit",
     "llm_output_invalid": "the model's answer did not match the schema or failed a safety check",
     "llm_request_failed": "the request to the provider failed",

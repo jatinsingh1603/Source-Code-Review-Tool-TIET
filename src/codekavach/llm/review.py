@@ -79,7 +79,7 @@ from codekavach.llm.providers.base import (
     ProviderTruncated,
     ProviderUnavailable,
     RawResponse,
-    extract_content,
+    text_of,
     unwrap_json,
 )
 from codekavach.llm.schema.tasks import (
@@ -200,7 +200,8 @@ class ReviewCounts:
     injection_suspected: int = 0
     calls: int = 0
     over_budget: int = 0  # candidates left without a verdict because a limit was reached
-    follow_ups_over_budget: int = 0  # verdicts kept without the follow-up the budget refused
+    # optional requests the budget refused; the verdict they would have refined was kept
+    follow_ups_over_budget: int = 0
     truncated: int = 0
     prompt_too_large: int = 0
     repaired: int = 0
@@ -270,9 +271,7 @@ def answer_text(provider: LLMProvider, raw: RawResponse) -> str:
     extractor = getattr(provider, "extract_text", None)
     if callable(extractor):
         return str(extractor(raw))
-    if not 200 <= raw.status < 300:
-        raise ProviderParseError(f"http_status_{raw.status}")
-    return extract_content(raw.body)
+    return text_of(raw)
 
 
 HALTED: Final = "halted"
@@ -497,6 +496,10 @@ class Reviewer:
             self.counts.truncated += 1
             _log.info("llm_output_truncated", task=name, reason=error.reason)
             return None, TRUNCATED
+        except PromptTooLarge:
+            # the provider counted the prompt and found no room for it
+            self.counts.prompt_too_large += 1
+            return None, PROMPT_TOO_LARGE
         except ProviderUnavailable as error:
             # an HTTP error, not a bad answer: asking again would only re-send the payload
             self.counts.answered -= 1
@@ -565,15 +568,12 @@ class Reviewer:
         """The verdict in an L4 answer; citations of facts the payload never stated are dropped.
 
         Raises:
-            ProviderUnavailable: the status is not 2xx.
+            ProviderError: as ``text_of``.
             ProviderParseError: not schema-valid, or no citation names a stated fact.
         """
-        if not 200 <= raw.status < 300:
-            raise ProviderUnavailable(f"http_status_{raw.status}", raw.status)
+        text = answer_text(self._provider, raw)
         try:
-            verdict, dropped, abstained = task.verdict_of(
-                unwrap_json(answer_text(self._provider, raw)), payload
-            )
+            verdict, dropped, abstained = task.verdict_of(unwrap_json(text), payload)
         except ValueError as error:
             raise ProviderParseError(str(error) or "answer_violates_schema") from None
         self.counts.facts_dropped += dropped
@@ -587,12 +587,9 @@ class Reviewer:
         """The verdict in a combined-review answer.
 
         Raises:
-            ProviderUnavailable: the status is not 2xx.
-            ProviderRefused: the model refused.
+            ProviderError: as ``text_of``.
             ProviderParseError: the answer is not a schema-valid review.
         """
-        if not 200 <= raw.status < 300:
-            raise ProviderUnavailable(f"http_status_{raw.status}", raw.status)
         text = answer_text(self._provider, raw)
         try:
             answer = ReviewAnswer.model_validate_json(unwrap_json(text))
@@ -663,6 +660,7 @@ class Reviewer:
                 if index == 0 or failure == "blocked":
                     self.counts.over_budget += failure == OVER_BUDGET
                     return Outcome(failure=failure or "dry_run")
+                self.counts.follow_ups_over_budget += failure == OVER_BUDGET
                 continue
             if index == 0 and not abstract:
                 sample = self._context_loop(sample, perspective)
@@ -686,8 +684,10 @@ class Reviewer:
             return Outcome(verdict=merged, provenance=winner.provenance, consensus=combined)
         if merged.is_vulnerable and self._first == COMBINED_TASK:
             merged = self._carry_enrichment(merged, verdicts)
-        if merged.is_vulnerable and not (self._first == COMBINED_TASK and _enriched(merged)):
-            merged = self._enrich(payload, facts, merged)
+        if merged.is_vulnerable:
+            # the combined answer already holds the impact and the fix, never the classification
+            written = self._first == COMBINED_TASK and _enriched(merged)
+            merged = self._enrich(payload, facts, merged, written=written)
         return Outcome(
             verdict=merged,
             provenance=winner.provenance,
@@ -796,40 +796,48 @@ class Reviewer:
             if wider is None:
                 break
             self.counts.context_rounds += 1
-            again, _failure = self._triage_once(
+            again, failure = self._triage_once(
                 wider, CandidateFacts.from_payload(wider), perspective, rounds=number
             )
             if again is None:
+                self.counts.follow_ups_over_budget += failure == OVER_BUDGET
                 return current  # blocked, failed or unusable: the last accepted answer stands
             current = again
         if current.verdict.is_vulnerable is None:
             self.counts.context_closed += 1
-            final, _failure = self._triage_once(
+            final, failure = self._triage_once(
                 current.payload,
                 CandidateFacts.from_payload(current.payload),
                 perspective,
                 closing=True,
                 rounds=current.provenance.context_rounds,
             )
+            self.counts.follow_ups_over_budget += failure == OVER_BUDGET
             if final is not None:
                 current = final
         return current
 
     def _enrich(
-        self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict
+        self,
+        payload: SanitisedPayload,
+        facts: CandidateFacts,
+        verdict: LLMVerdict,
+        *,
+        written: bool = False,
     ) -> LLMVerdict:
+        """The enabled follow-up tasks; ``written``: impact and remediation are there already."""
         prior = (
             f"is_vulnerable: {verdict.is_vulnerable}\nconfidence: {verdict.confidence.value}\n"
             f"reasoning: {verdict.reasoning}"
         )
         impact, remediation = verdict.impact, verdict.remediation
         done = False
-        if "explain" in self._enabled:
+        if "explain" in self._enabled and not written:
             explained = self._enrich_call("explain", ExplainAnswer, payload, facts, prior)
             if explained is not None:
                 impact = scrub_text(_impact_text(explained))
                 done = True
-        if "remediate" in self._enabled:
+        if "remediate" in self._enabled and not written:
             fixed = self._enrich_call("remediate", RemediateAnswer, payload, facts, prior)
             if fixed is not None:
                 remediation = scrub_text(_remediation_text(fixed))

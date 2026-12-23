@@ -51,10 +51,16 @@ class Server:
         self.bodies: list[dict[str, Any]] = []
         self.refuse: Callable[[dict[str, Any]], str | None] = lambda _: None
         self.finish: Callable[[dict[str, Any]], str] = lambda _: "stop"
+        # a status and an error object to answer with instead, by the number of the request
+        self.fail: Callable[[int], tuple[int, dict[str, Any]] | None] = lambda _: None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.bodies.append(body)
+        failure = self.fail(len(self.bodies))
+        if failure is not None:
+            headers = {"retry-after": "0"}
+            return httpx.Response(failure[0], json={"error": failure[1]}, headers=headers)
         message = self.refuse(body)
         if message is not None:
             return httpx.Response(400, json={"error": {"message": message}})
@@ -166,6 +172,49 @@ def test_a_server_that_refuses_a_setting_still_gives_verdicts_and_each_request_i
     assert len([entry for entry in entries if entry.outcome is EgressOutcome.COMPLETED]) == len(
         server.bodies
     )
+
+
+def test_a_prompt_the_vendor_filters_is_reported_as_refused_and_sent_once(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 3)
+    server.fail = lambda _: (400, {"code": "content_filter", "message": "The prompt was filtered"})
+    result = scan(cli, root, "--json", llm="temperature = 0.0")
+    assert result.exit_code == 0, result.stderr
+    assert len(server.bodies) == 3 and "adjusted" not in str(warned(result))
+    assert "llm_refused" in report_text(root)
+
+
+def test_a_busy_vendor_is_asked_again_until_it_answers(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 1)
+    server.fail = lambda number: (529, {"message": "Overloaded"}) if number < 3 else None
+    result = scan(cli, root, "--json")
+    assert result.exit_code == 0, result.stderr
+    assert len(server.bodies) == 3
+    assert "llm_request_failed" not in report_text(root)
+
+
+def test_a_server_with_a_small_window_still_gives_verdicts(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    """vLLM refuses the default output limit when it does not fit beside the prompt."""
+    root = make_project(tmp_path / "app", 3)
+
+    def refuse(body: dict[str, Any]) -> str | None:
+        if 3000 + body["max_tokens"] <= 10_000:
+            return None
+        return (
+            "'max_tokens' or 'max_completion_tokens' is too large. This model's maximum context "
+            "length is 10000 tokens and your request has 3000 input tokens"
+        )
+
+    server.refuse = refuse
+    result = scan(cli, root, "--json")
+    assert result.exit_code == 0, result.stderr
+    assert [each["max_tokens"] for each in server.bodies].count(8192) == 1
+    assert "llm_request_failed" not in report_text(root)
 
 
 def test_an_answer_that_stays_cut_off_is_reported_as_such(

@@ -34,7 +34,7 @@ from codekavach.llm.tasks.templated import TemplatedTask
 
 PRIOR_ANSWER_BYTES: Final = 2000  # an earlier answer quoted in a follow-up prompt
 SUMMARY_FACTS_BYTES: Final = 2000  # the counts and names the executive summary is written from
-FOLLOW_UPS: Final = ("explain", "remediate", "classify")
+ENRICHMENT: Final = ("explain", "remediate")
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,8 +92,9 @@ def preflight(
         if chosen:
             planned.extend([calls(name, chosen)] * llm.consensus)
 
-    # the combined answer already holds the impact and the fix; the follow-ups are for the others
-    follow_ups = {name: [] if combined else code for name in FOLLOW_UPS}
+    # the combined answer already holds the impact and the fix, but not the classification
+    follow_ups = {name: [] if combined else code for name in ENRICHMENT}
+    follow_ups["classify"] = code
     follow_ups["discover"] = [
         each for each in code if each.facts and each.facts.strategy == DISCOVERY_STRATEGY
     ]

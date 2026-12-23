@@ -55,6 +55,7 @@ from codekavach.llm.providers.base import (
     OfflineProvider,
     PromptTooLarge,
     ProviderError,
+    ProviderRefused,
     ProviderTruncated,
     RawResponse,
 )
@@ -143,7 +144,7 @@ LLM_DEFENCE_HALTED = "llm_defence_halted"  # a canary leaked; no further calls (
 LLM_PAYLOAD_TOO_LONG = "llm_payload_too_long"  # over llm.defence.max_payload_lines; not sent
 LLM_BUDGET_EXHAUSTED = "llm_budget_exhausted"  # a limit of llm.budget was reached; not sent
 LLM_OUTPUT_TRUNCATED = "llm_output_truncated"  # cut off at the output limit, also with more room
-LLM_PROMPT_TOO_LARGE = "llm_prompt_too_large"  # over the model's context window; not sent
+LLM_PROMPT_TOO_LARGE = "llm_prompt_too_large"  # over the model's context window
 
 _FAILURE_CODES: Final = {
     OVER_BUDGET: LLM_BUDGET_EXHAUSTED,
@@ -526,6 +527,10 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
         return SummaryOutcome(None, rejected.reason, ledger_seq=result.ledger_seq)
     except ProviderTruncated:
         return SummaryOutcome(None, LLM_OUTPUT_TRUNCATED, ledger_seq=result.ledger_seq)
+    except ProviderRefused:
+        return SummaryOutcome(None, LLM_REFUSED, ledger_seq=result.ledger_seq)
+    except PromptTooLarge:
+        return SummaryOutcome(None, LLM_PROMPT_TOO_LARGE, ledger_seq=result.ledger_seq)
     except (ProviderError, ValueError):
         return SummaryOutcome(None, LLM_OUTPUT_INVALID, ledger_seq=result.ledger_seq)
     if not isinstance(answer, SummariseAnswer):

@@ -14,14 +14,19 @@ flow is unchanged while every request gains:
 2. **a budget reservation** (``llm.budget``): the worst case of the request is set aside first;
    once a limit would be passed, no request is sent and the dispatch fails with
    ``error_kind = "budget_exhausted"``; deterministic findings are untouched;
-3. **retries with backoff** for a transient answer (408, 429, 5xx) or a connection failure, up to
-   ``llm.max_retries``, honouring ``Retry-After`` (capped). A refusal is not retried (the caller
-   sees it in the answer and records it);
-4. **one other request** when the answer says this one cannot work as built (``Adjustment``). A 400
-   or 422 is answered once with a request the model may accept: without the setting it names, or
-   in the next weaker structured-output mode. What worked is used for the rest of the scan. An
-   answer cut off at the output limit is asked once more with twice the room, if the budget
-   allows. Any other 4xx is final.
+3. **retries with backoff** for a transient answer (408, 429, 5xx, 529 included) or a connection
+   failure, up to ``llm.max_retries``, honouring ``Retry-After`` (capped) and
+   ``x-should-retry: false``. An exhausted quota is not transient. A refusal is not retried (the
+   caller sees it in the answer and records it). A request whose signature carries the time is
+   signed again for every attempt;
+4. **another request** when the answer says this one cannot work as built (``Adjustment``). A 400
+   or 422 is answered with a request the model may accept: without the setting it names, with the
+   output limit it names, or in the next weaker structured-output mode. When that is refused for
+   another reason the change did its part, and one further change is made; the same complaint
+   twice ends it. What worked is used for the rest of the scan. A 400 about the material itself (a
+   content filter, a prompt that is too long, an answer the vendor could not hold to the schema)
+   is never answered with a changed request. An answer cut off at the output limit is asked once
+   more with twice the room, if the budget allows. Any other 4xx is final.
 
 An answer that says the model is unknown or not offered is final whatever its status. When no
 request of the scan has been answered before, it holds for the whole scan: nothing more is sent.
@@ -34,11 +39,13 @@ Only answers that are 2xx and complete are cached. Offline providers are not cac
 answer locally.
 """
 
+import math
 import random
 import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlsplit
@@ -60,10 +67,13 @@ from codekavach.llm.providers.base import (
     PreparedRequest,
     ProviderParseError,
     Usage,
+    account_spent,
+    complaint_of,
     cut_off_at_output_limit,
     extract_content,
     model_unknown,
     rejection_of,
+    same_complaint,
     stored_by_provider,
     usage_of,
 )
@@ -72,13 +82,17 @@ from codekavach.privacy.egress.session import Dispatch, EgressSession
 
 _log = get_logger("codekavach.llm.lifecycle")
 
-TRANSIENT_STATUSES: Final = frozenset({408, 429, 500, 502, 503, 504})
+# 529 is what Anthropic answers when it is overloaded or cannot compile a schema right now, also
+# through Bedrock and Vertex AI.
+TRANSIENT_STATUSES: Final = frozenset({408, 429, 500, 502, 503, 504, 529})
 REJECTED_STATUSES: Final = frozenset({400, 422})
 TRANSIENT_ERRORS: Final = frozenset({"connect", "timeout", "protocol"})
 BUDGET_EXHAUSTED: Final = "budget_exhausted"
 MAX_RETRY_AFTER_SECONDS: Final = 60.0
-# A refused request is rebuilt at most this often in a scan without success: after that the cause
-# is not one the adapter can change, and each attempt would send the payload for nothing.
+# One refused request is changed at most this often.
+MAX_ADJUSTMENTS: Final = 2
+# After this many requests of a scan that no change could mend, none is changed any more: the cause
+# is not one the adapter can remove, and each attempt would send the payload for nothing.
 MAX_FAILED_ADJUSTMENTS: Final = 2
 _BACKOFF_BASE: Final = 1.0
 _BACKOFF_CAP: Final = 20.0
@@ -93,7 +107,18 @@ def retry_after(headers: Mapping[str, str]) -> float | None:
         seconds = float(value.strip())
     except ValueError:
         return None
+    if math.isnan(seconds):
+        return None
     return min(max(seconds, 0.0), MAX_RETRY_AFTER_SECONDS)
+
+
+def _most_output(changes: Sequence[Adjustment]) -> int | None:
+    return min((each.most_output for each in changes if each.most_output is not None), default=None)
+
+
+def _merged(known: Sequence[Adjustment], new: Sequence[Adjustment]) -> tuple[Adjustment, ...]:
+    """``known`` and ``new`` in order, each once, as they hold for the other prompts of a scan."""
+    return tuple(dict.fromkeys(each.for_other_prompts() for each in (*known, *new)))
 
 
 class ManagedSession:
@@ -121,7 +146,7 @@ class ManagedSession:
         self._samples: Counter[tuple[str, str, str]] = Counter()
         # Answers waiting for the reviewer's output defence before they may be cached.
         self._pending: dict[int, tuple[Dispatch, CacheKey]] = {}
-        self._learned: Adjustment | None = None  # the change a provider accepted in this scan
+        self._learned: tuple[Adjustment, ...] = ()  # the changes a provider accepted in this scan
         self._failed_adjustments = 0
         self._answered = False  # whether the model has answered any request of this scan
         self._model_gone = False
@@ -213,6 +238,9 @@ class ManagedSession:
         status = result.status or 0
         if result.kind != "answered" or status not in TRANSIENT_STATUSES:
             return False
+        headers = {name.lower(): text.strip().lower() for name, text in result.headers.items()}
+        if headers.get("x-should-retry") == "false" or account_spent(result.body):
+            return False
         return not model_unknown(status, result.body)
 
     @staticmethod
@@ -245,7 +273,10 @@ class ManagedSession:
                     _log.info("llm_budget_refused", limit=limit, task=options.get("task"))
                     return Dispatch("failed", error_kind=BUDGET_EXHAUSTED)
             used: Usage | None = None
+            renew = getattr(request, "renew", None)
             try:
+                if renew is not None:  # the wait for budget or a backoff can outlive a signature
+                    request = replace(request, headers=renew())
                 result = self._session.dispatch(request, **options)
                 used = self._used(need, result)
             finally:
@@ -267,38 +298,62 @@ class ManagedSession:
             self._sleep(delay)
             attempt += 1
 
-    def _rebuilt(self, request: PreparedRequest, change: Adjustment) -> PreparedRequest | None:
+    @staticmethod
+    def _rebuilt(request: PreparedRequest, change: Adjustment) -> PreparedRequest | None:
         return None if request.adjust is None else request.adjust(change)
 
-    def _without_refused_settings(
-        self, request: PreparedRequest, result: Dispatch, **options: Any
-    ) -> tuple[PreparedRequest, Dispatch]:
-        """After a 400 or 422: one request built differently, when the adapter has one."""
-        if result.kind != "answered" or result.status not in REJECTED_STATUSES:
-            return request, result
-        if model_unknown(result.status, result.body):
-            return request, result
-        with self._lock:
-            if self._failed_adjustments >= MAX_FAILED_ADJUSTMENTS:
-                return request, result
-        change = rejection_of(result.body)
-        other = self._rebuilt(request, change)
-        if other is None:
-            return request, result
-        _log.warning(
-            "llm_request_adjusted",
-            status=result.status,
-            before=request.settings_key,
-            after=other.settings_key,
+    @staticmethod
+    def _rejected(result: Dispatch) -> bool:
+        """Whether the answer says that the request was built wrongly, as far as one can tell."""
+        status = result.status or 0
+        return (
+            result.kind == "answered"
+            and status in REJECTED_STATUSES
+            and not model_unknown(status, result.body)
+            and complaint_of(status, result.body) is None
         )
-        again = self._send(other, **options)
-        with self._lock:
-            self.adjusted += 1
-            if again.kind == "answered" and 200 <= (again.status or 0) < 300:
-                self._learned = change
-            elif again.kind == "answered":
-                self._failed_adjustments += 1
-        return other, again
+
+    def _without_refused_settings(
+        self,
+        request: PreparedRequest,
+        result: Dispatch,
+        known: tuple[Adjustment, ...],
+        **options: Any,
+    ) -> tuple[PreparedRequest, Dispatch]:
+        """After a 400 or 422: the request built differently, when the adapter can.
+
+        ``known`` are the changes of earlier requests that ``request`` already carries.
+        """
+        changes: list[Adjustment] = []
+        while self._rejected(result) and len(changes) < MAX_ADJUSTMENTS:
+            with self._lock:
+                if self._failed_adjustments >= MAX_FAILED_ADJUSTMENTS:
+                    return request, result
+            change = rejection_of(result.body)
+            other = self._rebuilt(request, change)
+            if other is None:
+                break
+            _log.warning(
+                "llm_request_adjusted",
+                status=result.status,
+                before=request.settings_key,
+                after=other.settings_key,
+            )
+            again = self._send(other, **options)
+            changes.append(change)
+            with self._lock:
+                self.adjusted += 1
+            complained = self._rejected(again) and same_complaint(result.body, again.body)
+            request, result = other, again
+            if complained:
+                break  # the change made no difference, so the cause is another one
+        if changes:
+            with self._lock:
+                if result.kind == "answered" and 200 <= (result.status or 0) < 300:
+                    self._learned = _merged(known, changes)
+                elif self._rejected(result):
+                    self._failed_adjustments += 1
+        return request, result
 
     def _with_more_room(
         self, request: PreparedRequest, result: Dispatch, **options: Any
@@ -309,7 +364,9 @@ class ManagedSession:
         if not cut_off_at_output_limit(result.body):
             return result
         other = self._rebuilt(request, Adjustment("truncated"))
-        if other is None:
+        with self._lock:
+            most = _most_output(self._learned)
+        if other is None or (most is not None and other.output_limit > most):
             return result
         _log.info("llm_answer_cut_off", limit=request.output_limit, next_limit=other.output_limit)
         again = self._send(other, final=False, **options)
@@ -352,10 +409,10 @@ class ManagedSession:
                 return Dispatch("answered", status=hit.status, body=hit.body, from_cache=True)
         with self._lock:
             learned = self._learned
-        if learned is not None:
-            request = self._rebuilt(request, learned) or request
+        for change in learned:
+            request = self._rebuilt(request, change) or request
         request, result = self._without_refused_settings(
-            request, self._send(request, **options), **options
+            request, self._send(request, **options), learned, **options
         )
         result = self._with_more_room(request, result, **options)
         if key is not None and self._cacheable(result):

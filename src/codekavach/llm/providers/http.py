@@ -19,11 +19,11 @@ complete response; every adapter sets the vendor's non-streaming form and a test
 goes into the ``authorization``-style header of the prepared request, whose ``repr`` shows no
 header, and is never put into a body, a URL or a log line.
 
-**One request, and at most one other.** ``prepare`` builds the request the settings ask for. It
-also gives the request an ``adjust`` function that builds the one other request a provider's
-answer can call for: without a field the provider refused, in the next weaker structured-output
-mode, or with more room after a cut-off answer. The lifecycle decides whether to send it, and it
-goes through the guard, the ledger and the budget like any other request.
+**A request can be built differently.** ``prepare`` builds the request the settings ask for. It
+also gives the request an ``adjust`` function that builds the request a provider's answer can call
+for: without a field the provider refused, with the output limit it names, in the next weaker
+structured-output mode, or with more room after a cut-off answer. The lifecycle decides whether to
+send it, and it goes through the guard, the ledger and the budget like any other request.
 
 **A prompt that does not fit is not sent.** The size of the body is checked against the model's
 context window (``options.context_window`` overrides the adapter's figure); too little room for the
@@ -129,6 +129,7 @@ class HttpProvider:
     # The mode to try when the provider refuses a mode; other modes step down ``ORDER`` by one.
     weaker_modes: ClassVar[Mapping[str, str]] = MappingProxyType({})
     has_two_limit_fields: ClassVar[bool] = False
+    signs_requests: ClassVar[bool] = False  # the authentication headers are valid for minutes only
 
     def __init__(
         self,
@@ -226,12 +227,14 @@ class HttpProvider:
             wanted = replace(wanted, max_output_tokens=room)
             body = canonical_json(self.body(task, *text, wanted))
         url = self.url()
-        headers = {
-            "content-type": "application/json",
-            "accept": "application/json",
-            **self._extra_headers,
-            **self.auth_headers("POST", url, body),
-        }
+
+        def headers() -> dict[str, str]:
+            return {
+                "content-type": "application/json",
+                "accept": "application/json",
+                **self._extra_headers,
+                **self.auth_headers("POST", url, body),
+            }
 
         def adjust(change: Adjustment) -> PreparedRequest | None:
             other = self._adjusted(wanted, change)
@@ -248,7 +251,7 @@ class HttpProvider:
             model=self._model,
             method="POST",
             url=url,
-            headers=headers,
+            headers=headers(),
             body=body,
             payload_hash=payload.payload_hash,
             task=task.name,
@@ -259,18 +262,23 @@ class HttpProvider:
             input_tokens=input_tokens,
             output_limit=wanted.max_output_tokens,
             settings_key=wanted.key,
+            renew=headers if self.signs_requests else None,
             adjust=adjust,
         )
 
     def _adjusted(self, sent: RequestSettings, change: Adjustment) -> RequestSettings | None:
         """The settings to try after ``change``, or ``None`` when nothing else is worth sending.
 
-        A refused request loses exactly the settings the answer names. When it names none of them
+        A refused request loses exactly the settings the answer names, and an output limit above
+        what the model gives, or what the prompt leaves of the context window, becomes the figure
+        the answer states. When it names none of them
         the structured-output mode is the likely cause, so the next weaker one is tried, without
         the optional settings. A mode the operator pinned stays as it is.
         """
         if change.reason == "truncated":
             return sent.with_more_output()
+        if change.states_a_limit:
+            return sent.within(change.room or change.most_output, change.window)
         named = change.named
         other = sent
         if "temperature" in named:
