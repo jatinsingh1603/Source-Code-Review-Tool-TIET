@@ -36,11 +36,13 @@ from functools import partial
 from pathlib import Path
 from typing import Final
 
+from codekavach.config.models.ingest import DEFAULT_REPORT_DIR
 from codekavach.core.models import Language
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.written import is_written_report
 from codekavach.ingest.diff import resolve_diff
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
 from codekavach.ingest.filters import globs_root
@@ -181,8 +183,11 @@ def _revision(
         return GitMetadata()
     if known_dirty is not None:
         return read_git_metadata(repository).model_copy(update={"dirty": known_dirty})
-    reports = ctx.project_root / ctx.config.reporting.output_dir
-    return read_git_metadata(repository, check_dirty=True, exclude=(reports,))
+    written = ctx.own_reports
+    reports = [path for path in written if is_written_report(path, written)]
+    # The default directory is an ingest exclude, so no scan reads what lies in it.
+    reports.append(ctx.project_root / DEFAULT_REPORT_DIR)
+    return read_git_metadata(repository, check_dirty=True, exclude=reports)
 
 
 def _inventory(files: list[SourceFile], revision: GitMetadata) -> dict[str, object]:
@@ -227,6 +232,7 @@ class IngestStage:
             on_candidate=checkpoint,
             report=report,
             own_output=ctx.own_output,
+            own_reports=ctx.own_reports,
         )
         if source.owns_root:
             root = _materialise(ctx, source, target, limits)

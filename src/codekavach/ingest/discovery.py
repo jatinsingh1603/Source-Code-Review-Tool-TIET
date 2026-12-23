@@ -12,12 +12,14 @@ while following one, is also why a symlink loop cannot hang this walk.
 
 import hashlib
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, split_lines
+from codekavach.core.store.written import is_written_report
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
 from codekavach.ingest.encoding import UndecodableFileError, decode
 from codekavach.ingest.filters import IgnoreSet, ScanScope
@@ -146,7 +148,10 @@ def _walk(
 
 
 def _read_source_file(
-    path: Path, rel_path: str, limits: IngestLimits, report: DiscoveryReport
+    path: Path,
+    rel_path: str,
+    limits: IngestLimits,
+    report: DiscoveryReport,
 ) -> SourceFile | None:
     try:
         size = path.stat().st_size
@@ -191,6 +196,7 @@ def discover(
     on_candidate: Callable[[int, int], None] | None = None,
     report: DiscoveryReport | None = None,
     own_output: Sequence[Path] = (),
+    own_reports: Mapping[Path, str] = MappingProxyType({}),
     project_root: Path | None = None,
 ) -> list[SourceFile]:
     """Discover every readable, non-excluded text file under ``root``, sorted by path.
@@ -198,10 +204,11 @@ def discover(
     ``on_candidate(done, total)`` is called before each candidate file is read, with the number
     of candidates handled so far and the number found by the walk. It carries counts only, and an
     exception it raises (cancellation) propagates and stops the run. ``report`` receives the
-    skip counts when given. ``own_output`` names the directories CodeKavach itself writes (reports
-    and state): no setting brings them back, because a report of the last scan holds hashes and
-    evidence that would be reported as new findings. ``project_root`` is where the globs of
-    ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
+    skip counts when given. ``own_output`` names the directories only CodeKavach writes and
+    ``own_reports`` the report files it wrote, with their hashes: no setting brings them back,
+    because a report of the last scan holds hashes and evidence that would be reported as new
+    findings. Other files beside a report are the client's and are read. ``project_root`` is where
+    the globs of ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
 
     Raises:
         LimitExceededError: ``ingest.max_files`` or ``ingest.max_total_bytes`` was exceeded.
@@ -225,6 +232,9 @@ def discover(
     for done, (path, rel_path) in enumerate(candidates):
         if on_candidate is not None:
             on_candidate(done, len(candidates))
+        if is_written_report(path, own_reports):
+            report.record(SkipReason.EXCLUDED)
+            continue
         source_file = _read_source_file(path, rel_path, limits, report)
         if source_file is None:
             continue

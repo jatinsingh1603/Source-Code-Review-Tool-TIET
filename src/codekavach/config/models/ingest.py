@@ -24,6 +24,7 @@ from codekavach.config.models.base import (
 )
 
 MAX_GLOB_LENGTH = 256
+DEFAULT_REPORT_DIR = "codekavach-report"
 DEFAULT_EXCLUDES = [
     "node_modules",
     "vendor",
@@ -31,7 +32,7 @@ DEFAULT_EXCLUDES = [
     "dist",
     ".git",
     ".codekavach",
-    "codekavach-report",
+    DEFAULT_REPORT_DIR,
     "**/*.min.js",
 ]
 

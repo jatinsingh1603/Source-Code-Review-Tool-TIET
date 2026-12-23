@@ -239,7 +239,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-070
 
 **Meaning.** `project.state_dir` or `reporting.output_dir` is in an unsafe place.
-**Typical cause.** The output directory is the project root or inside the state directory that holds the vault, or the state directory is writable by others.
+**Typical cause.** The output directory is the project root or inside the state directory that holds the vault, the state directory is writable by others, or it already holds other files, such as the source code of the project, which a scan would then leave out.
 **Fix.** Choose a different directory, for example `reporting.output_dir = "codekavach-report"`.
 
 ## Budget (08x)

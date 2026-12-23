@@ -134,6 +134,28 @@ def test_ensure_state_dir_keeps_existing_gitignore(tmp_path: Path) -> None:
     assert (state / ".gitignore").read_text() == "custom\n"
 
 
+def test_ensure_state_dir_refuses_a_directory_of_the_client(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    source.mkdir()
+    (source / "app.py").write_text("x = 1\n")
+    with pytest.raises(ConfigError) as error:
+        ensure_state_dir(source)
+    assert error.value.code is ConfigErrorCode.CK_CFG_070
+    assert [entry.name for entry in source.iterdir()] == ["app.py"]
+
+
+def test_ensure_state_dir_takes_what_exists_before_the_first_use(tmp_path: Path) -> None:
+    for name, content in (("empty", ()), ("volume", ("lost+found", "baseline.json"))):
+        state = tmp_path / name
+        state.mkdir()
+        for entry in content:
+            (state / entry).write_text("")
+        ensure_state_dir(state)
+        (state / "codekavach.db").write_text("")
+        ensure_state_dir(state)
+        assert (state / ".gitignore").read_text() == "*\n"
+
+
 @posix_only
 def test_ensure_state_dir_tightens(tmp_path: Path) -> None:
     state = tmp_path / ".codekavach"

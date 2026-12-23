@@ -28,6 +28,7 @@ from codekavach.core.pipeline.memo import ItemMemo, NullMemo
 from codekavach.core.pipeline.result import RunLog, StageRun
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.base import ArtefactStore
+from codekavach.core.store.written import written_reports
 
 if TYPE_CHECKING:
     from codekavach.core.pipeline.manifest import ScanManifest
@@ -108,12 +109,17 @@ class RunContext:
 
     @property
     def own_output(self) -> tuple[Path, ...]:
-        """The directories CodeKavach writes: the reports and the state of this and older scans.
+        """The directories only CodeKavach writes, today the state directory.
 
-        They may lie inside the project. No stage may read them as source code.
+        It may lie inside the project. No stage may read it as source code. The report directory
+        is not one of them, because it may hold the client's files too: see ``own_reports``.
         """
-        reports = self.project_root / self.config.reporting.output_dir
-        return (reports,) if self.state_dir is None else (reports, self.state_dir)
+        return () if self.state_dir is None else (self.state_dir,)
+
+    @property
+    def own_reports(self) -> dict[Path, str]:
+        """The report files this and older scans wrote, with their hashes; read on each access."""
+        return written_reports(self.state_dir)
 
     def for_stage(
         self,

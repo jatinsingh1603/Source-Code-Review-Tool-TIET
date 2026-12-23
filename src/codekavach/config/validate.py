@@ -28,6 +28,7 @@ from codekavach.config.models.llm import (
     supported_modes,
 )
 from codekavach.config.models.root import Settings
+from codekavach.config.paths import holds_other_files
 from codekavach.config.provenance import Origin
 from codekavach.core.models import PrivacyLevel, TrustTier
 
@@ -327,6 +328,13 @@ def _path_rules(settings: Settings, project_root: Path, out: _Collector) -> None
             ConfigErrorCode.CK_CFG_070,
             "project.state_dir",
             "project.state_dir resolves to the project root",
+        )
+    elif holds_other_files(state):
+        out.add(
+            ConfigErrorCode.CK_CFG_070,
+            "project.state_dir",
+            "project.state_dir already holds files CodeKavach did not write; a scan leaves the "
+            "state directory out, so name a new or empty one",
         )
 
 

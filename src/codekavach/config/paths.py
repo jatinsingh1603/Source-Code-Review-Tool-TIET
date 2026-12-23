@@ -174,16 +174,38 @@ def _unsafe_state(path: Path, reason: str) -> ConfigError:
     return _refuse(ConfigErrorCode.CK_CFG_070, path, reason, "choose another project.state_dir")
 
 
+# What may be in a state directory before its first use: a baseline kept in version control, and
+# what a freshly mounted volume contains.
+_BEFORE_FIRST_USE = frozenset({".gitignore", "baseline.json", "lost+found"})
+
+
+def holds_other_files(path: Path) -> bool:
+    """Whether ``path`` is a directory of the client rather than a state directory.
+
+    Everything in the state directory is left out of a scan and hidden from git, so a setting such
+    as ``state_dir = "src"`` would take the client's code out of both without a word.
+    """
+    if path.name == DEFAULT_STATE_DIR or not path.is_dir():
+        return False
+    ignore = path / ".gitignore"
+    if ignore.is_file() and ignore.read_text(encoding="utf-8", errors="replace").strip() == "*":
+        return False
+    return any(entry.name not in _BEFORE_FIRST_USE for entry in path.iterdir())
+
+
 def ensure_state_dir(path: Path) -> Path:
     """Create or tighten the state directory and its self-ignoring ``.gitignore``; idempotent.
 
     Raises:
-        ConfigError: CK-CFG-070 when the path is a symlink or exists and is not a directory.
+        ConfigError: CK-CFG-070 when the path is a symlink, exists and is not a directory, or is a
+            directory that holds other files.
     """
     if path.is_symlink():
         raise _unsafe_state(path, "state directory is a symbolic link")
     if path.exists() and not path.is_dir():
         raise _unsafe_state(path, "state directory path exists and is not a directory")
+    if holds_other_files(path):
+        raise _unsafe_state(path, "state directory already holds files CodeKavach did not write")
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         path.mkdir(mode=STATE_DIR_MODE)

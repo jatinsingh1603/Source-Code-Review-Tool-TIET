@@ -8,8 +8,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from typer.testing import CliRunner
 
-from codekavach.config import load_settings
+from codekavach.cli.app import app
+from codekavach.config import ConfigError, load_settings
 from codekavach.core.models.enums import ScanStatus
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
@@ -60,3 +62,40 @@ def test_three_scans_of_an_unchanged_directory_find_the_same(
     assert first[0], "the vulnerable line is reported"
     assert first == second == third
     assert first[1] == {"app.py", "docs/guide.md"}
+
+
+def test_reports_written_into_a_source_directory_do_not_hide_it(tmp_path: Path) -> None:
+    # Leaving out the whole directory made --output-dir src a scan that found nothing in src.
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "app.py").write_text(APP, encoding="utf-8")
+    first, second = scan(root, "src"), scan(root, "src")
+    assert (root / "src" / "report.json").is_file()
+    assert first == second and first[0] and first[1] == {"src/app.py"}
+
+
+def test_reports_of_an_earlier_output_directory_are_not_read(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "app.py").write_text(APP, encoding="utf-8")
+    first = scan(root, "audit-2026")
+    written = CliRunner().invoke(
+        app,
+        ["report", str(root), "--format", "json,sarif", "--output-dir", str(root / "handover"),
+         "--name", "october"],
+        env={"CODEKAVACH_HOME": str(root.parent / "home"), "CODEKAVACH_LLM__ENABLED": "false"},
+    )  # fmt: skip
+    assert written.exit_code == 0, written.output
+    assert (root / "handover" / "october.json").is_file()
+    assert scan(root, None) == first
+
+
+def test_a_directory_with_other_files_cannot_be_the_state_directory(tmp_path: Path) -> None:
+    # The state directory is left out of every scan, so this setting hid the code in src.
+    root = tmp_path / "repo"
+    (root / "src").mkdir(parents=True)
+    (root / "src" / "app.py").write_text(APP, encoding="utf-8")
+    (root / "codekavach.toml").write_text('[project]\nstate_dir = "src"\n', encoding="utf-8")
+    with pytest.raises(ConfigError, match="did not write"):
+        load_settings(target=root, env={"CODEKAVACH_HOME": str(tmp_path / "home")})
+    assert [path.name for path in (root / "src").iterdir()] == ["app.py"]

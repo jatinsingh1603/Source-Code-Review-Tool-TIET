@@ -34,6 +34,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import guard_item
 from codekavach.core.pipeline.stage import StageCategory
+from codekavach.core.store.written import record_reports
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ReportOutput
 from codekavach.report.narrative.llm import SUMMARY_FAILED, ModelSummary, request_model_summary
@@ -121,6 +122,8 @@ class ReportStage:
                     continue
                 outputs.append(rendered_file(name, written))
         _log.info("report_written", formats=[item.format for item in outputs])
+        if ctx.state_dir is not None:
+            record_reports(ctx.state_dir, [Path(item.path) for item in outputs])
         ctx.artefacts.put(keys.REPORT_OUTPUTS, outputs)
 
 

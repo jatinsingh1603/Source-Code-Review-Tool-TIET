@@ -15,6 +15,7 @@ from codekavach.analysis.engines.worktree import (
     neutralise_repo_config,
     remove_view,
 )
+from codekavach.core.store.written import record_reports, written_reports
 from tests.support.engines import FAKE_ENGINE, make_spec
 
 running_as_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -51,11 +52,17 @@ def test_the_directories_codekavach_writes_are_left_out_of_the_view(tmp_path: Pa
     for name in (".codekavach", "out/reports"):
         (root / name).mkdir(parents=True)
         (root / name / "kept.json").write_text("{}", encoding="utf-8")
+    report = root / "out/reports/report.json"
+    report.write_text("[]", encoding="utf-8")
+    record_reports(root / ".codekavach", [report])
     view = materialise_readonly(
-        root, into=into, leave_out=[root / ".codekavach", root / "out/reports"]
+        root,
+        into=into,
+        leave_out=[root / ".codekavach"],
+        own_reports=written_reports(root / ".codekavach"),
     )
     assert not (view / ".codekavach").exists()
-    assert (view / "out").is_dir() and not (view / "out" / "reports").exists()
+    assert [p.name for p in (view / "out/reports").iterdir()] == ["kept.json"]
     assert (view / "src" / "app.py").is_file()
 
 

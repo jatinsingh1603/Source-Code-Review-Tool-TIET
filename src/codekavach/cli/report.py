@@ -389,7 +389,7 @@ def _model_summary(
     )
 
 
-def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
+def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one option
     ctx: typer.Context,
     target: Annotated[
         str, typer.Argument(help="Project directory whose stored scans are used.")
@@ -477,6 +477,7 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     check_formats(requested, registry)
 
     from codekavach.config.paths import resolve_state_dir, subdirectory_of  # noqa: PLC0415
+    from codekavach.core.store.written import record_reports  # noqa: PLC0415
 
     state_dir = resolve_state_dir(loaded.project_root, settings.project.state_dir)
     destination = check_output_dir(
@@ -552,6 +553,9 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         data["manifest"] = [
             item.to_json() for item in _write_manifest(document, files, destination)
         ]
+    # The next scan leaves these files out, wherever --output-dir put them.
+    entries = (*data["files"], *data.get("manifest", ()))
+    record_reports(state_dir, [Path(i["path"]) for i in entries if i["status"] == "written"])
     out.result(
         data,
         human=_render_table(stored, len(findings), files),

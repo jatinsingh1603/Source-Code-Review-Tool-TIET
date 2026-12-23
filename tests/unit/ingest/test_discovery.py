@@ -1,5 +1,7 @@
 """``discover`` and ``build_inventory`` (E06-01)."""
 
+import hashlib
+import json
 import tempfile
 from pathlib import Path
 
@@ -8,6 +10,7 @@ import pytest
 from codekavach.config.models.ingest import IngestSettings
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, split_lines
+from codekavach.core.store.written import RECORD, record_reports, written_reports
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
 from codekavach.ingest.limits import LimitExceededError, LimitKind, SkipReason
 from codekavach.ingest.models import SourceFile
@@ -218,19 +221,33 @@ def test_a_directory_past_the_depth_limit_is_skipped_and_counted() -> None:
 
 def test_own_output_is_skipped_whatever_the_excludes_say(tmp_path: Path) -> None:
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
-    for name in ("state", "out/reports", "out/src"):
+    for name in ("state", "docs"):
         (tmp_path / name).mkdir(parents=True)
         (tmp_path / name / "f.json").write_text("{}\n", encoding="utf-8")
+    for name in ("report.json", "edited.json", "evil.py"):
+        (tmp_path / "docs" / name).write_text(f"[{name!r}]\n", encoding="utf-8")
+    state = tmp_path / "record"
+    record_reports(state, [tmp_path / "docs" / n for n in ("report.json", "edited.json")])
+    # A record a project brings along can name report files only, never source code.
+    data = json.loads((state / RECORD).read_text(encoding="utf-8"))
+    evil = (tmp_path / "docs" / "evil.py").resolve()
+    data["files"][str(evil)] = hashlib.sha256(evil.read_bytes()).hexdigest()
+    (state / RECORD).write_text(json.dumps(data), encoding="utf-8")
+    (tmp_path / "docs" / "edited.json").write_text("{}\n", encoding="utf-8")
     settings = Settings.model_validate({"ingest": {"excludes": []}})
     report = DiscoveryReport()
     found = discover(
         tmp_path,
         settings,
         report=report,
-        own_output=[tmp_path / "state", tmp_path / "out" / "reports"],
+        own_output=[tmp_path / "state", state],
+        own_reports=written_reports(state),
     )
-    assert [str(item.path) for item in found] == ["app.py", "out/src/f.json"]
-    assert report.as_record()["skipped"] == {"excluded": 2}
+    # The client's files beside a report are read, and a report somebody changed is read too.
+    assert [str(item.path) for item in found] == [
+        "app.py", "docs/edited.json", "docs/evil.py", "docs/f.json",
+    ]  # fmt: skip
+    assert report.as_record()["skipped"] == {"excluded": 3}
 
 
 def test_an_output_directory_above_the_scan_root_hides_nothing(tmp_path: Path) -> None:

@@ -20,12 +20,14 @@ import fnmatch
 import os
 import shutil
 import stat
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 from typing import Final
 
 from codekavach.analysis.engines.base import EngineSpec
 from codekavach.core.log import get_logger
+from codekavach.core.store.written import is_written_report
 
 SKIPPED_DIRECTORIES: Final = frozenset({".git"})
 HIDDEN_DIRECTORY: Final = "hidden-config"
@@ -44,11 +46,18 @@ def _inside(path: Path, root: Path) -> bool:
     return True
 
 
-def materialise_readonly(root: Path, *, into: Path, leave_out: Sequence[Path] = ()) -> Path:
+def materialise_readonly(
+    root: Path,
+    *,
+    into: Path,
+    leave_out: Sequence[Path] = (),
+    own_reports: Mapping[Path, str] = MappingProxyType({}),
+) -> Path:
     """Copy the regular files of ``root`` below ``into / "src"`` and make the copy read-only.
 
     Returns the view. ``into`` must exist and be outside ``root``. ``leave_out`` names directories
-    an engine must not see: the vault and the reports of earlier scans are not the client's code.
+    and ``own_reports`` files (with their hashes) an engine must not see: the vault and the reports
+    of earlier scans are not the client's code.
 
     Raises:
         ValueError: ``into`` is inside ``root``.
@@ -75,6 +84,8 @@ def materialise_readonly(root: Path, *, into: Path, leave_out: Sequence[Path] = 
             source = base / name
             if source.is_symlink() or not source.is_file():
                 skipped_links += 1
+                continue
+            if is_written_report(source, own_reports):
                 continue
             shutil.copyfile(source, target_dir / name)
     if skipped_links:
