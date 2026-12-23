@@ -11,6 +11,7 @@ import { atLeastAsStrict } from "@/lib/format";
 import { HOSTED_PREVIEW } from "@/lib/env";
 import { prefsFromServer, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
 import { Avatar, Button, Content, Segmented, Skeleton, useToast } from "@/components/ui";
+import { newPasswordProblem } from "@/lib/validate";
 
 const SECTIONS: [string, string][] = [
   ["profile", "Profile"],
@@ -408,9 +409,8 @@ function PasswordCard() {
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setErr(null);
-    if (!form.current) return setErr("Enter your current password.");
-    if (form.next.length < 10) return setErr("The new password needs at least 10 characters.");
-    if (form.next !== form.again) return setErr("The two new passwords are not the same.");
+    const problem = newPasswordProblem(form);
+    if (problem) return setErr(problem);
     setBusy(true);
     try {
       const r = await endpoints.changeMyPassword({ current_password: form.current, new_password: form.next });

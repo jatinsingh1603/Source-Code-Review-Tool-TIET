@@ -274,7 +274,7 @@ function ResetPasswordDialog({ user, onClose }: { user: User | null; onClose: ()
       { id: user.id, password },
       {
         onSuccess: () => {
-          toast.success("Password reset", `${user.display_name || user.username} is signed out everywhere; share the new password through a separate channel.`);
+          toast.success("Password reset", `${user.display_name || user.username} is signed out everywhere; share the new password through a separate channel. They choose their own when they sign in.`);
           close();
         },
         onError: (e) => setErr(e.message),
@@ -813,7 +813,7 @@ function InviteDialog({ open, onClose }: { open: boolean; onClose: () => void })
     if (Object.keys(found).length) return;
     try {
       await create.mutateAsync({ ...form, email: form.email.trim() });
-      toast.success("User created", `${form.username} can sign in now.`);
+      toast.success("User created", `${form.username} can sign in now and chooses their own password then.`);
       setForm({ username: "", display_name: "", email: "", password: "", role: "developer" });
       setErrors({});
       onClose();

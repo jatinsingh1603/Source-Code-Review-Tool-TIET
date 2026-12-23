@@ -40,8 +40,10 @@ export default function LoginPage() {
       await login(username.trim(), password, remember);
       navigate(next, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 400 || err.status === 403)) {
-        setError("Email or password is incorrect.");
+      if (err instanceof ApiError && (err.status === 401 || err.status === 400)) {
+        setError("The email or username, or the password, is incorrect.");
+      } else if (err instanceof ApiError && err.code === "no_organisation") {
+        setError("Your account belongs to no organisation. Ask an administrator to add you to one.");
       } else if (err instanceof ApiError && err.status === 429) {
         setError("Too many attempts. Wait a minute and try again.");
       } else if (err instanceof ApiError && err.status === 0) {

@@ -19,6 +19,7 @@ import { loadPrefsFor } from "@/lib/prefs";
 import { routerPath } from "@/lib/env";
 import { consumeSsoToken, type GoogleProfile } from "@/lib/sso";
 import { Content, Empty, Skeleton } from "@/components/ui";
+import ChangePasswordPage from "@/pages/ChangePasswordPage";
 
 interface Session {
   user: User | null;
@@ -29,6 +30,8 @@ interface Session {
   /** Hosted preview only: sign into the sample data as a Google account's name and email. */
   loginWithGooglePreview: (profile: GoogleProfile) => Promise<User>;
   logout: () => Promise<void>;
+  /** Read the account again (after a change the server made part of the session). */
+  refresh: () => Promise<void>;
 }
 
 const Ctx = createContext<Session | null>(null);
@@ -102,7 +105,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         navigate("/login", { replace: true, state: { from: routerPath() } });
       }
     });
-    return () => api.onUnauthorised(null);
+    api.onPasswordChangeRequired(() => setUser((u) => (u ? { ...u, must_change_password: true } : u)));
+    return () => {
+      api.onUnauthorised(null);
+      api.onPasswordChangeRequired(null);
+    };
   }, [navigate, qc]);
 
   useEffect(() => {
@@ -166,10 +173,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     navigate("/login", { replace: true });
   }, [navigate, qc]);
 
+  const refresh = useCallback(async () => {
+    const u = await endpoints.me();
+    // Requests refused before the change must not stay on the pages as errors.
+    qc.clear();
+    await withPrefs(u);
+    setUser(u);
+  }, [qc]);
+
   const value = useMemo<Session>(() => {
     const permissions = permissionsFor(user?.role, user?.permissions);
-    return { user, loading, permissions, can: (p) => permissions.has(p), login, loginWithGooglePreview, logout };
-  }, [user, loading, login, loginWithGooglePreview, logout]);
+    return { user, loading, permissions, can: (p) => permissions.has(p), login, loginWithGooglePreview, logout, refresh };
+  }, [user, loading, login, loginWithGooglePreview, logout, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -191,6 +206,7 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (user.must_change_password) return <ChangePasswordPage />;
   return <>{children}</>;
 }
 

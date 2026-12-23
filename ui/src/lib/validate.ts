@@ -13,6 +13,15 @@ export function validateGitUrl(url: string): string | null {
   }
 }
 
+/** Why a new password cannot be sent yet; the server checks its own rules again. */
+export function newPasswordProblem(form: { current: string; next: string; again: string }): string | null {
+  if (!form.current) return "Enter your current password.";
+  if (form.next.length < 10) return "The new password needs at least 10 characters.";
+  if (form.next !== form.again) return "The two new passwords are not the same.";
+  if (form.next === form.current) return "Choose a password that differs from the current one.";
+  return null;
+}
+
 /** The last path segment of a folder, repository URL or archive, as a project name. */
 export function suggestName(type: string, path: string, url: string, file: File | null): string {
   if (type === "sample") return "KavachBank sample";

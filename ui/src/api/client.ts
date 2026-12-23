@@ -186,6 +186,7 @@ function rememberedToken(): string | null {
 export class ApiClient {
   private token: string | null = null;
   private unauthorisedHandler: (() => void) | null = null;
+  private passwordChangeHandler: (() => void) | null = null;
   private mock: MockHandler | null = null;
 
   constructor(
@@ -228,6 +229,11 @@ export class ApiClient {
     this.unauthorisedHandler = handler;
   }
 
+  /** Called when the server refuses a request until the user has chosen a new password. */
+  onPasswordChangeRequired(handler: (() => void) | null): void {
+    this.passwordChangeHandler = handler;
+  }
+
   url(path: string, query?: RequestOptions["query"]): string {
     const qs = new URLSearchParams();
     if (query) {
@@ -249,6 +255,7 @@ export class ApiClient {
         return (await this.mock(method, path, opts)) as T;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) this.handleUnauthorised(path);
+        if (e instanceof ApiError && e.code === "password_change_required") this.passwordChangeHandler?.();
         throw e;
       }
     }
@@ -287,7 +294,8 @@ export class ApiClient {
         message = `${message} Try again in ${retryAfter} s.`;
       }
       // Every refusal reads as the role it needs, in toasts as well as on pages.
-      if (res.status === 403) message = forbiddenText(message);
+      if (env.code === "password_change_required") this.passwordChangeHandler?.();
+      else if (res.status === 403) message = forbiddenText(message);
       if (res.status === 401) this.handleUnauthorised(path);
       throw new ApiError(res.status, env.code, message, env.detail, retryAfter);
     }

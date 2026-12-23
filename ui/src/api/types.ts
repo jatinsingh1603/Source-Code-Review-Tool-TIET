@@ -40,6 +40,8 @@ export interface User {
   last_login?: string | null;
   /** Server permission names, e.g. `privacy:read_original`. */
   permissions?: string[];
+  /** Somebody else chose the password; on one's own account: nothing else works before a change. */
+  must_change_password?: boolean;
   /** The organisation the role is held in. */
   tenant_id?: string;
   /** Whether the user administers the server itself, not only an organisation. */

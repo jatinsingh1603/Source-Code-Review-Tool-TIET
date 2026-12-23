@@ -444,7 +444,11 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   if (a === "version") return delay({ version: "0.9.0-preview", api: "v1" });
 
   if (a === "auth" && b === "login" && method === "POST") {
-    const u = state.users.find((x) => x.username === body.username && x.password === body.password && x.active !== false);
+    const typed = String(body.username ?? "").toLowerCase();
+    const named = state.users.filter((x) => x.username.toLowerCase() === typed);
+    const matches = named.length ? named : state.users.filter((x) => !!x.email && x.email.toLowerCase() === typed);
+    const found = matches.length === 1 ? matches[0] : undefined;
+    const u = found && found.password === body.password && found.active !== false ? found : undefined;
     if (!u) {
       audit(String(body.username ?? "").slice(0, 64), "auth.login", undefined, "failed");
       await delay(null, 400);
@@ -485,12 +489,17 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   if (a === "me" && b === "password" && method === "POST") {
     const stored = state.users.find((x) => x.id === user.id);
     if (!stored || stored.password !== body.current_password) err(400, "wrong_password", "The current password is not correct.");
-    else stored.password = String(body.new_password);
+    else {
+      stored.password = String(body.new_password);
+      stored.must_change_password = false;
+    }
     return delay({ ok: true, revoked: 0 });
   }
   if (a === "auth" && b === "logout") {
     return delay(null);
   }
+  if (user.must_change_password && !(a === "me" && (!b || b === "preferences") && method === "GET"))
+    err(403, "password_change_required", "Choose a new password before using the server.");
   if (a === "stats") return delay(stats());
 
   if (a === "projects") {
@@ -712,7 +721,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     if (!b && method === "GET") return delay(state.users.map(publicUser));
     if (!b && method === "POST") {
       if (state.users.some((u) => u.username === body.username)) err(409, "conflict", "A user with this username already exists.");
-      const u = { id: `u-${hashish(String(body.username), 6)}`, username: String(body.username), display_name: (body.display_name as string) || null, email: (body.email as string) || null, role: body.role as User["role"], active: true, created_at: iso(now()), last_login: null, password: String(body.password) };
+      const u = { id: `u-${hashish(String(body.username), 6)}`, username: String(body.username), display_name: (body.display_name as string) || null, email: (body.email as string) || null, role: body.role as User["role"], active: true, created_at: iso(now()), last_login: null, password: String(body.password), must_change_password: body.must_change_password !== false };
       state.users.push(u);
       audit(user.username, "user.create", u.id);
       return delay(publicUser(u));
@@ -721,6 +730,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     if (method === "PATCH") {
       if (u.id === user.id && body.role && body.role !== "admin") err(409, "conflict", "You cannot remove your own administrator role.");
       Object.assign(u, body);
+      if (body.password && body.must_change_password === undefined) u.must_change_password = u.id !== user.id;
       audit(user.username, body.role ? "user.role" : "user.update", u.id);
       return delay(publicUser(u));
     }
