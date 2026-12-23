@@ -394,6 +394,8 @@ scan.finished
 
 The `--progress` modes are `auto`, `bar`, `plain`, `json` and `off`. The events of a stage run appear between `plan.resolved` and `scan.finished` once stages are installed.
 
+Before the first request to a model server, `llm.estimated` (a line starting with `LLM estimate` in the `plain` and `bar` modes) says how many candidates, requests and tokens the review is expected to need, its cost when the provider has prices, and which limit of `llm.budget` would stop it early. See [prices and limits](providers.md#prices-and-limits).
+
 ## 9 Housekeeping
 
 Each project keeps its state in `.codekavach/` (the vault, the ledger, the local database and the cache; `project.state_dir` changes it). Consent and the user configuration are per user, under the directory named by `CODEKAVACH_HOME` when it is set. Neither belongs in version control.

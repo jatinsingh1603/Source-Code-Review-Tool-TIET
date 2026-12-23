@@ -40,12 +40,12 @@ A hosted provider receives prepared payloads. Check its data-retention and train
 | Id | Kind | Key variable | Notes |
 |----|------|--------------|-------|
 | `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | Preset: base URL `https://agentrouter.org/v1`, model `gpt-5.6-sol`, Responses wire format. Used for the project demo. |
-| `openai` | OpenAI | `OPENAI_API_KEY` | Chat or Responses API. |
-| `anthropic` | Anthropic Messages API | `ANTHROPIC_API_KEY` | |
+| `openai` | OpenAI | `OPENAI_API_KEY` | Responses API; `options.wire_api = "chat"` uses Chat Completions. |
+| `anthropic` | Anthropic Messages API | `ANTHROPIC_API_KEY` | Some models need 30-day retention; see [models and retention](#anthropic-models-and-retention). |
 | `gemini`, `vertex` | Google | `GEMINI_API_KEY` / Vertex credentials | |
 | `xai` | xAI | `XAI_API_KEY` | |
-| `bedrock` | AWS Bedrock | AWS credentials | |
-| `azure-openai` | Azure OpenAI | `AZURE_OPENAI_API_KEY` | For organisations that already contract with Azure. |
+| `bedrock` | AWS Bedrock (Converse) | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `aws_profile` | Needs `region`. |
+| `azure-openai` | Azure OpenAI | `AZURE_OPENAI_API_KEY` | For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
 | `openrouter` | OpenAI-compatible | `OPENROUTER_API_KEY` | Chat completions. |
 | `litellm`, `openai-compatible` | Any gateway | per provider | Point `base_url` at your gateway. |
 
@@ -72,7 +72,7 @@ allow_remote = true
 [llm.providers.primary]
 kind = "anthropic"
 api_key = "env:ANTHROPIC_API_KEY"     # a reference; a plaintext key is refused
-model = "claude-sonnet-4-5"          # choose the model you have access to
+model = "claude-sonnet-5-6"          # choose the model you have access to
 
 [llm.providers.internal]
 kind = "openai-compatible"
@@ -99,6 +99,12 @@ If the default provider's host is missing, the configuration is refused with CK-
 
 Key references are `env:NAME`, `file:/path` or `keyring:name`. The configuration loader refuses a plaintext key. Every option is in the [configuration reference](../configuration/reference.md).
 
+`aws_profile` signs Bedrock requests with the access keys of that profile in `~/.aws/credentials` or `~/.aws/config` (or the files `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` name). A named profile is used alone: when it holds no access keys, the provider counts as not configured rather than signing with the `AWS_*` variables. Single sign-on and assumed roles are not read; export their temporary keys with `aws configure export-credentials` instead.
+
+#### Anthropic models and retention
+
+Claude Opus 5.6 is offered only with 30-day data retention. Under a zero-retention agreement use a model that supports one, such as `claude-opus-5-5`, and check it against your contract before you set `zero_retention = true`.
+
 ### A model server on your own network
 
 A vLLM, LM Studio or Ollama server on another machine is reached over HTTPS like any other host. If it has no TLS, plain HTTP is accepted when all of this is written down:
@@ -118,6 +124,59 @@ provider_host_allowlist = ["10.0.0.5"]
 Every address the host name resolves to must be loopback or private (10/8, 172.16/12, 192.168/16, fc00::/7). The request goes to the address that was checked, directly and not through a proxy, so a name that is re-pointed afterwards changes nothing. Plain HTTP to a public address is refused whatever the settings say (`public_address_not_allowed`).
 
 A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach.
+
+### Request settings
+
+These keys may stand in `[llm]` for every provider, or in the `options` table of one provider, which wins:
+
+| Key | Default | What it does |
+|-----|---------|--------------|
+| `temperature` | not sent | Current reasoning models refuse a request that carries a temperature, so none is sent unless you set one. Ollama gets 0. |
+| `max_output_tokens` | 8192 | Room for the answer, hidden reasoning included. An answer cut off at the limit is asked once more with twice the room. |
+| `reasoning_effort` | not sent | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. A level the provider does not have is refused before anything is sent. |
+
+These exist in `options` only:
+
+| Key | What it does |
+|-----|--------------|
+| `structured_mode` | Pins how the answer's shape is asked for: `json_schema` (the default where it exists), `tool` (a strict tool the model may call), `forced_tool` (for Claude models older than structured outputs), `json_object` or `prompt`. The [provider reference](../reference/providers.md) lists the modes of each kind. |
+| `context_window` | The model's context window in tokens, for a model whose window differs from the adapter's assumption. A prompt that does not fit is not sent. For Ollama it is also the upper limit of `num_ctx`; the default is 32768. |
+| `wire_api` | `responses` or `chat`, for `openai`, `openai-compatible`, `litellm`, `xai` and `azure-openai`. |
+
+When a provider answers 400 or 422, the request is sent once more in another form: without the setting the answer names, or with the next weaker structured mode. It passes the egress guard and the ledger again, so the ledger shows both requests. What worked is used for the rest of the scan. After two such attempts without success no more are made. A mode you pinned is not changed.
+
+### Prices and limits
+
+`[llm.budget]` limits one scan by requests, tokens or cost. Before a request goes, its estimated input and its whole output limit are reserved, so a request that could pass a limit is not sent. The candidates that are left keep their deterministic result; the scan says how many, the report lists them as not reviewed, and the exit code does not change.
+
+CodeKavach ships no price list, because prices change and differ per contract ([ADR-0013](../adr/0013-prices-are-not-shipped.md)). A cost limit therefore needs what you pay, in US dollars per million tokens:
+
+```toml
+[llm.providers.primary]
+kind = "anthropic"
+api_key = "env:ANTHROPIC_API_KEY"
+model = "claude-sonnet-5-6"
+price_input_per_mtok = 2.0     # an example; enter the prices of your contract
+price_output_per_mtok = 10.0
+
+[llm.budget]
+max_cost_usd = 5.0
+```
+
+Without prices the cost shows as unknown, and a cost limit gives the warning [CK-CFG-080](../configuration/error-codes.md#ck-cfg-080).
+
+The estimate printed before the first request is an upper figure for the requests that are planned. It does not count retries, further context rounds or hidden reasoning, and answers from the cache cost nothing.
+
+### When a candidate was not reviewed
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `llm_budget_exhausted` | A limit of `llm.budget` was reached; the candidate was not sent. | Raise the limit, or review fewer candidates with `llm.review_limit`. |
+| `llm_output_truncated` | The answer was cut off, also with twice the room. | Raise `max_output_tokens`, or lower `reasoning_effort`. |
+| `llm_prompt_too_large` | The prompt does not fit the context window; it was not sent. | Set `context_window` to the model's real window, or use a model with a larger one. |
+| `llm_refused` | The model or its content filter declined. | Use another model for this code. |
+| `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
+| `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. |
 
 ## Choosing a provider and a level
 

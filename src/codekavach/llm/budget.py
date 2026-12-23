@@ -14,7 +14,7 @@ workers there are. After the first refusal the scan sends nothing more: the cand
 failed with ``llm_budget_exhausted`` and the deterministic findings stay as they are. Exhausting a
 budget is not a privacy block and does not use the privacy exit code.
 
-**Prices are not shipped** (ADR-0012). Vendor prices change and differ per contract, so a table in
+**Prices are not shipped** (ADR-0013). Vendor prices change and differ per contract, so a table in
 the code would be wrong sooner or later. The operator states what they pay,
 ``price_input_per_mtok`` and ``price_output_per_mtok`` of the provider (US dollars per million
 tokens); without them the cost is reported as unknown, a cost limit cannot be applied, and the
