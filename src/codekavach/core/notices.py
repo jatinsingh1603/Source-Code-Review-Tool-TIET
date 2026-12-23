@@ -15,6 +15,7 @@ from typing import Final
 
 MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
+ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
 
 _NO_PROVIDER: Final = "no provider is configured and enabled"
@@ -54,6 +55,15 @@ def fallback_notice(passed_over: Sequence[tuple[str, str]]) -> Notice:
         MOCK_FALLBACK,
         f"The offline mock provider was used because {why}. Its verdicts are illustrative: no "
         "language model reviewed the code.",
+    )
+
+
+def endpoint_refused(provider_id: str, host: str, hint: str) -> Notice:
+    """The egress settings refuse the provider ``auto`` chose, so every request is blocked."""
+    return Notice(
+        ENDPOINT_REFUSED,
+        f"Nothing is sent to provider {provider_id}: its host {host} is not permitted by the "
+        f"egress settings. What to change: {hint}.",
     )
 
 

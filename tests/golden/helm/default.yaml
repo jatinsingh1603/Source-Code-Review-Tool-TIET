@@ -1,0 +1,312 @@
+---
+# Source: codekavach/templates/networkpolicy.yaml
+# Default-deny egress; one allow-list entry per configured provider host (invariant I1).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: codekavach
+      app.kubernetes.io/instance: codekavach
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: 8080
+          protocol: TCP
+      # A rule without `from` admits every source, including NodePort and LoadBalancer
+      # traffic from outside the cluster; always name the in-cluster callers.
+      from:
+        - namespaceSelector: {}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+# Source: codekavach/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+automountServiceAccountToken: false
+---
+# Source: codekavach/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+data:
+  # Plain values only; secrets come from secrets.existingSecret.
+  CODEKAVACH_GOOGLE_ALLOWED_DOMAINS: ""
+  CODEKAVACH_GOOGLE_ALLOWED_EMAILS: ""
+  CODEKAVACH_GOOGLE_CLIENT_ID: ""
+  CODEKAVACH_GOOGLE_DEFAULT_ROLE: ""
+  CODEKAVACH_LOG_FORMAT: "json"
+  CODEKAVACH_OIDC_ALLOWED_DOMAINS: ""
+  CODEKAVACH_OIDC_CLIENT_ID: ""
+  CODEKAVACH_OIDC_DEFAULT_ROLE: ""
+  CODEKAVACH_OIDC_ISSUER: ""
+  CODEKAVACH_OIDC_NAME: ""
+  CODEKAVACH_PUBLIC_URL: ""
+---
+# Source: codekavach/templates/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+  annotations:
+    # The volume holds vaults and ledgers (client code and mappings): keep it on uninstall.
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Source: codekavach/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+---
+# Source: codekavach/templates/deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: codekavach
+  labels:
+    helm.sh/chart: codekavach-0.1.0
+    app.kubernetes.io/name: codekavach
+    app.kubernetes.io/instance: codekavach
+    app.kubernetes.io/version: "0.1.0.dev0"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  strategy:
+    # SQLite on a ReadWriteOnce volume: never run two pods at once.
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: codekavach
+      app.kubernetes.io/instance: codekavach
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: codekavach
+        app.kubernetes.io/instance: codekavach
+      annotations:
+        checksum/config: 0ac6b83f71e0858445630e93628413c658f1f824e6e284a5c46d188b6398f2b0
+    spec:
+      serviceAccountName: codekavach
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: codekavach
+          image: "codekavach:local"
+          imagePullPolicy: IfNotPresent
+          args: ["serve", "--host", "0.0.0.0", "--port", "8080", "--data-dir", "/data"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: codekavach
+          env:
+            - name: CODEKAVACH_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_ADMIN_PASSWORD
+                  optional: true
+            - name: CODEKAVACH_SERVER_VAULT_PASSPHRASE
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_SERVER_VAULT_PASSPHRASE
+                  optional: true
+            - name: CODEKAVACH_AGENTROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_AGENTROUTER_API_KEY
+                  optional: true
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: OPENAI_API_KEY
+                  optional: true
+            - name: ANTHROPIC_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: ANTHROPIC_API_KEY
+                  optional: true
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: GEMINI_API_KEY
+                  optional: true
+            - name: GOOGLE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: GOOGLE_API_KEY
+                  optional: true
+            - name: XAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: XAI_API_KEY
+                  optional: true
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: OPENROUTER_API_KEY
+                  optional: true
+            - name: AZURE_OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: AZURE_OPENAI_API_KEY
+                  optional: true
+            - name: VERTEX_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: VERTEX_ACCESS_TOKEN
+                  optional: true
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: AWS_ACCESS_KEY_ID
+                  optional: true
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: AWS_SECRET_ACCESS_KEY
+                  optional: true
+            - name: AWS_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: AWS_SESSION_TOKEN
+                  optional: true
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: GITHUB_TOKEN
+                  optional: true
+            - name: CODEKAVACH_GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_GOOGLE_CLIENT_SECRET
+                  optional: true
+            - name: CODEKAVACH_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: CODEKAVACH_OIDC_CLIENT_SECRET
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 5
+          resources:
+            limits:
+              cpu: "2"
+              memory: 4Gi
+            requests:
+              cpu: 500m
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: codekavach
+        - name: tmp
+          emptyDir:
+            sizeLimit: 512Mi

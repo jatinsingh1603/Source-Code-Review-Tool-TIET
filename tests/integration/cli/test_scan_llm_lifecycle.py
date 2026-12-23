@@ -236,3 +236,26 @@ def test_a_scan_without_a_provider_says_so_in_its_json_and_its_report(
     said = [item["statement"] for item in limitations]
     assert notice["message"] in said and "no provider is configured" in notice["message"]
     assert not any("No live language model" in statement for statement in said)  # said once
+
+
+def test_a_provider_that_auto_chose_and_egress_refuses_is_named_with_its_host(
+    cli: Cli, tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CK_TEST_HOSTED_KEY", "synthetic")
+    root = make_project(tmp_path / "app", 1)
+    settings = tmp_path / "settings.toml"
+    settings.write_text(
+        CONFIG.split("[llm]", maxsplit=1)[0]
+        + '[llm.providers.claude]\nkind = "anthropic"\nmodel = "m-1"\n'
+        'api_key = "env:CK_TEST_HOSTED_KEY"\n',
+        encoding="utf-8",
+    )
+    result = cli(
+        ["--config", str(settings), "scan", str(root), "--fail-on", "none", "--accept-egress",
+         "--json"]
+    )  # fmt: skip
+    assert result.exit_code == 0, result.stderr
+    assert server.bodies == []
+    said = warned(result)["provider_endpoint_refused"]
+    assert 'add "api.anthropic.com" to privacy.egress.provider_host_allowlist' in said
+    assert said in report_text(root).replace('\\"', '"')

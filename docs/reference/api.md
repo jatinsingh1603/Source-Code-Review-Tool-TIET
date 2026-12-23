@@ -31,7 +31,7 @@ New fields on every scan object (`GET /scans`, `GET /scans/{id}`, `last_scan` in
 | `engines` | `[{id, status}]` | The analysers the pipeline ran (its `analyse-*` stages): `rules`, `taint`, `secrets`, `iac`, `sca`, `engines` (external engines), with `succeeded`, `failed` or `skipped`. |
 | `eta_seconds` | int \| null | Running scans only: elapsed time scaled by the remaining progress. |
 | `duration_seconds` | int \| null | Finished scans. |
-| `notices` | `[{code, message}]` | What the reader must know about the model review: `provider_fallback_mock` (why `auto` used the mock provider, whose verdicts are illustrative), `model_not_available`, `response_stored_by_provider`. |
+| `notices` | `[{code, message}]` | What the reader must know about the model review: `provider_fallback_mock` (why `auto` used the mock provider, whose verdicts are illustrative), `provider_endpoint_refused` (the egress settings do not permit the host of the provider `auto` chose), `model_not_available`, `response_stored_by_provider`. |
 | `privacy_summary.bytes_sent`, `.lines_sent`, `.privacy_score` | int \| null | See the privacy summary. |
 
 Server-sent events (`GET /scans/{id}/events`, `GET /scans/{id}/log`):

@@ -37,6 +37,7 @@ from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 from codekavach.config import LoadedConfig, Settings
+from codekavach.config.endpoints import endpoint_hint, endpoint_problem
 from codekavach.config.paths import resolve_state_dir, subdirectory_of
 from codekavach.config.snapshot import build_snapshot, settings_fingerprint
 from codekavach.core.log import get_logger
@@ -48,7 +49,7 @@ from codekavach.core.models.paths import normalise_repo_path
 from codekavach.core.models.scan import GIT_COMMIT_PATTERN, Project, Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
-from codekavach.core.notices import fallback_notice
+from codekavach.core.notices import endpoint_refused, fallback_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.budget import (
     LLM_COST_MICRO_USD,
@@ -287,12 +288,21 @@ def assemble_scan(
     )
 
 
-def _record_fallback(state_dir: Path, scan_id: str, settings: Settings) -> None:
-    """Keep with the scan why ``auto`` fell back to ``mock``, for the summary and the report."""
+def _record_provider_notices(state_dir: Path, scan_id: str, settings: Settings) -> None:
+    """Keep with the scan why no model will review it, for the summary and the report.
+
+    ``auto`` fell back to ``mock``, or the egress settings refuse the provider's host. (A provider
+    that is named and refused is an error of the configuration already.)
+    """
     if not settings.llm.enabled or settings.privacy.level is PrivacyLevel.L0:
         return
-    if settings.llm.select_provider()[2] is not None:
+    provider_id, provider, reason = settings.llm.select_provider()
+    problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+    if reason is not None:
         add_notices(state_dir, scan_id, [fallback_notice(settings.llm.passed_over())])
+    elif problem is not None:
+        hint = endpoint_hint(problem, provider_id, provider)
+        add_notices(state_dir, scan_id, [endpoint_refused(provider_id, provider.host or "?", hint)])
 
 
 def run_scan(
@@ -410,7 +420,7 @@ def run_scan(
     )
     started_at = clock()
     _write_snapshot(layout, scan_id, loaded, started_at)
-    _record_fallback(layout.root, scan_id, settings)
+    _record_provider_notices(layout.root, scan_id, settings)
     manifest_inputs = _ManifestInputs(
         scan_id=scan_id,
         plan=plan,
