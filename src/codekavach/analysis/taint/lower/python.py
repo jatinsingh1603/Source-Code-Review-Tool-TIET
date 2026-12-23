@@ -51,7 +51,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "4"
+VERSION: Final = "5"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -205,6 +205,8 @@ class _Lowerer:
                         annotation=self.ctx.clip(child.child_by_field_name("type")),
                         default=self.ctx.clip(child.child_by_field_name("value")),
                         rest=splat.type == "list_splat_pattern",
+                        keywords=splat.type == "dictionary_splat_pattern",
+                        position=len(found),
                     )
                 )
         return tuple(found)
@@ -741,7 +743,7 @@ class _Lowerer:
                         (name, self.expr(value) if value is not None else const_of("other"))
                     )
                 elif argument.type != "comment":
-                    args.append(self.expr(argument))
+                    args.append(self.argument(argument))
         elif arguments is not None:
             args.append(self.expr(arguments))
         text = self.ctx.text(function)
@@ -760,6 +762,14 @@ class _Lowerer:
             )
         )
         return result if result is not None else const_of("none")
+
+    def argument(self, node: Node) -> Expr:
+        """A positional argument; ``*values`` and ``**options`` stay marked as unpacked."""
+        value = self.expr(node)
+        operator = {"list_splat": "*", "dictionary_splat": "**"}.get(node.type)
+        if operator is None:
+            return value
+        return Op(operator=operator, style="collection", operands=(value,))
 
     def subscript(self, node: Node, dest: Place | None) -> Expr:
         value = node.child_by_field_name("value")

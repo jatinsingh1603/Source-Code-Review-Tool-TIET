@@ -249,7 +249,7 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "3"
+    version = "4"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE})
@@ -372,7 +372,7 @@ class AnalyseTaintStage:
             _log.warning("taint_functions_unsummarised", functions=unsummarised)
         if settings.explain and ctx.state_dir is not None:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
-        entries = EntryPoints(catalogues, index, packages)
+        entries = EntryPoints(catalogues, index, packages, summaries)
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
         calls_blocked = 0
@@ -464,6 +464,7 @@ class AnalyseTaintStage:
                 settings=settings,
                 observe=trace.record if settings.explain else None,
                 seeds=entry.seeds if entry is not None else None,
+                objects=entry.objects if entry is not None else None,
                 lookup=lookup,
                 block_unknown=dropped is not None,
                 blocked=dropped,

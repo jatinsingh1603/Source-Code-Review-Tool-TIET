@@ -131,7 +131,8 @@ of a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on 
 
 ``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``
 limits an entry to projects that import one of the listed packages. The taint engine reads both,
-and ``seeds`` for the parameters of an entry point.
+and ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may
+give ``seeds.object`` too.
 
 A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
 ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
@@ -168,6 +169,12 @@ fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and defau
 mark a parameter the framework fills. ``converts`` says that the framework converts a value to
 its annotated type before the call, so an ``int`` parameter holds a number.
 
+``object`` is the name the source entries use for the request object (``request``, ``req``,
+``ctx``), so that a handler may call it something else. It is the first parameter, or the one
+whose annotation is in ``object_types``. ``object_skip`` names its members that the server
+fills, such as ``app``. ``attributes`` names attributes of ``self`` that hold outside data in a
+method, such as the ``kwargs`` of a Django view.
+
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `params` | `Literal[none, path, first, after_first, all]` | no | `none`, `path` (named in the route text), `first` (the request object), `after_first` or `all`. |
@@ -175,6 +182,10 @@ its annotated type before the call, so an ``int`` parameter holds a number.
 | `skip_types` | `tuple[str, ...]` | no | Annotations of parameters the framework fills itself, such as `Request`. |
 | `skip_defaults` | `tuple[str, ...]` | no | Default calls that mark an injected parameter, such as `Depends`. |
 | `converts` | `bool` | no | True when the framework converts a value to its annotated type before the call. |
+| `object` | `str` | no | Name the source entries use for the request object, such as `req`; the handler may name it differently. |
+| `object_types` | `tuple[str, ...]` | no | Annotations that mark the request object; without any it is the first parameter. |
+| `object_skip` | `tuple[str, ...]` | no | Members of the request object that the server fills, such as `app`. |
+| `attributes` | `tuple[str, ...]` | no | Attributes of `self` that hold outside data in a method, such as `kwargs`. |
 
 ## Example
 

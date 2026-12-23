@@ -27,7 +27,7 @@ sources:
   - {id: javascript.nestjs.headers, type: http_header, pattern: "@Headers(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.uploaded-file, type: http_upload, pattern: "@UploadedFile(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.uploaded-files, type: http_upload, pattern: "@UploadedFiles(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
-  - {id: javascript.nestjs.req, type: http, pattern: "@Req(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
-  - {id: javascript.nestjs.request, type: http, pattern: "@Request(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.req, type: http, pattern: "@Req(...) $X", seeds: {object: req, object_skip: [app, session, user, route, res, next, socket, connection, log, logger]}, requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.request, type: http, pattern: "@Request(...) $X", seeds: {object: req, object_skip: [app, session, user, route, res, next, socket, connection, log, logger]}, requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.payload, type: message, pattern: "@Payload(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.message-body, type: message, pattern: "@MessageBody(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}

@@ -57,6 +57,7 @@ from codekavach.analysis.taint.state import (
     with_step,
 )
 from codekavach.analysis.taint.strings import (
+    ANY_CONTEXT,
     NARROWING,
     OBJECT_PARSERS,
     READ_METHODS,
@@ -77,7 +78,8 @@ if TYPE_CHECKING:
 
 CLOCK_EVERY: Final = 64
 MAX_DEPTH: Final = 5  # the default of taint.max_depth
-ANY_CONTEXT: Final = "*"
+UNPACKED: Final = frozenset({"*", "**", "..."})
+"""Operators of an argument whose elements become several arguments."""
 VALIDATORS: Final = frozenset({"includes", "has", "contains", "__contains__"})
 PARAM_PREFIX: Final = "param:"
 ATTRIBUTE_PREFIX: Final = "self:"
@@ -95,6 +97,23 @@ class Seed(NamedTuple):
     note: str
     clears: frozenset[str] = frozenset()  # contexts the framework's conversion makes harmless
     whole: bool = False  # the request object, of which a source entry may name a part
+
+
+class RequestObject(NamedTuple):
+    """A parameter that is the request object: what the sources call it, what the server fills.
+
+    ``member`` is set when the parameter is one member of it, as in ``({ query }) => ...``.
+    """
+
+    name: str
+    skip: frozenset[str] = frozenset()
+    member: str = ""
+
+    def place(self, read: Place) -> Place:
+        """What ``read``, a place below the parameter, is called in the source entries."""
+        inner = tuple(f".{name}" for name in self.member.split(".") if name)
+        steps = (*inner, *read.steps)
+        return read.model_copy(update={"base": self.name, "steps": steps})
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +192,7 @@ class _Run:
     max_depth: int = MAX_DEPTH
     validators: dict[str, frozenset[str]] = field(default_factory=dict)
     whole_requests: set[str] = field(default_factory=set)
+    objects: Mapping[str, RequestObject] = field(default_factory=dict)
 
 
 def propagate(
@@ -201,6 +221,7 @@ def propagate_bound(
     settings: TaintSettings | None = None,
     observe: Callable[[dict[int, TaintState]], None] | None = None,
     seeds: Mapping[str, Seed] | None = None,
+    objects: Mapping[str, RequestObject] | None = None,
     lookup: SummaryLookup | None = None,
     block_unknown: bool = False,
     blocked: set[tuple[int, int]] | None = None,
@@ -208,7 +229,8 @@ def propagate_bound(
     """``propagate`` with the catalogues already bound (the stage binds once per file).
 
     ``observe`` receives the settled state after each block (the explain dump uses it).
-    ``seeds`` taints the named parameters at entry, ``lookup`` supplies callee summaries.
+    ``seeds`` taints the named parameters at entry, ``objects`` says which hold the request object
+    and ``lookup`` supplies callee summaries.
     ``blocked`` collects the call sites where ``block_unknown`` dropped a tainted value.
     """
     analysis = analyse(
@@ -218,6 +240,7 @@ def propagate_bound(
         settings=settings,
         observe=observe,
         seeds=seeds,
+        objects=objects,
         lookup=lookup,
         block_unknown=block_unknown,
     )
@@ -245,6 +268,7 @@ def analyse(
     settings: TaintSettings | None = None,
     observe: Callable[[dict[int, TaintState]], None] | None = None,
     seeds: Mapping[str, Seed] | None = None,
+    objects: Mapping[str, RequestObject] | None = None,
     lookup: SummaryLookup | None = None,
     block_unknown: bool = False,
 ) -> Analysis:
@@ -254,6 +278,7 @@ def analyse(
     run = _Run(function, binding, settings or TaintSettings(), budget)
     run.max_depth = run.settings.max_depth
     run.seeds = seeds or {}
+    run.objects = objects or {}
     run.lookup = lookup
     run.block_unknown = block_unknown
     states = _solve(run)
@@ -483,9 +508,33 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
     return with_cleared(facts, TEXT_CLEARS) if facts and expr.style in TEXT_STYLES else facts
 
 
+def _source_of(run: _Run, place: Place) -> CatalogueEntry | None:
+    """The source a read of ``place`` is, whatever the handler calls the request object."""
+    entry = run.binding.source_for_place(place)
+    known = run.objects.get(place.base)
+    if known is not None and (known.member or (entry is None and known.name != place.base)):
+        return run.binding.source_for_place(known.place(place))
+    return entry
+
+
+def _source_called(run: _Run, call: Call) -> CatalogueEntry | None:
+    """The source ``call`` is, whatever the handler calls the request object."""
+    entry = run.binding.source_for_call(call)
+    known = run.objects.get(call.receiver.base) if call.receiver is not None else None
+    if entry is None and known is not None and call.receiver is not None:
+        text = f"{known.place(call.receiver).text}.{last_segment(call.callee.text)}"[:512]
+        callee = call.callee.model_copy(update={"text": text, "symbol": None})
+        entry = run.binding.source_for_call(call.model_copy(update={"callee": callee}))
+    return entry
+
+
 def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Facts:
     facts = state.read(place)
-    entry = run.binding.source_for_place(place)
+    known = run.objects.get(place.base)
+    if known is not None and place.steps and place.steps[0][1:] in known.skip:
+        # the server filled this member: only what the program itself stored in it counts
+        return {o: f for o, f in facts.items() if o not in run.whole_requests}
+    entry = _source_of(run, place)
     if entry is not None:
         # the catalogue names this exact request value: it replaces the whole-request seed
         facts = {o: f for o, f in facts.items() if o not in run.whole_requests}
@@ -505,7 +554,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     binding = run.binding
     name = call.callee.text.removeprefix("new ")
     method = last_segment(name)
-    source = binding.source_for_call(call)
+    source = _source_called(run, call)
     args = [_eval(run, arg, call.location, state) for arg in call.args]
     kwargs = [(key, _eval(run, value, call.location, state)) for key, value in call.kwargs]
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
@@ -596,18 +645,65 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     )
 
 
-def _bind_arguments(
-    callee: CalleeSummary, args: list[Facts], kwargs: list[tuple[str, Facts]]
+def _member_facts(
+    run: _Run, value: Expr, member: str, location: Location, state: TaintState
+) -> Facts:
+    """The facts of one member of an argument, for a parameter such as ``{ name }``."""
+    if member and isinstance(value, Place) and _source_of(run, value) is None:
+        for name in member.split("."):
+            value = value.extend(f".{name}", run.settings.max_access_path)
+        return _read(run, value, location, state)
+    if not member or not isinstance(value, Op) or value.operator != "object":
+        return _eval(run, value, location, state)
+    wanted, _, below = member.partition(".")
+    found: list[Facts] = []
+    for operand in value.operands:
+        key = _pair_key(operand)
+        if key == wanted and isinstance(operand, Op):
+            found.append(_member_facts(run, operand.operands[1], below, location, state))
+        elif not key:  # a computed key or a spread can be any member
+            found.append(_eval(run, operand, location, state))
+    return merge(*found)
+
+
+def _bind_arguments(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run,
+    call: Call,
+    callee: CalleeSummary,
+    args: list[Facts],
+    kwargs: list[tuple[str, Facts]],
+    state: TaintState,
 ) -> dict[int, Facts]:
-    """The facts each parameter of the callee receives, by index."""
-    params, rest = callee.summary.params, callee.summary.rest
+    """The facts each parameter of the callee receives, by index.
+
+    An unpacked argument (``*args``, ``**options``, ``...args``) can reach every parameter from its
+    position on, and ``**kwargs`` holds the keywords that have no parameter of their own.
+    """
+    params, rest, keywords = callee.summary.params, callee.summary.rest, callee.summary.keywords
     bound: dict[int, Facts] = {}
-    for position, facts in enumerate(args, start=callee.offset):
-        index = position if rest is None else min(position, rest)
+
+    def give(index: int, facts: Facts) -> None:
         bound[index] = merge(bound[index], facts) if index in bound else facts
+
+    named = {key for key, _ in kwargs}
+    for position, (value, facts) in enumerate(zip(call.args, args, strict=True), callee.offset):
+        if isinstance(value, Op) and value.style == "collection" and value.operator in UNPACKED:
+            start = callee.offset if value.operator == "**" else position
+            for index in range(start, len(params)):
+                if facts and params[index] not in named:
+                    give(index, facts)
+            continue
+        where = position if rest is None else min(position, rest)
+        for index, member in callee.summary.bound_by(where):
+            if facts and member:
+                give(index, _member_facts(run, value, member, call.location, state))
+            else:
+                give(index, facts)
     for key, facts in kwargs:
         if key in params:
             bound[params.index(key)] = facts
+        elif keywords is not None:
+            give(keywords, facts)
     return bound
 
 
@@ -623,7 +719,7 @@ def _apply_summary(  # noqa: PLR0917
 ) -> Facts:
     """The result facts of a call to a function with a summary, and the flows it reaches."""
     summary = callee.summary
-    by_index = _bind_arguments(callee, args, kwargs)
+    by_index = _bind_arguments(run, call, callee, args, kwargs, state)
     note = f"call {method_label(call.callee.text)}"[:120]
     held = _attribute_facts(run, callee, state)
     if record:
@@ -642,22 +738,26 @@ def _apply_summary(  # noqa: PLR0917
         stepped = with_step(
             facts,
             Step(TaintRole.PROPAGATOR, call.location, note),
-            uncertain=summary.degraded,
+            uncertain=summary.degraded or index in summary.unsure_returns,
         )
         cleared = frozenset(ctx for i, ctx in summary.sanitises if i == index)
         result = merge(result, with_cleared(stepped, cleared) if cleared else stepped)
-    for label in sorted(summary.source_to_return):
-        result = merge(result, _summary_source(call, label))
+    for source in summary.sources:
+        found = _summary_source(call, source.label, source.cleared, certain=source.certain)
+        result = merge(result, found)
     _apply_param_to_param(run, call, summary, by_index, callee.offset, state, note)
     return merge(result, _apply_attributes(run, call, callee, by_index, held, state, note))
 
 
-def _summary_source(call: Call, label: str) -> Facts:
-    """Taint a callee reads from a source of its own."""
+def _summary_source(
+    call: Call, label: str, cleared: tuple[str, ...] = (), *, certain: bool = True
+) -> Facts:
+    """Taint a callee reads from a source of its own, and the contexts it made it harmless for."""
     origin = f"summary.{label}@{call.location.start_line}:{call.location.start_col}"
     note = f"source via {method_label(call.callee.text)}"[:120]
     step = Step(TaintRole.SOURCE, call.location, note)
-    return {origin: Fact(Tainted(frozenset({label})), (step,))}
+    facts = {origin: Fact(Tainted(frozenset({label})), (step,), cleared=frozenset(cleared))}
+    return facts if certain else with_step(facts, step, uncertain=True)
 
 
 def _record_reach(run: _Run, call: Call, facts: Facts, reach: "SinkReach", entered: str) -> None:
@@ -752,7 +852,7 @@ def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
     """A callee that stores one argument into another taints the argument expression's place."""
     for source_index, target_index in sorted(summary.param_to_param):
         facts = by_index.get(source_index, {})
-        position = target_index - offset
+        position = summary.position_of(target_index) - offset
         if not facts or not 0 <= position < len(call.args):
             continue
         target = call.args[position]
@@ -829,7 +929,7 @@ def _part_of(
                 inner = entry.model_copy(update={"keys": ()})
                 found.append(_part_of(run, nested, inner, location, state))
         return merge(*found)
-    if not isinstance(value, Place) or run.binding.source_for_place(value) is not None:
+    if not isinstance(value, Place) or _source_of(run, value) is not None:
         return _eval(run, value, location, state)
     if entry.keys:
         limit = run.settings.max_access_path

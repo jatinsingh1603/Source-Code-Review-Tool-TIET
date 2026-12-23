@@ -7,11 +7,27 @@ entry_points:
     pattern: "$APP.$ADD($P, ..., $H)"
     names:
       ADD: [add_get, add_post, add_put, add_patch, add_delete, add_head, add_route]
+    seeds: {object: request}
   - id: python.aiohttp.route-definition
     type: http_handler
     pattern: "aiohttp.web.$VERB($P, ..., $H)"
     names:
       VERB: [get, post, put, patch, delete, head, route]
+    seeds: {object: request}
+  - id: python.aiohttp.decorated-route
+    type: http_handler
+    pattern: "@$ROUTES.$VERB(...)\ndef $F(...): ..."
+    names:
+      VERB: [get, post, put, patch, delete, head, route]
+    requires: [aiohttp]
+    seeds: {object: request}
+  - id: python.aiohttp.class-view
+    type: http_handler
+    pattern: "class $C($BASE):\n    def $VERB(self): ..."
+    names:
+      BASE: [View]
+      VERB: [get, post, put, patch, delete, head, options]
+    requires: [aiohttp]
 sources:
   - {id: python.aiohttp.request-query, type: http_param, pattern: "request.query"}
   - {id: python.aiohttp.request-match-info, type: http_param, pattern: "request.match_info"}

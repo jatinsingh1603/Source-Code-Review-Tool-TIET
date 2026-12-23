@@ -2,9 +2,9 @@ id: python.django
 language: python
 framework: django
 entry_points:
-  - {id: python.django.view, type: http_handler, pattern: "django.urls.path($P, $H, ...)", seeds: {params: after_first}}
-  - {id: python.django.re-path, type: http_handler, pattern: "django.urls.re_path($P, $H, ...)", seeds: {params: after_first}}
-  - {id: python.django.url, type: http_handler, pattern: "django.conf.urls.url($P, $H, ...)", seeds: {params: after_first}}
+  - {id: python.django.view, type: http_handler, pattern: "django.urls.path($P, $H, ...)", seeds: {params: after_first, object: request}}
+  - {id: python.django.re-path, type: http_handler, pattern: "django.urls.re_path($P, $H, ...)", seeds: {params: after_first, object: request}}
+  - {id: python.django.url, type: http_handler, pattern: "django.conf.urls.url($P, $H, ...)", seeds: {params: after_first, object: request}}
   - id: python.django.class-view
     type: http_handler
     pattern: "class $C($BASE):\n    def $VERB(self, request, ...): ..."
@@ -35,9 +35,42 @@ entry_points:
         - ModelViewSet
         - ReadOnlyModelViewSet
       VERB: [get, post, put, patch, delete, head, options, dispatch, list, create, retrieve, update, partial_update, destroy]
-    seeds: {params: after_first}
-  - {id: python.django.api-view, type: http_handler, pattern: "@api_view(...)\ndef $F(request, ...): ...", seeds: {params: after_first}}
-  - {id: python.django.action, type: http_handler, pattern: "@action(...)\ndef $F(self, request, ...): ...", seeds: {params: after_first}}
+    requires: [django, rest_framework]
+    seeds: {params: after_first, object: request, attributes: [kwargs, args]}
+  # any other method of a view, such as get_queryset: the route arguments are in self.kwargs
+  - id: python.django.class-view-method
+    type: http_handler
+    pattern: "class $C($BASE):\n    def $METHOD(self, ...): ..."
+    names:
+      BASE:
+        - View
+        - TemplateView
+        - RedirectView
+        - ListView
+        - DetailView
+        - FormView
+        - CreateView
+        - UpdateView
+        - DeleteView
+        - APIView
+        - GenericAPIView
+        - ListAPIView
+        - CreateAPIView
+        - RetrieveAPIView
+        - UpdateAPIView
+        - DestroyAPIView
+        - ListCreateAPIView
+        - RetrieveUpdateAPIView
+        - RetrieveDestroyAPIView
+        - RetrieveUpdateDestroyAPIView
+        - ViewSet
+        - GenericViewSet
+        - ModelViewSet
+        - ReadOnlyModelViewSet
+    requires: [django, rest_framework]
+    seeds: {attributes: [kwargs, args]}
+  - {id: python.django.api-view, type: http_handler, pattern: "@api_view(...)\ndef $F(request, ...): ...", requires: [django, rest_framework], seeds: {params: after_first, object: request}}
+  - {id: python.django.action, type: http_handler, pattern: "@action(...)\ndef $F(self, request, ...): ...", requires: [django, rest_framework], seeds: {params: after_first, object: request}}
 sources:
   - {id: python.django.request-get, type: http_param, pattern: "request.GET"}
   - {id: python.django.request-post, type: http_param, pattern: "request.POST"}

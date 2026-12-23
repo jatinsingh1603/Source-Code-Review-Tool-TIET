@@ -3,7 +3,7 @@
 Owning epic: E17. A summary is what a caller needs to know about a callee without reading its
 body again: which parameters reach its return value (``param_to_return``), which reach a sink
 inside it or below it (``param_to_sink``), which source kinds it returns on its own
-(``source_to_return``), which contexts it sanitises on the way (``sanitises``) and whether the
+(``sources``), which contexts it sanitises on the way (``sanitises``) and whether the
 answer is a widened guess (``degraded``). ``compute_summary`` seeds every parameter with its own
 origin (``param:<index>``) and runs the ordinary propagation of ``propagate.py`` once, so a
 summary is exactly as precise as the intraprocedural engine and inherits its sanitiser and
@@ -22,7 +22,7 @@ method of the same object uses it.
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 from itertools import islice
-from typing import Final
+from typing import Any, Final
 
 from codekavach.analysis.taint.catalogue import Binding, SinkMatch
 from codekavach.analysis.taint.defuse import places_in, reads_of
@@ -42,7 +42,7 @@ from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "4"
+SUMMARY_VERSION: Final = "5"
 MAX_REACHES: Final = 32
 MAX_WIDENED_REACHES: Final = 256
 """Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
@@ -92,6 +92,15 @@ class AttributeFlow:
     uncertain: bool = False
 
 
+@dataclass(frozen=True, slots=True, order=True)
+class SourceReturn:
+    """Outside data of kind ``label`` that a function reads itself and returns."""
+
+    label: str
+    cleared: tuple[str, ...] = ()
+    certain: bool = True
+
+
 @dataclass(frozen=True, slots=True)
 class FunctionSummary:
     """What a call to ``symbol`` does with taint."""
@@ -100,12 +109,16 @@ class FunctionSummary:
     params: tuple[str, ...] = ()
     version: str = SUMMARY_VERSION
     param_to_return: frozenset[int] = frozenset()
+    unsure_returns: frozenset[int] = frozenset()  # those that went through an unknown function
     param_to_sink: tuple[SinkReach, ...] = ()
-    source_to_return: frozenset[str] = frozenset()
+    sources: tuple[SourceReturn, ...] = ()
     param_to_param: frozenset[tuple[int, int]] = frozenset()
     sanitises: tuple[tuple[int, str], ...] = ()
     attribute_flows: tuple[AttributeFlow, ...] = ()
-    rest: int | None = None  # the index of a ``*args`` parameter
+    rest: int | None = None  # the position of a ``*args`` parameter
+    keywords: int | None = None  # the index of a ``**kwargs`` parameter
+    positions: tuple[int, ...] = ()  # the argument each parameter reads, when not its own index
+    members: tuple[str | None, ...] = ()  # and the member of it (see ``IRParam``)
     degraded: bool = False
     reason: str | None = None
     blocked_calls: int = 0  # calls whose result ``taint.unknown_callee = block`` made clean
@@ -114,13 +127,30 @@ class FunctionSummary:
         """The parts a fixed-point iteration compares: relations, not the chains inside them."""
         return (
             self.param_to_return,
+            self.unsure_returns,
             tuple(sorted((r.param, r.attribute or "", r.key) for r in self.param_to_sink)),
-            self.source_to_return,
+            self.sources,
             self.param_to_param,
             self.sanitises,
             self.attribute_flows,
             self.degraded,
         )
+
+    @property
+    def source_to_return(self) -> frozenset[str]:
+        """The kinds of outside data the function returns on its own."""
+        return frozenset(item.label for item in self.sources)
+
+    def bound_by(self, position: int) -> list[tuple[int, str | None]]:
+        """The parameters the argument at ``position`` gives a value, each with the member taken."""
+        if not self.positions:
+            return [(position, None)]
+        found = zip(self.positions, self.members, strict=True)
+        return [(i, member) for i, (at, member) in enumerate(found) if at == position]
+
+    def position_of(self, index: int) -> int:
+        """The argument the parameter ``index`` takes its value from."""
+        return self.positions[index] if self.positions else index
 
     def widened(
         self, reason: str, sinks: Sequence[SinkReach] = (), receiver: str | None = None
@@ -280,6 +310,34 @@ def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
     )
 
 
+def _returned(analysis: Analysis) -> dict[str, Any]:
+    """The fields of the summary that say what the function returns."""
+    to_return: set[int] = set()
+    unsure: set[int] = set()
+    sources: dict[str, SourceReturn] = {}
+    sanitises: set[tuple[int, str]] = set()
+    for origin, fact in analysis.returns.items():
+        index = _param_of(origin)
+        if index is not None:
+            to_return.add(index)
+            unsure |= {index} if fact.uncertain else set()
+            sanitises.update((index, ctx) for ctx in fact.cleared)
+        elif _attribute_of(origin) is None:
+            for label in fact.labels - {"param"}:
+                known = sources.get(label, SourceReturn(label, tuple(sorted(fact.cleared)), False))
+                sources[label] = SourceReturn(
+                    label,
+                    tuple(sorted(fact.cleared.intersection(known.cleared))),
+                    known.certain or not fact.uncertain,
+                )
+    return {
+        "param_to_return": frozenset(to_return),
+        "unsure_returns": frozenset(unsure),
+        "sources": tuple(sources[label] for label in sorted(sources)),
+        "sanitises": tuple(sorted(sanitises)),
+    }
+
+
 def compute_summary(
     function: IRFunction,
     binding: Binding,
@@ -324,16 +382,6 @@ def compute_summary(
         slot = (reach.param, reach.attribute or "", reach.key)
         if slot not in best or len(reach.steps) < len(best[slot].steps):
             best[slot] = reach
-    to_return: set[int] = set()
-    sources: set[str] = set()
-    sanitises: set[tuple[int, str]] = set()
-    for origin, fact in analysis.returns.items():
-        index = _param_of(origin)
-        if index is not None:
-            to_return.add(index)
-            sanitises.update((index, ctx) for ctx in fact.cleared)
-        elif _attribute_of(origin) is None:
-            sources.update(label for label in fact.labels if label != "param")
     reaches = tuple(sorted(best.values(), key=lambda r: (r.param, r.attribute or "", r.key)))[
         :MAX_REACHES
     ]
@@ -346,15 +394,17 @@ def compute_summary(
             source = _param_of(origin)
             if source is not None and source != target:
                 stores.add((source, target))
+    plain = all(p.member is None and p.position == i for i, p in enumerate(function.signature))
     return FunctionSummary(
         symbol=symbol,
+        positions=() if plain else tuple(p.position for p in function.signature),
+        members=() if plain else tuple(p.member for p in function.signature),
         params=function.params,
-        param_to_return=frozenset(to_return),
         param_to_sink=reaches,
-        source_to_return=frozenset(sources),
         param_to_param=frozenset(stores),
-        sanitises=tuple(sorted(sanitises)),
+        **_returned(analysis),
         attribute_flows=() if receiver is None else _attribute_flows(analysis, receiver),
-        rest=next((i for i, p in enumerate(function.signature) if p.rest), None),
+        rest=next((p.position for p in function.signature if p.rest), None),
+        keywords=next((i for i, p in enumerate(function.signature) if p.keywords), None),
         blocked_calls=len(analysis.blocked),
     )

@@ -3,6 +3,13 @@ language: python
 framework: flask
 entry_points:
   - {id: python.flask.route, type: http_handler, pattern: "@$APP.route(...)\ndef $F(...): ...", seeds: {params: path}}
+  - id: python.flask.route-by-method
+    type: http_handler
+    pattern: "@$APP.$VERB(...)\ndef $F(...): ..."
+    names:
+      VERB: [get, post, put, patch, delete]
+    requires: [flask]
+    seeds: {params: path}
   - {id: python.flask.add-url-rule, type: http_handler, pattern: "$APP.add_url_rule($P, ..., $H)", seeds: {params: path}}
   - id: python.flask.method-view
     type: http_handler
@@ -20,6 +27,14 @@ sources:
   - {id: python.flask.request-cookies, type: http_cookie, symbol: flask.request.cookies}
   - {id: python.flask.request-headers, type: http_header, symbol: flask.request.headers}
   - {id: python.flask.request-files, type: http_upload, symbol: flask.request.files}
+  - {id: python.flask.request-get-json, type: http_body, symbol: flask.request.get_json}
+  - {id: python.flask.request-get-data, type: http_body, symbol: flask.request.get_data}
+  - {id: python.flask.request-stream, type: http_body, symbol: flask.request.stream}
+  - {id: python.flask.request-view-args, type: http_param, symbol: flask.request.view_args}
+  - {id: python.flask.request-query-string, type: http_param, symbol: flask.request.query_string}
+  - {id: python.flask.request-path, type: http_param, symbol: flask.request.path}
+  - {id: python.flask.request-full-path, type: http_param, symbol: flask.request.full_path}
+  - {id: python.flask.request-url, type: http_param, symbol: flask.request.url}
 sinks:
   - {id: python.sink.template.render-string, symbol: flask.render_template_string, arg: 0, context: template}
   - {id: python.sink.template.jinja-template, symbol: jinja2.Template, arg: 0, context: template}

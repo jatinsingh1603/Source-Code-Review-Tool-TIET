@@ -61,6 +61,12 @@ class EntrySeeds(_RuleModel):
     fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
     mark a parameter the framework fills. ``converts`` says that the framework converts a value to
     its annotated type before the call, so an ``int`` parameter holds a number.
+
+    ``object`` is the name the source entries use for the request object (``request``, ``req``,
+    ``ctx``), so that a handler may call it something else. It is the first parameter, or the one
+    whose annotation is in ``object_types``. ``object_skip`` names its members that the server
+    fills, such as ``app``. ``attributes`` names attributes of ``self`` that hold outside data in a
+    method, such as the ``kwargs`` of a Django view.
     """
 
     params: Literal["none", "path", "first", "after_first", "all"] = "none"
@@ -68,6 +74,10 @@ class EntrySeeds(_RuleModel):
     skip_types: tuple[str, ...] = Field(default=(), max_length=64)
     skip_defaults: tuple[str, ...] = Field(default=(), max_length=64)
     converts: bool = False
+    object: str = Field(default="", max_length=64)
+    object_types: tuple[str, ...] = Field(default=(), max_length=16)
+    object_skip: tuple[str, ...] = Field(default=(), max_length=32)
+    attributes: tuple[str, ...] = Field(default=(), max_length=8)
 
 
 class CatalogueEntry(_RuleModel):
@@ -80,7 +90,8 @@ class CatalogueEntry(_RuleModel):
 
     ``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``
     limits an entry to projects that import one of the listed packages. The taint engine reads both,
-    and ``seeds`` for the parameters of an entry point.
+    and ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may
+    give ``seeds.object`` too.
 
     A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
     ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and

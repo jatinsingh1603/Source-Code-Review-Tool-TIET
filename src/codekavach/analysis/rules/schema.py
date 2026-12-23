@@ -129,6 +129,10 @@ FIELD_NOTES: Final[dict[str, str]] = {
     "EntrySeeds.skip_types": "Annotations of parameters the framework fills itself, such as `Request`.",
     "EntrySeeds.skip_defaults": "Default calls that mark an injected parameter, such as `Depends`.",
     "EntrySeeds.converts": "True when the framework converts a value to its annotated type before the call.",
+    "EntrySeeds.object": "Name the source entries use for the request object, such as `req`; the handler may name it differently.",
+    "EntrySeeds.object_types": "Annotations that mark the request object; without any it is the first parameter.",
+    "EntrySeeds.object_skip": "Members of the request object that the server fills, such as `app`.",
+    "EntrySeeds.attributes": "Attributes of `self` that hold outside data in a method, such as `kwargs`.",
 }
 
 

@@ -54,7 +54,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "3"
+VERSION: Final = "4"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -235,11 +235,14 @@ class _Lowerer:
     def signature(self, node: Node) -> tuple[IRParam, ...]:
         """The names the parameters bind, in order, with annotation, default and decorators."""
         found: list[IRParam] = []
-        for param in self.parameter_nodes(node):
+        for position, param in enumerate(self.parameter_nodes(node)):
             pattern = param.child_by_field_name("pattern") or param
             default = param.child_by_field_name("value")
+            bound = pattern
             if pattern.type == "assignment_pattern":
                 default = pattern.child_by_field_name("right")
+                bound = pattern.child_by_field_name("left") or pattern
+            taken = self.member_paths(bound)
             decorators = tuple(
                 self.ctx.text(child).lstrip("@")
                 for child in param.named_children
@@ -252,6 +255,8 @@ class _Lowerer:
                     default=self.ctx.clip(default),
                     decorators=decorators,
                     rest=pattern.type == "rest_pattern",
+                    position=position,
+                    member=taken.get(name, "")[:512] if bound.type in PATTERNS else None,
                 )
                 for name in self.pattern_names(pattern)
             )
@@ -295,6 +300,18 @@ class _Lowerer:
             if direct and len(names) == 1:
                 renamed = child.type == "pair_pattern"
                 found[names[0]] = self.key_of(child) if renamed else names[0]
+        return found
+
+    def member_paths(self, pattern: Node, below: str = "") -> dict[str, str]:
+        """``members_taken`` through nested patterns: ``{ body: { q } }`` gives ``body.q``."""
+        found = {name: f"{below}{key}" for name, key in self.members_taken(pattern).items() if key}
+        for child in pattern.named_children if pattern.type == "object_pattern" else ():
+            value = child.child_by_field_name("value") if child.type == "pair_pattern" else None
+            if value is not None and value.type == "assignment_pattern":
+                value = value.child_by_field_name("left")
+            key = self.key_of(child) if value is not None else ""
+            if key and value is not None and value.type == "object_pattern":
+                found |= self.member_paths(value, f"{below}{key}.")
         return found
 
     # --- statements --------------------------------------------------------------------------
@@ -964,7 +981,7 @@ class _Lowerer:
             args = self.tagged_arguments(arguments)
         else:
             args = tuple(
-                self.expr(a)
+                self.argument(a)
                 for a in (arguments.named_children if arguments is not None else [])
                 if a.type != "comment"
             )
@@ -988,6 +1005,13 @@ class _Lowerer:
             )
         )
         return result if result is not None else const_of("none")
+
+    def argument(self, node: Node) -> Expr:
+        """An argument of a call; ``...values`` stays marked as unpacked."""
+        value = self.expr(node)
+        if node.type != "spread_element":
+            return value
+        return Op(operator="...", style="collection", operands=(value,))
 
     def tagged_arguments(self, node: Node) -> tuple[Expr, ...]:
         """The arguments a tagged template passes: the literal parts, then each substitution."""

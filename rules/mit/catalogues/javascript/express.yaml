@@ -8,14 +8,16 @@ entry_points:
     names:
       VERB: [get, post, put, patch, delete, all, options, head, use]
       REQ: [req, request, _req]
-    seeds: {params: first}
+      MEMBER: [query, params, body, headers, cookies]
+    seeds: {params: first, object: req, object_skip: [app, session, user, route, res, next, socket, connection, log, logger]}
   - id: javascript.express.handler
     type: http_handler
     pattern: "function $F($REQ, $RES, ...) { ... }"
     names:
       REQ: [req, request]
+      MEMBER: [query, params, body, headers, cookies]
       RES: [res, response, reply, next]
-    seeds: {params: first}
+    seeds: {params: first, object: req, object_skip: [app, session, user, route, res, next, socket, connection, log, logger]}
 sources:
   - {id: javascript.express.req-query, type: http_param, pattern: "req.query"}
   - {id: javascript.express.req-params, type: http_param, pattern: "req.params", covers: [nosql]}

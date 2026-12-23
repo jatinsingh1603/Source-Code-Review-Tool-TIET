@@ -5,11 +5,11 @@ concatenation, formatted string literals, ``format`` calls, percent formatting, 
 literals and replacement functions. The tables below say which, so adding an operation is a data
 change with a reason, not a new branch.
 
-*Narrowing.* A conversion to a number or a boolean cannot carry an injection payload into a query
-or a command line, so it clears taint for the ``sql`` and ``shell`` contexts. It does not clear it
-for ``path`` or ``url``: ``int(x)`` of ``"-1"`` still walks out of a directory in some APIs, and a
-number still selects which resource a URL fetches. The rule is per context, which is why a cleared
-value flows on and is only dropped at a sink of a cleared context.
+*Narrowing.* A conversion to a number or a boolean cannot carry an injection payload into a query,
+a script or a command line, so it clears taint for the ``sql``, ``nosql``, ``js`` and ``shell``
+contexts. It does not clear it for ``path`` or ``url``: ``int(x)`` of ``"-1"`` still walks out of a
+directory in some APIs, and a number still selects which resource a URL fetches. The rule is per
+context, which is why a cleared value flows on and is only dropped at a sink of a cleared context.
 """
 
 import re
@@ -17,6 +17,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from codekavach.analysis.taint.ir import Op
+
+ANY_CONTEXT: Final = "*"
+"""Stands for every sink context in what a conversion or a check clears."""
 
 STRING_STYLES: Final[dict[str, str]] = {
     "concat": "concat",
@@ -120,7 +123,7 @@ class Narrowing:
 
 
 _NUMERIC: Final = Narrowing(
-    frozenset({"sql", "shell", "nosql"}),
+    frozenset({"sql", "shell", "nosql", "js"}),
     "a number or a boolean cannot carry quotes, shell metacharacters or a query operator",
 )
 
@@ -137,6 +140,10 @@ NARROWING: Final[dict[str, Narrowing]] = {
     "isNaN": _NUMERIC,
 }
 """Callee name (last segment, unqualified or ``builtins``/``globalThis``) to its narrowing."""
+
+CLOSED: Final = Narrowing(
+    frozenset({ANY_CONTEXT}), "one of the values the program itself lists, whatever was sent"
+)
 
 NARROWING_TYPES: Final[dict[str, Narrowing]] = dict.fromkeys(
     (
@@ -161,7 +168,7 @@ NARROWING_TYPES: Final[dict[str, Narrowing]] = dict.fromkeys(
         "NonNegativeFloat",
     ),
     _NUMERIC,
-)
+) | {"Literal": CLOSED}
 """Parameter types a framework converts to before it calls the handler. A declared type counts only
 where the framework enforces it (FastAPI, Typer); a plain TypeScript annotation does not."""
 
@@ -170,6 +177,7 @@ CONVERTERS: Final[dict[str, Narrowing]] = {
     "float": _NUMERIC,
     "uuid": _NUMERIC,
     "slug": Narrowing(_NUMERIC.clears, "only letters, digits, hyphens and underscores"),
+    "any": CLOSED,  # Flask's <any(new, sale):kind>
 }
 """Route converters (``<int:id>``, ``{id:int}``) that reject any other text before the handler."""
 

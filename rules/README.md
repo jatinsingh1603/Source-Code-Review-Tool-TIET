@@ -82,8 +82,22 @@ the parameters:
 * `all`: every parameter except those the framework fills, which `skip_types` (annotations) and
   `skip_defaults` (calls such as `Depends`) describe, as in FastAPI.
 
+`seeds.object` is the name the source entries use for the request object, so that `ctx.query` is also
+found in a handler that calls it `context` or takes `({ query })`. It is the first parameter, or the
+one annotated with a type of `object_types`. `object_skip` lists its members that the server fills
+(`app`, `session`): reading one of them in the handler is not outside data. `seeds.attributes` names
+attributes of `self` that the framework fills from the route, such as the `kwargs` of a Django view.
+
+A function with several routes is judged by the widest of them. When entries of several frameworks
+match, the one whose package (`framework` or `requires`) the file imports is used. A function named
+in a `skip_defaults` call, such as `Depends(get_page)`, takes its parameters from the request like a
+handler. What it is known to return of them is outside data in the handler; a value that went through
+a function that is not in the project is not, because a dependency usually returns such an object
+(a session, a user record).
+
 A typed route converter (`<int:id>`) and, with `converts: true`, a numeric annotation make the value
-harmless in a query and a command. A TypeScript annotation does not, because nothing checks it at
+harmless in a query and a command. An annotation or converter that lists its values (`Literal["a", "b"]`, an
+enumeration of the project, `<any(new, sale):kind>`) makes it harmless everywhere. A TypeScript annotation does not, because nothing checks it at
 run time; a NestJS `ParseIntPipe` does. A source `pattern` of the form `"@Param(...) $X"` marks a
 parameter by its own decorator. A pattern of no known form is reported in the log and has no effect.
 

@@ -212,13 +212,21 @@ class IRBlock(_IRModel):
 
 
 class IRParam(_IRModel):
-    """What the signature says about one parameter: its annotation, default and decorators."""
+    """What the signature says about one parameter: its annotation, default and decorators.
+
+    ``position`` is the index of the argument it takes its value from, which several names share
+    when a JavaScript parameter is a pattern (``({ query, body: { id } }, res)``); ``member`` is
+    then the path of the member the name holds (``query``, ``body.id``), or empty when unknown.
+    """
 
     name: str = Field(max_length=512)
     annotation: str | None = Field(default=None, max_length=MAX_SIGNATURE)
     default: str | None = Field(default=None, max_length=MAX_SIGNATURE)
     decorators: tuple[str, ...] = ()
     rest: bool = False
+    keywords: bool = False  # ``**kwargs``: holds every keyword argument without a parameter
+    position: int = Field(default=0, ge=0)
+    member: str | None = Field(default=None, max_length=512)
 
 
 class IRClass(_IRModel):

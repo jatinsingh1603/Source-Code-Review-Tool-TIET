@@ -55,6 +55,7 @@ CLASS_METHODS: Final = frozenset({"__new__", "__init_subclass__", "__class_getit
 MAX_NAMES: Final = 96  # most names followed to settle one call
 EXPORTS: Final[Parts] = ("module", "exports")
 CONSTRUCTORS: Final = {"python": "__init__"}
+ENUMERATIONS: Final = frozenset({"Enum", "StrEnum", "IntEnum", "TextChoices", "IntegerChoices"})
 _JS_EXTENSIONS: Final = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
 _JS_SUFFIXES: Final = (*_JS_EXTENSIONS, *(f"/index{ext}" for ext in _JS_EXTENSIONS))
 _COMPILED: Final = {
@@ -480,17 +481,23 @@ class ProjectIndex:
                 return Entity("instance", entity.path, entity.name)
         return None
 
-    def annotation(self, written: str, path: str, hops: int = MAX_ALIASES) -> str:
-        """An annotation of a Python file with a name such as ``SessionDep`` replaced by its text.
+    def annotation(self, written: str, path: str) -> str:
+        """An annotation of a Python file with a name such as ``SessionDep`` written out."""
+        return self.declared_annotation(written, path)[0]
+
+    def declared_annotation(
+        self, written: str, path: str, hops: int = MAX_ALIASES
+    ) -> tuple[str, str]:
+        """The text a named annotation stands for and the file whose names that text uses.
 
         Only a name given to an ``Annotated`` type is followed, through imports as well.
         """
         names = names_in(written)
         if names is None or not hops or self.modules[path].language != "python":
-            return written
+            return written, path
         known = dict(self.modules[path].type_aliases).get(written)
         if known is not None:
-            return known
+            return known, path
         for split in range(len(names), 0, -1):
             item = self._imports[path].get(".".join(names[:split]))
             if item is None:
@@ -501,10 +508,22 @@ class ProjectIndex:
             wanted: Parts = module + member + names[split:]
             name = wanted[-1]
             for found in self._python_files(wanted[:-1], level, path):
-                expanded = self.annotation(name, found, hops - 1)
+                expanded, home = self.declared_annotation(name, found, hops - 1)
                 if expanded != name:
-                    return expanded
-        return written
+                    return expanded, home
+        return written, path
+
+    def lists_its_values(self, annotation: str, path: str) -> bool:
+        """Whether ``annotation`` names only project enumerations: nothing else gets through."""
+        names = type_names(annotation)
+        for text in names:
+            dotted = names_in(text)
+            entity = None if dotted is None else self._in_module(dotted, path, set())
+            if entity is None or entity.kind != "class":
+                return False
+            if ENUMERATIONS.isdisjoint(self.base_names(entity.path, entity.name)):
+                return False
+        return bool(names)
 
     def _local_types(self, path: str, function: IRFunction) -> _Types:
         """The visible types of the places ``function`` assigns or declares."""
@@ -673,16 +692,20 @@ class ProjectIndex:
 
     def packages(self) -> frozenset[str]:
         """The packages the project imports by name: ``koa``, ``@koa/router``, ``mysql2``."""
+        return frozenset().union(*map(self.packages_of, self.modules))
+
+    def packages_of(self, path: str) -> frozenset[str]:
+        """The packages the file ``path`` imports by name."""
+        module = self.modules[path]
+        python = module.language == "python"
+        names = [item.module for item in module.imports]
+        names += [] if python else _required(module)
         found: set[str] = set()
-        for module in self.modules.values():
-            python = module.language == "python"
-            names = [item.module for item in module.imports]
-            names += [] if python else _required(module)
-            for name in names:
-                if not name or name.startswith((".", "/")):
-                    continue
-                parts = name.split("." if python else "/")
-                found.add("/".join(parts[: 2 if name.startswith("@") else 1]))
+        for name in names:
+            if not name or name.startswith((".", "/")):
+                continue
+            parts = name.split("." if python else "/")
+            found.add("/".join(parts[: 2 if name.startswith("@") else 1]))
         return frozenset(found)
 
 

@@ -143,6 +143,77 @@ FLOWS: dict[str, dict[str, str]] = {
     "nest_query": nest("@Query('q') q: string", "q"),
     "nest_body": nest("@Body() body: Item", "body.name"),
     "nest_annotation_that_nothing_enforces": nest("@Param('id') id: number", "id"),
+    "fastapi_request_under_another_name": fastapi("r: Request", "r.query_params['q']"),
+    "fastapi_dependency_that_returns_request_data": fastapi(
+        "page=Depends(get_page)", "page['q']", "def get_page(q: str = ''):\n    return {'q': q}\n\n"
+    ),
+    "fastapi_dependency_that_reads_the_request": {
+        **fastapi("q: Q", "q", "from deps import Q\n\n"),
+        "deps.py": (
+            "from typing import Annotated\nfrom fastapi import Depends, Request\n\n"
+            "def get_q(request: Request):\n    return request.query_params['q']\n\n"
+            "Q = Annotated[str, Depends(get_q)]\n"
+        ),
+    },
+    "fastapi_dependency_that_is_a_class": fastapi(
+        "page: Page = Depends()",
+        "page.q",
+        "class Page:\n    def __init__(self, q: str = ''):\n        self.q = q\n\n",
+    ),
+    "fastapi_flow_inside_a_dependency": fastapi(
+        "x=Depends(outer)",
+        "'x'",
+        "def inner(q: str):\n    os.system('ls ' + q)\n\ndef outer(x=Depends(inner)): ...\n\n",
+    ),
+    "fastapi_route_text_in_a_constant": {
+        "main.py": FASTAPI
+        + "PATH = '/a/{name}'\n\n@app.get(PATH)\ndef show(name: str):\n"
+        + "    os.system('ls ' + name)\n"
+    },
+    "flask_two_routes_of_different_width": {
+        "main.py": flask("/a/<int:name>", "name", "str(name)")["main.py"].replace(
+            "def show", "@app.route('/b/<path:name>')\ndef show"
+        )
+    },
+    "flask_route_by_method": {
+        "main.py": flask("/a/<name>", "name: int", "name")["main.py"].replace(
+            "app.route", "app.get"
+        )
+    },
+    "flask_keyword_arguments": flask("/a/<name>", "**values", "values['name']"),
+    "flask_json_body": {
+        "main.py": (
+            "import os\nfrom flask import request\n\ndef show():\n"
+            "    os.system('ls ' + request.get_json()['q'])\n"
+        )
+    },
+    "django_request_under_another_name": django("path('a/', views.show)", "req", "req.GET['q']"),
+    "django_view_arguments_in_a_helper_method": view(
+        "ListView",
+        "get_queryset(self)",
+        "self.kwargs['name']",
+        "from django.views.generic import ListView",
+    ),
+    "aiohttp_request_under_another_name": {
+        "main.py": (
+            "import os\nfrom aiohttp import web\nroutes = web.RouteTableDef()\n\n"
+            "@routes.get('/{name}')\nasync def show(req: web.Request):\n"
+            "    os.system('ls ' + req.match_info['name'])\n"
+        )
+    },
+    "koa_destructured_context": {
+        "main.js": (
+            f"{KOA}const {{ exec }} = require('child_process');\n"
+            "router.get('/a', async ({ request }) => { exec('ls ' + request.body.q); });\n"
+        )
+    },
+    "express_nested_pattern": {
+        "main.js": (
+            "const { exec } = require('child_process');\n"
+            "const show = ({ body: { name } }, res) => { exec('ls ' + name); };\n"
+        )
+    },
+    "nest_pipe_of_the_project": nest("@Query('ParseIntPipe', ParseIntPipeline) id: string", "id"),
     "celery_task": {
         "tasks.py": (
             "import os\nfrom celery import shared_task\n\n@shared_task\ndef show(name):\n"
@@ -187,6 +258,70 @@ CLEAN: dict[str, dict[str, str]] = {
             "from typing import Annotated\nfrom fastapi import Depends\n"
             "SessionDep = Annotated[Session, Depends(get_session)]\n"
         ),
+    },
+    "fastapi_dependency_narrowed_to_a_number": fastapi(
+        "n=Depends(get_n)", "str(n)", "def get_n(q: str):\n    return int(q)\n\n"
+    ),
+    "fastapi_dependency_that_looks_something_up": fastapi(
+        "user=Depends(get_user)", "user.home", "def get_user(q: str):\n    return find(q)\n\n"
+    ),
+    "fastapi_session_imported_under_another_name": fastapi(
+        "db: DbSession", "db.name", "from sqlalchemy.orm import Session as DbSession\n\n"
+    ),
+    "fastapi_enumeration": fastapi(
+        "kind: Kind",
+        "kind.value",
+        "from enum import Enum\n\nclass Kind(str, Enum):\n    A = 'a'\n\n",
+    ),
+    "fastapi_literal": fastapi("kind: Literal['a', 'b']", "kind"),
+    "fastapi_state_of_the_application": fastapi("request: Request", "request.app.root"),
+    "flask_two_integer_routes": {
+        "main.py": flask("/a/<int:name>", "name", "str(name)")["main.py"].replace(
+            "def show", "@app.route('/b/<int:name>')\ndef show"
+        )
+    },
+    "flask_listed_values": flask("/a/<any(new, sale):name>", "name", "name"),
+    "django_integer_converter_in_the_view_arguments": {
+        **view("View", "get(self, request, **kwargs)", "str(self.kwargs['name'])", VIEW),
+        "urls.py": (
+            "from django.urls import path\nfrom views import Show\n\n"
+            "urlpatterns = [path('a/<int:name>/', Show.as_view())]\n"
+        ),
+    },
+    "a_view_of_another_library": view(
+        "discord.ui.View", "get(self, request, name)", "name", "import discord"
+    ),
+    "a_mock_with_a_computed_target": {
+        "test_main.py": (
+            "import os\nfrom unittest import mock\nfrom fastapi.testclient import TestClient\n\n"
+            "@mock.patch(TARGET)\ndef show(name):\n    os.system('ls ' + name)\n"
+        )
+    },
+    "koa_state": {
+        "main.js": (
+            f"{KOA}const {{ exec }} = require('child_process');\n"
+            "router.get('/a', async (ctx) => { exec('ls ' + ctx.state.root); });\n"
+        )
+    },
+    "express_application": {
+        "main.js": (
+            "const { exec } = require('child_process');\n"
+            "const show = ({ app, body }, res) => { exec('ls ' + app.locals.root); };\n"
+        )
+    },
+    "a_component_is_not_an_express_handler": {
+        "main.js": (
+            "const { exec } = require('child_process');\n"
+            "const show = ({ title }, res) => { exec('ls ' + title); };\n"
+        )
+    },
+    "nest_new_pipe": nest("@Param('id', new ParseIntPipe({ optional: true })) id: number", "id"),
+    "nest_user_of_the_session": nest("@Req() req: Request", "req.user.home"),
+    "a_celery_task_that_is_bound": {
+        "tasks.py": (
+            "import os\nfrom celery import shared_task\n\n@shared_task(bind=True)\n"
+            "def show(self, name):\n    os.system('ls ' + self.name)\n"
+        )
     },
     "fastapi_session": fastapi("db: Session", "db.name"),
     "fastapi_background_tasks": fastapi("later: BackgroundTasks", "later.name"),
