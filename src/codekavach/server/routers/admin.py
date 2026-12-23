@@ -15,6 +15,7 @@ returned). SAML is not part of this server: its route answers 501 saying so.
 """
 
 import importlib
+import re
 from pathlib import Path
 from typing import Any
 
@@ -62,7 +63,7 @@ from codekavach.server.db.tenancy import (
     where_visible,
 )
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.key_refs import KeyRefNotAllowedError
+from codekavach.server.key_refs import OPERATOR_REF, KeyRefNotAllowedError
 from codekavach.server.provider_keys import key_targets, load_server_settings
 from codekavach.server.providers import NAMES as PROVIDER_NAMES
 from codekavach.server.rbac import Permission
@@ -333,14 +334,21 @@ def vault_destroy(
     }
 
 
-def tenant_json(tenant: Tenant, role: str | None = None) -> dict[str, Any]:
-    """The public JSON of a tenant (its key reference is shown; key material never exists here)."""
+def tenant_json(
+    tenant: Tenant, role: str | None = None, *, operator: bool = False
+) -> dict[str, Any]:
+    """The public JSON of a tenant; key material never exists here.
+
+    Where the operator keeps the key (``vault_key_ref``) is for a server operator only, as it is
+    for a provider's key: to anybody else it says that one is set.
+    """
+    reference = tenant.vault_key_ref
     return {
         "id": tenant.id,
         "name": tenant.name,
         "slug": tenant.slug,
         "vault_key_custody": tenant.vault_key_custody,
-        "vault_key_ref": tenant.vault_key_ref,
+        "vault_key_ref": reference if operator or reference is None else OPERATOR_REF,
         "vault_key_id": tenant.vault_key_id,
         "created_at": as_utc(tenant.created_at),
         "role": role,
@@ -359,7 +367,9 @@ def organisations(session: SessionDep, principal: Principal = AdminDep) -> list[
     tenants = session.scalars(
         select(Tenant).where(Tenant.id.in_(list(roles))).order_by(Tenant.name)
     )
-    return [tenant_json(tenant, roles.get(tenant.id)) for tenant in tenants]
+    return [
+        tenant_json(tenant, roles.get(tenant.id), operator=principal.operator) for tenant in tenants
+    ]
 
 
 @router.post("/orgs", status_code=201)
@@ -388,7 +398,7 @@ def create_organisation(
     add_member(session, TenantId(tenant.id), principal.user_id, "admin")
     audit.record(state.db, actor=principal.username, action="tenant.create", resource=tenant.id,
                  client=client_of(request), tenant_id=tenant.id)  # fmt: skip
-    return tenant_json(tenant, "admin")
+    return tenant_json(tenant, "admin", operator=True)
 
 
 def _check_custody(state: StateDep, body: VaultKeyBody) -> None:
@@ -432,7 +442,7 @@ def set_vault_key(
     audit.record(state.db, actor=principal.username, action="tenant.vault_key", resource=tenant.id,
                  client=client_of(request), tenant_id=tenant.id,
                  detail={"from": before, "to": body.vault_key_custody})  # fmt: skip
-    return tenant_json(tenant)
+    return tenant_json(tenant, operator=True)
 
 
 def _admin_tenant(session: Session, tenant_id: str, principal: Principal) -> Tenant:
@@ -540,6 +550,10 @@ def put_provider_key(
     if target is None:
         raise ApiError(400, "invalid_provider", "this server knows no provider with that id that "
                        "takes an API key", hint="GET /providers/keys/targets")  # fmt: skip
+    if not re.fullmatch(r"[!-~]+", body.api_key):
+        # Such a key cannot be sent: every request would fail as if the network were down.
+        raise ApiError(400, "invalid_api_key", "an API key holds printable ASCII characters only, "
+                       "without spaces or line breaks: copy it again")  # fmt: skip
     if not (body.model or target.model):
         raise ApiError(400, "model_required", "this provider has no default model: name the model "
                        "its scans should ask for")  # fmt: skip

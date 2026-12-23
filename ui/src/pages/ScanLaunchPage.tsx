@@ -48,7 +48,8 @@ export default function ScanLaunchPage() {
     setModel(
       asked && askedModel && def.models.includes(askedModel)
         ? askedModel
-        : s?.default_provider === def.id && s?.default_model
+        : // The server's default model goes with its key, not with one the organisation saved.
+          s?.default_provider === def.id && s?.default_model && !def.sealed_key
           ? s.default_model
           : def.default_model ?? def.models[0] ?? "",
     );

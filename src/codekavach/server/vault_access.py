@@ -15,8 +15,9 @@ organisation's ``vault_key_custody`` decides where that key comes from:
   operator configured, opened with the credential ``vault_key_ref`` names.
 
 What a scan used is written to its ``settings.json`` (references only), so a later change of
-custody affects new scans and never locks or unlocks an old one. A scan whose key is missing is
-refused: nothing falls back to the server's passphrase.
+custody affects new scans and never locks or unlocks an old one. Nothing falls back to the
+server's passphrase: a scan whose key is known to be missing is not started, and one that finds out
+later (a key-management service that refuses) prepares and sends nothing.
 
 The passphrase travels in the ``X-CodeKavach-Vault-Passphrase`` header, as base64 of its UTF-8
 bytes, so any character may be used and it is in no URL, body, database row or log line.
@@ -37,7 +38,7 @@ from starlette.datastructures import Headers
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from codekavach.config.keys import UNSET_SECRET, held_secret, resolve_secret
+from codekavach.config.keys import UNSET_SECRET, held_secret, resolve_secret, secret_status
 from codekavach.server.db.models import Tenant
 from codekavach.server.errors import ApiError
 from codekavach.server.key_refs import KeyRefNotAllowedError, check_vault_key_ref
@@ -210,6 +211,15 @@ def passphrase_to_start(tenant: Tenant | None, config: "ServerConfig") -> str | 
             raise ApiError(409, "vault_key_unavailable", "this organisation's key-management key "
                            "is not set up: a server operator completes it",
                            hint="PUT /orgs/{id}/vault-key")  # fmt: skip
+        # In queue mode the scan runs elsewhere, and only its worker can tell.
+        if (
+            tenant.vault_key_ref
+            and config.job_mode != "queue"
+            and secret_status(tenant.vault_key_ref).state != "set"
+        ):
+            raise ApiError(409, "vault_key_unavailable", "the key of this organisation's vaults is "
+                           "not at hand on the server, so nothing could be reviewed: a server "
+                           "operator restores what its vault_key_ref names")  # fmt: skip
         return None
     if config.job_mode == "queue":
         raise ApiError(409, "vault_key_unavailable", "this organisation keeps its own vault "
@@ -269,13 +279,17 @@ def _opens(state_dir: Path, settings: "Settings") -> bool:
         return True
 
 
-def unlocked(settings: "Settings", state_dir: Path) -> "Settings":
+def passphrase_wrong() -> ApiError:
+    """The answer when the passphrase of a request is not the scan's."""
+    message = "this is not the passphrase the scan was sealed with"
+    return ApiError(409, "vault_passphrase_wrong", message)
+
+
+def unlocked(settings: "Settings", state_dir: Path) -> "Settings | None":
     """``settings`` of a stored scan with the passphrase of this request, when it needs one.
 
-    Without a passphrase they come back locked: metadata can be read, payloads cannot.
-
-    Raises:
-        ApiError: the passphrase is not the one the scan was sealed with.
+    Without a passphrase they come back locked: metadata can be read, payloads cannot. ``None``
+    means that the request has one, and that it is not the one the scan was sealed with.
     """
     reference = _given.get()
     if reference is None or not locked(settings):
@@ -283,10 +297,7 @@ def unlocked(settings: "Settings", state_dir: Path) -> "Settings":
     vault = settings.privacy.vault.model_copy(update={"passphrase": reference})
     privacy = settings.privacy.model_copy(update={"vault": vault})
     opened = settings.model_copy(update={"privacy": privacy})
-    if not _opens(state_dir, opened):
-        raise ApiError(409, "vault_passphrase_wrong",
-                       "this is not the passphrase the scan was sealed with")  # fmt: skip
-    return opened
+    return opened if _opens(state_dir, opened) else None
 
 
 def passphrase_to_review(overrides: Mapping[str, Any]) -> dict[str, Any]:

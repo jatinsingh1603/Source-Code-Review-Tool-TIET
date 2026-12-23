@@ -182,9 +182,11 @@ def test_only_the_organisations_passphrase_opens_its_scans(
     reviewed = client.post(review, headers=_with(acme, SECRET))
     assert reviewed.status_code == 200, reviewed.text
 
-    # A report still renders from the findings, without the key.
-    report = client.get(f"{API}/scans/{scan_id}/reports/json", headers=acme)
-    assert report.status_code == 200, report.text
+    # What needs no key stays readable, also while the dashboard sends another scan's passphrase.
+    for path in ("reports/json", "ledger", "privacy"):
+        for headers in (acme, _with(acme, OTHER)):
+            read = client.get(f"{API}/scans/{scan_id}/{path}", headers=headers)
+            assert read.status_code == 200, (path, read.text)
 
     for needle in (SECRET.encode(), base64.b64encode(SECRET.encode())):
         kept = [
@@ -194,6 +196,30 @@ def test_only_the_organisations_passphrase_opens_its_scans(
     out, err = capfd.readouterr()
     assert SECRET not in out + err and base64.b64encode(SECRET.encode()).decode() not in out + err
     assert set(keys._held) == {"withheld"}
+
+
+def test_a_payload_opens_from_the_scan_its_passphrase_fits(client: TestClient) -> None:
+    """A scan sealed with the passphrase before the last one does not hide the others."""
+    admin = _admin(client)
+    acme = _in(admin, _org(client, admin, "acme", vault_key_custody="tenant_passphrase"))
+    project = _project(client, acme)
+    fits = _finished(client, acme, _start(client, _with(acme, OTHER), project))
+    _finished(client, acme, _start(client, _with(acme, SECRET), project))  # newer, looked at first
+    body = {"privacy_level": "L2", "provider": "mock", "send": True}
+    by = _with(acme, OTHER)
+    third = _finished(
+        client, acme, client.post(f"{API}/projects/{project}/scans", json=body, headers=by)
+    )
+    seq = _payload_seq(client, acme, third)
+    url = f"{API}/scans/{third}/ledger/{seq}/preview?level=L3"
+    preview = client.get(url, headers=by)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["source_scan_id"] == fits and preview.json()["payload_text"]
+    assert _code(client.get(url, headers=_with(acme, SECRET))) == "vault_passphrase_wrong"
+    assert _code(client.get(url, headers=acme)) == "vault_passphrase_required"
+    assert client.delete(f"{API}/scans/{fits}", headers=acme).status_code < 300
+    gone = client.get(url, headers=by)
+    assert _code(gone) == "no_scan_at_level" and "another passphrase" in gone.text
 
 
 def _vault_info(paths: ScanPaths, settings: Settings) -> Any:
@@ -232,6 +258,22 @@ def test_an_operator_can_keep_a_separate_passphrase_for_one_organisation(
         assert client.get(url, headers=acme).status_code == 200
         monkeypatch.setenv("ACME_VAULT", SECRET)
         assert _code(client.get(url, headers=acme)) == "vault_key_mismatch"
+
+        # Where the operator keeps it is not for the organisation's own administrator to see.
+        dev = {"username": "local", "password": ADMIN_PASSWORD, "role": "admin"}
+        assert client.post(f"{API}/users", json=dev, headers=acme).status_code == 201
+        body = {"username": "local", "password": ADMIN_PASSWORD}
+        token = client.post(f"{API}/auth/login", json=body).json()["token"]
+        own = client.get(f"{API}/orgs", headers={"Authorization": f"Bearer {token}"})
+        assert [row["vault_key_ref"] for row in own.json()] == ["set by the operator"]
+        assert "ACME_VAULT" not in own.text
+        assert "env:ACME_VAULT" in client.get(f"{API}/orgs", headers=admin).text
+
+        # Without the key nothing could be reviewed: the scan is refused, not run half.
+        monkeypatch.delenv("ACME_VAULT")
+        refused = _start(client, acme, _project(client, acme))
+        assert refused.status_code == 409 and _code(refused) == "vault_key_unavailable"
+        assert "ACME_VAULT" not in refused.text
 
 
 class Service:
@@ -292,6 +334,12 @@ def test_an_organisations_own_key_in_the_key_service_seals_its_scans(
         later = _finished(client, acme, _start(client, acme, _project(client, acme)))
         assert client.get(f"{API}/scans/{later}/ledger", headers=acme).json()["total"] == 0
         assert "privacy-prepare" in client.get(f"{API}/scans/{later}/log", headers=acme).text
+        # A review says that the key is the reason, not that the model gave no verdict.
+        found = client.get(f"{API}/scans/{later}/findings", headers=acme).json()
+        rows = found["items"] if isinstance(found, dict) else found
+        chosen = next(row for row in rows if "eval" in json.dumps(row).lower())
+        review = client.post(f"{API}/findings/{chosen['id']}/review", headers=acme)
+        assert review.status_code == 409 and _code(review) == "review_not_prepared", review.text
 
 
 def test_changing_the_custody_affects_new_scans_only(client: TestClient) -> None:

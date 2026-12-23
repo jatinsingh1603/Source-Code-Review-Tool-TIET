@@ -42,7 +42,7 @@ from codekavach.server.results import (
     scan_env,
 )
 from codekavach.server.routers.findings import get_finding
-from codekavach.server.routers.scans import scan_results
+from codekavach.server.routers.scans import scan_payloads
 from codekavach.server.state import ServerState
 from codekavach.server.vault_access import passphrase_to_review
 
@@ -110,6 +110,10 @@ def _run_review(state: ServerState, paths: ScanPaths, overrides: Any, provider: 
         {f.error_code for f in outcome.result.item_failures if f.stage == "llm-review"}
         | {f.error_code for f in outcome.result.item_failures if f.stage == "privacy-prepare"}
     )
+    if "privacy-prepare" in outcome.result.failed_stages():
+        raise ApiError(409, "review_not_prepared", "nothing was sent: the privacy step could not "
+                       "run, for example because the key of this scan's vault is not available",
+                       hint="a server operator finds the cause in the server log")  # fmt: skip
     if not failures and policy_withheld(paths, str(outcome.scan.id)):
         failures = ["policy_withheld"]
     return read_findings(paths, str(outcome.scan.id)), failures
@@ -146,7 +150,8 @@ def review_finding(
         _busy.add(scan.id)
     try:
         chosen = passphrase_to_review(_overrides(paths, provider, model, row.fingerprint))
-        scan_results(state, scan)  # refuses a passphrase that does not open this scan
+        # Refuses a passphrase that does not open this scan before anything is prepared.
+        scan_payloads(state, scan, "review a finding of this scan")
         with opened(state, scan.tenant_id, chosen) as live:
             findings, failures = _run_review(state, paths, live, provider)
     finally:

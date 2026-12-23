@@ -29,7 +29,7 @@ Environment:
 
 | Variable | Effect |
 |----------|--------|
-| `CODEKAVACH_ADMIN_PASSWORD` | First password of the `admin` account, 10 characters or more; unset, the server generates one. |
+| `CODEKAVACH_ADMIN_PASSWORD` | First password of the `admin` account, 10 to 256 characters, without the spaces around it; unset, the server generates one. |
 | `CODEKAVACH_ADMIN_PASSWORD_FILE` | File that holds that password instead; read at the first start only. |
 | `CODEKAVACH_FORCE_PASSWORD_CHANGE=0` | Let accounts keep a password that somebody else set for them. |
 | `CODEKAVACH_DEV=1` | Allow the Vite dev server (`http://localhost:5173`) through CORS. CORS is off otherwise. |
@@ -72,13 +72,17 @@ A password that somebody else chose is temporary: the login answer and `GET /aut
 `POST /me/password {current_password, new_password}` has set a new one. `POST /users` and
 `PATCH /users/{id}` take `must_change_password: false` for a service account.
 
+A scan that names no model uses the one saved with the organisation's own key for the provider. The
+`default_model` of the server settings applies to the server's own key only.
+
 An organisation may keep the vault passphrase to itself
 ([custody](../deployment/hosted-mode.md#key-custody-options)). Then the requests that start a scan,
 open a ledger payload, verify the ledger, build the attestation or review a finding carry it,
 base64-encoded, in the header `X-CodeKavach-Vault-Passphrase`. The refusals are
 `409 vault_passphrase_required`, `409 vault_passphrase_wrong`, `400 vault_passphrase_weak` (fewer than
 12 characters) and `400 vault_passphrase_invalid` (not base64); `409 vault_key_unavailable` means that
-the server cannot honour the organisation's custody at all.
+the server cannot honour the organisation's custody, or does not have the key at hand, and
+`409 review_not_prepared` that a review sent nothing because the scan's vault did not open.
 
 | Permission | admin | auditor | developer | viewer |
 |------------|:-----:|:-------:|:---------:|:------:|

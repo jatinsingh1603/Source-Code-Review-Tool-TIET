@@ -39,6 +39,7 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, whe
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
+from codekavach.server.provider_keys import holds_key
 from codekavach.server.rbac import Permission
 from codekavach.server.reports import (
     ALIASES,
@@ -68,6 +69,7 @@ from codekavach.server.vault_access import (
     locked,
     passphrase_required,
     passphrase_to_start,
+    passphrase_wrong,
     unlocked,
 )
 
@@ -210,6 +212,10 @@ def start_scan(
         session.get(Tenant, project.tenant_id or DEFAULT_TENANT), state.config
     )
     send = body.send if body.send is not None else bool(defaults.get("send_by_default", True))
+    # The server's default model goes with the server's key, not with one the organisation saved.
+    fallback = provider == defaults.get("default_provider") and not holds_key(
+        session, project.tenant_id, provider
+    )
     scan_id = new_id("scn")
     row = ScanRow(
         id=scan_id,
@@ -218,8 +224,7 @@ def start_scan(
         status="queued",
         privacy_level=level,
         provider=provider,
-        model=body.model or (defaults.get("default_model") if provider == defaults.get(
-            "default_provider") else None),
+        model=body.model or (defaults.get("default_model") if fallback else None),
         send=send,
         rules=list(body.rules or []),
         workspace=str(state.config.scans_dir / scan_id),
@@ -268,22 +273,30 @@ def _scan_settings(state: ServerState, row: ScanRow, paths: ScanPaths) -> Any:
 
 
 def scan_results(state: ServerState, row: ScanRow) -> ScanResults:
-    """The results reader of a completed scan (settings cached per scan)."""
+    """The results reader of a completed scan (settings cached per scan).
+
+    What it reads without the organisation's vault passphrase stays readable whatever passphrase
+    the request carries: a dashboard sends the one it was given for another scan as well.
+    """
     paths, core_id = _completed(row)
     settings = _scan_settings(state, row, paths)
-    return ScanResults(paths, core_id, unlocked(settings, paths.state_dir))
+    return ScanResults(paths, core_id, unlocked(settings, paths.state_dir) or settings)
 
 
 def scan_payloads(state: ServerState, row: ScanRow, purpose: str) -> ScanResults:
     """The results reader for a route that opens payloads.
 
     Raises:
-        ApiError: the organisation holds the vault passphrase and the request came without it.
+        ApiError: the organisation holds the vault passphrase and the request came without it, or
+            with another one.
     """
-    results = scan_results(state, row)
-    if locked(results.settings):
+    paths, core_id = _completed(row)
+    settings = unlocked(_scan_settings(state, row, paths), paths.state_dir)
+    if settings is None:
+        raise passphrase_wrong()
+    if locked(settings):
         raise passphrase_required(purpose)
-    return results
+    return ScanResults(paths, core_id, settings)
 
 
 def scan_frameworks(state: ServerState, row: ScanRow | None) -> tuple[str, ...] | None:
@@ -625,12 +638,13 @@ def scan_ledger_preview(
 
     Nothing is prepared or sent here: the payload is read from the ledger of a completed scan of
     the same project at that level, matched by the candidate's fingerprint. 404 when no such scan
-    covered the finding, so the page can say which scan to run.
+    covered the finding, so the page can say which scan to run. A scan sealed with another
+    passphrase than this one is passed over: one request carries one passphrase.
     """
     if level not in {"L1", "L2", "L3", "L4"}:
         raise ApiError(400, "invalid_level", "level must be L1, L2, L3 or L4")
     row = get_scan_row(session, scan_id)
-    fingerprint = scan_results(state, row).fingerprint_of(seq)
+    fingerprint = scan_payloads(state, row, "open a payload").fingerprint_of(seq)
     if fingerprint is None:
         raise not_found("ledger entry")
     others = session.scalars(
@@ -643,8 +657,13 @@ def scan_ledger_preview(
         )
         .order_by(ScanRow.finished_at.desc())
     ).all()
+    refused: ApiError | None = None
     for other in others:
-        results = scan_payloads(state, other, "open a payload")
+        try:
+            results = scan_payloads(state, other, "open a payload")
+        except ApiError as error:
+            refused = refused or error
+            continue
         other_seq = results.seq_of_fingerprint(fingerprint)
         if other_seq is None:
             continue
@@ -656,6 +675,10 @@ def scan_ledger_preview(
                      outcome="allowed", detail={"preview_for": f"{scan_id}#{seq}"})  # fmt: skip
         return {**detail, "source_scan_id": other.id, "source_seq": other_seq}
     message = f"no completed scan of this project at {level} prepared this finding"
+    if refused is not None:
+        if not locked(_scan_settings(state, row, _completed(row)[0])):
+            raise refused  # this scan opens without a passphrase, so asking for the other's helps
+        message += "; one that is sealed with another passphrase was not searched"
     raise ApiError(404, "no_scan_at_level", message)
 
 

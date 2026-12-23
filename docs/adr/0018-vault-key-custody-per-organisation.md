@@ -30,13 +30,15 @@ An organisation on a CodeKavach server records a vault key custody: `operator`, 
 
 **`operator`** is as before: the server's passphrase, or, when the organisation has a `vault_key_ref`, a passphrase the operator keeps for that organisation alone.
 
-**`tenant_passphrase`.** The request that starts a scan carries the passphrase in the header `X-CodeKavach-Vault-Passphrase` (base64 of its UTF-8 bytes, at least 12 characters). The process that runs the scan holds it under a random `memory:` reference and forgets it when the scan ends. Every request that opens a payload, verifies the stored payloads, builds the attestation or reviews a finding needs it again. Without it the answer is `409 vault_passphrase_required`; with another one, `409 vault_passphrase_wrong`. A scan started without it is not even recorded.
+**`tenant_passphrase`.** The request that starts a scan carries the passphrase in the header `X-CodeKavach-Vault-Passphrase` (base64 of its UTF-8 bytes, at least 12 characters). The process that runs the scan holds it under a random `memory:` reference and forgets it when the scan ends. Every request that opens a payload, verifies the stored payloads, builds the attestation or reviews a finding needs it again. Without it the answer is `409 vault_passphrase_required`; with another one, `409 vault_passphrase_wrong`. A scan started without it is not even recorded. A wrong passphrase refuses only what needs the right one: metadata, findings and reports are read as if none had been sent.
 
 **Separate workers cannot have it.** In queue mode the only way from the API to a worker is the database. The server refuses to give an organisation this custody there, and refuses a scan when the mode was changed later.
 
 **`external_kms`.** The operator configures the key-management service once (`privacy.vault.kms.endpoint` and `host_allowlist`). Each organisation names its own key (`vault_key_id`) and credential (`vault_key_ref`, a reference the operator allowed). The ledger learnt to use the service as well; until now only the vault could, and a scan that recorded a payload failed.
 
 **The scan remembers how it was sealed.** `settings.json` in the scan's workspace holds the key source and the references, and for a passphrase the reference `memory:withheld`, which never resolves. Changing the custody of an organisation (a server operator, `PUT /orgs/{id}/vault-key`) affects new scans only.
+
+**A key that is missing.** A scan is refused when the server can tell beforehand that the key is not at hand: a passphrase that was not sent, a key-management service that is not set up, or a `vault_key_ref` of the operator that resolves to nothing. A service that refuses the key is noticed only when the vault opens; that scan keeps its engine findings, prepares nothing and sends nothing.
 
 ### Consequences (positive, negative, neutral)
 

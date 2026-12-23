@@ -104,7 +104,10 @@ Each scan has a mapping vault and an egress ledger, sealed with one key. A tenan
 A server operator chooses the custody when creating the tenant (`POST /api/v1/orgs`, or **Admin**,
 **Organisations**) and changes it with `PUT /api/v1/orgs/{id}/vault-key`. A change affects new scans
 only: a finished scan keeps the key it was sealed with. A scan whose key is not available never
-falls back to the server's passphrase.
+falls back to the server's passphrase. When the server can tell beforehand, the scan is refused
+(`409 vault_key_unavailable`); when it shows during the scan, the scan keeps its engine findings and
+sends nothing, and a finding review answers `409 review_not_prepared`. Only a server operator is
+shown what `vault_key_ref` names; a tenant's own administrator sees that one is set.
 
 **A passphrase of the tenant.** The dashboard asks for it when a scan starts and when somebody opens
 a payload, verifies the ledger, downloads the attestation or reviews a finding, and keeps it in the
@@ -118,7 +121,10 @@ curl -s -X POST localhost:8080/api/v1/projects/$PROJECT/scans \
 ```
 
 Use HTTPS, as for the password. Without the passphrase the answer is `409 vault_passphrase_required`
-and no scan is created. The passphrase passes through the memory of the operator's server while a
+and no scan is created; with another one, a payload is not opened (`409 vault_passphrase_wrong`),
+while findings, reports and the ledger's metadata stay readable. A new passphrase is a new choice at
+the next scan: older scans keep theirs, and a payload preview passes over scans that the given one
+does not open. The passphrase passes through the memory of the operator's server while a
 scan runs, so this custody protects what is stored, not against an operator who changes the program.
 
 **A key-management service.** The service speaks the HashiCorp Vault transit API. The operator

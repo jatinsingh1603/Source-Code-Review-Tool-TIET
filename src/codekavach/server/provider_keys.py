@@ -25,6 +25,7 @@ from contextlib import ExitStack, contextmanager
 from typing import TYPE_CHECKING, Any, Final
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from codekavach.config.keys import held_secret
 from codekavach.core.log import get_logger
@@ -159,6 +160,20 @@ def states(state: "ServerState", tenant_id: str) -> dict[str, str]:
         name: "set" if _open(state, tenant_id, name) else "error"
         for name, _model in _rows(state, tenant_id)
     }
+
+
+def holds_key(session: Session, tenant_id: str | None, provider_id: str) -> bool:
+    """Whether the organisation saved a key of its own for the provider.
+
+    Its scans then ask for the model saved with that key, or the provider's own default: the
+    default model in the server settings is the operator's choice for the operator's key.
+    """
+    query = select(ProviderConfig.id).where(
+        ProviderConfig.tenant_id == (tenant_id or DEFAULT_TENANT),
+        ProviderConfig.provider_id == provider_id,
+        ProviderConfig.sealed_key.is_not(None),
+    )
+    return session.scalars(query).first() is not None
 
 
 @contextmanager

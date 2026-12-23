@@ -231,6 +231,30 @@ def test_a_saved_key_makes_a_provider_usable_and_deleting_it_ends_that(
     assert endpoint.seen == []
 
 
+def test_the_model_saved_with_a_key_wins_over_the_servers_default(
+    client: TestClient, endpoint: Endpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The operator's default model belongs to the operator's key, not to one of a client."""
+    admin = _admin(client)
+    acme = _org(client, admin, "acme")
+    monkeypatch.setenv("CODEKAVACH_AGENTROUTER_API_KEY", OPERATOR_KEY)
+    chosen = {"default_provider": "agentrouter", "default_model": "model-of-the-server"}
+    assert client.put(f"{API}/settings", json=chosen, headers=admin).status_code == 200
+    assert _save(client, acme, "agentrouter", ACME_KEY, model="model-of-acme").status_code == 200
+    assert _scan(client, acme, "agentrouter")["model"] == "model-of-acme"
+    assert _scan(client, admin, "agentrouter")["model"] == "model-of-the-server"
+    assert endpoint.keys() == {ACME_KEY, OPERATOR_KEY}
+
+
+@pytest.mark.parametrize("inside", ["\r\n", "\t", "\0", " ", "\u20b9", "\u200b"])
+def test_a_key_that_no_request_could_carry_is_refused(client: TestClient, inside: str) -> None:
+    admin = _admin(client)
+    refused = _save(client, admin, "agentrouter", f"{ACME_KEY}{inside}x")
+    assert refused.status_code == 400 and refused.json()["error"]["code"] == "invalid_api_key"
+    assert ACME_KEY not in refused.text
+    assert client.get(f"{API}/providers/keys", headers=admin).json() == []
+
+
 def test_a_key_that_no_longer_opens_is_missing_and_never_replaced_by_the_operators(
     client: TestClient, endpoint: Endpoint, monkeypatch: pytest.MonkeyPatch
 ) -> None:
