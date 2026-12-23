@@ -1,4 +1,4 @@
-"""Register ``secret.pattern``, ``secret.assignment``, ``secret.entropy`` and ``secret.composed``.
+"""Register the built-in secret detectors: pattern, assignment, entropy, composed and fragment.
 
 Owning epic: E08.
 """
@@ -7,6 +7,7 @@ from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.secrets.assignment import AssignmentDetector
 from codekavach.privacy.detect.secrets.composed import ComposedSecretDetector
 from codekavach.privacy.detect.secrets.entropy import EntropyDetector
+from codekavach.privacy.detect.secrets.fragments import FragmentDetector
 from codekavach.privacy.detect.secrets.patterns import PatternDetector
 from codekavach.privacy.detect.secrets.stats import ScanSecretStats
 
@@ -19,9 +20,16 @@ def secret_detectors(
 
 
 def register_secret_detectors(
-    registry: DetectorRegistry, stats: ScanSecretStats | None = None
+    registry: DetectorRegistry, stats: ScanSecretStats | None = None, *, fragments: bool = True
 ) -> DetectorRegistry:
-    """Add the built-in secret detectors to ``registry`` and return it."""
+    """Add the built-in secret detectors to ``registry`` and return it.
+
+    ``fragments=False`` is for a caller that reports each hit as a hard-coded credential: the
+    base64 lines ``secret.fragment`` finds can be a certificate or an image. Whatever decides
+    what may leave the machine keeps the default.
+    """
     for detector in secret_detectors(stats):
         registry.register(detector)
+    if fragments:
+        registry.register(FragmentDetector())
     return registry

@@ -246,8 +246,11 @@ def candidates_for(
 
 
 def secret_registry() -> DetectorRegistry:
-    """A registry of the built-in secret detectors only (no PII, no domain terms)."""
-    return register_secret_detectors(DetectorRegistry())
+    """The built-in secret detectors that find a credential (no PII, no domain terms).
+
+    Base64 lines of unknown content (``secret.fragment``) are redacted, not reported.
+    """
+    return register_secret_detectors(DetectorRegistry(), fragments=False)
 
 
 class AnalyseSecretsStage:

@@ -33,6 +33,7 @@ from codekavach.privacy.egress.scanners import (
 from codekavach.privacy.egress.textview import json_strings, mark_invisible, normalise, view_of
 from codekavach.privacy.slicing.metrics import ScanDisclosure
 from tests.support.slicing import make_index
+from tests.unit.privacy.detect.secrets.test_fragments import lines_of
 from tests.unit.privacy.slicing.test_metrics import make, seg
 
 META = EgressMeta(provider="hosted", model="m", level=PrivacyLevel.L3, payload_hash="0" * 64)
@@ -326,6 +327,15 @@ def test_a_residual_secret_is_found_in_a_plain_and_an_escaped_body() -> None:
     ]
     escaped = json.dumps({"p": f'key = "{AWS_EXAMPLE}"'}).encode().replace(b"AKIA", b"\\u0041KIA")
     assert len(scanner.scan(escaped, META)) == 1
+
+
+def test_key_lines_without_their_begin_line_are_a_residual_secret() -> None:
+    """A redaction that missed a cut key is stopped here (#316)."""
+    scanner = bound(ResidualSecretScanner())
+    lines = lines_of(4)
+    assert len(scanner.scan(body_of("\n".join(lines)), META)) == 1
+    end = "-----END PRIVATE " + "KEY-----"
+    assert len(scanner.scan(body_of("\n".join([lines[-1], end])), META)) == 1
 
 
 def test_a_placeholder_is_not_a_residual_secret() -> None:

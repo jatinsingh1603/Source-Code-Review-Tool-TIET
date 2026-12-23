@@ -1,7 +1,7 @@
 # Optional detection layers
 
 The native detectors (`secret.pattern`, `secret.assignment`, `secret.entropy`, `secret.composed`,
-the PII formats and `term.domain`) run offline with no extra dependency and are all Demo 1 uses. This page describes
+`secret.fragment`, the PII formats and `term.domain`) run offline with no extra dependency and are all Demo 1 uses. This page describes
 the layers that sit on top of them. Each is optional, each reports as absent when it is not
 installed, and none is called by the native detectors.
 

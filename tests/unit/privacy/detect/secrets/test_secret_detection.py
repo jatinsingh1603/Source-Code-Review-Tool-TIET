@@ -27,14 +27,12 @@ def spans(
     return [(s.subtype, s.start_byte, s.end_byte) for s in found]
 
 
-def test_the_four_detectors_have_the_documented_ids() -> None:
+def test_the_detectors_have_the_documented_ids() -> None:
+    credentials = ["secret.assignment", "secret.composed", "secret.entropy", "secret.pattern"]
     registry = register_secret_detectors(DetectorRegistry())
-    assert [d.id for d in registry.all()] == [
-        "secret.assignment",
-        "secret.composed",
-        "secret.entropy",
-        "secret.pattern",
-    ]
+    assert [d.id for d in registry.all()] == sorted([*credentials, "secret.fragment"])
+    reporting = register_secret_detectors(DetectorRegistry(), fragments=False)
+    assert [d.id for d in reporting.all()] == credentials
 
 
 def test_an_aws_key_inside_a_connection_string_is_one_span_over_the_whole_url() -> None:
