@@ -21,7 +21,7 @@ def test_payloads_contain_no_domain_term(tmp_path: Path) -> None:
     shutil.copy(terms_file, project / ".codekavach-terms.txt")
     home = tmp_path / "home"
     scan = run_cli(
-        ["scan", str(project), "--profile", "demo", "--json"],
+        ["scan", str(project), "--provider", "mock", "--fail-on", "none", "--json"],
         home=home,
         env=VAULT,
     )
