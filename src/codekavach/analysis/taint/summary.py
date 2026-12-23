@@ -36,7 +36,7 @@ from codekavach.analysis.taint.state import Step
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "2"
+SUMMARY_VERSION: Final = "3"
 MAX_REACHES: Final = 32
 RECEIVER: Final = -1
 

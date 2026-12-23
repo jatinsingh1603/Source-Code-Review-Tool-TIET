@@ -58,6 +58,7 @@ from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_bat
 from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
+from codekavach.core.pipeline.memo import memo_key
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactMissingError
 from codekavach.ingest.models import SourceFile
@@ -121,6 +122,7 @@ SOURCE_WORDS: Final = {
 
 SINK_WORDS: Final = {
     "sql": "an SQL query",
+    "nosql": "a database query filter",
     "shell": "a shell command",
     "code": "code evaluation",
     "deserialise": "deserialisation",
@@ -228,12 +230,11 @@ def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file a
 
 @dataclass(frozen=True)
 class _Loaded:
-    """One lowered file with its source lines and bound catalogues."""
+    """One lowered file with its source lines."""
 
     file: SourceFile
     module: IRModule
     lines: list[str]
-    binding: Binding
     key: str  # the lowering key: identifies this file's content for the summary cache
 
 
@@ -270,7 +271,7 @@ class AnalyseTaintStage:
             if file.path in symbols.skipped:
                 continue
             try:
-                loaded.append(self._load(ctx, file, ast, symbols.tables.get(file.path), catalogues))
+                loaded.append(self._load(ctx, file, ast, symbols.tables.get(file.path)))
             except LoweringUnavailable:
                 unavailable.add(file.language)
             except Exception:  # noqa: BLE001 - a broken file must not lose the others
@@ -294,7 +295,6 @@ class AnalyseTaintStage:
         file: SourceFile,
         ast: Mapping[str, ParsedFile] | None,
         table: SymbolTable | None,
-        catalogues: tuple[Catalogue, ...],
     ) -> "_Loaded":
         settings = ctx.config.taint
         lowering = get_lowering(file.language, settings)
@@ -309,8 +309,7 @@ class AnalyseTaintStage:
         )
         lines = split_lines(parsed.source.expose())
         key = cache_key(file.sha256, parsed, lowering, settings)
-        binding = Binding(catalogues, module.aliases, file.language.value)
-        return _Loaded(file, module, lines, binding, key)
+        return _Loaded(file, module, lines, key)
 
     def _analyse(
         self, ctx: RunContext, loaded: list["_Loaded"], catalogues: tuple[Catalogue, ...]
@@ -325,18 +324,32 @@ class AnalyseTaintStage:
             ),
             root_name=ctx.source_root.resolve().name,
         )
-        by_path = {item.module.path: item for item in loaded}
         for item in loaded:
             index.add(item.module)
+        packages = index.packages()
+        bindings = {
+            path: Binding(
+                catalogues,
+                module.aliases,
+                module.language,
+                packages=packages,
+                internal=index.internal_names(path),
+            )
+            for path, module in index.modules.items()
+        }
+        named = {name for item in catalogues for e in item.items() for name in e.requires}
         cache = SummaryCache(
             ctx.memo,
-            {item.module.path: item.key for item in loaded},
-            catalogue_digest(catalogues),
+            {
+                item.module.path: memo_key(item.key, *sorted(bindings[item.module.path].internal))
+                for item in loaded
+            },
+            memo_key(catalogue_digest(catalogues), *sorted(packages & named)),
         )
         try:
             summaries = compute_summaries(
                 index,
-                lambda path: by_path[path].binding,
+                bindings.__getitem__,
                 settings,
                 block_unknown=block,
                 cache=cache,
@@ -346,14 +359,17 @@ class AnalyseTaintStage:
             summaries = {}
         if settings.explain and ctx.state_dir is not None:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
-        entries = EntryPoints(catalogues, index, index.packages())
+        entries = EntryPoints(catalogues, index, packages)
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
         for item in loaded:
             ctx.check_cancelled()
             lookup = make_lookup(index, summaries, item.module.path)
             for position, function in enumerate(item.module.functions):
-                flows = self._function(ctx, item, function, position, lookup, entries, block)
+                binding = bindings[item.module.path]
+                flows = self._function(
+                    ctx, item, function, position, binding, lookup, entries, block
+                )
                 found.extend((item, function, position, flow) for flow in flows)
         kept = self._cap(found, settings.max_paths_per_sink)
         candidates: list[Candidate] = []
@@ -403,6 +419,7 @@ class AnalyseTaintStage:
         item: "_Loaded",
         function: IRFunction,
         index: int,
+        binding: Binding,
         lookup: SummaryLookup,
         entries: EntryPoints,
         block: bool,
@@ -418,7 +435,7 @@ class AnalyseTaintStage:
             entry = entries.of(item.module.path, function)
             flows = propagate_bound(
                 function,
-                item.binding,
+                binding,
                 budget=Budget.of(settings.timeout_seconds),
                 settings=settings,
                 observe=trace.record if settings.explain else None,

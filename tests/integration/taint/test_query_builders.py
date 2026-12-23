@@ -1,0 +1,226 @@
+"""Database calls: each query builder has a raw escape hatch that must be found and a parameterised
+form that must stay clean (E17-03)."""
+
+from pathlib import Path
+
+import pytest
+
+from codekavach.core.models import Candidate
+from tests.support.taint_project import found, scan
+
+FLASK = "from flask import request\n"
+SQL = "taint.http_param.sql"
+NOSQL = "taint.http_body.nosql"
+CONCAT = '"select * from t where a = \'" + req.query.q + "\'"'
+KNEX = "const knex = require('knex')({ client: 'pg' });\n"
+PG = "const { Pool } = require('pg');\nconst pool = new Pool();\n"
+MYSQL = "const mysql = require('mysql');\nconst db = mysql.createConnection({});\n"
+MYSQL2 = "const mysql = require('mysql2/promise');\nconst db = mysql.createPool({});\n"
+SEQUELIZE = (
+    "const { Sequelize, literal } = require('sequelize');\nconst sequelize = new Sequelize('x');\n"
+)
+PRISMA = (
+    "import { Prisma, PrismaClient } from '@prisma/client';\nconst prisma = new PrismaClient();\n"
+)
+TYPEORM = "import { DataSource } from 'typeorm';\nconst source = new DataSource({});\n"
+MONGO = "const { MongoClient, ObjectId } = require('mongodb');\n"
+MONGOOSE = "const mongoose = require('mongoose');\nconst User = mongoose.model('User');\n"
+ALCHEMY = "from sqlalchemy import select, text, update\nfrom sqlalchemy.orm import Session\n"
+DJANGO = "from django.db.models.expressions import RawSQL\nfrom shop.models import User\n"
+
+
+def node(head: str, body: str) -> dict[str, str]:
+    return {"main.js": f"{head}async function show(req, res) {{\n  {body}\n}}\n"}
+
+
+def python(head: str, body: str, signature: str = "db: Session") -> dict[str, str]:
+    lines = "".join(f"    {line}\n" for line in body.split("\n"))
+    return {
+        "main.py": f"{FLASK}{head}\ndef show({signature}):\n    q = request.args['q']\n{lines}",
+        "shop/__init__.py": "",
+        "shop/models.py": "from django.db import models\n\nclass User(models.Model):\n    pass\n",
+    }
+
+
+RAW: dict[str, tuple[str, dict[str, str]]] = {
+    "pg_query": (SQL, node(PG, f"await pool.query({CONCAT});")),
+    "pg_query_object": (SQL, node(PG, f"await pool.query({{ text: {CONCAT}, values: [1] }});")),
+    "pg_query_object_in_a_variable": (
+        SQL,
+        node(PG, f"const c = {{ text: {CONCAT}, values: [1] }};\n  await pool.query(c);"),
+    ),
+    "mysql_query": (SQL, node(MYSQL, f"db.query({CONCAT}, done);")),
+    "mysql_query_object": (SQL, node(MYSQL, f"db.query({{ sql: {CONCAT} }}, done);")),
+    "mysql2_execute": (SQL, node(MYSQL2, f"await db.execute({CONCAT});")),
+    "knex_raw": (SQL, node(KNEX, f"await knex.raw({CONCAT});")),
+    "knex_where_raw": (SQL, node(KNEX, "await knex('t').whereRaw('a = ' + req.query.q);")),
+    "sequelize_query": (SQL, node(SEQUELIZE, f"await sequelize.query({CONCAT});")),
+    "sequelize_literal": (
+        SQL,
+        node(SEQUELIZE, "await User.findAll({ order: sequelize.literal(req.query.q) });"),
+    ),
+    "sequelize_imported_literal": (
+        SQL,
+        node(SEQUELIZE, "await User.findAll({ order: literal(req.query.q) });"),
+    ),
+    "prisma_query_raw_unsafe": (SQL, node(PRISMA, f"await prisma.$queryRawUnsafe({CONCAT});")),
+    "prisma_execute_raw_unsafe": (SQL, node(PRISMA, f"await prisma.$executeRawUnsafe({CONCAT});")),
+    "prisma_raw_fragment": (
+        SQL,
+        node(PRISMA, "await prisma.$queryRaw`select ${Prisma.raw(req.query.q)}`;"),
+    ),
+    "typeorm_query": (SQL, node(TYPEORM, f"await source.query({CONCAT});")),
+    "wrapper_of_the_project": (
+        SQL,
+        {
+            **node("const db = require('./db');\n", f"await db.query({CONCAT});"),
+            "db.js": "module.exports = connect();\n",
+        },
+    ),
+    "mongo_find": (NOSQL, node(MONGO, "await db.collection('u').find({ name: req.body.name });")),
+    "mongo_whole_filter": (NOSQL, node(MONGO, "await db.collection('u').findOne(req.body);")),
+    "mongoose_filter_in_a_variable": (
+        NOSQL,
+        node(MONGOOSE, "const f = { name: req.body.name };\n  await User.findOne(f);"),
+    ),
+    "mongo_object_parsed_from_text": (
+        NOSQL,
+        node(MONGO, "await db.collection('u').find(JSON.parse(String(req.body.filter)));"),
+    ),
+    "sqlalchemy_text": (SQL, python(ALCHEMY, "db.execute(text('select ' + q))")),
+    "sqlalchemy_execute": (SQL, python(ALCHEMY, "db.execute(statement='select ' + q)")),
+    "sqlalchemy_session_of_the_project": (
+        SQL,
+        {
+            **python("from store import session\nimport sqlalchemy\n", "session.execute('x' + q)"),
+            "store.py": "session = make()\n",
+        },
+    ),
+    "sqlalchemy_raw_text_with_a_bound_value": (
+        SQL,
+        python(ALCHEMY, "db.execute(text('select ' + q).bindparams(a=1))"),
+    ),
+    "django_extra": (SQL, python(DJANGO, "return User.objects.extra(where=['a = ' + q])")),
+    "django_raw": (SQL, python(DJANGO, "return User.objects.raw('select ' + q)")),
+    "django_raw_expression": (
+        SQL,
+        python(DJANGO, "return User.objects.annotate(a=RawSQL('select ' + q, ()))"),
+    ),
+}
+
+CLEAN: dict[str, dict[str, str]] = {
+    "pg_values": node(PG, "await pool.query('select $1', [req.query.q]);"),
+    "pg_query_object": node(PG, "await pool.query({ text: 'select $1', values: [req.query.q] });"),
+    "pg_query_object_in_a_variable": node(
+        PG, "const c = { text: 'select $1', values: [req.query.q] };\n  await pool.query(c);"
+    ),
+    "mysql_values": node(MYSQL, "db.query('select ?', [req.query.q], done);"),
+    "mysql_escape": node(MYSQL, "db.query('select ' + mysql.escape(req.query.q), done);"),
+    "mysql2_values": node(MYSQL2, "await db.execute('select ?', [req.query.q]);"),
+    "knex_bindings": node(KNEX, "await knex.raw('select ?', [req.query.q]);"),
+    "knex_where": node(KNEX, "await knex('t').where({ a: req.query.q });"),
+    "knex_where_raw_bindings": node(KNEX, "await knex('t').whereRaw('a = ?', [req.query.q]);"),
+    "sequelize_replacements": node(
+        SEQUELIZE, "await sequelize.query('select :a', { replacements: { a: req.query.q } });"
+    ),
+    "sequelize_where": node(SEQUELIZE, "await User.findAll({ where: { a: req.query.q } });"),
+    "prisma_tagged_template": node(PRISMA, "await prisma.$queryRaw`select ${req.query.q}`;"),
+    "prisma_unsafe_values": node(PRISMA, "await prisma.$queryRawUnsafe('select $1', req.query.q);"),
+    "prisma_where": node(PRISMA, "await prisma.user.findMany({ where: { a: req.query.q } });"),
+    "typeorm_parameters": node(TYPEORM, "await source.query('select $1', [req.query.q]);"),
+    "typeorm_where_in_a_project_with_mongo": node(
+        TYPEORM + MONGO, "await repo.findOne({ where: { a: req.body.a } });"
+    ),
+    "number": node(PG, "await pool.query('select ' + Number(req.query.q));"),
+    "graphql_client": node("", "await client.query({ query: Q, variables: { a: req.query.q } });"),
+    "mongo_text": node(MONGO, "await db.collection('u').find({ a: String(req.body.a) });"),
+    "mongo_template_text": node(MONGO, "await db.collection('u').find({ a: `${req.body.a}` });"),
+    "mongo_equality_operator": node(
+        MONGO, "await db.collection('u').find({ a: { $eq: req.body.a } });"
+    ),
+    "mongo_equality_operator_in_a_variable": node(
+        MONGO, "const f = { a: { $eq: req.body.a } };\n  await db.collection('u').find(f);"
+    ),
+    "mongo_object_id": node(
+        MONGO, "await db.collection('u').findOne({ _id: new ObjectId(req.body.id) });"
+    ),
+    "mongo_route_parameter": node(MONGOOSE, "await User.findOne({ a: req.params.a });"),
+    "array_find": node(MONGO, "return items.find((item) => item.id === req.body.id);"),
+    "find_without_mongo": node("", "return tree.find(req.body.name);"),
+    "sqlalchemy_bound_text": python(ALCHEMY, "db.execute(text('select :a'), {'a': q})"),
+    "sqlalchemy_bindparams": python(ALCHEMY, "db.execute(text('select :a').bindparams(a=q))"),
+    "sqlalchemy_where": python(ALCHEMY, "db.execute(select(User).where(User.a == q))"),
+    "sqlalchemy_filter_by": python(ALCHEMY, "db.execute(select(User).filter_by(a=q))"),
+    "sqlalchemy_like": python(
+        ALCHEMY, "db.execute(select(User).where(User.a.like('%' + q + '%')))"
+    ),
+    "sqlalchemy_values": python(ALCHEMY, "db.execute(update(User).values(a=q))"),
+    "django_extra_params": python(
+        DJANGO, "return User.objects.extra(where=['a = %s'], params=[q])"
+    ),
+    "django_filter": python(DJANGO, "return User.objects.filter(a=q)"),
+    "django_raw_params": python(DJANGO, "return User.objects.raw('select %s', [q])"),
+    "django_raw_expression_params": python(
+        DJANGO, "return User.objects.annotate(a=RawSQL('select %s', (q,)))"
+    ),
+}
+
+
+@pytest.mark.parametrize("name", sorted(RAW))
+def test_text_of_the_request_in_a_raw_query_is_found_once(tmp_path: Path, name: str) -> None:
+    rule, files = RAW[name]
+    assert [item[0] for item in found(scan(tmp_path, files))] == [rule]
+
+
+@pytest.mark.parametrize("name", sorted(CLEAN))
+def test_a_value_the_driver_receives_separately_is_clean(tmp_path: Path, name: str) -> None:
+    assert found(scan(tmp_path, CLEAN[name])) == []
+
+
+def properties(candidate: Candidate) -> dict[str, str]:
+    return dict(candidate.properties)
+
+
+@pytest.mark.parametrize("name", ["django_raw_expression", "sqlalchemy_text"])
+def test_a_raw_fragment_resolved_through_its_import_is_certain(tmp_path: Path, name: str) -> None:
+    (candidate,) = scan(tmp_path, RAW[name][1])
+    assert "taint.uncertain" not in properties(candidate)
+    assert "taint.sink_match" not in properties(candidate)
+
+
+def test_a_method_of_an_untyped_object_says_how_it_was_matched(tmp_path: Path) -> None:
+    (candidate,) = scan(tmp_path, RAW["pg_query"][1])
+    assert properties(candidate)["taint.sink"] == "javascript.sink.sql.pg-query"
+    assert properties(candidate)["taint.sink_match"] == "method"
+
+
+def test_a_query_filter_from_the_request_has_its_own_weakness(tmp_path: Path) -> None:
+    (candidate,) = scan(tmp_path, RAW["mongo_find"][1])
+    assert candidate.cwe == (943,)
+    assert "a database query filter" in candidate.message
+
+
+def test_a_flow_through_a_repository_file_reaches_the_query(tmp_path: Path) -> None:
+    files = {
+        "main.js": (
+            "const { search } = require('./repo');\n"
+            "function show(req, res) { return search(req.query.q); }\n"
+        ),
+        "repo.js": f"{PG}exports.search = (q) => pool.query('select ' + q);\n",
+    }
+    assert found(scan(tmp_path, files)) == [(SQL, "repo.js", 3)]
+
+
+def test_adding_the_driver_is_not_answered_from_the_cache(tmp_path: Path) -> None:
+    files = {
+        "main.js": (
+            "const { search } = require('./repo');\n"
+            "function show(req, res) { return search(req.body.q); }\n"
+        ),
+        "repo.js": "exports.search = (q) => users.find({ a: q });\n",
+        "db.js": "exports.connect = () => null;\n",
+    }
+    state = tmp_path / "state"
+    assert scan(tmp_path / "project", files, state) == []
+    files["db.js"] = "const { MongoClient } = require('mongodb');\n"
+    assert [item[0] for item in found(scan(tmp_path / "project", files, state))] == [NOSQL]

@@ -2,7 +2,7 @@
   "certain_candidates": 5,
   "certain_matched": 4,
   "engine_version": "0.1.0.dev0",
-  "measured_on": "2026-12-12",
+  "measured_on": "2026-12-23",
   "missed": [
     "KB-VULN-002",
     "KB-VULN-005"

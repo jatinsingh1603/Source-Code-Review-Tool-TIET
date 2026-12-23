@@ -10,10 +10,17 @@ Matching, from strongest to weakest:
 1. *Resolved*: the call's symbol equals the entry's symbol (a source also matches any member of
    it, so ``flask.request.args`` matches ``flask.request.args.get``).
 2. *Global*: an entry in ``builtins.`` or ``globalThis.`` matches the bare name (``open``).
+   A class member also matches without its class, so ``sequelize.Sequelize.literal`` matches
+   ``import { literal } from 'sequelize'``; an npm scope or subpath is written with dots
+   (``@prisma/client`` is ``prisma.client``).
 3. *Method*: an entry whose second-to-last segment is a class (``sqlite3.Cursor.execute``)
    matches a call of that method name on a receiver whose type is not known. This is the weakest
    match and the candidate says so (``taint.sink_match=method``), because ``sock.send`` and
-   ``res.send`` are indistinguishable without types.
+   ``res.send`` are indistinguishable without types. For a database query the receiver may also
+   be something the project itself exports (``import { db } from './db'``).
+
+An entry with ``requires`` takes part only when the project imports one of those packages, and it
+is tried before an entry without, because it names the library that is really in use.
 
 Only a catalogue entry can sanitise (``docs/research/INSIGHTS.md`` section 2.2), and it sanitises
 only the contexts it declares in ``covers``; the function name is never read for meaning.
@@ -30,6 +37,9 @@ from codekavach.core.models import Severity
 GLOBAL_PREFIXES: Final = ("builtins.", "globalThis.")
 LANGUAGE_FAMILY: Final = {"typescript": "javascript"}
 UNKNOWN_SOURCE: Final = "unknown"
+CAPITALISED_MODULES: Final = frozenset({"ElementTree"})  # not classes, despite their names
+QUERY_KINDS: Final = frozenset({"sql", "nosql"})
+"""Sink kinds matched by method name on an object that another file of the project exports."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +52,7 @@ class SinkClass:
 
 SINK_CLASSES: Final[dict[str, SinkClass]] = {
     "sql": SinkClass((89,), Severity.HIGH),
+    "nosql": SinkClass((943,), Severity.HIGH),
     "shell": SinkClass((78,), Severity.HIGH),
     "code": SinkClass((95,), Severity.HIGH),
     "deserialise": SinkClass((502,), Severity.HIGH),
@@ -105,23 +116,39 @@ class Binding:
         catalogues: tuple[Catalogue, ...] | list[Catalogue],
         aliases: tuple[tuple[str, str], ...] = (),
         language: str = "python",
+        *,
+        packages: frozenset[str] | None = None,
+        internal: frozenset[str] = frozenset(),
     ) -> None:
+        """Bind ``catalogues`` for one file.
+
+        ``packages`` are the packages the project imports; without it no entry is left out.
+        ``internal`` are the names this file imports from other files of the project.
+        """
         family = LANGUAGE_FAMILY.get(language, language)
+        self.internal = internal
+        self._packages = packages
         self.aliases = dict(aliases)
         self.sources: list[tuple[CatalogueEntry, str]] = []
         self._sources_by_head: dict[str, list[tuple[CatalogueEntry, str]]] = {}
         self.sinks: dict[str, list[tuple[CatalogueEntry, str, str]]] = {}
         self.sanitisers: dict[str, list[tuple[CatalogueEntry, str]]] = {}
+        self.binders: dict[str, CatalogueEntry] = {}
         for catalogue in catalogues:
             if catalogue.language != family:
                 continue
             for entry in catalogue.items():
                 self._add(entry)
+        for entries in self.sinks.values():
+            entries.sort(key=lambda item: bool(item[0].requires) is (packages is None))
 
     def _add(self, entry: CatalogueEntry) -> None:
         name = entry.symbol if entry.symbol is not None else _simple_path(entry.pattern or "")
         kind = entry.kind.value if entry.kind is not None else ""
         if name is None:
+            return
+        packages = self._packages
+        if packages is not None and entry.requires and packages.isdisjoint(entry.requires):
             return
         if kind == "source":
             self.sources.append((entry, name))
@@ -131,6 +158,8 @@ class Binding:
             sink = sink_kind(entry)
             if sink is not None:
                 self.sinks.setdefault(last_segment(name), []).append((entry, name, sink))
+        elif kind == "sanitiser" and entry.binds:
+            self.binders.setdefault(last_segment(name), entry)
         elif kind == "sanitiser":
             self.sanitisers.setdefault(last_segment(name), []).append((entry, name))
 
@@ -167,24 +196,50 @@ class Binding:
                 return entry
         return None
 
+    def sinks_for(self, call: Call) -> list[SinkMatch]:
+        """The sinks the call matches: for each kind the first resolved entry, else the first."""
+        symbol = self._symbol_of(call)
+        text = call.callee.text.removeprefix("new ")
+        found: dict[str, SinkMatch] = {}
+        for entry, name, kind in self._by_name(self.sinks, symbol, text):
+            known = found.get(kind)
+            if known is not None and known.exact:
+                continue
+            exact = self._call_matches(name, symbol, text, call.receiver is not None)
+            if exact is None and kind in QUERY_KINDS and _head(text) in self.internal:
+                exact = self._call_matches(name, None, text, call.receiver is not None)
+            if exact or (exact is not None and known is None):
+                found[kind] = SinkMatch(entry, kind, entry.context, entry.arg, exact)
+        return list(found.values())
+
     def sink_for(self, call: Call) -> SinkMatch | None:
-        """The sink entry the call matches, if any."""
-        callee = call.callee
-        text = callee.text.removeprefix("new ")
-        for entry, name, kind in self._by_name(self.sinks, callee.symbol, text):
-            exact = self._call_matches(name, callee.symbol, text, call.receiver is not None)
-            if exact is not None:
-                return SinkMatch(entry, kind, entry.context, entry.arg, exact)
-        return None
+        """The first sink the call matches, if any."""
+        found = self.sinks_for(call)
+        return found[0] if found else None
+
+    def binder_for(self, call: Call) -> CatalogueEntry | None:
+        """The query-builder method the call is, by name: its arguments become bound values."""
+        if call.receiver is None:
+            return None
+        return self.binders.get(last_segment(call.callee.text))
 
     def sanitiser_for(self, call: Call) -> CatalogueEntry | None:
         """The sanitiser entry the call matches, if any (resolved and global matches only)."""
-        callee = call.callee
-        text = callee.text.removeprefix("new ")
-        for entry, name in self._by_name(self.sanitisers, callee.symbol, text):
-            if self._call_matches(name, callee.symbol, text, call.receiver is not None) is True:
+        symbol = self._symbol_of(call)
+        text = call.callee.text.removeprefix("new ")
+        for entry, name in self._by_name(self.sanitisers, symbol, text):
+            if self._call_matches(name, symbol, text, call.receiver is not None) is True:
                 return entry
         return None
+
+    def _symbol_of(self, call: Call) -> str | None:
+        """The resolved symbol of the callee; ``new Name()`` is resolved through the imports."""
+        callee = call.callee
+        if callee.symbol is not None or not callee.text.startswith("new "):
+            return callee.symbol
+        name = callee.text.removeprefix("new ")
+        target = self.aliases.get(_head(name))
+        return None if target is None else target + name[len(_head(name)) :]
 
     @staticmethod
     def _by_name[T](index: dict[str, list[T]], symbol: str | None, text: str) -> list[T]:
@@ -197,12 +252,15 @@ class Binding:
     @staticmethod
     def _call_matches(name: str, symbol: str | None, text: str, has_receiver: bool) -> bool | None:
         """True for a resolved or global match, False for a method-name match, None for none."""
+        parts = name.split(".")
+        owner = parts[-2] if len(parts) >= 3 else ""
+        class_method = owner[:1].isupper() and owner not in CAPITALISED_MODULES
         if symbol is not None:
-            return True if symbol == name else None
+            resolved = _dotted(symbol)
+            without_class = ".".join((*parts[:-2], parts[-1])) if class_method else name
+            return True if resolved in {name, without_class} else None
         if _global(name, text):
             return True
-        parts = name.split(".")
-        class_method = len(parts) >= 3 and parts[-2][:1].isupper()
         if class_method and has_receiver and last_segment(text) == parts[-1]:
             return False
         return None
@@ -214,6 +272,13 @@ def _head(text: str) -> str:
         if char in ".[":
             return text[:index]
     return text
+
+
+def _dotted(symbol: str) -> str:
+    """A resolved symbol with an npm scope or subpath written with dots."""
+    if symbol.startswith(".") or "/" not in symbol:
+        return symbol
+    return symbol.removeprefix("@").replace("/", ".")
 
 
 def _within(text: str, name: str) -> bool:

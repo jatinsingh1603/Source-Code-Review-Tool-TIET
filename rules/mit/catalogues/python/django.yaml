@@ -58,7 +58,8 @@ sinks:
   - {id: python.sink.redirect.django-redirect, symbol: django.shortcuts.redirect, arg: 0, context: url}
   - {id: python.sink.redirect.http-redirect, symbol: django.http.HttpResponseRedirect, arg: 0, context: url}
   - {id: python.sink.sql.manager-raw, symbol: django.db.models.Manager.raw, arg: 0, context: sql}
-  - {id: python.sink.sql.raw-sql, symbol: django.db.models.expressions.RawSQL, arg: 0, context: sql}
+  - {id: python.sink.sql.raw-sql, symbol: django.db.models.expressions.RawSQL, arg: 0, context: sql, kwargs: [sql]}
+  - {id: python.sink.sql.queryset-extra, symbol: django.db.models.QuerySet.extra, arg: 0, context: sql, kwargs: [select, where, tables, order_by], requires: [django]}
 sanitisers:
   - {id: python.sanitiser.django-escape, symbol: django.utils.html.escape, covers: [html, html_attr]}
   - {id: python.sanitiser.django-allowed-host, symbol: django.utils.http.url_has_allowed_host_and_scheme, covers: [url]}

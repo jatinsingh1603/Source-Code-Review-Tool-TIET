@@ -173,6 +173,17 @@ class TaintState:
         found = [facts for stored, facts in self.entries.values() if stored.related(place)]
         return merge(*found) if found else {}
 
+    def read_without(self, place: Place, names: frozenset[str]) -> Facts:
+        """The facts of ``place`` without what it holds below a member called one of ``names``."""
+        depth = len(place.steps)
+        skipped = {f".{name}" for name in names}
+        found = [
+            facts
+            for stored, facts in self.entries.values()
+            if stored.related(place) and skipped.isdisjoint(stored.steps[depth:])
+        ]
+        return merge(*found) if found else {}
+
     def write(self, place: Place, facts: Facts) -> None:
         """Store ``facts`` at ``place``: a strong write replaces it and the paths below it."""
         key = place.text

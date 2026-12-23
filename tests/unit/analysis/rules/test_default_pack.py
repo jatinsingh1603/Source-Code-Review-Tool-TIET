@@ -179,7 +179,7 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
     names = public_names(loaded)
     assert names == tuple(sorted(set(names)))
     assert "os.system" in names and "flask.request.args" in names
-    shape = re.compile(r"^[A-Za-z_][\w$-]*(\.[A-Za-z_][\w$-]*)*$")
+    shape = re.compile(r"^[A-Za-z_][\w$-]*(\.[A-Za-z_$][\w$-]*)*$")
     known_roots = {
         "builtins",
         "os",
@@ -224,6 +224,19 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "express",
         "validator",
         "koa",
+        "pg",
+        "mysql",
+        "mysql2",
+        "mariadb",
+        "sequelize",
+        "typeorm",
+        "knex",
+        "prisma",
+        "mongodb",
+        "mongoose",
+        "mongo-sanitize",
+        "sqlalchemy",
+        "flask_sqlalchemy",
     }
     known_roots |= {
         "_GET",

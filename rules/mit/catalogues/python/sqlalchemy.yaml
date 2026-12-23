@@ -1,0 +1,29 @@
+id: python.sqlalchemy
+language: python
+framework: sqlalchemy
+sinks:
+  - {id: python.sink.sql.sqlalchemy-text, symbol: sqlalchemy.text, arg: 0, context: sql, kwargs: [text]}
+  - {id: python.sink.sql.sqlalchemy-sql-text, symbol: sqlalchemy.sql.text, arg: 0, context: sql, kwargs: [text]}
+  - {id: python.sink.sql.sqlalchemy-expression-text, symbol: sqlalchemy.sql.expression.text, arg: 0, context: sql, kwargs: [text]}
+  - {id: python.sink.sql.sqlalchemy-literal-column, symbol: sqlalchemy.literal_column, arg: 0, context: sql, kwargs: [text]}
+  - {id: python.sink.sql.flask-sqlalchemy-text, symbol: flask_sqlalchemy.SQLAlchemy.text, arg: 0, context: sql, kwargs: [text], requires: [flask_sqlalchemy]}
+  - {id: python.sink.sql.sqlalchemy-session-execute, symbol: sqlalchemy.orm.Session.execute, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-session-scalars, symbol: sqlalchemy.orm.Session.scalars, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-session-scalar, symbol: sqlalchemy.orm.Session.scalar, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sink.sql.sqlalchemy-driver-sql, symbol: sqlalchemy.engine.Connection.exec_driver_sql, arg: 0, context: sql, kwargs: [statement], requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+sanitisers:
+  # methods whose arguments SQLAlchemy sends as bound parameters
+  - {id: python.sanitiser.sqlalchemy-bindparams, symbol: sqlalchemy.sql.ColumnElement.bindparams, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-params, symbol: sqlalchemy.sql.ColumnElement.params, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-values, symbol: sqlalchemy.sql.ColumnElement.values, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-filter-by, symbol: sqlalchemy.sql.ColumnElement.filter_by, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-in, symbol: sqlalchemy.sql.ColumnElement.in_, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-not-in, symbol: sqlalchemy.sql.ColumnElement.not_in, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-like, symbol: sqlalchemy.sql.ColumnElement.like, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-ilike, symbol: sqlalchemy.sql.ColumnElement.ilike, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-not-like, symbol: sqlalchemy.sql.ColumnElement.not_like, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-not-ilike, symbol: sqlalchemy.sql.ColumnElement.not_ilike, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-contains, symbol: sqlalchemy.sql.ColumnElement.contains, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-startswith, symbol: sqlalchemy.sql.ColumnElement.startswith, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-endswith, symbol: sqlalchemy.sql.ColumnElement.endswith, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}
+  - {id: python.sanitiser.sqlalchemy-between, symbol: sqlalchemy.sql.ColumnElement.between, covers: [sql], binds: true, requires: [sqlalchemy, flask_sqlalchemy, sqlmodel]}

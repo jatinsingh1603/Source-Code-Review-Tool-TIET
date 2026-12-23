@@ -25,11 +25,11 @@ entry_points:
     requires: [koa, koa-router, "@koa/router"]
     seeds: {params: first}
 sources:
-  - {id: javascript.koa.ctx-query, type: http_param, pattern: "ctx.query"}
-  - {id: javascript.koa.ctx-params, type: http_param, pattern: "ctx.params"}
+  - {id: javascript.koa.ctx-query, type: http_param, pattern: "ctx.query", covers: [nosql]}
+  - {id: javascript.koa.ctx-params, type: http_param, pattern: "ctx.params", covers: [nosql]}
   - {id: javascript.koa.ctx-request-body, type: http_body, pattern: "ctx.request.body"}
-  - {id: javascript.koa.ctx-request-query, type: http_param, pattern: "ctx.request.query"}
-  - {id: javascript.koa.ctx-headers, type: http_header, pattern: "ctx.headers"}
+  - {id: javascript.koa.ctx-request-query, type: http_param, pattern: "ctx.request.query", covers: [nosql]}
+  - {id: javascript.koa.ctx-headers, type: http_header, pattern: "ctx.headers", covers: [nosql]}
 sinks:
   - {id: javascript.sink.redirect.ctx-redirect, symbol: koa.Context.redirect, arg: 0, context: url}
   - {id: javascript.sink.path.ctx-attachment, symbol: koa.Context.attachment, arg: 0, context: path}

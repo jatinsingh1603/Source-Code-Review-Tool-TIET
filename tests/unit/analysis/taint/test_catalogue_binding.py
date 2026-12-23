@@ -79,6 +79,12 @@ def test_a_dotted_pattern_source_matches_a_javascript_place() -> None:
     assert bound.source_for_place(Place(base="req", steps=(".url",))) is None
 
 
+def test_a_module_with_a_capitalised_name_is_not_a_class() -> None:
+    code = "import xml.etree.ElementTree as ET\ndef f(p, x):\n    p.parse(x)\n    ET.parse(x)\n"
+    bound, found = binding(code)
+    assert [bound.sink_for(call) is not None for call in found] == [False, True]
+
+
 def test_typescript_uses_the_javascript_catalogues() -> None:
     module = lower_source("function f(req: Request) { exec(req.query.x); }\n", Language.TYPESCRIPT)
     assert Binding(shipped_catalogues(), module.aliases, "typescript").sources

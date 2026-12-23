@@ -133,6 +133,12 @@ of a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on 
 limits an entry to projects that import one of the listed packages. The taint engine reads both,
 and ``seeds`` for the parameters of an entry point.
 
+A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
+``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
+``skip_keys`` the keys below which nothing counts. A sanitiser with ``binds`` is a query-builder
+method that passes its arguments, not its receiver, to the driver as bound values. The
+``covers`` of a source are the contexts in which the value is harmless as it arrives.
+
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | `str` | yes | Entry id, referenced from rules and taint specs. |
@@ -141,11 +147,15 @@ and ``seeds`` for the parameters of an entry point.
 | `symbol` | `str | None` | no | Fully qualified dotted name, matched against the imports of the file. |
 | `pattern` | `str | None` | no | Code pattern that identifies the entry; use instead of `symbol`. |
 | `arg` | `int | None` | no | Index of the dangerous argument of a sink. |
-| `context` | `str | None` | no | Output context of a sink: html, html_attr, js, css, url, sql, shell, path, ldap, xpath, xml, header, log, template or deserialisation. |
-| `covers` | `tuple[str, ...]` | no | Contexts a sanitiser is adequate for; a sanitiser covers a sink only when the sink context is listed. |
+| `context` | `str | None` | no | Output context of a sink: html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template or deserialisation. |
+| `covers` | `tuple[str, ...]` | no | Contexts a sanitiser is adequate for; a sanitiser covers a sink only when the sink context is listed. For a source, the contexts in which the value is harmless as it arrives. |
 | `names` | `dict[str, tuple[str, ...]]` | no | For an entry-point pattern, the names a metavariable may stand for, for example `{VERB: [get, post]}`. |
 | `requires` | `tuple[str, ...]` | no | Packages of which the project must import at least one for the entry to apply; empty for always. |
 | `seeds` | `EntrySeeds | None` | no | For an entry point, the parameters that hold outside data (see `EntrySeeds`). |
+| `kwargs` | `tuple[str, ...]` | no | Keyword arguments of a sink that are dangerous, besides the one at `arg`. |
+| `keys` | `tuple[str, ...]` | no | For a sink that also takes an object, the only keys whose values are dangerous, such as `text`. |
+| `skip_keys` | `tuple[str, ...]` | no | Keys of an object argument, at any depth, whose values are harmless, such as `$eq`. |
+| `binds` | `bool` | no | True for a query-builder method that passes its arguments to the driver as bound values. |
 | `description` | `str` | no | What the entry is. |
 
 ## EntrySeeds

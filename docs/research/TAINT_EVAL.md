@@ -15,7 +15,7 @@ authorisation and IDOR are rule or semantic findings and are not scored here.
 
 ## Result
 
-Engine version 0.1.0.dev0, measured on 2026-12-12: recall 0.67, precision 0.80.
+Engine version 0.1.0.dev0, measured on 2026-12-23: recall 0.67, precision 0.80.
 The test fails if a later change gives a lower figure than the recorded one.
 
 | Measure | Value |

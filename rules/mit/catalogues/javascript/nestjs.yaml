@@ -21,7 +21,7 @@ entry_points:
       KIND: [Cron, Interval, Timeout]
     requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]
 sources:
-  - {id: javascript.nestjs.param, type: http_param, pattern: "@Param(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.param, type: http_param, pattern: "@Param(...) $X", covers: [nosql], requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.query, type: http_param, pattern: "@Query(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.body, type: http_body, pattern: "@Body(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
   - {id: javascript.nestjs.headers, type: http_header, pattern: "@Headers(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}

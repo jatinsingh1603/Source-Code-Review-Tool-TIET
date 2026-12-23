@@ -24,7 +24,7 @@ The flows are raw client data (invariant I2): they hold locations and symbols an
 
 import time
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, NamedTuple
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
@@ -58,8 +58,12 @@ from codekavach.analysis.taint.state import (
 )
 from codekavach.analysis.taint.strings import (
     NARROWING,
+    OBJECT_PARSERS,
     READ_METHODS,
     STRING_METHODS,
+    TEXT_CLEARS,
+    TEXT_OPERATIONS,
+    TEXT_STYLES,
     last_segment,
     operation_of,
 )
@@ -322,20 +326,62 @@ def _incoming(predecessors: tuple[int, ...], out: dict[int, TaintState]) -> Tain
 def _transfer(run: _Run, stmt: Stmt, state: TaintState, *, record: bool) -> None:
     run.budget.check()
     if isinstance(stmt, Assign):
-        facts = _eval(run, stmt.value, stmt.location, state)
-        if facts:
-            facts = with_step(facts, Step(TaintRole.PROPAGATOR, stmt.location, _note(stmt.value)))
-        state.write(stmt.target, facts)
+        _assign(run, stmt, state)
     elif isinstance(stmt, Call):
         _call(run, stmt, state, record=record)
     elif isinstance(stmt, Branch):
         _guard(run, stmt, state)
     elif isinstance(stmt, Unknown):
         _unknown(run, stmt, state)
-    elif isinstance(stmt, Return):
-        if record and stmt.value is not None:
-            location = stmt.location or run.function.location
-            run.returns = merge(run.returns, _eval(run, stmt.value, location, state))
+    elif isinstance(stmt, Return) and record and stmt.value is not None:
+        location = stmt.location or run.function.location
+        run.returns = merge(run.returns, _eval(run, stmt.value, location, state))
+
+
+def _assign(run: _Run, stmt: Assign, state: TaintState) -> None:
+    """Store the value; an object literal is stored member by member."""
+    step = Step(TaintRole.PROPAGATOR, stmt.location, _note(stmt.value))
+    pairs = _members_of(stmt.value, ())
+    if pairs is None:
+        facts = _eval(run, stmt.value, stmt.location, state)
+        state.write(stmt.target, with_step(facts, step) if facts else facts)
+        return
+    evaluated = [(names, _eval(run, value, stmt.location, state)) for names, value in pairs]
+    state.write(stmt.target, {})
+    for names, facts in evaluated:
+        place = stmt.target
+        for name in names:
+            place = place.extend(f".{name}", run.settings.max_access_path)
+        state.add(place, with_step(facts, step) if facts else facts)
+
+
+def _members_of(value: Expr, prefix: tuple[str, ...]) -> list[tuple[tuple[str, ...], Expr]] | None:
+    """The values of an object literal by member path; ``None`` for any other expression."""
+    if not isinstance(value, Op) or value.operator != "object":
+        return None
+    found: list[tuple[tuple[str, ...], Expr]] = []
+    for operand in value.operands:
+        key = _pair_key(operand)
+        if key is None or not _is_name(key) or not isinstance(operand, Op):
+            found.append((prefix, operand))
+            continue
+        inner = operand.operands[1]
+        nested = _members_of(inner, (*prefix, key))
+        found.extend(nested if nested is not None else [((*prefix, key), inner)])
+    return found
+
+
+def _is_name(key: str) -> bool:
+    """Whether an object key is written as a member name (``$eq`` is one in JavaScript)."""
+    return key.replace("$", "_").isidentifier()
+
+
+def _pair_key(value: Expr) -> str | None:
+    """The literal key of one ``key: value`` of an object literal."""
+    if not isinstance(value, Op) or value.operator != "pair" or len(value.operands) != 2:
+        return None
+    key = value.operands[0]
+    return key.shape if isinstance(key, Const) and key.kind == "str" else None
 
 
 def _note(value: Expr) -> str:
@@ -423,7 +469,8 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
         )
     if operation_of(expr) is None:  # a comparison yields a boolean
         return {}
-    return merge(*(_eval(run, operand, location, state) for operand in expr.operands))
+    facts = merge(*(_eval(run, operand, location, state) for operand in expr.operands))
+    return with_cleared(facts, TEXT_CLEARS) if facts and expr.style in TEXT_STYLES else facts
 
 
 def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Facts:
@@ -441,7 +488,7 @@ def _source_fact(entry: CatalogueEntry, location: Location, text: str) -> Facts:
     origin = f"{entry.id}@{location.start_line}:{location.start_col}"
     note = f"source {text}" if text else "source"
     step = Step(TaintRole.SOURCE, location, note[:120])
-    return {origin: Fact(value=Tainted(frozenset({label})), chain=(step,))}
+    return {origin: Fact(Tainted(frozenset({label})), (step,), cleared=frozenset(entry.covers))}
 
 
 def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
@@ -458,7 +505,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
             run.validators[call.result.text] = tested
     summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
     if record:
-        _record(run, call, args, kwargs, resolved=summary is not None)
+        _record(run, call, args, kwargs, state, resolved=summary is not None)
     result: Facts
     if source is not None:
         result = _source_fact(source, call.location, name)
@@ -471,8 +518,16 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
             return
     else:
         _mutate_receiver(run, call, method, args, kwargs, state)
+        binder = binding.binder_for(call)
+        if binder is not None:  # the driver receives these arguments apart from the query text
+            covers = frozenset(binder.covers)
+            args = [with_cleared(facts, covers) for facts in args]
+            kwargs = [(key, with_cleared(facts, covers)) for key, facts in kwargs]
         inputs = merge(receiver, *args, *(facts for _, facts in kwargs))
         result = _result(run, call, method, inputs)
+        if result and any(s.exact and s.kind == "sql" for s in binding.sinks_for(call)):
+            # ``execute(text(query))``: the text was reported where it became part of a query
+            result = with_cleared(result, frozenset({"sql"}))
     if call.result is not None:
         state.write(call.result, result)
 
@@ -515,6 +570,10 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     operation = STRING_METHODS.get(method)
     if operation is None and call.receiver is not None:
         operation = READ_METHODS.get(method)
+    if method in OBJECT_PARSERS:
+        inputs = {o: replace(f, cleared=f.cleared - TEXT_CLEARS) for o, f in inputs.items()}
+    if operation in TEXT_OPERATIONS:
+        inputs = with_cleared(inputs, TEXT_CLEARS)
     if operation is not None:
         return with_step(inputs, Step(TaintRole.PROPAGATOR, where, f"{operation} {method}"[:120]))
     if run.block_unknown:  # taint.unknown_callee = block: an unmodelled callee returns clean data
@@ -698,28 +757,71 @@ def _record(
     call: Call,
     args: list[Facts],
     kwargs: list[tuple[str, Facts]],
+    state: TaintState,
     *,
     resolved: bool,
 ) -> None:
-    sink = run.binding.sink_for(call)
-    if sink is None or (resolved and not sink.exact):
-        return  # a function of the project is judged by its own body, not by its method name
-    if sink.arg is not None:
-        wanted = [(sink.arg, args[sink.arg])] if sink.arg < len(args) else []
-    else:
-        wanted = [(index, facts) for index, facts in enumerate(args)]
-        wanted.extend((-1, facts) for _, facts in kwargs)
-    for index, facts in wanted:
-        for origin, fact in sorted(facts.items()):
-            if sink.context is not None and (
-                sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
-            ):
-                continue
-            key = (origin, f"{call.location.start_line}:{call.location.start_col}", index)
-            if key in run.seen:
-                continue
-            run.seen.add(key)
-            run.flows.append(_flow(origin, fact, sink, call, index))
+    for sink in run.binding.sinks_for(call):
+        if resolved and not sink.exact:
+            continue  # a function of the project is judged by its own body, not by its method name
+        for index, facts in _sink_inputs(run, call, sink, args, kwargs, state):
+            for origin, fact in sorted(facts.items()):
+                if sink.context is not None and (
+                    sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
+                ):
+                    continue
+                where = f"{call.location.start_line}:{call.location.start_col}"
+                key = (origin, where, f"{sink.kind}:{index}")
+                if key in run.seen:
+                    continue
+                run.seen.add(key)
+                run.flows.append(_flow(origin, fact, sink, call, index))
+
+
+def _sink_inputs(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run,
+    call: Call,
+    sink: SinkMatch,
+    args: list[Facts],
+    kwargs: list[tuple[str, Facts]],
+    state: TaintState,
+) -> list[tuple[int, Facts]]:
+    """The facts of the dangerous part of a sink call, by argument index (-1 for a keyword)."""
+    entry = sink.entry
+    named = [(-1, facts) for key, facts in kwargs if key in entry.kwargs]
+    if sink.arg is None:
+        if entry.kwargs:
+            return named
+        return [*enumerate(args), *((-1, facts) for _, facts in kwargs)]
+    if sink.arg >= len(args):
+        return named
+    facts = args[sink.arg]
+    if facts and (entry.keys or entry.skip_keys):
+        facts = _part_of(run, call.args[sink.arg], entry, call.location, state)
+    return [(sink.arg, facts), *named]
+
+
+def _part_of(
+    run: _Run, value: Expr, entry: CatalogueEntry, location: Location, state: TaintState
+) -> Facts:
+    """The facts of the members of an object argument that ``entry`` says are dangerous."""
+    if isinstance(value, Op) and value.operator == "object":
+        found: list[Facts] = []
+        for operand in value.operands:
+            key = _pair_key(operand)
+            if key is None or not isinstance(operand, Op):
+                found.append(_part_of(run, operand, entry, location, state))
+            elif key not in entry.skip_keys and (not entry.keys or key in entry.keys):
+                nested = operand.operands[1]
+                inner = entry.model_copy(update={"keys": ()})
+                found.append(_part_of(run, nested, inner, location, state))
+        return merge(*found)
+    if not isinstance(value, Place) or run.binding.source_for_place(value) is not None:
+        return _eval(run, value, location, state)
+    if entry.keys:
+        limit = run.settings.max_access_path
+        return merge(*(state.read(value.extend(f".{key}", limit)) for key in entry.keys))
+    return state.read_without(value, frozenset(entry.skip_keys))
 
 
 def _flow(origin: str, fact: Fact, sink: SinkMatch, call: Call, index: int) -> FlowWitness:

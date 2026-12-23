@@ -39,6 +39,7 @@ CONTEXTS: Final = (
     "css",
     "url",
     "sql",
+    "nosql",
     "shell",
     "path",
     "ldap",
@@ -49,7 +50,7 @@ CONTEXTS: Final = (
     "template",
     "deserialisation",
 )
-_SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_$-]*(\.[A-Za-z_][A-Za-z0-9_$-]*)*$")
+_SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_$-]*(\.[A-Za-z_$][A-Za-z0-9_$-]*)*$")
 
 
 class EntrySeeds(_RuleModel):
@@ -80,6 +81,12 @@ class CatalogueEntry(_RuleModel):
     ``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``
     limits an entry to projects that import one of the listed packages. The taint engine reads both,
     and ``seeds`` for the parameters of an entry point.
+
+    A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
+    ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
+    ``skip_keys`` the keys below which nothing counts. A sanitiser with ``binds`` is a query-builder
+    method that passes its arguments, not its receiver, to the driver as bound values. The
+    ``covers`` of a source are the contexts in which the value is harmless as it arrives.
     """
 
     id: str = Field(pattern=RULE_ID_PATTERN, max_length=128)
@@ -93,6 +100,10 @@ class CatalogueEntry(_RuleModel):
     names: dict[str, tuple[str, ...]] = Field(default_factory=dict, max_length=8)
     requires: tuple[str, ...] = Field(default=(), max_length=32)
     seeds: EntrySeeds | None = None
+    kwargs: tuple[str, ...] = Field(default=(), max_length=16)
+    keys: tuple[str, ...] = Field(default=(), max_length=16)
+    skip_keys: tuple[str, ...] = Field(default=(), max_length=16)
+    binds: bool = False
     description: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")

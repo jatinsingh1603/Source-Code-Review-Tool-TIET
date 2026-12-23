@@ -95,6 +95,20 @@ READ_METHODS: Final[dict[str, str]] = {
 }
 """Container reads: the result holds what the receiver held."""
 
+TEXT_CLEARS: Final = frozenset({"nosql"})
+"""What it means that a value is text: an operator such as ``{"$ne": null}`` needs an object."""
+
+TEXT_STYLES: Final = frozenset({*STRING_STYLES, "binary", "unary"})
+"""Operator styles whose result is text or a number whatever the operands were."""
+
+TEXT_OPERATIONS: Final = frozenset(
+    {"format", "join", "replace", "strip", "case", "convert", "pad", "repeat", "serialise"}
+)
+"""Operations of ``STRING_METHODS`` that return text; ``slice`` and ``concat`` also take lists."""
+
+OBJECT_PARSERS: Final = frozenset({"parse", "loads", "decode"})
+"""Methods that can turn text back into an object, which undoes ``TEXT_CLEARS``."""
+
 
 @dataclass(frozen=True, slots=True)
 class Narrowing:
@@ -105,8 +119,8 @@ class Narrowing:
 
 
 _NUMERIC: Final = Narrowing(
-    frozenset({"sql", "shell"}),
-    "a number or a boolean cannot carry quotes or shell metacharacters",
+    frozenset({"sql", "shell", "nosql"}),
+    "a number or a boolean cannot carry quotes, shell metacharacters or a query operator",
 )
 
 NARROWING: Final[dict[str, Narrowing]] = {

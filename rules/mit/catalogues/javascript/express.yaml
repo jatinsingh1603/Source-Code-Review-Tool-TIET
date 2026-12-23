@@ -18,10 +18,10 @@ entry_points:
     seeds: {params: first}
 sources:
   - {id: javascript.express.req-query, type: http_param, pattern: "req.query"}
-  - {id: javascript.express.req-params, type: http_param, pattern: "req.params"}
+  - {id: javascript.express.req-params, type: http_param, pattern: "req.params", covers: [nosql]}
   - {id: javascript.express.req-body, type: http_body, pattern: "req.body"}
   - {id: javascript.express.req-cookies, type: http_cookie, pattern: "req.cookies"}
-  - {id: javascript.express.req-headers, type: http_header, pattern: "req.headers"}
+  - {id: javascript.express.req-headers, type: http_header, pattern: "req.headers", covers: [nosql]}
 sinks:
   - {id: javascript.sink.html.res-send, symbol: express.Response.send, arg: 0, context: html}
   - {id: javascript.sink.html.res-write, symbol: express.Response.write, arg: 0, context: html}
