@@ -238,3 +238,44 @@ def test_an_output_directory_above_the_scan_root_hides_nothing(tmp_path: Path) -
     root.mkdir(parents=True)
     (root / "app.py").write_text("x = 1\n", encoding="utf-8")
     assert len(discover(root, Settings(), own_output=[tmp_path / "out", root])) == 1
+
+
+SCOPED = {
+    "legacy/a.py": "x = 1\n",
+    "services/api/a.py": "x = 1\n",
+    "services/api/tests/t.py": "x = 1\n",
+    "web/a.ts": "let x = 1;\n",
+}
+
+
+@pytest.mark.parametrize(
+    ("scan", "found"),
+    [
+        ({"exclude": ["legacy/**"]}, ["services/api/a.py", "services/api/tests/t.py", "web/a.ts"]),
+        ({"exclude": ["./legacy/", "**/*.ts", "tests"]}, ["services/api/a.py"]),
+        ({"include": ["services/**"]}, ["services/api/a.py", "services/api/tests/t.py"]),
+        ({"include": ["services"], "exclude": ["services/api/tests/**"]}, ["services/api/a.py"]),
+        ({"include": ["**/*.ts"]}, ["web/a.ts"]),
+    ],
+)
+def test_scan_include_and_exclude_decide_which_files_are_read(
+    scan: dict[str, list[str]], found: list[str]
+) -> None:
+    report = DiscoveryReport()
+    files = discover(make_tree(SCOPED), Settings.model_validate({"scan": scan}), report=report)
+    assert [f.path for f in files] == found
+    assert report.skipped[SkipReason.EXCLUDED] >= 1
+
+
+def test_the_globs_start_at_the_project_root_when_a_directory_below_it_is_scanned() -> None:
+    root = make_tree(SCOPED)
+    settings = Settings.model_validate({"scan": {"exclude": ["services/api/tests/**"]}})
+    files = discover(root / "services" / "api", settings, project_root=root)
+    assert [f.path for f in files] == ["a.py"]
+
+
+def test_scan_can_switch_off_the_gitignore_rules() -> None:
+    root = make_tree({".gitignore": "a.py\n", "a.py": "x = 1\n"})
+    assert "a.py" not in [f.path for f in discover(root, Settings())]
+    settings = Settings.model_validate({"scan": {"respect_gitignore": False}})
+    assert "a.py" in [f.path for f in discover(root, settings)]

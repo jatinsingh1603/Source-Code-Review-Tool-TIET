@@ -169,6 +169,7 @@ def make_engine_context(
     tmp_path: Path,
     *,
     engines: dict[str, object] | None = None,
+    scan: dict[str, object] | None = None,
     state: bool = False,
     files: Sequence[SourceFile] | None = None,
 ) -> RunContext:
@@ -176,7 +177,7 @@ def make_engine_context(
     project = tmp_path / "project"
     project.mkdir(exist_ok=True)
     (project / "app.py").write_text("print(1)\n", encoding="utf-8")
-    settings = Settings.model_validate({"engines": engines or {}})
+    settings = Settings.model_validate({"engines": engines or {}, "scan": scan or {}})
     ctx = make_run_context(
         settings=settings,
         project_root=project,

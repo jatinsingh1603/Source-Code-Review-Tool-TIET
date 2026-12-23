@@ -77,6 +77,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "taint.**",
     "plugins.**",
     "ingest.follow_symlinks",
+    "scan.follow_symlinks",
     "sca.enabled",
     "sca.min_severity",
     "sca.offline",

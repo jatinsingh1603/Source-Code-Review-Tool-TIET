@@ -381,3 +381,19 @@ def test_the_manifest_telemetry_opt_out_reaches_the_engine_process(tmp_path: Pat
     )
     assert sandbox.requests[0].env["DO_NOT_TRACK"] == "1"
     assert "DO_NOT_TRACK" not in " ".join(sandbox.requests[0].argv)
+
+
+def test_a_candidate_in_an_excluded_file_is_dropped(tmp_path: Path) -> None:
+    """An engine scans a copy of the whole tree; an excluded file must not reach a model by it."""
+    registry = EngineRegistry()
+    registry.register(FakeAdapter("good"))
+    ctx = make_engine_context(tmp_path, engines={"sandbox": {"mode": "subprocess"}})
+    make_stage(registry).run(ctx)
+    (found,) = candidates_of(ctx)
+    path = found.primary_location.path
+    (tmp_path / "again").mkdir()
+    other = make_engine_context(
+        tmp_path / "again", engines={"sandbox": {"mode": "subprocess"}}, scan={"exclude": [path]}
+    )
+    make_stage(registry).run(other)
+    assert candidates_of(other) == []

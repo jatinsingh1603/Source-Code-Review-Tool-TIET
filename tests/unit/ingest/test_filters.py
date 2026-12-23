@@ -5,10 +5,13 @@ negation, anchoring, directory-only and ``**``" test, plus the nested-``.gitigno
 re-inclusion case and ``.codekavachignore``.
 """
 
+from pathlib import Path
+
 import pytest
 
 from codekavach.config.models.ingest import IngestSettings
-from codekavach.ingest.filters import IgnoreSet
+from codekavach.config.models.root import Settings
+from codekavach.ingest.filters import IgnoreSet, ScanScope, globs_root
 from tests.support.synthetic import make_tree
 
 # (gitignore content, path, is_dir, expected ignored)
@@ -82,3 +85,13 @@ def test_excludes_setting_is_always_applied() -> None:
     assert ignore_set.matches("a.min.js", is_dir=False) is True
     assert ignore_set.matches("deep/nested/a.min.js", is_dir=False) is True
     assert ignore_set.matches("a.js", is_dir=False) is False
+
+
+def test_an_unpacked_archive_below_the_state_directory_starts_its_own_globs(tmp_path: Path) -> None:
+    """``.codekavach/**`` is excluded by default and must not hide what a scan unpacked there."""
+    state = tmp_path / ".codekavach"
+    root = state / "work" / "scan"
+    assert globs_root(root, tmp_path, state) is None
+    assert globs_root(tmp_path / "api", tmp_path, state) == tmp_path
+    assert ScanScope(Settings(), root, None).admits("app.py")
+    assert not ScanScope(Settings(), root, tmp_path).admits("app.py")

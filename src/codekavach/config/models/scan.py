@@ -7,7 +7,15 @@ from typing import Annotated, Literal
 
 from pydantic import Field, field_validator
 
-from codekavach.config.models.base import INVALID, SectionModel, StrList, bounds, in_range, volatile
+from codekavach.config.models.base import (
+    INVALID,
+    SectionModel,
+    StrList,
+    bounds,
+    in_range,
+    restricted,
+    volatile,
+)
 from codekavach.core.models import Severity
 
 # ``none`` (never ``never``) disables the threshold in every layer, profile and flag.
@@ -52,7 +60,9 @@ class ScanSettings(SectionModel):
         default=True, description="Skip files that the repository's .gitignore ignores."
     )
     follow_symlinks: bool = Field(
-        default=False, description="Follow symbolic links while discovering files."
+        default=False,
+        description="Follow symbolic links while discovering files.",
+        json_schema_extra=restricted(),
     )
     max_file_size_kb: Annotated[int, in_range(1, 102_400, "scan.max_file_size_kb")] = Field(
         default=1024,

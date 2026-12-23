@@ -20,7 +20,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, split_lines
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
 from codekavach.ingest.encoding import UndecodableFileError, decode
-from codekavach.ingest.filters import IgnoreSet
+from codekavach.ingest.filters import IgnoreSet, ScanScope
 from codekavach.ingest.langdetect import detect_language
 from codekavach.ingest.limits import (
     MAX_PATH_LENGTH,
@@ -99,7 +99,9 @@ def _walk(
     limits: IngestLimits,
     ignores: IgnoreSet,
     report: DiscoveryReport,
-    own_output: frozenset[Path] = frozenset(),
+    scope: ScanScope,
+    *,
+    own_output: frozenset[Path],
 ) -> list[tuple[Path, str]]:
     """Every readable, non-excluded file path, as ``(absolute_path, posix_rel_path)`` pairs."""
     accepted: list[tuple[Path, str]] = []
@@ -124,6 +126,9 @@ def _walk(
                     continue
             is_dir = entry.is_dir(follow_symlinks=limits.follow_symlinks)
             if is_dir and own_output and Path(entry.path).resolve() in own_output:
+                report.record(SkipReason.EXCLUDED)
+                continue
+            if scope.excludes(rel_path) if is_dir else not scope.admits(rel_path):
                 report.record(SkipReason.EXCLUDED)
                 continue
             if ignores.matches(rel_path, is_dir=is_dir):
@@ -186,6 +191,7 @@ def discover(
     on_candidate: Callable[[int, int], None] | None = None,
     report: DiscoveryReport | None = None,
     own_output: Sequence[Path] = (),
+    project_root: Path | None = None,
 ) -> list[SourceFile]:
     """Discover every readable, non-excluded text file under ``root``, sorted by path.
 
@@ -194,15 +200,25 @@ def discover(
     exception it raises (cancellation) propagates and stops the run. ``report`` receives the
     skip counts when given. ``own_output`` names the directories CodeKavach itself writes (reports
     and state): no setting brings them back, because a report of the last scan holds hashes and
-    evidence that would be reported as new findings.
+    evidence that would be reported as new findings. ``project_root`` is where the globs of
+    ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
 
     Raises:
         LimitExceededError: ``ingest.max_files`` or ``ingest.max_total_bytes`` was exceeded.
     """
-    limits = IngestLimits.from_settings(settings.ingest)
-    ignores = IgnoreSet.from_root(root, settings.ingest)
+    # ``[scan]`` and ``[ingest]`` both hold these two switches: either one can change the default.
+    ingest = settings.ingest.model_copy(
+        update={
+            "respect_gitignore": settings.ingest.respect_gitignore
+            and settings.scan.respect_gitignore,
+            "follow_symlinks": settings.ingest.follow_symlinks or settings.scan.follow_symlinks,
+        }
+    )
+    limits = IngestLimits.from_settings(ingest)
+    ignores = IgnoreSet.from_root(root, ingest)
+    scope = ScanScope(settings, root, project_root)
     report = report if report is not None else DiscoveryReport()
-    candidates = _walk(root, limits, ignores, report, _below(root, own_output))
+    candidates = _walk(root, limits, ignores, report, scope, own_output=_below(root, own_output))
 
     files: list[SourceFile] = []
     total_bytes = 0

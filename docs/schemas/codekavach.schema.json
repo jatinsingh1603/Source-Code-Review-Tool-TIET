@@ -3000,7 +3000,8 @@
           "default": false,
           "description": "Follow symbolic links while discovering files.",
           "title": "Follow Symlinks",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "include": {
           "description": "Glob patterns of files to include, relative to the project root.",

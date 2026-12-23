@@ -43,6 +43,7 @@ from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import StateLayout
 from codekavach.ingest.diff import resolve_diff
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
+from codekavach.ingest.filters import globs_root
 from codekavach.ingest.gitmeta import (
     GitMetadata,
     find_repository,
@@ -202,7 +203,7 @@ class IngestStage:
     """Discovers, filters and classifies the files of the scan target."""
 
     name = "ingest"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.TARGET})
     provides = frozenset({keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.INVENTORY})
     category = StageCategory.INGEST
@@ -229,11 +230,11 @@ class IngestStage:
         )
         if source.owns_root:
             root = _materialise(ctx, source, target, limits)
-            files = find(root)
+            files = find(root, project_root=globs_root(root, ctx.project_root, ctx.state_dir))
         else:
             with _scratch(ctx) as into:
                 root = source.materialise(target, limits=limits, into=into)
-                files = find(root)
+                files = find(root, project_root=globs_root(root, ctx.project_root, ctx.state_dir))
             _read_from_target(ctx, target)
         report.submodules_not_scanned = unfetched_submodules(root)
         if report.submodules_not_scanned:

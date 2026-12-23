@@ -9,6 +9,11 @@ segments. A nested ``.gitignore`` applies only to paths under its own directory;
 rule still applies everywhere below the root. ``.codekavachignore`` uses the identical grammar,
 is read once from the repository root regardless of ``ingest.respect_gitignore``, and is applied
 after the gitignore rules so a client can exclude a tracked path from review.
+
+``ScanScope`` is the other half: ``scan.include`` and ``scan.exclude`` (``--include`` and
+``--exclude``). An excluded file is not read, not analysed and never prepared for a model. The
+external engines scan a copy of the whole tree, so their stage asks the same scope about each
+candidate.
 """
 
 import re
@@ -16,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from codekavach.config.models.ingest import IngestSettings
+from codekavach.config.models.root import Settings
 
 CODEKAVACH_IGNORE_FILE = ".codekavachignore"
 GITIGNORE_FILE = ".gitignore"
@@ -172,3 +178,58 @@ class IgnoreSet:
             if rule.pattern.match(scoped):
                 ignored = not rule.negated
         return ignored
+
+
+def _scope_patterns(globs: list[str]) -> tuple[re.Pattern[str], ...]:
+    patterns = []
+    for glob in globs:
+        name = glob.removeprefix("./").strip("/")
+        patterns.append(_compile_pattern(name, anchored="/" in glob.removeprefix("./").rstrip("/")))
+    return tuple(patterns)
+
+
+def globs_root(root: Path, project_root: Path, state_dir: Path | None) -> Path | None:
+    """The project root when ``root`` is a directory of it, else ``None``.
+
+    An archive, a clone or standard input is unpacked below the state directory, which usually
+    lies in the project. Its files are not the project's, so the globs start at its own root.
+    """
+    if state_dir is not None and root.resolve().is_relative_to(state_dir.resolve()):
+        return None
+    return project_root
+
+
+def _hit(patterns: tuple[re.Pattern[str], ...], rel_path: str) -> bool:
+    """Whether a pattern matches the path or a directory above it."""
+    parts = rel_path.split("/")
+    paths = ["/".join(parts[:count]) for count in range(len(parts), 0, -1)]
+    return any(pattern.match(path) for pattern in patterns for path in paths)
+
+
+class ScanScope:
+    """What ``scan.include`` and ``scan.exclude`` admit, for paths below one scan root.
+
+    The globs are relative to the project root. ``root`` may be a directory below it (``codekavach
+    scan services/api``), so a path is compared as the project names it and as the scan does.
+    """
+
+    def __init__(self, settings: Settings, root: Path, project_root: Path | None = None) -> None:
+        self._include = _scope_patterns(settings.scan.include)
+        self._exclude = _scope_patterns(settings.scan.exclude)
+        self._prefix = ""
+        if project_root is not None and root.resolve().is_relative_to(project_root.resolve()):
+            below = root.resolve().relative_to(project_root.resolve()).as_posix()
+            self._prefix = "" if below == "." else f"{below}/"
+
+    def _names(self, rel_path: str) -> tuple[str, ...]:
+        return (rel_path, self._prefix + rel_path) if self._prefix else (rel_path,)
+
+    def excludes(self, rel_path: str) -> bool:
+        """True when ``scan.exclude`` names ``rel_path`` or a directory above it."""
+        return any(_hit(self._exclude, name) for name in self._names(rel_path))
+
+    def admits(self, rel_path: str) -> bool:
+        """True when the file ``rel_path`` is included and not excluded."""
+        return not self.excludes(rel_path) and any(
+            _hit(self._include, name) for name in self._names(rel_path)
+        )

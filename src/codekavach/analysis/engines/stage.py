@@ -44,6 +44,7 @@ from codekavach.core.models import Candidate, Language
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory
+from codekavach.ingest.filters import ScanScope, globs_root
 from codekavach.ingest.models import SourceFile
 
 UNKNOWN_ID_WARNING: Final = "engine_unknown_id"
@@ -132,6 +133,8 @@ class AnalyseEnginesStage:
             )
         finally:
             remove_view(scratch)
+        project = globs_root(ctx.source_root, ctx.project_root, ctx.state_dir)
+        scope = ScanScope(ctx.config, ctx.source_root, project)
         found: list[Candidate] = []
         for done, run in enumerate(runs, start=1):
             _log.info(
@@ -150,7 +153,8 @@ class AnalyseEnginesStage:
                 )
             if run.status != "skipped" and (run.status != "ok" or run.error_code):
                 ctx.fail_item(run.engine, run.error_code or CODE_ERROR)
-            found.extend(run.candidates)
+            # An engine scans a copy of the whole tree, also the files the scan leaves out.
+            found.extend(c for c in run.candidates if scope.admits(c.primary_location.path))
             ctx.emit_progress(done, len(runs), "engines")
         for note in sandboxes.notes:
             ctx.warn(note)

@@ -40,7 +40,7 @@ What to scan and how.
 | `scan.include` | list[str] | `["**/*"]` | `CODEKAVACH_SCAN__INCLUDE` |  | Glob patterns of files to include, relative to the project root. |
 | `scan.exclude` | list[str] | see note 1 | `CODEKAVACH_SCAN__EXCLUDE` |  | Glob patterns of files to exclude, relative to the project root. |
 | `scan.respect_gitignore` | bool | `true` | `CODEKAVACH_SCAN__RESPECT_GITIGNORE` |  | Skip files that the repository's .gitignore ignores. |
-| `scan.follow_symlinks` | bool | `false` | `CODEKAVACH_SCAN__FOLLOW_SYMLINKS` | tighten-only | Follow symbolic links while discovering files. |
+| `scan.follow_symlinks` | bool | `false` | `CODEKAVACH_SCAN__FOLLOW_SYMLINKS` | restricted, tighten-only | Follow symbolic links while discovering files. |
 | `scan.max_file_size_kb` | int | `1024` | `CODEKAVACH_SCAN__MAX_FILE_SIZE_KB` |  | Largest file, in kilobytes, that is analysed. |
 | `scan.max_files` | int | `50000` | `CODEKAVACH_SCAN__MAX_FILES` |  | Largest number of files that is analysed. |
 | `scan.max_total_size_mb` | int | `2048` | `CODEKAVACH_SCAN__MAX_TOTAL_SIZE_MB` |  | Largest total size, in megabytes, of the analysed files. |
