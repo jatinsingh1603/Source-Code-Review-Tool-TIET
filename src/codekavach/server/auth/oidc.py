@@ -3,7 +3,9 @@
 Owning epic: E32.
 
 Nothing here runs unless ``CODEKAVACH_OIDC_ISSUER``, ``CODEKAVACH_OIDC_CLIENT_ID`` and
-``CODEKAVACH_OIDC_CLIENT_SECRET`` are set (each also readable from a ``*_FILE``). The flow is the
+``CODEKAVACH_OIDC_CLIENT_SECRET`` are set (each also readable from a ``*_FILE``) and
+``CODEKAVACH_OIDC_ALLOWED_DOMAINS`` says who may sign in: e-mail domains, or ``*`` for everyone the
+issuer vouches for, which suits an issuer that serves one organisation only. The flow is the
 authorisation-code flow with PKCE (S256), ``state`` and ``nonce``; the implicit flow is not
 offered and no token is passed on to another service. The server contacts the issuer to read its
 discovery document and key set (cached for an hour) and to exchange the code: identity traffic
@@ -34,7 +36,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 
-from codekavach.server.auth.google import Pending, SsoError, _env, _items
+from codekavach.server.auth.google import ANYONE, Pending, SsoError, _env, _items
 from codekavach.server.rbac import Role
 
 ISSUER_ENV: Final = "CODEKAVACH_OIDC_ISSUER"
@@ -80,12 +82,39 @@ class OidcConfig:
         return f"OidcConfig(issuer={self.issuer!r}, client_id={self.client_id!r})"
 
     def allows(self, email: str) -> bool:
-        """Whether ``email`` may sign in: anyone with a verified address when no domain is set."""
-        return not self.allowed_domains or email.rpartition("@")[2] in self.allowed_domains
+        """Whether ``email`` may sign in: nobody when no domain is listed."""
+        return ANYONE in self.allowed_domains or (
+            email.lower().rpartition("@")[2] in self.allowed_domains
+        )
+
+    def describe(self) -> str:
+        """One line for the start-up banner: who may sign in, never the secret."""
+        who = (
+            "anyone the issuer vouches for"
+            if ANYONE in self.allowed_domains
+            else ", ".join(self.allowed_domains) or "nobody"
+        )
+        return f"on for {who} at {self.issuer} (new accounts: {self.default_role})"
+
+
+def off_reason(environ: Mapping[str, str] | None = None) -> str | None:
+    """Why configured issuer credentials do not switch the sign-in on, or ``None``."""
+    env = os.environ if environ is None else environ
+    if not all(_env(env, name) for name in (ISSUER_ENV, CLIENT_ID_ENV, CLIENT_SECRET_ENV)):
+        return None
+    if _items(env.get(ALLOWED_DOMAINS_ENV, "")):
+        return None
+    return (
+        f"OFF: nobody is allowed yet; set {ALLOWED_DOMAINS_ENV} "
+        f"({ANYONE} admits anyone the issuer vouches for)"
+    )
 
 
 def from_env(environ: Mapping[str, str] | None = None) -> OidcConfig | None:
-    """The settings from the environment; ``None`` (feature off) unless all three are set."""
+    """The settings from the environment; ``None`` (feature off) unless they are complete.
+
+    Complete means an issuer, a client id, a client secret and an allow-list (``off_reason``).
+    """
     env = os.environ if environ is None else environ
     issuer = _env(env, ISSUER_ENV).rstrip("/")
     client_id = _env(env, CLIENT_ID_ENV)
@@ -94,6 +123,8 @@ def from_env(environ: Mapping[str, str] | None = None) -> OidcConfig | None:
         return None
     if not issuer.startswith("https://"):
         raise ValueError(f"{ISSUER_ENV} must be an https:// URL")
+    if off_reason(env) is not None:
+        return None
     role = env.get(DEFAULT_ROLE_ENV, "").strip().lower()
     return OidcConfig(
         issuer=issuer,

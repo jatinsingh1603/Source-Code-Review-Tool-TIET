@@ -12,10 +12,18 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from codekavach.server.auth.google import SsoError
-from codekavach.server.auth.oidc import OidcConfig, Provider, from_env, verify_id_token
+from codekavach.server.auth.oidc import (
+    OidcConfig,
+    Provider,
+    from_env,
+    off_reason,
+    verify_id_token,
+)
 
 ISSUER = "https://id.example.test"
-CONFIG = OidcConfig(issuer=ISSUER, client_id="codekavach", client_secret="s3cret")
+CONFIG = OidcConfig(
+    issuer=ISSUER, client_id="codekavach", client_secret="s3cret", allowed_domains=("*",)
+)
 RSA_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 EC_KEY = ec.generate_private_key(ec.SECP256R1())
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -137,6 +145,13 @@ def test_clock_skew_and_domain_rules() -> None:
     assert caught.value.code == "not_allowed"
 
 
+def test_an_empty_allow_list_refuses_a_stranger() -> None:
+    closed = Provider(OidcConfig(ISSUER, "codekavach", "s3cret"), fetch)
+    with pytest.raises(SsoError) as caught:
+        verify_id_token(closed, token(claims()), "n-1", now=NOW)
+    assert caught.value.code == "not_allowed"
+
+
 def test_discovery_must_name_the_configured_issuer() -> None:
     def lying(url: str) -> Mapping[str, Any]:
         return {**fetch(url), "issuer": "https://other.test"} if "well-known" in url else jwks()
@@ -151,11 +166,19 @@ def test_settings_from_the_environment() -> None:
     env = {
         "CODEKAVACH_OIDC_ISSUER": f"{ISSUER}/",
         "CODEKAVACH_OIDC_CLIENT_ID": "codekavach",
-        "CODEKAVACH_OIDC_CLIENT_SECRET": "s3cret",
+        "CODEKAVACH_OIDC_CLIENT_SECRET": "s3cret",  # pragma: allowlist secret
         "CODEKAVACH_OIDC_DEFAULT_ROLE": "developer",
     }
+    # Without a list of domains nobody is allowed, so the sign-in stays off and says why.
+    assert from_env(env) is None
+    assert "CODEKAVACH_OIDC_ALLOWED_DOMAINS" in str(off_reason(env))
+    assert off_reason({}) is None
+    env["CODEKAVACH_OIDC_ALLOWED_DOMAINS"] = "Example.org"
     config = from_env(env)
     assert config is not None and config.issuer == ISSUER and config.default_role == "developer"
-    assert "s3cret" not in repr(config)
+    assert "s3cret" not in repr(config) and "s3cret" not in config.describe()
+    assert config.allows("asha@example.org") and not config.allows("asha@other.test")
+    everyone = from_env({**env, "CODEKAVACH_OIDC_ALLOWED_DOMAINS": "*"})
+    assert everyone is not None and everyone.allows("asha@other.test")
     with pytest.raises(ValueError, match="https"):
         from_env({**env, "CODEKAVACH_OIDC_ISSUER": "http://id.example.test"})

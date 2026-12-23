@@ -35,12 +35,34 @@ secrets:
       optional: true
     - name: CODEKAVACH_AGENTROUTER_API_KEY
       optional: true
+    # Optional: the client secrets of Google and OpenID Connect sign-in (see `env` below).
+    - name: CODEKAVACH_GOOGLE_CLIENT_SECRET
+      optional: true
+    - name: CODEKAVACH_OIDC_CLIENT_SECRET
+      optional: true
 
 # Plain (non-secret) environment.
 env:
   CODEKAVACH_LOG_FORMAT: json
   # Set to "airgapped" to disable every remote provider and integration.
   # CODEKAVACH_PROFILE: airgapped
+  # The URL people open the dashboard at (the ingress host with its scheme).
+  CODEKAVACH_PUBLIC_URL: ""
+  # Optional Google sign-in: needs the client ID, CODEKAVACH_GOOGLE_CLIENT_SECRET in the Secret, and
+  # a domain or an address ("*" admits any verified Google account). Otherwise it stays off.
+  CODEKAVACH_GOOGLE_CLIENT_ID: ""
+  CODEKAVACH_GOOGLE_ALLOWED_DOMAINS: ""
+  CODEKAVACH_GOOGLE_ALLOWED_EMAILS: ""
+  CODEKAVACH_GOOGLE_DEFAULT_ROLE: ""
+  # Optional OpenID Connect sign-in: needs the issuer (https), the client ID,
+  # CODEKAVACH_OIDC_CLIENT_SECRET in the Secret, and the allowed domains ("*" admits everyone the
+  # issuer vouches for). Otherwise it stays off. The network policy below must also admit the
+  # issuer's addresses (or Google's): add them under networkPolicy.providerEgress.
+  CODEKAVACH_OIDC_ISSUER: ""
+  CODEKAVACH_OIDC_CLIENT_ID: ""
+  CODEKAVACH_OIDC_ALLOWED_DOMAINS: ""
+  CODEKAVACH_OIDC_DEFAULT_ROLE: ""
+  CODEKAVACH_OIDC_NAME: ""
 
 serviceAccount:
   create: true

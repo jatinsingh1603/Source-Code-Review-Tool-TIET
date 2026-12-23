@@ -308,8 +308,9 @@ tokens with the owner's role.
 ## OpenID Connect sign-in
 
 Off unless `CODEKAVACH_OIDC_ISSUER` (https), `CODEKAVACH_OIDC_CLIENT_ID` and
-`CODEKAVACH_OIDC_CLIENT_SECRET` are set (each also as `*_FILE`). Optional:
-`CODEKAVACH_OIDC_ALLOWED_DOMAINS` (comma-separated), `CODEKAVACH_OIDC_DEFAULT_ROLE` (default
+`CODEKAVACH_OIDC_CLIENT_SECRET` are set (each also as `*_FILE`) and
+`CODEKAVACH_OIDC_ALLOWED_DOMAINS` (comma-separated) says who may sign in; `*` admits everyone the
+issuer vouches for. Optional: `CODEKAVACH_OIDC_DEFAULT_ROLE` (default
 `viewer`), `CODEKAVACH_OIDC_NAME` (the button's label) and `CODEKAVACH_PUBLIC_URL`. Register
 `<public URL>/api/v1/auth/oidc/callback` with the issuer.
 

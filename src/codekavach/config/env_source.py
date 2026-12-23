@@ -55,6 +55,21 @@ RESERVED_ENV: frozenset[str] = frozenset(
         # E32/E39: the dashboard server and its container (compose sets these for every process)
         "CODEKAVACH_ADMIN_PASSWORD",
         "CODEKAVACH_AGENTROUTER_API_KEY",
+        "CODEKAVACH_DEV",
+        "CODEKAVACH_GOOGLE_ALLOWED_DOMAINS",
+        "CODEKAVACH_GOOGLE_ALLOWED_EMAILS",
+        "CODEKAVACH_GOOGLE_CLIENT_ID",
+        "CODEKAVACH_GOOGLE_CLIENT_SECRET",
+        "CODEKAVACH_GOOGLE_CLIENT_SECRET_FILE",
+        "CODEKAVACH_GOOGLE_DEFAULT_ROLE",
+        "CODEKAVACH_OIDC_ALLOWED_DOMAINS",
+        "CODEKAVACH_OIDC_CLIENT_ID",
+        "CODEKAVACH_OIDC_CLIENT_SECRET",
+        "CODEKAVACH_OIDC_CLIENT_SECRET_FILE",
+        "CODEKAVACH_OIDC_DEFAULT_ROLE",
+        "CODEKAVACH_OIDC_ISSUER",
+        "CODEKAVACH_OIDC_NAME",
+        "CODEKAVACH_PUBLIC_URL",
         "CODEKAVACH_SERVER_DATABASE_URL",
         "CODEKAVACH_SERVER_DATA_DIR",
         "CODEKAVACH_SERVER_INVARIANTS_REPORT",
@@ -105,6 +120,37 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         "CODEKAVACH_AGENTROUTER_API_KEY": (  # pragma: allowlist secret
             "Secret: API key of the agentrouter provider."
         ),
+        "CODEKAVACH_DEV": "Server: allow the Vite development server through CORS when true.",
+        "CODEKAVACH_GOOGLE_ALLOWED_DOMAINS": "Server: e-mail domains that may sign in with Google.",
+        "CODEKAVACH_GOOGLE_ALLOWED_EMAILS": (
+            "Server: e-mail addresses that may sign in with Google."
+        ),
+        "CODEKAVACH_GOOGLE_CLIENT_ID": "Server: OAuth client id of the Google sign-in.",
+        "CODEKAVACH_GOOGLE_CLIENT_SECRET": (  # pragma: allowlist secret
+            "Secret: OAuth client secret of the Google sign-in."
+        ),
+        "CODEKAVACH_GOOGLE_CLIENT_SECRET_FILE": (  # pragma: allowlist secret
+            "Server: file that holds the Google client secret."
+        ),
+        "CODEKAVACH_GOOGLE_DEFAULT_ROLE": (
+            "Server: role of an account made by a first Google sign-in."
+        ),
+        "CODEKAVACH_OIDC_ALLOWED_DOMAINS": (
+            "Server: e-mail domains that may sign in with OpenID Connect."
+        ),
+        "CODEKAVACH_OIDC_CLIENT_ID": "Server: client id registered with the OpenID Connect issuer.",
+        "CODEKAVACH_OIDC_CLIENT_SECRET": (  # pragma: allowlist secret
+            "Secret: client secret of the OpenID Connect sign-in."
+        ),
+        "CODEKAVACH_OIDC_CLIENT_SECRET_FILE": (  # pragma: allowlist secret
+            "Server: file that holds the OpenID Connect client secret."
+        ),
+        "CODEKAVACH_OIDC_DEFAULT_ROLE": (
+            "Server: role of an account made by a first OpenID sign-in."
+        ),
+        "CODEKAVACH_OIDC_ISSUER": "Server: https URL of the OpenID Connect issuer.",
+        "CODEKAVACH_OIDC_NAME": "Server: label of the OpenID Connect button.",
+        "CODEKAVACH_PUBLIC_URL": "Server: URL people open the dashboard at, behind a proxy.",
         "CODEKAVACH_SERVER_DATABASE_URL": "Server: PostgreSQL URL to use instead of SQLite.",
         "CODEKAVACH_SERVER_DATA_DIR": "Server: data directory (the --data-dir option).",
         "CODEKAVACH_SERVER_INVARIANTS_REPORT": "Server: JUnit XML of the recorded privacy suite.",

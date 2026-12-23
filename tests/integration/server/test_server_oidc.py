@@ -22,7 +22,8 @@ API = "/api/v1"
 def test_sign_in_links_the_identity_and_refuses_a_bad_state(tmp_path: Path) -> None:
     config = ServerConfig(
         data_dir=tmp_path, ui_dir=None, workers=1, seed=False,
-        oidc=OidcConfig(ISSUER, "codekavach", "s3cret", public_url="http://testserver"),
+        oidc=OidcConfig(ISSUER, "codekavach", "s3cret", ("example.org",),
+                        public_url="http://testserver"),
     )  # fmt: skip
     app = create_app(config)
     nonces: list[str] = []

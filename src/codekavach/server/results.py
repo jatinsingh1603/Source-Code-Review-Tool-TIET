@@ -37,6 +37,9 @@ _KIND_OF: Final = {"SECRET": "secret", "PII": "pii", "TERM": "literal"}
 SERVER_ONLY_VARIABLES: Final = (
     "CODEKAVACH_ADMIN_PASSWORD",
     "CODEKAVACH_SERVER_",
+    "CODEKAVACH_GOOGLE_",
+    "CODEKAVACH_OIDC_",
+    "CODEKAVACH_PUBLIC_URL",
     "CODEKAVACH_DEV",
 )
 

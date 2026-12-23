@@ -448,6 +448,13 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_AGENTROUTER_API_KEY` | Secret: API key of the agentrouter provider. |
 | `CODEKAVACH_CONFIG` | Configuration file to use instead of the discovered project file. |
 | `CODEKAVACH_DEBUG` | Print tracebacks and debug logs on stderr. |
+| `CODEKAVACH_DEV` | Server: allow the Vite development server through CORS when true. |
+| `CODEKAVACH_GOOGLE_ALLOWED_DOMAINS` | Server: e-mail domains that may sign in with Google. |
+| `CODEKAVACH_GOOGLE_ALLOWED_EMAILS` | Server: e-mail addresses that may sign in with Google. |
+| `CODEKAVACH_GOOGLE_CLIENT_ID` | Server: OAuth client id of the Google sign-in. |
+| `CODEKAVACH_GOOGLE_CLIENT_SECRET` | Secret: OAuth client secret of the Google sign-in. |
+| `CODEKAVACH_GOOGLE_CLIENT_SECRET_FILE` | Server: file that holds the Google client secret. |
+| `CODEKAVACH_GOOGLE_DEFAULT_ROLE` | Server: role of an account made by a first Google sign-in. |
 | `CODEKAVACH_HOME` | Directory of the user configuration, state and trust store. |
 | `CODEKAVACH_JSON` | Write machine-readable JSON to stdout (the --json option). |
 | `CODEKAVACH_LOG_FORMAT` | Format of log events on stderr: console or json. |
@@ -457,6 +464,13 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_NO_COLOR` | Disable colour in terminal output. |
 | `CODEKAVACH_NO_USER_CONFIG` | Ignore the user configuration file when true. |
 | `CODEKAVACH_OFFLINE` | Open no connection outside this machine (the --offline option). |
+| `CODEKAVACH_OIDC_ALLOWED_DOMAINS` | Server: e-mail domains that may sign in with OpenID Connect. |
+| `CODEKAVACH_OIDC_CLIENT_ID` | Server: client id registered with the OpenID Connect issuer. |
+| `CODEKAVACH_OIDC_CLIENT_SECRET` | Secret: client secret of the OpenID Connect sign-in. |
+| `CODEKAVACH_OIDC_CLIENT_SECRET_FILE` | Server: file that holds the OpenID Connect client secret. |
+| `CODEKAVACH_OIDC_DEFAULT_ROLE` | Server: role of an account made by a first OpenID sign-in. |
+| `CODEKAVACH_OIDC_ISSUER` | Server: https URL of the OpenID Connect issuer. |
+| `CODEKAVACH_OIDC_NAME` | Server: label of the OpenID Connect button. |
 | `CODEKAVACH_ORG_POLICY` | Organisation policy file, applied after any system policy. |
 | `CODEKAVACH_ORG_POLICY_PUBKEY` | Public key for organisation policy signatures. |
 | `CODEKAVACH_ORG_POLICY_SHA256` | SHA-256 that the organisation policy file must match. |
@@ -464,6 +478,7 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_PRIVACY_LEVEL` | Privacy level for this run (the --privacy-level option). |
 | `CODEKAVACH_PROFILE` | Name of the profile to apply (for example demo or ci). |
 | `CODEKAVACH_PROVIDER` | LLM provider id to use (the --provider option). |
+| `CODEKAVACH_PUBLIC_URL` | Server: URL people open the dashboard at, behind a proxy. |
 | `CODEKAVACH_QUIET` | Print only results and errors (the --quiet option). |
 | `CODEKAVACH_SERVER_DATABASE_URL` | Server: PostgreSQL URL to use instead of SQLite. |
 | `CODEKAVACH_SERVER_DATA_DIR` | Server: data directory (the --data-dir option). |

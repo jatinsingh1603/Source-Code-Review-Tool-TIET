@@ -110,7 +110,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
                 f"  admin login: admin / {DEFAULT_ADMIN_PASSWORD}  (default; change it in Users)"
                 if config.admin_password == DEFAULT_ADMIN_PASSWORD
                 else f"  admin login: admin / (password from {ADMIN_PASSWORD_ENV})",
-                *([f"  Google sign-in: {config.google.describe()}"] if config.google else []),
+                *_sign_in_lines(config),
             ]
         ),
         err=True,
@@ -125,6 +125,17 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
+
+
+def _sign_in_lines(config: "ServerConfig") -> list[str]:
+    """Who may sign in with each single sign-on, or why a configured one stays off."""
+    from codekavach.server.auth import google, oidc  # noqa: PLC0415
+
+    states = (
+        ("Google sign-in", config.google.describe() if config.google else google.off_reason()),
+        ("OpenID Connect sign-in", config.oidc.describe() if config.oidc else oidc.off_reason()),
+    )
+    return [f"  {name}: {state}" for name, state in states if state]
 
 
 def _run_worker(config: "ServerConfig") -> None:

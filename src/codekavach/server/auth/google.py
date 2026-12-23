@@ -3,10 +3,13 @@
 Owning epic: E32.
 
 Nothing here runs unless ``CODEKAVACH_GOOGLE_CLIENT_ID`` and ``CODEKAVACH_GOOGLE_CLIENT_SECRET``
-are both set. When they are, the server contacts ``oauth2.googleapis.com`` once per sign-in to
-exchange the authorisation code. That is identity traffic about the person signing in: it carries
-no source code, does not pass through the code egress transport and is not written to the egress
-ledger. The client secret, the code and the tokens are never logged.
+are both set and the operator has said who may sign in: a domain, an address, or ``*`` for every
+verified Google account. Without that choice the feature stays off, because a forgotten allow-list
+would let anyone with a Google account read the findings. When it is on, the server contacts
+``oauth2.googleapis.com`` once per sign-in to exchange the authorisation code. That is identity
+traffic about the person signing in: it carries no source code, does not pass through the code
+egress transport and is not written to the egress ledger. The client secret, the code and the
+tokens are never logged.
 
 The ID token is read from the token endpoint's TLS response, which OpenID Connect Core 3.1.3.7
 accepts in place of a signature check; issuer, audience, expiry, nonce and ``email_verified`` are
@@ -44,6 +47,7 @@ STATE_COOKIE: Final = "ck_google_sso"
 STATE_TTL_SECONDS: Final = 600
 TOKEN_TIMEOUT_SECONDS: Final = 10.0
 MAX_USERNAME: Final = 64
+ANYONE: Final = "*"  # the explicit choice to admit every verified account
 JWT_PARTS: Final = 3
 
 # ``exchange(config, code, verifier, redirect_uri)`` returns the token endpoint's JSON.
@@ -92,29 +96,45 @@ class GoogleSso:
         return f"GoogleSso(client_id={self.client_id!r}, client_secret=<hidden>)"
 
     def allows(self, email: str) -> bool:
-        """Whether ``email`` may sign in: anyone when no domain and no address is listed."""
-        if not self.allowed_domains and not self.allowed_emails:
+        """Whether ``email`` may sign in: nobody when no domain and no address is listed."""
+        if ANYONE in self.allowed_domains or ANYONE in self.allowed_emails:
             return True
         address = email.lower()
         return address in self.allowed_emails or address.rpartition("@")[2] in self.allowed_domains
 
     def describe(self) -> str:
         """One line for the start-up banner: who may sign in, never the secret."""
-        allowed = ", ".join((*self.allowed_domains, *self.allowed_emails))
-        if allowed:
-            return f"on for {allowed} (new accounts: {self.default_role})"
-        return (
-            f"on for ANY verified Google account (new accounts: {self.default_role}); "
-            f"set {ALLOWED_DOMAINS_ENV} or {ALLOWED_EMAILS_ENV} to restrict it"
-        )
+        entries = (*self.allowed_domains, *self.allowed_emails)
+        if ANYONE in entries:
+            return (
+                f"on for ANY verified Google account (new accounts: {self.default_role}); "
+                f"name domains in {ALLOWED_DOMAINS_ENV} instead of {ANYONE} to restrict it"
+            )
+        return f"on for {', '.join(entries) or 'nobody'} (new accounts: {self.default_role})"
+
+
+def off_reason(environ: Mapping[str, str] | None = None) -> str | None:
+    """Why configured Google credentials do not switch the sign-in on, or ``None``."""
+    env = os.environ if environ is None else environ
+    if not _env(env, CLIENT_ID_ENV) or not _env(env, CLIENT_SECRET_ENV):
+        return None
+    if _items(env.get(ALLOWED_DOMAINS_ENV, "")) or _items(env.get(ALLOWED_EMAILS_ENV, "")):
+        return None
+    return (
+        f"OFF: nobody is allowed yet; set {ALLOWED_DOMAINS_ENV} or {ALLOWED_EMAILS_ENV} "
+        f"({ANYONE} admits any verified Google account)"
+    )
 
 
 def from_env(environ: Mapping[str, str] | None = None) -> GoogleSso | None:
-    """The settings from the environment; ``None`` (feature off) unless id and secret are set."""
+    """The settings from the environment; ``None`` (feature off) unless they are complete.
+
+    Complete means a client id, a client secret and an allow-list (``off_reason``).
+    """
     env = os.environ if environ is None else environ
     client_id = _env(env, CLIENT_ID_ENV)
     client_secret = _env(env, CLIENT_SECRET_ENV)
-    if not client_id or not client_secret:
+    if not client_id or not client_secret or off_reason(env) is not None:
         return None
     role = env.get(DEFAULT_ROLE_ENV, "").strip().lower()
     return GoogleSso(

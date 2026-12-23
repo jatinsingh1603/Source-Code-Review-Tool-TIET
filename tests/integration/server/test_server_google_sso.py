@@ -34,6 +34,8 @@ def _config(tmp_path: Any, sso: google.GoogleSso | None, attempts: int = 1000) -
 
 
 def _sso(**changes: Any) -> google.GoogleSso:
+    if not {"allowed_domains", "allowed_emails"} & set(changes):
+        changes["allowed_domains"] = (google.ANYONE,)
     # pragma: allowlist nextline secret
     return google.GoogleSso(client_id=CLIENT_ID, client_secret="test-secret-value", **changes)
 
@@ -225,6 +227,28 @@ def test_failures_redirect_with_a_short_code(
     response = flow(**changes)
     assert response.status_code == 302
     assert response.headers["location"] == f"{BASE}/login?sso_error={code}"
+
+
+def test_an_empty_allow_list_refuses_a_stranger(flow: Flow) -> None:
+    refused = flow(_sso(allowed_domains=()))
+    assert refused.headers["location"] == f"{BASE}/login?sso_error=not_allowed"
+
+
+def test_credentials_without_an_allow_list_leave_google_sign_in_off() -> None:
+    env = {
+        google.CLIENT_ID_ENV: CLIENT_ID,
+        # pragma: allowlist nextline secret
+        google.CLIENT_SECRET_ENV: "test-secret-value",
+    }
+    assert google.from_env(env) is None
+    reason = google.off_reason(env)
+    assert reason is not None and google.ALLOWED_DOMAINS_ENV in reason
+    assert google.off_reason({}) is None  # not configured at all: nothing to say
+    chosen = google.from_env({**env, google.ALLOWED_EMAILS_ENV: "asha@example.edu"})
+    assert chosen is not None
+    assert chosen.allows("Asha@Example.edu") and not chosen.allows("eve@example.edu")
+    everyone = google.from_env({**env, google.ALLOWED_DOMAINS_ENV: "*"})
+    assert everyone is not None and everyone.allows("stranger@gmail.com")
 
 
 def test_disallowed_domain_is_refused_and_allowed_one_passes(flow: Flow) -> None:

@@ -38,6 +38,22 @@ x-server-env: &server-env
   CODEKAVACH_AGENTROUTER_API_KEY: ${CODEKAVACH_AGENTROUTER_API_KEY:-}
   # Secret value read from .env at run time; empty = generated once in the data volume.
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
+  # Optional Google sign-in (docs/guide/deploy.md). Off while the client ID or secret is empty, or
+  # while neither a domain nor an address is allowed. The client secret is a secret value read at
+  # run time; the other four are plain values.
+  CODEKAVACH_GOOGLE_CLIENT_ID: ${CODEKAVACH_GOOGLE_CLIENT_ID:-}
+  CODEKAVACH_GOOGLE_CLIENT_SECRET: ${CODEKAVACH_GOOGLE_CLIENT_SECRET:-}
+  CODEKAVACH_GOOGLE_ALLOWED_DOMAINS: ${CODEKAVACH_GOOGLE_ALLOWED_DOMAINS:-}
+  CODEKAVACH_GOOGLE_ALLOWED_EMAILS: ${CODEKAVACH_GOOGLE_ALLOWED_EMAILS:-}
+  CODEKAVACH_GOOGLE_DEFAULT_ROLE: ${CODEKAVACH_GOOGLE_DEFAULT_ROLE:-}
+  # Optional OpenID Connect sign-in (docs/guide/deploy.md). Off while the issuer, the client ID, the
+  # client secret or the list of allowed domains is empty. The client secret is a secret value.
+  CODEKAVACH_OIDC_ISSUER: ${CODEKAVACH_OIDC_ISSUER:-}
+  CODEKAVACH_OIDC_CLIENT_ID: ${CODEKAVACH_OIDC_CLIENT_ID:-}
+  CODEKAVACH_OIDC_CLIENT_SECRET: ${CODEKAVACH_OIDC_CLIENT_SECRET:-}
+  CODEKAVACH_OIDC_ALLOWED_DOMAINS: ${CODEKAVACH_OIDC_ALLOWED_DOMAINS:-}
+  CODEKAVACH_OIDC_DEFAULT_ROLE: ${CODEKAVACH_OIDC_DEFAULT_ROLE:-}
+  CODEKAVACH_OIDC_NAME: ${CODEKAVACH_OIDC_NAME:-}
   # Plain value: the URL people open the dashboard at, behind a proxy.
   CODEKAVACH_PUBLIC_URL: ${CODEKAVACH_PUBLIC_URL:-}
 

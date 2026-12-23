@@ -38,6 +38,8 @@ Hosted and organisation installations sign people in through their own identity 
 
 **Availability.** Off unless `CODEKAVACH_OIDC_ISSUER`, `CODEKAVACH_OIDC_CLIENT_ID` and `CODEKAVACH_OIDC_CLIENT_SECRET` (or their `_FILE` forms) are all set. When off, the sign-in routes answer 404.
 
+**Who may sign in (added 2026-12-23, #290).** `CODEKAVACH_OIDC_ALLOWED_DOMAINS` must name a domain or `*`; without it the feature stays off and the start-up banner says why. For an issuer that serves one organisation `*` is the natural value, but the server cannot tell such an issuer from a public one, so the operator states it.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: single sign-on with any standard issuer, with the ID token's signature checked against the issuer's keys.

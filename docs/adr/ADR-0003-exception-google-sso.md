@@ -38,6 +38,8 @@ The server offers "Sign in with Google" (OpenID Connect, authorisation-code flow
 
 **Availability.** Off unless `CODEKAVACH_GOOGLE_CLIENT_ID` and `CODEKAVACH_GOOGLE_CLIENT_SECRET` (or their `_FILE` forms) are both set. When off, the sign-in routes answer 404.
 
+**Who may sign in (added 2026-12-23, #290).** The operator must name a domain, an address or `*`. With credentials and no such choice the feature stays off and the start-up banner says why. The first version admitted every verified Google account in that case, so a forgotten setting opened the server to anyone. Refusing to start was considered and rejected: it would also take down the local sign-in of an installation that is being upgraded, which protects nobody further.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: federated sign-in without a second general-purpose network path.
@@ -49,7 +51,7 @@ The server offers "Sign in with Google" (OpenID Connect, authorisation-code flow
 - `.importlinter`: contract `i1-single-egress` lists `codekavach.server.auth.google -> httpx` in `ignore_imports`.
 - `tests/unit/repo/test_importlinter_config.py` pins the full list of modules granted an exception.
 - `tests/privacy/test_import_contracts.py` plants a network import in another server module and checks that the contract still breaks.
-- `tests/integration/server/test_server_google_sso.py` covers the off state, the request sent to the token endpoint (mocked) and the failure paths.
+- `tests/integration/server/test_server_google_sso.py` covers the off state, the empty allow-list, the explicit `*`, the request sent to the token endpoint (mocked) and the failure paths.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)
 

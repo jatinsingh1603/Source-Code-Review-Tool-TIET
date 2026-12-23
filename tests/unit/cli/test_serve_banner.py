@@ -57,6 +57,26 @@ def test_google_sign_in_is_announced_without_its_secret(
     monkeypatch.setenv("CODEKAVACH_GOOGLE_CLIENT_SECRET", "banner-client-secret-value")
     monkeypatch.delenv("CODEKAVACH_GOOGLE_ALLOWED_DOMAINS", raising=False)
     monkeypatch.delenv("CODEKAVACH_GOOGLE_ALLOWED_EMAILS", raising=False)
+    closed = _banner(tmp_path / "closed", monkeypatch, capsys)
+    assert "Google sign-in: OFF: nobody is allowed yet" in closed
+    monkeypatch.setenv("CODEKAVACH_GOOGLE_ALLOWED_DOMAINS", "*")
     out = _banner(tmp_path / "on", monkeypatch, capsys)
     assert "Google sign-in: on for ANY verified Google account" in out
+    assert "banner-client-secret-value" not in closed
     assert "banner-client-secret-value" not in out
+
+
+def test_openid_connect_without_an_allow_list_is_announced_as_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("CODEKAVACH_OIDC_ISSUER", "https://id.example.test")
+    monkeypatch.setenv("CODEKAVACH_OIDC_CLIENT_ID", "codekavach")
+    # pragma: allowlist nextline secret
+    monkeypatch.setenv("CODEKAVACH_OIDC_CLIENT_SECRET", "banner-issuer-secret-value")
+    monkeypatch.delenv("CODEKAVACH_OIDC_ALLOWED_DOMAINS", raising=False)
+    closed = _banner(tmp_path / "closed", monkeypatch, capsys)
+    assert "OpenID Connect sign-in: OFF: nobody is allowed yet" in closed
+    monkeypatch.setenv("CODEKAVACH_OIDC_ALLOWED_DOMAINS", "example.org")
+    out = _banner(tmp_path / "on", monkeypatch, capsys)
+    assert "OpenID Connect sign-in: on for example.org at https://id.example.test" in out
+    assert "banner-issuer-secret-value" not in closed + out
