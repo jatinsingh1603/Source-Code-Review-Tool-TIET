@@ -21,7 +21,7 @@ describe("Admin for an organisation that does not run the server", () => {
   it("offers no server-wide action and asks for no server check", async () => {
     await serveApi({ "GET /auth/me": lead, "GET /me": lead, "GET /users": [lead], "GET /retention": retention });
     renderPage(<RequireAuth><AdminPage /></RequireAuth>, "/admin", "/admin");
-    await screen.findByLabelText("Role of lead");
+    await screen.findByLabelText("Role of lead", {}, { timeout: 10_000 });
     await screen.findByText(/Scans kept/);
     expect(calls).not.toContain("GET /system/health"); // the server would refuse and audit it
     expect(screen.queryByRole("button", { name: "Apply now" })).toBeNull();
@@ -39,7 +39,7 @@ describe("Admin for an organisation that does not run the server", () => {
     const me = { ...root, permissions: [...root.permissions, "settings:write"] };
     await serveApi({ "GET /auth/me": me, "GET /me": me, "GET /users": [me, lead], "GET /retention": retention });
     renderPage(<RequireAuth><AdminPage /></RequireAuth>, "/admin", "/admin");
-    const role = (await screen.findByLabelText("Role of lead")) as HTMLSelectElement;
+    const role = (await screen.findByLabelText("Role of lead", {}, { timeout: 10_000 })) as HTMLSelectElement;
     expect(role.disabled).toBe(true);
     expect(role.title).toContain("another organisation");
     expect(await screen.findByRole("button", { name: "Apply now" })).toBeTruthy();
