@@ -152,8 +152,8 @@ When a provider answers 400 or 422, the request is sent once more in another for
 CodeKavach ships no price list, because prices change and differ per contract ([ADR-0013](../adr/0013-prices-are-not-shipped.md)). A cost limit therefore needs what you pay, in US dollars per million tokens:
 
 ```toml
-[llm.providers.primary]
-kind = "anthropic"
+[llm.providers.claude]
+preset = "anthropic"
 api_key = "env:ANTHROPIC_API_KEY"
 model = "claude-sonnet-5-6"
 price_input_per_mtok = 2.0     # an example; enter the prices of your contract
