@@ -1,0 +1,1 @@
+`scan.max_file_size_kb`, `scan.max_files` and `scan.max_total_size_mb` now limit what a scan reads; they had no effect. The keys of the same meaning in `[ingest]` apply too, and the lower limit counts. The default of `scan.max_file_size_kb` is 5120, so nothing that was read before is left out.

@@ -3021,8 +3021,8 @@
           "x-ck-volatile": true
         },
         "max_file_size_kb": {
-          "default": 1024,
-          "description": "Largest file, in kilobytes, that is analysed.",
+          "default": 5120,
+          "description": "Largest file, in kilobytes (1024 bytes), that is read; ingest.max_file_size_bytes applies too and the lower limit counts.",
           "maximum": 102400,
           "minimum": 1,
           "title": "Max File Size Kb",
@@ -3030,7 +3030,7 @@
         },
         "max_files": {
           "default": 50000,
-          "description": "Largest number of files that is analysed.",
+          "description": "Largest number of files a scan reads, else it stops; ingest.max_files applies too and the lower limit counts.",
           "maximum": 5000000,
           "minimum": 1,
           "title": "Max Files",
@@ -3038,7 +3038,7 @@
         },
         "max_total_size_mb": {
           "default": 2048,
-          "description": "Largest total size, in megabytes, of the analysed files.",
+          "description": "Largest total size, in megabytes (1024 kilobytes), of the files a scan reads, else it stops; ingest.max_total_bytes applies too and the lower limit counts.",
           "maximum": 1048576,
           "minimum": 1,
           "title": "Max Total Size Mb",

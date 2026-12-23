@@ -10,6 +10,7 @@ own (CWE-400, CWE-409 precaution, not a fix for a published vulnerability).
 from enum import StrEnum
 
 from codekavach.config.models.ingest import IngestSettings
+from codekavach.config.models.root import Settings
 
 
 class LimitKind(StrEnum):
@@ -41,6 +42,7 @@ class SkipReason(StrEnum):
 
 
 MAX_PATH_LENGTH = 4096
+KIB = 1024
 
 
 class LimitExceededError(Exception):
@@ -110,3 +112,21 @@ class IngestLimits:
             excludes=tuple(settings.excludes),
             legacy_encoding=settings.legacy_encoding,
         )
+
+
+def effective_ingest(settings: Settings) -> IngestSettings:
+    """The ``[ingest]`` guards of a scan together with the ``[scan]`` keys of the same meaning.
+
+    Of two limits the lower one counts, so neither section can lift what the other sets. Either
+    switch can turn ``.gitignore`` off or the following of symbolic links on.
+    """
+    ingest, scan = settings.ingest, settings.scan
+    return ingest.model_copy(
+        update={
+            "max_file_size_bytes": min(ingest.max_file_size_bytes, scan.max_file_size_kb * KIB),
+            "max_files": min(ingest.max_files, scan.max_files),
+            "max_total_bytes": min(ingest.max_total_bytes, scan.max_total_size_mb * KIB * KIB),
+            "respect_gitignore": ingest.respect_gitignore and scan.respect_gitignore,
+            "follow_symlinks": ingest.follow_symlinks or scan.follow_symlinks,
+        }
+    )

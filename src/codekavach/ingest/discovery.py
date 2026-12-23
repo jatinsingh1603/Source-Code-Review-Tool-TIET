@@ -30,6 +30,7 @@ from codekavach.ingest.limits import (
     LimitExceededError,
     LimitKind,
     SkipReason,
+    effective_ingest,
 )
 from codekavach.ingest.models import FileInventory, SourceFile
 
@@ -211,16 +212,10 @@ def discover(
     the globs of ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
 
     Raises:
-        LimitExceededError: ``ingest.max_files`` or ``ingest.max_total_bytes`` was exceeded.
+        LimitExceededError: the limit on the number of files or on their total size was exceeded
+            (the lower of the ``[ingest]`` and the ``[scan]`` one).
     """
-    # ``[scan]`` and ``[ingest]`` both hold these two switches: either one can change the default.
-    ingest = settings.ingest.model_copy(
-        update={
-            "respect_gitignore": settings.ingest.respect_gitignore
-            and settings.scan.respect_gitignore,
-            "follow_symlinks": settings.ingest.follow_symlinks or settings.scan.follow_symlinks,
-        }
-    )
+    ingest = effective_ingest(settings)
     limits = IngestLimits.from_settings(ingest)
     ignores = IgnoreSet.from_root(root, ingest)
     scope = ScanScope(settings, root, project_root)

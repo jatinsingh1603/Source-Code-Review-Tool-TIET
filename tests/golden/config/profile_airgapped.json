@@ -447,7 +447,7 @@
       "**/*"
     ],
     "jobs": 0,
-    "max_file_size_kb": 1024,
+    "max_file_size_kb": 5120,
     "max_files": 50000,
     "max_total_size_mb": 2048,
     "respect_gitignore": true,

@@ -52,7 +52,7 @@ from codekavach.ingest.gitmeta import (
     read_git_metadata,
     unfetched_submodules,
 )
-from codekavach.ingest.limits import IngestLimits
+from codekavach.ingest.limits import IngestLimits, effective_ingest
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
 from codekavach.ingest.sources.base import Source
@@ -217,7 +217,7 @@ class IngestStage:
         """Write ``files`` and ``languages`` for the target in the ``scan.target`` artefact."""
         target, options = _target_of(ctx)
         source = select_source(target, options)
-        limits = IngestLimits.from_settings(ctx.config.ingest)
+        limits = IngestLimits.from_settings(effective_ingest(ctx.config))
         throttle = ProgressThrottle()
 
         def checkpoint(done: int, total: int) -> None:

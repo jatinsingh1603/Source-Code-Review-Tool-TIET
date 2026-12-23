@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "b0d6237e437f9dc875234e340c2f625105b29b141dd860a4f5d4edfb76ae4200",
+  "fingerprint": "436cfb7d6d9d12e9e13ba8964cb926ba5b74645c03adadd2f0614df01af70d5f",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -2061,7 +2061,7 @@
         "**/*"
       ],
       "jobs": 0,
-      "max_file_size_kb": 1024,
+      "max_file_size_kb": 5120,
       "max_files": 50000,
       "max_total_size_mb": 2048,
       "respect_gitignore": true,

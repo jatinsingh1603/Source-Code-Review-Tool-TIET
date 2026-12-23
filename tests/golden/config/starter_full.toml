@@ -32,11 +32,11 @@ name = "payments-api"
 # respect_gitignore = true
 #~ Follow symbolic links while discovering files.
 # follow_symlinks = false
-#~ Largest file, in kilobytes, that is analysed.
-# max_file_size_kb = 1024
-#~ Largest number of files that is analysed.
+#~ Largest file, in kilobytes (1024 bytes), that is read; ingest.max_file_size_bytes applies too and the lower limit counts.
+# max_file_size_kb = 5120
+#~ Largest number of files a scan reads, else it stops; ingest.max_files applies too and the lower limit counts.
 # max_files = 50000
-#~ Largest total size, in megabytes, of the analysed files.
+#~ Largest total size, in megabytes (1024 kilobytes), of the files a scan reads, else it stops; ingest.max_total_bytes applies too and the lower limit counts.
 # max_total_size_mb = 2048
 #~ Number of parallel workers; 0 means the number of CPUs.
 # jobs = 0

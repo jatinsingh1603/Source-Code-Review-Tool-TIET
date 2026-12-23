@@ -28,7 +28,7 @@ def test_scan_defaults() -> None:
     assert scan.exclude == DEFAULT_EXCLUDE
     assert scan.respect_gitignore is True
     assert scan.follow_symlinks is False
-    assert scan.max_file_size_kb == 1024
+    assert scan.max_file_size_kb == 5120
     assert scan.max_files == 50_000
     assert scan.max_total_size_mb == 2048
     assert scan.jobs == 0

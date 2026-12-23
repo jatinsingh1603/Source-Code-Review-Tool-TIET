@@ -41,9 +41,9 @@ What to scan and how.
 | `scan.exclude` | list[str] | see note 1 | `CODEKAVACH_SCAN__EXCLUDE` |  | Glob patterns of files to exclude, relative to the project root. |
 | `scan.respect_gitignore` | bool | `true` | `CODEKAVACH_SCAN__RESPECT_GITIGNORE` |  | Skip files that the repository's .gitignore ignores. |
 | `scan.follow_symlinks` | bool | `false` | `CODEKAVACH_SCAN__FOLLOW_SYMLINKS` | restricted, tighten-only | Follow symbolic links while discovering files. |
-| `scan.max_file_size_kb` | int | `1024` | `CODEKAVACH_SCAN__MAX_FILE_SIZE_KB` |  | Largest file, in kilobytes, that is analysed. |
-| `scan.max_files` | int | `50000` | `CODEKAVACH_SCAN__MAX_FILES` |  | Largest number of files that is analysed. |
-| `scan.max_total_size_mb` | int | `2048` | `CODEKAVACH_SCAN__MAX_TOTAL_SIZE_MB` |  | Largest total size, in megabytes, of the analysed files. |
+| `scan.max_file_size_kb` | int | `5120` | `CODEKAVACH_SCAN__MAX_FILE_SIZE_KB` |  | Largest file, in kilobytes (1024 bytes), that is read; ingest.max_file_size_bytes applies too and the lower limit counts. |
+| `scan.max_files` | int | `50000` | `CODEKAVACH_SCAN__MAX_FILES` |  | Largest number of files a scan reads, else it stops; ingest.max_files applies too and the lower limit counts. |
+| `scan.max_total_size_mb` | int | `2048` | `CODEKAVACH_SCAN__MAX_TOTAL_SIZE_MB` |  | Largest total size, in megabytes (1024 kilobytes), of the files a scan reads, else it stops; ingest.max_total_bytes applies too and the lower limit counts. |
 | `scan.jobs` | int | `0` | `CODEKAVACH_SCAN__JOBS` | volatile | Number of parallel workers; 0 means the number of CPUs. |
 | `scan.timeout_seconds` | int | `3600` | `CODEKAVACH_SCAN__TIMEOUT_SECONDS` | volatile | Wall-clock limit of a whole scan, in seconds. |
 | `scan.skip_stages` | list[str] | `[]` | `CODEKAVACH_SCAN__SKIP_STAGES` | tighten-only | Pipeline stages to skip, by their stage name. |

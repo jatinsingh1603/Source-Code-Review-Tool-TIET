@@ -12,7 +12,12 @@ from codekavach.config.models.root import Settings
 from codekavach.core.models import Language, split_lines
 from codekavach.core.store.written import RECORD, record_reports, written_reports
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
-from codekavach.ingest.limits import LimitExceededError, LimitKind, SkipReason
+from codekavach.ingest.limits import (
+    LimitExceededError,
+    LimitKind,
+    SkipReason,
+    effective_ingest,
+)
 from codekavach.ingest.models import SourceFile
 from tests.support.synthetic import make_hostile_tree, make_tree
 
@@ -296,3 +301,28 @@ def test_scan_can_switch_off_the_gitignore_rules() -> None:
     assert "a.py" not in [f.path for f in discover(root, Settings())]
     settings = Settings.model_validate({"scan": {"respect_gitignore": False}})
     assert "a.py" in [f.path for f in discover(root, settings)]
+
+
+def test_the_scan_section_limits_apply_like_the_ingest_ones() -> None:
+    root = make_tree({"big.py": "x = 1\n" * 400, "a.py": "x = 1\n", "b.py": "y = 2\n"})
+    report = DiscoveryReport()
+    small = Settings.model_validate({"scan": {"max_file_size_kb": 2}})
+    assert [f.path for f in discover(root, small, report=report)] == ["a.py", "b.py"]
+    assert report.skipped == {SkipReason.TOO_LARGE: 1}
+    with pytest.raises(LimitExceededError) as raised:
+        discover(root, Settings.model_validate({"scan": {"max_files": 2}}))
+    assert (raised.value.kind, raised.value.budget) == (LimitKind.FILE_COUNT, 2)
+    heavy = make_tree({f"f{n}.py": "x = 1\n" * 50_000 for n in range(4)})
+    with pytest.raises(LimitExceededError) as raised:
+        discover(heavy, Settings.model_validate({"scan": {"max_total_size_mb": 1}}))
+    assert raised.value.kind is LimitKind.TOTAL_BYTES
+
+
+def test_of_two_limits_the_lower_one_counts_and_the_defaults_change_nothing() -> None:
+    untouched = effective_ingest(Settings())
+    assert untouched == IngestSettings()
+    both = Settings.model_validate(
+        {"scan": {"max_file_size_kb": 10_000, "max_files": 9}, "ingest": {"max_files": 5}}
+    )
+    assert effective_ingest(both).max_file_size_bytes == 5_000_000
+    assert effective_ingest(both).max_files == 5

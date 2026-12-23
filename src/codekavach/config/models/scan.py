@@ -65,18 +65,21 @@ class ScanSettings(SectionModel):
         json_schema_extra=restricted(),
     )
     max_file_size_kb: Annotated[int, in_range(1, 102_400, "scan.max_file_size_kb")] = Field(
-        default=1024,
-        description="Largest file, in kilobytes, that is analysed.",
+        default=5120,
+        description="Largest file, in kilobytes (1024 bytes), that is read; "
+        "ingest.max_file_size_bytes applies too and the lower limit counts.",
         json_schema_extra=bounds(1, 102_400),
     )
     max_files: Annotated[int, in_range(1, 5_000_000, "scan.max_files")] = Field(
         default=50_000,
-        description="Largest number of files that is analysed.",
+        description="Largest number of files a scan reads, else it stops; "
+        "ingest.max_files applies too and the lower limit counts.",
         json_schema_extra=bounds(1, 5_000_000),
     )
     max_total_size_mb: Annotated[int, in_range(1, 1_048_576, "scan.max_total_size_mb")] = Field(
         default=2048,
-        description="Largest total size, in megabytes, of the analysed files.",
+        description="Largest total size, in megabytes (1024 kilobytes), of the files a scan "
+        "reads, else it stops; ingest.max_total_bytes applies too and the lower limit counts.",
         json_schema_extra=bounds(1, 1_048_576),
     )
     jobs: Annotated[int, in_range(0, 256, "scan.jobs")] = Field(

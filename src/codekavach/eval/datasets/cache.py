@@ -47,7 +47,7 @@ from codekavach.core.resources import shipped_dir
 from codekavach.eval.datasets.layouts import Dataset, DatasetError, load_dataset
 from codekavach.eval.datasets.registry import DatasetSpec
 from codekavach.eval.groundtruth import GroundTruthItem, GroundTruthSet
-from codekavach.ingest.limits import IngestLimits
+from codekavach.ingest.limits import IngestLimits, effective_ingest
 from codekavach.ingest.sources.archive import safe_extract
 
 if TYPE_CHECKING:
@@ -217,7 +217,7 @@ def _unpack(spec: DatasetSpec, downloads: Path, meta: Path, settings: Settings) 
     staging = Path(tempfile.mkdtemp(prefix=".unpack-", dir=meta))
     try:
         target = staging / "corpus"
-        limits = IngestLimits.from_settings(settings.ingest)
+        limits = IngestLimits.from_settings(effective_ingest(settings))
         for index, artefact in enumerate(spec.artefacts):
             part = staging / f"part-{index}"
             safe_extract(downloads / artefact.filename, part, limits)
