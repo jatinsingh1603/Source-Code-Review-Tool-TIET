@@ -67,6 +67,7 @@ LLM_NEUTRAL_ALLOWLIST: Mapping[str, str] = {
     "UntrustedText": "a str type that cleans provider answers; it carries no client input",
     "ReviewProvenance": "which request produced a verdict: names, hashes and counts, no text",
     "MAX_LINE": "an integer bound on cited line numbers; no client data",
+    "offer_supported_context": "narrows the context kinds of an answer schema; no client data",
 }
 # Files under src/codekavach/llm/ allowed to read files, with the written justification for each.
 # Paths are relative to the repository root. Neither reads client data: one reads a template that
