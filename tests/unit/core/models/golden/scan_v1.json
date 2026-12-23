@@ -92,6 +92,7 @@
     "context_expansions": 0,
     "taint_calls_blocked": null,
     "taint_functions_unsummarised": 0,
+    "taint_functions_skipped": 0,
     "egress": {
       "requests_sent": 0,
       "requests_blocked": 0,

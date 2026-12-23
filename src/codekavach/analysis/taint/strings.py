@@ -192,14 +192,16 @@ def last_segment(callee_text: str) -> str:
 
 
 _LABEL: Final = re.compile(
-    r"(?:new )?(?:[\w$@]|\?\.|\.#?|!|\(\)|\[\*?\]|\(\.{3}\)|\[\.{3}\]|'\.{3}')+"
+    r"(?:new )?(?:'\.{3}'\Z|(?:'\.{3}')?"
+    r"(?:[\w$@!]|\??\.#?|\((?:\.{3})?\)|\[(?:\*|\.{3})?\])+)"
 )
 _NAME: Final = re.compile(r"[^\W\d][\w$]*|\$[\w$]*")
+_METHOD: Final = re.compile(r"\.([^\W\d][\w$]*)\Z")
 _CLOSING: Final = {"(": ")", "[": "]", "{": "}"}
 _NOT_CODE: Final = re.compile(
     r"/\*.*?(?:\*/|\Z)|//[^\n]*|(?<!\.)#[^\n]*"
     r"|(?:\b[A-Za-z]{1,2})?(?:\"{3}.*?(?:\"{3}|\Z)|'{3}.*?(?:'{3}|\Z))"
-    r"|(?:\b[A-Za-z]{1,2})?(?:\"(?:\\.|[^\"\\])*(?:\"|\Z)|'(?:\\.|[^'\\])*(?:'|\Z)|`(?:\\.|[^`\\])*(?:`|\Z))",
+    r"|(?:\b[A-Za-z]{1,2})?(?:\"(?:\\(?:.|\Z)|[^\"\\])*(?:\"|\Z)|'(?:\\(?:.|\Z)|[^'\\])*(?:'|\Z)|`(?:\\(?:.|\Z)|[^`\\])*(?:`|\Z))",
     re.DOTALL,
 )
 
@@ -209,7 +211,8 @@ def callee_label(callee_text: str) -> str:
 
     A callee is kept as source text for matching, and that text can hold a whole expression:
     ``connect("db.example.test").execute`` becomes ``connect(...).execute``. A text that is still
-    not a chain of names is reduced to its last name, or to ``function`` when it has none.
+    not a chain of names is reduced to its last name, or to ``function`` when it has none that is
+    surely code.
     """
     if _LABEL.fullmatch(callee_text):
         return callee_text
@@ -232,6 +235,9 @@ def callee_label(callee_text: str) -> str:
     label = "".join(kept)
     if _LABEL.fullmatch(label):
         return label
+    if "'" in label:  # quotes that did not pair up: a bare word may come from inside a literal
+        method = _METHOD.search(label)
+        return method[1] if method else "function"
     return _last_name(label)
 
 

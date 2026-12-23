@@ -301,6 +301,13 @@
       "description": "Calls to unknown functions that taint.unknown_callee = block treated as returning clean data; null when tainted data was followed through them (E17-03).",
       "title": "Taint Calls Blocked"
     },
+    "taint_functions_skipped": {
+      "default": 0,
+      "description": "Functions too large or too slow for data-flow analysis, not looked into.",
+      "minimum": 0,
+      "title": "Taint Functions Skipped",
+      "type": "integer"
+    },
     "taint_functions_unsummarised": {
       "default": 0,
       "description": "Functions left out of the data-flow analysis across calls (E17-03).",

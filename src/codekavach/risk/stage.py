@@ -128,12 +128,11 @@ def _context_figures(ctx: RunContext) -> tuple[int, int]:
     return int(rows.get("context_rounds")), int(rows.get("context_expansions"))
 
 
-def _taint_coverage(ctx: RunContext) -> tuple[int | None, int]:
-    """The calls taint analysis blocked and the functions it left out, as the stage recorded."""
+def _taint_coverage(ctx: RunContext) -> TaintCoverage:
+    """What taint analysis did not follow, as its stage recorded; nothing when it did not run."""
     if not ctx.artefacts.has(keys.TAINT_COVERAGE):
-        return None, 0
-    record = ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
-    return record.calls_blocked, record.functions_unsummarised
+        return TaintCoverage()
+    return ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
 
 
 def _totals(ctx: RunContext) -> EgressTotals:
@@ -390,7 +389,7 @@ class RateStage:
             ctx.artefacts.get_list(keys.FILES, SourceFile) if ctx.artefacts.has(keys.FILES) else []
         )
         rounds, expansions = _context_figures(ctx)
-        blocked, unsummarised = _taint_coverage(ctx)
+        taint = _taint_coverage(ctx)
         summary = ScanSummary.from_findings(
             findings,
             files_scanned=len(files),
@@ -401,8 +400,9 @@ class RateStage:
             duration_seconds=0.0,
             context_rounds=rounds,
             context_expansions=expansions,
-            taint_calls_blocked=blocked,
-            taint_functions_unsummarised=unsummarised,
+            taint_calls_blocked=taint.calls_blocked,
+            taint_functions_unsummarised=taint.functions_unsummarised,
+            taint_functions_skipped=taint.functions_skipped,
         )
         _log.info("findings_rated", findings=len(findings), candidates=len(candidates))
         ctx.artefacts.put(keys.FINDINGS, findings)

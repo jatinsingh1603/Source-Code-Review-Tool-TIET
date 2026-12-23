@@ -8,7 +8,8 @@ sink the component contains) and marked ``degraded`` with the reason, so recursi
 terminates and the auditor can see where the answer is a guess.
 
 At most ``taint.max_summarised_functions`` functions get a summary, callees first in a fixed order.
-A component that does not fit is left out whole and a call to it is an unknown callee.
+A component that does not fit is left out whole and a call to it is an unknown callee. So is a call
+to a function the size caps or the timeout skipped: a summary without relations would call it clean.
 
 Which function a call runs, methods and their receivers included, is decided by ``project.py``; a
 call it cannot settle is an unknown callee and follows ``taint.unknown_callee``.
@@ -166,6 +167,8 @@ def compute_summaries(
     summaries: dict[FunctionKey, FunctionSummary] = {}
     keys: dict[FunctionKey, str] = {}
     for component in sccs(graph):
+        if not all(index.functions[key].is_analysed for key in component):
+            continue  # skipped by a size cap: it has no calls, so it is alone in its component
         if len(summaries) + len(component) > settings.max_summarised_functions:
             continue
         recursive = len(component) > 1 or component[0] in graph[component[0]]

@@ -39,6 +39,11 @@ pattern = "^(\\.\\./|\\./|~/|/|\\\\)+"
 rationale = "Anchored and used with match on one path; the branches share a first character but each reads a fixed short prefix, so there is a single way to split the run."
 
 [[pattern]]
+# codekavach.privacy.pseudonymise.renamers.c:36
+pattern = "\\\"(?:\\\\.|[^\\\"\\\\\\n])*\\\"|'(?:\\\\.|[^'\\\\\\n])*'|[A-Za-z_]\\w*|\\.?\\d(?:[eEpP][+-]|'(?=\\w)|[\\w.])*|\\s+|."
+rationale = "Splits one macro body into pieces and always finds the single character of the last branch, so no match is ever retried; the number branch stops where it can and nothing after it can fail."
+
+[[pattern]]
 # codekavach.privacy.slicing.defuse:91
 pattern = "\\s*(?:(?:\\*\\*|//|>>>|>>|<<|&&|\\|\\||\\?\\?|[-+*/%&|^@])=|\\+\\+|--)"
 rationale = "Used only with match on the text after an assignment target, so the leading blank run is read once; the slow case needs a scan from every position, which the code never does."

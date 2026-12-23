@@ -15,9 +15,10 @@ the step cap carries ``taint.path_trimmed=true``; a sink recognised only by meth
 ``taint.sink_match=method`` and a lower confidence.
 
 The stage also publishes ``taint.coverage``: how many calls ``taint.unknown_callee = block`` made
-clean and how many functions got no summary because ``taint.max_summarised_functions`` was
-reached. The counts go through the scan summary to the limitations of the report, because a
-blocked call or a function left out produces no candidate that could say so.
+clean, how many functions got no summary because ``taint.max_summarised_functions`` was reached,
+and how many were too large or too slow to analyse. The counts go through the scan summary to the
+limitations of the report, because a blocked call or a function left out produces no candidate
+that could say so.
 
 ``engines.native.taint = false`` makes the stage publish an empty part and analyse nothing.
 ``taint.explain`` writes the explain dump under the scan state directory only (``explain.py``).
@@ -365,7 +366,8 @@ class AnalyseTaintStage:
         except Exception:  # noqa: BLE001 - fall back to intraprocedural analysis
             _log.warning("taint_summaries_failed")
             summaries = {}
-        unsummarised = len(index.functions) - len(summaries)
+        skipped = sum(not function.is_analysed for function in index.functions.values())
+        unsummarised = len(index.functions) - len(summaries) - skipped
         if unsummarised:
             _log.warning("taint_functions_unsummarised", functions=unsummarised)
         if settings.explain and ctx.state_dir is not None:
@@ -411,7 +413,9 @@ class AnalyseTaintStage:
                 )
             )
         return candidates, TaintCoverage(
-            calls_blocked=calls_blocked if block else None, functions_unsummarised=unsummarised
+            calls_blocked=calls_blocked if block else None,
+            functions_unsummarised=unsummarised,
+            functions_skipped=skipped,
         )
 
     @staticmethod

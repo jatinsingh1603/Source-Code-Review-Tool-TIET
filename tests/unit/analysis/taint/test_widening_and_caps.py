@@ -1,6 +1,7 @@
 """Widened summaries, the cap on summaries, blocked calls and what a summary may hold (E17-03)."""
 
 import json
+import time
 from dataclasses import asdict
 
 import pytest
@@ -228,10 +229,20 @@ def test_a_summary_holds_no_literal_and_no_comment(language: Language, iteration
         ("db /* acme */ .query", "db.query", "query"),
         ("connect('acme", "connect", "connect"),
         ("'acme'", "'...'", "function"),
+        ('/acme"corp/.exec', "function", "function"),
+        ("`${'`acme'}`.trim", "function", "function"),
+        ("/a'b'/.exec", "exec", "exec"),
     ],
 )
 def test_callee_labels(callee: str, label: str, method: str) -> None:
     assert (callee_label(callee), method_label(callee)) == (label, method)
+
+
+def test_a_label_of_a_hostile_callee_takes_linear_time() -> None:
+    """Quadratic matching took over a minute on this text, which a scanned repository chooses."""
+    started = time.monotonic()
+    callee_label("'\\" * 30_000)
+    assert time.monotonic() - started < 5
 
 
 @given(st.text(alphabet="ab.()[]{}'\"`\\ \n#/*", max_size=40), st.sampled_from("'\"`"))

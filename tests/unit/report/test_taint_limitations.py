@@ -35,6 +35,11 @@ def test_functions_left_out_of_the_analysis_are_stated() -> None:
     assert "left out 3 function(s)" in note and "taint.max_summarised_functions" in note
 
 
+def test_functions_too_large_to_analyse_are_stated() -> None:
+    (note,) = _taint_limits(make_summary(taint_functions_skipped=2))
+    assert "did not look into 2 function(s)" in note and "taint.max_function_nodes" in note
+
+
 def test_a_complete_analysis_adds_no_limitation() -> None:
     assert _taint_limits(make_summary()) == ()
     assert _taint_limits(None) == ()

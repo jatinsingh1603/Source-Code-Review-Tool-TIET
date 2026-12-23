@@ -408,6 +408,12 @@ def _taint_limits(summary: ScanSummary | None) -> tuple[str, ...]:
             "function(s), because the scan reached the limit taint.max_summarised_functions or "
             "their analysis failed. A call to one of them was treated as a call to unknown code."
         )
+    if summary.taint_functions_skipped:
+        notes.append(
+            f"Data-flow analysis did not look into {summary.taint_functions_skipped} function(s) "
+            "that are larger than taint.max_function_nodes or taint.max_blocks or took longer than "
+            "taint.timeout_seconds. A flow that starts or ends inside one of them is not reported."
+        )
     return tuple(notes)
 
 

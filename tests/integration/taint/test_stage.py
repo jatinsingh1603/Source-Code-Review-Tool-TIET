@@ -225,3 +225,23 @@ def test_summaries_that_fail_altogether_are_counted(
     ctx = context(tmp_path)
     assert len(run(ctx)) == 1
     assert ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage).functions_unsummarised >= 2
+
+
+@pytest.mark.parametrize(
+    "limit", [{"max_function_nodes": 120}, {"max_blocks": 10}], ids=["nodes", "blocks"]
+)
+def test_data_through_a_function_too_large_to_analyse_is_still_followed(
+    tmp_path: Path, limit: dict[str, int]
+) -> None:
+    """A repository must not hide a flow by routing it through one very large function."""
+    padding = "".join(f"    if value == {n}:\n        value = value + 'x'\n" for n in range(60))
+    code = (
+        "import os\nfrom flask import request\n\n"
+        "def view():\n    os.system(big(request.args.get('q')))\n\n"
+        f"def big(value):\n{padding}    return value\n"
+    )
+    ctx = context(tmp_path, Settings.model_validate({"taint": limit}), code)
+    (candidate,) = run(ctx)
+    assert candidate.primary_location.symbol == "view"
+    coverage = ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
+    assert (coverage.functions_skipped, coverage.functions_unsummarised) == (1, 0)

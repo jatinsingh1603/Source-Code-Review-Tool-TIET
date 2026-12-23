@@ -296,7 +296,7 @@ def compute_summary(
     """
     symbol = key or function.qualname
     if not function.is_analysed:
-        return FunctionSummary(symbol, function.params, degraded=True, reason="function skipped")
+        return FunctionSummary(symbol, function.params).widened("function skipped", (), receiver)
     seeds: dict[str, Seed] = {
         name: Seed(f"{PARAM_PREFIX}{index}", "param", f"parameter {name}")
         for index, name in enumerate(function.params)

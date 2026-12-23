@@ -111,6 +111,7 @@ class TaintCoverage(KavachModel):
 
     calls_blocked: int | None = Field(default=None, ge=0)
     functions_unsummarised: int = Field(default=0, ge=0)
+    functions_skipped: int = Field(default=0, ge=0)
 
 
 class ScanSummary(KavachModel):
@@ -158,6 +159,11 @@ class ScanSummary(KavachModel):
         ge=0,
         description="Functions left out of the data-flow analysis across calls (E17-03).",
     )
+    taint_functions_skipped: int = Field(
+        default=0,
+        ge=0,
+        description="Functions too large or too slow for data-flow analysis, not looked into.",
+    )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
 
@@ -200,6 +206,7 @@ class ScanSummary(KavachModel):
         context_expansions: int = 0,
         taint_calls_blocked: int | None = None,
         taint_functions_unsummarised: int = 0,
+        taint_functions_skipped: int = 0,
     ) -> Self:
         """Aggregate findings; the result does not depend on the order of ``findings``."""
         items = list(findings)
@@ -239,6 +246,7 @@ class ScanSummary(KavachModel):
             context_expansions=context_expansions,
             taint_calls_blocked=taint_calls_blocked,
             taint_functions_unsummarised=taint_functions_unsummarised,
+            taint_functions_skipped=taint_functions_skipped,
             egress=egress,
             duration_seconds=duration_seconds,
         )
