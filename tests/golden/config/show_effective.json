@@ -211,8 +211,9 @@
         "discover": 0.25,
         "authz": 0.25
       },
-      "temperature": 0.0,
-      "max_output_tokens": 2048,
+      "temperature": null,
+      "max_output_tokens": 8192,
+      "reasoning_effort": null,
       "timeout_seconds": 120,
       "max_retries": 2,
       "max_repair_attempts": 1,
@@ -267,6 +268,8 @@
           "api_version": null,
           "cassette_dir": null,
           "command": null,
+          "price_input_per_mtok": null,
+          "price_output_per_mtok": null,
           "options": {}
         }
       }
@@ -1067,6 +1070,18 @@
       "line": null,
       "contributors": []
     },
+    "llm.providers.mock.price_input_per_mtok": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.providers.mock.price_output_per_mtok": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.providers.mock.region": {
       "layer": "default",
       "source": null,
@@ -1080,6 +1095,12 @@
       "contributors": []
     },
     "llm.providers.mock.zero_retention": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.reasoning_effort": {
       "layer": "default",
       "source": null,
       "line": null,

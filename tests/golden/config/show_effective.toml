@@ -194,8 +194,7 @@ tasks = [
     "remediate",
     "summarise",
 ]
-temperature = 0.0
-max_output_tokens = 2048
+max_output_tokens = 8192
 timeout_seconds = 120
 max_retries = 2
 max_repair_attempts = 1

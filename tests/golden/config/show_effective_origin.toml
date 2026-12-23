@@ -197,8 +197,7 @@ tasks = [
     "remediate",
     "summarise",
 ]  # default
-temperature = 0.0         # default
-max_output_tokens = 2048  # default
+max_output_tokens = 8192  # default
 timeout_seconds = 120     # default
 max_retries = 2           # default
 max_repair_attempts = 1   # default
