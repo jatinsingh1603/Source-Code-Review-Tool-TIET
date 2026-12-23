@@ -22,7 +22,7 @@ commit.
 
 | Input | Default | Meaning |
 |---|---|---|
-| `target` | `.` | Directory to scan |
+| `target` | `.` | Directory to scan; a sub-directory of the checkout is allowed |
 | `privacy-level` | `L3` | L0 to L4; what may leave your machine to an LLM |
 | `provider` | `none` | `none` runs deterministic analysis only; otherwise a provider id |
 | `model` | | Model override |
@@ -30,7 +30,19 @@ commit.
 | `upload-sarif` | `false` | Upload to code scanning (needs `security-events: write`) |
 | `sync-issues` | `false` | One issue per finding (needs `issues: write`) |
 
-Outputs: `scan-id`, `findings-count`, `highest-severity`, `sarif-path`, `outcome`.
+Outputs: `scan-id`, `findings-count`, `highest-severity`, `sarif-path`, `report-path` (the HTML
+report) and `outcome`.
+
+## When the job fails
+
+The last step of the action lets the job pass only when `outcome` is `passed`:
+
+| `outcome` | Meaning | Job |
+|---|---|---|
+| `passed` | The scan is complete and no open finding reaches `fail-on` | passes |
+| `failed` | An open finding is at or above `fail-on` | fails |
+| `incomplete` | A stage of the scan failed, so something was not looked for; the job summary names it | fails, also with `fail-on: none` |
+| empty | The scan or reading its result failed, or an input has a value that does not exist | fails |
 
 ## Secrets and consent
 
@@ -41,8 +53,9 @@ sanitised payload of the chosen privacy level; the egress ledger records what wa
 
 ## Pull requests from forks
 
-The action refuses to run an LLM provider on a `pull_request_target` trigger, because that
-trigger exposes secrets while the scanned code is untrusted. Use `examples/codekavach-pr.yml`:
+The action refuses to run on a `pull_request_target` trigger when a provider is set or a provider
+key is in the environment, because that trigger exposes secrets while the scanned code is
+untrusted. Use `examples/codekavach-pr.yml`:
 analysis on `pull_request` with a read-only token and no provider.
 
 ## Permissions
@@ -51,17 +64,15 @@ analysis on `pull_request` with a read-only token and no provider.
 |---|---|---|
 | Scan, job summary | `contents: read` | n/a |
 | SARIF upload | `security-events: write` | the upload step fails; the scan result stands |
-| Issue sync | `issues: write` | warning; the scan result stands |
+| Issue sync | `issues: write` | the job fails after the results are published |
 
 ## Air-gapped runners
 
 Use `provider: none` or a local provider (Ollama). Nothing is sent outside the runner. The SARIF
 upload and issue sync are the only calls to GitHub and can be left off.
 
-## Not done here (needs a human)
+## Limits
 
-- GitHub App registration and webhook hosting. `codekavach.integrations.github.webhook` has the
-  signature check and an event-to-action mapping only.
-- Marketplace publication (needs a public repository with a root `action.yml`).
-- A Docker image variant. (The actions `action.yml` itself runs are pinned to commit hashes.)
-- The workflow was not run on GitHub in this environment; `run.sh` was exercised locally.
+- The action installs CodeKavach with `pip` on every run; there is no container variant.
+- It is used from this repository by commit hash and is not listed in the GitHub Marketplace.
+- It runs in your workflow. There is no GitHub App.

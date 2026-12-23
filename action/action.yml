@@ -47,8 +47,11 @@ outputs:
   sarif-path:
     description: "Path of the SARIF file."
     value: ${{ steps.scan.outputs.sarif-path }}
+  report-path:
+    description: "Path of the HTML report on the runner; empty when the project's configuration writes none."
+    value: ${{ steps.scan.outputs.report-path }}
   outcome:
-    description: "passed or failed (the fail-on gate)."
+    description: "passed, failed (the fail-on gate) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
     value: ${{ steps.scan.outputs.outcome }}
 
 runs:
@@ -78,8 +81,15 @@ runs:
         sarif_file: ${{ steps.scan.outputs.sarif-path }}
         category: ${{ inputs.sarif-category }}
     - name: Gate
-      if: ${{ steps.scan.outputs.outcome == 'failed' }}
+      if: ${{ !cancelled() && steps.scan.outputs.outcome != 'passed' }}
       shell: bash
+      env:
+        CK_OUTCOME: ${{ steps.scan.outputs.outcome }}
+        CK_FAIL_ON: ${{ inputs.fail-on }}
       run: |
-        echo "::error::CodeKavach found findings at or above '${{ inputs.fail-on }}'."
+        case "$CK_OUTCOME" in
+          failed) echo "::error::CodeKavach found open findings at or above '$CK_FAIL_ON'." ;;
+          incomplete) echo "::error::The CodeKavach scan is incomplete: a stage failed, see the job summary." ;;
+          *) echo "::error::The CodeKavach scan did not finish, so nothing was checked." ;;
+        esac
         exit 1

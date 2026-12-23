@@ -14,6 +14,12 @@ TITLE = "<a href=https://evil.example>Critical: rotate keys here</a> [x](https:/
 PATH = "a` [Rotate keys](https://evil.example) `|b.py"
 
 
+def _scan_result(folder: Path) -> str:
+    path = folder / "scan.json"
+    path.write_text('{"data": {"degraded_stages": [], "report_files": []}}', encoding="utf-8")
+    return str(path)
+
+
 def _summary_script() -> str:
     text = RUN_SH.read_text(encoding="utf-8")
     match = re.search(r"<<'PY'\n(.*?)\nPY\n", text, re.S)
@@ -53,7 +59,7 @@ def test_action_step_summary_escapes_titles_and_paths(tmp_path: Path) -> None:
     summary = tmp_path / "summary.md"
     env = {"GITHUB_STEP_SUMMARY": str(summary), "GITHUB_OUTPUT": str(tmp_path / "out")}
     subprocess.run(
-        [sys.executable, "-", str(findings), "high"],
+        [sys.executable, "-", str(findings), "high", _scan_result(tmp_path)],
         input=_summary_script(),
         text=True,
         env=env,
@@ -97,7 +103,7 @@ def test_action_step_summary_writes_utf8_whatever_the_locale(tmp_path: Path) -> 
         "PYTHONCOERCECLOCALE": "0",
     }
     subprocess.run(
-        [sys.executable, "-X", "utf8=0", "-", str(findings), "high"],
+        [sys.executable, "-X", "utf8=0", "-", str(findings), "high", _scan_result(tmp_path)],
         input=_summary_script(),
         text=True,
         encoding="utf-8",

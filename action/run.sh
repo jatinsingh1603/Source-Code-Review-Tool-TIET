@@ -1,20 +1,59 @@
 #!/usr/bin/env bash
 # Entry point of the CodeKavach action. Inputs arrive as CK_* environment variables.
 # Secrets (provider keys, GITHUB_TOKEN) are read by the CLI from the environment and never echoed.
-set -uo pipefail
+#
+# The gate must not open by accident: any step that does not work ends the script with exit 2 and
+# without an "outcome" output, and the Gate step of action.yml lets only the outcome "passed" by.
+set -Eeuo pipefail
+
+fail() {
+  echo "::error::$1"
+  exit 2
+}
+trap 'fail "CodeKavach stopped unexpectedly (run.sh line $LINENO)."' ERR
 
 target="${CK_TARGET:-.}"
 level="${CK_LEVEL:-L3}"
 provider="${CK_PROVIDER:-none}"
 fail_on="${CK_FAIL_ON:-high}"
+sync_issues="${CK_SYNC_ISSUES:-false}"
+
+case "$fail_on" in
+  none | info | low | medium | high | critical) ;;
+  *) fail "The input fail-on must be none, info, low, medium, high or critical." ;;
+esac
+case "$level" in
+  L0 | L1 | L2 | L3 | L4) ;;
+  *) fail "The input privacy-level must be L0, L1, L2, L3 or L4." ;;
+esac
+case "$sync_issues" in
+  true | false) ;;
+  *) fail "The input sync-issues must be true or false." ;;
+esac
+[[ "$provider" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "The input provider is not a provider id."
+[ -d "$target" ] || fail "The input target is not a directory of the checkout."
+case "$target" in -*) target="./$target" ;; esac
+
 out="${RUNNER_TEMP:-/tmp}/codekavach"
 mkdir -p "$out"
 
 # Refuse the pull-request-hijack pattern: pull_request_target runs with the base repository's
-# secrets while the scanned code is attacker-controlled.
-if [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ] && [ "$provider" != "none" ]; then
-  echo "::error::Refusing to run an LLM provider on a pull_request_target trigger: secrets would be reachable from untrusted code. Analyse on pull_request with provider 'none' and publish from a workflow_run job (see action/examples/codekavach-pr.yml)."
-  exit 2
+# secrets while the scanned code is attacker-controlled. A key in the environment is refused also
+# when no provider is named, because it has no use here that would be worth the exposure.
+if [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ]; then
+  key="$(python - <<'KEYS'
+import os, re
+
+SECRET = re.compile(
+    r"_(API_KEY|AUTH_TOKEN|SECRET_ACCESS_KEY|SESSION_TOKEN|CLIENT_SECRET)$"
+    r"|^(AWS_BEARER_TOKEN_BEDROCK|GOOGLE_APPLICATION_CREDENTIALS)$"
+)
+print(next((name for name in sorted(os.environ) if os.environ[name] and SECRET.search(name)), ""))
+KEYS
+)"
+  if [ "$provider" != "none" ] || [ -n "$key" ]; then
+    fail "Refusing to run on a pull_request_target trigger with an LLM provider or a provider key${key:+ ($key)}: secrets would be reachable from untrusted code. Analyse on pull_request with provider 'none' and publish from a workflow_run job (see action/examples/codekavach-pr.yml)."
+  fi
 fi
 
 # A hosted runner has no OS keyring, so the default vault key source is unavailable and the
@@ -28,27 +67,44 @@ if [ -z "${CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE:-}" ]; then
   export CODEKAVACH_PRIVACY__VAULT__PASSPHRASE=env:CK_RUN_VAULT_PASSPHRASE
 fi
 
-args=(--json scan "$target" --privacy-level "$level" --fail-on critical)
+# The severity gate is applied below, after the results are written, so the scan itself ends with
+# 0 or with an error.
+args=(--json scan "$target" --privacy-level "$level" --fail-on none)
 case "$provider" in
   none) args+=(--no-llm) ;;
   *) args+=(--provider "$provider") ;;
 esac
-[ -n "${CK_MODEL:-}" ] && args+=(--model "$CK_MODEL")
+[ -z "${CK_MODEL:-}" ] || args+=(--model "$CK_MODEL")
 
-codekavach "${args[@]}" > "$out/scan.json"
-status=$?
-# Exit 1 only means the built-in threshold was exceeded; the gate below decides.
-if [ ! -s "$out/scan.json" ] || [ $status -gt 1 ]; then
-  echo "::error::CodeKavach scan failed (exit $status)."
-  head -c 2000 "$out/scan.json" 2>/dev/null
-  exit $status
-fi
+# run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
+# error of the JSON result, on one line, and ends the script.
+run_codekavach() {
+  local name="$1" into="$2" status=0
+  shift 2
+  codekavach "$@" > "$into" || status=$?
+  [ "$status" -eq 0 ] && [ -s "$into" ] && return
+  python - "$into" <<'ERRORS'
+import json, sys
 
-codekavach findings "$target" --format sarif > "$out/codekavach.sarif"
-codekavach --json findings "$target" > "$out/findings.json"
+try:
+    errors = json.load(open(sys.argv[1], encoding="utf-8")).get("errors", [])
+except ValueError:
+    errors = []  # no JSON result: the message is on stderr, which the log shows already
+for error in errors:
+    text = " ".join(str(error.get(name) or "") for name in ("code", "message", "hint"))
+    print("codekavach: " + " ".join(text.split()))
+ERRORS
+  fail "CodeKavach: $name failed with exit code $status."
+}
 
-python - "$out/findings.json" "$fail_on" <<'PY'
+run_codekavach "the scan" "$out/scan.json" "${args[@]}"
+scan_id="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["data"]["scan_id"])' "$out/scan.json")"
+run_codekavach "reading the findings" "$out/findings.json" --json findings "$target" --scan "$scan_id"
+run_codekavach "writing the SARIF file" "$out/codekavach.sarif" findings "$target" --scan "$scan_id" --format sarif
+
+python - "$out/findings.json" "$fail_on" "$out/scan.json" <<'PY'
 import json, os, re, sys
+from pathlib import Path
 
 
 def cell(value):
@@ -71,13 +127,20 @@ sev = [f["severity"] for f in data["findings"] if f["status"] in ("open", "confi
 top = max(sev, key=order.index) if sev else "none"
 gate = sys.argv[2]
 failed = bool(sev) and gate != "none" and order.index(top) >= order.index(gate)
+scan = json.load(open(sys.argv[3], encoding="utf-8"))["data"]
+# A stage that failed looked for nothing: the scan may be green only because it saw less.
+degraded = [str(stage) for stage in scan["degraded_stages"]]
+reports = [path for path in scan["report_files"] if Path(path).suffix == ".html"]
 lines = {
     "scan-id": data["scan_id"],
     "findings-count": str(len(data["findings"])),
     "highest-severity": top,
     "sarif-path": os.path.join(os.path.dirname(sys.argv[1]), "codekavach.sarif"),
-    "outcome": "failed" if failed else "passed",
+    "report-path": reports[0] if reports else "",
+    "outcome": "failed" if failed else "incomplete" if degraded else "passed",
 }
+if any(mark in value for value in lines.values() for mark in "\r\n"):
+    sys.exit("a result contains a line break")  # it could forge another output
 with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as handle:
     for key, value in lines.items():
         handle.write(f"{key}={value}\n")
@@ -86,15 +149,20 @@ if summary:
     with open(summary, "a", encoding="utf-8") as handle:
         handle.write("## CodeKavach security review\n\n")
         handle.write(f"{len(data['findings'])} finding(s); highest severity: **{top}**.\n\n")
+        if degraded:
+            names = ", ".join(code(stage) for stage in degraded)
+            handle.write(f"**The scan is incomplete.** Failed stages: `{names}`.\n\n")
         handle.write("| Severity | Finding | Location |\n|---|---|---|\n")
         for f in sorted(data["findings"], key=lambda f: -order.index(f["severity"]))[:50]:
             loc = f["locations"][0]
             where = code(f"{loc['path']}:{loc['start_line']}")
             handle.write(f"| {cell(f['severity'])} | {cell(f['title'])} | `{where}` |\n")
 print(f"{len(data['findings'])} findings, highest {top}, gate {gate}: {lines['outcome']}")
+if degraded:
+    print(f"::error::The scan is incomplete: {', '.join(degraded)} failed.")
 PY
 
-if [ "${CK_SYNC_ISSUES:-false}" = "true" ]; then
-  codekavach sync github "$target" --repo "${GITHUB_REPOSITORY:?}" || echo "::warning::issue sync failed"
+if [ "$sync_issues" = "true" ]; then
+  codekavach sync github "$target" --scan "$scan_id" --repo "${GITHUB_REPOSITORY:?}" \
+    || fail "The issue sync failed; the scan and its results stand."
 fi
-exit 0

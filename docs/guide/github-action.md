@@ -116,6 +116,8 @@ yourself at job level; every step then uses the same one:
 | Symptom | Likely cause | What to do |
 |---------|--------------|------------|
 | The gate fails | An open finding is at or above `fail-on` | Read the job summary, fix the code or record a suppression with a reason ([user guide](user-guide.md)) |
-| "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets | Use `pull_request`, as above |
+| "The CodeKavach scan is incomplete" | A stage of the scan failed, so its findings are missing; the job fails whatever `fail-on` says | The job summary names the stage; its reason is in the log of the scan step |
+| "The input ... must be" | An input has a value that does not exist, for example a misspelt `fail-on` | Correct the workflow; the job fails instead of running without a gate |
+| "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets, so a provider or a provider key is refused | Use `pull_request`, as above |
 | No alerts in the Security tab | The token lacks `security-events: write`, code scanning is off, or the pull request comes from a fork | Check the permission block and the repository's code security settings |
 | "consent" error with a hosted provider | `CODEKAVACH_ACCEPT_EGRESS` is not set | Set it in the workflow once you accept that sanitised payloads are sent to that provider |

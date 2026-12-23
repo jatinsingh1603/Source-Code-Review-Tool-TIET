@@ -1,0 +1,1 @@
+The GitHub Action no longer passes when it could not check anything. A failed scan, a failed command, an input with an unknown value and a scan with a failed stage (outcome `incomplete`) fail the job. It refuses `pull_request_target` also when a provider key is in the environment without a provider, and has a new output `report-path`.
