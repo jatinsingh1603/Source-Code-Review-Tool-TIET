@@ -151,7 +151,7 @@ link_mode = "per_scan"
 role_hints = false
 
 [privacy.slice]
-default_strategy = "enclosing_function"
+default_strategy = "taint_path"
 max_tokens = 2048
 defuse_depth = 20
 callee_depth = 1

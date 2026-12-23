@@ -256,6 +256,22 @@ def test_subscript_with_a_literal_key_is_marked_when_the_key_is_a_name_of_the_fi
     assert ClassificationNote.DYNAMIC_NAME in decision(result, "festival_rate").notes
 
 
+@pytest.mark.parametrize(
+    "argument", ["request.args['customer']", "customer=request.args['customer']"]
+)
+def test_a_request_key_passed_on_under_the_same_parameter_name_is_protected(argument: str) -> None:
+    """The usual shape of a path slice: one name is a request key and a parameter twice over."""
+    text = (
+        "def find_invoices(conn, customer):\n    conn.execute('...' + customer)\n\n\n"
+        "def list_invoices(customer):\n    return find_invoices(None, customer)\n\n\n"
+        f"def invoices(request):\n    return list_invoices({argument})\n"
+    )
+    result = classify_text(Language.PYTHON, text)
+    assert result.kept_dynamic == frozenset()
+    assert result.counts.dynamic_name_marked == 1
+    assert "customer" not in result.kept_public_names()
+
+
 def test_subscript_with_a_literal_key_outside_the_file_is_left_to_the_literal_rules() -> None:
     result = classify_text(Language.PYTHON, "def s(config):\n    return config['database_url']\n")
     assert result.kept_dynamic == frozenset()

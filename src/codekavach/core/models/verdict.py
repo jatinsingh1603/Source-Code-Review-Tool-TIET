@@ -146,12 +146,25 @@ class LLMVerdict(VersionedModel):
         schema.pop("x-schema-version", None)
         schema["properties"].pop("schema_version", None)
         definitions: dict[str, Any] = schema.get("$defs", {})
+        offer_supported_context(definitions)
         if inline_refs:
             schema = _inline(schema, definitions)
             schema.pop("$defs", None)
         schema["properties"]["cwe"]["items"] = {"type": "integer", "minimum": 1, "maximum": 99999}
         _close_objects(schema)
         return schema
+
+
+def offer_supported_context(definitions: dict[str, Any]) -> None:
+    """Leave only the kinds the privacy layer can answer in the ``ContextKind`` definition.
+
+    Only for a schema a model answers to: the exported schemas keep every kind, because a stored
+    verdict may hold any of them.
+    """
+    if "ContextKind" in definitions:
+        definitions["ContextKind"]["enum"] = [
+            kind.value for kind in ContextKind if kind in SUPPORTED_CONTEXT_KINDS
+        ]
 
 
 def _inline(node: Any, definitions: dict[str, Any]) -> Any:

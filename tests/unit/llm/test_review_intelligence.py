@@ -65,9 +65,11 @@ PINNED = {
     ("common", "v1"): None,
     ("common", "v2"): None,
     ("triage", "v2"): None,
+    ("triage", "v3"): None,
     ("explain", "v1"): None,
     ("remediate", "v1"): None,
     ("review", "v1"): None,
+    ("review", "v2"): None,
     ("classify", "v1"): None,
     ("discover", "v1"): None,
     ("summarise", "v1"): None,
@@ -547,7 +549,7 @@ def test_the_combined_review_asks_once_and_carries_impact_and_remediation() -> N
     assert merged is not None and merged.is_vulnerable
     assert "Attack scenario:" in merged.impact and "Model-assessed severity:" in merged.impact
     assert "Secure example:" in merged.remediation and "```python" in merged.remediation
-    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v1"
+    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v2"
 
 
 def test_the_combined_review_request_carries_exactly_one_payload() -> None:

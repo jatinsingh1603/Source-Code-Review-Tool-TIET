@@ -35,9 +35,11 @@ PUBLISHED: Final[dict[tuple[str, str], str]] = {
     ("explain", "v1"): "5cc779f2121dae930cd76e3d59543cf59185cbff83b9753bc74964b7817ac641",
     ("remediate", "v1"): "cff04dc01702173d89520b48c219d714d003f3d27410554b5e2a63491d9e947c",
     ("review", "v1"): "b3bec33dc1cd1240fdcf25d687f38f492bf942a6ea22f68b177fb9927db539c0",
+    ("review", "v2"): "205d8995faadec1732a8b05847d01133e918cbaae9484aaa43361a03e2e75a52",
     ("summarise", "v1"): "cb99beffda68cb088cfca58fdd83a746ebbca3bcb31b441242bd7d45de49322a",
     ("triage", "v1"): "20eff69ce05a9ceaeb43decc51278a3c4ddec67a6c88204fec7fb962ebe43b5e",
     ("triage", "v2"): "d3070caa82f466e27f6929c992f83fa08677f058771ce2fcb645f87182fa5c23",
+    ("triage", "v3"): "97c8a2b8d9abc3b6946dd83d9efe5300fda50c62e4ada56b93191931afbf6c23",
 }
 
 

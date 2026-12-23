@@ -51,9 +51,10 @@ builtin, dunder, framework contract or decorator, well-known name) stay PUBLIC.
 **Dynamic names: the trade-off.** ``getattr(account, "festival_bonus_rate")`` and
 ``Reflect.get(obj, "name")`` hold an identifier inside a string literal, and ``obj["name"]``
 indexes by one. Four treatments were considered for a name N that a literal refers to. (a)
-Rewrite the definition and the string together when N is bound to exactly one definition in this
-file and every occurrence of N is bound there (``DYNAMIC_NAME``): the code stays consistent and
-the name is protected. This is used when it can be proved. (b) Leave the definition, every
+Rewrite the definitions and the string together when every occurrence of N is bound to a definition
+in this file (``DYNAMIC_NAME``): the code stays consistent and the name is protected. N may be
+defined in several scopes, as a parameter passed from function to function is, because one name has
+one token in a payload. This is used when it can be proved. (b) Leave the definition, every
 occurrence and the string alone, and count it (``kept_identifier``): the name stays in clear, but
 the payload provenance lists it and the report says so. This is used when the rewrite cannot be
 proved, typically when the attribute is defined in another file. (c) Fail the candidate closed
@@ -1029,12 +1030,11 @@ class _Run:
             if self._name_level(name, listed=True) is not None:
                 continue  # already public by its name; nothing to protect
             occurrences = by_name.get(name, [])
-            bindings = {symbols[i].scope_id for i in occurrences}
-            provable = (
-                bool(occurrences)
-                and len(bindings) == 1
-                and UNRESOLVED not in bindings
-                and any(symbols[i].is_definition for i in occurrences)
+            defined = {symbols[i].scope_id for i in occurrences if symbols[i].is_definition}
+            provable = bool(defined - {UNRESOLVED}) and all(
+                symbols[i].scope_id in defined - {UNRESOLVED}
+                or rules[i] is Rule.KEYWORD_OF_INTERNAL  # names a parameter of client code
+                for i in occurrences
             )
             if provable:
                 self._tally.dynamic_name_marked += 1

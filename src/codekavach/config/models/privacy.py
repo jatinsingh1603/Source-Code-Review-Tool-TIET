@@ -395,10 +395,11 @@ class SliceSettings(SectionModel):
     default_strategy: Literal[
         "enclosing_function", "taint_path", "backward_slice", "sink_window"
     ] = Field(
-        default="enclosing_function",
+        default="taint_path",
         description=(
-            "Slice strategy used when nothing more specific applies. The path-based strategies "
-            "need a taint engine and fall back to the enclosing function without one."
+            "The richest slice a candidate may get. taint_path shows every function on the path "
+            "from the source to the sink; a candidate without a recorded path falls back to its "
+            "def-use slice, then to the enclosing function, then to a window around the sink."
         ),
         json_schema_extra=restricted(),
     )

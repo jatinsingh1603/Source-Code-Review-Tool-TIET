@@ -15,8 +15,9 @@ A refusal for a reason that no other strategy can cure (a never-send, vendored, 
 minified file, an unsupported language) is raised at once: a smaller window of a file the policy
 does not send is still a file the policy does not send.
 
-``privacy.slice.default_strategy`` is the richest strategy the project allows; the default,
-``enclosing_function``, never starts with a path. Privacy levels L1 and L2 start from the whole
+``privacy.slice.default_strategy`` is the richest strategy the project allows; the default is
+``taint_path`` (ADR-0010), and ``enclosing_function`` keeps every slice inside one function.
+Privacy levels L1 and L2 start from the whole
 file instead (``UNIT_CHAIN``, E25-02): whole file, then the enclosing function, then the window, so
 a file over the budget falls back with ``fallback_reason = "over_budget"``. A hotspot candidate
 is cut for discovery by ``HotspotStrategy`` and has no chain.

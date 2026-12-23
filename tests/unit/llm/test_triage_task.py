@@ -34,14 +34,14 @@ def render(**kwargs: Any) -> str:
 
 def test_the_task_states_its_name_and_version() -> None:
     task = TriageTask()
-    assert (task.name, task.prompt_version) == ("triage", "v2")
+    assert (task.name, task.prompt_version) == ("triage", "v3")
     assert re.fullmatch(r"[0-9a-f]{64}", task.prompt_hash)
 
 
 def test_the_prompt_hash_is_the_hash_of_the_template_and_is_stable() -> None:
     template = load_prompt("triage", "v1")
     assert TriageTask("v1").prompt_hash == template.sha256 == TriageTask("v1").prompt_hash
-    combined = sha256_hex(load_prompt("triage", "v2").sha256 + load_prompt("common", "v2").sha256)
+    combined = sha256_hex(load_prompt("triage", "v3").sha256 + load_prompt("common", "v2").sha256)
     assert TriageTask().prompt_hash == combined
     assert re.fullmatch(r"[0-9a-f]{64}", template.sha256)
 

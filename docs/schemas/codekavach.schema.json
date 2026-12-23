@@ -3165,8 +3165,8 @@
           "x-ck-restricted": true
         },
         "default_strategy": {
-          "default": "enclosing_function",
-          "description": "Slice strategy used when nothing more specific applies. The path-based strategies need a taint engine and fall back to the enclosing function without one.",
+          "default": "taint_path",
+          "description": "The richest slice a candidate may get. taint_path shows every function on the path from the source to the sink; a candidate without a recorded path falls back to its def-use slice, then to the enclosing function, then to a window around the sink.",
           "enum": [
             "enclosing_function",
             "taint_path",

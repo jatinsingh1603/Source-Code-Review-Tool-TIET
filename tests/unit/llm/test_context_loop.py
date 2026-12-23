@@ -12,13 +12,14 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.enums import ContextKind, PrivacyLevel
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.core.models.text import SanitisedText
-from codekavach.core.models.verdict import ContextRequest
+from codekavach.core.models.verdict import SUPPORTED_CONTEXT_KINDS, ContextRequest
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.review import Outcome, Reviewer
 from codekavach.llm.tasks import build_task
+from codekavach.llm.tasks.base import CandidateFacts
 from codekavach.privacy.egress.session import Dispatch
 from tests.support.factories import make_payload
 
@@ -177,3 +178,18 @@ def test_no_script_makes_the_loop_pass_its_cap(
     if script[0] is not None:
         assert outcome.verdict is not None and outcome.provenance is not None
         assert outcome.provenance.payload_hash in {digest for _, digest, _ in session.sent}
+
+
+@pytest.mark.parametrize("name", ["triage", "review"])
+def test_the_prompt_and_the_schema_offer_only_what_the_privacy_layer_can_give(name: str) -> None:
+    task = build_task(name)
+    given = payload()
+    offered = _kinds(task.output_schema())
+    assert offered == [kind.value for kind in ContextKind if kind in SUPPORTED_CONTEXT_KINDS]
+    assert "config_value" not in offered
+    text = task.render(given, CandidateFacts.from_payload(given))
+    assert all(f"`{kind}`" in text for kind in offered) and "config_value" not in text
+
+
+def _kinds(schema: Any) -> list[str]:
+    return list(schema["properties"]["needs_context"]["items"]["properties"]["kind"]["enum"])

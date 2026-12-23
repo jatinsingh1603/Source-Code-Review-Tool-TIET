@@ -17,7 +17,12 @@ from typing import Annotated, Any, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from codekavach.core.models.enums import Confidence
-from codekavach.core.models.verdict import MAX_LINE, ContextRequest, UntrustedText
+from codekavach.core.models.verdict import (
+    MAX_LINE,
+    ContextRequest,
+    UntrustedText,
+    offer_supported_context,
+)
 from codekavach.llm.schema.portable import strip_unsupported
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
@@ -264,7 +269,9 @@ def _close(node: Any) -> None:
 def schema_for(model: type[BaseModel]) -> dict[str, object]:
     """The strict-mode JSON Schema of ``model`` (a fresh copy on every call)."""
     raw = model.model_json_schema(mode="validation")
-    schema: dict[str, Any] = _inline(raw, raw.get("$defs", {}))
+    definitions: dict[str, Any] = raw.get("$defs", {})
+    offer_supported_context(definitions)
+    schema: dict[str, Any] = _inline(raw, definitions)
     _close(schema)
     # JSON Schema keywords that strict modes reject: the length bounds stay in the prose.
     strip_unsupported(schema)

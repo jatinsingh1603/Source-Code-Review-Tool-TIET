@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 
 from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
-from codekavach.core.models.enums import Confidence, EgressOutcome
+from codekavach.core.models.enums import Confidence, EgressOutcome, SliceStrategy
 from codekavach.core.models.slice import CodeSlice
 from codekavach.core.models.summary import ScanSummary
 from codekavach.core.models.verdict import CandidateVerdict
@@ -32,6 +32,7 @@ from codekavach.privacy.vault.store import Vault
 from tests.support.context_scan import (
     CANARY_KEY,
     PROJECT,
+    STAGES,
     ScriptedProvider,
     called,
     code_of,
@@ -250,7 +251,7 @@ def test_a_privacy_step_that_breaks_during_a_round_adds_nothing(
 def test_an_exhausted_budget_gives_nothing_and_one_closing_request(
     monkeypatch: pytest.MonkeyPatch, root: Path
 ) -> None:
-    overrides = settings_overrides()
+    overrides = settings_overrides(default_strategy="enclosing_function")
     # the first slice shows 11 of the 30 lines; the validator would pass 40 percent
     overrides["privacy"]["egress"] = {"aggregation_budget_pct": 40.0}
     provider = ScriptedProvider(script=[always_undecided])
@@ -271,8 +272,10 @@ def test_a_file_the_policy_withholds_is_never_opened_by_a_request(
     def asks(prompt: str) -> dict[str, Any]:
         return verdict(None, ask=[("callee_body", called(prompt)[position])])
 
+    # the whole function, so the calls that do not feed the query are shown too
+    overrides = settings_overrides(default_strategy="enclosing_function")
     provider = ScriptedProvider(script=[asks])
-    done = scan_with(monkeypatch, root, provider)
+    done = scan_with(monkeypatch, root, provider, overrides)
     assert len(provider.prompts) == 2 and len(done.ledger(SENT)) == 2
     for text in (*provider.prompts, *done.texts()):
         assert "premium_ceiling" not in text and "unlock-phrase" not in text
@@ -320,3 +323,85 @@ def test_the_events_of_a_round_say_how_many_and_nothing_else(
         (1, "refused", 0, 1),
     ]
     assert "fn_" not in json.dumps(rounds) and "clean_account" not in json.dumps(rounds)
+
+
+def asks_who_calls_it(prompt: str) -> dict[str, Any]:
+    (own,) = re.findall(r"^def (fn_\d+)\(", code_of(prompt), re.MULTILINE)[:1]
+    return verdict(None, ask=[("caller", own)], reasoning="I cannot see where the value is from.")
+
+
+def test_a_caller_request_shows_the_route_handler_under_stand_in_names(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    provider = ScriptedProvider(script=[asks_who_calls_it, lambda _: verdict(True)])
+    done = scan_with(monkeypatch, root, provider)
+    first, second = (code_of(prompt) for prompt in provider.prompts)
+    assert len(done.ledger(SENT)) == 2
+    wider = done.store.get_list(keys.EXPANDED_SLICES, CodeSlice)
+    assert "app/routes.py" in {path for slice_ in wider for path in slice_.files}
+    own = re.findall(r"^def (fn_\d+)\(", first, re.MULTILINE)[0]
+    assert f"return {own}(" in second and f"return {own}(" not in first  # the call site
+    for word in ("balance_page", "get_balance", "wanted", "routes"):
+        assert word not in second
+
+
+def test_a_caller_in_a_withheld_file_is_refused(
+    monkeypatch: pytest.MonkeyPatch, root: Path
+) -> None:
+    overrides = settings_overrides()
+    overrides["privacy"]["never_send"].append("app/routes.py")
+    provider = ScriptedProvider(script=[asks_who_calls_it, lambda _: verdict(True)])
+    done = scan_with(monkeypatch, root, provider, overrides)
+    assert "no further context is available" in provider.prompts[1]
+    assert len({record.payload_hash for record in done.ledger()}) == 1
+
+
+def test_a_configuration_value_is_never_given(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
+    def asks(prompt: str) -> dict[str, Any]:
+        return verdict(None, ask=[("config_value", called(prompt)[0])])
+
+    provider = ScriptedProvider(script=[asks, lambda _: verdict(True)])
+    done = scan_with(monkeypatch, root, provider)
+    assert "no further context is available" in provider.prompts[1]
+    assert len({record.payload_hash for record in done.ledger()}) == 1
+
+
+def test_a_default_scan_shows_both_functions_of_a_flow(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The shape of most injection findings: the handler reads the value, a helper runs it."""
+    root = write_project(
+        tmp_path,
+        {
+            "app/__init__.py": "",
+            "app/db.py": (
+                "def find_invoices(conn, customer):\n"
+                '    query = "SELECT id FROM invoices WHERE customer = \'" + customer + "\'"\n'
+                "    cur = conn.cursor()\n"
+                "    cur.execute(query)\n"
+                "    return cur.fetchall()\n"
+            ),
+            "app/web.py": (
+                "import sqlite3\n\n"
+                "from flask import Flask, request\n\n"
+                "from app.db import find_invoices\n\n"
+                "app = Flask(__name__)\n\n\n"
+                '@app.route("/invoices")\n'
+                "def invoices():\n"
+                '    conn = sqlite3.connect("x.db")\n'
+                '    return {"items": find_invoices(conn, customer=request.args["customer"])}\n'
+            ),
+        },
+    )
+    provider = ScriptedProvider(script=[lambda _: verdict(True, confidence="high")])
+    stages = (*STAGES[:3], "analyse-taint", *STAGES[3:])
+    done = scan_with(monkeypatch, root, provider, {"llm": {"tasks": ["triage"]}}, stages=stages)
+    (flow,) = [
+        slice_
+        for slice_ in done.store.get_list(keys.SLICES, CodeSlice)
+        if slice_.strategy is SliceStrategy.TAINT_PATH
+    ]
+    assert set(flow.files) == {"app/db.py", "app/web.py"}
+    assert done.ledger(EgressOutcome.BLOCKED) == []  # the shared name `customer` stays protected
+    assert all("customer" not in text for text in done.texts())
+    assert any("request.args[" in text and ".execute(" in text for text in done.texts())
