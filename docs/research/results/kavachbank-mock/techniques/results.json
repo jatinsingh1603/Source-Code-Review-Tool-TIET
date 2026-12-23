@@ -8,9 +8,9 @@
   "pipeline_only": true,
   "provenance": {
     "command": "codekavach eval techniques --dataset kavachbank --provider mock --level L3",
-    "commit": "8d3d7109486f8e8e602d68289b9b99844f551c5f",
-    "dataset_sha256": "be01adf1bd5461d1abe1e71157d29e2bf1ecf3d1f3bad6ba961295dccc707201",
-    "generated_at": "2026-12-23T19:56:35+00:00",
+    "commit": "8d6fee4aec1b9abcfc6829b7d3fe438ffd2efed2",
+    "dataset_sha256": "d5887ee1ae598c493c085e8284885be92e0fcc20933a847776082e98d97766be",
+    "generated_at": "2026-12-23T22:17:16+00:00",
     "seeds": {
       "bootstrap": 20260101,
       "scan_salt": "fixed evaluation salt"
@@ -28,16 +28,18 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
     },
     "enum-tokens": {
-      "characters": 0.0009,
-      "disclosure": -0.0047,
+      "characters": 0.0014,
+      "disclosure": -0.004,
       "f1": 0.8696,
       "f1_off": 0.8696,
-      "flip_rate": 0.0,
+      "flip_rate": 0.1429,
+      "note": null,
       "payloads_changed": true,
       "precision": 0.7692,
       "recall": 1.0
@@ -48,16 +50,18 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
     },
     "normalise-layout": {
-      "characters": 0.0075,
+      "characters": 0.0068,
       "disclosure": 0.0,
       "f1": 0.8696,
       "f1_off": 0.8696,
-      "flip_rate": 0.0769,
+      "flip_rate": 0.1429,
+      "note": null,
       "payloads_changed": true,
       "precision": 0.7692,
       "recall": 1.0
@@ -68,6 +72,7 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
@@ -78,6 +83,7 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
@@ -88,6 +94,7 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
@@ -98,6 +105,7 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0
@@ -108,6 +116,7 @@
       "f1": 0.8696,
       "f1_off": 0.8696,
       "flip_rate": 0.0,
+      "note": null,
       "payloads_changed": false,
       "precision": 0.7692,
       "recall": 1.0

@@ -1,5 +1,7 @@
 # Detection evaluation: KavachBank
 
+Produced 2026-12-23T22:12:45+00:00 with version 0.1.0.dev0, commit 8d6fee4aec1b by `codekavach eval detection --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4`.
+
 Dataset layout `kavachbank`, 10 labelled vulnerabilities, 10 safe controls, synthetic: True.
 
 | Arm | Findings | TP | FP | FN | Precision (95% CI) | Recall (95% CI) | F1 (95% CI) |

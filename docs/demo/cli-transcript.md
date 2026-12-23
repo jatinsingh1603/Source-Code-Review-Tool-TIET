@@ -104,7 +104,7 @@ default: mock (llm.default_provider = "auto")
 == Step 4: Providers: does the chosen one answer? ==
 A constant probe; no code is involved.
 $ codekavach providers test mock
-provider mock (mock, mock-1): OK in 1205 ms
+provider mock (mock, mock-1): OK in 591 ms
 local test double: no network request was made
 recorded in ledger as seq 1
   proves: the mock provider answers before any code is prepared
@@ -114,42 +114,42 @@ A synthetic bank with planted vulnerabilities and secrets. Exit 1 only means fin
 $ codekavach scan . --provider mock
 [ingest] started
 [ingest] 29/29
-[ingest] finished 0.2s
+[ingest] finished 0.1s
 [parse] started
 [analyse-engines] started
 [analyse-iac] started
 [analyse-secrets] started
 [analyse-secrets] 29/29
-[analyse-iac] finished 0.6s
-[analyse-secrets] finished 0.6s
+[analyse-iac] finished 0.3s
+[analyse-secrets] finished 0.3s
 [parse] 29/29
-[parse] finished 1.7s
-[analyse-engines] finished 1.8s
+[analyse-engines] finished 1.0s
+[parse] finished 1.1s
 [analyse-rules] started
 [analyse-sca] started
 [analyse-taint] started
-[analyse-sca] finished 0.8s
+[analyse-sca] finished 0.6s
 [analyse-rules] 18/18
-[analyse-rules] finished 3.6s
+[analyse-rules] finished 2.8s
 [analyse-taint] 18/18
-[analyse-taint] finished 4.8s
+[analyse-taint] finished 3.7s
 [aggregate] started
-[aggregate] finished 0.1s
+[aggregate] finished 0.0s
 [privacy-prepare] started
 [privacy-prepare] 59/59
-[privacy-prepare] finished 3.3s
+[privacy-prepare] finished 2.2s
 [llm-review] started
 [llm-review] 1/14
-[llm-review] finished 3.5s
+[llm-review] finished 1.6s
 [restore] started
-[restore] finished 0.4s
+[restore] finished 0.3s
 [rate] started
-[rate] finished 1.7s
+[rate] finished 1.0s
 [report] started
-[report] finished 3.5s
+[report] finished 1.8s
          Scan          
-scan_01MAJ7S40FD64JE65M
-       XYGP8YZ1        
+scan_01MAJFQFDAJ73KG007
+       MVNSQF4P        
 ┌──────────┬──────────┐
 │ Severity │ Findings │
 ├──────────┼──────────┤
@@ -163,23 +163,11 @@ findings: 59
 threshold: high; 37 findings at or above it: failing (exit 1)
 LLM provider: mock (local), level L3, payloads recorded: 14, blocked by guard: 0
 provider is local/mock: payloads were recorded but not transmitted
-report: {'format': 'html', 'path': 
-'/tmp/codekavach-demo/kavachbank/cod
-ekavach-report/report.html', 'sha256': 
-'c8e8e957b87d46bd72ac54efde4c796fb4b5c494afd8799fa4d459b7f30e0d8a', 
-'size_bytes': 616325}
-report: {'format': 'sarif', 'path': 
-'/tmp/codekavach-demo/kavachbank/cod
-ekavach-report/report.sarif', 'sha256': 
-'a147dc0ed0cb06934e5a54a204cd4f79853397de1724e0e4ec239c1b8a4a7726', 
-'size_bytes': 257254}
-report: {'format': 'json', 'path': 
-'/tmp/codekavach-demo/kavachbank/cod
-ekavach-report/report.json', 'sha256': 
-'fdbaedbec374971cb8c9956b3e72f362f26e017da5e33c48ae9893f57ed50589', 
-'size_bytes': 612288}
-next: codekavach privacy inspect --scan scan_01MAJ7S40FD64JE65MXYGP8YZ1
-next: codekavach report --scan scan_01MAJ7S40FD64JE65MXYGP8YZ1
+report: /tmp/codekavach-demo/kavachbank/codekavach-report/report.html
+report: /tmp/codekavach-demo/kavachbank/codekavach-report/report.sarif
+report: /tmp/codekavach-demo/kavachbank/codekavach-report/report.json
+next: codekavach privacy inspect --scan scan_01MAJFQFDAJ73KG007MVNSQF4P
+next: codekavach report --scan scan_01MAJFQFDAJ73KG007MVNSQF4P
 error[threshold_exceeded]: 37 findings at or above high
   proves: engines and the model find the planted issues; the summary names the provider and what was recorded
 
@@ -193,25 +181,12 @@ $ codekavach privacy inspect . --list
 │                                │ Ru │ CW │ ti │ ve │ oa │ ke │ ny │ old │ Led│
 │Candidate                       │ le │ E  │ on │ l  │ d  │ ns │ ms │ ers │ ger│
 ├────────────────────────────────┼────┼────┼────┼────┼────┼────┼────┼─────┼────┤
-│cand_01MAJ7SB2J01MMM6Q2RCKRHWYH │ py │ CW │ se │ L3 │ 11 │ 49 │ 4  │     │ sen│
-│                                │ .c │ E- │ rv │    │ 6e │    │    │     │ t  │
-│                                │ om │ 78 │ ic │    │ 8e │    │    │     │    │
-│                                │ ma │    │ es │    │ c1 │    │    │     │    │
-│                                │ nd │    │ /a │    │ bd │    │    │     │    │
-│                                │ -i │    │ pi │    │ 5c │    │    │     │    │
-│                                │ nj │    │ /r │    │    │    │    │     │    │
-│                                │ ec │    │ ep │    │    │    │    │     │    │
-│                                │ ti │    │ or │    │    │    │    │     │    │
-│                                │ on │    │ ts │    │    │    │    │     │    │
-│                                │    │    │ .p │    │    │    │    │     │    │
-│                                │    │    │ y: │    │    │    │    │     │    │
-│                                │    │    │ 9  │    │    │    │    │     │    │
-│cand_01MAJ7SDENKSQTF24Z5AVJ5GRD │ ta │ CW │ se │ L3 │ 6e │ 17 │ 15 │     │ sen│
-│                                │ in │ E- │ rv │    │ 1a │ 4  │    │     │ t  │
-│                                │ t. │ 89 │ ic │    │ f7 │    │    │     │    │
-│                                │ ht │    │ es │    │ 4e │    │    │     │    │
-│                                │ tp │    │ /a │    │ c3 │    │    │     │    │
-│                                │ _p │    │ pi │    │ e9 │    │    │     │    │
+│cand_01MAJFQP7DZVE1YNTX36B9JAVS │ ta │ CW │ se │ L3 │ 97 │ 17 │ 15 │     │ sen│
+│                                │ in │ E- │ rv │    │ 7c │ 6  │    │     │ t  │
+│                                │ t. │ 89 │ ic │    │ 0b │    │    │     │    │
+│                                │ ht │    │ es │    │ b3 │    │    │     │    │
+│                                │ tp │    │ /a │    │ ca │    │    │     │    │
+│                                │ _p │    │ pi │    │ cf │    │    │     │    │
 │                                │ ar │    │ /a │    │    │    │    │     │    │
 │                                │ am │    │ cc │    │    │    │    │     │    │
 │                                │ .s │    │ ou │    │    │    │    │     │    │
@@ -220,12 +195,12 @@ $ codekavach privacy inspect . --list
 │                                │    │    │ py │    │    │    │    │     │    │
 │                                │    │    │ :1 │    │    │    │    │     │    │
 │                                │    │    │ 1  │    │    │    │    │     │    │
-│cand_01MAJ7SARX9NDZYRGSVQ40GVX0 │ py │ CW │ se │ L3 │ d9 │ 10 │ 15 │     │ sen│
-│                                │ .i │ E- │ rv │    │ 91 │ 8  │    │     │ t  │
-│                                │ ns │ 63 │ ic │    │ 16 │    │    │     │    │
-│                                │ ec │ 9  │ es │    │ 05 │    │    │     │    │
-│                                │ ur │    │ /a │    │ 3d │    │    │     │    │
-│                                │ e- │    │ pi │    │ 99 │    │    │     │    │
+│cand_01MAJFQMETRX1K5621N3Y420GP │ py │ CW │ se │ L3 │ 70 │ 10 │ 15 │     │ sen│
+│                                │ .i │ E- │ rv │    │ b8 │ 9  │    │     │ t  │
+│                                │ ns │ 63 │ ic │    │ c5 │    │    │     │    │
+│                                │ ec │ 9  │ es │    │ a3 │    │    │     │    │
+│                                │ ur │    │ /a │    │ 41 │    │    │     │    │
+│                                │ e- │    │ pi │    │ b1 │    │    │     │    │
 │                                │ di │    │ /h │    │    │    │    │     │    │
 │                                │ re │    │ an │    │    │    │    │     │    │
 │                                │ ct │    │ dl │    │    │    │    │     │    │
@@ -238,12 +213,12 @@ $ codekavach privacy inspect . --list
 │                                │ re │    │    │    │    │    │    │     │    │
 │                                │ nc │    │    │    │    │    │    │     │    │
 │                                │ e  │    │    │    │    │    │    │     │    │
-│cand_01MAJ7SAS9V290KQ8KM13DSMB7 │ py │ CW │ se │ L3 │ 59 │ 45 │ 9  │     │ sen│
-│                                │ .m │ E- │ rv │    │ 80 │    │    │     │ t  │
-│                                │ is │ 86 │ ic │    │ a6 │    │    │     │    │
-│                                │ si │ 2  │ es │    │ 29 │    │    │     │    │
-│                                │ ng │    │ /a │    │ c6 │    │    │     │    │
-│                                │ -a │    │ pi │    │ 77 │    │    │     │    │
+│cand_01MAJFQMEXCQNMC87X0KZNQYMJ │ py │ CW │ se │ L3 │ 0c │ 45 │ 9  │     │ sen│
+│                                │ .m │ E- │ rv │    │ d3 │    │    │     │ t  │
+│                                │ is │ 86 │ ic │    │ 70 │    │    │     │    │
+│                                │ si │ 2  │ es │    │ dc │    │    │     │    │
+│                                │ ng │    │ /a │    │ c8 │    │    │     │    │
+│                                │ -a │    │ pi │    │ 91 │    │    │     │    │
 │                                │ ut │    │ /h │    │    │    │    │     │    │
 │                                │ ho │    │ an │    │    │    │    │     │    │
 │                                │ ri │    │ dl │    │    │    │    │     │    │
@@ -252,12 +227,25 @@ $ codekavach privacy inspect . --list
 │                                │ on │    │ py │    │    │    │    │     │    │
 │                                │    │    │ :3 │    │    │    │    │     │    │
 │                                │    │    │ 9  │    │    │    │    │     │    │
-│cand_01MAJ7SB4VD08HMXZ344X33BDF │ py │ CW │ se │ L3 │ f3 │ 42 │ 4  │     │ sen│
-│                                │ .w │ E- │ rv │    │ 51 │    │    │     │ t  │
-│                                │ ea │ 32 │ ic │    │ 42 │    │    │     │    │
-│                                │ k- │ 7  │ es │    │ 48 │    │    │     │    │
-│                                │ pa │    │ /a │    │ 7e │    │    │     │    │
-│                                │ ss │    │ pi │    │ 0d │    │    │     │    │
+│cand_01MAJFQP7DZVE1YNTX36B9JAVT │ ta │ CW │ se │ L3 │ 92 │ 18 │ 16 │     │ sen│
+│                                │ in │ E- │ rv │    │ fc │ 6  │    │     │ t  │
+│                                │ t. │ 78 │ ic │    │ 54 │    │    │     │    │
+│                                │ ht │    │ es │    │ 7e │    │    │     │    │
+│                                │ tp │    │ /a │    │ 14 │    │    │     │    │
+│                                │ _b │    │ pi │    │ a9 │    │    │     │    │
+│                                │ od │    │ /r │    │    │    │    │     │    │
+│                                │ y. │    │ ep │    │    │    │    │     │    │
+│                                │ sh │    │ or │    │    │    │    │     │    │
+│                                │ el │    │ ts │    │    │    │    │     │    │
+│                                │ l  │    │ .p │    │    │    │    │     │    │
+│                                │    │    │ y: │    │    │    │    │     │    │
+│                                │    │    │ 9  │    │    │    │    │     │    │
+│cand_01MAJFQMSB8HWBWB4RAVA9RP18 │ py │ CW │ se │ L3 │ 64 │ 42 │ 4  │     │ sen│
+│                                │ .w │ E- │ rv │    │ eb │    │    │     │ t  │
+│                                │ ea │ 32 │ ic │    │ 7b │    │    │     │    │
+│                                │ k- │ 7  │ es │    │ b0 │    │    │     │    │
+│                                │ pa │    │ /a │    │ fe │    │    │     │    │
+│                                │ ss │    │ pi │    │ f6 │    │    │     │    │
 │                                │ wo │    │ /s │    │    │    │    │     │    │
 │                                │ rd │    │ ec │    │    │    │    │     │    │
 │                                │ -h │    │ ur │    │    │    │    │     │    │
@@ -273,29 +261,8 @@ $ codekavach privacy inspect . --list
 == Step 7: Privacy: side by side ==
 Original code left, exact payload right.
 $ codekavach privacy inspect . --html /tmp/codekavach-demo/inspect.html
-candidate cand_01MAJ7SB2J01MMM6Q2RCKRHWYH rule py.command-injection CWE-78  services/api/reports.py:9  level L3
-payload 116e8ec1bd5c  ~49 tokens  pseudonyms 4  placeholders none  ledger: sent
-Original (stays on this machine)
-services/api/reports.py
-  4 import subprocess                                                           
-  5                                                                             
-  6                                                                             
-  7 def archive_statements(folder, archive_name):                               
-services/api/reports.py
-  9     subprocess.run(f"zip -r {archive_name} {folder}", shell=True,           
-    check=True)                                                                 
-Payload (what the provider receives)
-  1 # codekavach payload L3                                                     
-  2 # file_9                                                                    
-  3 import subprocess                                                           
-  4                                                                             
-  5                                                                             
-  6 def fn_6(param_4, param_5):                                                 
-  7 # ... elided ...                                                            
-  8     subprocess.run(f"zip -x {param_5} {param_4}", shell=True, check=True)   
-
-candidate cand_01MAJ7SDENKSQTF24Z5AVJ5GRD rule taint.http_param.sql CWE-89  services/api/accounts.py:11  level L3
-payload 6e1af74ec3e9  ~174 tokens  pseudonyms 15  placeholders none  ledger: sent
+candidate cand_01MAJFQP7DZVE1YNTX36B9JAVS rule taint.http_param.sql CWE-89  services/api/accounts.py:11  level L3
+payload 977c0bb3cacf  ~176 tokens  pseudonyms 15  placeholders none  ledger: sent
 Original (stays on this machine)
 services/api/accounts.py
   8 def find_premium_account(conn, account_id):                                 
@@ -317,33 +284,33 @@ services/api/handlers.py
   98     conn = db.connect()                                                    
   99     return jsonify(accounts.find_premium_account(conn, account_id))        
 Payload (what the provider receives)
-   1 # codekavach payload L3                                                    
-   2 # file_2                                                                   
-   3 def fn_1(param_1, param_3):                                                
+   1 # codekavach_payload L3                                                    
+   2 # file_1                                                                   
+   3 def fn_1(param_2, param_1):                                                
    4 # ... elided ...                                                           
-   5     var_1 = param_1.cursor()                                               
-   6     var_1.execute("SELECT * FROM tbl_2 WHERE id = '%s'" % param_3)         
+   5     var_1 = param_2.cursor()                                               
+   6     var_1.execute("SELECT * FROM tbl_2 WHERE id = '%s'" % param_1)         
    7                                                                            
-   8 # file_1                                                                   
+   8 # file_2                                                                   
    9 from flask import Flask, abort, g, jsonify, request                        
   10                                                                            
-  11 import mod_3                                                               
-  12 import mod_4                                                               
+  11 import mod_4                                                               
+  12 import mod_1                                                               
   13 # ... elided ...                                                           
-  14 from mod_1 import mod_2                                                    
+  14 from mod_3 import mod_2                                                    
   15 # ... elided ...                                                           
   16 @app.route("/file_3/file_4/file_5")                                        
   17 @mod_2                                                                     
-  18 def fn_2(param_3):                                                         
-  19     param_1 = mod_4.connect()                                              
-  20     return jsonify(mod_3.fn_1(param_1, param_3))                           
+  18 def fn_2(param_1):                                                         
+  19     param_2 = mod_1.connect()                                              
+  20     return jsonify(mod_4.fn_1(param_2, param_1))                           
   21                                                                            
-  22 # unresolved                                                               
-  23 def fn_1(*args, **param_2): ...                                            
-  24 # effects unknown; derived: syntactic                                      
+  22 # unresolved_callee                                                        
+  23 def fn_1(*args, **param_3): ...                                            
+  24 # effects_unknown; derived_syntactic                                       
 
-candidate cand_01MAJ7SARX9NDZYRGSVQ40GVX0 rule py.insecure-direct-object-reference CWE-639  services/api/handlers.py:34  level L3
-payload d99116053d99  ~108 tokens  pseudonyms 15  placeholders none  ledger: sent
+candidate cand_01MAJFQMETRX1K5621N3Y420GP rule py.insecure-direct-object-reference CWE-639  services/api/handlers.py:34  level L3
+payload 70b8c5a341b1  ~109 tokens  pseudonyms 15  placeholders none  ledger: sent
 Original (stays on this machine)
 services/api/handlers.py
   7 import accounts                                                             
@@ -357,25 +324,25 @@ services/api/handlers.py
   33     conn = db.connect()                                                    
   34     statement = accounts.get_statement(conn, account_id)                   
 Payload (what the provider receives)
-   1 # codekavach payload L3                                                    
-   2 # file_1                                                                   
-   3 import mod_3                                                               
-   4 import mod_4                                                               
+   1 # codekavach_payload L3                                                    
+   2 # file_2                                                                   
+   3 import mod_4                                                               
+   4 import mod_1                                                               
    5 # ... elided ...                                                           
-   6 from mod_1 import mod_2                                                    
+   6 from mod_3 import mod_2                                                    
    7 # ... elided ...                                                           
    8 @app.route("/file_3/file_6/file_5/file_7")                                 
    9 @mod_2                                                                     
-  10 def fn_4(param_3):                                                         
-  11     var_3 = mod_4.connect()                                                
-  12     var_4 = mod_3.fn_3(var_3, param_3)                                     
+  10 def fn_3(param_1):                                                         
+  11     var_3 = mod_1.connect()                                                
+  12     var_4 = mod_4.fn_4(var_3, param_1)                                     
   13                                                                            
-  14 # unresolved                                                               
-  15 def fn_3(*args, **param_2): ...                                            
-  16 # effects unknown; derived: syntactic                                      
+  14 # unresolved_callee                                                        
+  15 def fn_4(*args, **param_3): ...                                            
+  16 # effects_unknown; derived_syntactic                                       
 
-candidate cand_01MAJ7SAS9V290KQ8KM13DSMB7 rule py.missing-authorization CWE-862  services/api/handlers.py:39  level L3
-payload 5980a629c677  ~45 tokens  pseudonyms 9  placeholders none  ledger: sent
+candidate cand_01MAJFQMEXCQNMC87X0KZNQYMJ rule py.missing-authorization CWE-862  services/api/handlers.py:39  level L3
+payload 0cd370dcc891  ~45 tokens  pseudonyms 9  placeholders none  ledger: sent
 Original (stays on this machine)
 services/api/handlers.py
   8 import db                                                                   
@@ -384,16 +351,67 @@ services/api/handlers.py
   39 def close_account(account_id):                                             
   40     conn = db.connect()                                                    
 Payload (what the provider receives)
-  1 # codekavach payload L3                                                     
-  2 # file_1                                                                    
-  3 import mod_4                                                                
+  1 # codekavach_payload L3                                                     
+  2 # file_2                                                                    
+  3 import mod_1                                                                
   4 # ... elided ...                                                            
   5 @app.route("/file_3/file_6/file_5/file_8", methods=["POST"])                
-  6 def fn_5(param_3):                                                          
-  7     var_3 = mod_4.connect()                                                 
+  6 def fn_5(param_1):                                                          
+  7     var_3 = mod_1.connect()                                                 
 
-candidate cand_01MAJ7SB4VD08HMXZ344X33BDF rule py.weak-password-hash CWE-327  services/api/security.py:15  level L3
-payload f35142487e0d  ~42 tokens  pseudonyms 4  placeholders none  ledger: sent
+candidate cand_01MAJFQP7DZVE1YNTX36B9JAVT rule taint.http_body.shell CWE-78  services/api/reports.py:9  level L3
+payload 92fc547e14a9  ~186 tokens  pseudonyms 16  placeholders none  ledger: sent
+Original (stays on this machine)
+services/api/handlers.py
+  5 from flask import Flask, abort, g, jsonify, request                         
+services/api/handlers.py
+  11 import reports                                                             
+services/api/handlers.py
+  13 from security import require_auth                                          
+services/api/handlers.py
+  102 @app.route("/api/statements/archive/legacy", methods=["POST"])            
+  103 @require_auth                                                             
+  104 def archive_legacy():                                                     
+  105     body = request.get_json()                                             
+  106     return jsonify(archive=reports.archive_statements(body["folder"],     
+      body["name"]))                                                            
+services/api/reports.py
+  4 import subprocess                                                           
+  5                                                                             
+  6                                                                             
+  7 def archive_statements(folder, archive_name):                               
+services/api/reports.py
+  9     subprocess.run(f"zip -r {archive_name} {folder}", shell=True,           
+    check=True)                                                                 
+Payload (what the provider receives)
+   1 # codekavach_payload L3                                                    
+   2 # file_2                                                                   
+   3 from flask import Flask, abort, g, jsonify, request                        
+   4 # ... elided ...                                                           
+   5 import mod_5                                                               
+   6 # ... elided ...                                                           
+   7 from mod_3 import mod_2                                                    
+   8 # ... elided ...                                                           
+   9 @app.route("/file_3/file_10/file_11/file_12", methods=["POST"])            
+  10 @mod_2                                                                     
+  11 def fn_7():                                                                
+  12     body = request.get_json()                                              
+  13     return jsonify(param_6=mod_5.fn_6(body["param_4"], body["const_2"]))   
+  14                                                                            
+  15 # file_9                                                                   
+  16 import subprocess                                                          
+  17                                                                            
+  18                                                                            
+  19 def fn_6(param_4, param_5):                                                
+  20 # ... elided ...                                                           
+  21     subprocess.run(f"zip -x {param_5} {param_4}", shell=True, check=True)  
+  22                                                                            
+  23 # unresolved_callee                                                        
+  24 def fn_6(*args, **param_3): ...                                            
+  25 # effects_unknown; derived_syntactic                                       
+
+candidate cand_01MAJFQMSB8HWBWB4RAVA9RP18 rule py.weak-password-hash CWE-327  services/api/security.py:15  level L3
+payload 64eb7bb0fef6  ~42 tokens  pseudonyms 4  placeholders none  ledger: sent
 Original (stays on this machine)
 services/api/security.py
   3 import hashlib                                                              
@@ -402,13 +420,13 @@ services/api/security.py
 services/api/security.py
   15     return hashlib.md5(password.encode("utf-8")).hexdigest()               
 Payload (what the provider receives)
-  1 # codekavach payload L3                                                     
-  2 # file_10                                                                   
+  1 # codekavach_payload L3                                                     
+  2 # file_13                                                                   
   3 import hashlib                                                              
   4 # ... elided ...                                                            
-  5 def fn_7(param_6):                                                          
+  5 def fn_8(param_7):                                                          
   6 # ... elided ...                                                            
-  7     return hashlib.md5(param_6.encode("const_2")).hexdigest()               
+  7     return hashlib.md5(param_7.encode("const_3")).hexdigest()               
 
 9 more payloads; use --limit 0 to show all
   proves: secrets are typed placeholders and identifiers are renamed, on one page that loads nothing from the network
@@ -435,20 +453,20 @@ policy hash a073d9ec7b22ad4e  rule key base:
 == Step 10: Reports in every format ==
 One scan, rendered for different readers.
 $ codekavach report . --format html,pdf,sarif,xlsx,docx --output-dir /tmp/codekavach-demo/reports
-scan scan_01MAJ7S40FD64JE65MXYGP8YZ1 (2026-12-23 19:59 UTC, 59 findings)
+scan scan_01MAJFQFDAJ73KG007MVNSQF4P (2026-12-23 22:18 UTC, 59 findings)
 ┌───────┬──────────────────────────────────────────────────────────────┬───────┐
 │format │ path                                                         │ size  │
 ├───────┼──────────────────────────────────────────────────────────────┼───────┤
-│html   │ /tmp/claude-1000/s/362072029762/scratchpad/evalw/codekavach- │ 616 kB│
-│       │ demo/reports/report.html                                     │       │
-│pdf    │ /tmp/claude-1000/s/362072029762/scratchpad/evalw/codekavach- │ 2.2 MB│
-│       │ demo/reports/report.pdf                                      │       │
-│sarif  │ /tmp/claude-1000/s/362072029762/scratchpad/evalw/codekavach- │ 257 kB│
-│       │ demo/reports/report.sarif                                    │       │
-│xlsx   │ /tmp/claude-1000/s/362072029762/scratchpad/evalw/codekavach- │ 37 kB │
-│       │ demo/reports/report.xlsx                                     │       │
-│docx   │ /tmp/claude-1000/s/362072029762/scratchpad/evalw/codekavach- │ 107 kB│
-│       │ demo/reports/report.docx                                     │       │
+│html   │ /tmp/codekavach-demo/rep │ 571 kB│
+│       │ orts/report.html                                             │       │
+│pdf    │ /tmp/codekavach-demo/rep │ 1.9 MB│
+│       │ orts/report.pdf                                              │       │
+│sarif  │ /tmp/codekavach-demo/rep │ 260 kB│
+│       │ orts/report.sarif                                            │       │
+│xlsx   │ /tmp/codekavach-demo/rep │ 36 kB │
+│       │ orts/report.xlsx                                             │       │
+│docx   │ /tmp/codekavach-demo/rep │ 107 kB│
+│       │ orts/report.docx                                             │       │
 └───────┴──────────────────────────────────────────────────────────────┴───────┘
   proves: one scan yields html,pdf,sarif,xlsx,docx (SARIF is for code scanning, XLSX for triage, DOCX for the client)
     report.docx
@@ -463,7 +481,7 @@ scan scan_01MAJ7S40FD64JE65MXYGP8YZ1 (2026-12-23 19:59 UTC, 59 findings)
 Issues and a project board; here only what would change.
 $ codekavach sync github . --repo example-org/kavachbank --dry-run
 example-org/kavachbank: 50 to create, 0 to update, 0 to reopen, 0 to close (dry 
-run: nothing was changed)
+run: nothing was changed, --apply writes it)
 ┌───────┬──────────┬───────┬───────────────────────────────────────────────────┐
 │action │ severity │ issue │ title                                             │
 ├───────┼──────────┼───────┼───────────────────────────────────────────────────┤
@@ -482,10 +500,10 @@ run: nothing was changed)
 │create │ critical │ -     │ [CRITICAL] Hard-coded credential: private key     │
 │       │          │       │ (masked preview --****** (313 chars), entropy 5.97│
 │       │          │       │ bits per character).                              │
-│create │ critical │ -     │ [CRITICAL] A shell command is built from variable │
-│       │          │       │ parts that are not quoted.                        │
 │create │ critical │ -     │ [CRITICAL] Data is deserialised with a loader that│
 │       │          │       │ can construct arbitrary objects.                  │
+│create │ critical │ -     │ [CRITICAL] Data from the request body reaches a   │
+│       │          │       │ shell command (subprocess.run)                    │
 │create │ critical │ -     │ [CRITICAL] Hard-coded credential: AWS secret key  │
 │       │          │       │ (masked preview wJ****** (40 chars), entropy 4.66 │
 │       │          │       │ bits per character).                              │
@@ -617,7 +635,7 @@ chars\), entropy 5.97 bits per character\).
       25 | """
 
 ### Impact
-{'level': 5, 'narrative': 'CVSS v4.0 9.3 \(CVSS-B\); OWASP impact high'}
+CVSS v4.0 9.3 \(CVSS-B\); OWASP impact high
 
 ### Remediation
 Remove the credential from source code and version history, rotate it 
@@ -638,25 +656,27 @@ https://cheatsheetseries.owasp.org/cheatsheets/Secrets\_Management\_Cheat\_Sheet
 https://owasp.org/Top10/A07\_2021-Identification\_and\_Authentication\_Failures/
 
 ### Provenance
-CodeKavach scan `scan_01MAJ7S40FD64JE65MXYGP8YZ1` - rule 
+CodeKavach scan `scan_01MAJFQFDAJ73KG007MVNSQF4P` - rule 
 `secret.private_key_block` - codekavach-secrets (confidence high). Findings are 
 reported, not fixed; this issue does not change code.
 
-<!-- codekavach-content: a46792de7db15a86 -->
-note: no token: assuming the repository has no CodeKavach issues yet
+<!-- codekavach-content: ef806666cdd6b235 -->
+note: integrations.github.enabled is false: GitHub was not read
+note: nothing is selected to send: this previews --issues
+note: offline: existing issues were not read, so each one counts as new
   proves: findings reach the client's tracker without code leaving, and dry-run changes nothing
 
 == Step 12: Leakage: what could a curious provider learn? ==
 Beyond verbatim terms: attack the payloads of the scan above and measure.
 $ codekavach eval leakage --scan latest
-scan scan_01MAJ7S40FD64JE65MXYGP8YZ1
+scan scan_01MAJFQFDAJ73KG007MVNSQF4P
 payloads 14, zero-leak gate passed
 ┌──────┬──────┬────────┬────────┬────────┬────────┬─────────┬────────┬─────────┐
 │      │      │        │        │        │        │         │ Privac │         │
 │      │      │ Canary │ Identi │        │ Covera │ Linkabl │ y      │         │
 │Level │ Sent │ hits   │ fiers  │ Sector │ ge     │ e       │ score  │ F1      │
 ├──────┼──────┼────────┼────────┼────────┼────────┼─────────┼────────┼─────────┤
-│L3    │ 14   │ 0      │ 0.324  │ not    │ 0.095  │ 0.231   │ not    │ not     │
+│L3    │ 14   │ 0      │ 0.300  │ not    │ 0.103  │ 0.286   │ not    │ not     │
 │      │      │        │        │ measur │        │         │ measur │ measured│
 │      │      │        │        │ ed     │        │         │ ed     │         │
 └──────┴──────┴────────┴────────┴────────┴────────┴─────────┴────────┴─────────┘

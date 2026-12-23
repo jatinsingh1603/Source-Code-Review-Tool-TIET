@@ -409,11 +409,12 @@
         }
       },
       "duplicates": 1,
-      "duration_s": 13.64,
+      "duration_s": 9.8,
       "findings": 59,
       "in_scope_findings": 14,
       "level": null,
       "missed": [],
+      "note": null,
       "on_controls": 2,
       "out_of_scope": 45,
       "overall": {
@@ -436,7 +437,9 @@
         ],
         "tp": 10
       },
+      "prepared": 0,
       "provider": "none",
+      "reviewed": 0,
       "skipped_reason": null
     },
     {
@@ -848,11 +851,12 @@
         }
       },
       "duplicates": 1,
-      "duration_s": 15.71,
+      "duration_s": 11.71,
       "findings": 59,
       "in_scope_findings": 14,
       "level": "L1",
       "missed": [],
+      "note": null,
       "on_controls": 2,
       "out_of_scope": 45,
       "overall": {
@@ -875,7 +879,9 @@
         ],
         "tp": 10
       },
+      "prepared": 14,
       "provider": "mock",
+      "reviewed": 14,
       "skipped_reason": null
     },
     {
@@ -1287,11 +1293,12 @@
         }
       },
       "duplicates": 1,
-      "duration_s": 18.53,
+      "duration_s": 14.18,
       "findings": 59,
       "in_scope_findings": 14,
       "level": "L2",
       "missed": [],
+      "note": null,
       "on_controls": 2,
       "out_of_scope": 45,
       "overall": {
@@ -1314,7 +1321,9 @@
         ],
         "tp": 10
       },
+      "prepared": 14,
       "provider": "mock",
+      "reviewed": 14,
       "skipped_reason": null
     },
     {
@@ -1726,11 +1735,12 @@
         }
       },
       "duplicates": 1,
-      "duration_s": 16.63,
+      "duration_s": 10.75,
       "findings": 59,
       "in_scope_findings": 14,
       "level": "L3",
       "missed": [],
+      "note": null,
       "on_controls": 2,
       "out_of_scope": 45,
       "overall": {
@@ -1753,7 +1763,9 @@
         ],
         "tp": 10
       },
+      "prepared": 14,
       "provider": "mock",
+      "reviewed": 14,
       "skipped_reason": null
     },
     {
@@ -2165,11 +2177,12 @@
         }
       },
       "duplicates": 1,
-      "duration_s": 20.73,
+      "duration_s": 8.72,
       "findings": 59,
       "in_scope_findings": 14,
       "level": "L4",
       "missed": [],
+      "note": null,
       "on_controls": 2,
       "out_of_scope": 45,
       "overall": {
@@ -2192,7 +2205,9 @@
         ],
         "tp": 10
       },
+      "prepared": 14,
       "provider": "mock",
+      "reviewed": 14,
       "skipped_reason": null
     },
     {
@@ -2206,10 +2221,13 @@
       "in_scope_findings": 0,
       "level": null,
       "missed": [],
+      "note": null,
       "on_controls": 0,
       "out_of_scope": 0,
       "overall": {},
+      "prepared": 0,
       "provider": "-",
+      "reviewed": 0,
       "skipped_reason": "raw code is never sent by this harness; run it by hand on synthetic fixtures only"
     }
   ],
@@ -2229,9 +2247,9 @@
   },
   "provenance": {
     "command": "codekavach eval detection --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4",
-    "commit": "8d3d7109486f8e8e602d68289b9b99844f551c5f",
-    "dataset_sha256": "be01adf1bd5461d1abe1e71157d29e2bf1ecf3d1f3bad6ba961295dccc707201",
-    "generated_at": "2026-12-23T19:49:14+00:00",
+    "commit": "8d6fee4aec1b9abcfc6829b7d3fe438ffd2efed2",
+    "dataset_sha256": "d5887ee1ae598c493c085e8284885be92e0fcc20933a847776082e98d97766be",
+    "generated_at": "2026-12-23T22:12:45+00:00",
     "seeds": {
       "bootstrap": 20260101,
       "scan_salt": "fixed evaluation salt"
@@ -2239,5 +2257,5 @@
     "tool_version": "0.1.0.dev0",
     "uncommitted_changes": false
   },
-  "schema_version": 2
+  "schema_version": 3
 }

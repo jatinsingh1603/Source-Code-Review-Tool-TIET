@@ -52,22 +52,22 @@ The project measures rather than asserts. The evaluation harness (see the [Evalu
 - **Identifier recovery**, **sector inference** and **slice stitching**: how much of the real code base an observer could rebuild from the payloads.
 - **A privacy score per scan**, with each component labelled as measured, indicative or not computed.
 
-Result of the run of 2026-12-23 (commit `8d3d7109`) on the synthetic KavachBank fixture with the offline mock provider ([`docs/research/results/`](../research/results/README.md) has the command and the full files):
+Result of the run of 2026-12-23 (commit `8d6fee4a`) on the synthetic KavachBank fixture with the offline mock provider ([`docs/research/results/`](../research/results/README.md) has the command and the full files):
 
 | Level | Canary gate | Identifier recovery | Code coverage | Pairs linkable |
 |-------|-------------|--------------------:|--------------:|---------------:|
 | L1 | pass (names visible by design) | 0.99 | 0.45 | 0.15 |
-| L2 | pass | 0.17 | 0.21 | 0.11 |
-| L3 | pass | 0.19 | 0.08 | 0.19 |
+| L2 | pass | 0.16 | 0.45 | 0.24 |
+| L3 | pass | 0.30 | 0.10 | 0.25 |
 | L4 | pass (facts, no code) | not measured | 0.00 | 0.00 |
 
-Reading it: moving from L1 to L2 removes most of the readable names, and L3 sends less than half as much of the code as L2. L3 is not lower than L2 in every column: about one name in five in the code sent is still readable, whole or in part, and more pairs of payloads can be linked. L4 sends abstract facts instead of code, so identifier recovery does not apply to it. The engines found all ten planted vulnerabilities. These numbers come from one small synthetic project and a heuristic adversary; they show that the method works and the harness runs, not that the figures generalise.
+Reading it: moving from L1 to L2 removes most of the readable names, and L3 sends less than a quarter of the code that L2 sends. L3 is not lower than L2 in every column: 12 of the 40 project names in the code it sends can still be read, whole or in part, against 14 of 85 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). Of the 6 read whole at L3, 5 are on the public list; the sixth, `cipher`, is spelled by the import of a public library. L4 sends abstract facts instead of code, so identifier recovery does not apply to it. The engines found all ten planted vulnerabilities. These numbers come from one small synthetic project and a heuristic adversary; they show that the method works and the harness runs, not that the figures generalise.
 
 ## 5. Known limits
 
 Stated plainly, because the value of this document depends on it.
 
-- **Structure is still disclosed.** A slice is real program structure. At L2 and L3 the control flow, the shape of literals (the skeleton of an SQL string, the number of arguments to a call) and the names of public library APIs are visible. Library names reveal the technology stack and hint at the domain. Our own measurement shows a keyword classifier finds no sector evidence at L2 and L3 on the sample, but a model-based attacker was not run.
+- **Structure is still disclosed.** A slice is real program structure. At L2 and L3 the control flow, the shape of literals (the skeleton of an SQL string, the number of arguments to a call) and the names of public library APIs are visible. Library names reveal the technology stack and hint at the domain. Our own measurement shows that one word is enough for a guess: at L2 a keyword classifier names the right sector of the sample from a single dictionary key, `"fee"`, because strings of up to three characters are not replaced. At L3 it finds no evidence. A model-based attacker was not run.
 - **The zero-leak check is verbatim.** It proves that no recorded secret, listed term or original identifier appears literally in anything sent. It does not detect a paraphrase, an encoding, a translation or an acronym of a term, and it cannot check a term nobody listed. The quality of the term list is part of the control; `codekavach privacy terms` helps build it.
 - **Meaning is not measured exhaustively.** What an adversarial provider could reconstruct (business-logic summarisation, re-assembly of slices across many requests, re-identification of the project from its API usage) is an open research question. The harness measures a defined set of heuristic attackers. A low score means these attackers recovered little, not that no attacker could.
 - **Cross-request linkage.** With consistent pseudonyms, payloads in one scan can be linked to each other (the L2 and L3 linkability above). Per-request pseudonyms remove the link at the cost of cache hits and cross-slice reasoning. Over many scans, the union of what a provider has seen grows; an exposure budget can cap it, and is off by default.

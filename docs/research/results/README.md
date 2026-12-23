@@ -6,7 +6,7 @@ They contain counts, rates and hashes only; no source text, no payload and no se
 ## `kavachbank-mock/`
 
 Detection, `leakage/` and `techniques/`: three runs on the KavachBank synthetic fixture with the **mock**
-provider, offline, made on 2026-12-23 at commit `8d3d7109` without uncommitted changes. Every
+provider, offline, made on 2026-12-23 at commit `8d6fee4a` without uncommitted changes. Every
 `results.json` records its own command, commit, date, dataset hash and seeds under `provenance`.
 A slow test repeats the leakage run and fails when these files no longer describe the code.
 
@@ -32,6 +32,11 @@ How to read them honestly:
   not lines of code, so identifier recovery does not apply and L4 has no score.
 * Identifier recovery counts only the names in the code that was sent. Results published before
   2026-12-23 counted the names of whole files and are not comparable: L1 read 0.73 then and 0.99 now.
+* The run of 2026-12-23 at commit `8d3d7109` read better at L2 and L3 (privacy score 85.7 and 87.9,
+  now 76.2 and 82.4). It was not safer: a finding whose code held a listed term inside a name was
+  left out of the review, so its code was not counted. Those findings are reviewed now: L2 sends 15
+  payloads instead of 11 and L3 sends 15 instead of 14, with no canary hit. The slices also changed a
+  little, because the taint engine follows more code.
 * The attackers are heuristic (verbatim and sub-word identifier recovery, a keyword sector
   classifier, line coverage and pseudonym linkability). A low score means these attackers
   recovered little, not that no attacker could.
