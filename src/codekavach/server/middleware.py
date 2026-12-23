@@ -36,8 +36,9 @@ DOCS_PATHS: Final = ("/api/docs", "/api/redoc", "/api/openapi.json")
 
 
 _TOKEN_PARAM: Final = re.compile(r"(?i)(access_token=)[^&\s\"]*")
-# The Google sign-in callback carries the one-time authorisation code and the state.
-_SSO_CALLBACK: Final = re.compile(r"(?i)(/auth/google/callback\?)[^\s\"]*")
+# Every sign-in callback (/auth/<provider>/callback) carries the one-time code and the state. The
+# rule names no provider, so a provider added later is covered from its first request.
+_SSO_CALLBACK: Final = re.compile(r"(?i)(/auth/[^/?\s\"]+/callback/?\?)[^\s\"]*")
 ACCESS_LOGGER: Final = "uvicorn.access"
 
 
