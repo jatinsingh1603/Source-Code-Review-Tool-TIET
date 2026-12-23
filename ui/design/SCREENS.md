@@ -628,11 +628,11 @@ Route `/integrations`. Shell, "Integrations" active.
 
 1. Header: crumb "kavachbank-core / Integrations"; h1 "Integrations".
 2. `.g-side`:
-   - Card (gap 16): row `.provlogo` "GH" + "**GitHub**" / xs faint "GitHub App · kavachbank/core", right ok "Connected · last sync 10:44" + `.btn.sm` "Configure". `.swgrid` switches with descriptions: "SARIF upload" ("Code scanning alerts, SARIF 2.1.0"), "PR check runs" ("Fail on new Critical or High"), "Review comments" ("Inline on the changed line"), "Issue sync" ("Two-way status with findings"), "Projects board" ("Projects v2 · \"AppSec Kanban\""), "Include payload hash" ("Adds ledger link to each issue", off). Sub "Kanban column mapping"; table "Finding status" / arrow / "Board column" / Cards: "Open · Critical or High" → "Fix now", "Open · Medium or Low" → "Backlog", "In progress" → "In progress", "Fixed · awaiting rescan" → "Verify".
+   - Card (gap 16): row `.provlogo` "GH" + "**GitHub**" / xs faint "GitHub App · kavachbank/core", right ok "Connected · last sync 10:44" + `.btn.sm` "Configure". A list of what the integration does, each with one line: "Issue sync", "Preview", "Code scanning", "Pull request gate". No switch: these are settings of the server, the CLI and the Action, not of this page.
    - Right stack: card "VS Code extension" + chip "v0.9", sub "See findings inline, open Privacy Inspect for the current file and run L0 scans before you commit.", `.more` external "Install from marketplace"; card "Local MCP server" + ok "Running · stdio", sub "Lets a local coding assistant query findings and the ledger. Read-only, no vault access (I3).", `.code.cmd` "kavach mcp serve --read-only"; card "CI badge": two `.ci-badge` ("codekavach | 3 critical", "privacy | L3 · 0 leaks") + markdown snippet in `.code` (break-all).
 3. `.g-2`: "GitHub Action" `.code-h` (mono ".github/workflows/codekavach.yml" + `.btn.sm` "Copy") + 16-line YAML; "Pre-commit hook" (".pre-commit-config.yaml" + "Copy") + 7-line YAML + xs faint "Runs at L0 by default: nothing leaves the developer's machine on commit."
 
-Interactions: switches save immediately (optimistic, revert on error). Copy buttons copy the snippet and show a toast "Copied".
+Interactions: Copy buttons copy the snippet and show a toast "Copied".
 
 Data:
 

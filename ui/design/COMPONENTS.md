@@ -274,7 +274,7 @@ In tables the badge is just `<span class="lvl">L3</span>` with no meter. "never-
 - `.lbl` is the label style for groups that are not a single input.
 - `.seg` is a segmented control; the active segment has `class="on"`. Use `role="tablist"` when it switches views (Privacy Inspect).
 - Multi-line consent: `<label class="swrow" style="align-items:flex-start"><input type="checkbox" class="chk" style="margin-top:3px"> long text…</label>`.
-- Two-up switch with a description (Integrations): `<label class="swrow"><input type="checkbox" class="sw"> <span><b class="sm">SARIF upload</b><br><span class="xs faint">Code scanning alerts, SARIF 2.1.0</span></span></label>`, inside `.swgrid`.
+- Two-up switch with a description: `<label class="swrow"><input type="checkbox" class="sw"> <span><b class="sm">SARIF upload</b><br><span class="xs faint">Code scanning alerts, SARIF 2.1.0</span></span></label>`, inside `.swgrid`.
 
 ## 11. Tabs and stepper
 

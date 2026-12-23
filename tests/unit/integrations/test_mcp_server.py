@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from codekavach import __version__
 from codekavach.integrations.mcp import server
 
 
@@ -46,7 +47,7 @@ def call(message: dict[str, Any]) -> dict[str, Any]:
 
 def test_initialize_and_list() -> None:
     init = call({"id": 1, "method": "initialize", "params": {}})
-    assert init["result"]["serverInfo"]["name"] == "codekavach"
+    assert init["result"]["serverInfo"] == {"name": "codekavach", "version": __version__}
     tools = call({"id": 2, "method": "tools/list"})["result"]["tools"]
     assert {t["name"] for t in tools} == {"scan", "list_findings", "get_finding", "privacy_summary"}
     assert server.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None

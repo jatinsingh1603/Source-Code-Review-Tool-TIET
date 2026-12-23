@@ -5,7 +5,7 @@ import { useSession } from "@/app/session";
 import { useFindings, usePrivacy } from "@/api/queries";
 import { isOpen } from "@/lib/domain";
 import { GithubSyncDialog } from "@/components/GithubSyncDialog";
-import { Button, Content, Icon, PageHeader, Skeleton, useToast } from "@/components/ui";
+import { Button, Content, PageHeader, Skeleton, useToast } from "@/components/ui";
 
 const ACTION_YML = `name: CodeKavach
 on:
@@ -32,7 +32,7 @@ jobs:
 
 const PRECOMMIT = `repos:
   - repo: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET
-    rev: main
+    rev: 50d14c5b8ff08817eb53f5eae28c18fa6811ae97 # main, 2026-12-24
     hooks:
       - id: codekavach
         args: ["--fail-on", "high"]`;
@@ -82,12 +82,6 @@ export default function IntegrationsPage() {
   const [sync, setSync] = useState(false);
   const open = (findings ?? []).filter(isOpen);
   const crit = open.filter((f) => f.severity === "critical").length;
-  const rows: [string, string, number][] = [
-    ["Open · Critical or High", "Fix now", open.filter((f) => f.status === "open" && (f.severity === "critical" || f.severity === "high")).length],
-    ["Open · Medium or Low", "Backlog", open.filter((f) => f.status === "open" && !(f.severity === "critical" || f.severity === "high")).length],
-    ["Confirmed", "In progress", open.filter((f) => f.status === "confirmed").length],
-    ["Fixed · awaiting rescan", "Verify", (findings ?? []).filter((f) => f.status === "fixed").length],
-  ];
 
   return (
     <Content>
@@ -114,64 +108,26 @@ export default function IntegrationsPage() {
               )}
             </div>
           </div>
-          <div className="swgrid">
+          <ul className="stack s8" style={{ margin: 0, paddingLeft: 18 }}>
             {(
               [
-                ["Issue sync", "One issue per finding; fixed findings close their issue", true],
-                ["Dry-run preview", "See what would change before calling GitHub", true],
-                ["SARIF upload", "Through the GitHub Action below", true],
-                ["PR check runs", "Fail the job on new findings at or above a severity", true],
-                ["Review comments", "Inline on the changed line · not available yet", false],
-                ["Include payload hash", "Adds the ledger record to each issue · not available yet", false],
+                [t("integrationsPage.issue_sync"), t("integrationsPage.issue_sync_text")],
+                [t("integrationsPage.preview"), t("integrationsPage.preview_text")],
+                [t("integrationsPage.code_scanning"), t("integrationsPage.code_scanning_text")],
+                [t("integrationsPage.pull_request_gate"), t("integrationsPage.pull_request_gate_text")],
               ] as const
-            ).map(([t, d, on]) => (
-              <label key={t} className="swrow" title={on ? "Always on in this build; not a setting" : "Not available in this build yet"}>
-                <input type="checkbox" className="sw" checked={on} readOnly disabled aria-readonly="true" />{" "}
-                <span>
-                  <b className="sm">{t}</b>
-                  <br />
-                  <span className="xs faint">{d}</span>
-                </span>
-              </label>
+            ).map(([name, text]) => (
+              <li key={name}>
+                <b className="sm">{name}</b>
+                <div className="xs faint">{text}</div>
+              </li>
             ))}
-          </div>
-          <div>
-            <div className="sub" style={{ marginBottom: 8 }}>
-              Kanban column mapping · {project?.name ?? "this project"}
-            </div>
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>{t("integrationsPage.finding_status")}</th>
-                    <th><span className="sr-only">{t("integrationsPage.maps_to")}</span></th>
-                    <th>{t("integrationsPage.board_column")}</th>
-                    <th className="num">{t("integrationsPage.cards")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map(([s, col, n]) => (
-                    <tr key={s}>
-                      <td className="sm">{s}</td>
-                      <td className="faint">
-                        <Icon name="arrow-right" />
-                      </td>
-                      <td className="sm">{col}</td>
-                      <td className="num mono">{findings ? n : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          </ul>
         </div>
 
         <div className="stack s16">
           <div className="card stack">
-            <div className="row between">
-              <b>{t("integrationsPage.vs_code_extension")}</b>
-              <span className="chip">v0.1.0</span>
-            </div>
+            <b>{t("integrationsPage.vs_code_extension")}</b>
             <p className="sub">{t("integrationsPage.see_findings_inline_open_privacy")}</p>
             <p className="xs faint">
               Build it from <span className="mono">{t("integrationsPage.extensions_vscode")}</span> in the repository and install the VSIX.

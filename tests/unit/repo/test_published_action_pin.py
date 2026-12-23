@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PUBLISHED = ("action/README.md", "action/examples/codekavach-pr.yml",
              "action/examples/codekavach-weekly.yml", "docs/guide/github-action.md",
              "ui/src/pages/IntegrationsPage.tsx")  # fmt: skip
+HOOK = (".pre-commit-hooks.yaml", "ui/src/pages/IntegrationsPage.tsx")
 EXECUTED = ("action/action.yml", "action/run.sh")
 USE = re.compile(r"Source-Code-Review-Tool-TIET/action@(\S+)(?: # (.+))?")
 
@@ -56,6 +57,14 @@ def test_every_published_pin_is_the_same_full_commit() -> None:
     commit, label = found[PUBLISHED[0]][0]
     assert re.fullmatch(r"[0-9a-f]{40}", commit)
     assert re.fullmatch(r"v\d+\.\d+\.\d+|main, \d{4}-\d{2}-\d{2}", label), label
+
+
+def test_the_published_pre_commit_hook_has_the_same_pin() -> None:
+    # ``rev: main`` is fetched once and never again, and is refused by pre-commit's own check.
+    (use,) = set(pins()[PUBLISHED[0]])
+    for name in HOOK:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        assert re.findall(r"rev: (\S+)(?: # (.+))?", text) == [use], name
 
 
 def test_the_list_of_published_pins_is_complete() -> None:

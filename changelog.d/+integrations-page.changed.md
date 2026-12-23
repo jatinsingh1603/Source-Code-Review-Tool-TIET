@@ -1,0 +1,1 @@
+The Integrations page lists what the GitHub integration does. It showed switches that could not be switched, features that do not exist and board columns the sync does not know. The pre-commit hook is published with a pinned commit in place of `main`, which pre-commit fetches once and never again.

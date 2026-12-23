@@ -19,10 +19,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final, TextIO
 
+from codekavach import __version__
 from codekavach.integrations.github.findings import SEVERITIES, mask_text
 
 PROTOCOL_VERSION: Final = "2024-11-05"
-SERVER_INFO: Final = {"name": "codekavach", "version": "0.1.0"}
+SERVER_INFO: Final = {"name": "codekavach", "version": __version__}
 INCLUDE_CODE_ENV: Final = "CODEKAVACH_MCP_INCLUDE_CODE"
 ENABLED_ENV: Final = "CODEKAVACH_INTEGRATIONS__MCP__ENABLED"
 _PATH: Final = {"type": "string", "description": "Project directory (default: current directory)."}
@@ -299,7 +300,8 @@ Start it from the assistant's MCP configuration, not by hand, for example:
 It answers only when integrations.mcp.enabled is true, as set above or in the user configuration,
 because the assistant may send what it reads to a model.
 
-Tools: scan, list_findings, get_finding, privacy_summary. Read-only; no vault data (I3).
+Tools: scan, list_findings, get_finding, privacy_summary. No source file is changed; a scan writes
+to the state directory. No vault data (I3).
 Evidence code lines are left out unless CODEKAVACH_MCP_INCLUDE_CODE=1 is set.
 """
 
