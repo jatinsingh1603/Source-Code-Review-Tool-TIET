@@ -358,13 +358,16 @@ def _finding(b: _Builder, v: FindingView) -> None:
         )
     if v.verdict:
         b.para(
-            f"Model assessment: {v.verdict.label} ({v.verdict.confidence} confidence), "
+            f"Model assessment: {v.verdict.label}"
+            f"{'' if v.verdict.undecided else f' ({v.verdict.confidence} confidence)'}, "
             f"{v.verdict.provider} / {v.verdict.model}",
             bold=True,
             colour=b.theme.accent,
         )
         if v.verdict.reasoning:
             b.para(v.verdict.reasoning, italic=True)
+        if v.verdict.needs:
+            b.para("To decide, the model still needed to see: " + "; ".join(v.verdict.needs))
     b.para("Impact", bold=True, colour=b.theme.brand)
     b.para(v.impact)
     b.para("Remediation", bold=True, colour=b.theme.brand)

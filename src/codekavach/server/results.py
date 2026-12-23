@@ -312,6 +312,9 @@ def _verdict(data: dict[str, Any]) -> dict[str, Any] | None:
         "level": review.get("level"),
         "ledger_seq": review.get("ledger_seq"),
         "task": review.get("task"),
+        "from_cache": bool(review.get("from_cache")),
+        "context_rounds": review.get("context_rounds") or 0,
+        "needs": review.get("context_requests") or [],
     }
 
 

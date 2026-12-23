@@ -469,14 +469,14 @@ def _limitations(
         )
     if summary is not None and summary.candidates_abstained:
         kinds = ", ".join(f"{kind} ({count})" for kind, count in summary.abstained_fact_kinds)
+        facts = f" At privacy level L4 it named the facts it lacked: {kinds}." if kinds else ""
         items.append(
             Limitation(
                 id=f"L-{len(items) + 1}",
                 kind="model",
-                statement=f"At privacy level L4 the model could not judge "
-                f"{summary.candidates_abstained} candidate(s) from abstract facts alone and named "
-                f"what it lacked: {kinds}. No more was sent; they are reported with their "
-                "deterministic rating and are worth a manual review.",
+                statement=f"The model reached no verdict on {summary.candidates_abstained} of the "
+                f"findings it reviewed, from what the privacy level let it see.{facts} They are "
+                "marked undecided, keep their deterministic rating and need human review.",
             )
         )
     for note in (*_taint_gaps(ledger, settings), *_taint_limits(summary)):

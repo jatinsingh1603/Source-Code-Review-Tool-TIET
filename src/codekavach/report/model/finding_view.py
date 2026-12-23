@@ -21,8 +21,8 @@ from typing import Any, ClassVar, Final, Literal
 from pydantic import Field
 
 from codekavach.core.models.base import DataClassification, KavachModel
-from codekavach.core.models.enums import Severity
-from codekavach.core.models.finding import Finding
+from codekavach.core.models.enums import ContextKind, Severity
+from codekavach.core.models.finding import Finding, LLMReviewRef
 from codekavach.core.models.taxonomy import TaxonomyRef
 from codekavach.report.model.library import OWASP_2021, CweEntry, cwe_name, cwe_url, lookup
 from codekavach.report.model.masking import mask_lines, mask_text
@@ -243,6 +243,16 @@ class DiscoveryView(KavachModel):
         )
 
 
+# What a model asked for, as the start of a sentence part: "the callers of `load_account`".
+_NEED_WORDS: Final = {
+    ContextKind.CALLEE_BODY: "the body of",
+    ContextKind.CALLER: "the callers of",
+    ContextKind.TYPE_DEFINITION: "the definition of",
+    ContextKind.CONFIG_VALUE: "the configured value of",
+    ContextKind.OTHER: "more code for",
+}
+
+
 class VerdictView(KavachModel):
     """The model's review of the finding, restored to real names."""
 
@@ -257,15 +267,32 @@ class VerdictView(KavachModel):
     reasoning: str = ""
     exploit_preconditions: tuple[str, ...] = ()
     ledger_seq: int | None = None
+    from_cache: bool = False
+    context_rounds: int = 0
+    needs: tuple[str, ...] = Field(
+        default=(), description="What an undecided model still needed to see, in words."
+    )
+
+    @property
+    def undecided(self) -> bool:
+        """Whether the model answered without reaching a verdict."""
+        return self.is_vulnerable is None
+
+    @property
+    def origin(self) -> str:
+        """Which request the answer belongs to, as a phrase; empty when nothing was recorded."""
+        if self.from_cache:
+            return "answered from cache, nothing sent"
+        return "" if self.ledger_seq is None else f"ledger entry #{self.ledger_seq}"
 
     @property
     def label(self) -> str:
-        """``Confirmed vulnerable``, ``Not vulnerable`` or ``Undecided``."""
+        """The verdict in words; an answer without one asks for a person."""
         if self.is_vulnerable is True:
             return "Confirmed vulnerable"
         if self.is_vulnerable is False:
             return "Assessed not vulnerable"
-        return "Undecided"
+        return "Undecided, needs human review"
 
 
 class AuditView(KavachModel):
@@ -612,7 +639,20 @@ def _verdict(finding: Finding) -> VerdictView | None:
         reasoning=mask_text(review.reasoning),
         exploit_preconditions=tuple(mask_text(p) for p in review.exploit_preconditions),
         ledger_seq=review.ledger_seq,
+        from_cache=review.from_cache,
+        context_rounds=review.context_rounds,
+        needs=_needs(review),
     )
+
+
+def _needs(review: LLMReviewRef) -> tuple[str, ...]:
+    """What an undecided model asked for: code at L1 to L3, facts at L4."""
+    code = [
+        f"{_NEED_WORDS[item.kind]} {item.symbol}" + (f": {item.reason}" if item.reason else "")
+        for item in review.context_requests
+    ]
+    facts = [f"the fact {kind.replace('_', ' ')}" for kind in review.missing_facts]
+    return tuple(mask_text(text) for text in (*code, *facts))
 
 
 def _evidence(item: Any, context_lines: int | None) -> EvidenceView:

@@ -259,11 +259,14 @@
       "title": "SQL built from request input",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -404,11 +407,14 @@
       "title": "Hard-coded credential",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -524,11 +530,14 @@
       "title": "Vulnerable dependency requests 2.19.0",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -700,11 +709,14 @@
       "title": "-rm -rf / reaches a shell",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -876,11 +888,14 @@
       "title": "Path traversal in download handler",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1052,11 +1067,14 @@
       "title": "=HYPERLINK title from a crafted rule",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1228,11 +1246,14 @@
       "title": "Open redirect after login",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1404,11 +1425,14 @@
       "title": "Ping @octocat about #42 | pipes",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1577,11 +1601,14 @@
       "title": "Suppressed SQL string",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1754,11 +1781,14 @@
       "title": "Weak hash for session tokens",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -1930,11 +1960,14 @@
       "title": "Verbose error page",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"
@@ -2102,11 +2135,14 @@
       "title": "Debug flag left on",
       "verdict": {
         "confidence": "high",
+        "context_rounds": 0,
         "exploit_preconditions": [],
+        "from_cache": false,
         "is_vulnerable": true,
         "ledger_seq": 1,
         "level": "L3",
         "model": "mock-1",
+        "needs": [],
         "provider": "mock",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "task": "triage"

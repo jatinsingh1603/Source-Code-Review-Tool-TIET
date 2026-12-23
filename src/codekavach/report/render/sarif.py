@@ -166,6 +166,9 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             props["llm_provider"] = view.verdict.provider
             props["llm_model"] = view.verdict.model
             props["llm_is_vulnerable"] = view.verdict.is_vulnerable
+            props["llm_verdict"] = view.verdict.label
+            if view.verdict.needs:
+                props["llm_needs"] = list(view.verdict.needs)
         taxa = [
             {"id": f"CWE-{c}", "index": cwe_index[c], "toolComponent": {"name": "CWE", "index": 0}}
             for c in view.cwe

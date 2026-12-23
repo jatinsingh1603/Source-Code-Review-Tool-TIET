@@ -85,7 +85,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-89 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-002: Hard-coded credential
 
@@ -93,7 +93,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-798 · **OWASP:** A03 Injection
 - **Location:** `config/settings.py:2`
 - **Remediation:** Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-003: Vulnerable dependency requests 2.19.0
 
@@ -101,7 +101,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-1395 · **OWASP:** A03 Injection
 - **Location:** `requirements.txt:3`
 - **Remediation:** Upgrade the component to a fixed version, or remove it if it is not needed.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-004: -rm -rf / reaches a shell
 
@@ -109,7 +109,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-78 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-005: Path traversal in download handler
 
@@ -117,7 +117,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-22 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-006: =HYPERLINK title from a crafted rule
 
@@ -125,7 +125,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-79 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-007: Open redirect after login
 
@@ -133,7 +133,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-601 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Redirect only to relative paths or allow-listed destinations.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-008: Ping @​octocat about #​42 \| pipes
 
@@ -141,7 +141,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-352 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Require an anti-CSRF token or SameSite cookies on state-changing requests.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-009: Suppressed SQL string
 
@@ -149,7 +149,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-89 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-010: Weak hash for session tokens
 
@@ -157,7 +157,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-327 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-011: Verbose error page
 
@@ -165,7 +165,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-209 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Return generic error messages and log the details server-side.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 ### CK-2026-012: Debug flag left on
 
@@ -173,7 +173,7 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 - **CWE:** CWE-489 · **OWASP:** A03 Injection
 - **Location:** `src/bank/accounts.py:88`
 - **Remediation:** Disable debug mode and remove debug endpoints from production builds.
-- **Model assessment:** Confirmed vulnerable (mock-1)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​1)
 
 
 </details>

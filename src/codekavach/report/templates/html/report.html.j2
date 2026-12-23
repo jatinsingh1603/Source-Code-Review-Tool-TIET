@@ -261,10 +261,11 @@
   <ol class="flow">{% for s in v.flow %}<li class="{{ s.role }}" data-line="{{ s.line }}"><span class="role">{{ s.role }}</span><span class="mono">{{ s.path }}:{{ s.line }}</span>{% if s.symbol %} · {{ s.symbol }}{% endif %}{% if s.note %} · {{ s.note }}{% endif %}</li>{% endfor %}</ol>
   {% endif %}
   {% if v.verdict %}
-  <div class="callout model"><div class="head">Model assessment: {{ v.verdict.label }} ({{ v.verdict.confidence }} confidence)</div>
+  <div class="callout model"><div class="head">Model assessment: {{ v.verdict.label }}{% if not v.verdict.undecided %} ({{ v.verdict.confidence }} confidence){% endif %}</div>
   {% if v.verdict.reasoning %}<p>{{ v.verdict.reasoning }}</p>{% endif %}
+  {% if v.verdict.needs %}<p class="muted small">To decide, the model still needed to see:</p><ul class="preconditions">{% for need in v.verdict.needs %}<li>{{ need }}</li>{% endfor %}</ul>{% endif %}
   {% if v.verdict.exploit_preconditions %}<p class="muted small">Exploitable when:</p><ul class="preconditions">{% for p in v.verdict.exploit_preconditions %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}
-  <div class="small muted">{{ v.verdict.provider }} / {{ v.verdict.model }} · task {{ v.verdict.task }} · privacy level {{ v.verdict.level }}{% if v.verdict.ledger_seq %} · ledger entry #{{ v.verdict.ledger_seq }}{% endif %}. Advisory: the model cannot close a finding.</div></div>
+  <div class="small muted">{{ v.verdict.provider }} / {{ v.verdict.model }} · task {{ v.verdict.task }} · privacy level {{ v.verdict.level }}{% if v.verdict.context_rounds %} · asked for more code {{ v.verdict.context_rounds }} time{{ "" if v.verdict.context_rounds == 1 else "s" }}{% endif %}{% if v.verdict.origin %} · {{ v.verdict.origin }}{% endif %}. Advisory: the model cannot close a finding.</div></div>
   {% endif %}
   <div class="two">
     <div><h3 class="sub">Impact</h3><p>{{ v.impact }}</p></div>

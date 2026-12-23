@@ -285,6 +285,7 @@ def llm_runs(data: dict[str, Any], ledger: Sequence[dict[str, Any]]) -> list[dic
                 "is_vulnerable": value,
                 "confidence": review.get("confidence"),
                 "ledger_seq": seq,
+                "from_cache": bool(review.get("from_cache")),
             }
         )
     for entry in ledger:
