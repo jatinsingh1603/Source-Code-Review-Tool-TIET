@@ -75,14 +75,33 @@ class DailySpend:
         except (OSError, ValueError, KeyError, TypeError):
             return math.inf
 
-    def add(self, cost: float) -> None:
-        """Count ``cost`` towards today; a fault leaves the file for ``total`` to report."""
+    def _write(self, cost: float) -> None:
+        document = {"date": self._now().date().isoformat(), "cost_usd": max(0.0, cost)}
+        atomic_write_bytes(self._path, json.dumps(document).encode())
+
+    def reserve(self, cost: float, limit: float | None) -> bool:
+        """Count ``cost`` before it is spent; ``False`` when it would pass ``limit``.
+
+        The check and the write happen under one lock, so two scans of the same day cannot both
+        take the last of the budget. A scan that dies leaves its reservation counted for the day.
+        """
         try:
             with self._locked():
-                document = {
-                    "date": self._now().date().isoformat(),
-                    "cost_usd": self._read() + cost,
-                }
-                atomic_write_bytes(self._path, json.dumps(document).encode())
+                spent = self._read()
+                if limit is not None and spent + cost > limit:
+                    return False
+                self._write(spent + cost)
+                return True
+        except (OSError, ValueError, KeyError, TypeError):
+            return limit is None
+
+    def add(self, cost: float) -> None:
+        """Correct today's figure by ``cost``, which is negative when less was used than reserved.
+
+        A fault leaves the file for ``total`` to report.
+        """
+        try:
+            with self._locked():
+                self._write(self._read() + cost)
         except (OSError, ValueError, KeyError, TypeError):
             return

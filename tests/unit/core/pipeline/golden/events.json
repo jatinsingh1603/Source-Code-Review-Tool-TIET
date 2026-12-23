@@ -117,6 +117,19 @@
     "total": 8
   },
   {
+    "event": "llm.estimated",
+    "scan_id": "scan_01J8ZC3W6T5X0Q9V7R4M2N1K8P",
+    "at": "2026-09-24T10:00:00Z",
+    "seq": 0,
+    "stage": "llm-review",
+    "candidates": 8,
+    "requests": 9,
+    "input_tokens": 21000,
+    "output_tokens": 12000,
+    "cost_microusd": 162000,
+    "limit": "max_requests"
+  },
+  {
     "event": "warning",
     "scan_id": "scan_01J8ZC3W6T5X0Q9V7R4M2N1K8P",
     "at": "2026-09-24T10:00:00Z",

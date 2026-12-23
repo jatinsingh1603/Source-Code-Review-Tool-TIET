@@ -231,6 +231,24 @@ class ItemReviewed(Event):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class LlmEstimated(Event):
+    """What the model review of this scan is expected to use, published before its first request.
+
+    ``cost_microusd`` is in millionths of a US dollar and absent when the provider's prices are
+    not configured; ``limit`` names the ``llm.budget`` key the estimate would pass, if any.
+    """
+
+    kind: ClassVar[str] = "llm.estimated"
+    stage: str
+    candidates: int
+    requests: int
+    input_tokens: int
+    output_tokens: int
+    cost_microusd: int | None = None
+    limit: str | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class WarningRaised(Event):
     """A warning, as a machine code."""
 
@@ -272,6 +290,7 @@ EVENT_TYPES: Mapping[str, type[Event]] = MappingProxyType(
             ItemQueued,
             ItemContext,
             ItemReviewed,
+            LlmEstimated,
             WarningRaised,
             ScanCancelled,
             ScanFinished,
