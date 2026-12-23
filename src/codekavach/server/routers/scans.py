@@ -57,6 +57,7 @@ from codekavach.server.results import (
     SEVERITY_ORDER,
     ScanPaths,
     ScanResults,
+    every_stage_worked,
     load_scan_settings,
     read_findings,
     with_chain_status,
@@ -1209,7 +1210,7 @@ def sync_github(
     from codekavach.server.github import sync_scan  # noqa: PLC0415
 
     row = get_scan_row(session, scan_id)
-    _completed(row)
+    paths, _ = _completed(row)
     query = select(FindingRow).where(FindingRow.scan_id == scan_id)
     if body.finding_ids:
         query = query.where(FindingRow.id.in_(body.finding_ids))
@@ -1222,7 +1223,7 @@ def sync_github(
             403,
             "operator_required",
             "the server's GitHub token is used for the default organisation only",
-            "preview with a dry run and no token, or run codekavach github sync yourself",
+            "preview with a dry run and no token, or run codekavach sync github yourself",
         )
     result = sync_scan(
         findings,
@@ -1230,6 +1231,7 @@ def sync_github(
         token_ref=body.token_ref,
         dry_run=body.dry_run,
         allowed_refs=state.config.github_token_refs,
+        complete=not body.finding_ids and every_stage_worked(paths),
     )
     audit.record(state.db, actor=principal.username, action="sync.github", resource=scan_id,
                  client=client_of(request),

@@ -19,6 +19,7 @@ from typing import Any, Final
 
 from codekavach import __version__
 from codekavach.config.models.reporting import ReportingSettings, SarifSettings
+from codekavach.core.models.paths import path_uri
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.library import OWASP_2021, cwe_name, cwe_url
@@ -298,7 +299,7 @@ def sarif_uri(path: str) -> str:
     text = path.replace("\\", "/")
     while text.startswith("./"):
         text = text[2:]
-    return text.lstrip("/") or "."
+    return path_uri(text.lstrip("/")) or "."
 
 
 def primary_region(view: FindingView, *, snippets: bool) -> dict[str, Any]:

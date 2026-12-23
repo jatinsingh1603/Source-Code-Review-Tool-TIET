@@ -28,11 +28,16 @@ def _annotation(finding: FindingView) -> dict[str, Any]:
     }
 
 
-def conclusion_for(findings: Sequence[FindingView], fail_on: str = "high") -> str:
+def conclusion_for(
+    findings: Sequence[FindingView], fail_on: str = "high", failed_stages: Sequence[str] = ()
+) -> str:
     """``failure`` when an open finding reaches ``fail_on``, else ``success``.
 
-    ``none`` switches the gate off, as ``scan.fail_on`` does for a scan.
+    ``none`` switches the gate off, as ``scan.fail_on`` does for a scan. A scan with a failed stage
+    is a failure whatever the gate says: its findings may be few because it looked for less.
     """
+    if failed_stages:
+        return "failure"
     if fail_on == "none":
         return "success"
     floor = SEVERITIES.index(fail_on)
@@ -46,17 +51,20 @@ def create_check_run(
     findings: Sequence[FindingView],
     *,
     fail_on: str = "high",
+    failed_stages: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Create a completed check run and attach annotations in batches of 50."""
     active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)
     annotations = [_annotation(f) for f in active[:MAX_ANNOTATIONS]]
     summary = f"{len(active)} open finding(s)."
+    if failed_stages:
+        summary += f" The scan is incomplete: {', '.join(failed_stages)} failed."
     output = {"title": "CodeKavach security review", "summary": summary}
     body: dict[str, Any] = {
         "name": "CodeKavach",
         "head_sha": head_sha,
         "status": "completed",
-        "conclusion": conclusion_for(findings, fail_on),
+        "conclusion": conclusion_for(findings, fail_on, failed_stages),
         "output": {**output, "annotations": annotations[:ANNOTATION_BATCH]},
     }
     try:

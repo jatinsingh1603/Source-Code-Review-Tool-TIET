@@ -12,6 +12,7 @@ import json
 from collections.abc import Sequence
 from typing import Any, Final
 
+from codekavach.core.models.paths import path_uri
 from codekavach.integrations.github.findings import FindingView
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
@@ -53,7 +54,7 @@ def build_sarif(
                 "locations": [
                     {
                         "physicalLocation": {
-                            "artifactLocation": {"uri": finding.path or "unknown"},
+                            "artifactLocation": {"uri": path_uri(finding.path or "unknown")},
                             "region": {
                                 "startLine": finding.start_line,
                                 "endLine": max(finding.start_line, finding.end_line),

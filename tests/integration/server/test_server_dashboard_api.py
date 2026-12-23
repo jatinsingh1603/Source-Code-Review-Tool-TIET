@@ -18,11 +18,13 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from codekavach.integrations.github import sync as sync_module
 from codekavach.server import audit
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import ScanRow
 from codekavach.server.results import with_chain_status
+from tests.support.github_fake import FakeGitHub
 from tests.support.server import ADMIN_PASSWORD
 
 pytest.importorskip("fastapi")
@@ -391,6 +393,41 @@ def test_sync_github_dry_run_without_a_token(
     applied = client.post(url, json={**body, "dry_run": False}, headers=admin)
     assert applied.status_code == 400
     assert applied.json()["error"]["code"] == "token_unresolved"
+
+
+def test_syncing_chosen_findings_closes_no_other_issue(
+    server: tuple[TestClient, Any],
+    admin: dict[str, str],
+    scan: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The findings that were not chosen looked fixed, so their issues were closed.
+    client, state = server
+    fake = FakeGitHub()
+    monkeypatch.setattr(sync_module, "GitHubClient", lambda *_, **__: fake.client())
+    monkeypatch.setattr(state.config, "github_token_refs", ("env:CK_TEST_GITHUB_TOKEN",))
+    monkeypatch.setenv("CK_TEST_GITHUB_TOKEN", "synthetic-token")
+    url = f"{API}/scans/{scan['id']}/sync/github"
+    body = {"repo": "o/r", "token_ref": "env:CK_TEST_GITHUB_TOKEN", "dry_run": False}
+    first = client.post(url, json=body, headers=admin)
+    assert first.status_code == 200, first.text
+    assert len(fake.issues) == first.json()["created"] > 1
+    rows = client.get(f"{API}/scans/{scan['id']}/findings", headers=admin).json()
+    chosen = client.post(url, json={**body, "finding_ids": [rows[0]["id"]]}, headers=admin)
+    assert chosen.status_code == 200, chosen.text
+    assert chosen.json()["closed"] == 0
+    # An issue whose finding is gone is closed, but not when a stage of the scan failed.
+    marker = "<!-- codekavach-fingerprint: ckfp1:" + "0" * 32 + " -->"
+    number = len(fake.issues) + 1
+    fake.issues.append({**fake.issues[0], "number": number, "body": marker, "state": "open"})
+    (record,) = state.config.data_dir.rglob(f"{scan['id']}/scan.json")
+    text = record.read_text(encoding="utf-8")
+    record.write_text(text.replace('"completed"', '"completed_with_errors"', 1), encoding="utf-8")
+    try:
+        assert client.post(url, json=body, headers=admin).json()["closed"] == 0
+    finally:
+        record.write_text(text, encoding="utf-8")
+    assert client.post(url, json=body, headers=admin).json()["closed"] == 1
 
 
 @pytest.mark.parametrize(

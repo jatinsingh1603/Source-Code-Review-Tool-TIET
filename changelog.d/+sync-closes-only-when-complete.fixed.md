@@ -1,0 +1,1 @@
+The GitHub sync closes an issue only after a scan that looked at everything. It also closed the issues of findings that a failed stage had not looked for and, from the dashboard, of every finding that was not selected. Such a scan is no longer uploaded to code scanning, and its check run fails.

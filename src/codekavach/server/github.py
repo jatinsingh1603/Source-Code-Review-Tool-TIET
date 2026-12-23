@@ -28,8 +28,13 @@ def sync_scan(
     token_ref: str | None,
     dry_run: bool,
     allowed_refs: Sequence[str] = (),
+    complete: bool = False,
 ) -> dict[str, Any]:
-    """Plan or apply the issue sync of ``findings`` (``FindingRow`` objects)."""
+    """Plan or apply the issue sync of ``findings`` (``FindingRow`` objects).
+
+    ``complete`` says that these are all findings of a scan whose stages all worked. Only then may
+    an issue be closed because its finding is not among them.
+    """
     if token_ref and not token_ref.startswith(REFERENCE_PREFIXES):
         raise ApiError(
             400,
@@ -69,7 +74,9 @@ def sync_scan(
         data["status"] = row.status
         items.append(data)
     try:
-        result = sync_findings({"findings": items}, repo, token_ref, dry_run=dry_run)
+        result = sync_findings(
+            {"findings": items}, repo, token_ref, dry_run=dry_run, complete=complete
+        )
     except ApiError:
         raise
     except Exception as error:  # noqa: BLE001 - reported as a gateway error, never a trace

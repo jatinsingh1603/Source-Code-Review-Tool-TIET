@@ -26,9 +26,10 @@ class ScanNotFoundError(LookupError):
 class StoredScan:
     """A stored scan with its findings as dictionaries.
 
-    ``complete`` is false when the scan, or the directory asked for, covers only part of the
-    project: a finding that is absent then says nothing about whether it was fixed. ``narrowed``
-    is true when files of the scanned directory were left out on request.
+    ``complete`` is false when a stage of the scan failed, or when the scan or the directory asked
+    for covers only part of the project: a finding that is absent then says nothing about whether
+    it was fixed. ``narrowed`` is true when files of the scanned directory were left out on
+    request, and ``failed_stages`` names the stages that failed, whose findings are missing.
     """
 
     scan_id: str
@@ -38,6 +39,7 @@ class StoredScan:
     subdirectory: str | None = None
     complete: bool = True
     narrowed: bool = False
+    failed_stages: tuple[str, ...] = ()
     git_commit: str | None = None
     git_branch: str | None = None
     git_dirty: bool | None = None
@@ -78,6 +80,7 @@ def load_scan(
         resolve_state_dir,
         subdirectory_of,
     )
+    from codekavach.core.models.enums import ScanStatus, StageStatus  # noqa: PLC0415
     from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415
 
     root = project_root_for(target)
@@ -102,14 +105,17 @@ def load_scan(
     by_severity: dict[str, int] = {}
     for item in dumped:
         by_severity[item["severity"]] = by_severity.get(item["severity"], 0) + 1
+    failed = tuple(stage.name for stage in stored.stages if stage.status is StageStatus.FAILED)
+    whole = not (stored.partial or stored.subdirectory or directory)
     return StoredScan(
         scan_id=str(stored.id),
         state_dir=state_dir,
         findings=dumped,
         summary={"findings_total": len(dumped), "by_severity": by_severity},
         subdirectory=stored.subdirectory,
-        complete=not (stored.partial or stored.subdirectory or directory),
+        complete=whole and stored.status is ScanStatus.COMPLETED,
         narrowed=stored.partial,
+        failed_stages=failed,
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,
         git_dirty=stored.git_dirty,

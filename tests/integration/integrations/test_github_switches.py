@@ -5,6 +5,7 @@ token in the environment wrote issues. ``enabled``, ``issue_sync``, ``checks`` a
 ``sarif_upload`` had no reader either. The scans here are records in the real local database.
 """
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from tests.support.github_fake import FakeGitHub
 from codekavach.cli.errors import UsageError
 from codekavach.config.models.root import Settings
 from codekavach.core.models.enums import Severity
+from codekavach.core.models.finding import Finding
 from codekavach.core.models.scan import Scan
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.repositories import ScanRecorder
@@ -24,8 +26,8 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 ON = {"enabled": True, "repository": "o/r"}
 
 
-def store(root: Path, **scan: Any) -> Scan:
-    """Record a finished scan with one high finding for the project at ``root``."""
+def store(root: Path, findings: tuple[Finding, ...] | None = None, **scan: Any) -> Scan:
+    """Record a finished scan, by default with one high finding, for the project at ``root``."""
     root.mkdir(exist_ok=True)
     (root / ".git").mkdir(exist_ok=True)
     project = make_project(root=str(root.resolve()))
@@ -35,7 +37,8 @@ def store(root: Path, **scan: Any) -> Scan:
     recorder = ScanRecorder(StateLayout(root / ".codekavach").ensure())
     running = record.evolve(status="running", finished_at=None, summary=None, stages=())
     recorder.start(project, running, stale_before=record.started_at, now=record.started_at)
-    recorder.finish(record, (), [make_finding(severity=Severity.HIGH)])
+    found = (make_finding(severity=Severity.HIGH),) if findings is None else findings
+    recorder.finish(record, (), found)
     return record
 
 
@@ -178,13 +181,58 @@ def test_minimal_detail_and_the_guard_hold_for_checks_and_sarif(root: Path) -> N
     finding = make_finding()
     sent = str(fake.check_runs) + str(fake.sarif_uploads)
     assert finding.remediation and finding.remediation not in sent
-    guarded = FakeGitHub()
-    path = str(finding.locations[0].path)
-    result = sync(
-        root, guarded, ON, checks=True, sarif=True, dry_run=False, protected_terms=lambda: [path]
-    )
+
+
+PATH = str(make_finding().locations[0].path)
+
+
+@pytest.mark.parametrize("listed", ["domain term", "zero-leak file"])
+def test_a_public_repository_gets_no_item_with_a_confidential_term(root: Path, listed: str) -> None:
+    privacy: dict[str, Any] = {}
+    if listed == "domain term":
+        privacy = {"domain_terms": [PATH]}
+    else:
+        (root / ".codekavach-terms.txt").write_text(f"# ours\n{PATH}\n", encoding="utf-8")
+
+    def run(visibility: str) -> tuple[Any, FakeGitHub]:
+        fake = FakeGitHub(visibility=visibility)
+        github = {**ON, "public_repo_ack": True}
+        settings = Settings.model_validate({"integrations": {"github": github}, "privacy": privacy})
+        result = run_github_sync(
+            "latest", settings, repo="o/r", project=None, target=root, client=fake.client(),
+            issues=True, checks=True, sarif=True, dry_run=False,
+        )  # fmt: skip
+        return result, fake
+
+    result, public = run("public")
+    assert public.issues == [] and PATH not in str(public.check_runs) + str(public.sarif_uploads)
     assert result["checks"]["guard_refused"] == {"guard_protected_term": 1}
-    assert path not in str(guarded.check_runs) + str(guarded.sarif_uploads)
+    # The private repository holds the code itself, so its names are no secret there.
+    assert len(run("private")[1].issues) == 1
+
+
+def failed_stage() -> dict[str, Any]:
+    failed = {"name": "analyse-rules", "status": "failed", "error_code": "stage_failed"}
+    return {"status": "completed_with_errors", "stages": (failed,)}
+
+
+def test_an_incomplete_scan_closes_no_issue_and_no_alert(tmp_path: Path) -> None:
+    # The stage that failed found nothing, which is not the same as the flaws being fixed.
+    root = tmp_path / "project"
+    store(root)
+    fake = FakeGitHub()
+    sync(root, fake, ON, issues=True, dry_run=False)
+    later = make_scan().started_at + timedelta(hours=1)
+    store(root, findings=(), started_at=later, finished_at=later + timedelta(minutes=1),
+          **failed_stage())  # fmt: skip
+    result = sync(root, fake, ON, issues=True, checks=True, dry_run=False)
+    assert result["closed"] == 0 and fake.issues[0]["state"] == "open"
+    assert any("no issue was closed" in note for note in result["notes"])
+    (run,) = fake.check_runs
+    assert run["conclusion"] == "failure" and "analyse-rules" in run["output"]["summary"]
+    with pytest.raises(UsageError) as refused:
+        sync(root, fake, ON, sarif=True, dry_run=False)
+    assert refused.value.code == "scan_incomplete" and fake.sarif_uploads == []
 
 
 def test_no_gate_means_a_successful_check(root: Path) -> None:

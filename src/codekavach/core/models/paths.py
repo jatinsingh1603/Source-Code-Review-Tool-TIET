@@ -9,6 +9,7 @@ import re
 import unicodedata
 from functools import lru_cache
 from typing import Annotated
+from urllib.parse import quote
 
 from pydantic import AfterValidator
 
@@ -58,3 +59,12 @@ def normalise_repo_path(value: str) -> str:
 
 
 RepoPath = Annotated[str, AfterValidator(normalise_repo_path)]
+
+
+def path_uri(path: str) -> str:
+    """``path`` as the relative URI that SARIF asks for.
+
+    A space, ``#``, ``%``, ``?``, ``:`` or a letter outside ASCII is percent-encoded. Unencoded,
+    ``c#/app.cs`` would name the file ``c``, and code scanning would show the finding nowhere.
+    """
+    return quote(path, safe="/!$&'()*+,;=@~", errors="surrogateescape")

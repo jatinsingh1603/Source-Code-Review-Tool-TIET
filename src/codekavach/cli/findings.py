@@ -71,6 +71,7 @@ def findings_command(
             "scan_id": stored.scan_id,
             "scanned_directory": stored.subdirectory or ".",
             "complete": stored.complete,
+            "failed_stages": list(stored.failed_stages),
             "summary": stored.summary,
             "findings": items,
         }

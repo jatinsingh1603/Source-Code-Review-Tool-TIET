@@ -1,0 +1,1 @@
+In a public repository `sync github` leaves out every item that contains one of the confidential terms of the project (`privacy.domain_terms` or `.codekavach-terms.txt`). The documentation promised this check; nothing supplied the terms.

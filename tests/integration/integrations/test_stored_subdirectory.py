@@ -140,7 +140,7 @@ def test_syncing_a_part_of_the_project_closes_no_issue(repo: Path, scanned: dict
         for scan_id in (scanned["sub"], scanned["whole"]):
             part = sync(scan_id, repo / SUB)
             assert part["closed"] == 0
-            assert any("part of the project" in note for note in part["notes"])
+            assert any("no issue was closed" in note for note in part["notes"])
     finally:  # the scans are shared, and the resumable state is kept per scan
         shutil.rmtree(repo / ".codekavach" / "github")
     assert {issue["state"] for issue in fake.issues} == {"open"}

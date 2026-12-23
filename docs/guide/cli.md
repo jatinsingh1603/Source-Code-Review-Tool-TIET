@@ -236,7 +236,7 @@ $ codekavach findings services/pay --format sarif   # the same as SARIF, for cod
 A scan is stored with the project, which is the directory of `codekavach.toml` or else the top of the git repository, also when it read only a directory below it. `findings`, `report`, `baseline create`, `diff` and `sync github` accept any directory of the project. `latest` is the newest scan that read all of that directory; without one it is the newest scan of a directory inside it.
 
 - `findings` prints only the findings that lie in the directory you name, with paths relative to it. The SARIF form and the issues of `sync github` name files from the top of the repository, because that is where GitHub looks for them.
-- `scanned_directory` in the JSON result is the directory the scan read, relative to the project (`.` for all of it). `complete` is `false` when the scan or the directory you asked for covers only part of the project, or the scan was narrowed with `--diff-since` or `--subproject`. `sync github` closes no issue then, because a finding that is absent may only not have been looked for.
+- `scanned_directory` in the JSON result is the directory the scan read, relative to the project (`.` for all of it). `complete` is `false` when the scan or the directory you asked for covers only part of the project, the scan was narrowed with `--diff-since` or `--subproject`, or a stage of it failed (`failed_stages` names it). `sync github` closes no issue then, because a finding that is absent may only not have been looked for.
 - The fingerprint of a finding includes its path from the scanned directory. Scan a project the same way each time, or the same defect gets two fingerprints and two issues.
 
 ### Baselines, suppressions, secrets and diffs

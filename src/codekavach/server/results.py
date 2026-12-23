@@ -193,6 +193,15 @@ def read_findings(paths: ScanPaths, core_scan_id: str) -> "list[Finding]":
     return list(store.get_list(keys.FINDINGS, Finding)) if store.has(keys.FINDINGS) else []
 
 
+def every_stage_worked(paths: ScanPaths) -> bool:
+    """Whether no stage of the scan failed; false when its record cannot be read."""
+    try:
+        record = json.loads(paths.scan_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(record, dict) and record.get("status") == "completed"
+
+
 def policy_withheld(paths: ScanPaths, core_scan_id: str) -> int:
     """How many candidates the privacy policy withheld from the model (0 when unrecorded)."""
     from codekavach.core.pipeline import keys  # noqa: PLC0415

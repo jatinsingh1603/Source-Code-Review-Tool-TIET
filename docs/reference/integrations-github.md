@@ -42,8 +42,9 @@ the part is reported as `skipped` and the rest of the run stands.
 
 `--sarif` uploads the open findings to code scanning (permission `security-events: write`). Code
 scanning closes the alerts an upload does not repeat, so the scan of a sub-directory gets a
-category of its own (`codekavach/services/pay`), and a scan narrowed with `--diff-since` or
-`--subproject` is refused with `scan_narrowed`.
+category of its own (`codekavach/services/pay`), a scan narrowed with `--diff-since` or
+`--subproject` is refused with `scan_narrowed`, and one with a failed stage with `scan_incomplete`.
+The check run of a scan with a failed stage fails, whatever `scan.fail_on` says.
 
 Both are attached to a commit, so the scan must know it. A scan of files with uncommitted changes
 is refused (`uncommitted_changes`), as are a scan without a commit (`commit_unknown`) and a SARIF
@@ -65,9 +66,12 @@ is the client's own repository. The controls are therefore different in kind fro
   Use it for a public repository and for any repository with a broad read audience.
 - **Secrets masked, then re-checked.** Snippets are masked when a finding is read, and every
   rendered title, body and label set passes a guard immediately before it is written: a surviving
-  secret pattern (`guard_secret_detected`) or a protected term of four characters or more
-  (`guard_protected_term`, found with the term-search helper of `codekavach audit --check-terms`)
-  aborts that item with a recorded reason. Nothing is written in a redacted form silently.
+  secret pattern (`guard_secret_detected`) aborts that item with a recorded reason. In a public
+  repository a confidential term of four characters or more does the same (`guard_protected_term`):
+  the terms are those of `privacy.domain_terms`, `privacy.domain_terms_file` and
+  `.codekavach-terms.txt`, found with the term search of `codekavach audit --check-terms`. A
+  private repository holds the code itself, so there the terms are not checked. Nothing is written
+  in a redacted form silently.
 - **Inert text.** Every piece of free text is escaped: a title taken from attacker-controlled code
   cannot become a mention, a cross-reference, a link or a remote image. The evidence is an
   indented code block, which has no fence for a snippet line to close.
@@ -86,7 +90,7 @@ inside the evidence cannot claim an issue. Bodies written before this template c
 | reported | open, same content hash | makes no request |
 | reported | open, different content | updates title, body and labels |
 | reported | closed | reopens it and comments that it is a regression |
-| not reported | open | closes it (with `close_resolved`) and comments naming the scan |
+| not reported | open | closes it (with `close_resolved`) and comments naming the scan; not when a stage of the scan failed or the scan or the request covers only part of the findings |
 | not reported | closed or missing | makes no request |
 
 Existing issues are found with one paged listing of the tool label (`state=all`), which keeps an

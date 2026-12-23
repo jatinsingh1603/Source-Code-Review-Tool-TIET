@@ -2,7 +2,7 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from codekavach.core.models.paths import normalise_repo_path
+from codekavach.core.models.paths import normalise_repo_path, path_uri
 
 COMBINING_ACUTE = chr(0x301)
 E_ACUTE = chr(0xE9)
@@ -82,3 +82,10 @@ def test_normalisation_is_idempotent_and_clean(parts: list[str], backslash: bool
     assert "//" not in result
     assert not result.startswith("/")
     assert all(segment not in (".", "..") for segment in result.split("/"))
+
+
+def test_a_path_becomes_a_uri_that_names_the_same_file() -> None:
+    assert path_uri("src/app/db.py") == "src/app/db.py"
+    assert path_uri(f"a b/c#/caf{E_ACUTE}?100%.cs") == "a%20b/c%23/caf%C3%A9%3F100%25.cs"
+    # A colon in the first segment would be read as a scheme.
+    assert path_uri("javascript:x.py") == "javascript%3Ax.py"

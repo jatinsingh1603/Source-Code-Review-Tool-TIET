@@ -20,7 +20,7 @@ Outbound GitHub calls are not LLM egress; they honour ``offline`` and are docume
 
 import datetime as dt
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, TypedDict
@@ -96,7 +96,8 @@ class SyncOptions:
     project_number: int | None = None
     attestation: str = ""
     protected: Sequence[str] = field(default_factory=tuple)
-    # False when the scan read only part of the project: an absent finding may still exist there.
+    # False when a stage failed or the scan read only part of the project: an absent finding may
+    # still exist.
     complete: bool = True
 
 
@@ -381,7 +382,7 @@ def sync_scan(
     if visibility == "public" and not options.public_repo_ack:
         return _refused(repo, dry_run, len(findings), notes, client)
     if options.close_resolved and not options.complete:
-        notes.append("no issue was closed: the scan covers only part of the project")
+        notes.append("no issue was closed: the scan did not look at all of the project")
     planned = _plan(
         findings, scan_id=scan_id, repo=repo, client=reader, dry_run=dry_run, options=options,
         visibility=visibility, state_dir=state_dir, notes=notes,
@@ -436,12 +437,14 @@ def sync_findings(
     state_path: Path | None = None,
     client: GitHubClient | None = None,
     options: SyncOptions | None = None,
+    complete: bool = True,
 ) -> SyncReport:
     """Create, update and close one issue per finding of ``scan`` in ``repo`` (server path).
 
     ``scan`` is a scan object with ``findings``, a ``{"findings": [...]}`` mapping or a list.
     ``token`` is a token or a reference (``env:GITHUB_TOKEN``). ``state_path`` is the state
-    directory under which the resumable state is kept.
+    directory under which the resumable state is kept. ``complete`` is false when ``scan`` holds
+    only some of the findings, or a stage of the scan failed: then no issue is closed.
 
     Raises:
         GitHubError: a GitHub call failed after retries.
@@ -450,6 +453,7 @@ def sync_findings(
     opts = options or SyncOptions(
         prefix=prefix, min_severity=min_severity, close_resolved=close_resolved,
         max_issues=max_issues, project_owner=project_owner, project_number=project_number,
+        complete=complete,
     )  # fmt: skip
     owned = client is None
     secret = resolve_token(token) if owned else None
@@ -496,6 +500,7 @@ class _Source:
     state_dir: Path | None = None
     complete: bool = True
     narrowed: bool = False
+    failed_stages: tuple[str, ...] = ()
     directory: str | None = None
     commit: str | None = None
     branch: str | None = None
@@ -538,6 +543,7 @@ def _source(scan: Any, settings: Any, target: Path) -> _Source:
         state_dir=stored.state_dir,
         complete=stored.complete,
         narrowed=stored.narrowed,
+        failed_stages=stored.failed_stages,
         directory=subdirectory_of(inner, top),
         commit=stored.git_commit,
         branch=stored.git_branch,
@@ -624,6 +630,14 @@ def _revision(
                 "files out (--diff-since or --subproject): scan the whole directory first",
             )
         )
+    if parts.sarif and source.failed_stages:
+        problems.append(
+            (
+                "scan_incomplete",
+                "code scanning closes the alerts an upload does not repeat, and this scan is "
+                f"incomplete ({', '.join(source.failed_stages)} failed): scan again first",
+            )
+        )
     if problems and not parts.dry_run:
         code, message = problems[0]
         raise UsageError(message, code=code)
@@ -674,12 +688,14 @@ def _publish(
     if parts.checks:
         planned = {
             "commit": commit,
-            "conclusion": conclusion_for(findings, fail_on),
+            "conclusion": conclusion_for(findings, fail_on, source.failed_stages),
             "annotations": min(len(kept), MAX_ANNOTATIONS),
             "guard_refused": refused,
         }
         if client is not None and not parts.dry_run and commit is not None:
-            done = create_check_run(client, repo, commit, kept, fail_on=fail_on)
+            done = create_check_run(
+                client, repo, commit, kept, fail_on=fail_on, failed_stages=source.failed_stages
+            )
             status = "skipped" if done["skipped"] else "created"
             report["checks"] = {**planned, **done, "status": status}
         else:
@@ -700,6 +716,17 @@ def _publish(
         else:
             report["sarif"] = {**planned, "status": "planned"}
     return report
+
+
+def _confidential_terms(settings: Any, target: Path) -> tuple[str, ...]:
+    """The words the project lists as confidential: domain terms and the zero-leak terms file."""
+    from codekavach.cli.report import TERMS_FILE  # noqa: PLC0415
+    from codekavach.cli.term_check import load_terms  # noqa: PLC0415
+    from codekavach.config.paths import project_root_for  # noqa: PLC0415
+
+    listed = project_root_for(target) / TERMS_FILE
+    zero_leak = [term.text for term in load_terms(listed).terms] if listed.is_file() else []
+    return tuple(dict.fromkeys((*settings.privacy.domain_terms, *zero_leak)))
 
 
 def _version() -> str:
@@ -752,7 +779,6 @@ def run_github_sync(
     max_issues: int | None = None,
     target: Path | None = None,
     offline: bool = False,
-    protected_terms: Callable[[], Iterable[str]] | None = None,
     client: GitHubClient | None = None,
     today: dt.date | None = None,
 ) -> SyncReport:
@@ -761,8 +787,8 @@ def run_github_sync(
     ``scan`` is a stored scan id, ``latest`` or a scan object. ``issues``, ``checks``, ``sarif``
     and ``dry_run`` are the options of the run; ``None`` means ``[integrations.github]`` decides,
     whose defaults write nothing. ``commit`` and ``ref`` default to those of the scan record.
-    ``protected_terms`` supplies the values that must never reach the repository (detected
-    secrets, listed terms); the guard checks every rendered item against them before it is written.
+    In a public repository no item may contain one of the project's confidential terms (see
+    ``_confidential_terms``); in the client's private one they are the code being described.
 
     Raises:
         UsageError: the integration is off or nothing is selected (real runs only), the scan,
@@ -807,7 +833,6 @@ def run_github_sync(
             if level
             else ""
         ),
-        protected=tuple(protected_terms()) if protected_terms else (),
     )
     owned = client is None
     api = client or GitHubClient(resolved, api_url=str(gh.api_url), offline=offline)
@@ -815,6 +840,9 @@ def run_github_sync(
     reader = None if offline else usable
     findings = normalize_all(source.raw)
     try:
+        # Without the acknowledgement a public repository gets nothing, so there is nothing to ask.
+        if gh.public_repo_ack and reader and repo_visibility(reader, repo) == "public":
+            options.protected = _confidential_terms(settings, target or Path.cwd())
         if parts.issues:
             report = sync_scan(
                 findings,
