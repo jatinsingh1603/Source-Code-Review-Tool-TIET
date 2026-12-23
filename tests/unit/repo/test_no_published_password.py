@@ -5,6 +5,7 @@ server, so its sample sign-in (``ui/src/mock``, the login page's note and the pa
 the preview) is not an account of anything.
 """
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -28,9 +29,10 @@ def test_the_former_default_password_is_nowhere_an_installation_reads() -> None:
     ).stdout  # fmt: skip
     files = [name for name in listed.split("\0") if name]
     assert "docker-compose.yml" in files and REFUSED_IN in files
+    # A longer word that ends the same way, such as the heading anchor of the ``codekavach admin``
+    # command in the CLI reference, is not the password.
+    password = re.compile(rb"(?<!\w)" + re.escape(FORMER_DEFAULT_PASSWORD.encode()))
     found = [
-        name
-        for name in files
-        if FORMER_DEFAULT_PASSWORD.encode() in (ROOT / name).read_bytes() and name != REFUSED_IN
+        name for name in files if name != REFUSED_IN and password.search((ROOT / name).read_bytes())
     ]
     assert not found, f"the published password is back in {', '.join(found)}"
