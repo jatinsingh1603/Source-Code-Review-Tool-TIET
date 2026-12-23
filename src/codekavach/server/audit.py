@@ -5,14 +5,17 @@ Owning epic: E32.
 Each event is chained to the previous one by SHA-256 (``entry_hash`` covers the previous hash and
 the event's fields), so ``verify_audit_chain`` notices an edited or deleted row. Events are written
 by one writer thread per database, in transactions of their own, so the chain stays linear and an
-audit write never waits on the request transaction that caused it. Details carry identifiers only,
-never payload text, source code or credentials.
+audit write never waits on the request transaction that caused it. An event belongs to the
+organisation its request acts in (``begin_request`` and ``acting_in``), so an organisation reads
+its own events and no other's; one without an organisation belongs to the default one. Details
+carry identifiers only, never payload text, source code or credentials.
 """
 
 import hashlib
 import json
 import queue
 import threading
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -27,6 +30,9 @@ GENESIS = "0" * 64
 ANCHOR_KEY = "audit_anchor"
 """Setting that holds the ``prev_hash`` of the oldest event a retention sweep kept."""
 _log = get_logger("codekavach.server.audit")
+# A mutable cell, not a plain value: a dependency runs in a worker thread with a copy of the
+# request's context, so a value it set would be lost, but the cell it fills is the same object.
+_acting: ContextVar[list[str | None] | None] = ContextVar("codekavach_audit_tenant", default=None)
 _writers: dict[int, "_Writer"] = {}
 _writers_lock = threading.Lock()
 
@@ -97,6 +103,18 @@ def _writer(db: Database) -> _Writer:
         return found
 
 
+def begin_request() -> None:
+    """Start a request with no organisation known yet (called by the middleware)."""
+    _acting.set([None])
+
+
+def acting_in(tenant_id: str) -> None:
+    """The current request acts in ``tenant_id``: its events belong to that organisation."""
+    cell = _acting.get()
+    if cell is not None:
+        cell[0] = tenant_id
+
+
 def record(
     db: Database,
     *,
@@ -109,7 +127,13 @@ def record(
     at: datetime | None = None,
     tenant_id: str | None = None,
 ) -> None:
-    """Queue one event for the database's audit writer; ``tenant_id`` is covered by the hash."""
+    """Queue one event for the database's audit writer; the tenant is covered by the hash.
+
+    Without ``tenant_id`` the event belongs to the organisation the request acts in.
+    """
+    if tenant_id is None:
+        cell = _acting.get()
+        tenant_id = cell[0] if cell is not None else None
     _writer(db).put(
         {
             "at": (at or utcnow()).replace(microsecond=0),

@@ -22,11 +22,12 @@ from codekavach.core.log import get_logger
 from codekavach.server.auth.passwords import hash_password
 from codekavach.server.config import VAULT_PASSPHRASE_ENV, ServerConfig
 from codekavach.server.db.engine import Database
-from codekavach.server.db.models import Project, SettingRow, User
+from codekavach.server.db.models import Membership, Project, SettingRow, User
 from codekavach.server.db.secrets import load_server_key
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
     add_member,
+    adopt_accounts,
     enable_row_level_security,
     ensure_default_tenant,
     retention_sweep,
@@ -255,6 +256,22 @@ class ServerState:
                 session.flush()
                 add_member(session, DEFAULT_TENANT, admin.id, "admin")
                 seeded["admin_created"] = True
+            seeded["accounts_adopted"] = adopt_accounts(session)
+            operators = session.scalar(
+                select(func.count())
+                .select_from(Membership)
+                .join(User, User.id == Membership.user_id)
+                .where(
+                    Membership.tenant_id == DEFAULT_TENANT,
+                    Membership.role == "admin",
+                    User.active.is_(True),
+                )
+            )
+            if not operators:
+                _log.warning(
+                    "server_without_operator",
+                    hint="run codekavach serve init-admin without --tenant",
+                )
             if (
                 self.config.seed
                 and self.config.sample_dir is not None

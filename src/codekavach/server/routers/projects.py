@@ -34,7 +34,7 @@ from codekavach.server.jobs.workspace import (
     assert_safe_git_ref,
     extract_archive,
 )
-from codekavach.server.rbac import Permission, permitted
+from codekavach.server.rbac import Permission
 from codekavach.server.routers.scans import scan_json, start_scan
 from codekavach.server.schemas import ProjectCreate, ProjectUpdate, ScanCreate, SourceBody
 from codekavach.server.state import ServerState, new_id
@@ -78,12 +78,15 @@ def project_json(session: Session, project: Project) -> dict[str, Any]:
 
 
 def _check_path(state: ServerState, principal: Any, raw: str | None) -> None:
-    """A local path names a directory on the server host: admin only, never the data dir."""
+    """A local path names a directory on the server host: operators only, never the data dir."""
     if not state.config.allow_local_paths:
         raise ApiError(400, "path_source_disabled", "local path sources are disabled")
-    if not permitted(principal.role, Permission.settings_write):
+    if not principal.operator:
         raise ApiError(
-            403, "forbidden", "only an admin may point a project at a directory on the server"
+            403,
+            "forbidden",
+            "only an admin of the default organisation may point a project at a directory on "
+            "the server",
         )
     if not raw or not Path(raw).expanduser().is_dir():
         raise ApiError(400, "source_not_found", "the path is not a directory on the server")

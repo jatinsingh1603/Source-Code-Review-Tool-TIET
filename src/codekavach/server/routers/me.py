@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
+from codekavach.server.accounts import own_json
 from codekavach.server.auth.dependencies import (
     Principal,
     PrincipalDep,
@@ -39,10 +40,10 @@ from codekavach.server.db.models import (
     UserPreference,
     utcnow,
 )
+from codekavach.server.db.tenancy import where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.routers.admin import token_json
-from codekavach.server.routers.auth import user_json
 from codekavach.server.schemas import (
     NotificationsBody,
     PasswordChange,
@@ -101,7 +102,7 @@ def get_me(principal: PrincipalDep, session: SessionDep) -> dict[str, Any]:
     user = _user(session, principal)
     stored = _stored(session, user.id)
     return {
-        **user_json(user),
+        **own_json(session, user, principal),
         "preferences": {**DEFAULT_PREFERENCES, **stored.get("preferences", {})},
     }
 
@@ -123,7 +124,7 @@ def update_me(
         user.email = changes["email"]
     audit.record(state.db, actor=principal.username, action="user.profile", resource=user.id,
                  client=client_of(request), detail={"fields": sorted(changes)})  # fmt: skip
-    return user_json(user)
+    return own_json(session, user, principal)
 
 
 @router.post("/me/password")
@@ -277,9 +278,10 @@ def _read_at(session: Session, user_id: str) -> datetime | None:
 def notifications(
     session: SessionDep, limit: int = 30, principal: Principal = ReadDep
 ) -> dict[str, Any]:
-    """Recent events for the caller: finished scans and findings assigned to them."""
+    """Recent events of the caller's organisation: finished scans, findings assigned to them."""
     size = max(1, min(limit, 200))
-    names = {row.id: row.name for row in session.scalars(select(Project))}
+    projects = where_visible(session, select(Project), Project)
+    names = {row.id: row.name for row in session.scalars(projects)}
     # The "In app" switches in Settings decide what the bell shows.
     shown = {
         event
@@ -287,11 +289,9 @@ def notifications(
         if switches.get("in_app", True)
     }
     items: list[dict[str, Any]] = []
+    finished = select(ScanRow).where(ScanRow.status.in_(["completed", "failed"]))
     scans = session.scalars(
-        select(ScanRow)
-        .where(ScanRow.status.in_(["completed", "failed"]))
-        .order_by(ScanRow.finished_at.desc())
-        .limit(size)
+        where_visible(session, finished, ScanRow).order_by(ScanRow.finished_at.desc()).limit(size)
     )
     for scan in scans:
         failed = scan.status == "failed"
@@ -303,12 +303,13 @@ def notifications(
                      f"{names.get(scan.project_id, scan.project_id)}",
             "link": f"/scans/{scan.id}",
         })  # fmt: skip
-    assigned = session.execute(
+    given: Any = (
         select(FindingEvent, FindingRow.title)
         .join(FindingRow, FindingRow.id == FindingEvent.finding_id)
         .where(FindingEvent.assignee == principal.username, FindingEvent.action == "assign")
-        .order_by(FindingEvent.at.desc())
-        .limit(size)
+    )
+    assigned = session.execute(
+        where_visible(session, given, FindingRow).order_by(FindingEvent.at.desc()).limit(size)
     )
     for event, title in assigned:
         items.append({"id": f"assign:{event.id}", "event": "finding_assigned",

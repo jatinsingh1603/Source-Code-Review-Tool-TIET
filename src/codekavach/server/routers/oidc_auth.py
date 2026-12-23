@@ -24,6 +24,12 @@ from codekavach.server.auth.passwords import hash_password
 from codekavach.server.auth.sessions import set_session_cookies
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import OidcIdentity, User, utcnow
+from codekavach.server.db.tenancy import (
+    DEFAULT_TENANT,
+    TenantMismatchError,
+    add_member,
+    scope_for,
+)
 from codekavach.server.errors import not_found
 from codekavach.server.state import ServerState, new_id
 
@@ -95,6 +101,7 @@ def _account(
         )
         session.add(user)
         session.flush()
+        add_member(session, DEFAULT_TENANT, user.id, role)
         audit.record(state.db, actor=identity.email, action="user.create", resource=user.id,
                      client=client, detail={"role": user.role, "method": "oidc"})  # fmt: skip
     session.add(OidcIdentity(issuer=identity.issuer, subject=identity.subject, user_id=user.id))
@@ -123,6 +130,10 @@ def _sign_in(
     user = _account(state, session, identity, provider.config.default_role, client)
     if not user.active:
         raise SsoError("disabled")
+    try:
+        audit.acting_in(scope_for(session, user.id).tenant_id)
+    except TenantMismatchError:  # an account that belongs to no organisation
+        raise SsoError("not_allowed") from None
     state.login_limiter.undo(limit_key)
     user.last_login = utcnow()
     token = issue_token(session, user, state.config.token_ttl_seconds)

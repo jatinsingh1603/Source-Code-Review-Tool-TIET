@@ -3,7 +3,9 @@
 Owning epic: E32.
 
 Creates the organisation (tenant) when missing and an administrator in it, with the password the
-command read from standard input. It refuses to run a second time for the same organisation
+command read from standard input. Without a named organisation that is the default one, whose
+administrators also run the server; an administrator of any other organisation gets no role outside
+it. It refuses to run a second time for the same organisation
 unless ``force`` is given, which then sets the administrator's password and role again. The
 password is never printed or logged.
 """
@@ -70,14 +72,13 @@ def init_admin(
                     username=address,
                     full_name="Administrator",
                     email=address,
-                    role="admin",
+                    role="viewer",  # add_member raises it for the default organisation
                     password_hash=hash_password(password),
                 )
                 session.add(user)
                 session.flush()
             else:
                 user.password_hash = hash_password(password)
-                user.role = "admin"
                 user.active = True
             add_member(session, TenantId(tenant.id), user.id, "admin")
         return outcome

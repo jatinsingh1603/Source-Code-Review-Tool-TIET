@@ -40,6 +40,12 @@ export interface User {
   last_login?: string | null;
   /** Server permission names, e.g. `privacy:read_original`. */
   permissions?: string[];
+  /** The organisation the role is held in. */
+  tenant_id?: string;
+  /** Whether the user administers the server itself, not only an organisation. */
+  operator?: boolean;
+  /** Every organisation the account belongs to (the name only for one's own account). */
+  organisations?: { id: string; role: Role; name?: string; slug?: string }[];
 }
 
 export interface LoginResponse {
@@ -800,7 +806,8 @@ export interface Retention {
   newest_scan_at?: string | null;
   scans_bytes?: number;
   uploads_bytes?: number;
-  database_bytes?: number;
+  /** The whole server's database: null unless the user administers the server. */
+  database_bytes?: number | null;
   vault_retention_days?: number | null;
   ledger_payloads?: number;
   automatic_purge?: boolean | string;

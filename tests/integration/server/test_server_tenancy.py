@@ -1,6 +1,7 @@
 """Tenant isolation over the REST API: another tenant's rows answer 404, never 403."""
 
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -15,10 +16,10 @@ from codekavach.server.config import ServerConfig
 API = "/api/v1"
 
 
-@pytest.fixture(scope="module")
-def client(tmp_path_factory: pytest.TempPathFactory) -> Iterator[TestClient]:
+@pytest.fixture
+def client(tmp_path: Path) -> Iterator[TestClient]:
     config = ServerConfig(
-        data_dir=tmp_path_factory.mktemp("tenancy"), ui_dir=None, workers=1,
+        data_dir=tmp_path, ui_dir=None, workers=1,
         admin_password="kavach-admin", login_attempts_per_minute=1000, seed=False,
     )  # fmt: skip
     with TestClient(create_app(config)) as test_client:

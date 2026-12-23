@@ -27,6 +27,8 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from codekavach.server import audit
+
 API_CSP: Final = "default-src 'none'; frame-ancestors 'none'"
 UI_CSP: Final = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -147,6 +149,7 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
     ) -> Response:
         request_id = request.headers.get("x-request-id", "")[:64] or secrets.token_hex(8)
         request.state.request_id = request_id
+        audit.begin_request()
         wait = _over_limit(request)
         if wait is not None:
             return JSONResponse(

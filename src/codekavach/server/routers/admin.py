@@ -2,11 +2,14 @@
 
 Owning epic: E32.
 
-Every route needs ``users:admin`` and every change is audited. ``/vault`` reports the metadata of
-each scan's mapping vault through ``codekavach.privacy.vault.info.vault_info`` with the key probe
-off: the header, row counts and file times, never a mapping (I3). ``/retention`` reports what the
-server stores and the configured vault retention; ``/retention/sweep`` deletes audit events and
-report records older than it. ``/orgs`` manages tenants and their members, and
+Every route needs ``users:admin`` and every change is audited. An administrator reads and changes
+the organisation they act in; creating organisations and the retention sweep act on the whole
+server and need ``settings:write``, which only the default organisation's administrators hold
+(ADR-0014). ``/vault`` reports the metadata of each scan's mapping vault through
+``codekavach.privacy.vault.info.vault_info`` with the key probe off: the header, row counts and
+file times, never a mapping (I3). ``/retention`` reports what the server stores and the configured
+vault retention; ``/retention/sweep`` deletes audit events and report records older than it.
+``/orgs`` manages tenants and their members, and
 ``/providers/{id}/key`` stores a provider key sealed with the tenant's data key (never
 returned). SAML is not part of this server: its route answers 501 saying so.
 """
@@ -17,11 +20,20 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codekavach.core.log import get_logger
 from codekavach.server import audit
+from codekavach.server.accounts import (
+    account_json,
+    is_operator,
+    may_change,
+    member_account,
+    owned_account,
+    owned_ids,
+    set_role,
+)
 from codekavach.server.auth.dependencies import (
     Principal,
     SessionDep,
@@ -34,6 +46,7 @@ from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import (
     ApiToken,
     Membership,
+    Project,
     ProviderConfig,
     ScanRow,
     Tenant,
@@ -41,18 +54,18 @@ from codekavach.server.db.models import (
 )
 from codekavach.server.db.secrets import describe, store_provider_key
 from codekavach.server.db.tenancy import (
-    DEFAULT_TENANT,
     TenantId,
     add_member,
     bootstrap_tenant,
+    drop_member,
     ensure_default_tenant,
     visible,
+    where_visible,
 )
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.key_refs import KeyRefNotAllowedError, check_vault_key_ref
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
-from codekavach.server.routers.auth import user_json
 from codekavach.server.routers.platform import server_settings
 from codekavach.server.schemas import (
     MemberBody,
@@ -68,6 +81,7 @@ _log = get_logger("codekavach.server.admin")
 
 router = APIRouter(tags=["admin"])
 AdminDep = Depends(require(Permission.users_admin))
+OperatorDep = Depends(require(Permission.settings_write))
 
 
 def token_json(row: ApiToken, username: str | None = None) -> dict[str, Any]:
@@ -94,18 +108,17 @@ def change_role(
     session: SessionDep,
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
-    """Give a user another role; their sessions and tokens are revoked."""
-    user = session.get(User, user_id)
-    if user is None:
-        raise not_found("user")
+    """Give a member another role; a changed role revokes the sessions of an account of ours."""
+    user = member_account(session, principal, user_id)
     if user.id == principal.user_id and body.role != "admin":
         raise ApiError(409, "self_lockout", "you cannot demote your own account")
-    previous = user.role
-    user.role = body.role
-    revoked = revoke_user_tokens(session, user.id) if previous != body.role else 0
+    previous = set_role(session, principal, user, body.role)
+    changed = previous != body.role and may_change(session, principal, user.id)
+    revoked = revoke_user_tokens(session, user.id) if changed else 0
     audit.record(state.db, actor=principal.username, action="user.role", resource=user.id,
                  client=client_of(request), detail={"from": previous, "to": body.role})  # fmt: skip
-    return {**user_json(user), "tokens_revoked": revoked}
+    session.flush()
+    return {**account_json(session, user, principal), "tokens_revoked": revoked}
 
 
 @router.post("/users/{user_id}/revoke")
@@ -118,9 +131,7 @@ def revoke_user(
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
     """Revoke a user's access: every session and token, and (by default) the account itself."""
-    user = session.get(User, user_id)
-    if user is None:
-        raise not_found("user")
+    user = owned_account(session, principal, user_id)
     if user.id == principal.user_id:
         raise ApiError(409, "self_lockout", "you cannot revoke your own access")
     revoked = revoke_user_tokens(session, user.id)
@@ -129,14 +140,19 @@ def revoke_user(
     audit.record(state.db, actor=principal.username, action="user.revoke", resource=user.id,
                  client=client_of(request),
                  detail={"tokens": revoked, "disabled": disable})  # fmt: skip
-    return {**user_json(user), "tokens_revoked": revoked}
+    return {**account_json(session, user, principal), "tokens_revoked": revoked}
 
 
-@router.get("/tokens", dependencies=[AdminDep])
-def list_tokens(session: SessionDep, include_revoked: bool = False) -> list[dict[str, Any]]:
-    """Every personal API token of every user (metadata only)."""
+@router.get("/tokens")
+def list_tokens(
+    session: SessionDep, include_revoked: bool = False, principal: Principal = AdminDep
+) -> list[dict[str, Any]]:
+    """The personal API tokens of the accounts the caller may change (metadata only)."""
     names = {user.id: user.username for user in session.scalars(select(User))}
     query = select(ApiToken).order_by(ApiToken.created_at.desc())
+    accounts = owned_ids(session, principal)
+    if accounts is not None:
+        query = query.where(ApiToken.user_id.in_(accounts))
     if not include_revoked:
         query = query.where(ApiToken.revoked.is_(False))
     return [token_json(row, names.get(row.user_id)) for row in session.scalars(query)]
@@ -150,9 +166,9 @@ def revoke_any_token(
     session: SessionDep,
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
-    """Revoke any user's personal token."""
+    """Revoke a personal token of an account the caller may change."""
     row = session.get(ApiToken, token_id)
-    if row is None:
+    if row is None or not may_change(session, principal, row.user_id):
         raise not_found("token")
     row.revoked = True
     audit.record(state.db, actor=principal.username, action="token.revoke", resource=token_id,
@@ -162,7 +178,7 @@ def revoke_any_token(
 
 @router.get("/vault", dependencies=[AdminDep])
 def vault_status(state: StateDep, session: SessionDep) -> dict[str, Any]:
-    """Metadata of every scan's mapping vault: no key is probed and no mapping is read (I3)."""
+    """Metadata of each scan's mapping vault: no key is probed and no mapping is read (I3)."""
     # Loaded by name, as the CLI loads the vault back end: the server imports nothing of the
     # vault package statically (the MappingRecord contract), and ``vault_info`` reads only the
     # header, row counts and file times, never a record (I3).
@@ -172,7 +188,8 @@ def vault_status(state: StateDep, session: SessionDep) -> dict[str, Any]:
 
     settings = server_settings(state)
     vaults: list[dict[str, Any]] = []
-    for scan in session.scalars(select(ScanRow).order_by(ScanRow.created_at.desc())):
+    query = where_visible(session, select(ScanRow).order_by(ScanRow.created_at.desc()), ScanRow)
+    for scan in session.scalars(query):
         if not scan.workspace:
             continue
         state_dir = ScanPaths(Path(scan.workspace)).state_dir
@@ -224,21 +241,25 @@ def _tree_size(path: Path) -> int:
     return total
 
 
-@router.get("/retention", dependencies=[AdminDep])
-def retention(state: StateDep, session: SessionDep) -> dict[str, Any]:
-    """What the server keeps on disk and the configured retention of vault mappings."""
+@router.get("/retention")
+def retention(
+    state: StateDep, session: SessionDep, principal: Principal = AdminDep
+) -> dict[str, Any]:
+    """What the server keeps on disk for the caller's organisation, and for how long."""
     settings = server_settings(state)
-    scans = session.scalar(select(func.count()).select_from(ScanRow)) or 0
-    oldest = session.scalar(select(func.min(ScanRow.created_at)))
-    newest = session.scalar(select(func.max(ScanRow.created_at)))
+    own = list(session.scalars(where_visible(session, select(ScanRow), ScanRow)))
+    projects = session.scalars(where_visible(session, select(Project), Project))
+    created = [scan.created_at for scan in own]
     config = state.config
+    # The database file is shared by every organisation, so its size is the operator's to know.
+    database = config.db_path if principal.operator and config.db_path.is_file() else None
     return {
-        "scans": scans,
-        "oldest_scan_at": as_utc(oldest),
-        "newest_scan_at": as_utc(newest),
-        "scans_bytes": _tree_size(config.scans_dir) if config.scans_dir.is_dir() else 0,
-        "uploads_bytes": _tree_size(config.uploads_dir) if config.uploads_dir.is_dir() else 0,
-        "database_bytes": config.db_path.stat().st_size if config.db_path.is_file() else 0,
+        "scans": len(own),
+        "oldest_scan_at": as_utc(min(created, default=None)),
+        "newest_scan_at": as_utc(max(created, default=None)),
+        "scans_bytes": sum(_tree_size(Path(scan.workspace)) for scan in own if scan.workspace),
+        "uploads_bytes": sum(_tree_size(config.uploads_dir / row.id) for row in projects),
+        "database_bytes": database.stat().st_size if database is not None else None,
         "vault_retention_days": settings.privacy.vault.retention_days,
         "ledger_payloads": "kept with each scan until the scan is deleted",
         "audit_retention_days": state.config.audit_retention_days,
@@ -323,14 +344,13 @@ def tenant_json(tenant: Tenant, role: str | None = None) -> dict[str, Any]:
 
 @router.get("/orgs")
 def organisations(session: SessionDep, principal: Principal = AdminDep) -> list[dict[str, Any]]:
-    """The tenants the caller belongs to (the default tenant always)."""
+    """The tenants the caller belongs to."""
     roles = {
         row.tenant_id: row.role
         for row in session.scalars(
             select(Membership).where(Membership.user_id == principal.user_id)
         )
     }
-    roles.setdefault(DEFAULT_TENANT, principal.role)
     tenants = session.scalars(
         select(Tenant).where(Tenant.id.in_(list(roles))).order_by(Tenant.name)
     )
@@ -343,9 +363,9 @@ def create_organisation(
     request: Request,
     state: StateDep,
     session: SessionDep,
-    principal: Principal = AdminDep,
+    principal: Principal = OperatorDep,
 ) -> dict[str, Any]:
-    """Create a tenant; the caller becomes its admin."""
+    """Create a tenant (a server operator only); the caller becomes its admin."""
     if session.scalars(select(Tenant).where(Tenant.slug == body.slug)).first() is not None:
         raise ApiError(409, "tenant_exists", f"a tenant with the slug {body.slug} exists")
     if body.vault_key_ref:
@@ -374,9 +394,7 @@ def create_organisation(
 def _admin_tenant(session: Session, tenant_id: str, principal: Principal) -> Tenant:
     tenant = session.get(Tenant, tenant_id)
     membership = session.get(Membership, (tenant_id, principal.user_id))
-    is_admin = (membership is not None and membership.role == "admin") or (
-        tenant_id == DEFAULT_TENANT and membership is None and principal.role == "admin"
-    )
+    is_admin = membership is not None and membership.role == "admin"
     if tenant is None or not is_admin:
         raise not_found("tenant")  # 404, never 403: another tenant's existence is not disclosed
     return tenant
@@ -392,10 +410,20 @@ def set_member(
     session: SessionDep,
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
-    """Give a user a role in a tenant the caller administers."""
+    """Give a user a role in a tenant the caller administers.
+
+    Any administrator of the tenant changes the role of its members. Only one who also runs the
+    server brings in an account that is not a member yet: to anyone else such an account answers
+    404, so its existence is not disclosed. They create an account of their own instead.
+    """
     tenant = _admin_tenant(session, tenant_id, principal)
-    if session.get(User, user_id) is None:
+    member = session.get(Membership, (tenant.id, user_id))
+    if session.get(User, user_id) is None or (
+        member is None and not is_operator(session, principal.user_id)
+    ):
         raise not_found("user")
+    if user_id == principal.user_id and body.role != "admin":
+        raise ApiError(409, "self_lockout", "you cannot demote your own account")
     add_member(session, TenantId(tenant.id), user_id, body.role)
     audit.record(state.db, actor=principal.username, action="tenant.member", resource=user_id,
                  client=client_of(request), detail={"role": body.role},
@@ -419,7 +447,7 @@ def remove_member(
     membership = session.get(Membership, (tenant.id, user_id))
     if membership is None:
         raise not_found("membership")
-    session.delete(membership)
+    drop_member(session, membership)
     audit.record(state.db, actor=principal.username, action="tenant.member_remove",
                  resource=user_id, client=client_of(request), tenant_id=tenant.id)  # fmt: skip
     return {"ok": True}
@@ -484,9 +512,12 @@ def delete_provider_key(
 
 @router.post("/retention/sweep")
 def sweep_retention(
-    request: Request, state: StateDep, principal: Principal = AdminDep
+    request: Request, state: StateDep, principal: Principal = OperatorDep
 ) -> dict[str, Any]:
-    """Delete audit events and report records older than the configured retention now."""
+    """Delete audit events and report records older than the configured retention now.
+
+    The audit log is one chain for the whole server, so this needs a server operator.
+    """
     removed = state.sweep_retention()
     audit.record(state.db, actor=principal.username, action="retention.sweep",
                  client=client_of(request), detail=removed)  # fmt: skip

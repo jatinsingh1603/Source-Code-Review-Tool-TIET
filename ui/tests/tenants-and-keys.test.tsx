@@ -15,7 +15,7 @@ describe("Admin organisations and sealed provider keys", () => {
     });
     renderPage(<TenantsCard />);
     expect(await screen.findByText("Default")).toBeTruthy();
-    const add = screen.getByRole("button", { name: "Add organisation" }) as HTMLButtonElement;
+    const add = (await screen.findByRole("button", { name: "Add organisation" })) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Acme" } });
     fireEvent.change(screen.getByLabelText(/Short name/), { target: { value: "Acme!" } });

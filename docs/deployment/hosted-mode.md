@@ -7,13 +7,40 @@ without a tenant's key, and how tenants are kept apart.
 ## Tenants
 
 A server holds one or more tenants (organisations). Every server has the tenant `default`,
-created on first start; rows written before tenancy existed belong to it. An admin creates more
-with `POST /api/v1/orgs` and adds members with `PUT /api/v1/orgs/{id}/members/{user_id}`. A
-request acts in the default tenant unless it sends `X-CodeKavach-Tenant: <tenant id>`, and only a
-member of that tenant may send it (`403 tenant_forbidden` otherwise).
+created on first start; rows written before tenancy existed belong to it. A server operator creates
+more with `POST /api/v1/orgs` and adds members with `PUT /api/v1/orgs/{id}/members/{user_id}`. A
+request acts in the caller's own tenant (the default one when they belong to it, else the one they
+joined first) unless it sends `X-CodeKavach-Tenant: <tenant id>`, and only a member of that tenant
+may send it (`403 tenant_forbidden` otherwise). An account that belongs to no tenant can do nothing
+(`403 no_organisation`).
 
-Projects, scans and findings carry their tenant. A project, scan or finding of another tenant
-answers `404`, never `403`, so a guessed identifier does not even reveal that the row exists.
+Projects, scans, findings, reports, vaults, accounts, tokens and audit events carry their tenant.
+A row of another tenant answers `404`, so a guessed identifier does not even reveal that it exists.
+Statistics, trends, provider usage, notifications and the audit log count the acting tenant only.
+
+## Who administers what
+
+A role is held in one tenant ([ADR-0014](../adr/0014-server-roles-are-held-per-organisation.md)).
+
+| | Administrator of a tenant | Server operator: administrator of the `default` tenant, acting there |
+|---|---|---|
+| Projects, scans, findings, reports, vaults | their tenant's | the `default` tenant's |
+| Accounts | create accounts in their tenant; change the role of its members; change the password, name, e-mail or active flag, or delete, only while the account belongs to no other tenant (`403 account_shared`) | every account |
+| Bring an existing account into a tenant | no (`404`): create one instead | yes |
+| Sealed provider keys | their tenant's | the `default` tenant's |
+| Settings, privacy policy | read | change; they apply to every tenant's scans |
+| Create tenants, retention sweep, evaluation run, server health | no (`403 operator_required`) | yes |
+| Projects that read a directory of the server, issue sync with the server's GitHub token | no | yes |
+| Audit log | their tenant's events, and whether the chain is intact | the `default` tenant's events, and how many the chain holds |
+
+Give the `default` tenant's administrator role only to people who run the server. Create the first
+administrator of a client with `codekavach serve init-admin --tenant <short name>`: that account has
+no role outside the client's tenant.
+
+**Upgrading.** At the first start the server writes down the memberships that older releases only
+implied. An account without any tenant keeps its role in `default`. An account that belongs to
+another tenant only loses the access to `default` it used to have; add it there if that was
+intended.
 
 These checks run in the application on every request and work the same on SQLite and PostgreSQL.
 On PostgreSQL an operator can add row-level security as a second layer

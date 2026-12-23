@@ -56,6 +56,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0011](0011-privacy-score-components.md) | Privacy score components | Proposed | 2026-12-19 | | #258 (E28-03) |
 | [0012](0012-provider-endpoints-and-plain-http.md) | Provider endpoints and plain HTTP | Proposed | 2026-12-23 | | #241 (E22-01) |
 | [0013](0013-prices-are-not-shipped.md) | Prices are not shipped | Accepted | 2026-12-23 | | #243 (E22-03) |
+| [0014](0014-server-roles-are-held-per-organisation.md) | Server roles are held per organisation | Proposed | 2026-12-23 | | #273 (E33-03) |
 
 ### Amendment records
 

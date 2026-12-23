@@ -71,10 +71,15 @@ same way.
 | original-versus-sent pair of a ledger entry (`/ledger/{seq}`) | yes | yes | no | no |
 | on-demand model review of one finding (`POST /findings/{id}/review`) | yes | yes | no | no |
 | audit log | yes | yes | no | no |
-| users, settings, policy | yes | no | no | no |
+| accounts, tokens and vaults of the organisation | yes | no | no | no |
+| settings, policy and everything else that acts on the whole server | default organisation only | no | no | no |
+
+A role is held in one organisation. An admin of the `default` organisation runs the server; an admin
+of another one administers that organisation only. See [Hosted mode](../deployment/hosted-mode.md).
 
 Every denial, every login and every read of an original-versus-sent pair is written to a
-hash-chained audit log (`GET /api/v1/audit` reports whether the chain is intact).
+hash-chained audit log (`GET /api/v1/audit` returns the organisation's events and reports whether
+the chain is intact).
 
 ## Endpoints
 
@@ -104,9 +109,9 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /scans/{id}/ledger`, `GET /scans/{id}/ledger/{seq}`, `POST /scans/{id}/ledger/verify` | Egress ledger entries; one entry with `payload_text`, `original_text` and change `markup`; chain and payload verification. |
 | `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes. |
 | `GET /providers`, `POST /providers/{id}/test` | Configured LLM providers (keys as references only; the `agentrouter` preset is always listed). The test sends one constant synthetic payload through the egress guard, ledger and transport and returns `{ok, latency_ms, model, message}`. |
-| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`). |
+| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (shown to a server operator only; provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`). |
 | `GET/PUT /policy` | The privacy policy (`codekavach.policy.toml`) applied to every server scan, validated before it is saved. |
-| `GET/POST /users`, `PATCH/DELETE /users/{id}` | User administration. |
+| `GET/POST /users`, `PATCH/DELETE /users/{id}` | The accounts of the organisation. |
 | `GET /audit` | Audit events and chain state. |
 | `POST /scans/{id}/sync/github` | `{repo, token_ref, dry_run}`: plan or apply the GitHub issue sync; the token only as a reference such as `env:GITHUB_TOKEN`. |
 
@@ -138,7 +143,9 @@ file times.
 
 ## Known limits
 
-- Single organisation: no tenants, no OIDC; local accounts only.
+- Settings and the privacy policy are server-wide: an organisation other than the default one can
+  read them but has none of its own (ADR-0014).
+- Inside one organisation every member reads every project.
 - Scans run in threads of the server process, not in separate child processes with resource
   limits; a server restart marks running scans `failed` (`server_restarted`).
 - The database is SQLite; PostgreSQL and Alembic migrations for the server tables are not

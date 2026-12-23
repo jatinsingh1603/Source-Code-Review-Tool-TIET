@@ -24,6 +24,12 @@ from codekavach.server.auth.passwords import hash_password
 from codekavach.server.auth.sessions import set_session_cookies
 from codekavach.server.auth.tokens import issue_token
 from codekavach.server.db.models import User, utcnow
+from codekavach.server.db.tenancy import (
+    DEFAULT_TENANT,
+    TenantMismatchError,
+    add_member,
+    scope_for,
+)
 from codekavach.server.errors import not_found
 from codekavach.server.state import ServerState, new_id
 
@@ -111,10 +117,15 @@ def _sign_in(
         )
         session.add(user)
         session.flush()
+        add_member(session, DEFAULT_TENANT, user.id, config.default_role)
         audit.record(state.db, actor=identity.email, action="user.create", resource=user.id,
                      client=client, detail={"role": user.role, "method": "google"})  # fmt: skip
     elif not user.active:
         raise google.SsoError("disabled")
+    try:
+        audit.acting_in(scope_for(session, user.id).tenant_id)
+    except TenantMismatchError:  # an account that belongs to no organisation
+        raise google.SsoError("not_allowed") from None
     state.login_limiter.undo(limit_key)  # a completed sign-in costs nothing, as a password login
     user.last_login = utcnow()
     token = issue_token(session, user, state.config.token_ttl_seconds)

@@ -28,6 +28,8 @@ from sqlalchemy.orm import Session
 from codekavach.core.log import get_logger
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import FindingEvent, FindingRow, ScanRow, utcnow
+from codekavach.server.db.tenancy import where_visible
+from codekavach.server.errors import ApiError
 from codekavach.server.results import ScanPaths
 
 _log = get_logger("codekavach.server.insights")
@@ -82,10 +84,15 @@ def baseline_states(
 
     ``baseline_id`` names the scan to compare with; ``None`` picks the previous completed scan
     of the project. Without a baseline every state is absent.
+
+    Raises:
+        ApiError: 404 when ``baseline_id`` is not a scan of the same project, whoever owns it.
     """
     from codekavach.analysis.aggregate.delta import compute_delta  # noqa: PLC0415
 
     base = session.get(ScanRow, baseline_id) if baseline_id else previous_scan(session, scan)
+    if baseline_id and (base is None or base.project_id != scan.project_id):
+        raise ApiError(404, "baseline_not_found", "the baseline is not a scan of this project")
     if base is None or base.id == scan.id:
         return None, {}, []
     before = fingerprints(session, base.id)
@@ -341,7 +348,8 @@ def remediation_times(
 ) -> list[tuple[datetime, float]]:
     """``(fixed_at, days to fix)`` for every finding whose status was changed to fixed.
 
-    With ``project_id``, only the findings of that project's scans count.
+    Inside a request only the caller's organisation counts; with ``project_id``, only the
+    findings of that project's scans.
     """
     events = session.execute(
         select(FindingEvent.finding_id, FindingEvent.at)
@@ -356,6 +364,7 @@ def remediation_times(
     if not first_fix:
         return []
     query = select(FindingRow).where(FindingRow.id.in_(list(first_fix)))
+    query = where_visible(session, query, FindingRow)
     if project_id is not None:
         query = query.join(ScanRow, ScanRow.id == FindingRow.scan_id).where(
             ScanRow.project_id == project_id

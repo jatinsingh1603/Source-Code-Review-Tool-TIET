@@ -34,7 +34,7 @@ from codekavach.server.auth.dependencies import (
 )
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import FindingRow, Project, ReportArtefact, ScanRow, utcnow
-from codekavach.server.db.tenancy import tenant_of, visible, where_visible
+from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
@@ -271,7 +271,8 @@ def list_scans(
     query = where_visible(session, query, ScanRow)
     if project_id:
         query = query.where(ScanRow.project_id == project_id)
-    projects = {project.id: project for project in session.scalars(select(Project))}
+    known = where_visible(session, select(Project), Project)
+    projects = {project.id: project for project in session.scalars(known)}
     return [scan_json(row, projects.get(row.project_id)) for row in session.scalars(query)]
 
 
@@ -312,6 +313,7 @@ def delete_scan(
 async def scan_events(scan_id: str, request: Request, state: StateDep) -> StreamingResponse:
     """Server-sent events: ``stage``, ``progress``, ``log``, ``finding``, ``done``."""
     with state.db.transaction() as session:
+        session.info["request"] = request  # without it the tenant check has nobody to check
         get_scan_row(session, scan_id)
     header = request.headers.get("last-event-id") or request.query_params.get("last_event_id")
     last_id = int(header) if header and header.isdigit() else 0
@@ -1146,6 +1148,14 @@ def sync_github(
     findings = list(session.scalars(query.order_by(FindingRow.severity_rank.desc())))
     if body.finding_ids and len(findings) != len(set(body.finding_ids)):
         raise ApiError(404, "finding_not_in_scan", "a finding id does not belong to this scan")
+    if body.token_ref and principal.tenant_id != DEFAULT_TENANT:
+        # The references name secrets of the server, which belong to its operator.
+        raise ApiError(
+            403,
+            "operator_required",
+            "the server's GitHub token is used for the default organisation only",
+            "preview with a dry run and no token, or run codekavach github sync yourself",
+        )
     result = sync_scan(
         findings,
         repo=body.repo,

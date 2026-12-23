@@ -4,8 +4,9 @@ Owning epic: E32.
 
 ``require(permission)`` is the single authorisation dependency: it authenticates the bearer token
 (``Authorization: Bearer ck_...``, or ``?access_token=`` for ``EventSource`` and download links,
-which cannot send headers), checks the role against the matrix in ``rbac`` and writes a ``denied``
-audit event when the role lacks the permission.
+which cannot send headers), resolves the organisation the caller acts in and their role there,
+checks that role against the matrix in ``rbac`` and writes a ``denied`` audit event when it lacks
+the permission. A permission over the whole server is held in the default organisation only.
 """
 
 from collections.abc import Callable, Iterator
@@ -20,19 +21,28 @@ from codekavach.server.auth.sessions import csrf_ok, session_token
 from codekavach.server.auth.tokens import authenticate_token
 from codekavach.server.db.tenancy import DEFAULT_TENANT, TenantMismatchError, scope_for
 from codekavach.server.errors import ApiError
-from codekavach.server.rbac import Permission, permitted
+from codekavach.server.rbac import SERVER_PERMISSIONS, Permission, permitted
 from codekavach.server.state import ServerState
 
 
 @dataclass(frozen=True)
 class Principal:
-    """The authenticated caller."""
+    """The authenticated caller, in the organisation the request acts in."""
 
     user_id: str
     username: str
     role: str
     token: str
     tenant_id: str = DEFAULT_TENANT
+
+    def can(self, permission: Permission) -> bool:
+        """Whether the caller holds ``permission`` in the organisation they act in."""
+        return permitted(self.role, permission, server_tenant=self.tenant_id == DEFAULT_TENANT)
+
+    @property
+    def operator(self) -> bool:
+        """Whether the caller administers the server itself, not only an organisation."""
+        return self.can(Permission.settings_write)
 
 
 def get_state(request: Request) -> ServerState:
@@ -84,6 +94,16 @@ def bearer_token(request: Request) -> str | None:
     return token or None
 
 
+def no_organisation() -> ApiError:
+    """The refusal of an account that belongs to no organisation."""
+    return ApiError(
+        403,
+        "no_organisation",
+        "your account belongs to no organisation",
+        "ask an administrator to add you to one",
+    )
+
+
 def current_principal(request: Request, state: StateDep) -> Principal:
     """The caller; 401 without a valid token."""
     raw = bearer_token(request)
@@ -98,12 +118,16 @@ def current_principal(request: Request, state: StateDep) -> Principal:
         user = authenticate_token(session, raw)
         if user is None:
             raise ApiError(401, "invalid_token", "the token is invalid or has expired")
+        named = request.headers.get(TENANT_HEADER) or None
         try:
-            scope = scope_for(session, user.id, user.role, request.headers.get(TENANT_HEADER))
+            scope = scope_for(session, user.id, named)
         except TenantMismatchError as exc:
+            if named is None:
+                raise no_organisation() from exc
             raise ApiError(403, "tenant_forbidden", "you are not a member of that tenant") from exc
         principal = Principal(user.id, user.username, scope.role, raw, scope.tenant_id)
     request.state.principal = principal
+    audit.acting_in(principal.tenant_id)
     return principal
 
 
@@ -114,7 +138,7 @@ def require(permission: Permission) -> Callable[..., Principal]:
     """A dependency that admits only principals whose role holds ``permission``."""
 
     def dependency(request: Request, state: StateDep, principal: PrincipalDep) -> Principal:
-        if not permitted(principal.role, permission):
+        if not principal.can(permission):
             audit.record(
                 state.db,
                 actor=principal.username,
@@ -123,6 +147,13 @@ def require(permission: Permission) -> Callable[..., Principal]:
                 outcome="denied",
                 client=client_of(request),
             )
+            if permission in SERVER_PERMISSIONS and permitted(principal.role, permission):
+                raise ApiError(
+                    403,
+                    "operator_required",
+                    "this changes the whole server: only an administrator of the default "
+                    "organisation, acting there, may do it",
+                )
             raise ApiError(
                 403,
                 "forbidden",

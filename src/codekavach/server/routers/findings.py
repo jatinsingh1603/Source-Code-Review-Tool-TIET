@@ -53,7 +53,7 @@ from codekavach.server.insights import (
     sla_policy,
     verdict_word,
 )
-from codekavach.server.rbac import Permission, permitted
+from codekavach.server.rbac import Permission
 from codekavach.server.results import finding_detail
 from codekavach.server.schemas import BulkTriage, FindingPatch, ViewCreate
 from codekavach.server.state import ServerState, new_id
@@ -190,7 +190,7 @@ def finding_json(
     if (
         scan is not None
         and principal is not None
-        and permitted(principal.role, Permission.ledger_read)
+        and principal.can(Permission.ledger_read)
         and scan.status == "completed"
     ):
         ledger = _ledger_for(state, session, scan, data)

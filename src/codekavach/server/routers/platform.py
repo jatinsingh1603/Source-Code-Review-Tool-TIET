@@ -31,6 +31,7 @@ from codekavach.core.log import get_logger
 from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow
+from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
@@ -40,7 +41,7 @@ _log = get_logger("codekavach.server.platform")
 
 router = APIRouter(tags=["platform"])
 ReadDep = Depends(require(Permission.read))
-AdminDep = Depends(require(Permission.users_admin))
+OperatorDep = Depends(require(Permission.settings_write))
 BUILTIN_ANALYSERS: Final = (
     ("rules", "CodeKavach rules", "Pattern rules for Python and JavaScript"),
     ("taint", "CodeKavach taint", "Source-to-sink data flow for Python, JavaScript, TypeScript"),
@@ -213,7 +214,7 @@ def inventory(project_id: str, state: StateDep, session: SessionDep) -> dict[str
     (``scan_id`` is then null); an archive or a git source is counted on the first scan.
     """
     project = session.get(Project, project_id)
-    if project is None:
+    if project is None or not visible(session, project):
         raise not_found("project")
     scan = session.scalars(
         select(ScanRow)
@@ -310,8 +311,9 @@ def _recorded(path: Path) -> tuple[dict[str, Counter[str]], float | None]:
 
 
 def _guard_evidence(session: Any) -> dict[str, dict[str, Any]]:
+    completed = select(ScanRow).where(ScanRow.status == "completed")
     scan = session.scalars(
-        select(ScanRow).where(ScanRow.status == "completed").order_by(ScanRow.finished_at.desc())
+        where_visible(session, completed, ScanRow).order_by(ScanRow.finished_at.desc())
     ).first()
     if scan is None or not scan.privacy:
         return {}
@@ -388,7 +390,7 @@ def _check(name: str, status: str, summary: str, **details: Any) -> dict[str, An
     return {"name": name, "status": status, "summary": summary, "details": details}
 
 
-@router.get("/system/health", dependencies=[AdminDep])
+@router.get("/system/health", dependencies=[OperatorDep])
 def system_health(state: StateDep, session: SessionDep) -> dict[str, Any]:
     """Server checks (database, data directory, disk, workers, vault key, UI) and doctor checks."""
     config = state.config

@@ -6,6 +6,10 @@ Every authenticated route declares one ``Permission`` through ``require``; the m
 only place that says which role holds it. ``auditor`` may read the original-versus-sent pairs of
 the egress ledger (``privacy:read_original``); ``developer`` may run scans and triage findings but
 not read originals; ``viewer`` reads results only.
+
+A role is held inside one organisation. ``SERVER_PERMISSIONS`` change the server itself, which every
+organisation shares, so only a role held in the default organisation carries them: an administrator
+of any other organisation administers that organisation, never the server (ADR-0014).
 """
 
 from collections.abc import Mapping
@@ -70,9 +74,19 @@ PERMISSIONS: Mapping[Role, frozenset[Permission]] = MappingProxyType(
 )
 
 
-def permitted(role: str, permission: Permission) -> bool:
-    """Whether ``role`` holds ``permission`` (an unknown role holds nothing)."""
+SERVER_PERMISSIONS: frozenset[Permission] = frozenset({Permission.settings_write})
+"""Server-wide: settings, policy, organisations, retention sweep, evaluation, server paths."""
+
+
+def held(role: str, *, server_tenant: bool = True) -> frozenset[Permission]:
+    """What ``role`` holds; without ``SERVER_PERMISSIONS`` outside the default organisation."""
     try:
-        return permission in PERMISSIONS[Role(role)]
+        permissions = PERMISSIONS[Role(role)]
     except ValueError:
-        return False
+        return frozenset()
+    return permissions if server_tenant else permissions - SERVER_PERMISSIONS
+
+
+def permitted(role: str, permission: Permission, *, server_tenant: bool = True) -> bool:
+    """Whether ``role`` holds ``permission`` (an unknown role holds nothing)."""
+    return permission in held(role, server_tenant=server_tenant)

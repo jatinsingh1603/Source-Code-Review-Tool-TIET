@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, Request
 from codekavach.core.log import get_logger
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import Principal, StateDep, client_of, require
+from codekavach.server.db.tenancy import DEFAULT_TENANT
 from codekavach.server.errors import ApiError
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SERVER_ONLY_VARIABLES
@@ -130,8 +131,15 @@ def _job(state: ServerState) -> dict[str, Any] | None:
     return data
 
 
-@router.get("/evaluation", dependencies=[ReadDep])
-def get_evaluation(state: StateDep) -> dict[str, Any]:
+def _shown(job: dict[str, Any] | None, principal: Principal) -> dict[str, Any] | None:
+    """The run without the name of who started it, outside the default organisation."""
+    if job is None or principal.tenant_id == DEFAULT_TENANT:
+        return job
+    return {key: value for key, value in job.items() if key != "requested_by"}
+
+
+@router.get("/evaluation")
+def get_evaluation(state: StateDep, principal: Principal = ReadDep) -> dict[str, Any]:
     """The newest detection and leakage results, shaped for the evaluation page."""
     root = evaluation_dir(state)
     detection = _latest(root, "detection")
@@ -146,7 +154,7 @@ def get_evaluation(state: StateDep) -> dict[str, Any]:
         "ablations": (leakage[1].get("ablations") or []) if leakage else [],
         "detection": None,
         "leakage": None,
-        "job": _job(state),
+        "job": _shown(_job(state), principal),
     }
     for kind, found in (("detection", detection), ("leakage", leakage)):
         if found is not None:
@@ -272,11 +280,11 @@ def run_evaluation(
     return job
 
 
-@router.get("/evaluation/runs/{run_id}", dependencies=[ReadDep])
-def evaluation_run(run_id: str, state: StateDep) -> dict[str, Any]:
+@router.get("/evaluation/runs/{run_id}")
+def evaluation_run(run_id: str, state: StateDep, principal: Principal = ReadDep) -> dict[str, Any]:
     """The status of one evaluation run."""
     path = evaluation_dir(state) / run_id / JOB_FILE
     if not run_id.startswith("eval_") or "/" in run_id or not path.is_file():
         raise ApiError(404, "not_found", "no such evaluation run")
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-    return data
+    return _shown(data, principal) or {}

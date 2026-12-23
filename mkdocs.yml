@@ -273,3 +273,4 @@ nav:
           - "ADR-0011: privacy score components": adr/0011-privacy-score-components.md
           - "ADR-0012: provider endpoints and plain HTTP": adr/0012-provider-endpoints-and-plain-http.md
           - "ADR-0013: prices are not shipped": adr/0013-prices-are-not-shipped.md
+          - "ADR-0014: server roles are held per organisation": adr/0014-server-roles-are-held-per-organisation.md

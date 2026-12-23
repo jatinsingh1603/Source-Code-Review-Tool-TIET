@@ -24,6 +24,7 @@ import codekavach
 from codekavach.core.log import get_logger
 from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.models import Project, ScanRow
+from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
@@ -45,7 +46,15 @@ def _latest_scan(session: Session, project_id: str | None) -> ScanRow | None:
     query = select(ScanRow).where(ScanRow.status == "completed")
     if project_id:
         query = query.where(ScanRow.project_id == project_id)
+    query = where_visible(session, query, ScanRow)
     return session.scalars(query.order_by(ScanRow.finished_at.desc())).first()
+
+
+def _check_project(session: Session, project_id: str | None) -> None:
+    """404 for a named project that is unknown or belongs to another organisation."""
+    project = session.get(Project, project_id) if project_id else None
+    if project_id and (project is None or not visible(session, project)):
+        raise not_found("project")
 
 
 def _inventory(scan: ScanRow | None) -> list[tuple[str, str]]:
@@ -140,6 +149,7 @@ def explain(
 
     if not path or len(path) > 1024 or path.startswith("/") or ".." in Path(path).parts:
         raise ApiError(400, "invalid_path", "give a path relative to the project root")
+    _check_project(session, project_id)
     settings = server_settings(state)
     engine, _document = _engine(settings, _policy_text(state))
     chosen = provider or str(state.get_settings().get("default_provider") or "mock")
@@ -177,8 +187,7 @@ def validate(body: PolicyValidateBody, state: StateDep, session: SessionDep) -> 
             "matches": {},
             "files_resolved": 0,
         }
-    if body.project_id and session.get(Project, body.project_id) is None:
-        raise not_found("project")
+    _check_project(session, body.project_id)
     files = _inventory(_latest_scan(session, body.project_id))
     engine, _ = _engine(settings, body.toml)
     tier = _tier(settings, str(state.get_settings().get("default_provider") or "mock"))
@@ -264,7 +273,7 @@ def _largest_payload(state: ServerState, scan: ScanRow | None) -> int | None:
 def budgets(state: StateDep, session: SessionDep, scan_id: str | None = None) -> dict[str, Any]:
     """Configured exposure and request budgets against what a scan used."""
     scan = session.get(ScanRow, scan_id) if scan_id else _latest_scan(session, None)
-    if scan_id and scan is None:
+    if scan_id and (scan is None or not visible(session, scan)):
         raise not_found("scan")
     settings = server_settings(state)
     egress = settings.privacy.egress

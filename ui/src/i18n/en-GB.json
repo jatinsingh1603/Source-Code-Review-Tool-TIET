@@ -34,6 +34,7 @@
   "adminPage.oldest_scan": "Oldest scan",
   "adminPage.one_organisation": "One organisation",
   "adminPage.organisations": "Organisations",
+  "adminPage.role_in_another_organisation": "This account belongs to another organisation. Its role is set there.",
   "adminPage.projects_scans_and_findings_of": "Projects, scans and findings of one organisation are not visible from another.",
   "adminPage.provider_id": "Provider id",
   "adminPage.provider_keys": "Provider keys",

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t } from "@/i18n";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { useSession } from "@/app/session";
+import { useCan, useSession } from "@/app/session";
 import { useShell } from "@/app/shell-context";
 import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -140,6 +140,9 @@ function UsersTable() {
           ) : (
             (q.data ?? []).map((u) => {
               const name = u.display_name || u.full_name || u.username;
+              // Someone who runs the server also sees accounts of other organisations; a role is
+              // set inside its own organisation.
+              const elsewhere = !!u.tenant_id && !!me?.tenant_id && u.tenant_id !== me.tenant_id;
               return (
                 <tr key={u.id}>
                   <td>
@@ -160,8 +163,8 @@ function UsersTable() {
                       aria-label={`Role of ${name}`}
                       style={{ width: 120 }}
                       value={u.role}
-                      disabled={u.id === me?.id || u.active === false || setRole.isPending}
-                      title={u.id === me?.id ? "You cannot change your own role." : u.active === false ? "Access revoked; the account is disabled." : undefined}
+                      disabled={u.id === me?.id || elsewhere || u.active === false || setRole.isPending}
+                      title={u.id === me?.id ? "You cannot change your own role." : elsewhere ? t("adminPage.role_in_another_organisation") : u.active === false ? "Access revoked; the account is disabled." : undefined}
                       onChange={(e) => {
                         // Read the choice now: the controlled select snaps back to the old role
                         // until the list reloads, so e.target.value is stale by onSuccess.
@@ -584,6 +587,7 @@ function AuditPanel({ limit }: { limit?: number }) {
 function RetentionCard() {
   const vault = useOptional("vault", endpoints.vault).data;
   const ret = useOptional("retention", endpoints.retention).data;
+  const runsServer = useCan("settings:write");
   const rotated = vault?.vaults.map((v) => v.rotated_at).filter((x): x is string => !!x).sort().pop();
   return (
     <div className="card stack">
@@ -618,7 +622,7 @@ function RetentionCard() {
           )}
         </dl>
       )}
-      {ret?.audit_retention_days ? <RetentionSweepButton days={ret.audit_retention_days} /> : null}
+      {ret?.audit_retention_days && runsServer ? <RetentionSweepButton days={ret.audit_retention_days} /> : null}
       <p className="xs faint">
         {ret?.how_to_purge ? `Purging is an API action, kept out of the dashboard on purpose: ${ret.how_to_purge}. ` : ""}Purging a vault means old verdicts can no longer be mapped back to real names.
         Reports already generated are unaffected.
@@ -655,7 +659,8 @@ function RetentionSweepButton({ days }: { days: number }) {
 }
 
 function HealthCard() {
-  const sys = useOptional("system-health", endpoints.systemHealth);
+  // The server's own checks are for those who run it; others see that it answers.
+  const sys = useOptional("system-health", endpoints.systemHealth, useCan("settings:write"));
   const h = useHealth();
   const v = useVersion().data;
   const checks = (sys.data?.checks ?? []).filter((c) => c.status !== "skip");
@@ -699,6 +704,7 @@ function OrgsPanel() {
 /** Organisations (tenants) the admin belongs to, and a form to add one. */
 export function TenantsCard() {
   const q = useOptional("orgs", endpoints.orgs);
+  const mayAdd = useCan("settings:write");
   const qc = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useState({ name: "", slug: "" });
@@ -744,19 +750,23 @@ export function TenantsCard() {
           </div>
         ))
       )}
-      <div className="g g-2">
-        <Field label={t("adminPage.name")}>
-          {(id, d) => <Input id={id} aria-describedby={d} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />}
-        </Field>
-        <Field label={t("adminPage.short_name")} help={t("adminPage.lower_case_letters_digits_and")} error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
-          {(id, d) => <Input id={id} aria-describedby={d} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} autoComplete="off" mono />}
-        </Field>
-      </div>
-      <div>
-        <Button loading={busy} disabled={!form.name.trim() || !slugOk} onClick={create}>
-          Add organisation
-        </Button>
-      </div>
+      {mayAdd && (
+        <>
+          <div className="g g-2">
+            <Field label={t("adminPage.name")}>
+              {(id, d) => <Input id={id} aria-describedby={d} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="off" />}
+            </Field>
+            <Field label={t("adminPage.short_name")} help={t("adminPage.lower_case_letters_digits_and")} error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
+              {(id, d) => <Input id={id} aria-describedby={d} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} autoComplete="off" mono />}
+            </Field>
+          </div>
+          <div>
+            <Button loading={busy} disabled={!form.name.trim() || !slugOk} onClick={create}>
+              Add organisation
+            </Button>
+          </div>
+        </>
+      )}
       <p className="xs faint">{t("adminPage.projects_scans_and_findings_of")}</p>
     </div>
   );

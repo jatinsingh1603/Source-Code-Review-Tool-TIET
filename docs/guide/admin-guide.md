@@ -54,6 +54,8 @@ The first start creates `admin`. Create further accounts under **Admin, Users** 
 | **developer** | Projects, scans and triage; privacy summary and ledger metadata. Not the original-versus-sent pair. |
 | **viewer** | Read projects, scans, findings and statistics; download reports. |
 
+A server can hold more than one organisation. The table describes a role inside the organisation it is held in: only an admin of the `default` organisation changes settings, policy and providers, which every organisation shares, and creates organisations. An admin of another organisation manages that organisation's accounts and nothing else. See [Hosted mode](../deployment/hosted-mode.md).
+
 Sessions use bearer tokens that expire after 12 hours and are revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
 
 Give the original-versus-sent pair only to people who are allowed to see the original code, since it displays it next to what was sent.

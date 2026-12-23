@@ -5,6 +5,7 @@ Owning epic: E32.
 Login is rate-limited per client address and per user name and answers an unknown user and a
 wrong password identically (same code, same work through ``DUMMY_HASH``). Every login, logout and
 user change is audited. Changing a user's role, password or active flag revokes their tokens.
+``codekavach.server.accounts`` decides which accounts an administrator may see and change.
 """
 
 from typing import Any
@@ -13,11 +14,23 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import func, select
 
 from codekavach.server import audit
+from codekavach.server.accounts import (
+    account_json,
+    listed_json,
+    may_change,
+    member_account,
+    own_json,
+    owned_account,
+    set_role,
+    user_json,
+)
 from codekavach.server.auth.dependencies import (
+    Principal,
     PrincipalDep,
     SessionDep,
     StateDep,
     client_of,
+    no_organisation,
     require,
 )
 from codekavach.server.auth.passwords import (
@@ -28,30 +41,14 @@ from codekavach.server.auth.passwords import (
 )
 from codekavach.server.auth.sessions import clear_session_cookies, is_secure, set_session_cookies
 from codekavach.server.auth.tokens import issue_token, revoke_token, revoke_user_tokens
-from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import User, utcnow
-from codekavach.server.errors import ApiError, not_found
-from codekavach.server.rbac import PERMISSIONS, Permission, Role
+from codekavach.server.db.tenancy import TenantId, TenantMismatchError, add_member, scope_for
+from codekavach.server.errors import ApiError
+from codekavach.server.rbac import Permission
 from codekavach.server.schemas import LoginBody, UserCreate, UserUpdate
 from codekavach.server.state import new_id
 
 router = APIRouter(tags=["auth"])
-
-
-def user_json(user: User) -> dict[str, Any]:
-    """The public JSON of a user (never the password hash)."""
-    return {
-        "id": user.id,
-        "username": user.username,
-        "full_name": user.full_name,
-        "display_name": user.full_name or user.username,
-        "email": user.email,
-        "role": user.role,
-        "active": user.active,
-        "created_at": as_utc(user.created_at),
-        "last_login": as_utc(user.last_login),
-        "permissions": sorted(str(item) for item in PERMISSIONS.get(Role(user.role), ())),
-    }
 
 
 @router.post("/auth/login")
@@ -75,6 +72,11 @@ def login(
         audit.record(state.db, actor=body.username[:64], action="auth.login", outcome="failed",
                      client=client)  # fmt: skip
         raise ApiError(401, "invalid_credentials", "invalid user name or password")
+    try:
+        scope = scope_for(session, user.id)
+    except TenantMismatchError:
+        raise no_organisation() from None
+    audit.acting_in(scope.tenant_id)
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
     user.last_login = utcnow()
@@ -90,7 +92,7 @@ def login(
         "token": token,
         "token_type": "bearer",
         "expires_in": state.config.token_ttl_seconds,
-        "user": user_json(user),
+        "user": user_json(user, role=scope.role, tenant_id=scope.tenant_id),
     }
 
 
@@ -100,7 +102,7 @@ def me(principal: PrincipalDep, session: SessionDep) -> dict[str, Any]:
     user = session.get(User, principal.user_id)
     if user is None:
         raise ApiError(401, "invalid_token", "the user no longer exists")
-    return user_json(user)
+    return own_json(session, user, principal)
 
 
 @router.post("/auth/logout")
@@ -122,10 +124,10 @@ def logout(
 AdminDep = Depends(require(Permission.users_admin))
 
 
-@router.get("/users", dependencies=[AdminDep])
-def list_users(session: SessionDep) -> list[dict[str, Any]]:
-    """Every user."""
-    return [user_json(user) for user in session.scalars(select(User).order_by(User.username))]
+@router.get("/users")
+def list_users(session: SessionDep, principal: Principal = AdminDep) -> list[dict[str, Any]]:
+    """The members of the caller's organisation; every account for a server operator."""
+    return listed_json(session, principal)
 
 
 @router.post("/users", status_code=201)
@@ -134,9 +136,9 @@ def create_user(
     request: Request,
     state: StateDep,
     session: SessionDep,
-    principal: Any = AdminDep,
+    principal: Principal = AdminDep,
 ) -> dict[str, Any]:
-    """Create a user."""
+    """Create a user in the caller's organisation."""
     # Case-insensitive: "Admin" beside "admin" would be a look-alike in the audit trail.
     exists = session.scalars(
         select(User).where(func.lower(User.username) == body.username.lower())
@@ -148,13 +150,16 @@ def create_user(
         username=body.username,
         full_name=body.full_name or body.display_name or "",
         email=body.email,
-        role=body.role,
+        role="viewer",  # add_member raises it for the default organisation
         password_hash=hash_password(body.password),
     )
     session.add(user)
+    session.flush()
+    add_member(session, TenantId(principal.tenant_id), user.id, body.role)
+    session.flush()
     audit.record(state.db, actor=principal.username, action="user.create", resource=user.id,
                  client=client_of(request), detail={"role": body.role})  # fmt: skip
-    return user_json(user)
+    return account_json(session, user, principal)
 
 
 @router.patch("/users/{user_id}")
@@ -164,30 +169,36 @@ def update_user(
     request: Request,
     state: StateDep,
     session: SessionDep,
-    principal: Any = AdminDep,
+    principal: Principal = AdminDep,
 ) -> dict[str, Any]:
-    """Change a user's role, password, name, e-mail or active flag."""
-    user = session.get(User, user_id)
-    if user is None:
-        raise not_found("user")
+    """Change a user's role in this organisation, or their password, name, e-mail or active flag."""
     changes = body.model_dump(exclude_none=True)
     if "display_name" in changes:
         changes["full_name"] = changes.pop("display_name")
+    # Everything but the role belongs to the account, not to this organisation (ADR-0014).
+    of_account = set(changes) - {"role"}
+    user = (owned_account if of_account else member_account)(session, principal, user_id)
     if user.id == principal.user_id and (
         changes.get("role", "admin") != "admin" or changes.get("active") is False
     ):
         raise ApiError(409, "self_lockout", "you cannot demote or disable your own account")
+    fields = sorted(changes)
+    revoke = "password" in changes or changes.get("active") is False
+    if "role" in changes:
+        set_role(session, principal, user, changes.pop("role"))
+        # A role is read on every request; signing a shared account out elsewhere is not ours.
+        revoke = revoke or may_change(session, principal, user.id)
     if "password" in changes:
         user.password_hash = hash_password(changes.pop("password"))
-        revoke_user_tokens(session, user.id)
-    for key in ("role", "full_name", "email", "active"):
+    for key in ("full_name", "email", "active"):
         if key in changes:
             setattr(user, key, changes[key])
-    if "role" in changes or changes.get("active") is False:
+    if revoke:
         revoke_user_tokens(session, user.id)
     audit.record(state.db, actor=principal.username, action="user.update", resource=user.id,
-                 client=client_of(request), detail={"fields": sorted(changes)})  # fmt: skip
-    return user_json(user)
+                 client=client_of(request), detail={"fields": fields})  # fmt: skip
+    session.flush()
+    return account_json(session, user, principal)
 
 
 @router.delete("/users/{user_id}")
@@ -196,12 +207,10 @@ def delete_user(
     request: Request,
     state: StateDep,
     session: SessionDep,
-    principal: Any = AdminDep,
+    principal: Principal = AdminDep,
 ) -> dict[str, Any]:
     """Delete a user (not yourself)."""
-    user = session.get(User, user_id)
-    if user is None:
-        raise not_found("user")
+    user = owned_account(session, principal, user_id)
     if user.id == principal.user_id:
         raise ApiError(409, "self_lockout", "you cannot delete your own account")
     revoke_user_tokens(session, user.id)

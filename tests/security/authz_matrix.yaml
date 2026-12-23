@@ -1,0 +1,228 @@
+# The authorisation matrix of the server: every route, what it needs and whose data it touches.
+#
+# tests/security/test_server_authz.py loads this file, fails when the application serves a route
+# that is not listed here (or this file lists one that is gone), checks the permission against the
+# route's own guard, and calls every route as every role, anonymously and as administrators of
+# other organisations. A new route needs a line here before it can be merged. ADR-0014 has the rules.
+#
+# permission  the permission the route's guard asks for (codekavach.server.rbac), "self" for any
+#             signed-in user acting on their own account, or "none" for a public route.
+# scope       public    answers without a token, and names no organisation's data
+#             self      the caller's own account only
+#             server    the same answer for every organisation, because it holds no data of one
+#             tenant    rows of the acting organisation only
+#             operator  acts on the whole server: administrators of the default organisation only
+# probes      calls an administrator of another organisation makes with the victim's identifiers.
+#             {project} {scan} {finding} {user} {member} {token} {view} {org} stand for the victim's
+#             rows ({member} belongs to the caller's organisation too).
+#             expect: refused  403 or 404, and nothing changes (the default with a path parameter)
+#                     own      2xx without a trace of the victim (the default without one)
+#             victim_sees: false  the victim's own administrator sees no marker there either
+#             members_see: true   a caller who belongs to the victim's organisation too may see it
+#             operator: true      a server operator may do this to any organisation, by design
+
+public:
+  - GET /api/docs
+  - GET /api/openapi.json
+  - MOUNT /api/docs/assets
+  - GET /{path:path}  # the dashboard's static files
+  - GET /api/v1/healthz
+  - GET /api/v1/readyz
+  - GET /api/v1/health
+  - GET /api/v1/version
+  - POST /api/v1/auth/login
+  - GET /api/v1/auth/sso
+  - GET /api/v1/auth/providers
+  - GET /api/v1/auth/google/login
+  - GET /api/v1/auth/google/callback
+  - GET /api/v1/auth/oidc/login
+  - GET /api/v1/auth/oidc/callback
+  - GET /api/v1/reports/{artefact_id}/download  # a signed link that works once
+
+self:
+  - GET /api/v1/auth/me
+  - POST /api/v1/auth/logout
+  - GET /api/v1/me
+  - PATCH /api/v1/me
+  - POST /api/v1/me/password
+  - GET /api/v1/me/preferences
+  - PATCH /api/v1/me/preferences
+  - GET /api/v1/me/notifications
+  - PATCH /api/v1/me/notifications
+  - GET /api/v1/me/tokens
+  - POST /api/v1/me/tokens
+  - DELETE /api/v1/me/tokens/{token_id}
+  - POST /api/v1/notifications/read
+
+server:
+  GET /api/v1/settings: read
+  GET /api/v1/policy: read
+  GET /api/v1/policy/templates: read
+  GET /api/v1/providers: read
+  POST /api/v1/providers/{provider_id}/test: provider:test
+  GET /api/v1/engines: read
+  GET /api/v1/evaluation: read
+  GET /api/v1/evaluation/runs/{run_id}: read
+
+operator:
+  PUT /api/v1/settings: {org_name: "Taken over"}
+  PUT /api/v1/policy: {toml: "policy_version = 1\n"}
+  POST /api/v1/orgs: {name: "New", slug: "new"}
+  POST /api/v1/retention/sweep:
+  POST /api/v1/evaluation/run:
+  GET /api/v1/system/health:
+
+tenant:
+  # --- figures and lists ---
+  GET /api/v1/stats:
+    permission: read
+    probes: [{}, {query: {project_id: "{project}"}, expect: refused}]
+  GET /api/v1/trends:
+    permission: read
+    probes: [{}, {query: {project_id: "{project}"}}]
+  GET /api/v1/providers/usage: {permission: "privacy:read_ledger", probes: [{}]}
+  GET /api/v1/audit:
+    permission: audit:read
+    probes: [{}, {query: {resource: "{project}"}, victim_sees: false}]
+  GET /api/v1/notifications: {permission: read, probes: [{}]}
+  GET /api/v1/projects: {permission: read, probes: [{}]}
+  GET /api/v1/scans:
+    permission: read
+    probes: [{}, {query: {project_id: "{project}"}}]
+  GET /api/v1/findings:
+    permission: read
+    probes:
+      - {}
+      - {query: {project_id: "{project}"}}
+      - {query: {scan_id: "{scan}"}, expect: refused}
+      - {query: {scan_id: "{own_scan}", baseline: "{scan}"}, expect: refused}
+      - {query: {view: "{view}"}, expect: refused}
+  GET /api/v1/views:
+    permission: read
+    probes:
+      - {victim_sees: false}
+      - {query: {scan_id: "{scan}"}, expect: refused}
+      - {query: {project_id: "{project}"}, victim_sees: false}
+  POST /api/v1/views:
+    permission: read
+    probes: [{body: {name: "mine", filters: {severity: high}}, victim_sees: false}]
+  DELETE /api/v1/views/{view_id}: {permission: read}
+
+  # --- projects ---
+  POST /api/v1/projects:
+    permission: project:write
+    probes:
+      - {body: {name: "ours", source: {type: upload}}, victim_sees: false}
+      - {body: {name: "host files", source: {type: path, path: "/"}}, expect: refused, operator: true}
+  GET /api/v1/projects/{project_id}: {permission: read}
+  PATCH /api/v1/projects/{project_id}: {permission: "project:write", probes: [{body: {name: taken}}]}
+  DELETE /api/v1/projects/{project_id}: {permission: "project:write"}
+  GET /api/v1/projects/{project_id}/inventory: {permission: read}
+  POST /api/v1/projects/{project_id}/upload: {permission: "project:write", probes: [{upload: true}]}
+  POST /api/v1/projects/{project_id}/scans: {permission: "scan:run"}
+
+  # --- scans, their ledger and reports ---
+  GET /api/v1/scans/{scan_id}: {permission: read}
+  DELETE /api/v1/scans/{scan_id}: {permission: "project:write"}
+  GET /api/v1/scans/{scan_id}/events: {permission: read}
+  GET /api/v1/scans/{scan_id}/log: {permission: read}
+  POST /api/v1/scans/{scan_id}/cancel: {permission: "scan:run"}
+  GET /api/v1/scans/{scan_id}/findings: {permission: read}
+  GET /api/v1/scans/{scan_id}/privacy: {permission: "privacy:read_ledger"}
+  GET /api/v1/scans/{scan_id}/ledger: {permission: "privacy:read_ledger"}
+  GET /api/v1/scans/{scan_id}/ledger/{seq}: {permission: "privacy:read_original"}
+  GET /api/v1/scans/{scan_id}/ledger/{seq}/preview:
+    permission: privacy:read_original
+    probes: [{query: {level: L3}}]
+  POST /api/v1/scans/{scan_id}/ledger/verify: {permission: "privacy:read_ledger"}
+  GET /api/v1/scans/{scan_id}/ledger-verification: {permission: "privacy:read_ledger"}
+  GET /api/v1/scans/{scan_id}/privacy/attestation.{fmt}: {permission: "report:read"}
+  GET /api/v1/scans/{scan_id}/reports: {permission: "report:read"}
+  GET /api/v1/scans/{scan_id}/reports/{fmt}: {permission: "report:read"}
+  POST /api/v1/scans/{scan_id}/reports/{fmt}/link: {permission: "report:read"}
+  GET /api/v1/scans/{scan_id}/delta:
+    permission: report:read
+    probes: [{query: {baseline: "{own_scan}"}}]
+  POST /api/v1/scans/{scan_id}/sync/github:
+    permission: sync:github
+    probes: [{body: {repo: "evil/repo", dry_run: true}}]
+
+  # --- findings ---
+  GET /api/v1/findings/{finding_id}: {permission: read}
+  PATCH /api/v1/findings/{finding_id}:
+    permission: finding:triage
+    probes: [{body: {status: false_positive, comment: "gone"}}]
+  POST /api/v1/findings/bulk:
+    permission: finding:triage
+    probes:
+      - {body: {ids: ["{finding}"], status: false_positive, comment: "gone"}, expect: refused}
+  GET /api/v1/findings/{finding_id}/history: {permission: read}
+  POST /api/v1/findings/{finding_id}/review: {permission: "finding:review", probes: [{body: {}}]}
+
+  # --- privacy and policy previews over a scan's files ---
+  GET /api/v1/privacy/invariants: {permission: read, probes: [{}]}
+  GET /api/v1/privacy/budgets:
+    permission: privacy:read_ledger
+    probes: [{}, {query: {scan_id: "{scan}"}, expect: refused}]
+  GET /api/v1/policy/explain:
+    permission: privacy:read_ledger
+    probes:
+      - {query: {path: src/app.py}, victim_sees: false}
+      - {query: {path: src/app.py, project_id: "{project}"}, expect: refused}
+  POST /api/v1/policy/validate:
+    permission: read
+    probes:
+      - {body: {toml: "policy_version = 1\n"}, victim_sees: false}
+      - {body: {toml: "policy_version = 1\n", project_id: "{project}"}, expect: refused}
+
+  # --- accounts, organisations and keys ---
+  GET /api/v1/users: {permission: "users:admin", probes: [{operator: true}]}
+  POST /api/v1/users:
+    permission: users:admin
+    probes:
+      - body: {username: "own-{case}", password: "own-user-password", role: admin}
+        victim_sees: false  # pragma: allowlist secret
+  PATCH /api/v1/users/{user_id}:
+    permission: users:admin
+    probes:
+      - {body: {password: "taken-over-1"}, operator: true}  # pragma: allowlist secret
+      - {body: {role: viewer}, operator: true}
+      - {body: {active: false}, operator: true}
+      - {path: {user_id: "{member}"}, body: {password: "taken-over-1"}, operator: true}
+      - {path: {user_id: "{member}"}, body: {active: false}, operator: true}
+      - {path: {user_id: "{member}"}, body: {email: "x@example.org"}, operator: true}
+  DELETE /api/v1/users/{user_id}:
+    permission: users:admin
+    probes: [{operator: true}, {path: {user_id: "{member}"}, operator: true}]
+  PUT /api/v1/users/{user_id}/role:
+    permission: users:admin
+    probes: [{body: {role: viewer}, operator: true}]
+  POST /api/v1/users/{user_id}/revoke:
+    permission: users:admin
+    probes: [{operator: true}, {path: {user_id: "{member}"}, operator: true}]
+  GET /api/v1/tokens: {permission: "users:admin", probes: [{operator: true}]}
+  DELETE /api/v1/tokens/{token_id}: {permission: "users:admin", probes: [{operator: true}]}
+  GET /api/v1/orgs: {permission: "users:admin", probes: [{members_see: true}]}
+  PUT /api/v1/orgs/{tenant_id}/members/{user_id}:
+    permission: users:admin
+    probes:
+      - {body: {role: admin}}
+      - {path: {tenant_id: "{own_org}"}, body: {role: viewer}, operator: true}
+  DELETE /api/v1/orgs/{tenant_id}/members/{user_id}:
+    permission: users:admin
+    probes: [{}, {path: {tenant_id: "{own_org}"}}]
+  GET /api/v1/providers/keys: {permission: "users:admin", probes: [{}]}
+  PUT /api/v1/providers/{provider_id}/key:
+    permission: users:admin
+    probes: [{path: {provider_id: openai}, body: {api_key: "own-key-value"}, expect: own, victim_sees: false}]
+  DELETE /api/v1/providers/{provider_id}/key:
+    permission: users:admin  # pragma: allowlist secret
+    probes: [{path: {provider_id: "{provider}"}}]
+
+  # --- storage ---
+  GET /api/v1/vault: {permission: "users:admin", probes: [{}]}
+  GET /api/v1/vault/{scan_id}/confirmation: {permission: "users:admin"}
+  POST /api/v1/vault/{scan_id}/destroy:
+    permission: users:admin
+    probes: [{body: {confirm: "{vault_token}"}}]
+  GET /api/v1/retention: {permission: "users:admin", probes: [{victim_sees: false}]}

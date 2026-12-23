@@ -5,8 +5,10 @@ Owning epic: E32.
 A ``TenantScope`` names the tenant, the acting user and that user's role in it. ``scoped`` adds the
 tenant condition to a query on any tenant-scoped table, and ``require_same_tenant`` refuses a row
 fetched by identifier that belongs to another tenant, so a guessed identifier never crosses a
-tenant boundary. Rows written before tenancy existed have no tenant; they belong to the default
-tenant (``DEFAULT_TENANT``), the one every server creates on first start.
+tenant boundary. A membership is the only source of a role: an account without one acts nowhere,
+and an account that belongs to another organisation only never acts in the default one. Rows
+written before tenancy existed have no tenant; they belong to the default tenant
+(``DEFAULT_TENANT``), the one every server creates on first start.
 
 This is the application-level defence and it is always on. PostgreSQL row-level security
 (``enable_row_level_security``) is an optional second layer for a hosted deployment, never the
@@ -31,10 +33,13 @@ from codekavach.server.db.models import (
     ScanRow,
     SettingRow,
     Tenant,
+    User,
     utcnow,
 )
 
 ANCHOR_KEY: Final = "audit_anchor"  # the same key as ``codekavach.server.audit.ANCHOR_KEY``
+ADOPTED_KEY: Final = "memberships_adopted"
+_RANK: Final = ("viewer", "developer", "auditor", "admin")  # least privileged first
 
 TenantId = NewType("TenantId", str)
 DEFAULT_TENANT: Final = TenantId("tenant_default")
@@ -71,11 +76,19 @@ def tenant_of(row: Any) -> TenantId:
 
 
 def request_tenant(session: Session) -> TenantId | None:
-    """The tenant of the request this session serves, or ``None`` outside a request."""
+    """The tenant of the request this session serves, or ``None`` outside a request.
+
+    Raises:
+        TenantMismatchError: the session serves a request with no authenticated caller. Such a
+            request must not read tenant rows through these helpers, so it fails closed.
+    """
     request = session.info.get("request")
-    principal = getattr(getattr(request, "state", None), "principal", None)
-    tenant = getattr(principal, "tenant_id", None)
-    return TenantId(tenant) if tenant else None
+    if request is None:
+        return None
+    tenant = getattr(getattr(request.state, "principal", None), "tenant_id", None)
+    if not tenant:
+        raise TenantMismatchError("the request has no authenticated caller")
+    return TenantId(tenant)
 
 
 def visible(session: Session, row: Any) -> bool:
@@ -141,7 +154,14 @@ def ensure_default_tenant(session: Session) -> Tenant:
 
 
 def add_member(session: Session, tenant: TenantId, user_id: str, role: str) -> Membership:
-    """Give ``user_id`` ``role`` in ``tenant`` (replacing an earlier role there)."""
+    """Give ``user_id`` ``role`` in ``tenant`` (replacing an earlier role there).
+
+    ``User.role`` always repeats the role in the default tenant, so the two never disagree.
+    """
+    if tenant == DEFAULT_TENANT:
+        user = session.get(User, user_id)
+        if user is not None:
+            user.role = role
     found = session.get(Membership, (tenant, user_id))
     if found is not None:
         found.role = role
@@ -151,19 +171,74 @@ def add_member(session: Session, tenant: TenantId, user_id: str, role: str) -> M
     return membership
 
 
-def scope_for(session: Session, user_id: str, role: str, tenant: str | None = None) -> TenantScope:
-    """The scope of ``user_id``: the requested tenant if they are a member, else the default.
+def drop_member(session: Session, membership: Membership) -> None:
+    """End ``membership``; leaving the default tenant also takes the account's role there."""
+    if membership.tenant_id == DEFAULT_TENANT:
+        user = session.get(User, membership.user_id)
+        if user is not None:
+            user.role = _RANK[0]
+    session.delete(membership)
 
-    A user who is a member of no tenant acts in the default tenant with their account role, which
-    is how a single-tenant server behaves.
+
+def memberships_of(session: Session, user_id: str) -> list[Membership]:
+    """The memberships of an account, the default tenant's first, then the oldest first."""
+    rows = session.scalars(select(Membership).where(Membership.user_id == user_id)).all()
+    return sorted(rows, key=lambda m: (m.tenant_id != DEFAULT_TENANT, m.created_at, m.tenant_id))
+
+
+def scope_for(session: Session, user_id: str, tenant: str | None = None) -> TenantScope:
+    """The scope of ``user_id`` in ``tenant``, or in their own tenant when none is named.
+
+    Their own tenant is the default one when they belong to it, else the one they joined first.
+
+    Raises:
+        TenantMismatchError: not a member of ``tenant``, or a member of no tenant at all.
     """
-    if tenant is not None and tenant != DEFAULT_TENANT:
+    if tenant is not None:
         membership = session.get(Membership, (tenant, user_id))
-        if membership is None:
-            raise TenantMismatchError("the user is not a member of that tenant")
-        return TenantScope(TenantId(tenant), user_id, membership.role)
-    membership = session.get(Membership, (DEFAULT_TENANT, user_id))
-    return TenantScope(DEFAULT_TENANT, user_id, membership.role if membership else role)
+    else:
+        membership = next(iter(memberships_of(session, user_id)), None)
+    if membership is None:
+        raise TenantMismatchError("the user is not a member of that tenant")
+    return TenantScope(TenantId(membership.tenant_id), user_id, membership.role)
+
+
+def adopt_accounts(session: Session) -> int:
+    """Once per database: write down the memberships that older releases only implied.
+
+    Before ADR-0014 an account without a membership acted in the default tenant with its account
+    role. Each account that belongs to no tenant is therefore placed there with that role. An
+    account that belongs to another tenant only is not: that implied access was the escalation the
+    decision ends. Where an account's role and its default membership disagree (a role change used
+    to write one of the two), the lower one holds. If that would leave the default tenant without
+    an active administrator, the accounts that administered it so far keep doing so.
+
+    Returns the number of memberships written; 0 when the database was adopted before.
+    """
+    if session.get(SettingRow, ADOPTED_KEY) is not None:
+        return 0
+    joined: dict[str, dict[str, str]] = {}
+    for row in session.scalars(select(Membership)):
+        joined.setdefault(row.user_id, {})[row.tenant_id] = row.role
+    users = session.scalars(select(User)).all()
+    roles: dict[str, str] = {}
+    for user in users:
+        own = joined.get(user.id, {})
+        if DEFAULT_TENANT in own:
+            pair = [role for role in (own[DEFAULT_TENANT], user.role) if role in _RANK]
+            roles[user.id] = min(pair, key=_RANK.index) if pair else _RANK[0]
+        elif not own:
+            roles[user.id] = user.role
+    if not any(user.active and roles.get(user.id) == "admin" for user in users):
+        for user in users:
+            before = joined.get(user.id, {}).get(DEFAULT_TENANT, user.role)
+            if user.active and before == "admin":
+                roles[user.id] = "admin"
+    for user_id, role in roles.items():
+        add_member(session, DEFAULT_TENANT, user_id, role)
+    session.add(SettingRow(key=ADOPTED_KEY, value={"accounts": len(roles)}))
+    session.flush()
+    return len(roles)
 
 
 def retention_sweep(session: Session, *, now: datetime | None = None, days: int) -> dict[str, int]:

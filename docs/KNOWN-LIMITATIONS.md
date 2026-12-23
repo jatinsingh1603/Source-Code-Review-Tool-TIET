@@ -213,9 +213,12 @@ refused when the project is saved.
 
 Not fixed:
 
-- **No per-project access control (medium, by design).** Roles are global: every authenticated
-  user, a viewer included, reads every project, scan, finding (with its code excerpt), scan log
-  and report. There is no project membership, so there is no cross-project boundary to test.
+- **No per-project access control (medium, by design).** A role is held in an organisation, and
+  organisations are separated from each other (ADR-0014). Inside one organisation every member, a
+  viewer included, reads every project, scan, finding (with its code excerpt), scan log and report.
+- **Settings and the privacy policy are server-wide (by design).** Every organisation can read
+  them; only the default organisation's administrators change them, and an organisation has no
+  policy of its own on the server.
 - **Login throttling can lock out a real user (medium).** Attempts are counted per client address
   and per user name (10 a minute by default). Ten wrong passwords for `admin` from anywhere block
   the real admin's login for up to a minute, and everybody behind one reverse proxy or NAT shares

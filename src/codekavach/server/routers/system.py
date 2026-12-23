@@ -24,6 +24,7 @@ import codekavach
 from codekavach.core.log import get_logger
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import (
+    Principal,
     SessionDep,
     StateDep,
     client_of,
@@ -31,7 +32,7 @@ from codekavach.server.auth.dependencies import (
 )
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import AuditEvent, FindingRow, Project, ScanRow
-from codekavach.server.db.tenancy import where_visible
+from codekavach.server.db.tenancy import DEFAULT_TENANT, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends
 from codekavach.server.key_refs import KeyRefNotAllowedError
@@ -171,21 +172,23 @@ def version() -> dict[str, Any]:
 
 @router.get("/stats", dependencies=[ReadDep])
 def stats(session: SessionDep, project_id: str | None = None) -> dict[str, Any]:
-    """Figures for the dashboard home page, over the latest completed scan of every project.
+    """Figures for the dashboard home page, over the latest completed scan of each project.
 
     With ``project_id``, every figure (scans, findings, trend, time to remediate) covers that
     project only.
     """
     from codekavach.server.routers.scans import scan_json  # noqa: PLC0415
 
-    scoped = select(ScanRow)
+    scoped = where_visible(session, select(ScanRow), ScanRow)
     if project_id is not None:
-        if session.get(Project, project_id) is None:
+        project = session.get(Project, project_id)
+        if project is None or not visible(session, project):
             raise not_found("project")
         scoped = scoped.where(ScanRow.project_id == project_id)
     projects = (
         1 if project_id is not None
-        else session.scalar(select(func.count()).select_from(Project)) or 0
+        else session.scalar(select(func.count()).select_from(
+            where_visible(session, select(Project), Project).subquery())) or 0
     )  # fmt: skip
     scans = session.scalar(select(func.count()).select_from(scoped.subquery())) or 0
     latest: dict[str, ScanRow] = {}
@@ -336,17 +339,24 @@ def get_trends(
     return body
 
 
-@router.get("/settings", dependencies=[ReadDep])
-def get_settings(state: StateDep) -> dict[str, Any]:
-    """Server settings: default provider, model and privacy level, report organisation."""
-    return state.get_settings()
+@router.get("/settings")
+def get_settings(state: StateDep, principal: Principal = ReadDep) -> dict[str, Any]:
+    """Server settings: default provider, model and privacy level, report organisation.
+
+    They apply to every organisation, so everyone may read them; where the server keeps its
+    provider keys (``provider_key_refs``) is shown to a server operator only.
+    """
+    values = state.get_settings()
+    if not principal.operator:
+        values.pop("provider_key_refs", None)
+    return values
 
 
 @router.put("/settings")
 def put_settings(
-    body: SettingsBody, request: Request, state: StateDep, principal: Any = SettingsDep
+    body: SettingsBody, request: Request, state: StateDep, principal: Principal = SettingsDep
 ) -> dict[str, Any]:
-    """Change server settings (admin)."""
+    """Change server settings, for every organisation (a server operator)."""
     values = body.model_dump(exclude_none=True)
     # A model belongs to its provider. Switching the default provider (to Mock, say) without
     # naming a model clears the old one; kept, every Mock scan recorded the remote model's name
@@ -406,9 +416,9 @@ def get_policy(state: StateDep) -> dict[str, Any]:
 
 @router.put("/policy")
 def put_policy(
-    body: PolicyBody, request: Request, state: StateDep, principal: Any = SettingsDep
+    body: PolicyBody, request: Request, state: StateDep, principal: Principal = SettingsDep
 ) -> dict[str, Any]:
-    """Validate and store the policy document (admin)."""
+    """Validate and store the policy document of every scan (a server operator)."""
     parsed = _parse_policy(body.toml)
     policy_path(state).write_text(body.toml, encoding="utf-8")
     audit.record(state.db, actor=principal.username, action="policy.update",
@@ -475,13 +485,13 @@ def _scan_usage(state: ServerState, row: ScanRow) -> list[dict[str, Any]]:
 def provider_usage(
     state: StateDep, session: SessionDep, month: str | None = None
 ) -> dict[str, Any]:
-    """Requests and tokens per provider and month, summed from every scan's egress ledger."""
+    """Requests and tokens per provider and month, from the organisation's egress ledgers."""
     if month is not None and not re.fullmatch(r"\d{4}-\d{2}", month):
         raise ApiError(400, "invalid_month", "give the month as YYYY-MM")
     totals: dict[tuple[str, str], Counter[str]] = {}
     models: dict[tuple[str, str], set[str]] = {}
-    scans = session.scalars(select(ScanRow).where(ScanRow.status == "completed"))
-    for row in scans:
+    completed = select(ScanRow).where(ScanRow.status == "completed")
+    for row in session.scalars(where_visible(session, completed, ScanRow)):
         for item in _scan_usage(state, row):
             if month is not None and item["month"] != month:
                 continue
@@ -523,9 +533,10 @@ def provider_test(
     return result
 
 
-@router.get("/audit", dependencies=[Depends(require(Permission.audit_read))])
+@router.get("/audit")
 def audit_log(
     session: SessionDep,
+    principal: Principal = Depends(require(Permission.audit_read)),
     limit: int = 200,
     offset: int = 0,
     actor: str | None = None,
@@ -533,9 +544,15 @@ def audit_log(
     outcome: str | None = None,
     resource: str | None = None,
 ) -> dict[str, Any]:
-    """Audit events, newest first, filtered and paged, and whether the hash chain is intact."""
+    """The organisation's audit events, newest first, and whether the hash chain is intact.
+
+    The chain runs through the events of every organisation, so its state is one answer for all.
+    How many events it holds is told to the default organisation; another is told its own count.
+    """
     intact, checked = audit.verify_audit_chain(session)
-    query = select(AuditEvent)
+    query = where_visible(session, select(AuditEvent), AuditEvent)
+    if principal.tenant_id != DEFAULT_TENANT:
+        checked = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     if actor:
         query = query.where(AuditEvent.actor == actor)
     if action:
