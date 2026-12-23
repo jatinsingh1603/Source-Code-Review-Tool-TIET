@@ -1,0 +1,73 @@
+# Numbers that are security evidence and are therefore shown as written at L2 and L3 (E26-02).
+#
+# Every group holds public values of a published standard, protocol or guideline, never a value taken
+# from client code. ``where`` says at which sites of the code a value of the group is kept:
+#   any      wherever it is written;
+#   code     where a protocol code is used: a test for equality, an argument of a call, a returned
+#            value, a case label, or next to a name that says so (status, code, http);
+#   unnamed  wherever it is written, unless it is bound to or compared with a name that says it is
+#            something else (``balance == 5432``);
+#   network  only next to a name or a call that says network (port, listen, bind, connect ...).
+# The choice of sites is ADR-0015. Changing this file changes what leaves the machine: raise the
+# version, add a changelog fragment that starts with "Privacy:" and extend the tests.
+version = 1
+
+[[group]]
+name = "small"
+where = "any"
+source = "Issue E26-02: 0, 1, -1 and 2 are initialisers, sentinels and steps in every program. ADR-0015 adds 10 (the decimal radix) and 100 (a percentage), whose stand-ins 11 and 111 would change the meaning of an expression."
+values = [0, 1, -1, 2, 10, 100]
+
+[[group]]
+name = "powers_of_two"
+where = "any"
+source = "Block, buffer, key and page sizes, and the bit masks one below them (0xFF, 0x7FFFFFFF)."
+values = []
+powers_of_two_up_to_exponent = 32
+masks = true
+
+[[group]]
+name = "key_and_digest_sizes"
+where = "any"
+source = "Key and digest lengths of NIST SP 800-57 Part 1 and SP 800-131A, FIPS 180-4 and FIPS 202, and the broken DES (56) and legacy (160, 192) sizes a review must recognise."
+values = [56, 64, 112, 128, 160, 168, 192, 224, 256, 384, 512, 521, 1024, 2048, 3072, 4096]
+
+[[group]]
+name = "key_derivation_iterations"
+where = "any"
+source = "Issue E26-02: RFC 8018 section 4.2 (1000 as the old minimum) and the PBKDF2-HMAC-SHA256 counts of the OWASP Password Storage Cheat Sheet, past (310000) and present (600000). Any other count is kept as an argument of a key derivation function, see numbers.py."
+values = [1000, 10000, 100000, 310000, 600000]
+
+[[group]]
+name = "rsa_public_exponent"
+where = "any"
+source = "FIPS 186-5 section A.1.1: 65537 is the smallest public exponent allowed."
+values = [65537]
+
+[[group]]
+name = "http_status_codes"
+where = "code"
+source = "IANA HTTP Status Code Registry (RFC 9110 section 15 and the RFCs it lists). Unregistered values between 100 and 599, such as 250, are not status codes and are not kept."
+values = [
+    100, 101, 102, 103,
+    200, 201, 202, 203, 204, 205, 206, 207, 208, 226,
+    300, 301, 302, 303, 304, 305, 307, 308,
+    400, 401, 402, 403, 404, 405, 406, 407, 408, 409, 410, 411, 412, 413, 414, 415, 416, 417,
+    421, 422, 423, 424, 425, 426, 428, 429, 431, 451,
+    500, 501, 502, 503, 504, 505, 506, 507, 508, 510, 511,
+]
+
+[[group]]
+name = "service_ports"
+where = "unnamed"
+source = "Issue E26-02: MySQL, PostgreSQL, Redis, the two alternate HTTP ports, Elasticsearch and MongoDB."
+values = [3306, 5432, 6379, 8080, 8443, 9200, 27017]
+
+[[group]]
+name = "system_ports"
+where = "network"
+source = "IANA Service Name and Transport Protocol Port Number Registry, ports below 1024 whose exposure or use in clear text is a finding. Port 111 is left out: it is the stand-in of every three-digit value."
+values = [
+    20, 21, 22, 23, 25, 53, 69, 80, 88, 110, 119, 123, 135, 137, 138, 139, 143, 161, 162, 389,
+    443, 445, 465, 514, 515, 543, 544, 548, 554, 587, 631, 636, 853, 873, 989, 990, 993, 995,
+]

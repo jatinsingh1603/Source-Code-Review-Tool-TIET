@@ -53,6 +53,7 @@ NUMBER_NODES: Final = frozenset(
     }
 )
 _COMPARISON: Final = frozenset({"<", ">", "<=", ">=", "==", "!=", "===", "!==", "<>", "<=>"})
+_EQUALITY: Final = frozenset({"==", "!=", "===", "!==", "<>"})
 _WRAPPERS: Final = frozenset(
     {
         "unary_expression",
@@ -66,6 +67,26 @@ _WRAPPERS: Final = frozenset(
         "literal",
         "rational",
         "value_argument",
+        "conditional",
+        "conditional_expression",
+        "ternary_expression",
+    }
+)
+# A pair or a list of values passed on as one argument: ``bind(("0.0.0.0", 8443))``.
+_COLLECTIONS: Final = frozenset({"tuple", "list", "array", "array_creation_expression", "hash"})
+_RETURNS: Final = frozenset({"return_statement", "return_expression", "return", "jump_expression"})
+_CASES: Final = frozenset(
+    {
+        "case_clause",
+        "case_pattern",
+        "case_statement",
+        "case_switch_label",
+        "constant_pattern",
+        "expression_case",
+        "pattern",
+        "switch_case",
+        "switch_label",
+        "when_condition",
     }
 )
 _ARGUMENTS: Final = frozenset(
@@ -77,6 +98,7 @@ _ASSIGNMENTS: Final = frozenset(
         "assignment_expression",
         "assignment_statement",
         "augmented_assignment",
+        "array_element_initializer",
         "short_var_declaration",
         "variable_declarator",
         "init_declarator",
@@ -105,7 +127,9 @@ _INDEXES: Final = frozenset(
         "array_access",
     }
 )
-_CALL_MARKS: Final = ("call", "invocation", "method_reference")
+_CALL_MARKS: Final = ("call", "invocation", "method_reference", "creation", "new_expression")
+_RECEIVER_FIELDS: Final = ("object", "receiver", "scope")
+_CALLEE_FIELDS: Final = ("function", "name", "method", "constructor", "type")
 _NOT_A_NAME: Final = re.compile(r"[^A-Za-z0-9_.]+")
 
 
@@ -129,32 +153,59 @@ def _left_of(parent: Node, child: Node) -> Node | None:
     return found
 
 
-def _callee(node: Node) -> Node | None:
-    """The callee of the nearest call above ``node``, or ``None``."""
+def _callee(node: Node) -> str | None:
+    """The callee of the nearest call above ``node`` with its receiver, or ``None``."""
     current = node.parent
     while current is not None:
-        if any(mark in current.type for mark in _CALL_MARKS):
-            target = current.child_by_field_name("function") or current.child_by_field_name("name")
-            return target or (current.named_children[0] if current.named_children else None)
+        if current.type != "call_suffix" and any(m in current.type for m in _CALL_MARKS):
+            parts = [
+                _name(part)
+                for fields in (_RECEIVER_FIELDS, _CALLEE_FIELDS)
+                for part in [_first_field(current, fields)]
+            ]
+            named = ".".join(part for part in parts if part)
+            return named or _name(current.named_children[0] if current.named_children else None)
         current = current.parent
+    return None
+
+
+def _first_field(node: Node, fields: tuple[str, ...]) -> Node | None:
+    for field in fields:
+        found = node.child_by_field_name(field)
+        if found is not None:
+            return found
     return None
 
 
 def number_context(node: Node) -> NumberContext:
     """Where the numeric literal ``node`` sits, and the name that goes with it."""
-    child, parent = node, node.parent
-    while parent is not None and parent.type in _WRAPPERS:
+    child, parent, listed = node, node.parent, False
+    while parent is not None and (parent.type in _WRAPPERS or parent.type in _COLLECTIONS):
+        listed = listed or parent.type in _COLLECTIONS
         child, parent = parent, parent.parent
     if parent is None:
         return NumberContext()
+    if parent.type in _ARGUMENTS:
+        return NumberContext(NumberSite.PUBLIC_ARGUMENT, _callee(parent))
+    if listed and parent.type not in _RETURNS:
+        return NumberContext()  # one of several values: no name goes with it
+    return _expression_context(child, parent)
+
+
+def _expression_context(child: Node, parent: Node) -> NumberContext:
+    """The context of ``child``, a number or the expression around one, from its parent."""
     operators = {item.type for item in parent.children if not item.is_named}
     if operators & _COMPARISON:
         others = [item for item in parent.named_children if item.id != child.id]
-        return NumberContext(NumberSite.COMPARISON, _name(others[0] if others else None))
-    if parent.type in _INDEXES:
-        return NumberContext(NumberSite.INDEX)
-    if parent.type in _ARGUMENTS:
-        return NumberContext(NumberSite.PUBLIC_ARGUMENT, _name(_callee(parent)))
+        site = NumberSite.EQUALITY if operators & _EQUALITY else NumberSite.COMPARISON
+        return NumberContext(site, _name(others[0] if others else None))
+    for types, site in (
+        (_RETURNS, NumberSite.RETURNED),
+        (_INDEXES, NumberSite.INDEX),
+        (_CASES, NumberSite.CASE_LABEL),
+    ):
+        if parent.type in types:
+            return NumberContext(site)
     if parent.type in _ASSIGNMENTS or "=" in operators:
         return NumberContext(NumberSite.CONSTANT_ASSIGNMENT, _name(_left_of(parent, child)))
     return NumberContext()

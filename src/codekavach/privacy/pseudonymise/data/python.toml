@@ -7,7 +7,8 @@
 #   list has NOT yet been checked name by name against the upstream documentation; that check is
 #   a follow-up before a client engagement relies on it.
 # Generated: 2026-11-06 (first curated version; edit by issue, and bump the version below).
-# Version: python-2026.11.06.1
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: python-2026.12.23.1
 #
 # Reading rules (the classifier in codekavach.privacy.pseudonymise.classify):
 #   * [packages.<name>] lists the members of a package. A member is public when it is accessed
@@ -26,7 +27,7 @@
 #   * Only the names here, the keywords and builtins of the language, dunder names and the
 #     user's public_allowlist_extra are ever public. Adding a name here is a disclosure decision.
 
-version = "python-2026.11.06.1"
+version = "python-2026.12.23.1"
 language = "python"
 
 [packages.builtins]
@@ -178,6 +179,9 @@ members = [
     "make_response", "Response", "session", "g", "current_app", "Blueprint", "send_file",
     "send_from_directory", "escape", "methods", "stream", "status", "mimetype", "content_type",
     "add_url_rule", "before_request", "after_request", "errorhandler", "register_blueprint",
+    # E26-02: names whose choice is the evidence (a mode, a digest, a protocol, a switch).
+    "run", "host", "port", "debug", "ssl_context", "set_cookie", "httponly", "secure",
+    "samesite",
 ]
 
 [packages.django]
@@ -256,6 +260,11 @@ members = [
     "sign", "verify", "public_key", "private_key", "load_pem_private_key", "load_pem_public_key",
     "digest", "finalize", "update", "SHA256", "SHA512", "HMAC", "PBKDF2HMAC", "Scrypt",
     "InvalidTag", "InvalidSignature", "AESGCM", "ChaCha20Poly1305", "Ed25519PrivateKey",
+    # E26-02: names whose choice is the evidence (a mode, a digest, a protocol, a switch).
+    "asymmetric", "backends", "kdf", "rsa", "dsa", "ec", "generate_private_key",
+    "public_exponent", "key_size", "iterations", "length", "salt", "algorithm", "derive",
+    "pbkdf2", "scrypt", "mode", "ECB", "CFB", "OFB", "MD5", "SHA1", "TripleDES", "Blowfish",
+    "ARC4", "IDEA", "CAST5", "encryptor", "decryptor", "default_backend",
 ]
 
 [packages.Crypto]
@@ -266,6 +275,9 @@ members = [
     "MODE_GCM", "MODE_ECB", "encrypt", "decrypt", "digest", "hexdigest", "verify", "sign",
     "encrypt_and_digest", "decrypt_and_verify", "nonce", "iv", "key", "block_size", "Util",
     "Padding", "pad", "unpad", "get_random_bytes",
+    # E26-02: names whose choice is the evidence (a mode, a digest, a protocol, a switch).
+    "DES3", "ARC2", "ARC4", "Blowfish", "CAST", "MODE_CTR", "MODE_CFB", "MODE_OFB", "PublicKey",
+    "generate",
 ]
 
 [packages.nacl]
@@ -325,6 +337,19 @@ members = [
     "Schema", "fields", "Str", "Int", "Email", "Nested", "load", "dump", "validate", "loads",
     "dumps", "ValidationError", "post_load", "pre_load", "validates", "validates_schema",
     "many", "partial", "unknown", "EXCLUDE", "RAISE",
+]
+
+[packages.ssl]
+kind = "stdlib"
+# Transport security. The protocol constants and the verification switches are the evidence.
+members = [
+    "SSLContext", "SSLSocket", "create_default_context", "_create_unverified_context",
+    "_create_default_https_context", "wrap_socket", "ssl_version", "check_hostname",
+    "verify_mode", "minimum_version", "maximum_version", "TLSVersion", "CERT_NONE",
+    "CERT_OPTIONAL", "CERT_REQUIRED", "PROTOCOL_SSLv2", "PROTOCOL_SSLv3", "PROTOCOL_SSLv23",
+    "PROTOCOL_TLS", "PROTOCOL_TLSv1", "PROTOCOL_TLSv1_1", "PROTOCOL_TLSv1_2",
+    "PROTOCOL_TLS_CLIENT", "PROTOCOL_TLS_SERVER", "load_cert_chain", "load_verify_locations",
+    "set_ciphers",
 ]
 
 [framework_contracts]

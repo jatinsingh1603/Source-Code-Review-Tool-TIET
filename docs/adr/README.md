@@ -57,6 +57,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0012](0012-provider-endpoints-and-plain-http.md) | Provider endpoints and plain HTTP | Proposed | 2026-12-23 | | #241 (E22-01) |
 | [0013](0013-prices-are-not-shipped.md) | Prices are not shipped | Accepted | 2026-12-23 | | #243 (E22-03) |
 | [0014](0014-server-roles-are-held-per-organisation.md) | Server roles are held per organisation | Proposed | 2026-12-23 | | #273 (E33-03) |
+| [0015](0015-public-security-values-in-payloads.md) | Public security values in payloads | Proposed | 2026-12-23 | | #253 (E26-02) |
 
 ### Amendment records
 

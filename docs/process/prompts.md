@@ -16,7 +16,7 @@ differs. So:
 - The test `tests/unit/llm/test_prompt_registry.py` fails when a file and the table disagree, or
   when a file exists without an entry.
 - `llm.prompt_version = "v1"` pins a run to old wording: each task uses its newest version that is
-  not newer than the pin. Use it to re-run an experiment; the identifier a paper cites is
+  not newer than the pin, and so does the shared primer. Use it to re-run an experiment; the identifier a paper cites is
   `<task>@<version>` (`prompt_version_id`).
 
 The prompt hash recorded in provenance and in the response cache key covers the task template,

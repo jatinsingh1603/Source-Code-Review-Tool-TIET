@@ -47,6 +47,7 @@ from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, blank_public_specifiers
 from codekavach.privacy.pseudonymise.classify import ConservativeCounts, classify_all
+from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import (
     LayoutLine,
@@ -259,7 +260,7 @@ class Pseudonymiser:
         line_map = map_layout(layout, text)
         assignments = _used(generator.assignments(), text)
         kept = classification.kept_public_names()
-        searched = blank_public_specifiers(text, allowlist.package_names())
+        searched = blank_public_specifiers(blank_security_strings(text), allowlist.package_names())
         _check_survival(searched, assignments, frozenset(kept))
         primary = next(s for s in slice_.segments if s.role is SegmentRole.PRIMARY)
         batch = MappingBatch(

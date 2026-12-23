@@ -10,7 +10,7 @@ This file lists the frameworks, standards, taxonomies, methodologies, risk-ratin
 | [2. OWASP](#2-owasp) | 17 |
 | [3. MITRE and weakness taxonomies](#3-mitre-and-weakness-taxonomies) | 12 |
 | [4. NIST and government secure-development guidance](#4-nist-and-government-secure-development-guidance) | 11 |
-| [5. Secure coding standards (CERT, ISO, MISRA)](#5-secure-coding-standards-cert-iso-misra) | 8 |
+| [5. Secure coding standards (CERT, ISO, MISRA)](#5-secure-coding-standards-cert-iso-misra) | 13 |
 | [6. Secure SDLC and maturity models](#6-secure-sdlc-and-maturity-models) | 8 |
 | [7. Risk rating and prioritisation](#7-risk-rating-and-prioritisation) | 26 |
 | [8. Compliance and regulation](#8-compliance-and-regulation) | 44 |
@@ -21,7 +21,7 @@ This file lists the frameworks, standards, taxonomies, methodologies, risk-ratin
 | [13. Review methodology lineage](#13-review-methodology-lineage) | |
 | [14. Licensing, status and citation caveats](#14-licensing-status-and-citation-caveats) | |
 | [15. Maintaining this file](#15-maintaining-this-file) | |
-| **Total verified entries** | **195** |
+| **Total verified entries** | **200** |
 
 ## 1. How to read this file
 
@@ -108,6 +108,11 @@ Second-level mappings for language-specific findings. ISO and MISRA texts are pa
 | MISRA C:2025 | 2025 | The MISRA Consortium | [misra.org.uk](https://misra.org.uk/product/misra-c2025/) | Relevant to the C/C++ plugin rather than the bank use case. Findings may carry identifiers such as "MISRA C:2025 Rule 21.3"; rule text is not shipped. |
 | MISRA C++:2023: Guidelines for the use of C++17 in critical systems | 2023 | The MISRA Consortium | [misra.org.uk](https://misra.org.uk/misra-cpp2023-released-including-hardcopy/) | Companion to MISRA C:2025 for the C/C++ plugin under the same identifier-only rule. It supersedes AUTOSAR C++14, so new tooling does not target the older guideline. |
 | OpenSSF secure development guides (Concise Guide, Compiler Options Hardening Guide for C/C++) | Living (2026) | OpenSSF Best Practices Working Group | [best.openssf.org](https://best.openssf.org/)<br>[best.openssf.org (companion page)](https://best.openssf.org/Compiler-Hardening-Guides/Compiler-Options-Hardening-Guide-for-C-and-C++) | Remediation references; the compiler hardening guide supplies the rule set for a build-configuration check (CMake and Makefile flags) in the C/C++ plugin. |
+| HTTP Status Code Registry and HTTP Field Name Registry | Living (2026) | IANA | [iana.org (status codes)](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml)<br>[iana.org (field names)](https://www.iana.org/assignments/http-fields/http-fields.xhtml) | Source of the status codes and header names that a payload shows as written ([ADR-0015](docs/adr/0015-public-security-values-in-payloads.md)). |
+| Service Name and Transport Protocol Port Number Registry | Living (2026) | IANA | [iana.org](https://www.iana.org/assignments/service-names-port-numbers/service-names-port-numbers.xhtml) | Source of the service ports a payload shows as written. |
+| Java Security Standard Algorithm Names | Java SE 21 | Oracle | [docs.oracle.com](https://docs.oracle.com/en/java/javase/21/docs/specs/security/standard-names.html) | Source of the cipher transformation, digest, signature and key derivation names a payload shows as written. |
+| Password Storage Cheat Sheet | Living (2026) | OWASP Foundation | [cheatsheetseries.owasp.org](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) | Source of the PBKDF2 iteration counts a payload shows as written, and of the counts a finding compares with. |
+| NIST SP 800-131A Rev. 2: Transitioning the Use of Cryptographic Algorithms and Key Lengths | 2019 | NIST | [csrc.nist.gov](https://csrc.nist.gov/pubs/sp/800/131/a/r2/final) | Source of the key and digest sizes a payload shows as written. |
 
 ## 6. Secure SDLC and maturity models
 
@@ -510,4 +515,4 @@ The report outline was derived from public audit reports and reporting standards
 2. Keep one row per framework. If a framework matters to a second family, add a "see also" note instead of a second row.
 3. When a framework publishes a new version, update the row, the mapping table in `data/` and the affected report templates in the same change, and note the change in `CHANGELOG.md`.
 4. Research papers, datasets, tools and libraries belong in [RESOURCE.md](RESOURCE.md). A study is listed here only when it directly justifies a rule of the review methodology (sections 7.2 and 10.4).
-5. This file lists 195 verified entries as of 2026-09-21.
+5. This file lists 200 verified entries as of 2026-12-23.

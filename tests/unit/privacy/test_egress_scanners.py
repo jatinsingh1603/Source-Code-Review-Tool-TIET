@@ -537,3 +537,16 @@ def test_mark_invisible_keeps_lines_and_shows_each_run() -> None:
     )
     tags = "".join(chr(0xE0000 + ord(c)) for c in "hi")
     assert mark_invisible(f"x{tags}") == "x<hidden U+E0068 and 1 more>"
+
+
+def test_public_security_vocabulary_is_no_leak_where_it_is_a_whole_literal() -> None:
+    """A client function called ``sha3_512`` does not block ``hashlib.new("sha3_512")``."""
+    scanner = vault_scanner("sha3_512", "ledger_row")
+
+    def hits(code: str) -> int:
+        body = json.dumps({"messages": [{"role": "user", "content": code}]}).encode()
+        return len(scanner.scan(body, META))
+
+    assert hits('hashlib.new("sha3_512")') == 0
+    assert hits("sha3_512(param_1)") == 1
+    assert hits('hashlib.new("ledger_row")') == 1

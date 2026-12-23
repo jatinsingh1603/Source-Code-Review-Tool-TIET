@@ -101,7 +101,7 @@ def test_sql_keeps_comparison_constant_only_when_security_relevant() -> None:
     coarsened = shaped("SELECT a FROM t WHERE balance > 250000", "sql")
     assert "5432" in kept
     assert "250000" not in coarsened
-    assert "100000" in coarsened
+    assert "111111" in coarsened
 
 
 def test_sql_string_content_is_filled_but_format_markers_kept() -> None:

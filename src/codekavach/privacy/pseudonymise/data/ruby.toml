@@ -7,14 +7,15 @@
 #   been checked name by name against the upstream documentation; that check is a follow-up before
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
-# Version: ruby-2026.11.12.1
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: ruby-2026.12.23.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "ruby-2026.11.12.1"
+version = "ruby-2026.12.23.1"
 language = "ruby"
 
 [packages.builtins]
@@ -102,6 +103,13 @@ sanitisers = [
     "sanitize", "sanitize_sql", "shellescape",
 ]
 conventional_instances = ["logger", "log", "app"]
+# Library names whose choice is the evidence: a mode, a digest, a protocol, a switch (E26-02).
+evidence = [
+    "JWT", "decode", "encode", "algorithm", "PKCS5", "PKey", "RSA", "Cipher", "HMAC", "BCrypt",
+    "Password", "TCPServer", "TCPSocket", "UDPSocket", "pbkdf2_hmac", "pbkdf2_hmac_sha1",
+    "hexdigest", "VERIFY_NONE", "VERIFY_PEER", "verify_mode", "use_ssl", "ssl_version",
+    "min_version", "set_cookie", "httponly", "same_site",
+]
 
 [reflection]
 name_argument = 0

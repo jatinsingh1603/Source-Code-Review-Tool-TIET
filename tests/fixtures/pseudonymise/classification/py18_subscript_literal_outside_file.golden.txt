@@ -1,5 +1,5 @@
 file: py18_subscript_literal_outside_file.py
-allowlist: python-2026.11.06.1
+allowlist: python-2026.12.23.1
 1:5 settings function -> internal default_internal
 1:14 config parameter -> internal default_internal
 2:12 config parameter -> internal default_internal

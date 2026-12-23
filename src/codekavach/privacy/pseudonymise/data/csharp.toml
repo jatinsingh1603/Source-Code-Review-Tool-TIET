@@ -8,14 +8,15 @@
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-19: E09-07 hazard names (common base class library members and exceptions).
-# Version: csharp-2026.12.19.2
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: csharp-2026.12.23.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "csharp-2026.12.19.2"
+version = "csharp-2026.12.23.1"
 language = "csharp"
 
 [packages.builtins]
@@ -134,6 +135,21 @@ sanitisers = [
     "IsLocalUrl", "Parameters", "Sanitize", "SqlParameter", "UrlEncode",
 ]
 conventional_instances = ["logger", "log", "app"]
+# Library names whose choice is the evidence: a mode, a digest, a protocol, a switch (E26-02).
+evidence = [
+    "CipherMode", "ECB", "CBC", "CFB", "CTS", "OFB", "PaddingMode", "HashAlgorithm",
+    "HashAlgorithmName", "MD5CryptoServiceProvider", "SHA1CryptoServiceProvider", "SHA1Managed",
+    "TripleDES", "TripleDESCryptoServiceProvider", "DESCryptoServiceProvider", "RC2",
+    "RC2CryptoServiceProvider", "RSACryptoServiceProvider", "RijndaelManaged", "AesManaged",
+    "AesGcm", "SymmetricAlgorithm", "Rfc2898DeriveBytes", "PasswordDeriveBytes", "StatusCode",
+    "SslProtocols", "SecurityProtocolType", "ServicePointManager", "SecurityProtocol",
+    "ServerCertificateValidationCallback", "ServerCertificateCustomValidationCallback",
+    "DangerousAcceptAnyServerCertificateValidator", "CheckCertificateRevocationList",
+    "TcpListener", "IPAddress", "IPEndPoint", "JwtSecurityTokenHandler",
+    "TokenValidationParameters", "ValidateIssuerSigningKey", "ValidateLifetime",
+    "ValidateIssuer", "ValidateAudience", "RequireSignedTokens", "RequireExpirationTime",
+    "SameSiteMode", "HttpOnly",
+]
 
 [reflection]
 name_argument = 0

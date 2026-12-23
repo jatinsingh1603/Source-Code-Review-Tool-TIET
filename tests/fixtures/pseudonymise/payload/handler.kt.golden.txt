@@ -5,7 +5,7 @@ package mod_4.mod_1.mod_2
 import java.sql.Connection
 import mod_4.mod_1.mod_3.var_4
 
-const val const_1 = 10000
+const val const_1 = 11111
 
                            
 class cls_1(private val field_3: var_4) : var_3() {

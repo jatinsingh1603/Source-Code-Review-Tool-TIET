@@ -63,6 +63,7 @@ def verdict(
 
 PINNED = {
     ("common", "v1"): None,
+    ("common", "v2"): None,
     ("triage", "v2"): None,
     ("explain", "v1"): None,
     ("remediate", "v1"): None,

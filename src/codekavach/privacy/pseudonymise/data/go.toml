@@ -7,7 +7,8 @@
 #   listed by package, not exhaustively. The list has NOT yet been checked name by name against
 #   the upstream documentation; that check is a follow-up before a client engagement relies on it.
 # Generated: 2026-11-10 (first curated version; edit by issue, and bump the version below).
-# Version: go-2026.11.10.1
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: go-2026.12.23.1
 #
 # Reading rules (the classifier in codekavach.privacy.pseudonymise.classify):
 #   * [packages."<import path>"] lists the members of a package. A standard-library package is
@@ -24,7 +25,7 @@
 #     public API. Only the names here, the keywords and builtins of the language and the user's
 #     public_allowlist_extra are ever public. Adding a name here is a disclosure decision.
 
-version = "go-2026.11.10.1"
+version = "go-2026.12.23.1"
 language = "go"
 
 [packages.builtins]
@@ -229,6 +230,8 @@ members = [
     "Server", "Conn", "InsecureSkipVerify", "MinVersion", "MaxVersion", "VersionTLS12",
     "VersionTLS13", "Certificates", "RootCAs", "ClientCAs", "ClientAuth", "RequireAndVerifyClientCert",
     "CipherSuites", "PreferServerCipherSuites", "ServerName", "NextProtos", "GetCertificate",
+    # E26-02: names whose choice is the evidence (a mode, a digest, a protocol, a switch).
+    "VersionSSL30", "VersionTLS10", "VersionTLS11",
 ]
 
 [packages."crypto/x509"]
@@ -499,6 +502,20 @@ members = [
     "assert", "require", "mock", "suite", "Equal", "NotEqual", "Nil", "NotNil", "True", "False",
     "NoError", "Error", "Contains", "Len", "Empty", "NotEmpty", "ElementsMatch", "Panics",
     "EqualError", "ErrorIs", "ErrorContains", "JSONEq", "Eventually", "FailNow", "Fail",
+]
+
+[packages."crypto/des"]
+kind = "stdlib"
+# Broken block ciphers.
+members = [
+    "NewCipher", "NewTripleDESCipher", "BlockSize", "KeySizeError",
+]
+
+[packages."crypto/rc4"]
+kind = "stdlib"
+# A broken stream cipher.
+members = [
+    "NewCipher", "XORKeyStream", "Cipher", "Reset", "KeySizeError",
 ]
 
 [framework_contracts]

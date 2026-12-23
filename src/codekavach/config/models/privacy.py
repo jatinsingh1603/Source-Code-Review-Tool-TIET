@@ -481,14 +481,16 @@ class LiteralSettings(SectionModel):
     numeric_mode: Literal["keep", "bucket"] = Field(
         default="bucket",
         description=(
-            "bucket replaces a number that is not security evidence by its magnitude class; keep "
-            "sends numbers as written. A finding whose evidence is a business threshold cannot be "
-            "judged by the model in bucket mode."
+            "bucket replaces a number that is not security evidence by a stand-in of the same "
+            "size written with ones (50000 as 11111); keep sends numbers as written. A finding "
+            "whose evidence is a business threshold cannot be judged by the model in bucket mode."
         ),
     )
     keep_numbers: list[int] = Field(
         default_factory=list,
-        description="Numbers always kept as written, beside the built-in security keep-set.",
+        description=(
+            "Numbers always kept as written, beside the built-in list of public security values."
+        ),
         json_schema_extra=union_merge(),
     )
     enum_mode: Literal["keep", "pseudonymise"] = Field(

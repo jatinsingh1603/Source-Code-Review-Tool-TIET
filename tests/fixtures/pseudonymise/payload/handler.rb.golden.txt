@@ -6,7 +6,7 @@ require 'file_2/file_3'
 module Cls_1
                         
   class Cls_2 < Var_5
-    Const_1 = 10000
+    Const_1 = 11111
     attr_reader :var_4
 
     def fn_2(params)

@@ -7,14 +7,15 @@
 #   been checked name by name against the upstream documentation; that check is a follow-up before
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
-# Version: php-2026.11.12.1
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: php-2026.12.23.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "php-2026.11.12.1"
+version = "php-2026.12.23.1"
 language = "php"
 
 [packages.builtins]
@@ -137,6 +138,19 @@ sanitisers = [
     "realpath", "strip_tags",
 ]
 conventional_instances = ["logger", "log", "app"]
+# Library names whose choice is the evidence: a mode, a digest, a protocol, a switch (E26-02).
+evidence = [
+    "hash_pbkdf2", "http_response_code", "JWT", "openssl_pbkdf2", "openssl_cipher_iv_length",
+    "openssl_random_pseudo_bytes", "openssl_pkey_new", "openssl_sign", "openssl_verify",
+    "mcrypt_encrypt", "mcrypt_decrypt", "password_needs_rehash", "password_get_info",
+    "PASSWORD_DEFAULT", "PASSWORD_BCRYPT", "PASSWORD_ARGON2I", "PASSWORD_ARGON2ID",
+    "OPENSSL_RAW_DATA", "OPENSSL_ZERO_PADDING", "OPENSSL_ALGO_MD5", "OPENSSL_ALGO_SHA1",
+    "OPENSSL_ALGO_SHA256", "stream_socket_server", "stream_socket_client",
+    "stream_context_create", "socket_bind", "socket_listen", "Key", "Firebase",
+    "curl_setopt_array", "CURLOPT_SSL_VERIFYPEER", "CURLOPT_SSL_VERIFYHOST",
+    "CURLOPT_SSLVERSION", "verify_peer", "verify_peer_name", "allow_self_signed", "setcookie",
+    "session_set_cookie_params",
+]
 
 [reflection]
 name_argument = 0

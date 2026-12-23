@@ -1,5 +1,5 @@
 file: py12_framework_decorator.py
-allowlist: python-2026.11.06.1
+allowlist: python-2026.12.23.1
 1:6 flask module -> public allowlisted_import
 1:19 Flask import -> public allowlisted_import
 3:1 app variable -> public well_known

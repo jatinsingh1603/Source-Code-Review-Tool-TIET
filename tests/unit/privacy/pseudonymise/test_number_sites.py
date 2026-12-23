@@ -49,7 +49,7 @@ def test_a_business_threshold_and_rate_do_not_survive_renaming(language: Languag
     renamed = rename_text(language, source)
     assert THRESHOLD not in renamed.text
     assert RATE not in renamed.text
-    assert "10000" in renamed.text  # the order of magnitude stays, so the comparison reads
+    assert "11111" in renamed.text  # the order of magnitude stays, so the comparison reads
     assert renamed.report.numbers_generalised >= 2
     assert_ast_isomorphic(RawCode(source), renamed.text, REGISTRY.get(language))
 
@@ -73,18 +73,22 @@ def test_digits_in_a_string_are_left_to_the_string_shaper_and_code_in_one_is_not
 @pytest.mark.parametrize(
     ("literal", "shaped"),
     [
-        ("50000", "10000"),
-        ("19.75", "10.0"),
-        ("1e5", "100000.0"),
+        ("50000", "11111"),
+        ("19.75", "11.1"),
+        ("0.5", "0.11"),
+        ("1e5", "1e5"),  # 100000 is on the public list, in any spelling
+        ("7e5", "111111.1"),
         ("0x1F", "0x1F"),  # a mask: 2**5 - 1
-        ("0x2A", "0xa"),
-        ("042", "012"),
-        ("0o52", "0o12"),
-        ("0b101010", "0b1010"),
-        ("5000UL", "1000UL"),
-        ("2.5f", "1.0f"),
+        ("0x2A", "0x11"),
+        ("042", "011"),
+        ("0750", "0750"),  # a permission mode
+        ("0o52", "0o11"),
+        ("0b101010", "0b101010"),  # an alternation is the stand-in of base two
+        ("0b110011", "0b101010"),
+        ("5000UL", "1111UL"),
+        ("2.5f", "1.1f"),
         ("4096", "4096"),
-        ("1_000_000", "1000000"),
+        ("1_000_000", "1111111"),
         ("0", "0"),
         ("1", "1"),
     ],

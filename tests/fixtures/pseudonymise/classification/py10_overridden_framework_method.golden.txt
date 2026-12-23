@@ -1,5 +1,5 @@
 file: py10_overridden_framework_method.py
-allowlist: python-2026.11.06.1
+allowlist: python-2026.12.23.1
 1:6 django module -> public allowlisted_import
 1:13 views module -> internal default_internal
 1:26 View import -> public allowlisted_import

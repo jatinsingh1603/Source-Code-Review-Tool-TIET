@@ -1,4 +1,4 @@
-#define const_1 10
+#define const_1 11
 
 class cls_1 {
  public:

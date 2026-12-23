@@ -1,5 +1,5 @@
 file: py02_stdlib_import.py
-allowlist: python-2026.11.06.1
+allowlist: python-2026.12.23.1
 1:8 os import -> public stdlib_import
 2:6 json module -> public stdlib_import
 2:18 dumps import -> public stdlib_import

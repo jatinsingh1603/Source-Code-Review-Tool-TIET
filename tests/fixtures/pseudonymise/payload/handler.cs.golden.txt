@@ -9,7 +9,7 @@ namespace mod_1.field_1
     #region xxxxxxxx xxxxx xxxxxxxx
     public class cls_1 : var_3
     {
-        private const int field_2 = 10000;
+        private const int field_2 = 11111;
         private readonly var_5 field_3;
 
                                

@@ -1,4 +1,4 @@
-#define const_1 10
+#define const_1 11
 #define fn_2(param_1) (const_1 - (param_1))
 
 int fn_1(int param_1)

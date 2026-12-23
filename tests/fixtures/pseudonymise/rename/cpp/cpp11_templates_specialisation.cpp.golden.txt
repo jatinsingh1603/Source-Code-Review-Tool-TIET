@@ -2,4 +2,4 @@ template <typename cls_1>
 cls_1 fn_1(cls_1 param_1) { return param_1 + 2; }
 
 template <>
-double fn_1<double>(double param_1) { return param_1 * 1.0; }
+double fn_1<double>(double param_1) { return param_1 * 1.1; }

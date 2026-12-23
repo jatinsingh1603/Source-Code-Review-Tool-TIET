@@ -8,14 +8,15 @@
 #   a client engagement relies on it.
 # Generated: 2026-11-12 (first curated version; edit by issue, and bump the version below).
 #   2026-12-19: E09-07 hazard names (operator conventions, generated members, library calls).
-# Version: kotlin-2026.12.19.1
+#   2026-12-23: E26-02 names of cryptography, transport security and network binding.
+# Version: kotlin-2026.12.23.1
 #
 # Reading rules: see data/java.toml. The members of the "builtins" package are public whatever
 # the file imports, because this language's imports are not resolved to packages: a listed name is
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "kotlin-2026.12.19.1"
+version = "kotlin-2026.12.23.1"
 language = "kotlin"
 
 [packages.builtins]
@@ -162,6 +163,14 @@ sanitisers = [
     "setString", "toRealPath",
 ]
 conventional_instances = ["logger", "log", "app"]
+# Library names whose choice is the evidence: a mode, a digest, a protocol, a switch (E26-02).
+evidence = [
+    "PBEKeySpec", "SecretKeyFactory", "SecretKeySpec", "IvParameterSpec", "GCMParameterSpec",
+    "KeyPairGenerator", "KeyGenerator", "ServerSocket", "InetAddress", "getByName", "Jwts",
+    "setHeaderParam", "signWith", "setSigningKey", "parseClaimsJws", "parseClaimsJwt",
+    "SSLContext", "TrustManager", "X509TrustManager", "HostnameVerifier",
+    "NoOpHostnameVerifier", "SignatureAlgorithm", "respond", "HttpStatusCode",
+]
 
 [reflection]
 name_argument = 0

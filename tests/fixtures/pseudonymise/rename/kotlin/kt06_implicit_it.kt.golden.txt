@@ -1,6 +1,6 @@
 package mod_2.mod_1.mod_3
 
 fun fn_1(param_1: List<Long>): Long {
-    val var_1 = param_1.filter { it > 100 }
+    val var_1 = param_1.filter { it > 111 }
     return var_1.map { it * 2 }.sumOf { it }
 }

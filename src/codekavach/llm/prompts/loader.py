@@ -30,6 +30,7 @@ PUBLISHED: Final[dict[tuple[str, str], str]] = {
     ("authz", "v1"): "e7100d6524b367e6a8789b671a17485f86382d5854053500517cc18861806976",
     ("classify", "v1"): "6a9e30d71fe931fb0ec6aaf54cff756da95ec093bafd80492df9d4a15bfd352a",
     ("common", "v1"): "23b52e4d8e52068e69a501b00b9511da0aaa528efdcbf70ce07ea003c08d906e",
+    ("common", "v2"): "92c5efd06f29d14ae48d4d7897c2a2c4ef643bb2ee41024d7a7f6678d5477026",
     ("discover", "v1"): "0f86c493328e550f87a418c7763faef5466feca999a28eede9b4cb34595c2f64",
     ("explain", "v1"): "5cc779f2121dae930cd76e3d59543cf59185cbff83b9753bc74964b7817ac641",
     ("remediate", "v1"): "cff04dc01702173d89520b48c219d714d003f3d27410554b5e2a63491d9e947c",

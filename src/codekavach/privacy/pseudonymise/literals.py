@@ -22,6 +22,9 @@ like a pseudonym (``fn_1``, ``col_3``) is replaced like any other: an original i
 that way must not reach the provider (I6). The price is that shaping is not idempotent; the
 pipeline shapes each literal once, from the original.
 
+One thing is kept as a whole literal: public security vocabulary (``"AES/ECB/PKCS5Padding"``,
+``"HS256"``, ``"0.0.0.0"``), listed with its sources in ``data/security_strings.toml``.
+
 **Known limits.** A shaped SQL statement still reveals a table count, its column count, its
 keywords and the parameter markers; a shaped path still reveals its depth and extension. These
 are measured by the leakage harness (metric M3, docs/research/INSIGHTS.md section 4.3), not
@@ -41,6 +44,7 @@ from typing import TYPE_CHECKING, Final, Protocol
 from codekavach.core.models import PrivacyLevel
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
+from codekavach.privacy.pseudonymise.evidence import is_public_address, is_security_string
 from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
@@ -451,7 +455,7 @@ def _shape_template_segment(segment: str, ctx: _Context) -> str:
 def _shape_url_host(host: str, ctx: _Context) -> str:
     if _TEMPLATE_SEGMENT.match(host):
         return _shape_template_segment(host, ctx)
-    if ctx.is_kept_word(host):
+    if ctx.is_kept_word(host) or is_public_address(host):
         ctx.keep()
         return host
     ctx.replace()
@@ -722,6 +726,9 @@ _SHAPERS: Final[dict[str, Callable[[str, _Context], str]]] = {
 
 def _shape_content(text: str, kind: str, ctx: _Context) -> str:
     """Shape the content of one literal, placeholder tokens passed through untouched."""
+    if is_security_string(text):
+        ctx.keep()
+        return text
     shaper = _SHAPERS[kind]
     out: list[str] = []
     position = 0

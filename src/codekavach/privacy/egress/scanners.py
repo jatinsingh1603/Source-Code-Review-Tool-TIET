@@ -82,6 +82,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
     PublicAllowlist,
     blank_public_specifiers,
 )
+from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
 from codekavach.privacy.slicing.elide import elision_marker
@@ -386,7 +387,7 @@ class VaultOriginalScanner:
         if LEVEL_PLANS[meta.level].names_retained:
             return ()
         count, first = _best(
-            matcher.scan(blank_public_specifiers(text, self._packages))
+            matcher.scan(blank_public_specifiers(blank_security_strings(text), self._packages))
             for text in view_of(body).matching_texts()
         )
         return _hit(self.id, "vault_identifier", count, first) if count else ()

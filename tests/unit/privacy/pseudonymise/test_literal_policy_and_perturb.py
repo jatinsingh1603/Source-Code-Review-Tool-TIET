@@ -54,7 +54,7 @@ def shaped(content: str) -> str:
 
 def test_the_default_policy_buckets_numbers_and_tokenises_enums() -> None:
     assert current_policy() is DEFAULT_POLICY
-    assert generalise_number("50000", OTHER) == "10000"
+    assert generalise_number("50000", OTHER) == "11111"
     assert re.fullmatch(r"const_\d+", shaped("SUPER_ADMIN"))
 
 
@@ -63,8 +63,8 @@ def test_keep_mode_and_the_keep_list_send_numbers_as_written() -> None:
         assert generalise_number("50000", OTHER) == "50000"
     with use_policy(LiteralPolicy(keep_numbers=frozenset({Decimal(50000)}))):
         assert generalise_number("50000", OTHER) == "50000"
-        assert generalise_number("40000", OTHER) == "10000"
-    assert generalise_number("50000", OTHER) == "10000"  # the policy ends with the block
+        assert generalise_number("40000", OTHER) == "11111"
+    assert generalise_number("50000", OTHER) == "11111"  # the policy ends with the block
 
 
 def test_enum_keep_mode_and_the_security_keep_list() -> None:

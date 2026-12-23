@@ -1,6 +1,6 @@
 public record cls_2(string param_1, int field_1)
 {
-    public bool field_2 => field_1 >= 10;
+    public bool field_2 => field_1 >= 11;
 }
 
 public static class cls_1

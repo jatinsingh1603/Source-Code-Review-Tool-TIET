@@ -173,6 +173,12 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
     well_names: set[str] = set()
     for key in ("sources", "sinks", "sanitisers", "conventional_instances"):
         well_names.update(_strings(well_known, key, f"{filename}:well_known"))
+    evidence = _strings(well_known, "evidence", f"{filename}:well_known")
+    if evidence and "builtins" in packages:
+        # A library name that is evidence is public as a bare name and as a member (``.ECB``).
+        well_names.update(evidence)
+        builtins = packages["builtins"]
+        packages["builtins"] = PackageSurface(builtins.kind, builtins.members | set(evidence))
     name_argument = reflection.get("name_argument", 1)
     if name_argument not in (0, 1):
         raise AllowlistDataError(f"{filename}: reflection.name_argument must be 0 or 1")

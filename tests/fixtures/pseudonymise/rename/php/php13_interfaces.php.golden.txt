@@ -8,6 +8,6 @@ final class cls_1 implements cls_2
 {
     public function fn_1(int $param_1): string
     {
-        return $param_1 > 10 ? 'A' : 'B';
+        return $param_1 > 11 ? 'A' : 'B';
     }
 }

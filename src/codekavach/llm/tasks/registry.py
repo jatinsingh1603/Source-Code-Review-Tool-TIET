@@ -19,7 +19,7 @@ from codekavach.llm.schema.tasks import (
 )
 from codekavach.llm.schema.triage import ParsedAnswer
 from codekavach.llm.tasks.abstract import AbstractTriageTask
-from codekavach.llm.tasks.templated import TaskScope, TemplatedTask
+from codekavach.llm.tasks.templated import WORLD_TASK, TaskScope, TemplatedTask
 from codekavach.llm.tasks.triage import TriageTask
 
 
@@ -91,14 +91,18 @@ def build_task(name: str, *, version: str | None = None, few_shot_limit: int = 0
     A pinned ``version`` (``llm.prompt_version``) selects, for each task, the newest published
     version that is not newer than the pin, because tasks gain versions independently: pinning v1
     gives every task its v1, and pinning v2 gives triage its v2 and a task with only v1 its v1.
-    Published files never change, so the same pin always renders the same text.
+    The shared primer (``prompts/common``) follows the same rule. Published files never change, so
+    the same pin always renders the same text.
 
     Raises:
         KeyError: no such task.
         PromptNotFoundError: no version of the task is as old as the pin.
     """
+    pin = version
     if version is not None and name in TASKS:
         version = pinned_version(name, version)
     task = TASKS[name](version)
+    if pin is not None:
+        task.use_primer(pinned_version(WORLD_TASK, pin))
     task.few_shot_limit = few_shot_limit
     return task

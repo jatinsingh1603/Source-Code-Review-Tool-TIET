@@ -38,7 +38,7 @@ from codekavach.llm.defence.injection import neutralise, scan
 from codekavach.llm.defence.output import material_tokens
 from codekavach.llm.defence.spotlight import NONCE_BYTES, choose_delimiters
 from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
-from codekavach.llm.prompts.loader import PromptTemplate, load_prompt
+from codekavach.llm.prompts.loader import PromptTemplate, latest_version, load_prompt
 from codekavach.llm.schema.abstract import fact_lines
 from codekavach.llm.schema.tasks import parse_answer, schema_for
 from codekavach.llm.schema.triage import ParsedAnswer
@@ -122,11 +122,18 @@ class TemplatedTask:
         self.prompt_version = version
         self._template: PromptTemplate = load_prompt(name, version)
         uses_world = "{{WORLD}}" in self._template.text
-        self._world: PromptTemplate | None = load_prompt(WORLD_TASK, "v1") if uses_world else None
+        self._world: PromptTemplate | None = (
+            load_prompt(WORLD_TASK, latest_version(WORLD_TASK)) if uses_world else None
+        )
         self.last_suspected = 0
         # What the last rendered prompt showed the model, for anchoring its answer (E24-01).
         self.last_tokens: frozenset[str] | None = None
         self.last_line_count: int | None = None
+
+    def use_primer(self, version: str) -> None:
+        """Render with the shared primer of ``version`` instead of the newest one."""
+        if self._world is not None:
+            self._world = load_prompt(WORLD_TASK, version)
 
     @property
     def prompt_hash(self) -> str:

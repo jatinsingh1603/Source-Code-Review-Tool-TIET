@@ -272,9 +272,9 @@ level = "L3"
 
 #~ How numbers and enumeration strings show.
 [privacy.literals]
-#~ bucket replaces a number that is not security evidence by its magnitude class; keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode.
+#~ bucket replaces a number that is not security evidence by a stand-in of the same size written with ones (50000 as 11111); keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode.
 # numeric_mode = "bucket"
-#~ Numbers always kept as written, beside the built-in security keep-set.
+#~ Numbers always kept as written, beside the built-in list of public security values.
 # keep_numbers = []
 #~ pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written.
 # enum_mode = "pseudonymise"
