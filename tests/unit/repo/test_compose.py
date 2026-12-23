@@ -11,7 +11,7 @@ import yaml
 from codekavach.config import load_settings
 from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.keys import DEFAULT_KEY_ENV
-from codekavach.config.models.llm import AWS_CREDENTIAL_VARIABLES, BUILTIN_PROVIDERS, PRESETS
+from codekavach.config.models.llm import BUILTIN_PROVIDERS, PRESETS
 
 ROOT = Path(__file__).resolve().parents[3]
 COMPOSE = ROOT / "docker-compose.yml"
@@ -179,7 +179,12 @@ def test_every_documented_provider_key_reaches_the_server_and_none_the_airgapped
     documented |= {
         preset.api_key.removeprefix("env:") for preset in PRESETS.values() if preset.api_key
     }
-    documented |= {*AWS_CREDENTIAL_VARIABLES, "AWS_SESSION_TOKEN", *BUILTIN_PROVIDERS.values()}
+    documented |= {
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SESSION_TOKEN",
+        *BUILTIN_PROVIDERS.values(),
+    }
     server = services["codekavach"]["environment"]
     assert documented - {"OLLAMA_HOST"} <= {
         name for name, value in server.items() if value == f"${{{name}:-}}"

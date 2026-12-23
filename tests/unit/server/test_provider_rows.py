@@ -39,7 +39,7 @@ def test_a_plain_openai_provider_speaks_the_responses_api() -> None:
         ({"kind": "openai", "options": {"wire_api": "chat"}}, "openai-chat"),
         ({"kind": "openai-compatible", "options": {"wire_api": "responses"}}, "openai-responses"),
         ({"kind": "openai-compatible"}, "openai-chat"),
-        ({"kind": "xai", "options": {"wire_api": "responses"}}, "openai-chat"),  # not read there
+        ({"kind": "xai", "options": {"wire_api": "responses"}}, "openai-responses"),
         ({"kind": "azure-openai"}, "openai-chat"),
         ({"kind": "ollama"}, "ollama-chat"),
     ],

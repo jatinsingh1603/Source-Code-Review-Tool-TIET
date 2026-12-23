@@ -163,7 +163,9 @@ def test_no_accepted_region_leaves_the_vendor_domain(region: str) -> None:
 def _guide_toml() -> dict[str, Any]:
     page = (ROOT / "docs" / "guide" / "providers.md").read_text(encoding="utf-8")
     blocks = [tomllib.loads(text) for text in re.findall(r"```toml\n(.*?)```", page, re.DOTALL)]
-    (example,) = [block for block in blocks if "primary" in block.get("llm", {})["providers"]]
+    (example,) = [
+        block for block in blocks if "internal" in block.get("llm", {}).get("providers", {})
+    ]
     return example
 
 
