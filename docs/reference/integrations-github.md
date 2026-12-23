@@ -1,14 +1,55 @@
 # GitHub issue and board sync
 
 `codekavach sync github` raises a scan's findings as issues in the client's own repository and
-places them on the client's Projects v2 board. It never modifies code, opens a pull request or
-merges anything. The back end is `codekavach.integrations.github.run_github_sync`; the settings
-are the `[integrations.github]` table of the [configuration reference](../configuration/reference.md).
+places them on the client's Projects v2 board. It can also create a check run and upload the
+findings to code scanning. It never modifies code, opens a pull request or merges anything. The
+back end is `codekavach.integrations.github.run_github_sync`; the settings are the
+`[integrations.github]` table of the [configuration reference](../configuration/reference.md).
 
-`dry_run = true` is the default: an operator turns it off deliberately, after reading the preview.
-The preview prints every intended action, the number of content-creating requests a real run
-would make, and the rendered body of the first item, so the privacy review of what goes into the
-repository happens before anything is written.
+## What a run writes
+
+With the default settings a run writes nothing. An operator turns the preview off deliberately,
+after reading it: with `--apply` for one run, or with `dry_run = false`. The preview prints every
+intended action, the number of content-creating requests a real run would make, and the rendered
+body of the first item, so the privacy review of what goes into the repository happens before
+anything is written.
+
+| Setting | Default | Option of one run | Effect |
+| --- | --- | --- | --- |
+| `enabled` | `false` | none | While it is false nothing connects to GitHub: a real run ends with `github_disabled`, a preview is made without reading the repository |
+| `dry_run` | `true` | `--dry-run`, `--apply` | Show the writes, or perform them |
+| `issue_sync` | `false` | `--issues`, `--no-issues` | One issue per finding, and the board |
+| `checks` | `false` | `--checks`, `--no-checks` | A check run on the scanned commit |
+| `sarif_upload` | `false` | `--sarif`, `--no-sarif` | An upload to code scanning |
+
+An option wins over its setting. `enabled` has no option on purpose: `--offline` and an
+organisation policy (`allow_github = false`) switch the integration off through this key, and no
+option of a single run may undo that. In a pipeline set
+`CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED=true`. A real run with nothing selected ends with
+`nothing_selected`; a preview with nothing selected shows the issues.
+
+The section is restricted: a scanned repository's own `codekavach.toml` cannot set any of it unless
+the operator trusts the project. The dashboard has its own request for the issue sync, whose
+preview is likewise the default and whose token must be one an administrator allowed.
+
+## Checks and code scanning
+
+`--checks` creates one completed check run named *CodeKavach* on the scanned commit. It fails when
+an open finding reaches `scan.fail_on` and carries an annotation for each of the 500 most severe
+findings, which GitHub shows on the lines of a pull request. It needs a token with the permission
+`checks: write`, which only a GitHub App or the token of a workflow can have; with another token
+the part is reported as `skipped` and the rest of the run stands.
+
+`--sarif` uploads the open findings to code scanning (permission `security-events: write`). Code
+scanning closes the alerts an upload does not repeat, so the scan of a sub-directory gets a
+category of its own (`codekavach/services/pay`), and a scan narrowed with `--diff-since` or
+`--subproject` is refused with `scan_narrowed`.
+
+Both are attached to a commit, so the scan must know it. A scan of files with uncommitted changes
+is refused (`uncommitted_changes`), as are a scan without a commit (`commit_unknown`) and a SARIF
+upload without a branch (`ref_unknown`). `--commit SHA` and `--ref refs/pull/7/merge` name them. All
+of this is checked before the first write. A public repository, `detail_level = "minimal"` and the
+guard described below apply to both as they do to issues.
 
 ## Privacy rules of this path
 

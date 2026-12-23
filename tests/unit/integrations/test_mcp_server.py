@@ -2,11 +2,40 @@
 
 import io
 import json
+from pathlib import Path
 from typing import Any
 
 import pytest
 
 from codekavach.integrations.mcp import server
+
+
+@pytest.fixture(autouse=True)
+def switched_on(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """The operator's decision to let the server answer; the user configuration is empty."""
+    monkeypatch.setenv("CODEKAVACH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv(server.ENABLED_ENV, "true")
+
+
+@pytest.mark.parametrize("tool", sorted(server.HANDLERS))
+def test_no_tool_answers_unless_the_server_is_switched_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, tool: str
+) -> None:
+    monkeypatch.delenv(server.ENABLED_ENV)
+    monkeypatch.setattr(server, "_cli", lambda args, cwd: pytest.fail("the CLI was called"))
+    # A project may not switch it on for itself.
+    (tmp_path / "codekavach.toml").write_text(
+        "[integrations.mcp]\nenabled = true\n", encoding="utf-8"
+    )
+    arguments = {"id": "find_1", "path": str(tmp_path)}
+    message = {"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+    result = call(message)["result"]
+    assert result["isError"] is True
+    text = result["content"][0]["text"]
+    assert "integrations.mcp" in text
+    (tmp_path / "codekavach.toml").unlink()
+    result = call(message)["result"]
+    assert result["isError"] is True and "switched off" in result["content"][0]["text"]
 
 
 def call(message: dict[str, Any]) -> dict[str, Any]:

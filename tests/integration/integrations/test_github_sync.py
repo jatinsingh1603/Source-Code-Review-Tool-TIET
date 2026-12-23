@@ -23,7 +23,9 @@ class Scan:
 
 
 def config(**github: Any) -> Settings:
-    return Settings.model_validate({"integrations": {"github": {"project_owner": "o", **github}}})
+    return Settings.model_validate(
+        {"integrations": {"github": {"enabled": True, "project_owner": "o", **github}}}
+    )
 
 
 def board_fields() -> list[dict[str, Any]]:

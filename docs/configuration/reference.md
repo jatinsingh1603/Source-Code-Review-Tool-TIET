@@ -394,12 +394,12 @@ External systems that receive findings.
 
 | Key | Type | Default | Environment variable | Markers | Description |
 |-----|------|---------|----------------------|---------|-------------|
-| `integrations.github.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED` | restricted | Master switch of the GitHub integration. |
+| `integrations.github.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED` | restricted | Master switch of the GitHub integration; while it is false nothing connects to GitHub. |
 | `integrations.github.repository` | str \| unset | unset | `CODEKAVACH_INTEGRATIONS__GITHUB__REPOSITORY` | restricted | Target repository written as owner/name. |
 | `integrations.github.api_url` | url | `"https://api.github.com/"` | `CODEKAVACH_INTEGRATIONS__GITHUB__API_URL` | restricted | API base URL; GitHub Enterprise Server is allowed, https only. |
 | `integrations.github.token` | secret reference \| unset | unset | `CODEKAVACH_INTEGRATIONS__GITHUB__TOKEN` | restricted | Secret reference to the token; env:GITHUB_TOKEN or env:GH_TOKEN when unset. |
-| `integrations.github.dry_run` | bool | `true` | `CODEKAVACH_INTEGRATIONS__GITHUB__DRY_RUN` | restricted | Log intended writes without performing them. |
-| `integrations.github.issue_sync` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ISSUE_SYNC` | restricted | Raise one issue per finding. |
+| `integrations.github.dry_run` | bool | `true` | `CODEKAVACH_INTEGRATIONS__GITHUB__DRY_RUN` | restricted | Show the intended writes without performing them; --apply overrides it for one run. |
+| `integrations.github.issue_sync` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ISSUE_SYNC` | restricted | Raise one issue per finding when --issues is not given. |
 | `integrations.github.close_resolved` | bool | `true` | `CODEKAVACH_INTEGRATIONS__GITHUB__CLOSE_RESOLVED` | restricted | Close issues whose finding no longer appears. |
 | `integrations.github.min_severity_for_issues` | info \| low \| medium \| high \| critical | `"medium"` | `CODEKAVACH_INTEGRATIONS__GITHUB__MIN_SEVERITY_FOR_ISSUES` | restricted | Lowest severity for which an issue is raised. |
 | `integrations.github.max_issues_per_run` | int | `50` | `CODEKAVACH_INTEGRATIONS__GITHUB__MAX_ISSUES_PER_RUN` | restricted | Largest number of issues created or updated in one run. |
@@ -411,12 +411,9 @@ External systems that receive findings.
 | `integrations.github.group_below` | info \| low \| medium \| high \| critical | `"low"` | `CODEKAVACH_INTEGRATIONS__GITHUB__GROUP_BELOW` | restricted | Findings below this severity share one issue per CWE instead of one each. |
 | `integrations.github.parent_issue` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__PARENT_ISSUE` | restricted | Raise one parent issue per audit and attach each finding issue to it. |
 | `integrations.github.advisory_mode` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__ADVISORY_MODE` | restricted | Raise critical and high findings as draft repository security advisories, which only maintainers can read; needs the repository security advisories permission. |
-| `integrations.github.sarif_upload` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__SARIF_UPLOAD` | restricted | Upload SARIF to code scanning. |
-| `integrations.github.checks` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__CHECKS` | restricted | Create check runs and annotations. |
-| `integrations.mcp.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__ENABLED` | restricted | Start the MCP server. |
-| `integrations.mcp.transport` | stdio \| http | `"stdio"` | `CODEKAVACH_INTEGRATIONS__MCP__TRANSPORT` | restricted | Transport of the MCP server. |
-| `integrations.mcp.bind` | str | `"127.0.0.1:8765"` | `CODEKAVACH_INTEGRATIONS__MCP__BIND` | restricted | Host and port the HTTP transport listens on. |
-| `integrations.mcp.allow_non_loopback` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__ALLOW_NON_LOOPBACK` | restricted | Allow the HTTP transport to listen on a non-loopback address. |
+| `integrations.github.sarif_upload` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__SARIF_UPLOAD` | restricted | Upload SARIF to code scanning when --sarif is not given. |
+| `integrations.github.checks` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__CHECKS` | restricted | Create a check run with annotations when --checks is not given. |
+| `integrations.mcp.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__ENABLED` | restricted | Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server. |
 
 ## `[plugins]`
 

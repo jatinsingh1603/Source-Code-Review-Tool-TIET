@@ -1559,9 +1559,9 @@ Global options apply.
 
 ## codekavach sync github
 
-Create or update GitHub issues for a scan's findings and place them on a board.
+Send a scan's findings to GitHub: issues, a project board, a check run, code scanning.
 
-Creates or updates one issue per finding in the client's repository and places the items on the client's Projects v2 board. It does not modify code, open pull requests or push commits. The token comes from the secret reference integrations.github.token, never from an option. A real run needs the network and refuses --offline; with --dry-run it reads the existing issues when a token is set (GET only) and prints what would be created, updated or closed.
+Creates or updates one issue per finding in the client's repository and places the items on the client's Projects v2 board. It does not modify code, open pull requests or push commits. Without --apply, or dry_run = false in the configuration, it only shows what it would do: it reads the existing issues when a token is set (GET only) and prints what would be created, updated or closed. A real run also needs integrations.github.enabled = true. The token comes from the secret reference integrations.github.token, never from an option. A real run needs the network and refuses --offline.
 
 ```text
 Usage: codekavach sync github [OPTIONS] [target]
@@ -1580,9 +1580,13 @@ Usage: codekavach sync github [OPTIONS] [target]
 | `--scan` | [SCAN_ID\|latest] | latest | The scan to send. |
 | `--repo` | OWNER/NAME |  | Repository for the issues; default: integrations.github.repository. |
 | `--project` | NUMBER_OR_URL |  | Projects v2 board to update. |
-| `--issues / --no-issues` | flag | on | Create or update one issue per finding. |
+| `--issues / --no-issues` | flag | off | Create or update one issue per finding; default: integrations.github.issue_sync. |
+| `--checks / --no-checks` | flag | off | Create a check run with one annotation per finding on the scanned commit; default: integrations.github.checks. |
+| `--sarif / --no-sarif` | flag | off | Upload the findings to code scanning; default: integrations.github.sarif_upload. |
 | `--board / --no-board` | flag | on | Place the items on the project board. |
-| `--dry-run` | flag | off | Show what would change; change nothing. |
+| `--dry-run / --apply` | flag | off | Show what would change, or write it; default: integrations.github.dry_run, which is true. |
+| `--commit` | SHA |  | Commit for --checks and --sarif; default: the scanned commit. |
+| `--ref` | REF |  | Git reference for --sarif, such as refs/heads/main; default: the scanned branch. |
 | `--max-issues` | INTEGER >= 1 |  | Create or update at most this many issues. |
 
 Global options apply.

@@ -27,7 +27,8 @@ class StoredScan:
     """A stored scan with its findings as dictionaries.
 
     ``complete`` is false when the scan, or the directory asked for, covers only part of the
-    project: a finding that is absent then says nothing about whether it was fixed.
+    project: a finding that is absent then says nothing about whether it was fixed. ``narrowed``
+    is true when files of the scanned directory were left out on request.
     """
 
     scan_id: str
@@ -36,6 +37,10 @@ class StoredScan:
     summary: dict[str, Any]
     subdirectory: str | None = None
     complete: bool = True
+    narrowed: bool = False
+    git_commit: str | None = None
+    git_branch: str | None = None
+    git_dirty: bool | None = None
 
 
 def _rebase(node: Any, base: str, start: str) -> None:
@@ -104,4 +109,8 @@ def load_scan(
         summary={"findings_total": len(dumped), "by_severity": by_severity},
         subdirectory=stored.subdirectory,
         complete=not (stored.partial or stored.subdirectory or directory),
+        narrowed=stored.partial,
+        git_commit=stored.git_commit,
+        git_branch=stored.git_branch,
+        git_dirty=stored.git_dirty,
     )

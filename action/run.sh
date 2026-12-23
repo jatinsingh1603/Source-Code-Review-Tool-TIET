@@ -45,7 +45,7 @@ if [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ]; then
 import os, re
 
 SECRET = re.compile(
-    r"_(API_KEY|AUTH_TOKEN|SECRET_ACCESS_KEY|SESSION_TOKEN|CLIENT_SECRET)$"
+    r"_(API_KEY|AUTH_TOKEN|ACCESS_TOKEN|SECRET_ACCESS_KEY|SESSION_TOKEN|CLIENT_SECRET)$"
     r"|^(AWS_BEARER_TOKEN_BEDROCK|GOOGLE_APPLICATION_CREDENTIALS)$"
 )
 print(next((name for name in sorted(os.environ) if os.environ[name] and SECRET.search(name)), ""))
@@ -163,6 +163,10 @@ if degraded:
 PY
 
 if [ "$sync_issues" = "true" ]; then
-  codekavach sync github "$target" --scan "$scan_id" --repo "${GITHUB_REPOSITORY:?}" \
+  # The input is the operator's decision to write, so it switches the integration on for this run
+  # and applies the sync. An organisation policy that forbids GitHub still wins.
+  CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED="${CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED:-true}" \
+    codekavach sync github "$target" --scan "$scan_id" --repo "${GITHUB_REPOSITORY:?}" \
+    --issues --apply \
     || fail "The issue sync failed; the scan and its results stand."
 fi

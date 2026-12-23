@@ -81,10 +81,7 @@
       "token": null
     },
     "mcp": {
-      "allow_non_loopback": false,
-      "bind": "127.0.0.1:8765",
-      "enabled": false,
-      "transport": "stdio"
+      "enabled": false
     }
   },
   "llm": {

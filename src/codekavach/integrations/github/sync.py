@@ -4,7 +4,9 @@ Owning epic: E34.
 
 Both reach ``sync_scan``, which turns findings into idempotent issues (and, optionally, draft
 advisories, a parent issue per audit and Projects v2 items) in the client's repository. The order
-of a run is fixed so that the privacy checks come before any write:
+of a run is fixed so that the privacy checks come before any write (``run_github_sync`` decides
+first, from the options and ``[integrations.github]``, whether this run writes at all, and sends the
+check run and the SARIF log after the issues):
 
 1. read the repository and refuse a public one unless ``public_repo_ack`` is set;
 2. render every item and plan the transitions (a dry run stops here and returns the preview,
@@ -17,14 +19,20 @@ Outbound GitHub calls are not LLM egress; they honour ``offline`` and are docume
 """
 
 import datetime as dt
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, TypedDict
 
 from codekavach.core.log import get_logger
 from codekavach.integrations.github import issues as issue_sync
 from codekavach.integrations.github.advisories import sync_advisories
+from codekavach.integrations.github.checks import (
+    MAX_ANNOTATIONS,
+    conclusion_for,
+    create_check_run,
+)
 from codekavach.integrations.github.findings import FindingView, normalize_all, scan_findings
 from codekavach.integrations.github.projects import sync_board
 from codekavach.integrations.github.render import (
@@ -35,12 +43,14 @@ from codekavach.integrations.github.render import (
     parse_marker,
     render_parent,
 )
+from codekavach.integrations.github.sarif import build_sarif, upload_sarif
 from codekavach.integrations.github.state import SyncState, load_state
 from codekavach.integrations.github.transport import DEFAULT_API_URL, GitHubClient, GitHubError
 
 _LOG = get_logger(__name__)
 _REF_PREFIXES: Final = ("env:", "file:", "keyring:")
 VERIFY_SAMPLE: Final = 3
+_FULL_SHA: Final = re.compile(r"[0-9a-f]{40}")
 PUBLIC_REFUSED: Final = "public_repo_unacknowledged"
 
 
@@ -65,6 +75,8 @@ class SyncReport(TypedDict, total=False):
     requests_made: int
     preview: dict[str, Any] | None
     notes: list[str]
+    checks: dict[str, Any]
+    sarif: dict[str, Any]
 
 
 @dataclass
@@ -360,8 +372,8 @@ def sync_scan(
             no token.
     """
     notes: list[str] = []
-    if offline and client is not None:
-        notes.append("offline: existing issues were not read")
+    if offline:
+        notes.append("offline: existing issues were not read, so each one counts as new")
     elif client is None:
         notes.append("no token: assuming the repository has no CodeKavach issues yet")
     reader = client if client is not None and not offline else None
@@ -475,15 +487,268 @@ def _project(
     return None, None
 
 
+@dataclass(frozen=True)
+class _Source:
+    """The findings to send and what the scan record says about them."""
+
+    raw: Sequence[Any]
+    scan_id: str
+    state_dir: Path | None = None
+    complete: bool = True
+    narrowed: bool = False
+    directory: str | None = None
+    commit: str | None = None
+    branch: str | None = None
+    dirty: bool | None = None
+
+
+@dataclass(frozen=True)
+class _Parts:
+    """Which parts of the integration this run uses, and whether it writes."""
+
+    issues: bool
+    checks: bool
+    sarif: bool
+    dry_run: bool
+
+
+def _source(scan: Any, settings: Any, target: Path) -> _Source:
+    from codekavach.cli.errors import UsageError  # noqa: PLC0415
+
+    if not isinstance(scan, str):
+        return _Source(scan_findings(scan), str(getattr(scan, "id", "scan")))
+    from codekavach.config.paths import (  # noqa: PLC0415
+        project_root_for,
+        repository_root_for,
+        subdirectory_of,
+    )
+    from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
+
+    top = repository_root_for(target) or project_root_for(target)
+    try:
+        stored = load_scan(target, settings, scan, paths_from=top)
+    except ScanNotFoundError as error:
+        raise UsageError(str(error), code="scan_not_found") from None
+    # A scan of a directory inside the target covers that directory only.
+    scanned = project_root_for(target) / (stored.subdirectory or ".")
+    inner = scanned if scanned.resolve().is_relative_to(target.resolve()) else target
+    return _Source(
+        raw=stored.findings,
+        scan_id=stored.scan_id,
+        state_dir=stored.state_dir,
+        complete=stored.complete,
+        narrowed=stored.narrowed,
+        directory=subdirectory_of(inner, top),
+        commit=stored.git_commit,
+        branch=stored.git_branch,
+        dirty=stored.git_dirty,
+    )
+
+
+def _parts(
+    gh: Any,
+    notes: list[str],
+    *,
+    issues: bool | None,
+    checks: bool | None,
+    sarif: bool | None,
+    dry_run: bool | None,
+) -> _Parts:
+    """The options given on the command line, else ``[integrations.github]``.
+
+    ``enabled`` is not an option: an organisation policy or ``--offline`` may have switched the
+    integration off, and then no option of one run switches it on again.
+    """
+    from codekavach.cli.errors import UsageError  # noqa: PLC0415
+
+    dry = gh.dry_run if dry_run is None else dry_run
+    chosen = _Parts(
+        issues=gh.issue_sync if issues is None else issues,
+        checks=gh.checks if checks is None else checks,
+        sarif=gh.sarif_upload if sarif is None else sarif,
+        dry_run=dry,
+    )
+    if not gh.enabled and not dry:
+        raise UsageError(
+            "the GitHub integration is switched off, so nothing is written",
+            code="github_disabled",
+            hint="set integrations.github.enabled = true in your user configuration, or "
+            "CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED=true for one run",
+        )
+    if not gh.enabled:
+        notes.append("integrations.github.enabled is false: GitHub was not read")
+    if chosen.issues or chosen.checks or chosen.sarif:
+        return chosen
+    if not dry:
+        raise UsageError(
+            "nothing is selected to send",
+            code="nothing_selected",
+            hint="pass --issues, --checks or --sarif, or turn on issue_sync, checks or "
+            "sarif_upload in [integrations.github]",
+        )
+    if issues is None:
+        notes.append("nothing is selected to send: this previews --issues")
+        return replace(chosen, issues=True)
+    return chosen
+
+
+def _revision(
+    source: _Source, parts: _Parts, notes: list[str], commit: str | None, ref: str | None
+) -> tuple[str | None, str | None]:
+    """The commit and ref that checks and SARIF are attached to.
+
+    A real run without them is refused before anything is written; a dry run notes the reason.
+    """
+    from codekavach.cli.errors import UsageError  # noqa: PLC0415
+
+    problems: list[tuple[str, str]] = []
+    if commit is None and source.dirty:
+        problems.append(
+            (
+                "uncommitted_changes",
+                "the scan read files with uncommitted changes, so its lines may not match a "
+                "commit: commit and scan again, or name the commit with --commit",
+            )
+        )
+    sha = commit or source.commit
+    if sha is None or not _FULL_SHA.fullmatch(sha):
+        problems.append(("commit_unknown", "the scan knows no git commit: pass --commit SHA"))
+    where = ref or (f"refs/heads/{source.branch}" if source.branch else None)
+    if parts.sarif and where is None:
+        problems.append(("ref_unknown", "the scan knows no branch: pass --ref refs/heads/NAME"))
+    if parts.sarif and source.narrowed:
+        problems.append(
+            (
+                "scan_narrowed",
+                "code scanning closes the alerts an upload does not repeat, and this scan left "
+                "files out (--diff-since or --subproject): scan the whole directory first",
+            )
+        )
+    if problems and not parts.dry_run:
+        code, message = problems[0]
+        raise UsageError(message, code=code)
+    notes.extend(message for _, message in problems)
+    return sha, where
+
+
+def _publishable(
+    findings: Sequence[FindingView], options: SyncOptions
+) -> tuple[list[FindingView], dict[str, int]]:
+    """The open findings for checks and SARIF, cut to the detail level and passed by the guard."""
+    kept: list[FindingView] = []
+    refused: dict[str, int] = {}
+    for view in findings:
+        if not view.is_open:
+            continue
+        shown = view
+        if options.detail == "minimal":
+            shown = replace(view, description="", remediation="", impact="", snippet=())
+        text = "\n".join((shown.description, shown.remediation, shown.path, shown.rule_id))
+        reason = issue_sync.guard_content(
+            IssueContent(key=view.fingerprint, title=shown.title, body=text, labels=(),
+                         content_hash=""),
+            options.protected,
+        )  # fmt: skip
+        if reason is None:
+            kept.append(shown)
+        else:
+            refused[reason] = refused.get(reason, 0) + 1
+    return kept, refused
+
+
+def _publish(
+    findings: Sequence[FindingView],
+    *,
+    client: GitHubClient | None,
+    repo: str,
+    parts: _Parts,
+    options: SyncOptions,
+    source: _Source,
+    commit: str | None,
+    ref: str | None,
+    fail_on: str,
+) -> SyncReport:
+    """Create the check run and upload the SARIF log, or say what would be sent."""
+    kept, refused = _publishable(findings, options)
+    report: SyncReport = {}
+    if parts.checks:
+        planned = {
+            "commit": commit,
+            "conclusion": conclusion_for(findings, fail_on),
+            "annotations": min(len(kept), MAX_ANNOTATIONS),
+            "guard_refused": refused,
+        }
+        if client is not None and not parts.dry_run and commit is not None:
+            done = create_check_run(client, repo, commit, kept, fail_on=fail_on)
+            status = "skipped" if done["skipped"] else "created"
+            report["checks"] = {**planned, **done, "status": status}
+        else:
+            report["checks"] = {**planned, "status": "planned"}
+    if parts.sarif:
+        category = "/".join(("codekavach", *([source.directory] if source.directory else [])))
+        log = build_sarif(kept, version=_version(), category=category)
+        planned = {
+            "commit": commit,
+            "ref": ref,
+            "category": category,
+            "results": len(log["runs"][0]["results"]),
+            "guard_refused": refused,
+        }
+        if client is not None and not parts.dry_run and commit is not None and ref is not None:
+            answer = upload_sarif(client, repo, log, commit_sha=commit, ref=ref)
+            report["sarif"] = {**planned, "status": "uploaded", "id": answer.get("id")}
+        else:
+            report["sarif"] = {**planned, "status": "planned"}
+    return report
+
+
+def _version() -> str:
+    from codekavach.core.pipeline.runner import codekavach_version  # noqa: PLC0415
+
+    return codekavach_version()
+
+
+def _token(gh: Any) -> str | None:
+    """The token behind the configured reference, else ``GITHUB_TOKEN`` or ``GH_TOKEN``."""
+    from codekavach.config.errors import SecretResolutionError  # noqa: PLC0415
+    from codekavach.config.keys import effective_key_refs  # noqa: PLC0415
+
+    for reference in effective_key_refs("github", gh.token):
+        try:
+            return resolve_token(reference)
+        except SecretResolutionError:
+            continue
+    return None
+
+
+def _no_issue_report(
+    repo: str, client: GitHubClient | None, parts: _Parts, options: SyncOptions, count: int
+) -> SyncReport:
+    """The report of a run without issues; it asks for the repository's visibility all the same."""
+    notes = ["no issues were asked for"]
+    visibility = repo_visibility(client, repo) if client is not None else "private"
+    if visibility == "public" and not options.public_repo_ack:
+        return _refused(repo, parts.dry_run, count, notes, client)
+    return {
+        "repo": repo, "dry_run": parts.dry_run, "status": "complete", "created": 0, "updated": 0,
+        "reopened": 0, "closed": 0, "skipped": 0, "skipped_reasons": {}, "items": [],
+        "notes": notes,
+    }  # fmt: skip
+
+
 def run_github_sync(
     scan: Any,
     settings: Any,
     *,
     repo: str | None,
     project: str | int | None,
-    issues: bool,
-    board: bool,
-    dry_run: bool,
+    issues: bool | None = None,
+    checks: bool | None = None,
+    sarif: bool | None = None,
+    board: bool = True,
+    dry_run: bool | None = None,
+    commit: str | None = None,
+    ref: str | None = None,
     max_issues: int | None = None,
     target: Path | None = None,
     offline: bool = False,
@@ -493,52 +758,42 @@ def run_github_sync(
 ) -> SyncReport:
     """Back end of ``codekavach sync github`` (the E05-27 seam).
 
-    ``scan`` is a stored scan id, ``latest`` or a scan object. ``protected_terms`` supplies the
-    values that must never reach the repository (detected secrets, listed terms); the guard
-    checks every rendered item against them before it is written.
+    ``scan`` is a stored scan id, ``latest`` or a scan object. ``issues``, ``checks``, ``sarif``
+    and ``dry_run`` are the options of the run; ``None`` means ``[integrations.github]`` decides,
+    whose defaults write nothing. ``commit`` and ``ref`` default to those of the scan record.
+    ``protected_terms`` supplies the values that must never reach the repository (detected
+    secrets, listed terms); the guard checks every rendered item against them before it is written.
+
+    Raises:
+        UsageError: the integration is off or nothing is selected (real runs only), the scan,
+            the repository, the token or the commit is missing, or GitHub refused a request.
     """
     from codekavach.cli.errors import UsageError  # noqa: PLC0415
 
     gh = settings.integrations.github
     if not repo:
         raise UsageError("no repository: pass --repo OWNER/NAME", code="repo_missing")
-    if isinstance(scan, str):
-        from codekavach.config.paths import project_root_for, repository_root_for  # noqa: PLC0415
-        from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
-
-        directory = target or Path.cwd()
-        top = repository_root_for(directory) or project_root_for(directory)
-        try:
-            stored = load_scan(directory, settings, scan, paths_from=top)
-        except ScanNotFoundError as error:
-            raise UsageError(str(error), code="scan_not_found") from None
-        raw, scan_id, state_dir = stored.findings, stored.scan_id, stored.state_dir
-        complete = stored.complete
-    else:
-        raw, scan_id, state_dir = scan_findings(scan), str(getattr(scan, "id", "scan")), None
-        complete = True
+    notes: list[str] = []
+    parts = _parts(gh, notes, issues=issues, checks=checks, sarif=sarif, dry_run=dry_run)
+    offline = offline or not gh.enabled
+    source = _source(scan, settings, target or Path.cwd())
+    sha, where = commit, ref
+    if parts.checks or parts.sarif:
+        sha, where = _revision(source, parts, notes, commit, ref)
     owner, number = _project(gh, repo, project, board)
-    token = str(gh.token) if gh.token else "env:GITHUB_TOKEN"
-    resolved: str | None = None
-    if client is None:
-        try:
-            resolved = resolve_token(token)
-        except Exception:  # noqa: BLE001 - a missing token is fine for a dry run
-            if not dry_run:
-                raise UsageError(
-                    "no GitHub token: set GITHUB_TOKEN or integrations.github.token",
-                    code="token_missing",
-                ) from None
-    if not issues:
-        return {"repo": repo, "dry_run": dry_run, "status": "complete", "created": 0,
-                "updated": 0, "closed": 0, "items": [], "notes": ["--no-issues"]}  # fmt: skip
+    resolved = _token(gh) if client is None and not offline else None
+    if client is None and resolved is None and not parts.dry_run:
+        raise UsageError(
+            "no GitHub token: set GITHUB_TOKEN or integrations.github.token",
+            code="token_missing",
+        )
     level = getattr(settings.privacy, "level", "")
     options = SyncOptions(
         prefix=gh.labels_prefix,
         min_severity=gh.min_severity_for_issues.value,
         group_below=gh.group_below.value,
         close_resolved=gh.close_resolved,
-        complete=complete,
+        complete=source.complete,
         max_issues=max_issues or gh.max_issues_per_run,
         detail=gh.detail_level,
         public_repo_ack=gh.public_repo_ack,
@@ -556,21 +811,41 @@ def run_github_sync(
     )
     owned = client is None
     api = client or GitHubClient(resolved, api_url=str(gh.api_url), offline=offline)
+    usable = api if api.has_token or not owned else None
+    reader = None if offline else usable
+    findings = normalize_all(source.raw)
     try:
-        return sync_scan(
-            normalize_all(raw),
-            scan_id=scan_id,
-            repo=repo,
-            client=api if api.has_token or not owned else None,
-            dry_run=dry_run,
-            options=options,
-            state_dir=state_dir,
-            board=board,
-            offline=offline,
-            today=today,
-        )
+        if parts.issues:
+            report = sync_scan(
+                findings,
+                scan_id=source.scan_id,
+                repo=repo,
+                client=usable,
+                dry_run=parts.dry_run,
+                options=options,
+                state_dir=source.state_dir,
+                board=board,
+                offline=offline,
+                today=today,
+            )
+        else:
+            report = _no_issue_report(repo, reader, parts, options, len(findings))
+        if report["status"] != "refused":
+            report.update(
+                _publish(
+                    findings, client=reader, repo=repo, parts=parts, options=options,
+                    source=source, commit=sha, ref=where, fail_on=_fail_on(settings),
+                )
+            )  # fmt: skip
+        report["notes"] = [*notes, *report["notes"]]
+        return report
     except GitHubError as error:
         raise UsageError(str(error), code="github_error") from None
     finally:
         if owned:
             api.close()
+
+
+def _fail_on(settings: Any) -> str:
+    value = settings.scan.fail_on
+    return str(getattr(value, "value", value))

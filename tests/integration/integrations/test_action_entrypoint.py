@@ -52,6 +52,8 @@ def action(tmp_path: Path, checkout: Path) -> Callable[..., Run]:
     wrapper = tools / "codekavach"
     wrapper.write_text(
         "#!/usr/bin/env bash\n"
+        'case " $* " in *" sync "*) echo "$CODEKAVACH_INTEGRATIONS__GITHUB__ENABLED $*" '
+        f'>> "{tmp_path}/sync"; [ "${{CK_TEST_BREAK:-}}" != sync ]; exit ;; esac\n'
         'case " $* " in *" ${CK_TEST_BREAK:-nothing} "*) echo broken >&2; exit 4 ;; esac\n'
         f'exec "{real}/codekavach" "$@"\n',
         encoding="utf-8",
@@ -150,6 +152,19 @@ def test_an_issue_sync_that_fails_is_reported_after_the_results(
     result = action(CK_TARGET="docs", CK_SYNC_ISSUES="true", CK_TEST_BREAK="sync")
     assert result.code == 2 and "The issue sync failed" in result.log
     assert result.outputs["outcome"] == "passed"
+
+
+def test_the_issue_sync_is_switched_on_and_applied_by_the_input(
+    tmp_path: Path, action: Callable[..., Run]
+) -> None:
+    # Without --apply the sync only previews, and without the switch it is refused.
+    assert action(CK_TARGET="docs").code == 0
+    assert not (tmp_path / "sync").exists()
+    result = action(CK_TARGET="docs", CK_SYNC_ISSUES="true")
+    assert result.code == 0, result.log
+    called = (tmp_path / "sync").read_text(encoding="utf-8").split()
+    assert called[:4] == ["true", "sync", "github", "docs"]
+    assert {"--apply", "--issues", result.outputs["scan-id"], "o/r"} <= set(called)
 
 
 def test_a_scan_with_a_failed_stage_is_incomplete_not_passed(

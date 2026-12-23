@@ -40,5 +40,5 @@
 │                                                             repeated.                            │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
-│ github  Create or update GitHub issues for a scan's findings and place them on a board.          │
+│ github  Send a scan's findings to GitHub: issues, a project board, a check run, code scanning.   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯

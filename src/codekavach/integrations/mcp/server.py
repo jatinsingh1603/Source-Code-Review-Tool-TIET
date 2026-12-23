@@ -7,7 +7,8 @@ coding assistant that may itself send what it reads to a model, so it exposes le
 no vault data and no ``privacy inspect`` output ever; evidence code lines only when the operator
 sets ``CODEKAVACH_MCP_INCLUDE_CODE=1`` (and then secret-looking tokens are still masked).
 ``scan`` runs the local CLI as a child process; with a remote provider the usual consent gate of
-the CLI applies. Run it with ``python -m codekavach.integrations.mcp.server``.
+the CLI applies. It answers only when ``integrations.mcp.enabled`` is true. Run it with
+``python -m codekavach.integrations.mcp.server``.
 """
 
 import json
@@ -23,6 +24,7 @@ from codekavach.integrations.github.findings import SEVERITIES, mask_text
 PROTOCOL_VERSION: Final = "2024-11-05"
 SERVER_INFO: Final = {"name": "codekavach", "version": "0.1.0"}
 INCLUDE_CODE_ENV: Final = "CODEKAVACH_MCP_INCLUDE_CODE"
+ENABLED_ENV: Final = "CODEKAVACH_INTEGRATIONS__MCP__ENABLED"
 _PATH: Final = {"type": "string", "description": "Project directory (default: current directory)."}
 
 TOOLS: Final[list[dict[str, Any]]] = [
@@ -93,10 +95,27 @@ def _cli(args: list[str], cwd: str) -> dict[str, Any]:
     return envelope
 
 
+def _check_enabled(project: Path) -> None:
+    """Refuse unless the operator switched the server on: its answers go to an assistant."""
+    from codekavach.config import ConfigError, load_settings  # noqa: PLC0415
+
+    try:
+        enabled = load_settings(target=project).settings.integrations.mcp.enabled
+    except ConfigError as error:
+        raise ToolError(f"the configuration is invalid: {error}") from None
+    if not enabled:
+        raise ToolError(
+            "the CodeKavach MCP server is switched off; the operator turns it on with "
+            "integrations.mcp.enabled = true in the user configuration, or with "
+            f"{ENABLED_ENV}=true in the server's environment"
+        )
+
+
 def _project(arguments: dict[str, Any]) -> str:
     path = Path(str(arguments.get("path") or ".")).resolve()
     if not path.is_dir():
         raise ToolError(f"not a directory: {path}")
+    _check_enabled(path)
     return str(path)
 
 
@@ -264,7 +283,11 @@ Usage: codekavach-mcp
 Local MCP server for coding assistants (newline-delimited JSON-RPC 2.0 on stdin and stdout).
 Start it from the assistant's MCP configuration, not by hand, for example:
 
-  {"mcpServers": {"codekavach": {"command": "codekavach-mcp"}}}
+  {"mcpServers": {"codekavach": {"command": "codekavach-mcp",
+    "env": {"CODEKAVACH_INTEGRATIONS__MCP__ENABLED": "true"}}}}
+
+It answers only when integrations.mcp.enabled is true, as set above or in the user configuration,
+because the assistant may send what it reads to a model.
 
 Tools: scan, list_findings, get_finding, privacy_summary. Read-only; no vault data (I3).
 Evidence code lines are left out unless CODEKAVACH_MCP_INCLUDE_CODE=1 is set.

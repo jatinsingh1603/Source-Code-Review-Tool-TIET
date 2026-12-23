@@ -2,16 +2,17 @@
 
 Owning epic: E05.
 
-The command grammar is fixed here; the back end is
-``codekavach.integrations.github.run_github_sync`` of epic E34. Until that epic has landed the
-command validates its arguments and ends with ``backend_unavailable``. The token is not an
-option: it comes from the secret reference ``integrations.github.token``. The command refuses
-``--offline``, because it needs the network.
+The back end is ``codekavach.integrations.github.run_github_sync``. Options that are not given
+are ``None`` here, so that the back end can take them from ``[integrations.github]``; with the
+defaults of that section the command previews and writes nothing. The token is not an option: it
+comes from the secret reference ``integrations.github.token``. A real run refuses ``--offline``,
+because it needs the network.
 """
 
+import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Final
 
 import typer
 from rich.console import Console
@@ -26,6 +27,9 @@ from codekavach.cli.deferred import (
 )
 from codekavach.cli.errors import UsageError
 from codekavach.cli.output import TABLE_BOX, get_output
+
+COMMIT: Final = re.compile(r"[0-9a-f]{40}")
+REF: Final = re.compile(r"refs/(heads|tags|pull)/[^\s~^:?*\[\\]+")
 
 sync_app = typer.Typer(help="Send findings to a client system.", no_args_is_help=True)
 
@@ -50,41 +54,91 @@ def github_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         typer.Option("--project", metavar="NUMBER_OR_URL", help="Projects v2 board to update."),
     ] = None,
     issues: Annotated[
-        bool, typer.Option("--issues/--no-issues", help="Create or update one issue per finding.")
-    ] = True,
+        bool | None,
+        typer.Option(
+            "--issues/--no-issues",
+            help="Create or update one issue per finding; default: integrations.github.issue_sync.",
+        ),
+    ] = None,
+    checks: Annotated[
+        bool | None,
+        typer.Option(
+            "--checks/--no-checks",
+            help="Create a check run with one annotation per finding on the scanned commit; "
+            "default: integrations.github.checks.",
+        ),
+    ] = None,
+    sarif: Annotated[
+        bool | None,
+        typer.Option(
+            "--sarif/--no-sarif",
+            help="Upload the findings to code scanning; default: integrations.github.sarif_upload.",
+        ),
+    ] = None,
     board: Annotated[
         bool, typer.Option("--board/--no-board", help="Place the items on the project board.")
     ] = True,
     dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="Show what would change; change nothing.")
-    ] = False,
+        bool | None,
+        typer.Option(
+            "--dry-run/--apply",
+            help="Show what would change, or write it; default: integrations.github.dry_run, "
+            "which is true.",
+        ),
+    ] = None,
+    commit: Annotated[
+        str | None,
+        typer.Option(
+            "--commit",
+            metavar="SHA",
+            help="Commit for --checks and --sarif; default: the scanned commit.",
+        ),
+    ] = None,
+    ref: Annotated[
+        str | None,
+        typer.Option(
+            "--ref",
+            metavar="REF",
+            help="Git reference for --sarif, such as refs/heads/main; default: the scanned branch.",
+        ),
+    ] = None,
     max_issues: Annotated[
         int | None,
         typer.Option("--max-issues", min=1, help="Create or update at most this many issues."),
     ] = None,
 ) -> None:
-    """Create or update GitHub issues for a scan's findings and place them on a board.
+    """Send a scan's findings to GitHub: issues, a project board, a check run, code scanning.
 
     Creates or updates one issue per finding in the client's repository and places the items on
     the client's Projects v2 board. It does not modify code, open pull requests or push commits.
+    Without --apply, or dry_run = false in the configuration, it only shows what it would do:
+    it reads the existing issues when a token is set (GET only) and prints what would be created,
+    updated or closed. A real run also needs integrations.github.enabled = true.
     The token comes from the secret reference integrations.github.token, never from an option.
-    A real run needs the network and refuses --offline; with --dry-run it reads the existing
-    issues when a token is set (GET only) and prints what would be created, updated or closed.
+    A real run needs the network and refuses --offline.
     """
     check_scan(scan)
     check_repository(repo)
     check_project(project)
+    if commit is not None and COMMIT.fullmatch(commit) is None:
+        raise UsageError("--commit must be a full 40-digit commit id", code="bad_commit")
+    if ref is not None and REF.fullmatch(ref) is None:
+        raise UsageError(
+            "--ref must look like refs/heads/NAME, refs/tags/NAME or refs/pull/NUMBER/merge",
+            code="bad_ref",
+        )
+    path = Path(target)
+    if not path.is_dir():
+        raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
     offline = get_context(ctx).offline
-    if offline and not dry_run:
+    settings = with_target(ctx, path).settings
+    dry = settings.integrations.github.dry_run if dry_run is None else dry_run
+    if offline and not dry:
         raise UsageError(
             "sync github needs the network and cannot run with --offline",
             code="offline_network_conflict",
             hint="drop --offline, or use --dry-run, which then reads nothing from GitHub",
         )
-    path = Path(target)
-    if not path.is_dir():
-        raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
-    settings = with_target(ctx, path).settings
     backend = load_backend(
         "codekavach.integrations.github", "run_github_sync", feature="GitHub sync", epic="E34"
     )
@@ -95,7 +149,11 @@ def github_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         project=project,
         issues=issues,
         board=board,
-        dry_run=dry_run,
+        checks=checks,
+        sarif=sarif,
+        dry_run=dry,
+        commit=commit,
+        ref=ref,
         max_issues=max_issues,
         settings=settings,
         offline=offline,
@@ -104,7 +162,7 @@ def github_command(  # noqa: PLR0917 - Typer maps each parameter to one option
 
 
 def _render(console: Console, result: Mapping[str, Any]) -> None:
-    mode = "dry run: nothing was changed" if result.get("dry_run") else "applied"
+    mode = "dry run: nothing was changed, --apply writes it" if result.get("dry_run") else "applied"
     if result.get("status") == "refused":
         mode = "refused: nothing was written"
     elif result.get("status") == "partial":
@@ -132,5 +190,23 @@ def _render(console: Console, result: Mapping[str, Any]) -> None:
         if preview.get("first_body"):
             console.print("first issue body:", markup=False)
             console.print(preview["first_body"], markup=False, highlight=False)
+    check, log = result.get("checks"), result.get("sarif")
+    if check:
+        console.print(
+            f"check run {check['status']}: {check['conclusion']}, {check['annotations']} "
+            f"annotation(s) on commit {check['commit'] or 'unknown'}",
+            markup=False,
+        )
+        if check.get("reason"):
+            console.print(f"note: {check['reason']}", markup=False)
+    if log:
+        console.print(
+            f"code scanning {log['status']}: {log['results']} result(s) on "
+            f"{log['ref'] or 'an unknown branch'}, category {log['category']}",
+            markup=False,
+        )
+    for part in filter(None, (check, log)):
+        for reason, count in part["guard_refused"].items():
+            console.print(f"note: {count} finding(s) left out: {reason}", markup=False)
     for note in result.get("notes", ()):
         console.print(f"note: {note}", markup=False)

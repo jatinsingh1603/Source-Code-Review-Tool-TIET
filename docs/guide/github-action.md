@@ -95,7 +95,9 @@ replaced. Its control flow and the public library calls in it remain readable. T
 
 [`action/examples/codekavach-weekly.yml`](../../action/examples/codekavach-weekly.yml) scans the
 default branch every Monday, uploads the findings and opens one issue per finding with
-`sync-issues: "true"`. That input needs the `issues: write` permission.
+`sync-issues: "true"`. That input is your decision to write: it switches the GitHub integration on
+for the job and applies the sync, which otherwise only previews. It needs the `issues: write`
+permission and `GITHUB_TOKEN` in the environment of the step, as in the example.
 
 ## The vault key
 

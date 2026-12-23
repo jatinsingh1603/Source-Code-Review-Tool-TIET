@@ -11,9 +11,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from codekavach.integrations.github.app_auth import InstallationTokens, app_jwt
-from codekavach.integrations.github.checks import post_review
 from codekavach.integrations.github.etag import EtagCache
-from codekavach.integrations.github.findings import FindingView
 from codekavach.integrations.github.sarif import MAX_GZIP_BYTES, cap_results, upload_sarif
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
@@ -144,28 +142,3 @@ def test_code_scanning_unavailable_is_its_own_code() -> None:
     with pytest.raises(GitHubError) as raised:
         upload_sarif(client(handler), "o/r", sarif(1), commit_sha="a" * 40, ref="refs/heads/main")
     assert raised.value.code == "gh_feature_unavailable"
-
-
-def test_a_review_is_one_request_with_inert_text() -> None:
-    bodies: list[Any] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        bodies.append(json.loads(request.content))
-        return httpx.Response(200, json={"id": 1})
-
-    findings = [
-        FindingView(
-            fingerprint=f"f{n}",
-            id=str(n),
-            title=f"see @alice and #12 ![x](http://e/x.png) <b>{n}</b>",
-            severity="high",
-            path="a.py",
-            start_line=n + 1,
-            end_line=n + 1,
-        )
-        for n in range(3)
-    ]
-    answer = post_review(client(handler), "o/r", 7, "a" * 40, findings)
-    assert answer["comments"] == 3 and len(bodies) == 1
-    text = json.dumps(bodies[0]["comments"], ensure_ascii=False)
-    assert "@alice" not in text and "<b>" not in text and "#12" not in text

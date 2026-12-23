@@ -28,7 +28,8 @@ commit.
 | `model` | | Model override |
 | `fail-on` | `high` | Fail the job at or above this severity (`none` never fails) |
 | `upload-sarif` | `false` | Upload to code scanning (needs `security-events: write`) |
-| `sync-issues` | `false` | One issue per finding (needs `issues: write`) |
+| `sarif-category` | `codekavach` | Category of the upload; give each scanned directory its own |
+| `sync-issues` | `false` | Write one issue per finding (needs `issues: write` and `GITHUB_TOKEN` in `env`) |
 
 Outputs: `scan-id`, `findings-count`, `highest-severity`, `sarif-path`, `report-path` (the HTML
 report) and `outcome`.

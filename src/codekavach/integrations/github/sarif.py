@@ -20,8 +20,14 @@ _LEVEL: Final = {"critical": "error", "high": "error", "medium": "warning", "low
 _SCORE: Final = {"critical": "9.5", "high": "8.0", "medium": "5.5", "low": "3.0", "info": "1.0"}
 
 
-def build_sarif(findings: Sequence[FindingView], *, version: str = "0") -> dict[str, Any]:
-    """A SARIF 2.1.0 log with one run for ``findings`` (open ones only)."""
+def build_sarif(
+    findings: Sequence[FindingView], *, version: str = "0", category: str | None = None
+) -> dict[str, Any]:
+    """A SARIF 2.1.0 log with one run for ``findings`` (open ones only).
+
+    Code scanning treats an upload as the whole result of its ``category`` and closes the alerts
+    the upload does not repeat, so each scanned directory needs a category of its own.
+    """
     active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)[:MAX_RESULTS]
     rules: dict[str, dict[str, Any]] = {}
     results: list[dict[str, Any]] = []
@@ -73,6 +79,7 @@ def build_sarif(findings: Sequence[FindingView], *, version: str = "0") -> dict[
                     }
                 },
                 "results": results,
+                **({"automationDetails": {"id": f"{category}/"}} if category else {}),
             }
         ],
     }

@@ -1,0 +1,1 @@
+`codekavach sync github --checks` creates a check run with an annotation per finding, and `--sarif` uploads the findings to code scanning. A sub-directory gets its own category, and a scan that left files out is refused, so that no alert is closed by mistake.

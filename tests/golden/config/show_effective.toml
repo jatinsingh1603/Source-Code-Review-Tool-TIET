@@ -418,9 +418,6 @@ checks = false
 
 [integrations.mcp]
 enabled = false
-transport = "stdio"
-bind = "127.0.0.1:8765"
-allow_non_loopback = false
 
 [plugins]
 allow_distributions = []

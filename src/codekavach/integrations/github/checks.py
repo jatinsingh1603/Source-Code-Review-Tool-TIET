@@ -1,4 +1,4 @@
-"""Check runs with annotations, one batched pull-request review and a job summary.
+"""Check runs with annotations, and a job summary.
 
 Owning epic: E34.
 
@@ -6,19 +6,16 @@ Each feature degrades on its own: a missing permission (403/404) returns a ``ski
 reason instead of failing the run.
 """
 
-import os
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any, Final
 
-from codekavach.integrations.github.findings import FindingView
+from codekavach.integrations.github.findings import SEVERITIES, FindingView
 from codekavach.integrations.github.issues import md_code, md_text
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
 ANNOTATION_BATCH: Final = 50
 MAX_ANNOTATIONS: Final = 500
 _LEVEL: Final = {"critical": "failure", "high": "failure", "medium": "warning"}
-_ICON: Final = {"critical": "CRITICAL", "high": "HIGH", "medium": "MEDIUM", "low": "LOW"}
 
 
 def _annotation(finding: FindingView) -> dict[str, Any]:
@@ -33,10 +30,13 @@ def _annotation(finding: FindingView) -> dict[str, Any]:
 
 
 def conclusion_for(findings: Sequence[FindingView], fail_on: str = "high") -> str:
-    """``failure`` when an open finding reaches ``fail_on``, else ``success``."""
-    from codekavach.integrations.github.findings import SEVERITIES  # noqa: PLC0415
+    """``failure`` when an open finding reaches ``fail_on``, else ``success``.
 
-    floor = SEVERITIES.index(fail_on) if fail_on in SEVERITIES else 3
+    ``none`` switches the gate off, as ``scan.fail_on`` does for a scan.
+    """
+    if fail_on == "none":
+        return "success"
+    floor = SEVERITIES.index(fail_on)
     return "failure" if any(f.is_open and f.rank >= floor for f in findings) else "success"
 
 
@@ -76,40 +76,6 @@ def create_check_run(
     return {"skipped": False, "id": run["id"], "annotations": len(annotations)}
 
 
-def post_review(
-    client: GitHubClient, repo: str, pull: int, head_sha: str, findings: Sequence[FindingView]
-) -> dict[str, Any]:
-    """Post one review with an inline comment per open finding (max 50)."""
-    active = sorted((f for f in findings if f.is_open and f.path), key=lambda f: -f.rank)[:50]
-    if not active:
-        return {"skipped": True, "reason": "no findings to comment on"}
-    comments = [
-        {
-            "path": f.path,
-            "line": max(f.start_line, f.end_line),
-            "side": "RIGHT",
-            "body": (
-                f"**{_ICON.get(f.severity, 'INFO')}**: {md_text(f.title)}\n\n"
-                f"{md_text(f.remediation)}"
-            ).strip(),
-        }
-        for f in active
-    ]
-    body = {
-        "commit_id": head_sha,
-        "event": "COMMENT",
-        "body": f"CodeKavach found {len(active)} issue(s) in this change.",
-        "comments": comments,
-    }
-    try:
-        review = client.request("POST", f"/repos/{repo}/pulls/{pull}/reviews", json=body).json()
-    except GitHubError as error:
-        if error.status in (403, 404, 422):
-            return {"skipped": True, "reason": f"review refused (HTTP {error.status})"}
-        raise
-    return {"skipped": False, "id": review.get("id"), "comments": len(comments)}
-
-
 def job_summary(findings: Sequence[FindingView]) -> str:
     """Markdown for ``$GITHUB_STEP_SUMMARY``."""
     active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)
@@ -121,13 +87,3 @@ def job_summary(findings: Sequence[FindingView]) -> str:
             where = md_code(f"{f.path}:{f.start_line}").replace("|", "\\|")
             lines.append(f"| {md_text(f.severity)} | {title} | `{where}` |")
     return "\n".join(lines) + "\n"
-
-
-def write_job_summary(findings: Sequence[FindingView], path: str | None = None) -> bool:
-    """Append the summary to ``$GITHUB_STEP_SUMMARY`` (or ``path``); False when unset."""
-    target = path or os.environ.get("GITHUB_STEP_SUMMARY")
-    if not target:
-        return False
-    with Path(target).open("a", encoding="utf-8") as handle:
-        handle.write(job_summary(findings))
-    return True

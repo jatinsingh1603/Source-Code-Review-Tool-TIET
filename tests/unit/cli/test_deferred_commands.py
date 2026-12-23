@@ -69,7 +69,8 @@ def listing(root: Path) -> list[str]:
 DOCUMENTED = {
     "sync github": [
         "--scan", "--repo", "--project", "--issues", "--no-issues", "--board", "--no-board",
-        "--dry-run", "--max-issues", "[target]",
+        "--dry-run", "--apply", "--checks", "--no-checks", "--sarif", "--no-sarif", "--commit",
+        "--ref", "--max-issues", "[target]",
     ],
     "eval detection": [
         "--dataset", "--level", "--provider", "--out", "--limit", "--accept-egress",
@@ -193,8 +194,10 @@ def test_sync_github_passes_the_parsed_arguments(
     (call,) = recorder.calls
     assert call["scan"] == "latest" and call["repo"] is None and call["project"] is None
     assert (call["issues"], call["board"], call["dry_run"], call["max_issues"]) == (
-        True, True, False, None,
+        None, True, True, None,
     )  # fmt: skip
+    # What is not given is left to [integrations.github]; its dry_run is true.
+    assert (call["checks"], call["sarif"], call["commit"], call["ref"]) == (None,) * 4
     assert call["target"] == project and call["settings"] is not None
     recorder.calls.clear()
     cli(
@@ -209,6 +212,17 @@ def test_sync_github_passes_the_parsed_arguments(
     assert (call["issues"], call["board"], call["dry_run"], call["max_issues"]) == (
         False, False, True, 3,
     )  # fmt: skip
+    recorder.calls.clear()
+    cli(
+        ["sync", "github", "--apply", "--issues", "--checks", "--no-sarif", "--commit", "a" * 40,
+         "--ref", "refs/heads/main"],
+        cwd=project,
+    )  # fmt: skip
+    (call,) = recorder.calls
+    assert (call["dry_run"], call["issues"], call["checks"], call["sarif"]) == (
+        False, True, True, False,
+    )  # fmt: skip
+    assert (call["commit"], call["ref"]) == ("a" * 40, "refs/heads/main")
 
 
 def test_the_repository_defaults_to_the_setting(
@@ -390,8 +404,8 @@ def test_a_report_that_is_not_a_mapping_is_rendered_too(
         (["sync", "github", "--repo", "bad owner/name"], "bad_repo"),
         (["sync", "github", "--scan", "yesterday"], "bad_scan"),
         (["sync", "github", "--project", "not-a-number"], "bad_project"),
-        (["sync", "github", "--offline"], "offline_network_conflict"),
-        (["--offline", "sync", "github"], "offline_network_conflict"),
+        (["sync", "github", "--apply", "--offline"], "offline_network_conflict"),
+        (["--offline", "sync", "github", "--apply"], "offline_network_conflict"),
         (["eval", "detection", "--dataset", "x", "--level", "L9"], "bad_level"),
         (["eval", "detection", "--dataset", "./no-such-dir"], "dataset_not_found"),
         (["eval", "detection", "--dataset", "bad name"], "bad_dataset"),
@@ -403,6 +417,8 @@ def test_a_report_that_is_not_a_mapping_is_rendered_too(
         (["eval", "leakage", "--dataset", "~/no-such-dataset-dir"], "dataset_not_found"),
         (["demo", "--fixture", "./no-such-fixture"], "dataset_not_found"),
         (["sync", "github", "no-such-directory"], "target_not_found"),
+        (["sync", "github", "--commit", "abc123"], "bad_commit"),
+        (["sync", "github", "--ref", "main"], "bad_ref"),
     ],
 )
 def test_validation_comes_before_the_back_end(
@@ -419,7 +435,7 @@ def test_a_validation_error_never_reaches_a_present_back_end(
 ) -> None:
     recorder = install(monkeypatch, CASES[0])
     assert cli(["sync", "github", "--repo", "notarepo"], cwd=project).exit_code == 2
-    assert cli(["sync", "github", "--offline"], cwd=project).exit_code == 2
+    assert cli(["sync", "github", "--apply", "--offline"], cwd=project).exit_code == 2
     assert recorder.calls == []
 
 

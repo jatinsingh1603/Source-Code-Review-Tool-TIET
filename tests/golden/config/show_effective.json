@@ -467,10 +467,7 @@
         "checks": false
       },
       "mcp": {
-        "enabled": false,
-        "transport": "stdio",
-        "bind": "127.0.0.1:8765",
-        "allow_non_loopback": false
+        "enabled": false
       }
     },
     "plugins": {
@@ -822,25 +819,7 @@
       "line": null,
       "contributors": []
     },
-    "integrations.mcp.allow_non_loopback": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
-    "integrations.mcp.bind": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
     "integrations.mcp.enabled": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
-    "integrations.mcp.transport": {
       "layer": "default",
       "source": null,
       "line": null,

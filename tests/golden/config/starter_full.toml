@@ -675,7 +675,7 @@ level = "L3"
 
 #~ GitHub issue, board, SARIF and check sync.
 [integrations.github]
-#~ Master switch of the GitHub integration.
+#~ Master switch of the GitHub integration; while it is false nothing connects to GitHub.
 # enabled = false
 #~ Target repository written as owner/name.
 #? repository = ""
@@ -683,9 +683,9 @@ level = "L3"
 # api_url = "https://api.github.com/"
 #~ Secret reference to the token; env:GITHUB_TOKEN or env:GH_TOKEN when unset.
 #? token = "env:GITHUB_TOKEN"
-#~ Log intended writes without performing them.
+#~ Show the intended writes without performing them; --apply overrides it for one run.
 # dry_run = true
-#~ Raise one issue per finding.
+#~ Raise one issue per finding when --issues is not given.
 # issue_sync = false
 #~ Close issues whose finding no longer appears.
 # close_resolved = true
@@ -709,21 +709,15 @@ level = "L3"
 # parent_issue = false
 #~ Raise critical and high findings as draft repository security advisories, which only maintainers can read; needs the repository security advisories permission.
 # advisory_mode = false
-#~ Upload SARIF to code scanning.
+#~ Upload SARIF to code scanning when --sarif is not given.
 # sarif_upload = false
-#~ Create check runs and annotations.
+#~ Create a check run with annotations when --checks is not given.
 # checks = false
 
 #~ The MCP server.
 [integrations.mcp]
-#~ Start the MCP server.
+#~ Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server.
 # enabled = false
-#~ Transport of the MCP server.
-# transport = "stdio"
-#~ Host and port the HTTP transport listens on.
-# bind = "127.0.0.1:8765"
-#~ Allow the HTTP transport to listen on a non-loopback address.
-# allow_non_loopback = false
 
 #~ Which installed plugins may load.
 #~ Which installed plugins may load.

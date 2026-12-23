@@ -330,25 +330,7 @@
       "line": null,
       "source": null
     },
-    "integrations.mcp.allow_non_loopback": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
-    "integrations.mcp.bind": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
     "integrations.mcp.enabled": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
-    "integrations.mcp.transport": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1714,10 +1696,7 @@
         "sarif_upload": false
       },
       "mcp": {
-        "allow_non_loopback": false,
-        "bind": "127.0.0.1:8765",
-        "enabled": false,
-        "transport": "stdio"
+        "enabled": false
       }
     },
     "llm": {

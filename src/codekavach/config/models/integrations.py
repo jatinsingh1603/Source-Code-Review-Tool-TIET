@@ -16,7 +16,6 @@ from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 
 from codekavach.config.keys import SecretRef
 from codekavach.config.models.base import INVALID, SectionModel, bounds, in_range
-from codekavach.config.models.llm import is_loopback_host
 from codekavach.core.models import Severity
 
 PREREQUISITE = "[CK-CFG-036]"
@@ -28,7 +27,12 @@ _LABELS_PREFIX = re.compile(r"^[a-z0-9-]{1,30}$")
 class GitHubSettings(SectionModel):
     """Issue sync, Projects v2 sync, SARIF upload and check runs on GitHub."""
 
-    enabled: bool = Field(default=False, description="Master switch of the GitHub integration.")
+    enabled: bool = Field(
+        default=False,
+        description=(
+            "Master switch of the GitHub integration; while it is false nothing connects to GitHub."
+        ),
+    )
     repository: str | None = Field(
         default=None, description="Target repository written as owner/name."
     )
@@ -40,8 +44,15 @@ class GitHubSettings(SectionModel):
         default=None,
         description="Secret reference to the token; env:GITHUB_TOKEN or env:GH_TOKEN when unset.",
     )
-    dry_run: bool = Field(default=True, description="Log intended writes without performing them.")
-    issue_sync: bool = Field(default=False, description="Raise one issue per finding.")
+    dry_run: bool = Field(
+        default=True,
+        description=(
+            "Show the intended writes without performing them; --apply overrides it for one run."
+        ),
+    )
+    issue_sync: bool = Field(
+        default=False, description="Raise one issue per finding when --issues is not given."
+    )
     close_resolved: bool = Field(
         default=True, description="Close issues whose finding no longer appears."
     )
@@ -93,8 +104,12 @@ class GitHubSettings(SectionModel):
             "only maintainers can read; needs the repository security advisories permission."
         ),
     )
-    sarif_upload: bool = Field(default=False, description="Upload SARIF to code scanning.")
-    checks: bool = Field(default=False, description="Create check runs and annotations.")
+    sarif_upload: bool = Field(
+        default=False, description="Upload SARIF to code scanning when --sarif is not given."
+    )
+    checks: bool = Field(
+        default=False, description="Create a check run with annotations when --checks is not given."
+    )
 
     @field_validator("repository")
     @classmethod
@@ -137,33 +152,18 @@ class GitHubSettings(SectionModel):
 
 
 class McpSettings(SectionModel):
-    """The MCP server that exposes CodeKavach to editors and agents."""
+    """The local MCP server (``codekavach-mcp``) that coding assistants start.
 
-    enabled: bool = Field(default=False, description="Start the MCP server.")
-    transport: Literal["stdio", "http"] = Field(
-        default="stdio", description="Transport of the MCP server."
-    )
-    bind: str = Field(
-        default="127.0.0.1:8765", description="Host and port the HTTP transport listens on."
-    )
-    allow_non_loopback: bool = Field(
+    It speaks over standard input and output only, so there is no address to configure.
+    """
+
+    enabled: bool = Field(
         default=False,
-        description="Allow the HTTP transport to listen on a non-loopback address.",
+        description=(
+            "Let the MCP server answer about this project: scan it, and hand its findings to "
+            "the coding assistant that started the server."
+        ),
     )
-
-    @model_validator(mode="after")
-    def _check_bind(self) -> Self:
-        host, separator, port = self.bind.rpartition(":")
-        if not separator or not port.isdigit() or not 1 <= int(port) <= 65535 or not host:
-            raise ValueError(f"{INVALID} integrations.mcp.bind must be host:port")
-        if not is_loopback_host(host) and not (
-            self.transport == "http" and self.allow_non_loopback
-        ):
-            raise ValueError(
-                f"{INVALID} integrations.mcp.bind must be a loopback address unless the http "
-                "transport sets allow_non_loopback"
-            )
-        return self
 
 
 class IntegrationsSettings(SectionModel):

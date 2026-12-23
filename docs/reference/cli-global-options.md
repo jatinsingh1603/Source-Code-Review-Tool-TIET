@@ -92,13 +92,13 @@ No environment variable and no configuration key means "yes". Pre-approval is al
 
 | Command | What it does | Back end | Epic |
 |---------|--------------|----------|------|
-| `sync github` | Create or update one issue per finding in the client's repository and place the items on the client's Projects v2 board. It does not modify code, open pull requests or push commits. | `codekavach.integrations.github.run_github_sync` | E34 |
+| `sync github` | Create or update one issue per finding in the client's repository and place the items on the client's Projects v2 board; create a check run; upload to code scanning. It previews unless `--apply` is given ([GitHub integration](integrations-github.md)). It does not modify code, open pull requests or push commits. | `codekavach.integrations.github.run_github_sync` | E34 |
 | `eval detection` | Measure detection quality on a labelled dataset, per privacy level and provider. | `codekavach.eval.run_detection_eval` | E36 |
 | `eval leakage` | Attack the payloads of a stored scan or of a dataset and report what an attacker recovers. | `codekavach.eval.run_leakage_eval` | E37 |
 | `eval techniques` | Measure each pseudonymisation technique, on and off, on a labelled dataset. | `codekavach.eval.run_technique_report` | E26 |
 | `demo` | Run the Demo 1 sequence offline on the mock provider: scan, `privacy inspect --list`, `privacy ledger verify --check-terms`, report. | `codekavach.cli.demo_runner.run_demo` | E13 |
 
-Each command validates its arguments first (a repository must look like `OWNER/NAME`, a level is `L0` to `L4`, a dataset path must exist, `sync github` refuses `--offline`), then calls its back end once with the parsed arguments and prints its report. In a build without the back end the command ends with `backend_unavailable` (exit 2); it prints no invented metric, writes no file and opens no connection.
+Each command validates its arguments first (a repository must look like `OWNER/NAME`, a level is `L0` to `L4`, a dataset path must exist, a real run of `sync github` refuses `--offline`), then calls its back end once with the parsed arguments and prints its report. In a build without the back end the command ends with `backend_unavailable` (exit 2); it prints no invented metric, writes no file and opens no connection.
 
 The three `eval` commands apply the global options, the configuration, the organisation policy and egress consent as `scan` does; see the [Evaluation guide](../guide/evaluation.md).
 

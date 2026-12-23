@@ -86,7 +86,7 @@ def test_documented_list_is_the_union_of_patterns_and_markers() -> None:
         "engines.options.eslint-security.options.tools_dir",
         "reporting.template_dir",
         "integrations.github.repository",
-        "integrations.mcp.bind",
+        "integrations.mcp.enabled",
         "privacy.vault.key_source",
         "privacy.vault.retention_days",
         "privacy.public_allowlist_extra",

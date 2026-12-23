@@ -2,11 +2,13 @@
 
 It answers the requests the E34 sync makes: the repository read, issues and their comments,
 labels, sub-issues, draft security advisories, the issue search, and the Projects v2 GraphQL
-operations. Every request is logged as ``(method, path)``; GraphQL calls log their operation
-(``graphql:addProjectV2ItemById`` and so on). ``fail_after`` makes the next writes answer with a
-persistent rate limit, which is how an interrupted run is simulated.
+operations, check runs and SARIF uploads. Every request is logged as ``(method, path)``; GraphQL
+calls log their operation (``graphql:addProjectV2ItemById`` and so on). ``fail_after`` makes the
+next writes answer with a persistent rate limit, which is how an interrupted run is simulated.
 """
 
+import base64
+import gzip
 import json
 import re
 from typing import Any
@@ -43,6 +45,8 @@ class FakeGitHub:
         self.advisories: list[dict[str, Any]] = []
         self.board_items: dict[str, dict[str, Any]] = {}
         self.board_fields: list[dict[str, Any]] = board_fields if board_fields is not None else []
+        self.check_runs: list[dict[str, Any]] = []
+        self.sarif_uploads: list[dict[str, Any]] = []
         self.log: list[tuple[str, str]] = []
         self.writes_left: int | None = None
 
@@ -136,6 +140,13 @@ class FakeGitHub:
                 return httpx.Response(404, json={"message": "Not Found"})
             self.sub_issues.setdefault(int(match[1]), []).append(body["sub_issue_id"])
             return httpx.Response(201, json={})
+        if request.method == "POST" and path == "/repos/o/r/check-runs":
+            self.check_runs.append(body)
+            return httpx.Response(201, json={"id": len(self.check_runs)})
+        if request.method == "POST" and path == "/repos/o/r/code-scanning/sarifs":
+            log = json.loads(gzip.decompress(base64.b64decode(body["sarif"])))
+            self.sarif_uploads.append({**body, "sarif": log})
+            return httpx.Response(202, json={"id": f"sarif-{len(self.sarif_uploads)}"})
         if path.startswith("/repos/o/r/security-advisories"):
             if not self.advisories_enabled:
                 return httpx.Response(403, json={"message": "Resource not accessible"})

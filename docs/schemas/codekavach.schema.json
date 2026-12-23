@@ -858,7 +858,7 @@
         },
         "checks": {
           "default": false,
-          "description": "Create check runs and annotations.",
+          "description": "Create a check run with annotations when --checks is not given.",
           "title": "Checks",
           "type": "boolean"
         },
@@ -880,13 +880,13 @@
         },
         "dry_run": {
           "default": true,
-          "description": "Log intended writes without performing them.",
+          "description": "Show the intended writes without performing them; --apply overrides it for one run.",
           "title": "Dry Run",
           "type": "boolean"
         },
         "enabled": {
           "default": false,
-          "description": "Master switch of the GitHub integration.",
+          "description": "Master switch of the GitHub integration; while it is false nothing connects to GitHub.",
           "title": "Enabled",
           "type": "boolean"
         },
@@ -897,7 +897,7 @@
         },
         "issue_sync": {
           "default": false,
-          "description": "Raise one issue per finding.",
+          "description": "Raise one issue per finding when --issues is not given.",
           "title": "Issue Sync",
           "type": "boolean"
         },
@@ -974,7 +974,7 @@
         },
         "sarif_upload": {
           "default": false,
-          "description": "Upload SARIF to code scanning.",
+          "description": "Upload SARIF to code scanning when --sarif is not given.",
           "title": "Sarif Upload",
           "type": "boolean"
         },
@@ -1598,35 +1598,13 @@
     },
     "McpSettings": {
       "additionalProperties": false,
-      "description": "The MCP server that exposes CodeKavach to editors and agents.",
+      "description": "The local MCP server (``codekavach-mcp``) that coding assistants start.\n\nIt speaks over standard input and output only, so there is no address to configure.",
       "properties": {
-        "allow_non_loopback": {
-          "default": false,
-          "description": "Allow the HTTP transport to listen on a non-loopback address.",
-          "title": "Allow Non Loopback",
-          "type": "boolean"
-        },
-        "bind": {
-          "default": "127.0.0.1:8765",
-          "description": "Host and port the HTTP transport listens on.",
-          "title": "Bind",
-          "type": "string"
-        },
         "enabled": {
           "default": false,
-          "description": "Start the MCP server.",
+          "description": "Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server.",
           "title": "Enabled",
           "type": "boolean"
-        },
-        "transport": {
-          "default": "stdio",
-          "description": "Transport of the MCP server.",
-          "enum": [
-            "stdio",
-            "http"
-          ],
-          "title": "Transport",
-          "type": "string"
         }
       },
       "title": "McpSettings",

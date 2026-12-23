@@ -1,0 +1,1 @@
+The MCP server answers only when `integrations.mcp.enabled` is true, because the coding assistant that reads its answers may send them to a model. The settings `integrations.mcp.transport`, `bind` and `allow_non_loopback` are gone: the server speaks over standard input and output only, and they had no effect.

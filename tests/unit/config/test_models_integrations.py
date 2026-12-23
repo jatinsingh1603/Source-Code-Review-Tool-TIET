@@ -38,8 +38,6 @@ def test_defaults_are_inert() -> None:
     assert github.token is None
     mcp = Settings().integrations.mcp
     assert mcp.enabled is False
-    assert mcp.transport == "stdio"
-    assert mcp.bind == "127.0.0.1:8765"
 
 
 def test_example_validates() -> None:
@@ -124,26 +122,9 @@ def test_labels_prefix(prefix: str) -> None:
         GitHubSettings(labels_prefix=prefix)
 
 
-@pytest.mark.parametrize("bind", ["127.0.0.1:8765", "localhost:9000", "[::1]:8765"])
-def test_mcp_loopback_accepted(bind: str) -> None:
-    assert McpSettings(bind=bind).bind == bind
-
-
-def test_mcp_non_loopback() -> None:
-    with pytest.raises(ValidationError):
-        McpSettings(bind="0.0.0.0:8765")
-    with pytest.raises(ValidationError):
-        McpSettings(bind="0.0.0.0:8765", allow_non_loopback=True)
-    with pytest.raises(ValidationError):
-        McpSettings(bind="0.0.0.0:8765", transport="http")
-    allowed = McpSettings(bind="0.0.0.0:8765", transport="http", allow_non_loopback=True)
-    assert allowed.allow_non_loopback
-
-
-@pytest.mark.parametrize("bind", ["8765", "127.0.0.1:", "127.0.0.1:70000", ":80"])
-def test_mcp_bind_syntax(bind: str) -> None:
-    with pytest.raises(ValidationError):
-        McpSettings(bind=bind)
+def test_the_mcp_server_has_no_setting_without_effect() -> None:
+    # It speaks over stdio only; an address to listen on would be a setting that does nothing.
+    assert set(McpSettings.model_fields) == {"enabled"}
 
 
 def test_section_is_restricted() -> None:
