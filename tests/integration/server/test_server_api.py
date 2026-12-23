@@ -579,7 +579,7 @@ def test_a_job_cancelled_before_it_starts_records_cancelled(
     # The race behind a flaky CI run: the cancel came after a worker took the job, so the runner
     # could not cancel the future, and the job used to return with the scan left "queued".
     client, state = server
-    monkeypatch.setattr(state.runner, "submit", lambda scan_id: None)
+    monkeypatch.setattr(state.runner, "submit", lambda scan_id, vault_passphrase=None: None)
     projects = client.get("/api/v1/projects", headers=admin).json()
     sample = next(item for item in projects if item["source"]["type"] == "sample")
     created = client.post(
