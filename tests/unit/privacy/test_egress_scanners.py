@@ -216,7 +216,7 @@ def test_an_original_inside_a_word_the_tool_writes_is_not_a_hit_but_the_word_its
     # a public or placeholder word (``return``, ``value``) is never a pattern; nothing to test
     assume(len(scanner.scan(body_of(f"{part} = 1"), META)) == 1)
     assume(len(vault_scanner(word).scan(body_of(f"{word} = 1"), META)) == 1)
-    tool_line = body_of(f"# {word}\ndef fn_4(*args): ...\n# effects unknown; derived: syntactic")
+    tool_line = body_of(f"# {word}\ndef fn_4(*args): ...\n# effects_unknown; derived_syntactic")
     if part != word:
         assert scanner.scan(tool_line, META) == ()
     else:
@@ -227,8 +227,8 @@ def test_an_original_inside_a_word_the_tool_writes_is_not_a_hit_but_the_word_its
 
 
 def test_the_stub_label_unresolved_does_not_match_the_original_resolved() -> None:
-    assert "unresolved" in TOOL_WORDS
-    body = body_of("# unresolved\ndef fn_4(*args, **param_8): ...\n")
+    assert "unresolved_callee" in TOOL_WORDS
+    body = body_of("# unresolved_callee\ndef fn_4(*args, **param_8): ...\n")
     assert vault_scanner("resolved").scan(body, META) == ()
     assert len(vault_scanner("resolved").scan(body_of("if (!resolved.ok) {}"), META)) == 1
 

@@ -30,4 +30,4 @@ class FestivalController(private val ledgerStore: LedgerStore) : BaseLedger() {
 
 // out_of_slice
 fun audit(line: String) {}
-// effects unknown; derived: syntactic
+// effects_unknown; derived_syntactic

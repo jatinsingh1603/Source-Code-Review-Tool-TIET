@@ -19,6 +19,6 @@ class AccountService:
         cur.execute("SELECT * FROM premium_accounts WHERE id = '%s'" % account_id)
         return cur.fetchall()
 
-# class context
+# class_context
 class AccountService:
     db: ...

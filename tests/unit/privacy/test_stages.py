@@ -115,22 +115,22 @@ def test_a_rule_identifier_is_reduced_to_the_fact_alphabet(rule: str, expected: 
 
 def test_summaries_keep_only_lines_in_the_fixed_grammar() -> None:
     lines = [
-        "# unresolved",
+        "# unresolved_callee",
         "def fetch(*args): ...",
-        "# returns value; no sanitiser; calls sink family: sql; derived: syntactic",
+        "# returns_value; no_sanitiser; calls_sql_sink; derived_syntactic",
         "# call os.system(user_input) now",
-        "# effects unknown; derived: syntactic",
-        "# returns value; no sanitiser; calls sink family: sql; derived: syntactic",
+        "# effects_unknown; derived_syntactic",
+        "# returns_value; no_sanitiser; calls_sql_sink; derived_syntactic",
     ]
     slice_ = slice_of(segment("a.py", 1, ["x = 1"]), stubs=[stub("fetch", "\n".join(lines))])
     assert _summaries(slice_) == (
-        "returns value; no sanitiser; calls sink family: sql; derived: syntactic",
-        "effects unknown; derived: syntactic",
+        "returns_value; no_sanitiser; calls_sql_sink; derived_syntactic",
+        "effects_unknown; derived_syntactic",
     )
 
 
 def test_the_facts_carry_rule_cwe_strategy_and_the_sink_family_of_the_summaries() -> None:
-    summary = "# returns value; no sanitiser; calls sink family: sql; derived: syntactic"
+    summary = "# returns_value; no_sanitiser; calls_sql_sink; derived_syntactic"
     slice_ = slice_of(segment("a.py", 1, ["x = 1"]), stubs=[stub("q", f"def q(): ...\n{summary}")])
     candidate = make_candidate(engine="bandit", rule_id="B608")
     facts = facts_of(candidate, slice_)

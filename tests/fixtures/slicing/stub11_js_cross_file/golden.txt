@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 96
+tokens: 97
 segments:
   primary file_1 1-6
 ---
@@ -14,4 +14,4 @@ export function start(opts) {
 
 // cross_file
 function build({ mode = undefined, level: lvl = undefined } = undefined, size = undefined) {}
-// returns value; param_0 flows to return; param_1 flows to return; no sanitiser; derived: syntactic
+// returns_value; argument_0_flows_to_return; argument_1_flows_to_return; no_sanitiser; derived_syntactic

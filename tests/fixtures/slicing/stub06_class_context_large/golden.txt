@@ -13,7 +13,7 @@ class LedgerService:
             raise ValueError("too large")
         return self.ledger.append(entry)
 
-# class context
+# class_context
 class LedgerService:
     ledger: ...
     tier_cap: int

@@ -321,7 +321,7 @@ def test_a_callee_left_out_is_shown_as_its_header_without_strings(name: str) -> 
     assert expected in stub.signature.expose().split("\n")
     payload = payload_of(slice_)
     assert "festival" not in rendered(slice_, path)
-    assert "effects unknown" in payload and "wner" not in payload
+    assert "effects_unknown" in payload and "wner" not in payload
 
 
 @pytest.mark.parametrize("name", sorted(STUBS))

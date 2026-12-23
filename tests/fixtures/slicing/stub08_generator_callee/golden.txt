@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 79
+tokens: 76
 segments:
   primary file_1 1-8
 ---
@@ -16,4 +16,4 @@ def total(path):
 
 # cross_file
 def rows(path, limit): ...
-# returns value; no parameter flows to return; no sanitiser; calls sink family: file; derived: syntactic
+# returns_value; no_argument_flows_to_return; no_sanitiser; calls_file_sink; derived_syntactic

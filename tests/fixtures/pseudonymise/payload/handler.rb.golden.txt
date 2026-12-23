@@ -1,4 +1,4 @@
-# codekavach payload L3
+# codekavach_payload L3
 # file_1
 require 'open3'
 require 'file_2/file_3'

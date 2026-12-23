@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=5 path_steps_included=2 defuse_found=2 defuse_included=2 path_steps_withheld=0
 truncated: False
-tokens: 89
+tokens: 90
 ---
 # file_1
 def second(b):
@@ -16,7 +16,7 @@ def third(c):
 
 # out_of_slice
 def entry(req): ...
-# returns value; param_0 flows to return; no sanitiser; derived: syntactic
+# returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic
 # out_of_slice
 def first(a): ...
-# returns value; param_0 flows to return; no sanitiser; derived: syntactic
+# returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic

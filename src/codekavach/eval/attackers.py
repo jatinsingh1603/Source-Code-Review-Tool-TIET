@@ -39,7 +39,7 @@ from codekavach.privacy.pseudonymise.linkage import linkability_of_token_sets, p
 
 _IDENT: Final = re.compile(r"[^\W\d]\w{2,}")
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
-_HEADER: Final = re.compile(r"^.*\bcodekavach payload L[0-4]\b.*$", re.M)
+_HEADER: Final = re.compile(r"^.*\bcodekavach[ _]payload L[0-4]\b.*$", re.M)
 _FILE_LABEL: Final = re.compile(r"^\s*(?:#|//|--|/\*|<!--)\s*file_\d+\b.*$", re.M)
 MIN_NAME: Final = 4
 _DEFINED_KINDS: Final = frozenset(

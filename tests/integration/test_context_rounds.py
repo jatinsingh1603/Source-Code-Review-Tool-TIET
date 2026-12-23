@@ -405,3 +405,39 @@ def test_a_default_scan_shows_both_functions_of_a_flow(
     assert done.ledger(EgressOutcome.BLOCKED) == []  # the shared name `customer` stays protected
     assert all("customer" not in text for text in done.texts())
     assert any("request.args[" in text and ".execute(" in text for text in done.texts())
+
+
+# Ordinary parameter names that are also words CodeKavach or a provider adapter writes into a
+# request: the payload header, the stub summaries, the delimiter lines and the JSON envelope.
+SHARED_WORDS = (
+    *("value", "payload", "context", "budget", "returns", "raises", "effects", "parameter"),
+    *("facts", "fact", "canary", "summaries", "schema", "review", "verdict", "callee"),
+)
+
+
+def test_a_parameter_named_like_a_word_of_the_request_costs_no_review(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Each of these names was an original found again in CodeKavach's own words.
+
+    ``payload`` failed the candidate that used it; a stub ending in "returns value" failed every
+    caller of ``f(value)``; ``schema`` blocked every other request of the scan at the guard.
+    """
+    names, total = ", ".join(SHARED_WORDS), " + ".join(SHARED_WORDS)
+    query = '"SELECT id FROM reports WHERE k = "'
+    source = f"def find_rows(cursor, {names}):\n    cursor.execute({query} + {total})\n"
+    root = write_project(
+        tmp_path,
+        {
+            **PROJECT,
+            "app/validators.py": "def clean_account(value):\n    return value\n",
+            "app/reports.py": source,
+        },
+    )
+    provider = ScriptedProvider(script=[lambda _: verdict(True, confidence="high")])
+    done = scan_with(monkeypatch, root, provider)
+    assert len(provider.prompts) == 2 and len(done.ledger(SENT)) == 2
+    assert done.ledger(EgressOutcome.BLOCKED) == []
+    assert any("returns_value; argument_0_flows_to_return" in text for text in done.texts())
+    for text in done.texts():
+        assert not set(SHARED_WORDS) & set(re.findall(r"[\w$]+", text))

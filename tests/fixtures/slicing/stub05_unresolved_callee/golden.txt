@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 45
+tokens: 47
 segments:
   primary file_1 4-6
 ---
@@ -9,6 +9,6 @@ def run(job):
     prepared = prepare(job)
     return prepared
 
-# unresolved
+# unresolved_callee
 def prepare(*args, **kwargs): ...
-# effects unknown; derived: syntactic
+# effects_unknown; derived_syntactic

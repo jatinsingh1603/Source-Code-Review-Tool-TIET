@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 97
+tokens: 98
 segments:
   primary file_1 1-6
 ---
@@ -14,4 +14,4 @@ def bill(account):
 
 # cross_file
 def charge(account: Account, amount: Decimal = ..., *, memo: str = ..., tags=..., **extra) -> Receipt: ...
-# returns value; param_0 flows to return; param_1 flows to return; no sanitiser; derived: syntactic
+# returns_value; argument_0_flows_to_return; argument_1_flows_to_return; no_sanitiser; derived_syntactic

@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=1 defuse_included=1 path_steps_withheld=0
 truncated: False
-tokens: 83
+tokens: 84
 ---
 // file_1
 function remove(req, db) {
@@ -18,6 +18,6 @@ function remove(req, db) {
 // ... elided ...
 }
 
-// unresolved
+// unresolved_callee
 function log(...args) {}
-// effects unknown; derived: syntactic
+// effects_unknown; derived_syntactic

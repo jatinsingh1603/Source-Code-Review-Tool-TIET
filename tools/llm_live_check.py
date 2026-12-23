@@ -38,7 +38,7 @@ FACTS = PayloadFacts(
     cwe=(89,),
     sink_family="sql",
     strategy="enclosing_function",
-    stub_summaries=("returns value; no sanitiser; derived: syntactic",),
+    stub_summaries=("returns_value; no_sanitiser; derived_syntactic",),
 )
 CODE = (
     "def fn_1(param_1):\n"

@@ -30,4 +30,4 @@ final class FestivalController extends BaseLedgerController
 
 // out_of_slice
 function audit_payee(string $payeeName): void {}
-// effects unknown; derived: syntactic
+// effects_unknown; derived_syntactic

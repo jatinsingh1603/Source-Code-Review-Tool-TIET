@@ -16,7 +16,7 @@ that has not been through redaction, so the builder never copies anything it can
   signature is rebuilt from the header only;
 * every default value is replaced by ``...``, including a default nested in a destructured
   parameter, and so is every string literal inside the header (an annotation can hold one);
-* the effect summary is syntactic and says so (``derived: syntactic``); it reports what the text
+* the effect summary is syntactic and says so (``derived_syntactic``); it reports what the text
   of the function does and never claims that anything is sanitised or safe;
 * a callee on the public allowlist gets no stub (it is recognisable by name; the count is kept in
   ``StubStats.omitted_public``), and a callee defined in a file the policy never sends, or in a
@@ -84,15 +84,15 @@ REASON_LABELS: Final[Mapping[StubReason, str]] = {
     StubReason.OUT_OF_SLICE_CALLEE: "out_of_slice",
     StubReason.CROSS_FILE_CALLEE: "cross_file",
     StubReason.EXTERNAL_LIBRARY: "third_party",
-    StubReason.UNRESOLVED_CALLEE: "unresolved",
-    StubReason.TOKEN_BUDGET: "budget",
-    StubReason.CLASS_CONTEXT: "class context",
-    StubReason.IMPORT_CONTEXT: "import",
+    StubReason.UNRESOLVED_CALLEE: "unresolved_callee",
+    StubReason.TOKEN_BUDGET: "token_budget",
+    StubReason.CLASS_CONTEXT: "class_context",
+    StubReason.IMPORT_CONTEXT: "import_context",
 }
 
 # Names that are published interfaces, never client names (invariant I6). A starter set: the
 # taint engine owns the real sanitiser and sink models, and a name here is only ever reported
-# ("calls allowlisted sanitiser: escape"), never taken as proof that input is safe.
+# ("calls_allowlisted_sanitiser_escape"), never taken as proof that input is safe.
 _JS_SANITISERS: Final = frozenset(
     {"escape", "encodeURIComponent", "encodeURI", "sanitize", "sanitizeHtml", "escapeHtml"}
 )
@@ -160,26 +160,46 @@ _NOT_PARAMETERS: Final = frozenset(
     {"keyword_separator", "positional_separator", "comment", "type_annotation"}
 )
 _CLAUSE: Final = re.compile(
-    r"^(?:effects unknown|returns value|returns nothing"
-    r"|param_\d+ flows to return|no parameter flows to return"
-    r"|no sanitiser|calls allowlisted sanitiser: [A-Za-z_$][\w$]*"
-    r"|calls sink family: [a-z]+|raises|derived: (?:syntactic|taint))$"
+    r"^(?:effects_unknown|returns_value|returns_nothing"
+    r"|argument_\d+_flows_to_return|no_argument_flows_to_return"
+    r"|no_sanitiser|calls_allowlisted_sanitiser_[A-Za-z_$][\w$]*"
+    r"|calls_[a-z]+_sink|may_raise|derived_(?:syntactic|taint))$"
 )
 
+# How many arguments a summary may name and still be known to the vault scanner word for word.
+_MAX_ARGUMENTS: Final = 64
+
 # Every word this module writes into a payload on its own account: the reason labels, the static
-# marker and the fixed grammar of the effect summary. The egress guard's vault scanner reads it
-# so that an original found only *inside* one of these words (``resolved`` in ``unresolved``) is
-# not taken for a leak; an original equal to one of them is still a hit (E12-02).
+# marker and the fixed grammar of the effect summary. Each clause and each label is one long word
+# on purpose. An original equal to a word of a payload is a leak whoever wrote it (invariant I6),
+# so a summary that said "returns value" cost every project with a parameter called ``value`` its
+# review. The egress guard's vault scanner reads this set so that an original found only *inside*
+# one of these words (``value`` in ``returns_value``) is not taken for a leak; an original equal
+# to one of them is still a hit (E12-02).
 PAYLOAD_VOCABULARY: Final[frozenset[str]] = frozenset(
-    word
-    for text in (
+    (
         *REASON_LABELS.values(),
         "static",
-        _CLAUSE.pattern,
-        *(family for calls in _SINK_CALLS.values() for family in calls.values()),
-        *(family for heads in _SINK_HEADS.values() for family in heads.values()),
+        "effects_unknown",
+        "returns_value",
+        "returns_nothing",
+        *(f"argument_{index}_flows_to_return" for index in range(_MAX_ARGUMENTS)),
+        "no_argument_flows_to_return",
+        "no_sanitiser",
+        *(
+            f"calls_allowlisted_sanitiser_{name}"
+            for names in SANITISER_NAMES.values()
+            for name in names
+        ),
+        *(
+            f"calls_{family}_sink"
+            for table in (*_SINK_CALLS.values(), *_SINK_HEADS.values())
+            for family in table.values()
+        ),
+        "may_raise",
+        "derived_syntactic",
+        "derived_taint",
     )
-    for word in re.findall(r"[a-z_]{3,}", text)
 )
 
 
@@ -213,22 +233,22 @@ class EffectSummary:
         """The clauses of the summary, in grammar order."""
         out: list[str] = []
         if not self.known:
-            out.append("effects unknown")
+            out.append("effects_unknown")
         else:
-            out.append("returns value" if self.returns_value else "returns nothing")
+            out.append("returns_value" if self.returns_value else "returns_nothing")
             if self.returns_value:
-                out.extend(f"param_{index} flows to return" for index in self.flows_to_return)
+                out.extend(f"argument_{index}_flows_to_return" for index in self.flows_to_return)
                 if not self.flows_to_return:
-                    out.append("no parameter flows to return")
+                    out.append("no_argument_flows_to_return")
             out.append(
-                f"calls allowlisted sanitiser: {self.sanitiser}"
+                f"calls_allowlisted_sanitiser_{self.sanitiser}"
                 if self.sanitiser
-                else "no sanitiser"
+                else "no_sanitiser"
             )
-            out.extend(f"calls sink family: {family}" for family in self.sink_families)
+            out.extend(f"calls_{family}_sink" for family in self.sink_families)
             if self.raises:
-                out.append("raises")
-        out.append(f"derived: {self.source}")
+                out.append("may_raise")
+        out.append(f"derived_{self.source}")
         return tuple(out)
 
     def render(self) -> str:
@@ -239,7 +259,7 @@ class EffectSummary:
 def is_valid_summary(line: str) -> bool:
     """Whether ``line`` uses only the clauses of the fixed grammar and ends with ``derived``."""
     clauses = line.split("; ")
-    return all(_CLAUSE.match(clause) for clause in clauses) and clauses[-1].startswith("derived:")
+    return all(_CLAUSE.match(clause) for clause in clauses) and clauses[-1].startswith("derived_")
 
 
 @dataclass(frozen=True, slots=True)

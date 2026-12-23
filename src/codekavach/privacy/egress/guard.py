@@ -304,6 +304,34 @@ def mask_envelope_keys(body: bytes) -> bytes | None:
     return masked
 
 
+# The words the provider adapters write as values of a request: roles, answer formats, the tool
+# that carries an answer and the reasoning efforts. Closed, and none comes from the client.
+ENVELOPE_WORDS = frozenset(
+    {
+        *("user", "system", "assistant"),
+        *("json_schema", "json_object", "text", "tool", "auto", "record_verdict"),
+        *("json", "application/json"),
+        *("none", "minimal", "low", "medium", "high", "xhigh", "max"),
+        *("NONE", "MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH", "MAX"),
+    }
+)
+
+
+def mask_envelope_values(body: bytes, task: str | None) -> bytes:
+    """``body`` with the adapter's own words (``ENVELOPE_WORDS``, the task's name) as ``"null"``.
+
+    The counterpart of ``mask_envelope_keys`` for values: ``"type":"json_schema"`` would block
+    every request of a project that has a variable called ``schema``. Only an unescaped
+    ``:"word"`` is replaced, which inside JSON text can only be a whole value: a quote inside a
+    string value is escaped, so client text can never be masked by this.
+    """
+    words = set(ENVELOPE_WORDS)
+    if task is not None:
+        words |= {task, f"{task}_verdict"}
+    names = "|".join(sorted(map(re.escape, words)))
+    return re.sub(rf':( ?)"(?:{names})"'.encode(), rb':\1"null"', body)
+
+
 def payload_in_body(body: bytes, meta: EgressMeta, payload_text: str | None) -> bool:
     """True when the body really contains the payload that ``meta.payload_hash`` names.
 
@@ -360,7 +388,8 @@ class EgressGuard:
         ordinary word of the rubric and would otherwise block every request. It must come from the
         task, never from a provider; a part shorter than ``MIN_STATIC_CHARS`` is ignored, so it
         cannot be used to hide an identifier. The keys of a JSON body (the provider envelope) are
-        masked the same way (``mask_envelope_keys``). The size and aggregation scanners still see
+        masked the same way (``mask_envelope_keys``), and so are the adapter's own words as values
+        (``mask_envelope_values``). The size and aggregation scanners still see
         the whole body, and the payload check uses the whole body.
         """
         scanned: tuple[str, ...] = ()
@@ -370,7 +399,8 @@ class EgressGuard:
             if code is None:
                 scanned = self.registry.ids
                 content = mask_static(body, static_text)
-                content = mask_envelope_keys(body if content is None else content) or content
+                masked = mask_envelope_keys(body if content is None else content)
+                content = content if masked is None else mask_envelope_values(masked, meta.task)
                 hits, errored = self._scan(body, meta, settings, vault, content)
                 code = self._block_code(hits, errored or not scanned)
             decision = self._decide(meta, settings, code, hits)

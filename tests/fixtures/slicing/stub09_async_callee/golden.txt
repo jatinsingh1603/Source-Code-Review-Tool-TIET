@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 76
+tokens: 75
 segments:
   primary file_1 1-6
 ---
@@ -14,4 +14,4 @@ async def pull(session, url):
 
 # cross_file
 async def fetch(session, url, timeout=...): ...
-# returns value; no parameter flows to return; no sanitiser; derived: syntactic
+# returns_value; no_argument_flows_to_return; no_sanitiser; derived_syntactic

@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=3 path_steps_included=3 defuse_found=1 defuse_included=1 path_steps_withheld=0
 truncated: False
-tokens: 85
+tokens: 84
 ---
 # file_1
 def handler(req):
@@ -19,4 +19,4 @@ def lookup(term):
 
 # out_of_slice
 def lookup(term): ...
-# returns value; param_0 flows to return; no sanitiser; calls sink family: sql; derived: syntactic
+# returns_value; argument_0_flows_to_return; no_sanitiser; calls_sql_sink; derived_syntactic

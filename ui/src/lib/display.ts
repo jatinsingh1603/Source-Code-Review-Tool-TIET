@@ -311,8 +311,8 @@ export function riskLevel(word?: string | number | null): number | null {
   return map[w] ?? null;
 }
 
-/** Header lines the payload builder adds ("# codekavach payload L3", "# file_1"); not code. */
-export const PAYLOAD_HEADER = /^\s*(#|\/\/) (codekavach payload|file_\w+|region \d+)/;
+/** Header lines the payload builder adds ("# codekavach_payload L3", "# file_1"); not code. */
+export const PAYLOAD_HEADER = /^\s*(#|\/\/) (codekavach[ _]payload|file_\w+|region \d+)/;
 
 /** Code lines of a payload, without the builder's header lines. */
 export function payloadLineCount(s?: string | null): number {

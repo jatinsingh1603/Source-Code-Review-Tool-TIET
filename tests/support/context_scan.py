@@ -116,7 +116,7 @@ def called(prompt: str) -> list[str]:
 
 def code_of(prompt: str) -> str:
     """The payload text of a prompt, from its header line."""
-    return prompt[prompt.rindex("codekavach payload") - 2 :]
+    return prompt[prompt.rindex("codekavach_payload") - 2 :]
 
 
 def line_with(prompt: str, needle: str) -> int:

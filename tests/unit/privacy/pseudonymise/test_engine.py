@@ -286,22 +286,22 @@ def test_the_header_labels_and_stub_summaries_survive_the_blanking_of_comments()
             stub(
                 "bonus",
                 "def bonus(rate): ...\n"
-                "# returns value; param_0 flows to return; derived: syntactic",
+                "# returns_value; argument_0_flows_to_return; derived_syntactic",
                 path="bonus.py",
                 line=1,
             )
         ],
     )
     text = run(slice_).payload.text.expose().splitlines()
-    assert text[0] == "# codekavach payload L3"
+    assert text[0] == "# codekavach_payload L3"
     assert text[1].startswith("# file_")
-    assert text[-1] == "# returns value; param_0 flows to return; derived: syntactic"
+    assert text[-1] == "# returns_value; argument_0_flows_to_return; derived_syntactic"
     assert "bonus" not in "\n".join(text) and "accrue" not in "\n".join(text)
 
 
 def test_a_redaction_that_changed_a_fixed_line_is_refused() -> None:
     layout = ENGINE.layout(PY, L3)
-    broken = layout.text.replace("# codekavach payload L3", "# something else", 1)
+    broken = layout.text.replace("# codekavach_payload L3", "# something else", 1)
     with pytest.raises(PseudonymError, match="fixed line"):
         run(PY, redaction=RedactionResult(text=broken))
 

@@ -531,7 +531,7 @@ def payload_facts() -> SearchStrategy[PayloadFacts]:
         sink_family=st.none() | st.sampled_from(["sql", "command", "template"]),
         strategy=st.sampled_from(["enclosing_function", "taint_path"]),
         stub_summaries=st.lists(
-            st.sampled_from(["returns value; no sanitiser; derived: syntactic", "effects unknown"]),
+            st.sampled_from(["returns_value; no_sanitiser; derived_syntactic", "effects_unknown"]),
             max_size=3,
         ).map(tuple),
     )

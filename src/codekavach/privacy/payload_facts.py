@@ -53,7 +53,7 @@ _ENGINE_RULE_IDS: Final = {
     "eslint-security": re.compile(r"security/detect(?:-[a-z]+)+"),
 }
 CUSTOM_RULE: Final = "custom-rule"
-_SINK_CLAUSE: Final = "calls sink family: "
+_SINK_CLAUSE: Final = re.compile(r"calls_([a-z]+)_sink")
 
 
 @cache
@@ -123,8 +123,8 @@ def _summaries(slice_: CodeSlice) -> tuple[str, ...]:
 def _sink_family(summaries: tuple[str, ...]) -> str | None:
     for line in summaries:
         for clause in line.split("; "):
-            if clause.startswith(_SINK_CLAUSE):
-                return clause[len(_SINK_CLAUSE) :]
+            if (found := _SINK_CLAUSE.fullmatch(clause)) is not None:
+                return found.group(1)
     return None
 
 

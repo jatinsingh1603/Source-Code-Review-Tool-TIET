@@ -99,7 +99,7 @@ def test_the_bundled_datasets_state_their_sector() -> None:
     assert resolve_dataset("demo-shopfront").sector == "retail"
 
 
-HEADER = "# codekavach payload L1\n# file_1\n"
+HEADER = "# codekavach_payload L1\n# file_1\n"
 
 
 def test_unrelated_payloads_at_l1_are_not_linked_by_the_header() -> None:

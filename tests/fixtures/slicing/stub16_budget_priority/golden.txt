@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 79
+tokens: 80
 segments:
   primary file_1 1-9
 ---
@@ -17,4 +17,4 @@ def work(item):
 
 # cross_file
 def alpha(value): ...
-# returns value; param_0 flows to return; no sanitiser; derived: syntactic
+# returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic

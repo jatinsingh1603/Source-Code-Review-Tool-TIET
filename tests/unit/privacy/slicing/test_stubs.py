@@ -113,11 +113,11 @@ def test_worked_example_produces_exactly_the_documented_stubs_and_summaries() ->
     assert stub_texts(found) == [
         "# cross_file\n"
         "def compute_bonus(rate, cap): ...\n"
-        "# returns value; no parameter flows to return; no sanitiser; derived: syntactic",
-        "# class context\nclass AccountService:\n    tier_cap: int",
+        "# returns_value; no_argument_flows_to_return; no_sanitiser; derived_syntactic",
+        "# class_context\nclass AccountService:\n    tier_cap: int",
         "# out_of_slice\n"
         "def _lookup_rate(self, account_id): ...\n"
-        "# returns value; param_0 flows to return; no sanitiser; derived: syntactic",
+        "# returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic",
     ]
     assert stats.stubs_omitted == 0
     assert [s.reason for s in found.stubs] == [
@@ -301,48 +301,48 @@ def summary_of(source: str, name: str = "f", **kwargs: object) -> str:
 @pytest.mark.parametrize(
     ("source", "expected"),
     [
-        ("def f(a):\n    pass\n", "returns nothing; no sanitiser; derived: syntactic"),
+        ("def f(a):\n    pass\n", "returns_nothing; no_sanitiser; derived_syntactic"),
         (
             "def f(a):\n    return 1\n",
-            "returns value; no parameter flows to return; no sanitiser; derived: syntactic",
+            "returns_value; no_argument_flows_to_return; no_sanitiser; derived_syntactic",
         ),
         (
             "def f(a, b):\n    return b\n",
-            "returns value; param_1 flows to return; no sanitiser; derived: syntactic",
+            "returns_value; argument_1_flows_to_return; no_sanitiser; derived_syntactic",
         ),
         (
             "def f(a):\n    x = a\n    y = x + 1\n    return y\n",
-            "returns value; param_0 flows to return; no sanitiser; derived: syntactic",
+            "returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic",
         ),
         (
             "def f(a):\n    return escape(a)\n",
-            "returns value; param_0 flows to return; calls allowlisted sanitiser: escape; "
-            "derived: syntactic",
+            "returns_value; argument_0_flows_to_return; calls_allowlisted_sanitiser_escape; "
+            "derived_syntactic",
         ),
         (
             "def f(a):\n    subprocess.run(a)\n    cur.execute(a)\n",
-            "returns nothing; no sanitiser; calls sink family: sql; calls sink family: subprocess; "
-            "derived: syntactic",
+            "returns_nothing; no_sanitiser; calls_sql_sink; calls_subprocess_sink; "
+            "derived_syntactic",
         ),
         (
             "def f(a):\n    raise ValueError(a)\n",
-            "returns nothing; no sanitiser; raises; derived: syntactic",
+            "returns_nothing; no_sanitiser; may_raise; derived_syntactic",
         ),
         (
             "def f(a):\n    yield a\n",
-            "returns value; param_0 flows to return; no sanitiser; derived: syntactic",
+            "returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic",
         ),
         (
             "def f(a):\n    def g():\n        return a\n    pass\n",
-            "returns nothing; no sanitiser; derived: syntactic",
+            "returns_nothing; no_sanitiser; derived_syntactic",
         ),
         (
             "const f = (a) => a;\n",
-            "returns value; param_0 flows to return; no sanitiser; derived: syntactic",
+            "returns_value; argument_0_flows_to_return; no_sanitiser; derived_syntactic",
         ),
         (
             "function f(a) {\n  eval(a);\n  throw new Error('x');\n}\n",
-            "returns nothing; no sanitiser; calls sink family: eval; raises; derived: syntactic",
+            "returns_nothing; no_sanitiser; calls_eval_sink; may_raise; derived_syntactic",
         ),
     ],
 )
@@ -360,8 +360,8 @@ def test_every_summary_follows_the_grammar_and_asserts_no_safety() -> None:
         line = summary.render()
         assert is_valid_summary(line), line
         assert not re.search(r"\b(safe|secure|sanitised|clean|validated)\b", line)
-    assert not is_valid_summary("returns value; input is safe; derived: syntactic")
-    assert not is_valid_summary("returns value; no sanitiser")
+    assert not is_valid_summary("returns_value; input is safe; derived_syntactic")
+    assert not is_valid_summary("returns_value; no_sanitiser")
 
 
 def test_every_summary_line_in_every_fixture_golden_is_valid() -> None:
@@ -373,7 +373,7 @@ def test_every_summary_line_in_every_fixture_golden_is_valid() -> None:
         for stub in outcome.stubs:
             for line in stub.signature.expose().splitlines():
                 body = line.removeprefix("# ").removeprefix("// ")
-                if body.startswith(("returns ", "effects ")):
+                if body.startswith(("returns_", "effects_")):
                     assert is_valid_summary(body), body
                     seen += 1
     assert seen >= 10
@@ -392,7 +392,7 @@ def test_a_class_stub_lists_only_the_referenced_fields_and_no_initialiser() -> N
     _, found, _ = build({"l.py": source}, ("l.py", 12))
     (klass,) = [s for s in found.stubs if s.reason is StubReason.CLASS_CONTEXT]
     assert (
-        klass.signature.expose() == "# class context\nclass Ledger:\n    cap: int\n    store: ..."
+        klass.signature.expose() == "# class_context\nclass Ledger:\n    cap: int\n    store: ..."
     )
     for leaked in ("south", "= 5", "floor", "region"):
         assert leaked not in klass.signature.expose()

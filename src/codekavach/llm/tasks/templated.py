@@ -56,12 +56,15 @@ _COMMENT: Final = re.compile(r"<!--.*?-->\s*", re.DOTALL)
 _PLACEHOLDERS: Final = re.compile(
     r"(\{\{(?:BOUNDARY|FACTS|PAYLOAD|WORLD|PERSPECTIVE|PRIOR|CONTEXT)\}\})"
 )
+# A delimiter line of a template: the placeholder and the section name after it.
+_FENCE: Final = re.compile(r"\{\{BOUNDARY\}\}([^\n{]*)")
 _SPLIT: Final = re.compile(r"\{\{(?:BOUNDARY|FACTS|PAYLOAD|WORLD|PERSPECTIVE|PRIOR|CONTEXT)\}\}")
 WORLD_TASK: Final = "common"
 TaskScope = Literal["candidate", "hotspot", "scan"]
 # The E23-02 name of the shared task base; the rendering machinery has lived here since E23-01.
 
 
+SUMMARIES_HEAD: Final = "callee summaries:"
 NOTICE_HEAD: Final = "notice: "
 NOTICE_TAIL: Final = (
     " instruction-like or hidden fragment(s) were detected in the code below; "
@@ -95,7 +98,7 @@ def facts_block(facts: CandidateFacts, notice: str = "") -> str:
     """The facts header, the callee summaries and an optional neutralisation notice."""
     lines = [facts_header(facts)]
     if facts.stub_summaries:
-        lines.append("callee summaries:")
+        lines.append(SUMMARIES_HEAD)
         lines.extend(f"- {summary}" for summary in facts.stub_summaries)
     if notice:
         lines.append(notice)
@@ -129,6 +132,8 @@ class TemplatedTask:
         # What the last rendered prompt showed the model, for anchoring its answer (E24-01).
         self.last_tokens: frozenset[str] | None = None
         self.last_line_count: int | None = None
+        # The delimiter lines and the notice of the last rendered prompt, all written here.
+        self._last_own: tuple[str, ...] = ()
 
     def use_primer(self, version: str) -> None:
         """Render with the shared primer of ``version`` instead of the newest one."""
@@ -223,7 +228,7 @@ class TemplatedTask:
         report = scan(code)
         self.last_suspected = report.removed + report.hidden_characters
         if self.material_is_facts:
-            facts, code = code, ""
+            facts, code, notice = code, "", ""
         else:
             notice = (
                 f"{NOTICE_HEAD}{self.last_suspected}{NOTICE_TAIL}" if self.last_suspected else ""
@@ -244,6 +249,8 @@ class TemplatedTask:
             boundary = delimiter
         self.last_tokens = material_tokens(*dynamic)
         self.last_line_count = payload.text.line_count
+        fences = (f"{boundary}{name}" for name in _FENCE.findall(self._template_text()))
+        self._last_own = tuple(part for part in (*fences, notice) if part)
         values = {
             **self._static_values(perspective),
             "{{BOUNDARY}}": boundary,
@@ -299,11 +306,14 @@ class TemplatedTask:
     def static_text(self, payload: SanitisedPayload) -> tuple[str, ...]:
         """The text this task writes itself: rubric pieces, primer, answer schema, facts header.
 
+        The delimiter lines, the notice and the reference token of the last rendered prompt are
+        part of it: a section called ``facts`` must not block a project with that identifier.
         None of it derives from the client's code, so the egress guard need not scan it for client
         identifiers. The callee summaries are not included, so they are scanned like the code.
         """
         require_sanitised(payload, entry=f"{self.name}.static_text")
-        pieces = [piece for piece in _SPLIT.split(self._template_text()) if piece.strip()]
+        pieces = list(self._last_own)  # first: a template piece may be the end of such a line
+        pieces.extend(p for p in _SPLIT.split(self._template_text()) if p.strip())
         if self._world is not None:
             pieces.append(self._world.text.strip())
         pieces.extend(PERSPECTIVES if "{{PERSPECTIVE}}" in self._template.text else ())
@@ -311,7 +321,10 @@ class TemplatedTask:
         pieces.append(json.dumps(self.output_schema(), sort_keys=True, separators=(",", ":")))
         if not self.material_is_facts:
             candidate_facts = CandidateFacts.from_payload(payload)
-            pieces.append(facts_header(candidate_facts))
+            head = facts_header(candidate_facts)
+            if candidate_facts.stub_summaries:
+                head = f"{head}\n{SUMMARIES_HEAD}"
+            pieces.append(head)
             examples = self.examples_text(candidate_facts)
             if examples:
                 pieces.append(examples)

@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=2 defuse_included=2 path_steps_withheld=0
 truncated: False
-tokens: 106
+tokens: 109
 ---
 # file_1
 def transfer(req):
@@ -14,9 +14,9 @@ def transfer(req):
         raise Forbidden()
     cur.execute("UPDATE accounts SET bal = bal - " + amount)
 
-# unresolved
+# unresolved_callee
 def Forbidden(*args, **kwargs): ...
-# effects unknown; derived: syntactic
-# unresolved
+# effects_unknown; derived_syntactic
+# unresolved_callee
 def is_admin(*args, **kwargs): ...
-# effects unknown; derived: syntactic
+# effects_unknown; derived_syntactic

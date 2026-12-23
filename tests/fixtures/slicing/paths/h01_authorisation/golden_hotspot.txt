@@ -4,7 +4,7 @@ purpose: discover
 fallback: None
 recall: None
 truncated: False
-tokens: 98
+tokens: 102
 ---
 # file_1
 def edit(req, doc):
@@ -14,9 +14,9 @@ def edit(req, doc):
     doc.title = title
     return doc
 
-# unresolved
+# unresolved_callee
 def Forbidden(*args, **kwargs): ...
-# effects unknown; derived: syntactic
-# unresolved
+# effects_unknown; derived_syntactic
+# unresolved_callee
 def has_permission(*args, **kwargs): ...
-# effects unknown; derived: syntactic
+# effects_unknown; derived_syntactic

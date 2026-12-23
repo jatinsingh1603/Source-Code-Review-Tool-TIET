@@ -60,7 +60,7 @@ def test_the_framed_layout_has_a_header_and_a_label_that_map_to_nothing() -> Non
     layout = layout_of(slice_, PrivacyLevel.L3)  # type: ignore[arg-type]
     kinds = [line.kind for line in layout.lines]
     assert kinds[:2] == [LineKind.HEADER, LineKind.LABEL]
-    assert layout.lines[0].text == "# codekavach payload L3"
+    assert layout.lines[0].text == "# codekavach_payload L3"
     assert layout.lines[1].text == "# file_1"
     payload = payload_for(slice_, layout.text)
     assert payload.map_line(1) is None
@@ -74,7 +74,7 @@ def test_the_framed_layout_has_a_header_and_a_label_that_map_to_nothing() -> Non
 def test_stub_lines_and_the_blank_line_before_them_are_not_covered() -> None:
     slice_ = slice_of(
         segment("a.py", 1, ["def f(x):", "    return g(x)"]),
-        stubs=[stub("g", "def g(y): ...\n# returns value; derived: syntactic")],
+        stubs=[stub("g", "def g(y): ...\n# returns_value; derived_syntactic")],
     )
     layout = layout_of(slice_, PrivacyLevel.L3)
     assert [line.kind for line in layout.lines][-3:] == [
@@ -102,7 +102,7 @@ def test_two_files_are_separated_by_a_blank_line_and_labelled_in_path_order() ->
     slice_ = slice_of(segment("b.py", 1, ["b = 1"]), segment("a.py", 1, ["a = 1"]))
     layout = layout_of(slice_, PrivacyLevel.L3)
     assert [line.text for line in layout.lines] == [
-        "# codekavach payload L3",
+        "# codekavach_payload L3",
         "# file_1",
         "a = 1",
         "",
@@ -123,12 +123,12 @@ def test_the_layout_is_the_text_of_the_slicers_assembly_under_a_header() -> None
     assembled = assemble(
         slice_.segments, slice_.stubs, language=Language.PYTHON, labels=numbered_labels(paths)
     )
-    assert layout_of(slice_, PrivacyLevel.L3).text == f"# codekavach payload L3\n{assembled}\n"
+    assert layout_of(slice_, PrivacyLevel.L3).text == f"# codekavach_payload L3\n{assembled}\n"
 
 
 def test_a_javascript_layout_uses_the_slash_comment() -> None:
     slice_ = slice_of(segment("a.js", 1, ["f();"]), language=Language.JAVASCRIPT)
-    assert layout_of(slice_, PrivacyLevel.L2).lines[0].text == "// codekavach payload L2"
+    assert layout_of(slice_, PrivacyLevel.L2).lines[0].text == "// codekavach_payload L2"
 
 
 def test_a_text_with_another_line_count_is_refused() -> None:

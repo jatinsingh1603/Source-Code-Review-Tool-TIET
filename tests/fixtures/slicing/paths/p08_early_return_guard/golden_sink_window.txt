@@ -4,7 +4,7 @@ purpose: triage
 fallback: None
 recall: path_steps_total=2 path_steps_included=2 defuse_found=0 defuse_included=0 path_steps_withheld=0
 truncated: False
-tokens: 80
+tokens: 82
 ---
 # file_1
 def fetch(req):
@@ -15,6 +15,6 @@ def fetch(req):
     cur.execute("SELECT * FROM t WHERE id = " + ident)
     return other
 
-# unresolved
+# unresolved_callee
 def compute(*args, **kwargs): ...
-# effects unknown; derived: syntactic
+# effects_unknown; derived_syntactic

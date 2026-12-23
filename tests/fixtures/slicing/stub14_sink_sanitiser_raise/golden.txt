@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 81
+tokens: 80
 segments:
   primary file_1 1-6
 ---
@@ -14,4 +14,4 @@ def build(name):
 
 # cross_file
 def run_report(name): ...
-# returns value; param_0 flows to return; calls allowlisted sanitiser: quote; calls sink family: subprocess; raises; derived: syntactic
+# returns_value; argument_0_flows_to_return; calls_allowlisted_sanitiser_quote; calls_subprocess_sink; may_raise; derived_syntactic

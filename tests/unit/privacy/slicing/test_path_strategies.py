@@ -55,7 +55,7 @@ def test_the_worked_example_keeps_source_sink_and_guard_and_nothing_else() -> No
     assert "raise Forbidden()" in text
     assert "cur.execute(" in text
     assert "audit(note)" not in text
-    assert "note" not in text.split("# unresolved")[0]
+    assert "note" not in text.split("# unresolved_callee")[0]
     assert 'return "ok"' not in text
 
 

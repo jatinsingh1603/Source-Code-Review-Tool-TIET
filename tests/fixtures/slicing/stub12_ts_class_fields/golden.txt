@@ -1,6 +1,6 @@
 status: slice
 truncated: False
-tokens: 122
+tokens: 121
 segments:
   context file_1 1-1
   primary file_1 7-12
@@ -18,10 +18,10 @@ export class LimitGuard extends Guard {
 // ... elided ...
 }
 
-// class context
+// class_context
 class LimitGuard extends Base {
   limit: number;
 }
 // out_of_slice
 function refuse(amount: number): boolean {}
-// returns value; no parameter flows to return; no sanitiser; derived: syntactic
+// returns_value; no_argument_flows_to_return; no_sanitiser; derived_syntactic

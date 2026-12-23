@@ -74,7 +74,7 @@ class PayloadLayout:
 
 def header_text(language: Language, level: PrivacyLevel) -> str:
     """The header comment: the level and nothing else."""
-    return f"{opening(language)}{comment_prefix(language)} codekavach payload {level.value}"
+    return f"{opening(language)}{comment_prefix(language)} codekavach_payload {level.value}"
 
 
 def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) -> PayloadLayout:
