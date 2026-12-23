@@ -321,6 +321,7 @@ source_modules =
     codekavach.server
     codekavach.privacy.attest
     codekavach.privacy.attestation
+    codekavach.privacy.chain
     codekavach.privacy.context
     codekavach.privacy.detect
     codekavach.privacy.egress
