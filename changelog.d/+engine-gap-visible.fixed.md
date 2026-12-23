@@ -1,0 +1,1 @@
+An external engine that did not finish, or that `engines.enabled` names and the installation does not have, is reported as a gap of the scan: in `degraded_stages`, as a warning, as a failure with `--strict`, and as `incomplete` in the GitHub Action. Such a scan looked complete before.

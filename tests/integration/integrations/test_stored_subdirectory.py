@@ -164,3 +164,24 @@ def test_the_baseline_of_a_directory_is_the_one_the_next_scan_reads(
         assert {e["path"] for e in shown["entries"]} == {f"{SUB}/app.py"}
     finally:
         assert command(repo, "baseline", "clear", SUB, "--json").json["data"]["removed"] is True
+
+
+@pytest.mark.parametrize("engine", ["semgrep-ce", "no-such-engine"])
+def test_an_engine_that_was_asked_for_and_did_not_run_is_a_gap(tmp_path: Path, engine: str) -> None:
+    # The scan said "completed" with fewer findings, the Action passed, and the issue sync took the
+    # findings of the missing engine for fixed.
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "app.py").write_text(INJECTION, encoding="utf-8")
+    arguments = ["scan", str(root), "--offline", "--fail-on", "none", "--json"]
+    # No engine is installed on this path, whatever the machine has.
+    env = {**CLEAN, "CODEKAVACH_ENGINES__ENABLED": json.dumps([engine]), "PATH": "/nonexistent"}
+    result = run_cli(arguments, cwd=root, home=tmp_path / "home", env=env)
+    assert result.exit_code == 0, result.stderr
+    name = f"analyse-engines:{engine}"
+    assert result.json["data"]["degraded_stages"] == [name]
+    assert any(engine in warning["message"] for warning in result.json["warnings"])
+    strict = run_cli([*arguments, "--strict"], cwd=root, home=tmp_path / "home", env=env)
+    assert strict.exit_code == 4
+    data = command(root, "findings", ".", "--json").json["data"]
+    assert (data["complete"], data["failed_stages"]) == (False, [name])

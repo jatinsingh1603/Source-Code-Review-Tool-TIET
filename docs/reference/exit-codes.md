@@ -45,6 +45,7 @@ The scan renders its result first and decides the exit code afterwards, in one p
 | yes | yes | yes | `--strict --strict-privacy` | 4 |
 | any | any | any | `--fail-on none` | not 1 |
 
+- An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
 - The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `demo` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
 - Only findings with status `open` or `confirmed` count. Findings that are `suppressed`, `accepted_risk`, `false_positive` or `fixed` do not fail the scan; the summary prints how many were not counted.
 - The gate compares the final severity of each finding. An LLM verdict does not lower it: a deterministic finding that a model judged harmless stays `open` until a person or a suppression rule changes its status.

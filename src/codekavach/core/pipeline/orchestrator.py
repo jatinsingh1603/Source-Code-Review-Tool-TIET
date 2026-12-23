@@ -56,6 +56,7 @@ from codekavach.core.pipeline.execution import (
     resolve_timeout,
     run_with_deadline,
 )
+from codekavach.core.pipeline.items import engine_gaps
 from codekavach.core.pipeline.keys import (
     ITEM_FAILURES,
     is_multi_provider,
@@ -393,7 +394,9 @@ class Orchestrator:
         return run
 
     @staticmethod
-    def _status(runs: list[StageRun], state: RunState, user_cancelled: bool) -> ScanStatus:
+    def _status(
+        runs: list[StageRun], state: RunState, user_cancelled: bool, ctx: RunContext
+    ) -> ScanStatus:
         if state.aborted:
             return ScanStatus.FAILED
         if user_cancelled:
@@ -403,6 +406,8 @@ class Orchestrator:
                 return ScanStatus.COMPLETED_WITH_ERRORS
             if run.outcome is StageOutcome.SKIPPED and run.skip_reason in ERROR_SKIPS:
                 return ScanStatus.COMPLETED_WITH_ERRORS
+        if engine_gaps(ctx.item_failures.snapshot()):
+            return ScanStatus.COMPLETED_WITH_ERRORS
         return ScanStatus.COMPLETED
 
     def _start(self, plan: RunPlan, ctx: RunContext) -> None:
@@ -750,7 +755,7 @@ class Orchestrator:
         started_at: datetime,
         scan_started: float,
     ) -> PipelineResult:
-        status = self._status(runs, state, user_cancelled)
+        status = self._status(runs, state, user_cancelled, ctx)
         duration_ms = max(0, int((self._monotonic() - scan_started) * 1000))
         if status is ScanStatus.CANCELLED:
             completed = sum(1 for run in runs if run.outcome is StageOutcome.SUCCEEDED)

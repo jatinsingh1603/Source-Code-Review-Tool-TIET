@@ -94,6 +94,10 @@ class AnalyseEnginesStage:
         )
         if resolution.unknown_ids:
             ctx.warn(UNKNOWN_ID_WARNING)
+        for engine_id in resolution.unknown_ids:
+            # A misspelt id among the disabled ones changes nothing that was asked for.
+            if engine_id in ctx.config.engines.enabled:
+                ctx.fail_item(engine_id, UNKNOWN_ID_WARNING)
         for engine_id, error in resolution.blocked:
             ctx.fail_item(engine_id, error.code)
         candidates: list[Candidate] = []

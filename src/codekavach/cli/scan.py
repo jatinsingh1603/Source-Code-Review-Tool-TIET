@@ -367,7 +367,7 @@ def to_cli_result(outcome: Any) -> CliScanResult:
         status=str(result.status.value),
         summary=summary,
         report_files=_report_files(outcome),
-        degraded_stages=tuple(result.failed_stages()),
+        degraded_stages=result.gaps(),
         egress_sent=egress.requests_sent if egress else 0,
         egress_blocked=egress.requests_blocked if egress else 0,
         state_dir=Path(outcome.state_dir),
@@ -617,7 +617,9 @@ def _warnings(out: Output, result: CliScanResult) -> None:
     if result.stages_run == 0:
         out.warn("no_stages", "no stages are installed; nothing was analysed")
     for stage in result.degraded_stages:
-        out.warn("stage_degraded", f"stage {stage} failed; the scan continued without it")
+        name, _, engine = stage.partition(":")
+        what = f"engine {engine} did not finish" if engine else f"stage {name} failed"
+        out.warn("stage_degraded", f"{what}; the scan continued without it")
     if result.egress_blocked:
         out.warn(
             "egress_blocked",

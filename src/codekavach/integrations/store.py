@@ -15,7 +15,10 @@ asked for and rewrites their paths relative to where the caller needs them to st
 import posixpath
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from codekavach.core.models.scan import Scan
 
 
 class ScanNotFoundError(LookupError):
@@ -29,7 +32,8 @@ class StoredScan:
     ``complete`` is false when a stage of the scan failed, or when the scan or the directory asked
     for covers only part of the project: a finding that is absent then says nothing about whether
     it was fixed. ``narrowed`` is true when files of the scanned directory were left out on
-    request, and ``failed_stages`` names the stages that failed, whose findings are missing.
+    request, and ``failed_stages`` names the stages that failed and the engines that did not finish
+    (``analyse-engines:<engine>``), whose findings are missing.
     """
 
     scan_id: str
@@ -62,6 +66,32 @@ def _lies_in(finding: dict[str, Any], base: str, directory: str) -> bool:
     return directory == "." or path.startswith(f"{directory}/")
 
 
+def _gaps(scan: "Scan", state_dir: Path) -> tuple[str, ...]:
+    """What the scan did not look for: failed stages, and engines that did not finish."""
+    from codekavach.core.models.enums import ScanStatus, StageStatus  # noqa: PLC0415
+    from codekavach.core.pipeline.items import ENGINE_STAGE  # noqa: PLC0415
+    from codekavach.core.pipeline.keys import ITEM_FAILURES  # noqa: PLC0415
+    from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
+    from codekavach.core.store.base import ArtefactError  # noqa: PLC0415
+    from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+
+    if scan.status is ScanStatus.COMPLETED:
+        return ()
+    failed = [stage.name for stage in scan.stages if stage.status is StageStatus.FAILED]
+    try:
+        store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan.id)
+        items = store.get_json(ITEM_FAILURES) if store.has(ITEM_FAILURES) else None
+    except ArtefactError:  # the artefacts of the scan were pruned; its record says enough
+        items = None
+    failed.extend(
+        f"{ENGINE_STAGE}:{item.get('item_id')}"
+        for item in (items if isinstance(items, list) else ())
+        if isinstance(item, dict) and item.get("stage") == ENGINE_STAGE
+    )
+    # A later stage may have been left out because of an earlier one: never nothing to name.
+    return tuple(dict.fromkeys(failed)) or ("a stage",)
+
+
 def load_scan(
     target: Path, settings: Any, scan: str = "latest", *, paths_from: Path | None = None
 ) -> StoredScan:
@@ -80,7 +110,7 @@ def load_scan(
         resolve_state_dir,
         subdirectory_of,
     )
-    from codekavach.core.models.enums import ScanStatus, StageStatus  # noqa: PLC0415
+    from codekavach.core.models.enums import ScanStatus  # noqa: PLC0415
     from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415
 
     root = project_root_for(target)
@@ -105,7 +135,6 @@ def load_scan(
     by_severity: dict[str, int] = {}
     for item in dumped:
         by_severity[item["severity"]] = by_severity.get(item["severity"], 0) + 1
-    failed = tuple(stage.name for stage in stored.stages if stage.status is StageStatus.FAILED)
     whole = not (stored.partial or stored.subdirectory or directory)
     return StoredScan(
         scan_id=str(stored.id),
@@ -115,7 +144,7 @@ def load_scan(
         subdirectory=stored.subdirectory,
         complete=whole and stored.status is ScanStatus.COMPLETED,
         narrowed=stored.partial,
-        failed_stages=failed,
+        failed_stages=_gaps(stored, state_dir),
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,
         git_dirty=stored.git_dirty,

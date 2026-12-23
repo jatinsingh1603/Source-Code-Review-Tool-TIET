@@ -18,7 +18,7 @@ purpose; cancellation, budget overruns and a revoked store are control flow and 
 
 import re
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,6 +46,10 @@ LLM_OUTPUT_INVALID: Final = "llm_output_invalid"
 RESTORE_FAILED: Final = "restore_failed"
 ITEM_EXCEPTION: Final = "item_exception"
 
+# The stage whose items are whole external engines. One that did not run leaves a gap in the scan
+# as large as a failed stage does; a failed item of another stage is one file or one candidate.
+ENGINE_STAGE: Final = "analyse-engines"
+
 _CONTROL_FLOW = (ScanCancelledError, BudgetExceededError, StageRevokedError)
 
 
@@ -61,6 +65,12 @@ class ItemFailure:
     def to_json(self) -> dict[str, str]:
         """The form stored under ``scan.item_failures`` (without the timestamp)."""
         return {"stage": self.stage, "item_id": self.item_id, "error_code": self.error_code}
+
+
+def engine_gaps(failures: Iterable[ItemFailure]) -> tuple[str, ...]:
+    """The engines that were asked for and did not finish, as ``analyse-engines:<engine id>``."""
+    names = (f"{item.stage}:{item.item_id}" for item in failures if item.stage == ENGINE_STAGE)
+    return tuple(dict.fromkeys(names))
 
 
 def check_item(item_id: object, error_code: object) -> None:

@@ -19,7 +19,10 @@ A scan that finds a high-severity issue has `ok: false`, `exit_code: 1` and empt
 consumers tell "completed with findings" from "failed" by `exit_code`.
 
 `report_files` in the `data` of `scan` is a list of strings, the absolute path of each report file
-the scan wrote. `codekavach report --json` describes its files with format, size and SHA-256.
+the scan wrote. `degraded_stages` names what the scan did not look for: a stage that failed, and an
+external engine that did not finish, or that `engines.enabled` names and this installation does not
+have, as `analyse-engines:<engine id>`. `findings` repeats them in `failed_stages`, and its `complete`
+is `false` then. `codekavach report --json` describes its files with format, size and SHA-256.
 
 ## Example
 

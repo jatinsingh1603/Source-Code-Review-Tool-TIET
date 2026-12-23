@@ -131,3 +131,9 @@ class PipelineResult:
             for run in self.stage_runs
             if run.outcome in {StageOutcome.FAILED, StageOutcome.TIMED_OUT}
         )
+
+    def gaps(self) -> tuple[str, ...]:
+        """What was not looked for: the failed stages and the engines that did not finish."""
+        from codekavach.core.pipeline.items import engine_gaps  # noqa: PLC0415 - import cycle
+
+        return (*self.failed_stages(), *engine_gaps(self.item_failures))
