@@ -173,7 +173,7 @@ export default function FindingsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "sync" | "save">(null);
+  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync" | "save">(null);
   const viewsQ = useQuery({ queryKey: ["views"], queryFn: () => endpoints.views(), retry: false, staleTime: 60_000 });
   const saved = useMemo(() => savedViews(viewsQ.data), [viewsQ.data]);
   const [busy, setBusy] = useState(false);
@@ -575,8 +575,8 @@ export default function FindingsPage() {
             <Button size="sm" onClick={() => setDialog("suppress")} disabled={busy}>
               Suppress with reason
             </Button>
-            <Button size="sm" loading={busy} onClick={() => void patchAll({ status: "false_positive" }, "marked false positive")}>
-              Mark false positive
+            <Button size="sm" onClick={() => setDialog("false_positive")} disabled={busy}>
+              {t("findingsPage.mark_false_positive")}
             </Button>
             {can("github:sync") && (
               <Button size="sm" onClick={() => setDialog("sync")} disabled={busy}>
@@ -782,14 +782,24 @@ export default function FindingsPage() {
           void patchAll({ assignee: a }, `assigned to ${name}`);
         }}
       />
-      <SuppressDialog
-        open={dialog === "suppress"}
-        onClose={() => setDialog(null)}
-        busy={busy}
-        onSuppress={(reason, until) =>
-          void patchAll({ status: "accepted_risk", comment: reason, risk_expires_on: until }, `accepted as a risk until ${until}`)
-        }
-      />
+      {dialog === "suppress" && (
+        <SuppressDialog
+          open
+          onClose={() => setDialog(null)}
+          busy={busy}
+          onSuppress={(reason, until) =>
+            void patchAll({ status: "accepted_risk", comment: reason, risk_expires_on: until }, `accepted as a risk until ${until}`)
+          }
+        />
+      )}
+      {dialog === "false_positive" && (
+        <FalsePositiveDialog
+          open
+          onClose={() => setDialog(null)}
+          busy={busy}
+          onConfirm={(reason) => void patchAll({ status: "false_positive", comment: reason }, "marked false positive")}
+        />
+      )}
       <SaveViewDialog
         open={dialog === "save"}
         onClose={() => setDialog(null)}
@@ -858,6 +868,43 @@ export function AssignDialog({
             <Input id={id} aria-describedby={d} value={v} onChange={(e) => setV(e.target.value)} />
           )
         }
+      </Field>
+    </Dialog>
+  );
+}
+
+/** Marking a finding as not a real issue: the reason goes into its history. */
+export function FalsePositiveDialog({
+  open,
+  onClose,
+  busy,
+  onConfirm,
+}: {
+  open: boolean;
+  onClose: () => void;
+  busy?: boolean;
+  onConfirm: (reason: string) => void;
+}) {
+  const [v, setV] = useState("");
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("findingsPage.mark_false_positive")}
+      description={t("findingsPage.false_positive_is_kept")}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" disabled={v.trim().length < 3} loading={busy} onClick={() => onConfirm(v.trim())}>
+            {t("findingsPage.mark_false_positive")}
+          </Button>
+        </>
+      }
+    >
+      <Field label={t("findingsPage.reason")}>
+        {(id) => <Textarea id={id} rows={3} value={v} onChange={(e) => setV(e.target.value)} />}
       </Field>
     </Dialog>
   );

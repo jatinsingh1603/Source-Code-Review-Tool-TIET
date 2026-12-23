@@ -46,9 +46,11 @@ A user who opens a page their role does not allow sees an "Access denied" page n
 | Accepted risk | Real, but accepted until a set day; a reason and the end date are required |
 | Fixed | Remediated |
 
-An accepted risk carries the day it ends (`risk_expires_on`). The dashboard asks for it every time; the API still accepts an acceptance without one, for older clients and the command line. On that day the retention sweep (`POST /retention/sweep`, or the operator's scheduled sweep) opens the finding again and writes a history entry that says the acceptance ended. The date must be in the future and needs a reason. The findings table shows how many days each acceptance has left, and the **Risk ending soon** tab lists those that end within 30 days.
+An accepted risk carries the day it ends (`risk_expires_on`). The dashboard asks for it every time, from the **Status** menu, the **Suppress** button and a bulk change alike, and the API refuses an acceptance without one (`400 expiry_required`). On that day the retention sweep (`POST /retention/sweep`, or the operator's scheduled sweep) opens the finding again and writes a history entry that says the acceptance ended. The date must be in the future and needs a reason. The findings table shows how many days each acceptance has left, and the **Risk ending soon** tab lists those that end within 30 days.
 
-Bulk triage sends a status with a reason through `POST /findings/bulk`, at most 200 findings a request, and the server changes all of them or none. A bulk change without a reason, such as an assignee, goes finding by finding.
+Bulk triage sends a status with a reason through `POST /findings/bulk`, at most 200 findings a request, and the server changes all of them or none. A bulk change of assignee goes finding by finding.
+
+A false positive or an accepted risk without a reason is refused by the API with `400 reason_required`, for one finding and in bulk, whichever client sends it. An earlier version let an acceptance through without an end date; that exception is gone, because an acceptance nobody has to look at again hides a real weakness for good. Acceptances stored without a date before then keep their status and show no countdown.
 
 ## Rendering rules
 

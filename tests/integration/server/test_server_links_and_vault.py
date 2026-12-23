@@ -103,6 +103,24 @@ def test_bulk_triage_is_all_or_nothing(ready: tuple[TestClient, dict[str, str], 
     assert too_many.status_code in {400, 422}
 
 
+@pytest.mark.parametrize("status", ["false_positive", "accepted_risk"])
+def test_dismissing_a_finding_needs_a_reason_one_by_one_and_in_bulk(
+    ready: tuple[TestClient, dict[str, str], str], status: str
+) -> None:
+    client, admin, scan_id = ready
+    page = client.get(f"{API}/findings", params={"scan_id": scan_id, "limit": 20}, headers=admin)
+    fid = next(item["id"] for item in page.json()["items"] if item["status"] == "open")
+    for comment in ({}, {"comment": "  "}):
+        one = client.patch(f"{API}/findings/{fid}", json={"status": status, **comment},
+                           headers=admin)  # fmt: skip
+        bulk = client.post(f"{API}/findings/bulk", json={"ids": [fid], "status": status, **comment},
+                           headers=admin)  # fmt: skip
+        for refused in (one, bulk):
+            assert refused.status_code == 400
+            assert refused.json()["error"]["code"] == "reason_required"
+    assert client.get(f"{API}/findings/{fid}", headers=admin).json()["status"] == "open"
+
+
 def test_vault_destruction_needs_its_token(ready: tuple[TestClient, dict[str, str], str]) -> None:
     client, admin, scan_id = ready
     wrong = client.post(f"{API}/vault/{scan_id}/destroy", json={"confirm": "nope"}, headers=admin)
@@ -150,10 +168,15 @@ def test_an_accepted_risk_with_an_expiry_opens_again_after_it(
     bad = client.patch(url, json={"status": "accepted_risk", "risk_expires_on": later},
                        headers=admin)  # fmt: skip
     assert bad.json()["error"]["code"] == "reason_required"
+    bad = client.patch(url, json={"status": "accepted_risk", "comment": "vendor fix due"},
+                       headers=admin)  # fmt: skip
+    assert bad.status_code == 400 and bad.json()["error"]["code"] == "expiry_required"
     ok = client.patch(url, json={"status": "accepted_risk", "risk_expires_on": later,
                                  "comment": "vendor fix due"}, headers=admin)  # fmt: skip
     assert ok.status_code == 200, ok.text
     assert ok.json()["risk_expires_on"] == later
+    same = client.patch(url, json={"status": "accepted_risk"}, headers=admin)
+    assert same.status_code == 200 and same.json()["risk_expires_on"] == later
     state = client.app.state.server  # type: ignore[attr-defined]
     with state.db.transaction() as session:
         row = session.get(FindingRow, fid)

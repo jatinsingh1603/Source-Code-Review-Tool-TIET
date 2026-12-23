@@ -43,7 +43,7 @@ import { confidenceFraction, frameworkLabel, STATUS_LABEL } from "@/lib/format";
 import { cvssRating, parseVector } from "@/lib/cvss";
 import { MarkedCode } from "@/components/Marked";
 import { GithubSyncDialog } from "@/components/GithubSyncDialog";
-import { AssignDialog, SuppressDialog } from "./FindingsPage";
+import { AssignDialog, FalsePositiveDialog, SuppressDialog } from "./FindingsPage";
 import {
   Avatar,
   Breadcrumb,
@@ -165,7 +165,7 @@ export default function FindingDetailPage() {
   const users = useUsers().data;
   const { can } = useSession();
   const toast = useToast();
-  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "sync">(null);
+  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync">(null);
   // The draft survives a session that ends mid-sentence: signing in again brings it back.
   const draftKey = `ck-comment-draft:${id ?? ""}`;
   const [comment, setCommentState] = useState(() => {
@@ -641,10 +641,15 @@ export default function FindingDetailPage() {
                   aria-label={t("findingDetailPage.status")}
                   value={f.status}
                   disabled={!can("findings:triage") || patch.isPending}
-                  onChange={(e) =>
-                    e.target.value !== f.status &&
-                    doPatch({ status: e.target.value as FindingStatus }, "Status updated")
-                  }
+                  onChange={(e) => {
+                    const next = e.target.value as FindingStatus;
+                    if (next === f.status) return;
+                    // These two hide the finding, so they ask for a reason first; the menu keeps
+                    // showing the current status until the change is saved.
+                    if (next === "accepted_risk") setDialog("suppress");
+                    else if (next === "false_positive") setDialog("false_positive");
+                    else doPatch({ status: next }, "Status updated");
+                  }}
                 >
                   {FINDING_STATUSES.map((s) => (
                     <option key={s} value={s}>
@@ -865,15 +870,28 @@ export default function FindingDetailPage() {
           setDialog(null);
         }}
       />
-      <SuppressDialog
-        open={dialog === "suppress"}
-        onClose={() => setDialog(null)}
-        busy={patch.isPending}
-        onSuppress={(reason, until) => {
-          doPatch({ status: "accepted_risk", comment: reason, risk_expires_on: until }, "Risk accepted until " + until);
-          setDialog(null);
-        }}
-      />
+      {dialog === "suppress" && (
+        <SuppressDialog
+          open
+          onClose={() => setDialog(null)}
+          busy={patch.isPending}
+          onSuppress={(reason, until) => {
+            doPatch({ status: "accepted_risk", comment: reason, risk_expires_on: until }, "Risk accepted until " + until);
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "false_positive" && (
+        <FalsePositiveDialog
+          open
+          onClose={() => setDialog(null)}
+          busy={patch.isPending}
+          onConfirm={(reason) => {
+            doPatch({ status: "false_positive", comment: reason }, "Marked false positive");
+            setDialog(null);
+          }}
+        />
+      )}
       {dialog === "sync" && (
         <GithubSyncDialog
           scanId={f.scan_id}

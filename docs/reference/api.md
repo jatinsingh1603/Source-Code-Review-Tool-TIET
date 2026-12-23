@@ -263,7 +263,8 @@ table holding the same numbers as the chart.
 | `GET /readyz` | public | Readiness: `{status, checks: {database, server_key}}`; 503 when a check fails. |
 | `POST /scans/{id}/reports/{fmt}/link` | report | `{artefact_id, sha256, expires_at, url}`: a download link that works once, without a token, for five minutes. The link is an HMAC-SHA256 over the tenant, the artefact and the expiry. |
 | `GET /reports/{artefact_id}/download?exp=&sig=` | link | The report. A wrong or used signature, an expired link or a file changed since signing answers 404; every attempt is audited. |
-| `POST /findings/bulk {ids, status, comment}` | triage | One status for up to 200 findings, with a reason; all or nothing (an unknown or other-tenant id fails the whole request with 404). |
+| `PATCH /findings/{id} {status?, comment?, assignee?, risk_expires_on?}` | triage | Changing the status to `false_positive` or `accepted_risk` needs a `comment` with the reason (`400 reason_required`); `accepted_risk` also needs `risk_expires_on`, a date after today (`400 expiry_required`, `400 expiry_in_the_past`). |
+| `POST /findings/bulk {ids, status, comment, risk_expires_on?}` | triage | One status for up to 200 findings, always with a reason; the rules of `PATCH` apply. All or nothing (an unknown or other-tenant id fails the whole request with 404). |
 | `GET /vault/{scan_id}/confirmation` | A | The token that destroying this scan's vault needs. |
 | `POST /vault/{scan_id}/destroy {confirm}` | A | Crypto-shred and delete the scan's mapping vault (`409 vault_destroy_refused` for a wrong token). |
 
