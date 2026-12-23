@@ -215,7 +215,7 @@ Review tasks: `triage` (true or false positive with reasoning), `discover` (find
 
 ### 7.1 Context rounds
 
-A model that cannot decide names what it still needs to see: the body of a function (`callee_body`), the callers of a function (`caller`) or a type (`type_definition`), up to three pieces per answer. The review stage hands the request to an opaque callable it got with its egress session (`codekavach.privacy.stages.open_review_session`) and receives a new `SanitisedPayload` or nothing. The privacy package does everything in between (`codekavach.privacy.context`):
+A model that cannot decide names what it still needs to see: the body of a function (`callee_body`), the callers of a function (`caller`) or a type (`type_definition`), up to three pieces per answer. At most two call sites are shown, route handlers and other entry points first; they come from the call graph for Python, JavaScript and TypeScript and from the name of the function in the other languages, where a name that more than two files define finds none. The review stage hands the request to an opaque callable it got with its egress session (`codekavach.privacy.stages.open_review_session`) and receives a new `SanitisedPayload` or nothing. The privacy package does everything in between (`codekavach.privacy.context`):
 
 1. A name the payload does not show is refused before the vault is asked about it.
 2. The policy of every file is checked on its own. A file that is never-send, at L0, or under a rule stricter than the level of the candidate is refused, never sent at the weaker level.

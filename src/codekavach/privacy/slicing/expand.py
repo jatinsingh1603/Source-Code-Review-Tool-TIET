@@ -69,6 +69,7 @@ from codekavach.privacy.slicing.shape import (
     span,
     with_heredocs,
 )
+from codekavach.privacy.slicing.signatures import DECLARED
 from codekavach.privacy.slicing.strategies.enclosing import slice_id_for
 from codekavach.privacy.slicing.stubs import StubSet, calls_named, fit_stubs, function_stub
 
@@ -80,9 +81,17 @@ MIN_SITE_TOKENS: Final = 64
 # callers, never as evidence that one is or is not reachable.
 _ENTRY_DECORATOR: Final = re.compile(
     r"(?i)(?:^|[.@])(?:route|get|post|put|patch|delete|head|options|websocket|api_view|command|task"
-    r"|handler)\b"
+    r"|handler|(?:get|post|put|patch|delete|request)mapping)\b"
+    r"|\[\s*(?:http(?:get|post|put|patch|delete)|route)\b"
 )
-_ENTRY_HEADER: Final = re.compile(r"\(\s*(?:self\s*,\s*)?(?:request|req|event)\b")
+_ENTRY_HEADER: Final = re.compile(
+    r"\(\s*(?:self\s*,\s*)?(?:request|req|event)\b"
+    r"|\b(?:HttpServletRequest|HttpRequest|http\.Request|gin\.Context|echo\.Context)\b"
+)
+# A method of an interface and of the class behind it: more definitions than these are other
+# functions that happen to share the name.
+_MAX_DEFINITIONS: Final = 2
+_CALLABLE: Final = frozenset({"function", "method"})
 _ENTRY_NAMES: Final = frozenset({"main", "handler", "lambda_handler"})
 _ROLE_RANK: Final = {
     SegmentRole.PRIMARY: 3,
@@ -138,43 +147,61 @@ def caller_sites(
 ) -> CallerSites:
     """The call sites of ``function`` (defined in ``path``) to show, entry points first.
 
-    One site per caller. The call graph is name-based and best effort, so a caller may be missing;
-    a caller in a file that may not be sent is counted as withheld and never returned.
+    One site per caller. The call graph covers Python, JavaScript and TypeScript; in the other
+    languages the callers are the functions that call the name. Both are best effort, so a caller
+    may be missing; a caller in a file that may not be sent is counted as withheld and never
+    returned.
     """
-    graph = parsed.callgraph
-    if not isinstance(graph, CallGraph):
-        return CallerSites((), 0, 0)
     language = parsed.parsed_of(path).language
-    callers = {
-        caller
-        for module in module_ids(path, language)
-        for caller in graph.callers(f"{module}.{function.qualified_name}")
-    }
     withheld = 0
     ranked: list[tuple[bool, str, int, Location]] = []
-    for node in sorted(callers):
-        located = parsed.module_of(node)
-        if located is None:
-            continue
-        where, qualified = located
+    for where, owner in _callers(parsed, path, function, language):
         if parsed.is_excluded(where)[0]:
             withheld += 1
             continue
         if not parsed.has_parsed(where) or parsed.parsed_of(where).language is not language:
             continue
         names = _bound_names(parsed, where, function.symbol_name)
-        owners: Sequence[FunctionRange | None] = (
-            _caller_functions(parsed, where, qualified) if qualified else (None,)
-        )
-        for owner in owners:
-            lines = _call_lines(parsed, where, names, owner)
+        for found in _owners(parsed, where, owner):
+            lines = _call_lines(parsed, where, names, found)
             if not lines:
                 continue
-            entry = owner is None or _is_entry(parsed, where, owner)
+            entry = found is None or _is_entry(parsed, where, found)
             site = Location(path=where, start_line=lines[0], end_line=lines[0])
             ranked.append((not entry, where, lines[0], site))
     ranked.sort(key=lambda item: item[:3])
     return CallerSites(tuple(item[3] for item in ranked[:limit]), len(ranked), withheld)
+
+
+def _owners(parsed: ParseIndex, path: str, owner: str | None) -> Sequence[FunctionRange | None]:
+    """The functions ``owner`` names; ``""`` is the code in no function, ``None`` is everything."""
+    if owner is None:
+        return (*parsed.function_ranges_of(path), None)
+    return _caller_functions(parsed, path, owner) if owner else (None,)
+
+
+def _callers(
+    parsed: ParseIndex, path: str, function: FunctionRange, language: Language
+) -> list[tuple[str, str | None]]:
+    """The files that call ``function`` and the caller in each; ``None`` for any in the file.
+
+    Outside the call graph's languages a name defined in more than ``_MAX_DEFINITIONS`` files
+    says too little about which function a call means, so nothing is returned for it.
+    """
+    if language in DECLARED:
+        name = function.symbol_name
+        if len(parsed.paths_defining(name, _CALLABLE)) > _MAX_DEFINITIONS:
+            return []
+        return [(where, None) for where in parsed.paths_mentioning(name, language)]
+    graph = parsed.callgraph
+    if not isinstance(graph, CallGraph):
+        return []
+    callers = {
+        caller
+        for module in module_ids(path, language)
+        for caller in graph.callers(f"{module}.{function.qualified_name}")
+    }
+    return [located for node in sorted(callers) if (located := parsed.module_of(node)) is not None]
 
 
 def _call_lines(

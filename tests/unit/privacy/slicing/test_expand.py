@@ -268,3 +268,90 @@ def test_a_joined_slice_holds_exactly_the_lines_of_its_parts(picks: list[int]) -
         for n in range(s.region.start_line, s.region.end_line + 1)
     }
     assert wanted <= shown and all(not source[n - 1].strip() for n in shown - wanted)
+
+
+# --- callers outside the call graph's languages ---------------------------------------------------
+
+JAVA = {
+    "src/Ledger.java": """\
+public class Ledger {
+  public Object findPayee(java.sql.Connection link, String payee) throws Exception {
+    return link.createStatement().executeQuery("SELECT * FROM t WHERE n = '" + payee + "'");
+  }
+}
+""",
+    "src/Batch.java": """\
+public class Batch {
+  public Object nightly(Ledger ledger, java.sql.Connection link) throws Exception {
+    String unrelated = "tidy";
+    return ledger.findPayee(link, "fixed");
+  }
+}
+""",
+    "src/Page.java": """\
+public class Page {
+  @GetMapping("/payee")
+  public Object show(HttpServletRequest call, java.sql.Connection link) throws Exception {
+    String wanted = call.getParameter("name");
+    return new Ledger().findPayee(link, wanted);
+  }
+}
+""",
+}
+GO = {
+    "ledger.go": """\
+package bank
+
+import "database/sql"
+
+func findPayee(db *sql.DB, payee string) (*sql.Rows, error) {
+	return db.Query("SELECT * FROM t WHERE n = '" + payee + "'")
+}
+""",
+    "page.go": """\
+package bank
+
+import (
+	"database/sql"
+	"net/http"
+)
+
+func show(w http.ResponseWriter, call *http.Request, db *sql.DB) {
+	wanted := call.URL.Query().Get("name")
+	findPayee(db, wanted)
+}
+""",
+}
+
+
+@pytest.mark.parametrize(
+    ("sources", "path", "line", "shown"),
+    [
+        (JAVA, "src/Ledger.java", 3, ["getParameter", "findPayee(link, wanted)"]),
+        (GO, "ledger.go", 6, ["call.URL.Query()", "findPayee(db, wanted)"]),
+    ],
+    ids=["java", "go"],
+)
+def test_a_caller_is_found_in_a_language_without_a_call_graph(
+    sources: dict[str, str], path: str, line: int, shown: list[str]
+) -> None:
+    outcome, _ = ask(sources, path, line, ContextKind.CALLER, "findPayee")
+    assert outcome.slice is not None
+    text = slice_text(outcome.slice)
+    assert all(piece in text for piece in shown)
+    assert "unrelated" not in text
+
+
+def test_the_route_handler_comes_before_the_batch_job_in_java() -> None:
+    parsed = make_index(JAVA)
+    (function,) = parsed.function_ranges_of("src/Ledger.java")
+    found = caller_sites(parsed, "src/Ledger.java", function, limit=1)
+    assert found.found == 2 and [site.path for site in found.sites] == ["src/Page.java"]
+
+
+def test_a_name_many_java_classes_define_has_no_caller() -> None:
+    """``close()`` of one class says nothing about who calls another class's ``close()``."""
+    other = "public class OtherN {\n  Object findPayee() { return null; }\n}\n"
+    others = {f"src/Other{n}.java": other.replace("N", str(n)) for n in range(2)}
+    outcome, _ = ask({**JAVA, **others}, "src/Ledger.java", 3, ContextKind.CALLER, "findPayee")
+    assert outcome.refusal is ContextRefusal.DEFINITION_NOT_FOUND

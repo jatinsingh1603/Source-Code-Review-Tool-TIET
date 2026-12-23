@@ -123,12 +123,29 @@ class ParseIndex:
             found.extend((path, r) for r in self.function_ranges_of(path) if r.symbol_name == name)
         return tuple(found)
 
-    def paths_defining(self, name: str) -> tuple[RepoPath, ...]:
-        """The files whose symbol table defines ``name``, in path order; nothing is parsed."""
+    def paths_defining(
+        self, name: str, kinds: frozenset[str] | None = None
+    ) -> tuple[RepoPath, ...]:
+        """The files whose symbol table defines ``name``, in path order; nothing is parsed.
+
+        With ``kinds`` only definitions of those symbol kinds count.
+        """
         return tuple(
             path
             for path in sorted(self._symbols)
-            if any(s.name == name and s.is_definition for s in self._symbols[path].symbols)
+            if any(
+                s.name == name and s.is_definition and (kinds is None or s.kind in kinds)
+                for s in self._symbols[path].symbols
+            )
+        )
+
+    def paths_mentioning(self, name: str, language: Language) -> tuple[RepoPath, ...]:
+        """The files of ``language`` whose symbol table has ``name``; nothing is parsed."""
+        return tuple(
+            path
+            for path in sorted(self._symbols)
+            if self.language_of(path) is language
+            and any(s.name == name for s in self._symbols[path].symbols)
         )
 
     def module_of(self, node: str) -> tuple[RepoPath, str] | None:
