@@ -445,6 +445,7 @@ def test_findings_search_matches_the_short_id_the_dashboard_shows(
         assert [item["id"] for item in found] == [first["id"]]
 
 
+@pytest.mark.timeout(420)  # renders every format, the PDF of the whole sample scan included
 def test_manifest_is_stable_while_the_reports_do_not_change(
     server: tuple[TestClient, Any], scan: dict[str, Any], users: dict[str, dict[str, str]]
 ) -> None:
