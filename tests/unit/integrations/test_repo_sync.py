@@ -8,7 +8,7 @@ from typing import Any
 import httpx
 import pytest
 
-from codekavach.integrations.github.checks import conclusion_for, create_check_run, job_summary
+from codekavach.integrations.github.checks import conclusion_for, create_check_run
 from codekavach.integrations.github.findings import mask_text, normalize
 from codekavach.integrations.github.issues import fetch_existing
 from codekavach.integrations.github.sarif import build_sarif
@@ -162,7 +162,6 @@ def test_sarif_and_checks() -> None:
     assert results[0]["partialFingerprints"]["codekavach/v1"].startswith("ckfp1:")
     assert conclusion_for(views) == "failure"
     assert conclusion_for(views, "critical") == "failure"
-    assert "Issue number 1" in job_summary(views)
 
     seen: list[dict[str, Any]] = []
 

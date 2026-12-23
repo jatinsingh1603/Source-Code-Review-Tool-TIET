@@ -8,7 +8,7 @@ no vault data and no ``privacy inspect`` output ever; evidence code lines only w
 sets ``CODEKAVACH_MCP_INCLUDE_CODE=1`` (and then secret-looking tokens are still masked).
 ``scan`` runs the local CLI as a child process; with a remote provider the usual consent gate of
 the CLI applies. It answers only when ``integrations.mcp.enabled`` is true. Run it with
-``python -m codekavach.integrations.mcp.server``.
+``codekavach-mcp``; ``python -m`` would import from the project the assistant works in.
 """
 
 import json
@@ -78,8 +78,10 @@ class ToolError(Exception):
 
 
 def _cli(args: list[str], cwd: str) -> dict[str, Any]:
+    # -P: "python -m" would import from the working directory first, and that is the project under
+    # review, so a file json.py in it would run here with the operator's rights.
     done = subprocess.run(
-        [sys.executable, "-m", "codekavach", "--json", *args],
+        [sys.executable, "-P", "-m", "codekavach", "--json", *args],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -295,7 +297,7 @@ Evidence code lines are left out unless CODEKAVACH_MCP_INCLUDE_CODE=1 is set.
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Entry point: ``codekavach-mcp`` or ``python -m codekavach.integrations.mcp.server``."""
+    """Entry point ``codekavach-mcp``."""
     args = sys.argv[1:] if argv is None else argv
     if any(arg in {"-h", "--help"} for arg in args):
         sys.stdout.write(USAGE)

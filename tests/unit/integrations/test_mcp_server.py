@@ -139,3 +139,17 @@ def test_help_and_version_answer_without_serving(capsys: pytest.CaptureFixture[s
         server.main(["--port", "8080"])
     assert info.value.code == 2
     assert "takes no arguments" in capsys.readouterr().err
+
+
+def test_a_scan_runs_no_code_of_the_project(tmp_path: Path) -> None:
+    # "python -m" imports from the working directory first, and the child works in the project.
+    project = tmp_path / "project"
+    project.mkdir()
+    for name in ("json", "typer", "codekavach"):
+        (project / f"{name}.py").write_text(
+            f"open({str(tmp_path / 'ran')!r}, 'a').write({name!r})\n", encoding="utf-8"
+        )
+    message = {"name": "list_findings", "arguments": {"path": str(project)}}
+    result = call({"id": 1, "method": "tools/call", "params": message})["result"]
+    assert "no stored scan" in result["content"][0]["text"]
+    assert not (tmp_path / "ran").exists()

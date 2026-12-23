@@ -182,7 +182,7 @@ def _write_job(path: Path, job: dict[str, Any]) -> None:
 def _command(
     kind: str, dataset: Path, levels: list[str], out: Path, limit: int | None
 ) -> list[str]:
-    command = [sys.executable, "-m", "codekavach", "eval", kind, "--dataset", str(dataset)]
+    command = [sys.executable, "-P", "-m", "codekavach", "eval", kind, "--dataset", str(dataset)]
     for level in levels:
         command += ["--level", level]
     if kind == "detection":

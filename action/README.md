@@ -32,7 +32,8 @@ commit.
 | `sync-issues` | `false` | Write one issue per finding (needs `issues: write` and `GITHUB_TOKEN` in `env`) |
 
 Outputs: `scan-id`, `findings-count`, `highest-severity`, `sarif-path`, `report-path` (the HTML
-report) and `outcome`.
+report), `complete` (`true` when every stage of the scan worked) and `outcome`. Code scanning closes
+the alerts an upload does not repeat, so `upload-sarif` uploads only a complete scan.
 
 ## When the job fails
 

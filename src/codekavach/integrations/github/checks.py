@@ -1,4 +1,4 @@
-"""Check runs with annotations, and a job summary.
+"""Check runs with annotations.
 
 Owning epic: E34.
 
@@ -10,7 +10,6 @@ from collections.abc import Sequence
 from typing import Any, Final
 
 from codekavach.integrations.github.findings import SEVERITIES, FindingView
-from codekavach.integrations.github.issues import md_code, md_text
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
 ANNOTATION_BATCH: Final = 50
@@ -74,16 +73,3 @@ def create_check_run(
             return {"skipped": True, "reason": "checks need a GitHub App or Actions token"}
         raise
     return {"skipped": False, "id": run["id"], "annotations": len(annotations)}
-
-
-def job_summary(findings: Sequence[FindingView]) -> str:
-    """Markdown for ``$GITHUB_STEP_SUMMARY``."""
-    active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)
-    lines = ["## CodeKavach security review", "", f"{len(active)} open finding(s).", ""]
-    if active:
-        lines += ["| Severity | Finding | Location |", "|---|---|---|"]
-        for f in active[:100]:
-            title = md_text(f.title.replace("\n", " "))
-            where = md_code(f"{f.path}:{f.start_line}").replace("|", "\\|")
-            lines.append(f"| {md_text(f.severity)} | {title} | `{where}` |")
-    return "\n".join(lines) + "\n"

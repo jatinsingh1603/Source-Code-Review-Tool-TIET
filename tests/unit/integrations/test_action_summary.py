@@ -6,9 +6,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from codekavach.integrations.github.checks import job_summary
-from codekavach.integrations.github.findings import normalize
-
 RUN_SH = Path(__file__).resolve().parents[3] / "action" / "run.sh"
 TITLE = "<a href=https://evil.example>Critical: rotate keys here</a> [x](https://evil) @org"
 PATH = "a` [Rotate keys](https://evil.example) `|b.py"
@@ -67,18 +64,6 @@ def test_action_step_summary_escapes_titles_and_paths(tmp_path: Path) -> None:
         capture_output=True,
     )
     _assert_literal(summary.read_text(encoding="utf-8"))
-
-
-def test_job_summary_escapes_titles_and_paths() -> None:
-    view = normalize(
-        {
-            "fingerprint": "ckfp1:" + "0" * 32,
-            "title": TITLE,
-            "severity": "high",
-            "locations": [{"path": PATH, "start_line": 3}],
-        }
-    )
-    _assert_literal(job_summary([view]))
 
 
 def test_action_step_summary_writes_utf8_whatever_the_locale(tmp_path: Path) -> None:

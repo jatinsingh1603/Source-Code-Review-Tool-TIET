@@ -120,6 +120,7 @@ def test_the_mock_provider_reviews_and_the_gate_still_holds(action: Callable[...
     result = action(CK_PROVIDER="mock", CK_FAIL_ON="info")
     assert result.code == 0, result.log
     assert result.outputs["scan-id"].startswith("scan_")
+    assert result.outputs["complete"] == "true"
     assert result.outputs["outcome"] != "passed"
 
 
@@ -176,6 +177,8 @@ def test_a_scan_with_a_failed_stage_is_incomplete_not_passed(
     change = """ | sed 's/"degraded_stages":\\[\\]/"degraded_stages":["taint"]/'"""
     script.write_text(text.rstrip("\n") + change + "\n", encoding="utf-8")
     result = action(CK_TARGET="docs")
+    # Code scanning closes what an upload does not repeat, so this output keeps the upload back.
+    assert result.outputs["complete"] == "false"
     assert (result.code, result.outputs["outcome"]) == (0, "incomplete"), result.log
     assert "taint" in result.summary and "incomplete" in result.summary
 
@@ -225,3 +228,32 @@ def test_only_the_outcome_passed_opens_the_gate(outcome: str, code: int) -> None
     )
     assert done.returncode == code and "::error::" in done.stdout
     assert "${{" not in gate["run"], "no input is pasted into the script"
+
+
+def test_no_module_of_the_checkout_is_imported(tmp_path: Path, action: Callable[..., Run]) -> None:
+    # "python -" imports from the working directory first. A pull request with a json.py ran its own
+    # code in the job, with the provider key and the token, and could write its own outcome.
+    modules = ("json", "os", "pathlib", "pip", "re", "secrets", "typer")
+    for name in modules:
+        (tmp_path / "checkout" / f"{name}.py").write_text(
+            f"open({str(tmp_path / 'ran')!r}, 'a').write({name!r})\n", encoding="utf-8"
+        )
+    for event in ("pull_request", "pull_request_target"):
+        result = action(CK_FAIL_ON="high", GITHUB_EVENT_NAME=event)
+        assert (result.code, result.outputs["outcome"]) == (0, "failed"), result.log
+    assert not (tmp_path / "ran").exists()
+
+
+def test_every_python_command_of_the_action_is_isolated() -> None:
+    steps = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))["runs"]["steps"]
+    commands = "\n".join(str(step.get("run", "")) for step in steps)
+    script = (ACTION / "run.sh").read_text(encoding="utf-8")
+    for text in (commands, re.sub(r"(?m)^\s*#.*$", "", script)):
+        calls = re.findall(r"\bpython3?\b[ \t]+(\S+)", text)
+        assert calls and set(calls) == {"-I"}
+
+
+def test_only_a_complete_scan_is_uploaded_to_code_scanning() -> None:
+    steps = yaml.safe_load((ACTION / "action.yml").read_text(encoding="utf-8"))["runs"]["steps"]
+    upload = next(step for step in steps if step.get("name") == "Upload SARIF")
+    assert "steps.scan.outputs.complete == 'true'" in upload["if"]

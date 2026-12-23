@@ -1,0 +1,1 @@
+The GitHub Action and the MCP server no longer import Python modules from the project under review. A file such as `json.py` at the top of a pull request ran in the job, with its secrets, and could write its own result.

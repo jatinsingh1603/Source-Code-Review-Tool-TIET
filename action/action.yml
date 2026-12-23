@@ -50,6 +50,9 @@ outputs:
   report-path:
     description: "Path of the HTML report on the runner; empty when the project's configuration writes none."
     value: ${{ steps.scan.outputs.report-path }}
+  complete:
+    description: "true when every stage of the scan worked. While it is not, the SARIF file is not uploaded."
+    value: ${{ steps.scan.outputs.complete }}
   outcome:
     description: "passed, failed (the fail-on gate) or incomplete (a stage of the scan failed). Empty when the scan did not finish."
     value: ${{ steps.scan.outputs.outcome }}
@@ -62,7 +65,8 @@ runs:
         python-version: ${{ inputs.python-version }}
     - name: Install CodeKavach
       shell: bash
-      run: python -m pip install --quiet "${{ github.action_path }}/.."
+      # -I: without it "python -m" would import a pip.py of the checkout under review.
+      run: python -I -m pip install --quiet "${{ github.action_path }}/.."
     - name: Scan
       id: scan
       shell: bash
@@ -74,8 +78,10 @@ runs:
         CK_FAIL_ON: ${{ inputs.fail-on }}
         CK_SYNC_ISSUES: ${{ inputs.sync-issues }}
       run: bash "${{ github.action_path }}/run.sh"
+    # Code scanning closes every alert an upload does not repeat, so the result of an incomplete scan
+    # would mark flaws as fixed that nobody looked for.
     - name: Upload SARIF
-      if: ${{ inputs.upload-sarif == 'true' && always() && steps.scan.outputs.sarif-path != '' }}
+      if: ${{ inputs.upload-sarif == 'true' && !cancelled() && steps.scan.outputs.complete == 'true' }}
       uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
       with:
         sarif_file: ${{ steps.scan.outputs.sarif-path }}

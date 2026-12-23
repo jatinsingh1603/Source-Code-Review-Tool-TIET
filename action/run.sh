@@ -2,6 +2,10 @@
 # Entry point of the CodeKavach action. Inputs arrive as CK_* environment variables.
 # Secrets (provider keys, GITHUB_TOKEN) are read by the CLI from the environment and never echoed.
 #
+# Python runs isolated (-I) everywhere: "python -" and "python -c" import from the working directory
+# first, and that is the checkout under review, so a file json.py in a pull request would run with
+# the secrets of the job and could write its own "passed".
+#
 # The gate must not open by accident: any step that does not work ends the script with exit 2 and
 # without an "outcome" output, and the Gate step of action.yml lets only the outcome "passed" by.
 set -Eeuo pipefail
@@ -11,6 +15,8 @@ fail() {
   exit 2
 }
 trap 'fail "CodeKavach stopped unexpectedly (run.sh line $LINENO)."' ERR
+
+py() { python -I -X utf8 "$@"; }
 
 target="${CK_TARGET:-.}"
 level="${CK_LEVEL:-L3}"
@@ -41,7 +47,7 @@ mkdir -p "$out"
 # secrets while the scanned code is attacker-controlled. A key in the environment is refused also
 # when no provider is named, because it has no use here that would be worth the exposure.
 if [ "${GITHUB_EVENT_NAME:-}" = "pull_request_target" ]; then
-  key="$(python - <<'KEYS'
+  key="$(py - <<'KEYS'
 import os, re
 
 SECRET = re.compile(
@@ -60,7 +66,7 @@ fi
 # privacy-prepare stage (and with it every LLM review) would be skipped. Unless the workflow chose
 # a key source, use a random passphrase for this job: the vault does not outlive the runner.
 if [ -z "${CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE:-}" ]; then
-  CK_RUN_VAULT_PASSPHRASE="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+  CK_RUN_VAULT_PASSPHRASE="$(py -c 'import secrets; print(secrets.token_hex(32))')"
   echo "::add-mask::$CK_RUN_VAULT_PASSPHRASE"
   export CK_RUN_VAULT_PASSPHRASE
   export CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE=passphrase
@@ -83,7 +89,7 @@ run_codekavach() {
   shift 2
   codekavach "$@" > "$into" || status=$?
   [ "$status" -eq 0 ] && [ -s "$into" ] && return
-  python - "$into" <<'ERRORS'
+  py - "$into" <<'ERRORS'
 import json, sys
 
 try:
@@ -98,11 +104,11 @@ ERRORS
 }
 
 run_codekavach "the scan" "$out/scan.json" "${args[@]}"
-scan_id="$(python -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["data"]["scan_id"])' "$out/scan.json")"
+scan_id="$(py -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["data"]["scan_id"])' "$out/scan.json")"
 run_codekavach "reading the findings" "$out/findings.json" --json findings "$target" --scan "$scan_id"
 run_codekavach "writing the SARIF file" "$out/codekavach.sarif" findings "$target" --scan "$scan_id" --format sarif
 
-python - "$out/findings.json" "$fail_on" "$out/scan.json" <<'PY'
+py - "$out/findings.json" "$fail_on" "$out/scan.json" <<'PY'
 import json, os, re, sys
 from pathlib import Path
 
@@ -137,6 +143,7 @@ lines = {
     "highest-severity": top,
     "sarif-path": os.path.join(os.path.dirname(sys.argv[1]), "codekavach.sarif"),
     "report-path": reports[0] if reports else "",
+    "complete": "false" if degraded else "true",
     "outcome": "failed" if failed else "incomplete" if degraded else "passed",
 }
 if any(mark in value for value in lines.values() for mark in "\r\n"):
