@@ -1,0 +1,1 @@
+A tag whose version differs from that of the package and the VS Code extension is refused, by `make release-tag` and by the release and image workflows. A release could carry a wheel of a development version.

@@ -30,6 +30,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: The tag names the version of the package
+        if: ${{ github.event_name == 'push' }}
+        run: python3 tools/dev/release_gate.py version "$GITHUB_REF_NAME"
+
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

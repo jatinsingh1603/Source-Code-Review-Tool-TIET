@@ -16,16 +16,20 @@ rather than remembered.
    address is the CI run when Actions run, or `local gate` and the date while they are off. The
    record (`build/privacy-suite.json`) holds the commit, the test counts, the address, the score
    and the residual-term count.
-5. The changelog is built from `changelog.d/`.
+5. `version` in `pyproject.toml` and in `extensions/vscode/package.json` is that of the release
+   (`X.Y.Z`, without `.dev0`), and the changelog is built from `changelog.d/`. The wheel, the
+   images and the extension carry these versions, not the name of the tag. The helper and both
+   workflows refuse a tag that differs.
 6. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
 7. Move the published pins of the GitHub Action to the commit of the tag, as below, and push that
    commit to `main`.
 
-## Pins of the GitHub Action
+## Pins of the GitHub Action and the pre-commit hook
 
 `action/README.md`, the workflows in `action/examples/`, the
 [GitHub Action guide](../guide/github-action.md) and the Integrations page of the dashboard tell
-clients to pin the action to a commit. A client who follows them runs exactly that version, so an
+clients to pin the action to a commit; `.pre-commit-hooks.yaml` and the same page do so for the
+pre-commit hook. A client who follows them runs exactly that version, so an
 old pin keeps every client on old defects.
 All pins name the same commit, followed by the tag it carries (or `main` and the date of the commit
 before the first release):
@@ -33,8 +37,8 @@ before the first release):
 ```bash
 TAG=vX.Y.Z
 SHA=$(git rev-parse "$TAG^{commit}")
-git grep -lE '/action@[0-9a-f]{40}' -- action docs ui/src |
-  xargs sed -i -E "s|(/action@)[0-9a-f]{40} # .*|\1$SHA # $TAG|"
+git grep -lE '/action@[0-9a-f]{40}|rev: [0-9a-f]{40} #' -- action docs ui/src .pre-commit-hooks.yaml |
+  xargs sed -i -E "s/(\/action@|rev: )[0-9a-f]{40} # .*/\1$SHA # $TAG/"
 ```
 
 A commit cannot name itself, so the pins always move in a later commit. The same applies between

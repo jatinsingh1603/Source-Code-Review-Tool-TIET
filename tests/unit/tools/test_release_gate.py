@@ -45,6 +45,7 @@ def repo(tmp_path: Path) -> Path:
     _git(root, "config", "user.name", "Release Test")
     _git(root, "config", "tag.gpgSign", "false")
     (root / "a.txt").write_text("a\n", encoding="utf-8")
+    (root / "pyproject.toml").write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
     (root / ".gitignore").write_text("build/\n", encoding="utf-8")
     _git(root, "add", ".")
     _git(root, "commit", "-q", "-m", "a")
@@ -148,3 +149,22 @@ def test_the_command_line_refuses_with_exit_one(
     data = json.loads(recorded.read_text(encoding="utf-8"))
     assert data["failures"] == 1
     assert data["commit"] == _git(repo, "rev-parse", "HEAD")
+
+
+def test_a_tag_of_another_version_than_the_package_is_refused(
+    repo: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(release_gate.RefusedError, match=r"pyproject.toml has version 1.2.3"):
+        release_gate.tag("v2.0.0", _recorded(repo, GREEN), repo=repo)
+    assert _git(repo, "tag", "--list") == ""
+    monkeypatch.chdir(repo)
+    assert release_gate.main(["version", "v1.2.3"]) == 0
+    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 1
+    assert "not 1.2.3rc1" in capsys.readouterr().err
+    (repo / "pyproject.toml").write_text('[project]\nversion = "1.2.3rc1"\n', encoding="utf-8")
+    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 0
+    extension = repo / "extensions" / "vscode" / "package.json"
+    extension.parent.mkdir(parents=True)
+    extension.write_text('{"version": "0.1.0"}', encoding="utf-8")
+    assert release_gate.main(["version", "v1.2.3-rc.1"]) == 1
+    assert "package.json has version 0.1.0" in capsys.readouterr().err

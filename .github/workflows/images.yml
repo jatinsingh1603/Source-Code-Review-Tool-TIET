@@ -68,6 +68,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: The tag names the version of the package
+        if: ${{ github.event_name == 'push' }}
+        run: python3 tools/dev/release_gate.py version "$GITHUB_REF_NAME"
+
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

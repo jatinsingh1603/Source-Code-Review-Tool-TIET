@@ -5,6 +5,7 @@ Usage::
     python tools/dev/release_gate.py record --junit build/privacy-suite.xml --run-url URL \
         --score build/privacy-score.json
     python tools/dev/release_gate.py tag v1.2.3 [--record build/privacy-suite.json] [--dry-run]
+    python tools/dev/release_gate.py version v1.2.3
 
 ``--score`` is the output of ``codekavach privacy score --json`` for the release scan (E28-03).
 ``tag`` also refuses when no score was recorded, when its ``residual_terms`` component was not
@@ -16,6 +17,11 @@ reads that record and creates the annotated tag, with the run address in its mes
 the record names the commit at ``HEAD``, the suite ran at least one test with no failure or
 error, the work tree is clean and the tag is a version. Any other state is refused with the
 reason, and nothing is tagged.
+
+``version`` checks that the package and the VS Code extension carry the version of the tag. The
+wheel and the ``.vsix`` take theirs from ``pyproject.toml`` and ``package.json``, not from the tag,
+so a release of ``v1.2.3`` could otherwise publish the wheel of a development version. ``tag``
+checks it too, and the release and image workflows run it for a pushed tag.
 """
 
 import argparse
@@ -24,6 +30,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
@@ -160,11 +167,35 @@ def check(tag: str, made: Record, *, repo: Path) -> None:
         raise RefusedError(f"{tag} exists already")
 
 
+def check_version(tag: str, *, repo: Path) -> None:
+    """Raise ``RefusedError`` unless what is built from ``repo`` carries the version of ``tag``."""
+    if not VERSION.match(tag):
+        raise RefusedError(f"{tag!r} is not a version tag such as v1.2.3")
+    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    # PEP 440 writes the 1.2.3-rc.1 of a tag as 1.2.3rc1.
+    release, _, pre = tag.removeprefix("v").partition("-")
+    wanted = release + pre.replace(".", "")
+    if project["version"] != wanted:
+        raise RefusedError(
+            f"pyproject.toml has version {project['version']}, not {wanted}: set it and commit"
+        )
+    extension = repo / "extensions" / "vscode" / "package.json"
+    if extension.is_file():
+        # The marketplace format knows no pre-release suffix.
+        found = json.loads(extension.read_text(encoding="utf-8"))["version"]
+        if found != release:
+            raise RefusedError(
+                f"extensions/vscode/package.json has version {found}, not {release}: "
+                f"run `npm version --no-git-tag-version {release}` there and commit"
+            )
+
+
 def tag(name: str, record_path: Path, *, repo: Path, dry_run: bool = False) -> str:
     if not record_path.is_file():
         raise RefusedError(f"no privacy suite record at {record_path}: run make privacy-record")
     made = Record(**json.loads(record_path.read_text(encoding="utf-8")))
     check(name, made, repo=repo)
+    check_version(name, repo=repo)
     message = f"{name}\n\nPrivacy suite green: {made.tests} tests at {made.commit}, {made.run_url}"
     if not dry_run:
         _git("tag", "-a", name, "-m", message, cwd=repo)
@@ -183,12 +214,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     tagging.add_argument("name")
     tagging.add_argument("--record", type=Path, default=DEFAULT_RECORD)
     tagging.add_argument("--dry-run", action="store_true")
+    version = commands.add_parser("version")
+    version.add_argument("name")
     args = parser.parse_args(argv)
     repo = Path.cwd()
     try:
         if args.command == "record":
             made = record(args.junit, args.run_url, repo=repo, into=args.out, score=args.score)
             sys.stdout.write(f"recorded {made.tests} tests at {made.commit[:12]}\n")
+        elif args.command == "version":
+            check_version(args.name, repo=repo)
+            sys.stdout.write(f"the version is that of {args.name}\n")
         else:
             tag(args.name, args.record, repo=repo, dry_run=args.dry_run)
             sys.stdout.write(f"{'would tag' if args.dry_run else 'tagged'} {args.name}\n")
