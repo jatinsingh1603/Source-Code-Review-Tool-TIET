@@ -507,6 +507,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.core.models.timeutil",
         "codekavach.core.models.verdict",
         "codekavach.core.notices",
+        "codekavach.core.resources",
         "codekavach.ingest.classify",
         "codekavach.ingest.diff",
         "codekavach.ingest.discovery",

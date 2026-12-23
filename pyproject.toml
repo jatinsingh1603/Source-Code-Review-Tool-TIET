@@ -206,12 +206,15 @@ required-version = ">=0.5"
 [tool.hatch.build.targets.wheel]
 packages = ["src/codekavach"]
 
-# E29: the risk knowledge base under data/ ships inside the wheel as codekavach/data.
-[tool.hatch.build.targets.wheel.force-include]
-"data" = "codekavach/data"
+# hatch_build.py adds what ships beside the code: the rule packs, the risk knowledge base (data/,
+# E29), the sample project, the example policies and the built dashboard.
+[tool.hatch.build.targets.wheel.hooks.custom]
 
+# The sdist holds everything the wheel is built from, so a wheel can be built from it. ui/dist is
+# ignored by Git, so it is named as a build artefact; it is included when it exists.
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/data", "/tests", "/README.md", "/LICENSE", "/pyproject.toml"]
+include = ["/src", "/data", "/rules", "/fixtures", "/docs/examples", "/ui/dist", "/tests", "/hatch_build.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/pyproject.toml"]
+artifacts = ["/ui/dist"]
 
 # Ignore policy: `# type: ignore[code]  # reason` only; ignore-without-code enforces the
 # code. There is no global ignore_missing_imports. For an untyped third-party package,

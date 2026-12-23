@@ -16,7 +16,7 @@ uv run codekavach serve --host 127.0.0.1 --port 8080
 | `--host` | `127.0.0.1` | Address to listen on. Use `0.0.0.0` only inside a container. |
 | `--port` | `8080` | Port. |
 | `--data-dir` | `$CODEKAVACH_SERVER_DATA_DIR` or the platform data directory plus `server` | Database, scan workspaces, uploads, the vault passphrase file. |
-| `--ui-dir` | `ui/dist` of the checkout when built | The dashboard served at `/` (single-page fallback). Without it `/` explains how to build it. |
+| `--ui-dir` | the dashboard in the release wheel, or `ui/dist` of a checkout when built | The dashboard served at `/` (single-page fallback). Without it `/` explains how to build it. |
 | `--workers` | `2` | Scans that may run at the same time; the rest wait as `queued`. |
 | `--print-openapi` | | Print the OpenAPI document and exit. |
 

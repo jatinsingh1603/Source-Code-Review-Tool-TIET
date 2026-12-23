@@ -23,7 +23,7 @@ $ codekavach --version
 $ codekavach demo --out demo-out        # offline, mock provider; writes report.html
 ```
 
-Add extras when you need them: `"codekavach[server,reports] @ git+https://..."`. Pin a release with `@v0.1.0` after the URL. Upgrade with `uv tool upgrade codekavach`.
+The package carries its rule packs, the sample project and the example policies, so nothing else has to be downloaded for a scan. Add extras when you need them: `"codekavach[server,reports] @ git+https://..."`. Pin a release with `@v0.1.0` after the URL. Upgrade with `uv tool upgrade codekavach`.
 
 ## 3. Wheel from a release
 

@@ -60,6 +60,7 @@ src/codekavach/
     plugins/           entry-point discovery and registry
     store/             local database and artefact store
     log/               structured logging setup and redaction
+    resources.py       where the rule packs, sample project, example policies and dashboard are, in a wheel or a checkout
     no_telemetry.py    opt-out environment defaults for third-party tools
   ingest/              sources (path, git, archive), discovery, language detection, filters, safety limits
   parsing/             tree-sitter loader, LanguageSpec, specs/ (per-language LanguageSpec implementations), queries/, symbols, scopes, imports, call graph

@@ -37,7 +37,7 @@ All three images pin their base image by digest with the tag in a comment, run a
 - **full**: adds the `reports` extra and the engines: Bandit 1.9.4, detect-secrets 1.5.0, Checkov 3.4.15 and zizmor 1.33.1 (each in its own venv under `/opt/engines`); ESLint 9.39.5 with eslint-plugin-security 4.2.1 and eslint-plugin-no-unsanitized 4.1.5 (MPL-2.0) and the Node runtime; Opengrep 1.33.1, Gitleaks 8.28.0, OSV-Scanner 2.2.4, Syft 1.33.0 and Grype 0.100.0 as release binaries checked against their published sha256 for amd64 and arm64.
 - **server**: unchanged in scope; renamed from `Dockerfile` to `Dockerfile.server` and given a read-only root.
 
-The images keep the checkout layout under `/app`, because the default rule-pack root is found relative to the source tree.
+The images keep the checkout layout under `/app`, because the rule packs, the sample project and the dashboard are read from it. An installed wheel carries the same files inside the package (`hatch_build.py`).
 
 ### Licence gate
 

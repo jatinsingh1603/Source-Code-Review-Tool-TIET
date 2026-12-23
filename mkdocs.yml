@@ -275,3 +275,4 @@ nav:
           - "ADR-0013: prices are not shipped": adr/0013-prices-are-not-shipped.md
           - "ADR-0014: server roles are held per organisation": adr/0014-server-roles-are-held-per-organisation.md
           - "ADR-0015: public security values in payloads": adr/0015-public-security-values-in-payloads.md
+          - "ADR-0016: files that ship beside the code": adr/0016-files-that-ship-beside-the-code.md

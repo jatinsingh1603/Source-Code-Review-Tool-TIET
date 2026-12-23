@@ -1436,7 +1436,7 @@ Usage: codekavach serve [OPTIONS] COMMAND [ARGS]...
 | `--host` | TEXT | 127.0.0.1 | Address to listen on. |
 | `--port` | INTEGER 1..65535 | 8080 | Port. |
 | `--data-dir` | PATH |  | Server data directory (database, scans, uploads). |
-| `--ui-dir` | PATH |  | Built dashboard to serve at / (default: ui/dist). |
+| `--ui-dir` | PATH |  | Built dashboard to serve at / (default: the shipped one, or ui/dist). |
 | `--workers` | INTEGER 1..32 | 2 | Scans that may run at once. |
 | `--print-openapi` | flag | off | Print the OpenAPI document and exit. |
 | `--worker` | flag | off | Run queued scans only, no API (for CODEKAVACH_SERVER_JOB_MODE=queue). |

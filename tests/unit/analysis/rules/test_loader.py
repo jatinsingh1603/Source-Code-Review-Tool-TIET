@@ -16,6 +16,7 @@ from codekavach.analysis.rules.errors import (
     RuleFileTooLargeError,
     RuleLoadError,
     RulePackError,
+    RulePackNotFoundError,
     RulePathError,
     RuleShapeError,
     RuleYamlError,
@@ -245,8 +246,15 @@ def test_named_packs_come_from_the_rules_root(tmp_path: Path) -> None:
     ] == ["default"]
 
 
-def test_a_missing_named_pack_is_skipped_with_a_warning(tmp_path: Path) -> None:
-    assert load_packs(settings_with(rule_packs=["nope"]), rules_root=tmp_path) == []
+def test_a_missing_named_pack_is_an_error_and_never_a_quieter_scan(tmp_path: Path) -> None:
+    with pytest.raises(RulePackNotFoundError, match="nope: rule pack not found"):
+        load_packs(settings_with(rule_packs=["nope"]), rules_root=tmp_path)
+
+
+def test_an_installation_without_rules_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("codekavach.analysis.rules.loader.bundled", lambda _name: None)
+    with pytest.raises(RulePackNotFoundError, match="it has no rules"):
+        load_packs(settings_with(rule_packs=["default"]))
 
 
 def test_extra_rule_paths_are_loaded_and_confined(tmp_path: Path) -> None:

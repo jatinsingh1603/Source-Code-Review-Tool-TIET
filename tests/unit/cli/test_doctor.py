@@ -327,6 +327,7 @@ def test_everything_passes_or_is_skipped_on_a_clean_machine(cli: Cli, project: P
     assert {"engine:bandit", "engine:eslint-security", "engine:opengrep"} <= set(engines)
     assert list(statuses) == [
         *LOCAL_NAMES,
+        "rules:packs",
         *engines,
         "provider:mock:configured",
         "provider:mock:reachable",

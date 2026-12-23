@@ -17,6 +17,7 @@ from typing import Final
 
 import platformdirs
 
+from codekavach.core.resources import bundled
 from codekavach.server.auth.google import GoogleSso
 from codekavach.server.auth.google import from_env as google_from_env
 from codekavach.server.auth.oidc import OidcConfig
@@ -45,30 +46,15 @@ def default_data_dir() -> Path:
     return Path(platformdirs.user_data_dir("codekavach")) / "server"
 
 
-def repo_root() -> Path | None:
-    """The checkout this package runs from, when it runs from one (``fixtures/`` present)."""
-    here = Path(__file__).resolve()
-    for parent in here.parents:
-        if (parent / "fixtures" / "kavachbank").is_dir() and (parent / "pyproject.toml").is_file():
-            return parent
-    return None
-
-
 def default_ui_dir() -> Path | None:
-    """The built dashboard (``ui/dist``) of the checkout, when it exists."""
-    root = repo_root()
-    if root is not None and (root / "ui" / "dist" / "index.html").is_file():
-        return root / "ui" / "dist"
-    return None
+    """The built dashboard of the installed package or the checkout (``ui/dist``), if any."""
+    found = bundled("dashboard")
+    return found if found is not None and (found / "index.html").is_file() else None
 
 
 def sample_project_dir() -> Path | None:
-    """The KavachBank sample project shipped in ``fixtures/``."""
-    root = repo_root()
-    if root is not None:
-        return root / "fixtures" / "kavachbank"
-    candidate = Path.cwd() / "fixtures" / "kavachbank"
-    return candidate if candidate.is_dir() else None
+    """The KavachBank sample project of the installed package or the checkout, if any."""
+    return bundled("samples/kavachbank")
 
 
 @dataclass

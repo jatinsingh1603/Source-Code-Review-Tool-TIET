@@ -117,16 +117,21 @@ echo "==> creating ${PREFIX} with ${PY} from ${WHEELS}"
 
 echo "==> configuring"
 mkdir -p "${CONFIG_HOME}" && chmod 0700 "${CONFIG_HOME}"
-# An installed wheel has no checkout next to it, so the rule packs are copied beside the other
-# data and named in the new config.toml (engines.rule_paths).
-RULES="${DATA_HOME}/rules"
-mkdir -p "${RULES}" && cp -r rules/. "${RULES}/"
-echo "    rule packs copied to ${RULES}"
+# The rule packs are inside the wheel. An earlier installer copied them and named the copy in
+# config.toml; the same pack loaded twice is refused, so that line goes.
+if [ -f "${CONFIG_HOME}/config.toml" ] \
+    && grep -Fqx "rule_paths = [\"${DATA_HOME}/rules/mit\"]" "${CONFIG_HOME}/config.toml"; then
+    grep -Fvx "rule_paths = [\"${DATA_HOME}/rules/mit\"]" "${CONFIG_HOME}/config.toml" \
+        > "${CONFIG_HOME}/config.toml.new"
+    chmod 0600 "${CONFIG_HOME}/config.toml.new"
+    mv "${CONFIG_HOME}/config.toml.new" "${CONFIG_HOME}/config.toml"
+    echo "    ${CONFIG_HOME}/config.toml now uses the rule packs of the installed version"
+fi
 # The KavachBank fixture and its recorded answers, for the replay provider named below.
 SAMPLE="${DATA_HOME}/kavachbank"
 mkdir -p "${SAMPLE}" && cp -r fixtures/kavachbank/. "${SAMPLE}/"
 if [ ! -e "${CONFIG_HOME}/config.toml" ]; then
-    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n\n[engines]\nrule_paths = ["%s/mit"]\n\n[llm.providers.replay]\nkind = "replay"\ncassette_dir = "%s/cassettes"\n' "${RULES}" "${SAMPLE}" > "${CONFIG_HOME}/config.toml" )
+    ( umask 077; printf '# Written by the air-gapped installer.\nprofile = "airgapped"\n\n[llm.providers.replay]\nkind = "replay"\ncassette_dir = "%s/cassettes"\n' "${SAMPLE}" > "${CONFIG_HOME}/config.toml" )
     echo "    ${CONFIG_HOME}/config.toml makes the airgapped profile the default"
 elif ! grep -Eq '^[[:space:]]*profile[[:space:]]*=' "${CONFIG_HOME}/config.toml"; then
     echo "    ${CONFIG_HOME}/config.toml exists; add  profile = \"airgapped\"  to make it the default"

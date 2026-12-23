@@ -172,7 +172,7 @@ def test_without_pdf_only_the_shared_report_checks_remain(cli: Cli, project_dir:
     assert "provider:mock:configured" in names  # mock is always present
 
 
-def test_every_external_check_is_optional_and_the_categories_agree() -> None:
+def test_only_the_rule_packs_are_required_and_the_categories_agree() -> None:
     # airgapped (E39-02) is built only on request, so it is not among the always-built categories.
     assert {*doctor_checks.CATEGORIES, doctor_checks.AIRGAPPED} == set(doctor.EXTERNAL_CATEGORIES)
     assert {doctor_checks.AIRGAPPED} == doctor.ON_REQUEST_CATEGORIES
@@ -182,8 +182,19 @@ def test_every_external_check_is_optional_and_the_categories_agree() -> None:
         reporting={"formats": ["pdf"]},
     )
     checks = doctor_checks.external_checks(sample)
-    assert len(checks) == 1 + 4 + 3 + 2  # one engine, mock and p with two each, 3 + 2 reports
-    assert not any(check.required for check in checks)
+    assert (
+        len(checks) == 1 + 1 + 4 + 3 + 2
+    )  # rules, one engine, mock and p with two each, 3 + 2 reports
+    assert [check.name for check in checks if check.required] == ["rules:packs"]
+
+
+def test_a_missing_rule_pack_fails_the_doctor_and_is_named(cli: Cli, project: Path) -> None:
+    (project / "codekavach.toml").write_text('[engines]\nrule_packs = ["ghost"]\n', "utf-8")
+    result = run(cli, project, "--check", "rules:packs")
+    assert result.exit_code != 0
+    row = rows(result)["rules:packs"]
+    assert row["status"] == "fail"
+    assert row["summary"] == "ghost: rule pack not found in the shipped rules"
 
 
 def test_category_and_check_filters_reach_the_new_checks(

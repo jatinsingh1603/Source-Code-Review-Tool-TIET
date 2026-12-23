@@ -44,7 +44,9 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ] = None,
     ui_dir: Annotated[
         Path | None,
-        typer.Option("--ui-dir", help="Built dashboard to serve at / (default: ui/dist)."),
+        typer.Option(
+            "--ui-dir", help="Built dashboard to serve at / (default: the shipped one, or ui/dist)."
+        ),
     ] = None,
     workers: Annotated[
         int, typer.Option("--workers", min=1, max=32, help="Scans that may run at once.")

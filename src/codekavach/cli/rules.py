@@ -202,6 +202,12 @@ def test_command(
     if root is None:
         rules_root = default_rules_root()
         root = (rules_root.parent if rules_root else Path.cwd()) / "tests" / "fixtures" / "rules"
+        if not root.is_dir():  # an installed wheel carries the rules, not their test files
+            raise UsageError(
+                "the rule fixtures are not part of this installation; name a directory with "
+                "--fixtures",
+                code="rules_fixtures",
+            )
     packs = [item for item in _packs(ctx) if pack is None or item.id == pack]
     if update:
         matcher, _ = Matcher.for_packs(packs)

@@ -44,6 +44,7 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `secrets:keyring` | secrets | no | no | A usable OS keyring backend exists; no entry is read. |
 | `plugins:load` | plugins | no | no | Every allowed plugin loads. |
 | `plugins:pipeline` | plugins | no | no | The installed stages resolve into a valid order. |
+| `rules:packs` | rules | yes | no | Every pack in `engines.rule_packs` is found and loads. It fails when an installation lacks its rule packs, because a scan would then find less. |
 | `engine:<name>` | engines | no | no | One check per external engine named in `engines.enabled`, `engines.disabled` or `engines.options`, and per installed engine when `engines.enabled` is empty. |
 | `provider:<id>:configured` | providers | no | no | One check per enabled provider: its secret reference resolves, by availability only. |
 | `provider:<id>:reachable` | providers | no | yes, for a remote provider | One check per enabled provider: a constant probe answers. Runs only with `--probe-providers`. |
@@ -59,7 +60,7 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `airgapped:report-dependencies` | airgapped | yes | no | The libraries the formats in `reporting.formats` need import. |
 | `airgapped:vault-key` | airgapped | yes | no | The vault key source works without the network: a passphrase reference that resolves, or a usable OS keyring; `kms` fails. |
 | `airgapped:local-only` | airgapped | yes | no | The effective configuration needs no remote service: the selected provider is local, `llm.allow_remote` and `sca.online_lookup` are off, `sca.offline` is on and the GitHub integration is disabled. |
-| `<category>:settings` | engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
+| `<category>:settings` | rules, engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
 
 A check whose back end belongs to an epic that has not landed is `SKIP not available in this build`.
 

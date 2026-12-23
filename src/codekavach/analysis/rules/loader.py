@@ -27,6 +27,7 @@ from codekavach.analysis.rules.errors import (
     RuleFileTooLargeError,
     RuleLoadError,
     RulePackError,
+    RulePackNotFoundError,
     RulePathError,
     RuleShapeError,
     RuleYamlError,
@@ -41,6 +42,7 @@ from codekavach.analysis.rules.pack import (
 from codekavach.analysis.rules.validate import RuleCode, RuleIssue, validate_rules
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
+from codekavach.core.resources import bundled
 
 MAX_RULE_BYTES: Final = 1024 * 1024
 PACK_FILE: Final = "pack.yaml"
@@ -280,9 +282,8 @@ def load_pack(directory: Path) -> RulePack:
 
 
 def default_rules_root() -> Path | None:
-    """The ``rules/`` directory of a source checkout, or ``None`` when there is none."""
-    candidate = Path(__file__).resolve().parents[4] / "rules"
-    return candidate if candidate.is_dir() else None
+    """The shipped rule packs, of the installed package or the checkout, or ``None``."""
+    return bundled("rules")
 
 
 def licence_directories(rules_root: Path) -> list[Path]:
@@ -305,6 +306,29 @@ def _packs_of(path: Path) -> list[Path]:
     raise RulePathError(path, "is neither a pack nor a licence directory of packs")
 
 
+def named_packs(settings: Settings, rules_root: Path | None = None) -> list[Path]:
+    """The directory of every pack ``engines.rule_packs`` names; loads nothing.
+
+    Raises:
+        RulePackNotFoundError: a pack is not there. Leaving it out would report fewer findings
+            and look like a clean scan.
+    """
+    if not settings.engines.native.rules:
+        return []
+    root = rules_root if rules_root is not None else default_rules_root()
+    found: list[Path] = []
+    for name in settings.engines.rule_packs:
+        candidates = [d / "packs" / name for d in licence_directories(root)] if root else []
+        directory = next((item for item in candidates if (item / PACK_FILE).is_file()), None)
+        if directory is None:
+            where = (
+                "the shipped rules" if root is not None else "this installation: it has no rules"
+            )
+            raise RulePackNotFoundError(name, f"rule pack not found in {where}")
+        found.append(directory)
+    return found
+
+
 def load_packs(
     settings: Settings,
     *,
@@ -315,7 +339,8 @@ def load_packs(
 
     With ``engines.native.rules`` off, nothing is loaded. ``allowed_roots`` confines
     ``engines.rule_paths`` (an untrusted project passes its own root); a path that is a symlink
-    or resolves elsewhere raises ``RulePathError``. Needs no network.
+    or resolves elsewhere raises ``RulePathError``, and a named pack that is not there raises
+    ``RulePackNotFoundError``. Needs no network.
     """
     if not settings.engines.native.rules:
         return []
@@ -328,14 +353,8 @@ def load_packs(
             raise RuleLoadError(pack.id, "a pack with this id is already loaded")
         loaded[pack.id] = pack
 
-    root = rules_root if rules_root is not None else default_rules_root()
-    for name in settings.engines.rule_packs:
-        candidates = [d / "packs" / name for d in licence_directories(root)] if root else []
-        found = [item for item in candidates if (item / PACK_FILE).is_file()]
-        if not found:
-            _log.warning("rule_pack_not_found", pack=name)
-            continue
-        add(load_pack(found[0]))
+    for directory in named_packs(settings, rules_root):
+        add(load_pack(directory))
     for configured in settings.engines.rule_paths:
         path = Path(configured).expanduser().absolute()
         if path.is_symlink():

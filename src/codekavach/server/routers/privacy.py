@@ -20,8 +20,8 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-import codekavach
 from codekavach.core.log import get_logger
+from codekavach.core.resources import bundled
 from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.models import Project, ScanRow
 from codekavach.server.db.tenancy import visible, where_visible
@@ -38,7 +38,6 @@ _log = get_logger("codekavach.server.privacy")
 router = APIRouter(tags=["privacy"])
 ReadDep = Depends(require(Permission.read))
 LedgerDep = Depends(require(Permission.ledger_read))
-EXAMPLES: Final = Path(codekavach.__file__).resolve().parents[2] / "docs" / "examples"
 MAX_PREVIEW_FILES: Final = 200
 
 
@@ -235,8 +234,9 @@ def templates() -> list[dict[str, Any]]:
 
     found = [{"id": "server-default", "name": "Server default", "kind": "project",
               "editor": True, "toml": DEFAULT_POLICY, "source": "built in"}]  # fmt: skip
-    if EXAMPLES.is_dir():
-        for path in sorted(EXAMPLES.glob("*policy*.toml")):
+    examples = bundled("policy_examples")
+    if examples is not None:
+        for path in sorted(examples.glob("*policy*.toml")):
             text = path.read_text(encoding="utf-8")
             try:
                 load_document(text)

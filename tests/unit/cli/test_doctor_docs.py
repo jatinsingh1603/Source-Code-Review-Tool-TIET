@@ -73,6 +73,7 @@ def test_every_settings_driven_check_is_on_the_page_with_its_flags() -> None:
         assert network is check.needs_network, key
         seen.add(key)
     assert seen == {
+        "rules:packs",
         "engine:<name>",
         "provider:<id>:configured",
         "provider:<id>:reachable",

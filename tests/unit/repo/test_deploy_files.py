@@ -55,7 +55,12 @@ def test_dockerignore_excludes(pattern: str) -> None:
 
 def test_dockerignore_reincludes_only_safe_paths() -> None:
     reincluded = {line for line in _ignore_lines() if line.startswith("!")}
-    assert reincluded == {"!.env.example", "!docs/schemas", "!fixtures/kavachbank"}
+    assert reincluded == {
+        "!.env.example",
+        "!docs/schemas",
+        "!docs/examples",
+        "!fixtures/kavachbank",
+    }
 
 
 def test_every_base_image_is_pinned_by_digest() -> None:

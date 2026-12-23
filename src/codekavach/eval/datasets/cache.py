@@ -43,6 +43,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language
 from codekavach.core.models.location import CodeRegion
+from codekavach.core.resources import shipped_dir
 from codekavach.eval.datasets.layouts import Dataset, DatasetError, load_dataset
 from codekavach.eval.datasets.registry import DatasetSpec
 from codekavach.eval.groundtruth import GroundTruthItem, GroundTruthSet
@@ -120,10 +121,6 @@ def tree_sha256(root: Path) -> str:
     return digest.hexdigest()
 
 
-def _repo_root() -> Path:
-    return Path(__file__).resolve().parents[4]
-
-
 def ensure(
     spec: DatasetSpec,
     *,
@@ -141,16 +138,19 @@ def ensure(
             f"{spec.id} is access-controlled and is never downloaded: {spec.access_note}"
         )
     if spec.distribution == "in_repo":
-        return _ensure_in_repo(spec, settings, repo_root or _repo_root())
+        return _ensure_in_repo(spec, settings, repo_root)
     return _ensure_fetched(spec, settings, fetcher)
 
 
-def _ensure_in_repo(spec: DatasetSpec, settings: Settings, repo_root: Path) -> CorpusRoot:
+def _ensure_in_repo(spec: DatasetSpec, settings: Settings, repo_root: Path | None) -> CorpusRoot:
     if spec.in_repo_path is None:
         raise CorpusError(f"{spec.id} is in_repo but names no path")
-    path = (repo_root / spec.in_repo_path).resolve()
-    if not path.is_dir():
-        raise CorpusError(f"{spec.id} is not in this checkout (expected {spec.in_repo_path})")
+    found = repo_root / spec.in_repo_path if repo_root else shipped_dir(spec.in_repo_path)
+    if found is None or not found.is_dir():
+        raise CorpusError(
+            f"{spec.id} is not in this installation (a checkout has it at {spec.in_repo_path})"
+        )
+    path = found.resolve()
     sha = tree_sha256(path)
     meta = cache_root(settings) / spec.id / sha[:12]
     root = CorpusRoot(spec.id, path, meta, sha, cache_hit=(meta / SOURCE_FILE).is_file())

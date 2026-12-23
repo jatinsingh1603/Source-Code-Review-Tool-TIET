@@ -28,6 +28,8 @@ from typing import Any, Final, Literal
 
 import yaml
 
+from codekavach.core.resources import checkout_root, shipped_dir
+
 Kind = Literal["vulnerability", "safe"]
 TRUTH_FILE: Final = "ground-truth.json"
 MANIFEST: Final = Path("ground-truth") / "manifest.yaml"
@@ -129,6 +131,11 @@ class Dataset:
         )
 
 
+def _checkout() -> list[Path]:
+    root = checkout_root()
+    return [root] if root is not None else []
+
+
 def resolve_dataset(name_or_path: str, *, repo_root: Path | None = None) -> Dataset:
     """Load a dataset by name (a fixture of the checkout) or by directory.
 
@@ -139,12 +146,15 @@ def resolve_dataset(name_or_path: str, *, repo_root: Path | None = None) -> Data
     if candidate.is_dir():
         return load_dataset(candidate)
     roots = [repo_root] if repo_root else []
-    roots += [Path.cwd(), *Path.cwd().parents, Path(__file__).resolve().parents[4]]
+    roots += [Path.cwd(), *Path.cwd().parents, *_checkout()]
     for root in roots:
         for sub in ("fixtures", "datasets", "data/datasets"):
             found = root / sub / name_or_path
             if found.is_dir():
                 return load_dataset(found)
+    shipped = shipped_dir(f"fixtures/{name_or_path}")
+    if shipped is not None:
+        return load_dataset(shipped)
     raise DatasetError(f"dataset {name_or_path!r} not found (give a directory or a fixture name)")
 
 

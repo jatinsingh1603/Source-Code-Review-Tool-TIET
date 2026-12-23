@@ -93,21 +93,22 @@ Write-Host '==> configuring'
 New-Item -ItemType Directory -Force -Path $ConfigHome | Out-Null
 # The Windows equivalent of mode 0700: inheritance off, full control for the current user only.
 & icacls $ConfigHome /inheritance:r /grant:r "$($env:USERNAME):(OI)(CI)F" | Out-Null
-# An installed wheel has no checkout next to it, so the rule packs are copied beside the other
-# data and named in the new config.toml (engines.rule_paths).
-$Rules = Join-Path $DataHome 'rules'
-New-Item -ItemType Directory -Force -Path $Rules | Out-Null
-Copy-Item -Recurse -Force -Path (Join-Path $Here 'rules\*') -Destination $Rules
-Write-Host "    rule packs copied to $Rules"
 # The KavachBank fixture and its recorded answers, for the replay provider named below.
 $Sample = Join-Path $DataHome 'kavachbank'
 New-Item -ItemType Directory -Force -Path $Sample | Out-Null
 Copy-Item -Recurse -Force -Path (Join-Path $Here 'fixtures\kavachbank\*') -Destination $Sample
 $config = Join-Path $ConfigHome 'config.toml'
+# The rule packs are inside the wheel. An earlier installer copied them and named the copy in
+# config.toml; the same pack loaded twice is refused, so that line goes.
+$oldRules = 'rule_paths = ["' + ((Join-Path $DataHome 'rules') -replace '\\', '/') + '/mit"]'
+if ((Test-Path -LiteralPath $config) -and ((Get-Content -LiteralPath $config) -contains $oldRules)) {
+    $kept = Get-Content -LiteralPath $config | Where-Object { $_ -ne $oldRules }
+    Set-Content -LiteralPath $config -Encoding utf8 -Value $kept
+    Write-Host "    $config now uses the rule packs of the installed version"
+}
 if (-not (Test-Path -LiteralPath $config)) {
-    $toml = ($Rules -replace '\\', '/') + '/mit'
     $tapes = ($Sample -replace '\\', '/') + '/cassettes'
-    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`"`n`n[engines]`nrule_paths = [`"$toml`"]`n`n[llm.providers.replay]`nkind = `"replay`"`ncassette_dir = `"$tapes`""
+    Set-Content -LiteralPath $config -Encoding utf8 -Value "# Written by the air-gapped installer.`nprofile = `"airgapped`"`n`n[llm.providers.replay]`nkind = `"replay`"`ncassette_dir = `"$tapes`""
     Write-Host "    $config makes the airgapped profile the default"
 } elseif (-not (Select-String -LiteralPath $config -Pattern '^\s*profile\s*=' -Quiet)) {
     Write-Host "    $config exists; add  profile = `"airgapped`"  to make it the default"

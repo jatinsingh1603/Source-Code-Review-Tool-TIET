@@ -294,6 +294,21 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
     )
 
 
+def _check_rule_packs(cli_ctx: "CliContext") -> None:
+    """Refuse to scan when a configured rule pack is missing: the result would look too clean."""
+    from codekavach.analysis.rules.errors import RulePackNotFoundError  # noqa: PLC0415
+    from codekavach.analysis.rules.loader import named_packs  # noqa: PLC0415
+
+    try:
+        named_packs(cli_ctx.settings)
+    except RulePackNotFoundError as error:
+        raise UsageError(
+            str(error),
+            code="rule_pack_not_found",
+            hint="reinstall CodeKavach, or correct engines.rule_packs",
+        ) from None
+
+
 def _announce_fallback(out: Output, provider: ProviderChoice) -> None:
     """Say before the scan that no model will review it, and what to do about that."""
     from codekavach.core.notices import fallback_notice  # noqa: PLC0415
@@ -775,6 +790,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         ),
     )
     out = get_output(ctx)
+    _check_rule_packs(cli_ctx)
     provider = resolve_provider(cli_ctx)
     maybe_show_first_run_notice(ctx)
     _announce_fallback(out, provider)

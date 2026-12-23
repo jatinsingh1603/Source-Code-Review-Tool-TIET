@@ -41,7 +41,7 @@ $ uv sync --extra server --extra reports
 $ CODEKAVACH_ADMIN_PASSWORD=... uv run codekavach serve --host 127.0.0.1 --port 8080
 ```
 
-Build the dashboard once with `cd ui && npm ci && npm run build`; `serve` finds `ui/dist` in a checkout, or take `--ui-dir`. Interactive API documentation is at `/api/docs`.
+The release wheel and the server image carry the dashboard. In a checkout, build it once with `cd ui && npm ci && npm run build`; `serve` finds `ui/dist`, or take `--ui-dir`. Interactive API documentation is at `/api/docs`.
 
 ## 2. Users and roles
 

@@ -10,8 +10,8 @@
 │ --port                   <int range> [1<=x<=65535]  Port. [default: 8080]                        │
 │ --data-dir               <path>                     Server data directory (database, scans,      │
 │                                                     uploads).                                    │
-│ --ui-dir                 <path>                     Built dashboard to serve at / (default:      │
-│                                                     ui/dist).                                    │
+│ --ui-dir                 <path>                     Built dashboard to serve at / (default: the  │
+│                                                     shipped one, or ui/dist).                    │
 │ --workers                <int range> [1<=x<=32]     Scans that may run at once. [default: 2]     │
 │ --print-openapi                                     Print the OpenAPI document and exit.         │
 │ --worker                                            Run queued scans only, no API (for           │

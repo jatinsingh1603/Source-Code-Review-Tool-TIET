@@ -32,6 +32,7 @@ from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.resources import BUNDLED, bundled, checkout_root
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.egress.ledger import open_reader
@@ -91,7 +92,7 @@ class DemoReport:
 
 
 def resolve_fixture(fixture: str) -> Path:
-    """The directory of ``fixture``: a path as given, or ``fixtures/<name>`` of a checkout.
+    """The directory of ``fixture``: a path as given, a shipped sample, or a checkout's fixture.
 
     Raises:
         UsageError: ``fixture_not_found`` when no such directory exists.
@@ -99,13 +100,15 @@ def resolve_fixture(fixture: str) -> Path:
     candidate = Path(fixture).expanduser()
     if candidate.is_dir():
         return candidate.resolve()
-    roots = [Path.cwd(), *Path.cwd().parents, Path(__file__).resolve().parents[3]]
-    for root in roots:
-        found = root / "fixtures" / fixture
-        if found.is_dir():
-            return found.resolve()
+    if f"samples/{fixture}" in BUNDLED:
+        shipped = bundled(f"samples/{fixture}")
+        if shipped is not None:
+            return shipped.resolve()
+    root = checkout_root()
+    if root is not None and (root / "fixtures" / fixture).is_dir():
+        return (root / "fixtures" / fixture).resolve()
     raise UsageError(
-        f"the demo fixture {fixture!r} was not found; run from a checkout or pass a path",
+        f"the sample project {fixture!r} was not found; pass the path of a directory",
         code="fixture_not_found",
     )
 

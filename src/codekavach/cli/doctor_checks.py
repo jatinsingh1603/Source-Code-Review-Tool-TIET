@@ -88,7 +88,9 @@ if TYPE_CHECKING:
 ENGINES: Final = "engines"
 PROVIDERS: Final = "providers"
 REPORT: Final = "report"
-CATEGORIES: Final = (ENGINES, PROVIDERS, REPORT)
+RULES: Final = "rules"
+CATEGORIES: Final = (RULES, ENGINES, PROVIDERS, REPORT)
+PACKS_HINT: Final = "reinstall CodeKavach, or correct engines.rule_packs"
 ENGINE_GROUP: Final = "codekavach.engines"
 PROBE_HINT: Final = "use --probe-providers"
 UNSELECTED: Final = "not in engines.enabled"
@@ -577,9 +579,20 @@ def report_checks(settings: "Settings") -> list[Check]:
     return checks
 
 
+def rule_checks(settings: "Settings") -> list[Check]:
+    """``rules:packs``: required, because a scan without its rule packs finds less."""
+    probe = _rule_packs_probe(settings)
+    return [LocalCheck("rules:packs", RULES, probe, required=True, remediation=PACKS_HINT)]
+
+
 def external_checks(settings: "Settings", plan: ProbePlan | None = None) -> list[Check]:
-    """The checks of this module for ``settings``, in the order engines, providers, report."""
-    return [*engine_checks(settings), *provider_checks(settings, plan), *report_checks(settings)]
+    """The checks of this module for ``settings``: rules, engines, providers, then report."""
+    return [
+        *rule_checks(settings),
+        *engine_checks(settings),
+        *provider_checks(settings, plan),
+        *report_checks(settings),
+    ]
 
 
 def settings_unavailable(extra: Sequence[str] = ()) -> list[Check]:
@@ -734,22 +747,19 @@ def _grammars_probe(settings: "Settings") -> Probe:
 
 def _rule_packs_probe(settings: "Settings") -> Probe:
     def probe(_ctx: CliContext) -> Outcome:
+        from codekavach.analysis.rules.errors import RulePackNotFoundError  # noqa: PLC0415
         from codekavach.analysis.rules.loader import load_packs  # noqa: PLC0415
 
         if not settings.engines.native.rules:
             return Outcome(CheckStatus.PASS, "native rules are off; no pack is needed")
+        wanted = list(settings.engines.rule_packs)
         try:
             packs = load_packs(settings)
+        except RulePackNotFoundError as error:
+            return Outcome(CheckStatus.FAIL, str(error), {"configured": [*wanted]})
         except Exception as error:  # noqa: BLE001 - reported by class name only
             return Outcome(CheckStatus.FAIL, f"rule packs do not load: {type(error).__name__}")
         ids: list[JsonValue] = [pack.id for pack in packs]
-        wanted = list(settings.engines.rule_packs)
-        if wanted and len(packs) < len(wanted):
-            return Outcome(
-                CheckStatus.FAIL,
-                f"{len(packs)} of {len(wanted)} configured rule pack(s) found",
-                {"loaded": ids, "configured": [*wanted]},
-            )
         if not packs and not settings.engines.rule_paths:
             return Outcome(CheckStatus.FAIL, "no rule pack is configured or found", {"loaded": ids})
         return Outcome(CheckStatus.PASS, f"{len(packs)} rule pack(s) load", {"loaded": ids})
@@ -912,7 +922,7 @@ def airgapped_checks(settings: "Settings") -> list[Check]:
     return [
         _airgapped("grammars", _grammars_probe(settings), "uv sync --all-extras on a connected "
                    "machine, or reinstall from the bundle"),
-        _airgapped("rule-packs", _rule_packs_probe(settings), "copy rules/ from the bundle"),
+        _airgapped("rule-packs", _rule_packs_probe(settings), PACKS_HINT),
         _airgapped("mapping-tables", _mapping_tables, "copy data/ from the bundle, or set "
                    "CODEKAVACH_DATA_DIR"),
         _airgapped("osv-snapshot", _osv_probe(settings), "copy the bundle's sca/ snapshot and set "

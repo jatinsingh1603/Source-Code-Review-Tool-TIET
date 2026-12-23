@@ -18,6 +18,7 @@ from hypothesis import strategies as st
 from tools.bundle import build_bundle as bb
 from tools.bundle import verify_bundle as vb
 
+from codekavach.analysis.rules.loader import load_packs
 from codekavach.config.models.root import Settings
 
 REPO = Path(__file__).resolve().parents[3]
@@ -405,21 +406,24 @@ def test_any_single_character_change_of_a_hash_fails(
     ]
 
 
-def test_the_installer_config_loads_the_rule_packs_and_the_replay_answers(tmp_path: Path) -> None:
-    """install.sh writes a valid config.toml naming the copied rules and cassettes (#288)."""
+def test_the_installer_config_loads_the_shipped_rules_and_the_replay_answers(
+    tmp_path: Path,
+) -> None:
+    """install.sh writes a valid config.toml: the wheel's rule packs and the cassettes (#288)."""
     script = (REPO / "deploy" / "bundle" / "install.sh").read_text(encoding="utf-8")
     found = re.search(r"printf '(# Written by the air-gapped installer\.[^']*)'", script)
     assert found is not None
-    rules, sample = tmp_path / "rules", tmp_path / "kavachbank"
-    text = found.group(1).replace("\\n", "\n") % (rules, sample)
+    text = found.group(1).replace("\\n", "\n") % (tmp_path / "kavachbank")
     data = tomllib.loads(text)
     settings = Settings.model_validate({k: v for k, v in data.items() if k != "profile"})
     assert data["profile"] == "airgapped"
-    assert [Path(p) for p in settings.engines.rule_paths] == [rules / "mit"]
+    assert settings.engines.rule_paths == []
+    assert [pack.id for pack in load_packs(settings)] == ["default"]
     replay = settings.llm.providers["replay"]
     assert replay.kind.value == "replay"
     ps1 = (REPO / "deploy" / "bundle" / "install.ps1").read_text(encoding="utf-8")
     assert "[llm.providers.replay]" in ps1 and "cassette_dir" in ps1
+    assert "[engines]" not in ps1
     assert (
         "--provider replay --fail-on none" in script and "--provider replay --fail-on none" in ps1
     )

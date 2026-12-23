@@ -48,6 +48,12 @@ class RulePathError(RuleLoadError):
     code = "path"
 
 
+class RulePackNotFoundError(RuleLoadError):
+    """A pack named by ``engines.rule_packs`` is not there: a scan would silently look for less."""
+
+    code = "pack_not_found"
+
+
 class RulePackError(RuleLoadError):
     """A pack has validation issues; ``issues`` lists them."""
 

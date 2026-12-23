@@ -20,10 +20,10 @@ from pathlib import Path
 from typing import Final
 
 from codekavach.analysis.rules.dsl import RuleDef
-from codekavach.analysis.rules.loader import load_pack
+from codekavach.analysis.rules.loader import default_rules_root, load_pack
 
 ROOT: Final = Path(__file__).resolve().parents[4]
-DEFAULT_PACK: Final = ROOT / "rules" / "mit" / "packs" / "default"
+DEFAULT_PACK: Final = (default_rules_root() or ROOT / "rules") / "mit" / "packs" / "default"
 DOCUMENT: Final = ROOT / "docs" / "reference" / "rule-coverage.md"
 
 OWASP_2021: Final = (

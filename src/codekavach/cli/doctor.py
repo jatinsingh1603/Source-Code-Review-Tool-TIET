@@ -73,7 +73,13 @@ REQUIRED_GRAMMARS: Final = ("python", "javascript")
 OPTIONAL_GRAMMARS: Final = (
     "typescript", "java", "go", "kotlin", "php", "csharp", "ruby", "c", "cpp",
 )  # fmt: skip
-EXTERNAL_CATEGORIES: Final = ("engines", "providers", "report", "airgapped")  # from the settings
+EXTERNAL_CATEGORIES: Final = (
+    "rules",
+    "engines",
+    "providers",
+    "report",
+    "airgapped",
+)  # from the settings
 # Built only when asked for (``--category airgapped`` or an ``airgapped:`` check name), because a
 # connected development machine is not expected to pass them.
 ON_REQUEST_CATEGORIES: Final = frozenset({"airgapped"})

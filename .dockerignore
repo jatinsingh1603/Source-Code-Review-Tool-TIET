@@ -49,7 +49,8 @@ ui/node_modules
 ui/dist
 **/node_modules
 
-# Not needed at run time: tests, evaluation datasets, documentation (schemas excepted)
+# Not needed at run time: tests, evaluation datasets, documentation (schemas and
+# example policies excepted)
 tests
 eval-data
 datasets
@@ -58,6 +59,7 @@ action
 tools
 docs
 !docs/schemas
+!docs/examples
 fixtures/*
 !fixtures/kavachbank
 deploy/bundle/out
