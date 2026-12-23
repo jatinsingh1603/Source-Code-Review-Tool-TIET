@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAudit, useCreateUser, useHealth, useOptional, useProviders, useSettings, useUsers, useVersion } from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
 import { qk } from "@/api/queries";
-import { ROLES, type AuditEvent, type PersonalToken, type Role, type User } from "@/api/types";
+import { ROLES, type AuditEvent, type PersonalToken, type Role, type Tenant, type User, type VaultKeyChoice } from "@/api/types";
 import { roleLabel } from "@/lib/permissions";
 import { auditTarget, fmtBytesText, fmtDate, fmtInt, fmtShort, LEVEL_NAME } from "@/lib/display";
 import {
@@ -23,6 +23,7 @@ import {
   Input,
   MoreLink,
   PageHeader,
+  Select,
   Skeleton,
   SkeletonRows,
   StatusDot,
@@ -745,6 +746,112 @@ function OrgsPanel() {
   );
 }
 
+type Custody = Tenant["vault_key_custody"];
+type VaultKeyForm = { custody: Custody; ref: string; keyId: string };
+const OWN_KEY: VaultKeyForm = { custody: "operator", ref: "", keyId: "" };
+const CUSTODY_LABEL: Record<Custody, () => string> = {
+  operator: () => t("adminPage.custody_operator"),
+  tenant_passphrase: () => t("adminPage.custody_tenant_passphrase"),
+  external_kms: () => t("adminPage.custody_external_kms"),
+};
+const CUSTODY_HELP: Record<Custody, () => string> = {
+  operator: () => t("adminPage.custody_operator_help"),
+  tenant_passphrase: () => t("adminPage.custody_tenant_passphrase_help"),
+  external_kms: () => t("adminPage.custody_external_kms_help"),
+};
+
+/** The form as the server takes it: only what the chosen custody uses. */
+function vaultKeyBody({ custody, ref, keyId }: VaultKeyForm): VaultKeyChoice {
+  return {
+    ...(custody === "operator" ? {} : { vault_key_custody: custody }),
+    ...(custody !== "tenant_passphrase" && ref.trim() ? { vault_key_ref: ref.trim() } : {}),
+    ...(custody === "external_kms" ? { vault_key_id: keyId.trim() } : {}),
+  };
+}
+
+const vaultKeyComplete = (form: VaultKeyForm) =>
+  form.custody !== "external_kms" || Boolean(form.ref.trim() && form.keyId.trim());
+
+function VaultKeyFields({ form, onChange }: { form: VaultKeyForm; onChange: (form: VaultKeyForm) => void }) {
+  return (
+    <>
+      <Field label={t("adminPage.vault_key_custody")} help={CUSTODY_HELP[form.custody]()}>
+        {(id, d) => (
+          <Select id={id} aria-describedby={d} value={form.custody} onChange={(e) => onChange({ ...form, custody: e.target.value as Custody })}>
+            {(Object.keys(CUSTODY_LABEL) as Custody[]).map((custody) => (
+              <option key={custody} value={custody}>
+                {CUSTODY_LABEL[custody]()}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {form.custody === "external_kms" && (
+        <Field label={t("adminPage.vault_key_id")}>
+          {(id, d) => <Input id={id} aria-describedby={d} value={form.keyId} onChange={(e) => onChange({ ...form, keyId: e.target.value })} autoComplete="off" mono />}
+        </Field>
+      )}
+      {form.custody !== "tenant_passphrase" && (
+        <Field
+          label={form.custody === "external_kms" ? t("adminPage.vault_key_credential") : t("adminPage.vault_key_passphrase_ref")}
+          help={t("adminPage.vault_key_ref_help")}
+        >
+          {(id, d) => <Input id={id} aria-describedby={d} value={form.ref} onChange={(e) => onChange({ ...form, ref: e.target.value })} autoComplete="off" mono />}
+        </Field>
+      )}
+    </>
+  );
+}
+
+/** Change who holds the vault key of one organisation's new scans. */
+function VaultKeyDialog({ org, onClose }: { org: Tenant; onClose: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [form, setForm] = useState<VaultKeyForm>({ custody: org.vault_key_custody, ref: org.vault_key_ref ?? "", keyId: org.vault_key_id ?? "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await endpoints.setVaultKey(org.id, { vault_key_custody: form.custody, ...vaultKeyBody(form) });
+      void qc.invalidateQueries({ queryKey: ["optional", "orgs"] });
+      toast.success(t("adminPage.vault_key_changed"), org.name);
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("adminPage.vault_key_not_changed"));
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t("adminPage.vault_key_of", { name: org.name })}
+      description={t("adminPage.vault_key_new_scans")}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t("adminPage.vault_key_cancel")}
+          </Button>
+          <Button variant="primary" loading={busy} disabled={!vaultKeyComplete(form)} onClick={() => void save()}>
+            {t("adminPage.vault_key_save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack s12">
+        {error && (
+          <div className="banner bad sm" role="alert">
+            {error}
+          </div>
+        )}
+        <VaultKeyFields form={form} onChange={setForm} />
+      </div>
+    </Dialog>
+  );
+}
+
 /** Organisations (tenants) the admin belongs to, and a form to add one. */
 export function TenantsCard() {
   const q = useOptional("orgs", endpoints.orgs);
@@ -752,16 +859,19 @@ export function TenantsCard() {
   const qc = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useState({ name: "", slug: "" });
+  const [vaultKey, setVaultKey] = useState(OWN_KEY);
+  const [changing, setChanging] = useState<Tenant | null>(null);
   const [busy, setBusy] = useState(false);
   const slugOk = /^[a-z0-9][a-z0-9-]{1,62}$/.test(form.slug);
   const create = () => {
     setBusy(true);
     void endpoints
-      .createOrg({ name: form.name.trim(), slug: form.slug })
+      .createOrg({ name: form.name.trim(), slug: form.slug, ...vaultKeyBody(vaultKey) })
       .then(
-        (t) => {
-          toast.success("Organisation added", `${t.name} (${t.slug}). You are its admin.`);
+        (org) => {
+          toast.success("Organisation added", `${org.name} (${org.slug}). You are its admin.`);
           setForm({ name: "", slug: "" });
+          setVaultKey(OWN_KEY);
           void qc.invalidateQueries({ queryKey: ["optional", "orgs"] });
         },
         (e: Error) => toast.error("Not added", e.message),
@@ -779,18 +889,23 @@ export function TenantsCard() {
       ) : tenants.length === 0 ? (
         <Empty title={t("adminPage.one_organisation")}>{t("adminPage.this_server_has_only_its")}</Empty>
       ) : (
-        tenants.map((t) => (
-          <div className="guard" key={t.id}>
+        tenants.map((org) => (
+          <div className="guard" key={org.id}>
             <span className="gt">
               <b className="sm" style={{ color: "var(--text)" }}>
-                {t.name}
+                {org.name}
               </b>
               <br />
               <span className="mono xs">
-                {t.slug} · vault key: {t.vault_key_custody.replace(/_/g, " ")}
+                {org.slug} · {t("adminPage.vault_key_held", { by: CUSTODY_LABEL[org.vault_key_custody]() })}
               </span>
             </span>
-            <span className="xs faint">{t.role ? roleLabel(t.role as Role) : ""}</span>
+            <span className="xs faint">{org.role ? roleLabel(org.role as Role) : ""}</span>
+            {mayAdd && (
+              <Button size="sm" onClick={() => setChanging(org)} aria-label={t("adminPage.change_vault_key_of", { name: org.name })}>
+                {t("adminPage.change_vault_key")}
+              </Button>
+            )}
           </div>
         ))
       )}
@@ -803,14 +918,16 @@ export function TenantsCard() {
             <Field label={t("adminPage.short_name")} help={t("adminPage.lower_case_letters_digits_and")} error={form.slug && !slugOk ? "Use 2 to 63 lower-case letters, digits or hyphens." : undefined}>
               {(id, d) => <Input id={id} aria-describedby={d} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} autoComplete="off" mono />}
             </Field>
+            <VaultKeyFields form={vaultKey} onChange={setVaultKey} />
           </div>
           <div>
-            <Button loading={busy} disabled={!form.name.trim() || !slugOk} onClick={create}>
+            <Button loading={busy} disabled={!form.name.trim() || !slugOk || !vaultKeyComplete(vaultKey)} onClick={create}>
               Add organisation
             </Button>
           </div>
         </>
       )}
+      {changing && <VaultKeyDialog org={changing} onClose={() => setChanging(null)} />}
       <p className="xs faint">{t("adminPage.projects_scans_and_findings_of")}</p>
     </div>
   );

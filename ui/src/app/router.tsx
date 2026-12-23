@@ -2,6 +2,7 @@ import { lazy, useEffect, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, Outlet, useRouteError } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { Content, ErrorBanner, ToastProvider } from "@/components/ui";
+import { VaultPassphrasePrompt } from "@/app/VaultPassphrasePrompt";
 import type { Permission } from "@/lib/permissions";
 import { BASE_PATH } from "@/lib/env";
 import { RequireAuth, RequirePermission, SessionProvider } from "./session";
@@ -37,6 +38,7 @@ function Root() {
     <ToastProvider>
       <SessionProvider>
         <Outlet />
+        <VaultPassphrasePrompt />
       </SessionProvider>
     </ToastProvider>
   );

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { ApiError } from "@/api/client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { SealedKeys, TenantsCard } from "@/pages/AdminPage";
 import { calls, renderPage, serveApi } from "./support/page";
 
@@ -28,6 +29,53 @@ describe("Admin organisations and sealed provider keys", () => {
     fireEvent.change(screen.getByLabelText(/Short name/), { target: { value: "acme" } });
     fireEvent.click(add);
     await waitFor(() => expect(created).toEqual([{ name: "Acme", slug: "acme" }]));
+  });
+
+  it("adds an organisation that holds its own vault key, and changes who holds one", async () => {
+    const created: Record<string, unknown>[] = [];
+    const changed: Record<string, unknown>[] = [];
+    const acme = { id: "tenant_acme", name: "Acme", slug: "acme", vault_key_custody: "tenant_passphrase", role: "admin" };
+    await serveApi({
+      "GET /orgs": [acme],
+      "POST /orgs": (body: Record<string, unknown>) => {
+        created.push(body);
+        return { ...acme, id: "tenant_x", name: body.name, slug: body.slug };
+      },
+      "PUT /orgs/tenant_acme/vault-key": (body: Record<string, unknown>) => {
+        changed.push(body);
+        if (body.vault_key_custody === "operator") return acme;
+        throw new ApiError(400, "custody_unavailable", "This server has no key-management service.");
+      },
+    });
+    renderPage(<TenantsCard />);
+    expect(await screen.findByText(/vault key held by a passphrase the organisation keeps/)).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Beta" } });
+    fireEvent.change(screen.getByLabelText(/Short name/), { target: { value: "beta" } });
+    fireEvent.change(screen.getByLabelText("Vault key held by"), { target: { value: "external_kms" } });
+    const add = screen.getByRole("button", { name: "Add organisation" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true); // the service needs a key and a credential
+    fireEvent.change(screen.getByLabelText("Key name in the service"), { target: { value: "beta-vault" } });
+    fireEvent.change(screen.getByLabelText("Credential reference"), { target: { value: "env:BETA_KMS" } });
+    fireEvent.click(add);
+    await waitFor(() =>
+      expect(created).toEqual([
+        { name: "Beta", slug: "beta", vault_key_custody: "external_kms", vault_key_ref: "env:BETA_KMS", vault_key_id: "beta-vault" },
+      ]),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Change the vault key of Acme" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const custody = dialog.getByLabelText("Vault key held by");
+    fireEvent.change(custody, { target: { value: "external_kms" } });
+    fireEvent.change(dialog.getByLabelText("Key name in the service"), { target: { value: "acme" } });
+    fireEvent.change(dialog.getByLabelText("Credential reference"), { target: { value: "env:ACME_KMS" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    expect((await dialog.findByRole("alert")).textContent).toContain("no key-management service");
+    fireEvent.change(custody, { target: { value: "operator" } });
+    fireEvent.change(dialog.getByLabelText(/Separate passphrase/), { target: { value: "" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(changed[1]).toEqual({ vault_key_custody: "operator" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("saves a key and shows only its fingerprint", async () => {

@@ -7,6 +7,9 @@ import { Icon } from "./Icon";
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+/** Open panels, the topmost last: only that one answers the keyboard. */
+const openTraps: object[] = [];
+
 /** Traps focus inside `ref` while open and restores it to the opener on close. */
 export function useFocusTrap(open: boolean, ref: React.RefObject<HTMLElement>, onClose: () => void) {
   const onCloseRef = useRef(onClose);
@@ -23,7 +26,10 @@ export function useFocusTrap(open: boolean, ref: React.RefObject<HTMLElement>, o
       ) ??
       node?.querySelector<HTMLElement>(FOCUSABLE);
     (first ?? node)?.focus();
+    const trap = {};
+    openTraps.push(trap);
     const onKey = (e: KeyboardEvent) => {
+      if (openTraps[openTraps.length - 1] !== trap) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();
@@ -47,6 +53,7 @@ export function useFocusTrap(open: boolean, ref: React.RefObject<HTMLElement>, o
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
+      openTraps.splice(openTraps.indexOf(trap), 1);
       document.body.style.overflow = prevOverflow;
       // Back to the opener; when the dialog's action removed or disabled it
       // (a bulk bar that goes once the selection is cleared), to the page.

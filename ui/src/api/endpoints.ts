@@ -45,6 +45,7 @@ import type {
   KeyTarget,
   SealedKey,
   Tenant,
+  VaultKeyChoice,
   Trends,
   SavedView,
   SystemHealth,
@@ -106,7 +107,8 @@ export const endpoints = {
   trends: (projectId?: string) => optional(api.get<Trends>("/trends", { project_id: projectId })),
   sweepRetention: () => api.post<RetentionSweep>("/retention/sweep"),
   orgs: () => optional(api.get<Tenant[]>("/orgs")),
-  createOrg: (body: { name: string; slug: string }) => api.post<Tenant>("/orgs", body),
+  createOrg: (body: { name: string; slug: string } & VaultKeyChoice) => api.post<Tenant>("/orgs", body),
+  setVaultKey: (id: string, body: VaultKeyChoice) => api.put<Tenant>(`/orgs/${enc(id)}/vault-key`, body),
   sealedKeys: () => optional(api.get<SealedKey[]>("/providers/keys")),
   sealedKeyTargets: () => optional(api.get<KeyTarget[]>("/providers/keys/targets")),
   putSealedKey: (providerId: string, apiKey: string, model?: string) =>

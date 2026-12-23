@@ -820,8 +820,16 @@ export interface Tenant {
   slug: string;
   vault_key_custody: "operator" | "tenant_passphrase" | "external_kms";
   vault_key_ref?: string | null;
+  vault_key_id?: string | null;
   created_at?: string | null;
   role?: string | null;
+}
+
+/** Who holds the key of an organisation's vaults; the server refuses what it cannot honour. */
+export interface VaultKeyChoice {
+  vault_key_custody?: Tenant["vault_key_custody"];
+  vault_key_ref?: string;
+  vault_key_id?: string;
 }
 
 /** A provider key sealed by the server: never the key, only whether it is stored. */

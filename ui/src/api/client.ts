@@ -7,6 +7,9 @@
  *   mapped to a typed `ApiError`.
  * - 401 triggers the registered unauthorised handler (route to login);
  *   429 surfaces the `Retry-After` hint.
+ * - An organisation may keep the passphrase of its vaults to itself. A request the
+ *   server refuses for want of it asks the user once and is sent again; the
+ *   passphrase stays in this object, so a reload or signing out forgets it.
  * - In mock mode every call is answered by the in-browser mock backend.
  */
 import { isMockMode } from "@/lib/env";
@@ -171,6 +174,10 @@ export type RequestOptions = {
   raw?: boolean;
 };
 
+/** Why the vault passphrase is asked for: to start a scan (chosen now), or to open one. */
+export type PassphraseAsk = { starting: boolean; wrong: boolean };
+export type PassphraseHandler = (ask: PassphraseAsk) => Promise<string | null>;
+
 export type MockHandler = (method: string, path: string, opts: RequestOptions) => Promise<unknown>;
 
 type FetchLike = typeof fetch;
@@ -188,6 +195,9 @@ export class ApiClient {
   private unauthorisedHandler: (() => void) | null = null;
   private passwordChangeHandler: (() => void) | null = null;
   private mock: MockHandler | null = null;
+  private vaultPassphrase: string | null = null;
+  private passphraseHandler: PassphraseHandler | null = null;
+  private asking: Promise<string | null> | null = null;
 
   constructor(
     private readonly fetchImpl: FetchLike = (...a) => fetch(...a),
@@ -215,6 +225,7 @@ export class ApiClient {
   /** Store the session token; `remember` also keeps it across browser restarts ("Remember this device"). */
   setToken(token: string | null, remember = false): void {
     this.token = token;
+    if (!token) this.vaultPassphrase = null;
     try {
       if (token) this.storage?.setItem(TOKEN_KEY, token);
       else this.storage?.removeItem(TOKEN_KEY);
@@ -234,6 +245,19 @@ export class ApiClient {
     this.passwordChangeHandler = handler;
   }
 
+  /** Called when a request needs the organisation's vault passphrase; null means the user declined. */
+  onVaultPassphraseNeeded(handler: PassphraseHandler | null): void {
+    this.passphraseHandler = handler;
+  }
+
+  /** One question at a time: requests refused together share the answer. */
+  private askPassphrase(ask: PassphraseAsk): Promise<string | null> {
+    this.asking ??= (this.passphraseHandler?.(ask) ?? Promise.resolve(null)).finally(() => {
+      this.asking = null;
+    });
+    return this.asking;
+  }
+
   url(path: string, query?: RequestOptions["query"]): string {
     const qs = new URLSearchParams();
     if (query) {
@@ -250,6 +274,24 @@ export class ApiClient {
   }
 
   async request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
+    for (;;) {
+      const used = this.vaultPassphrase;
+      try {
+        return await this.send<T>(method, path, opts);
+      } catch (e) {
+        if (!(e instanceof ApiError) || !PASSPHRASE_CODES.has(e.code) || !this.passphraseHandler) throw e;
+        if (this.vaultPassphrase === used) {
+          this.vaultPassphrase = null;
+          const starting = method.toUpperCase() === "POST" && path.endsWith("/scans");
+          const given = await this.askPassphrase({ starting, wrong: e.code === "vault_passphrase_wrong" });
+          if (given === null) throw e;
+          this.vaultPassphrase = given;
+        }
+      }
+    }
+  }
+
+  private async send<T>(method: string, path: string, opts: RequestOptions): Promise<T> {
     if (this.mock) {
       try {
         return (await this.mock(method, path, opts)) as T;
@@ -264,6 +306,7 @@ export class ApiClient {
     // every request that changes state; a bearer token does not, but sending it does no harm.
     const csrf = UNSAFE_METHODS.has(method.toUpperCase()) ? csrfToken() : null;
     if (csrf) headers["X-CSRF-Token"] = csrf;
+    if (this.vaultPassphrase !== null) headers["X-CodeKavach-Vault-Passphrase"] = base64Utf8(this.vaultPassphrase);
     let body: BodyInit | undefined;
     if (opts.body instanceof FormData) {
       body = opts.body;
@@ -356,6 +399,13 @@ export const api = new ApiClient();
 
 export function installMockIfRequested(install: () => MockHandler): void {
   if (isMockMode()) api.setMockHandler(install());
+}
+
+const PASSPHRASE_CODES = new Set(["vault_passphrase_required", "vault_passphrase_wrong"]);
+
+/** Base64 of the UTF-8 bytes, because a header cannot carry every character a passphrase may have. */
+export function base64Utf8(text: string): string {
+  return btoa(Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join(""));
 }
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);

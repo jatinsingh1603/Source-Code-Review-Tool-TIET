@@ -56,6 +56,8 @@ The first start creates `admin` with a temporary password: yours, or one the ser
 
 A server can hold more than one organisation. The table describes a role inside the organisation it is held in: only an admin of the `default` organisation changes settings, policy and providers, which every organisation shares, and creates organisations. An admin of another organisation manages that organisation's accounts and nothing else. See [Hosted mode](../deployment/hosted-mode.md).
 
+An organisation can hold the key of its own scans. Under **Admin**, **Organisations**, choose who holds the vault key: this server, a passphrase the organisation keeps, or its own key in a key-management service. With its own passphrase, the dashboard asks for it when a scan starts and when somebody opens a payload, verifies the ledger, downloads the attestation or reviews a finding; a lost passphrase cannot be recovered. The change applies to new scans. What each choice needs from the server is in [Key custody options](../deployment/hosted-mode.md#key-custody-options).
+
 Sessions use bearer tokens that expire after 12 hours and are revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
 
 Give the original-versus-sent pair only to people who are allowed to see the original code, since it displays it next to what was sent.
