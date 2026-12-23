@@ -46,7 +46,15 @@ Each egress ledger entry (schema v2) carries `policy_hash` and `policy_rule_key`
 
 ## The privacy score
 
-`codekavach.privacy.attestation.build_attestation(state_dir, scan_id, settings)` returns an `Attestation` (Pydantic model). `attestation.to_api()` is the body of `GET /api/v1/scans/{id}/privacy`; `attestation.digest()` is a SHA-256 of its canonical JSON and `attestation.sign(key)` an HMAC over it. `codekavach privacy score` prints it.
+`codekavach.privacy.attestation.build_attestation(state_dir, scan_id, settings)` returns an `Attestation` (Pydantic model). `attestation.to_api()` is the body of `GET /api/v1/scans/{id}/privacy`; `attestation.digest()` is a SHA-256 of its canonical JSON and `attestation.sign(key)` an HMAC over it. `codekavach privacy score` prints it. A scan id the state directory knows nothing about is refused (`UnknownScanError`).
+
+The attestation keeps three answers about the ledger chain apart (`chain_status`; `chain_ok` is `true`, `false` or `null`):
+
+| `chain_status` | Meaning |
+|----------------|---------|
+| `verified` | The ledger has entries, every entry links to the one before it, and it holds at least the requests the scan's own summary counts. |
+| `broken` | An entry does not verify, or the scan's records count requests, or hold stored payloads, that no entry accounts for: entries or the whole chain were removed. `chain_reason` says which. |
+| `not_checked` | The ledger has no entry and nothing in the scan's records says it should, for example a scan at L0 or without a model. An empty chain proves nothing, so it is never called verified. |
 
 The score has no hidden inputs. Components are points from 0 to 100 and each is labelled **measured**, **indicative** or **not computed**:
 
@@ -57,11 +65,11 @@ The score has no hidden inputs. Components are points from 0 to 100 and each is 
 | `residual_terms` | measured | 100 when configured domain terms are absent from every ledger payload, 0 when found, 50 when no terms were configured |
 | `linkability` | measured | 100 x (1 - share of placeholder tokens that occur in two or more payloads) |
 | `budget_usage` | measured or not computed | 100 - usage of the aggregation ceiling, when one is set |
-| `ledger_integrity` | measured | the hash chain verifies |
+| `ledger_integrity` | measured or not computed | the hash chain verifies; not computed when the ledger has no entry |
 | `naming_channel` | not computed | structural and naming leakage; owned by the leakage harness |
 | `identifier_recovery`, `reconstruction_similarity`, `domain_inference`, `re_identification`, `authorship_attribution`, `one_guess_leakage` | not computed | attacker metrics measured by the leakage harness, not per scan; listed so that the gap is visible |
 
-Summary: `score = round(0.35 level_strength + 0.30 disclosure_volume + 0.25 residual_terms + 0.10 linkability)`, capped at 40 when a residual term is found, at 50 when the chain is broken and at 60 when the budget is exceeded. A scan that sent nothing scores close to 100. The summary is a convenience: read the components. A high score does not claim that structure, control flow or the technology stack stayed hidden; the verbatim check does not detect paraphrased or encoded terms.
+Summary: `score = round(0.35 level_strength + 0.30 disclosure_volume + 0.25 residual_terms + 0.10 linkability)`, capped at 40 when a residual term is found, at 50 when the chain is broken and at 60 when the budget is exceeded. A scan that sent nothing into a ledger that verifies scores close to 100. When the ledger has no entry to verify, no summary is given (`privacy_score` is `null`) and the components are listed without one. The summary is a convenience: read the components. A high score does not claim that structure, control flow or the technology stack stayed hidden; the verbatim check does not detect paraphrased or encoded terms.
 
 ## Does the suite bite
 

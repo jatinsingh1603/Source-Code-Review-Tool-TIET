@@ -130,7 +130,7 @@ $ codekavach privacy ledger verify --check-terms terms.txt
 - `privacy ledger show` lists the recorded requests as metadata. It does not print payload text. `--outcome blocked` lists what the guard refused.
 - `privacy ledger verify` recomputes the hash chain of the ledger and checks the stored payloads against their hashes. `--check-terms` takes a file with one sensitive term per line (four characters or more) and fails when a term occurs verbatim in a stored payload. `--ignore-case` also matches other capitalisation. A failed check exits with code 3.
 
-`privacy inspect` shows the original code next to the exact payload recorded in the ledger; `--html PATH` also writes both columns to one local page (it contains client code, so keep it out of anything you send). The ledger commands are in this build: a project whose scans sent nothing has an empty ledger and `privacy ledger verify` says `ledger intact: 0 records`. Nothing writes to the ledger before the provider layer arrives (epic E13).
+`privacy inspect` shows the original code next to the exact payload recorded in the ledger; `--html PATH` also writes both columns to one local page (it contains client code, so keep it out of anything you send). The ledger commands are in this build: a project whose scans sent nothing has an empty ledger and `privacy ledger verify` says `nothing to verify: the ledger has 0 records`. When the stored scans say more was sent than the ledger holds, because entries or the whole chain were removed, it fails with exit code 3.
 
 A terms file for the check holds terms like these:
 

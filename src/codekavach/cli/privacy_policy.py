@@ -144,6 +144,7 @@ def score_command(
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
     from codekavach.privacy.attestation import build_attestation  # noqa: PLC0415
+    from codekavach.privacy.chain import NOT_CHECKED_TEXT  # noqa: PLC0415
 
     if not target.is_dir():
         raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
@@ -156,7 +157,10 @@ def score_command(
 
     def human(console: Any) -> None:
         score = attestation.score
-        console.print(f"privacy score {score.score}/100 for {scan_id}", markup=False)
+        if score.score is None:
+            console.print(f"no privacy score for {scan_id}: {NOT_CHECKED_TEXT}", markup=False)
+        else:
+            console.print(f"privacy score {score.score}/100 for {scan_id}", markup=False)
         for comp in score.components:
             if comp.value is not None:
                 value = f"{comp.value:g}"

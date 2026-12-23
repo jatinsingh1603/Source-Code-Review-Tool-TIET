@@ -180,7 +180,7 @@ class PrivacyAttestation(KavachModel):
     def chain_text(self) -> str:
         """One line on the ledger hash-chain verification."""
         if self.chain_ok is None:
-            return "not verified in this run"
+            return "not checked: there is no ledger entry to verify"
         if self.chain_ok:
             return "verified: every entry links to its predecessor and its hash recomputes"
         return f"FAILED: {self.chain_detail or 'the chain does not verify'}"

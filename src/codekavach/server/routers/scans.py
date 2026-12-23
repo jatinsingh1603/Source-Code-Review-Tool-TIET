@@ -58,6 +58,7 @@ from codekavach.server.results import (
     ScanResults,
     load_scan_settings,
     read_findings,
+    with_chain_status,
 )
 from codekavach.server.schemas import GithubSyncBody, ScanCreate
 from codekavach.server.state import ServerState, new_id
@@ -131,7 +132,7 @@ def eta_seconds(row: ScanRow) -> int | None:
 def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
     """The JSON of a scan row (``project`` adds the mode and ref of its source)."""
     counts = {name: int((row.counts or {}).get(name, 0)) for name in SEVERITY_ORDER}
-    privacy = row.privacy or {}
+    privacy = with_chain_status(row.privacy or {})
     record = _scan_record(row)
     ref = (project.source_ref if project is not None else None) or record.get("git_branch")
     return {
@@ -171,8 +172,8 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
         "privacy_summary": {
             key: privacy.get(key)
             for key in (
-                "payloads", "blocked", "chain_ok", "zero_leak", "tokens_sent", "bytes_sent",
-                "lines_sent", "privacy_score",
+                "payloads", "blocked", "chain_ok", "chain_status", "zero_leak", "tokens_sent",
+                "bytes_sent", "lines_sent", "privacy_score",
             )
         }
         if privacy
@@ -426,7 +427,7 @@ def scan_privacy(scan_id: str, state: StateDep, session: SessionDep) -> dict[str
     row = get_scan_row(session, scan_id)
     _completed(row)
     privacy_extras(state, row)
-    data = dict(row.privacy or {})
+    data = dict(with_chain_status(row.privacy or {}))
     data.setdefault("level", row.privacy_level)
     data["provider"] = data.get("provider") or row.provider
     data["model"] = row.model or data.get("model")
@@ -631,7 +632,7 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
     """The full ledger verification of a scan: chain, payload hashes, listed terms."""
     results = scan_results(state, row)
     steps = results.verify(terms_file_for(state, session, row))
-    chain_ok, entries, reason = results.chain()
+    chain = results.chain()
     data = {step.name: step.data if isinstance(step.data, dict) else {} for step in steps}
     records = results.records()
     sent = [record for record in records if str(record.outcome.value) == "sent"]
@@ -639,10 +640,13 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
     terms = data.get("terms", {})
     return {
         "scan_id": row.id,
-        "ok": all(step.ok for step in steps if step.name in {"chain", "payloads"}) and chain_ok,
-        "chain_ok": chain_ok,
-        "entries": entries,
-        "reason": reason,
+        # null: the ledger holds no entry, so nothing was verified
+        "ok": chain.ok and all(step.ok for step in steps if step.name in {"chain", "payloads"}),
+        "chain_ok": chain.ok,
+        "chain_status": chain.status,
+        "chain_reason": chain.detail,
+        "entries": chain.entries,
+        "reason": chain.reason,
         "first_bad_seq": (data.get("chain") or {}).get("first_bad_seq"),
         "hashes_ok": int(payloads.get("checked", 0)) - len(payloads.get("mismatched", [])),
         "hashes_mismatched": len(payloads.get("mismatched", [])),
@@ -661,6 +665,20 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
         ],
         "verified_at": utcnow(),
     }
+
+
+def _verdict(result: dict[str, Any]) -> str:
+    """The one-word result of the text report; an empty ledger is not a pass."""
+    if result["ok"] is None:
+        return "NOT CHECKED (the ledger holds no entry)"
+    return "PASS" if result["ok"] else "FAIL"
+
+
+def _chain_sentence(result: dict[str, Any]) -> str:
+    if result["chain_ok"] is None:
+        return "Chain: nothing to verify, the ledger holds no entry"
+    state = "intact" if result["chain_ok"] else f"broken ({result['chain_reason']})"
+    return f"Chain: {state} over {result['entries']} entries; head {result['head_hash'] or '-'}"
 
 
 @router.post("/scans/{scan_id}/ledger/verify")
@@ -698,9 +716,8 @@ def verification_report(
             f"CodeKavach egress ledger verification for scan {scan_label(scan_id) or scan_id}"
             + (f" ({scan_id})" if scan_label(scan_id) else ""),
             f"Verified at {result['verified_at'].isoformat()}",
-            f"Result: {'PASS' if result['ok'] else 'FAIL'}",
-            f"Chain: {'intact' if result['chain_ok'] else 'broken'} over {result['entries']} "
-            f"entries; head {result['head_hash'] or '-'}",
+            f"Result: {_verdict(result)}",
+            _chain_sentence(result),
             f"Payload hashes: {result['hashes_ok']} match, {result['hashes_mismatched']} "
             f"mismatch, {result['payloads_missing']} missing ({result['payloads_sent']} payloads "
             f"sent, {result['payloads_distinct']} distinct; identical payloads are stored and "
@@ -743,7 +760,10 @@ def download_attestation(
     if fmt != "json":
         raise ApiError(404, "format_unavailable", "the attestation is available as json or pdf")
     from codekavach.core.models.enums import PrivacyLevel  # noqa: PLC0415
-    from codekavach.privacy.attestation import build_attestation  # noqa: PLC0415
+    from codekavach.privacy.attestation import (  # noqa: PLC0415
+        UnknownScanError,
+        build_attestation,
+    )
 
     results = scan_results(state, row)
     settings = results.settings
@@ -755,6 +775,10 @@ def download_attestation(
         attestation = build_attestation(
             paths.state_dir, core_id, settings, level=PrivacyLevel(row.privacy_level)
         )
+    except UnknownScanError:
+        raise ApiError(409, "scan_records_missing",
+                       "the stored records of this scan are gone, so it cannot be attested",
+                       ) from None  # fmt: skip
     except Exception as error:  # noqa: BLE001 - reported as an API error, not a 500
         raise ApiError(503, "attestation_failed", "the attestation could not be built",
                        hint=type(error).__name__) from None  # fmt: skip

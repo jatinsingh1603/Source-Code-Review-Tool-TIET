@@ -12,6 +12,7 @@ import shutil
 import sys
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -20,6 +21,8 @@ from fastapi.testclient import TestClient
 from codekavach.server import audit
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
+from codekavach.server.db.models import ScanRow
+from codekavach.server.results import with_chain_status
 from tests.support.server import ADMIN_PASSWORD
 
 pytest.importorskip("fastapi")
@@ -251,6 +254,44 @@ def test_attestation_json(
     assert client.get(f"{API}/scans/{scan['id']}/privacy/attestation.xml",
                       headers=admin).status_code == 404  # fmt: skip
     audit.flush(state.db)
+
+
+def test_a_deleted_ledger_is_reported_as_broken_never_as_verified(
+    server: tuple[TestClient, Any], admin: dict[str, str], scan: dict[str, Any]
+) -> None:
+    client, state = server
+    with state.db.session() as session:
+        workspace = Path(session.get(ScanRow, scan["id"]).workspace)
+    chain = workspace / "src" / ".codekavach" / "ledger" / "chain.ndjson"
+    kept = chain.with_suffix(".kept")
+    chain.rename(kept)
+    try:
+        result = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
+        assert (result["ok"], result["chain_status"]) == (False, "broken")
+        assert result["chain_reason"]
+        text = client.get(
+            f"{API}/scans/{scan['id']}/ledger-verification", params={"format": "txt"},
+            headers=admin,
+        ).text  # fmt: skip
+        assert "Result: FAIL" in text and "Chain: broken" in text
+        attested = client.get(
+            f"{API}/scans/{scan['id']}/privacy/attestation.json", headers=admin
+        ).json()["attestation"]
+        assert (attested["chain_ok"], attested["chain_status"]) == (False, "broken")
+        assert attested["privacy_score"] <= 50
+    finally:
+        kept.replace(chain)
+    again = client.post(f"{API}/scans/{scan['id']}/ledger/verify", headers=admin).json()
+    assert (again["ok"], again["chain_status"]) == (True, "verified")
+
+
+def test_a_stored_summary_without_a_status_is_not_read_as_verified() -> None:
+    old = {"chain_ok": True, "chain_entries": 0, "privacy_score": 100}
+    read = with_chain_status(old)
+    assert (read["chain_ok"], read["chain_status"], read["privacy_score"]) == (
+        None, "not_checked", None)  # fmt: skip
+    assert with_chain_status({"chain_ok": True, "chain_entries": 4})["chain_status"] == "verified"
+    assert with_chain_status({"chain_ok": False})["chain_status"] == "broken"
 
 
 # --- findings -------------------------------------------------------------------------------

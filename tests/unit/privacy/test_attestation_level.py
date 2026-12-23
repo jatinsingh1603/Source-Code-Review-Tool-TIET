@@ -43,7 +43,9 @@ def test_an_explicit_level_still_wins(tmp_path: Path) -> None:
 
 
 def test_a_scan_with_no_record_falls_back_to_the_settings(tmp_path: Path) -> None:
-    attestation = build_attestation(StateLayout(tmp_path / "state"), "scan_none", LOWERED)
+    layout, scan_id = StateLayout(tmp_path / "state"), make_scan().id
+    OnDiskArtefactStore(layout, scan_id).put(keys.POLICY_DECISIONS, [_row(None)])
+    attestation = build_attestation(layout, scan_id, LOWERED)
     assert attestation.level == "L1"
 
 

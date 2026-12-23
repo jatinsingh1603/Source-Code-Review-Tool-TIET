@@ -8,7 +8,9 @@ the model's own hashing (``EgressRecord.compute_entry_hash``) so the CLI cannot 
 and checks that every stored payload still hashes to its recorded ``payload_hash``. Records are
 streamed: only the previous record, the payload hashes and a map from ``seq`` to payload hash
 are kept. A failure means an entry was altered, removed or inserted after it was written, or the
-file is corrupt; the tool cannot tell which, and says so without speaking of an attack. Neither
+file is corrupt; the tool cannot tell which, and says so without speaking of an attack. The entries
+are also compared with what the stored scans say they sent, so a chain that was cut or deleted
+fails, and a ledger with no entry is reported as having nothing to verify, never as intact. Neither
 command opens the vault or de-pseudonymises anything (I3); failures exit 3.
 
 ``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads`` and, with
@@ -42,6 +44,7 @@ if TYPE_CHECKING:
 
 LOCAL_KINDS = frozenset({"mock", "replay"})
 NEWLINE = chr(10)
+EMPTY_LEDGER = "nothing to verify: the ledger has 0 records"
 MOCK_SENTENCE = "these payloads were recorded but not transmitted (mock or replay provider)"
 
 ledger_app = typer.Typer(help="Audit the egress ledger.", no_args_is_help=True)
@@ -78,6 +81,8 @@ class VerifyContext:
     sent_hashes: set[str] = field(default_factory=set)
     seqs_by_hash: dict[str, list[int]] = field(default_factory=dict)
     records: int = 0
+    # The state directory, for comparing the entries with what its stored scans say they sent.
+    layout: "StateLayout | None" = None
 
 
 @dataclass
@@ -185,12 +190,49 @@ def chain_step(context: VerifyContext) -> StepResult:
             "(entries were removed, or the chain was rewritten)",
             data={"ok": False, "first_bad_seq": None, "reason": "expected_entry_missing"},
         )
+    reason = _evidence_gap(context)
+    if reason is not None:
+        from codekavach.privacy.chain import REASON_TEXT  # noqa: PLC0415
+
+        return StepResult(
+            name="chain",
+            ok=False,
+            error_code="ledger_chain_broken",
+            message=f"ledger integrity check failed: {REASON_TEXT[reason]} "
+            "(entries were removed, or the ledger was deleted)",
+            data={"ok": False, "first_bad_seq": None, "reason": reason},
+        )
+    if not context.records:
+        return StepResult(
+            name="chain",
+            ok=True,
+            data={"ok": None, "first_bad_seq": None, "reason": None},
+            summary=EMPTY_LEDGER,
+        )
     return StepResult(
         name="chain",
         ok=True,
         data={"ok": True, "first_bad_seq": None, "reason": None},
         summary=f"chain intact: {context.records} records",
     )
+
+
+def _evidence_gap(context: VerifyContext) -> str | None:
+    """Why the entries fall short of what the stored scans say they sent, or ``None``."""
+    from codekavach.core.store.artefacts import list_scan_ids  # noqa: PLC0415
+    from codekavach.privacy.chain import UNREADABLE, missing_evidence  # noqa: PLC0415
+
+    if context.layout is None:
+        return None
+    try:
+        return missing_evidence(
+            context.layout,
+            context.reader.records(None),
+            _orphaned_payloads(context),
+            list_scan_ids(context.layout),
+        )
+    except Exception:  # noqa: BLE001 - records that cannot be compared are not a pass
+        return UNREADABLE
 
 
 def _orphaned_payloads(context: VerifyContext) -> tuple[str, ...]:
@@ -374,8 +416,8 @@ def _finish_verify(out: Output, context: VerifyContext, results: list[StepResult
             out.warn(code, message)
 
     def render(console: Console) -> None:
-        if context.records == 0:
-            console.print("ledger intact: 0 records", markup=False)
+        if context.records == 0 and all(result.ok for result in results):
+            console.print(EMPTY_LEDGER, markup=False)
             return
         for result in results:
             if result.summary:
@@ -434,9 +476,11 @@ def verify_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     for path in files:
         if not path.is_file():
             raise UsageError(f"terms file cannot be read: {path}", code="terms_file_unreadable")
-    reader = _open_reader(ctx, _layout(ctx, target))
+    layout = _layout(ctx, target)
+    reader = _open_reader(ctx, layout)
     context = VerifyContext(
         reader=reader,
+        layout=layout,
         require_payloads=require_payloads,
         options={
             "terms_files": files,

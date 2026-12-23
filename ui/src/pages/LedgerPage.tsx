@@ -13,6 +13,7 @@ import {
 } from "@/api/queries";
 import { downloadApiFile } from "@/api/endpoints";
 import type { LedgerEntry, LedgerVerifyResult } from "@/api/types";
+import { chainStatus } from "@/lib/chain";
 import { providerName } from "@/lib/domain";
 import {
   byteLength,
@@ -111,7 +112,16 @@ export default function LedgerPage() {
   });
   const sent = entries.filter((e) => (e.outcome ?? "sent") === "sent").length;
   const blocked = entries.filter((e) => e.outcome?.startsWith("blocked")).length;
-  const chainOk = result ? result.ok : privacy?.chain_ok;
+  // The last verification covers the payload hashes too, so its failure counts as broken.
+  const chain = result
+    ? result.ok === false
+      ? "broken"
+      : chainStatus({ chain_ok: result.ok, chain_status: result.chain_status })
+    : privacy
+      ? chainStatus(privacy)
+      : undefined;
+  const brokenWhy = result ? result.chain_reason : privacy?.chain_reason;
+  const chainTone = chain === "broken" ? "bad" : chain === "not_checked" ? "neutral" : "ok";
   const head =
     result?.head_hash ??
     privacy?.ledger_head ??
@@ -129,7 +139,8 @@ export default function LedgerPage() {
     verify.mutate(scanId, {
       onSuccess: (r) => {
         setResult(r);
-        if (r.ok)
+        if (r.ok === null) toast.info("Nothing to verify", "The ledger holds no entry for this scan.");
+        else if (r.ok)
           toast.success(
             "Ledger chain verified",
             `${fmtInt(r.entries)} records · chain, payload hash and zero-leak checks passed`,
@@ -137,7 +148,7 @@ export default function LedgerPage() {
         else
           toast.error(
             "Ledger chain broken",
-            r.first_bad_seq ? `First bad record: ${fmtSeq(r.first_bad_seq)}` : r.message,
+            r.first_bad_seq ? `First bad record: ${fmtSeq(r.first_bad_seq)}` : (r.chain_reason ?? r.message),
           );
       },
       onError: (e) => toast.error("Verification failed", e.message),
@@ -206,6 +217,7 @@ export default function LedgerPage() {
                       scan_id: scanId,
                       verified: result ?? null,
                       chain_ok: privacy?.chain_ok,
+                      chain_status: chain,
                       entries: entries.length,
                       head,
                       zero_leak: privacy?.zero_leak,
@@ -224,11 +236,13 @@ export default function LedgerPage() {
       </div>
 
       {privacy && (
-        <div className={`banner ${chainOk === false ? "bad" : "info"} split`}>
+        <div className={`banner ${chain === "broken" ? "bad" : "info"} split`}>
           <div>
             <div className="sm" style={{ fontWeight: 600 }}>
-              {chainOk === false
-                ? `Chain broken${result?.first_bad_seq ? ` at record ${fmtSeq(result.first_bad_seq)}` : ""}`
+              {chain === "broken"
+                ? `Chain broken${result?.first_bad_seq ? ` at record ${fmtSeq(result.first_bad_seq)}` : brokenWhy ? `: ${brokenWhy}` : ""}`
+                : chain === "not_checked"
+                ? "Chain not checked: the ledger holds no entry"
                 : `Chain verified · ${fmtInt(result?.entries ?? privacy.chain_entries ?? entries.length)} records · ${
                     (result?.terms_checked ?? z?.checked)
                       ? `${fmtInt(result?.terms_found ?? z?.occurrences)} listed terms found`
@@ -244,15 +258,17 @@ export default function LedgerPage() {
           </div>
           <div>
             <div className="xs faint">{t("ledgerPage.chain_links")}</div>
-            <StatusDot tone={chainOk === false ? "bad" : "ok"} className="sm">
-              {chainOk === false
+            <StatusDot tone={chainTone} className="sm">
+              {chain === "broken"
                 ? "broken"
+                : chain === "not_checked"
+                ? "none to check"
                 : `${fmtInt(result?.entries ?? entries.length)} of ${fmtInt(result?.entries ?? entries.length)} valid`}
             </StatusDot>
           </div>
           <div>
             <div className="xs faint">{t("ledgerPage.payload_hashes")}</div>
-            <StatusDot tone={chainOk === false ? "bad" : "ok"} className="sm">
+            <StatusDot tone={chainTone} className="sm">
               {fmtInt(sent)} sent
               {result?.hashes_ok !== undefined &&
                 ` · ${fmtInt(result.hashes_ok + (result.hashes_mismatched ?? 0))} distinct, ${

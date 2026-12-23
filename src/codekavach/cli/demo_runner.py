@@ -264,6 +264,7 @@ def _run(
 
     context = VerifyContext(
         reader=open_reader(layout, settings=settings),
+        layout=layout,
         options={
             "terms_files": [terms] if terms.is_file() else [],
             "ignore_case": True,

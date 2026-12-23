@@ -329,9 +329,11 @@ function privacy(scanId: string) {
       : {},
     pseudonyms: ledger.length ? 23 : 0,
     tokens_sent: ledger.filter((e) => !e.outcome?.startsWith("blocked")).reduce((a, e) => a + e.tokens, 0),
-    chain_ok: true,
+    chain_ok: ledger.length ? true : null,
+    chain_status: ledger.length ? "verified" : "not_checked",
+    chain_entries: ledger.length,
     zero_leak: { checked: ledger.length ? 18 : 0, occurrences: 0, passed: true },
-    privacy_score: level === "L0" ? 100 : level === "L4" ? 95 : level === "L3" ? 87 : level === "L2" ? 76 : 60,
+    privacy_score: !ledger.length ? null : level === "L4" ? 95 : level === "L3" ? 87 : level === "L2" ? 76 : 60,
     provider: scan.provider,
     model: scan.model,
     attestation_text:
@@ -604,7 +606,12 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       const entries = state.ledgers.get(scan.id) ?? [];
       if (!d) return delay({ entries });
       if (d === "verify") {
-        return delay({ ok: true, entries: entries.length, first_bad_seq: null, message: "Hash chain intact", verified_at: iso(now()) }, 700);
+        return delay(
+          entries.length
+            ? { ok: true, chain_ok: true, chain_status: "verified", entries: entries.length, first_bad_seq: null, message: "Hash chain intact", verified_at: iso(now()) }
+            : { ok: null, chain_ok: null, chain_status: "not_checked", entries: 0, first_bad_seq: null, message: "The ledger holds no entry", verified_at: iso(now()) },
+          700,
+        );
       }
       const seq = Number(d);
       const entry = entries.find((e) => e.seq === seq) ?? err(404, "not_found", "Ledger entry not found.");

@@ -69,7 +69,7 @@ It reports:
 - **Payloads sent, blocked and withheld.** *Blocked* means the egress guard stopped a payload because it still contained a recorded secret, a listed business term, a known original identifier or other residual personal data. *Withheld* means policy said the code must not be prepared at all.
 - **Placeholders by type.** How many secrets, email addresses, identity numbers and so on were replaced, by kind. Values are never recorded.
 - **Pseudonyms and tokens sent.** How many identifiers were renamed, and the approximate size of what was sent.
-- **Ledger chain.** Whether the hash chain verifies, the number of entries and the head hash. A broken chain is a failure of the evidence, not just a warning.
+- **Ledger chain.** Whether the hash chain verifies, the number of entries and the head hash. A broken chain is a failure of the evidence, not just a warning. The entries are also compared with the scan's own records, so a ledger that was deleted or cut short reads as broken. *Not checked* means the ledger has no entry at all, as for a scan at L0 or without a model: there was nothing to verify, and no privacy score is given.
 - **Zero-leak check.** The number of terms checked and the occurrences found verbatim in anything sent. The expected value is zero. The check covers recorded secrets, listed domain terms and original identifiers.
 - **Policy.** The hash of the policy applied, and which rules decided the level of each candidate.
 - **Privacy score.** A 0 to 100 summary with each component shown and labelled as *measured*, *indicative* or *not computed*. The score is capped at 40 if a residual term was found, at 50 if the chain is broken, and at 60 if an exposure budget was exceeded. Read the components, not the headline.
@@ -94,7 +94,7 @@ $ codekavach privacy score --scan latest            # score with every component
 
 The ledger is append-only and hash-chained: each entry includes the hash of the previous one, and the hash of the payload it records. Changing or removing an entry breaks every hash after it. **Verify** recomputes them.
 
-What this shows and what it does not: the chain is tamper-evident, not tamper-proof. An edit to an entry, or an entry inserted, removed or reordered in the middle, is detected. The hashes are not keyed and the ledger is not anchored outside the scan's own directory, so someone who can write to that directory can cut entries off the end or recompute the whole chain, and **Verify** will still pass. The check against that is the ledger head hash: the report appendix and the verification file print it, so keep a copy outside the server (the signed-off report is one) and compare it with the head hash a later verification reports.
+What this shows and what it does not: the chain is tamper-evident, not tamper-proof. An edit to an entry, or an entry inserted, removed or reordered in the middle, is detected. The hashes are not keyed and the ledger is not anchored outside the scan's own directory, so someone who can write to that directory can recompute the whole chain, or cut it and alter the scan's stored records to match, and **Verify** will still pass. The check against that is the ledger head hash: the report appendix and the verification file print it, so keep a copy outside the server (the signed-off report is one) and compare it with the head hash a later verification reports.
 
 ## 6. Sign-off checklist
 

@@ -321,12 +321,13 @@ def _guard_evidence(session: Any) -> dict[str, dict[str, Any]]:
     zero = privacy.get("zero_leak") or {}
     return {
         "I4": {"scan_id": scan.id, "blocked": privacy.get("blocked"),
-               "passed": privacy.get("chain_ok") is True,
+               # No ledger entry: nothing to check, so neither a pass nor a failure.
+               "passed": privacy.get("chain_ok"),
                "detail": "payloads the egress guard blocked were recorded and not sent"},
         "I6": {"scan_id": scan.id, "terms_checked": zero.get("checked"),
                "occurrences": zero.get("occurrences"),
                # No listed terms or no payloads: the check had nothing to run on, not a failure.
-               "passed": (bool(zero.get("passed")) and privacy.get("chain_ok") is True)
+               "passed": (bool(zero.get("passed")) and privacy.get("chain_ok") is not False)
                if zero.get("checked") and privacy.get("payloads") else None,
                "detail": "verbatim search of the latest scan's ledger payloads"},
     }  # fmt: skip

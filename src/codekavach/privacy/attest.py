@@ -22,7 +22,9 @@ component              kind        meaning
 
 Summary: ``score = round(0.35 level + 0.30 disclosure + 0.25 residual + 0.10 linkability)``, then
 capped at 40 when a residual term was found and at 50 when the ledger chain is broken. A budget
-over its ceiling caps the score at 60. Nothing is sent, so a scan with no payloads scores 100.
+over its ceiling caps the score at 60. A scan that sent nothing into an intact ledger scores 100.
+When there is no ledger entry to verify at all (``chain_ok`` is ``None``) no summary is given: the
+components are still listed, but nothing independent of the scan's own word backs them.
 """
 
 from __future__ import annotations
@@ -64,7 +66,8 @@ HARNESS_METRICS: Final[dict[str, str]] = {
 FORMULA: Final = (
     "score = round(0.35*level_strength + 0.30*disclosure_volume + 0.25*residual_terms "
     "+ 0.10*linkability); capped at 40 when a residual term is found, at 50 when the ledger "
-    "chain is broken, at 60 when the aggregation budget is exceeded."
+    "chain is broken, at 60 when the aggregation budget is exceeded; no score is given when "
+    "there is no ledger entry to verify."
 )
 
 
@@ -88,7 +91,7 @@ class PrivacyScore(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    score: int = Field(ge=0, le=100)
+    score: int | None = Field(ge=0, le=100, description="None when there was no ledger to verify")
     components: tuple[ScoreComponent, ...]
     formula: str = FORMULA
     caps: tuple[str, ...] = ()
@@ -109,7 +112,7 @@ class ScoreInputs:
     residual_occurrences: int
     tokens_total: int
     tokens_shared: int
-    chain_ok: bool
+    chain_ok: bool | None  # None: there was no ledger entry to verify
     placeholders_by_subtype: tuple[tuple[str, int], ...] = ()
     clear_names: int = 0
     clear_token_share: float = 0.0
@@ -214,13 +217,31 @@ def surface_of(text: str) -> tuple[frozenset[str], frozenset[str], float]:
     return frozenset(clear), pseudonyms, (len(clear) / len(words) if words else 0.0)
 
 
-def count_words(count: int, word: str) -> str:
+def count_words(count: int, word: str, plural: str | None = None) -> str:
     """``"0 occurrences"``, ``"1 occurrence"``: a count with its noun, for display."""
-    return f"{count} {word}{'' if count == 1 else 's'}"
+    return f"{count} {word if count == 1 else plural or word + 's'}"
 
 
-def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
-    """Compute the components and the summary score from ``inputs``."""
+def _ledger_component(chain_ok: bool | None) -> ScoreComponent:
+    if chain_ok is None:
+        return ScoreComponent(
+            name="ledger_integrity",
+            value=None,
+            raw="no ledger entry to verify",
+            kind="not_computed",
+            basis="hash-chain verification",
+        )
+    return ScoreComponent(
+        name="ledger_integrity",
+        value=100.0 if chain_ok else 0.0,
+        raw="verified" if chain_ok else "BROKEN",
+        kind="measured",
+        basis="hash-chain verification",
+    )
+
+
+def _components(inputs: ScoreInputs) -> tuple[list[ScoreComponent], bool]:
+    """Every component, and whether the disclosed share is over its ceiling."""
     parts: list[ScoreComponent] = []
     if inputs.payload_levels:
         weakest = min(inputs.payload_levels)
@@ -299,15 +320,7 @@ def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
                 basis="privacy.egress.aggregation_budget_pct",
             )
         )
-    parts.append(
-        ScoreComponent(
-            name="ledger_integrity",
-            value=100.0 if inputs.chain_ok else 0.0,
-            raw="verified" if inputs.chain_ok else "BROKEN",
-            kind="measured",
-            basis="hash-chain verification",
-        )
-    )
+    parts.append(_ledger_component(inputs.chain_ok))
     applied = sorted(inputs.placeholders_by_subtype, key=lambda item: (-item[1], item[0]))
     parts.append(
         ScoreComponent(
@@ -367,13 +380,22 @@ def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
         )
         for name, meaning in HARNESS_METRICS.items()
     )
+    return parts, over
+
+
+def compute_privacy_score(inputs: ScoreInputs) -> PrivacyScore:
+    """Compute the components and the summary score from ``inputs``."""
+    parts, over = _components(inputs)
     values = {c.name: c.value for c in parts}
     total = sum(weight * float(values[name] or 0.0) for name, weight in WEIGHTS.items())
     score = round(total)
     caps: list[str] = []
     if inputs.residual_checked and inputs.residual_occurrences:
         score, caps = min(score, 40), [*caps, "residual term found (cap 40)"]
-    if not inputs.chain_ok:
+    if inputs.chain_ok is None:
+        caps.append("no ledger entry to verify (no score)")
+        return PrivacyScore(score=None, components=tuple(parts), caps=tuple(caps))
+    if inputs.chain_ok is False:
         score, caps = min(score, 50), [*caps, "ledger chain broken (cap 50)"]
     if over:
         score, caps = min(score, 60), [*caps, "aggregation budget exceeded (cap 60)"]

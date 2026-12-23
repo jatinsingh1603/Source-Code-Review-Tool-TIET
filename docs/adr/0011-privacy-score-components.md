@@ -36,7 +36,7 @@ Option 3. Every component carries a name, a value in points (or `None` for a cou
 | `residual_terms` | measured | configured domain terms found verbatim in ledger payloads | a search for terms nobody configured |
 | `linkability` | measured | placeholder tokens shared by more than one payload | a test of cross-scan linkage |
 | `budget_usage` | measured | disclosed share against the aggregation ceiling | meaningful without a ceiling (then `not_computed`) |
-| `ledger_integrity` | measured | the hash chain verifies | evidence about what the provider kept |
+| `ledger_integrity` | measured, or `not_computed` without ledger entries | the hash chain verifies | evidence about what the provider kept |
 | `placeholders_applied` | measured | placeholders by subtype across the scan | a count of what detection missed |
 | `public_surface` | indicative | names sent in clear and their share of payload tokens | harmless: a set of libraries can fingerprint a stack |
 | `naming_channel_index` | indicative | mean distinct clear names beside each pseudonym, over 20, clamped to 0..1 | an identifier-recovery rate |
@@ -61,6 +61,8 @@ Unchanged. The score reads recorded payloads locally and returns counts and rati
 ## Implementation notes (optional; the only section that may grow after acceptance)
 
 A score is emitted even when a component is `not_computed`; the component says why instead of the whole score being withheld. The issue asked for the opposite (no score at all); the attestation's components already show which parts are missing, and withholding the score would hide the measured parts too.
+
+Amended 2026-12-24 (#290): the summary, and only the summary, is withheld (`null`) when the ledger has no entry to verify. Before that, a scan whose ledger had been deleted was attested as "verified" with 100 out of 100, because an empty chain has no broken link. A cap was considered instead and rejected: a scan that legitimately sent nothing would then rank below one that sent code, which says something false, while "no score, there is no ledger to check" is true of both. The components are still listed. A ledger with fewer entries than the scan's own records count is `broken`, with the existing cap of 50.
 
 ## Links
 

@@ -39,6 +39,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.usage import read_notices
+from codekavach.privacy.chain import check_chain
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
@@ -215,12 +216,11 @@ def summarise_ledger(
     head: str | None = None
     entries = 0
     outcomes: Counter[str] = Counter()
-    chain_ok: bool | None = None
-    chain_detail: str | None = None
     sent = blocked = prompt = completion = 0
     placeholders: tuple[tuple[str, int], ...] | None = None
     endpoints: Counter[tuple[str, str]] = Counter()
     policy: tuple[tuple[str, ...], tuple[tuple[str, str], ...], bool] = ((), (), False)
+    chain = check_chain(StateLayout(state_dir), (scan_id,), settings)
     try:
         reader = open_reader(state_dir, settings=settings)
         records = list(reader.records(scan_id))
@@ -235,13 +235,6 @@ def summarise_ledger(
                 # A response record repeats its request's prompt count; count each request once.
                 prompt += record.token_counts.prompt
             completion += record.token_counts.completion or 0
-        try:
-            report = reader.verify_chain()
-            chain_ok = bool(report.ok)
-            if not report.ok:
-                chain_detail = f"{report.reason} at entry {report.first_bad_seq}"
-        except Exception:  # noqa: BLE001 - an unverifiable chain is reported as such
-            chain_ok, chain_detail = False, "the chain could not be read"
         placeholders = _placeholder_counts(reader, records)
         policy = _policy_figures(records)
     except Exception:  # noqa: BLE001 - a scan that sent nothing has no ledger to read
@@ -271,8 +264,8 @@ def summarise_ledger(
         disclosure=disclosure,
         not_reviewed=tuple(sorted(failures.items())),
         zero_leak=zero_leak or ZeroLeak(),
-        chain_ok=chain_ok,
-        chain_detail=chain_detail,
+        chain_ok=chain.ok,
+        chain_detail=chain.detail,
         requests_sent=sent,
         requests_blocked=blocked,
         tokens_prompt=prompt,

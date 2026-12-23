@@ -25,6 +25,13 @@ BASE = ScoreInputs(
 )
 
 
+def points(inputs: ScoreInputs) -> int:
+    """The summary score of inputs whose ledger was checked, so there is one."""
+    score = compute_privacy_score(inputs).score
+    assert score is not None
+    return score
+
+
 def test_components_are_named_and_labelled() -> None:
     score = compute_privacy_score(BASE)
     kinds = {c.name: c.kind for c in score.components}
@@ -35,12 +42,12 @@ def test_components_are_named_and_labelled() -> None:
     assert kinds["public_surface"] == "indicative"
     assert all(kinds[name] == "not_computed" for name in HARNESS_METRICS)
     assert kinds["budget_usage"] == "not_computed"
-    assert 0 <= score.score <= 100
+    assert 0 <= points(BASE) <= 100
 
 
 def test_nothing_sent_scores_full() -> None:
     empty = replace(BASE, payload_levels=(), repo_pct=0.0, tokens_total=0)
-    assert compute_privacy_score(empty).score >= 95
+    assert points(empty) >= 95
     unlisted = compute_privacy_score(replace(empty, residual_checked=False))
     assert unlisted.score == 100
     assert unlisted.component("residual_terms").raw == "no payload to search"
@@ -48,20 +55,19 @@ def test_nothing_sent_scores_full() -> None:
 
 def test_residual_term_caps_score() -> None:
     leaked = compute_privacy_score(replace(BASE, residual_occurrences=3))
-    assert leaked.score <= 40
+    assert points(replace(BASE, residual_occurrences=3)) <= 40
     assert any("residual" in c for c in leaked.caps)
 
 
 def test_broken_chain_and_budget_cap() -> None:
-    assert compute_privacy_score(replace(BASE, chain_ok=False)).score <= 50
+    assert points(replace(BASE, chain_ok=False)) <= 50
     over = compute_privacy_score(replace(BASE, budget_ceiling_pct=1.0))
-    assert over.score <= 60
+    assert points(replace(BASE, budget_ceiling_pct=1.0)) <= 60
     assert over.component("budget_usage").kind == "measured"
 
 
 def test_weaker_level_scores_lower() -> None:
-    weak = compute_privacy_score(replace(BASE, payload_levels=(PrivacyLevel.L1,)))
-    assert weak.score < compute_privacy_score(BASE).score
+    assert points(replace(BASE, payload_levels=(PrivacyLevel.L1,))) < points(BASE)
 
 
 @given(
@@ -77,8 +83,8 @@ def test_score_is_bounded_and_monotone_in_disclosure(
         BASE, repo_pct=pct, tokens_shared=shared, residual_occurrences=occ, payload_levels=(level,)
     )
     b = replace(a, repo_pct=min(100.0, pct + 5))
-    assert 0 <= compute_privacy_score(a).score <= 100
-    assert compute_privacy_score(b).score <= compute_privacy_score(a).score
+    assert 0 <= points(a) <= 100
+    assert points(b) <= points(a)
 
 
 def test_the_surface_components_count_and_bound_the_naming_index() -> None:
@@ -120,3 +126,12 @@ def test_the_naming_index_stays_within_bounds(counts: list[int]) -> None:
         "naming_channel_index"
     )
     assert component.value is None or 0.0 <= component.value <= 100.0
+
+
+def test_no_score_without_a_ledger_to_check() -> None:
+    unchecked = compute_privacy_score(replace(BASE, chain_ok=None))
+    assert unchecked.score is None
+    assert unchecked.caps == ("no ledger entry to verify (no score)",)
+    ledger = unchecked.component("ledger_integrity")
+    assert (ledger.value, ledger.kind) == (None, "not_computed")
+    assert unchecked.component("level_strength").value == 75  # what was measured stays listed

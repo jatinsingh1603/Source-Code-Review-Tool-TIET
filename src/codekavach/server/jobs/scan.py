@@ -78,6 +78,11 @@ STAGE_LABELS: Final = {
     "privacy-check": "Verifying the egress ledger",
     "report": "Rendering reports",
 }
+_CHAIN_LABELS: Final = {
+    "verified": "Ledger verified",
+    "broken": "Ledger verification failed",
+    "not_checked": "No ledger entries to verify",
+}
 TERMS_FILE: Final = Path("ground-truth") / "terms.txt"
 OPTIONS_FILE: Final = "scan-options.json"  # per-scan request options (review_limit)
 # Item failures that are expected on most code bases, worded for the scan log (reason, level).
@@ -562,6 +567,14 @@ def _zero_leak_words(zero_leak: dict[str, Any]) -> str:
     return f"zero-leak FAILED ({found} occurrence{'s' if found != 1 else ''})"
 
 
+def _chain_words(privacy: Any) -> str:
+    if privacy.chain_ok is None:
+        return "No ledger entries, so there was no chain to verify"
+    if privacy.chain_ok:
+        return "Ledger chain intact"
+    return f"Ledger chain BROKEN ({privacy.chain_reason})"
+
+
 def _floor_words(scan: dict[str, Any], settings: Any) -> str | None:
     """Say so when the provider's trust tier raises the level the scan was started at.
 
@@ -803,18 +816,20 @@ def _store(  # noqa: PLR0917 - the parts of one result
             "terms_checked": int(privacy.zero_leak.get("checked", 0)),
             "terms_found": int(privacy.zero_leak.get("occurrences", 0)),
             "chain_ok": privacy.chain_ok,
+            "chain_status": privacy.chain_status,
             "final": True,
         },
     )
     log.append(
         "stage",
-        {"name": "privacy-check", "status": "completed", "label": "Ledger verified",
+        {"name": "privacy-check", "status": "completed",
+         "label": _CHAIN_LABELS[privacy.chain_status],
          "count": privacy.chain_entries, "total": privacy.chain_entries},
     )  # fmt: skip
     log.append(
         "log",
-        {"level": "info" if privacy.chain_ok else "error",
-         "message": f"Ledger chain {'intact' if privacy.chain_ok else 'BROKEN'}; "
+        {"level": "error" if privacy.chain_ok is False else "info",
+         "message": f"{_chain_words(privacy)}; "
          f"{privacy.payloads} payloads, {privacy.blocked} blocked; "
          f"{_zero_leak_words(privacy_json.get('zero_leak') or privacy.zero_leak)}"},
     )  # fmt: skip

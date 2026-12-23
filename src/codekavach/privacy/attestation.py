@@ -4,7 +4,9 @@
 server (``GET /scans/{id}/privacy``) and ``codekavach privacy score`` call. It reads only
 metadata: the policy rows, the disclosure figures and the ledger; the payload texts are read from
 the ledger solely to count placeholders and to run the verbatim residual-term search. The result
-holds no path, pattern, identifier or code. ``Attestation.to_api()`` is the REST shape;
+holds no path, pattern, identifier or code. A scan id that left neither records nor ledger entries
+is refused (``UnknownScanError``), and a scan with no ledger entry to verify is attested as
+``not_checked`` without a score. ``Attestation.to_api()`` is the REST shape;
 ``Attestation.digest()`` and ``sign()`` make it tamper-evident.
 """
 
@@ -34,11 +36,16 @@ from codekavach.privacy.attest import (
     count_words,
     surface_of,
 )
-from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.chain import NOT_CHECKED_TEXT, ChainCheck, ChainStatus, check_chain
+from codekavach.privacy.egress.ledger import LedgerReader, open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
 
 _log = get_logger(__name__)
+
+
+class UnknownScanError(LookupError):
+    """The state directory holds neither records nor ledger entries of the scan."""
 
 
 class ZeroLeakResult(BaseModel):
@@ -74,7 +81,10 @@ class Attestation(BaseModel):
     placeholders_by_type: dict[str, int] = Field(default_factory=dict)
     pseudonyms: int = 0
     tokens_sent: int = 0
-    chain_ok: bool = True
+    chain_ok: bool | None = None  # None: there was no ledger entry to verify
+    chain_status: ChainStatus = "not_checked"
+    chain_reason: str | None = None  # why the chain is broken, in words
+    chain_entries: int = 0  # entries of the whole ledger, which holds every scan of the project
     ledger_entries: int = 0
     ledger_head_hash: str | None = None
     zero_leak: ZeroLeakResult = ZeroLeakResult()
@@ -86,8 +96,8 @@ class Attestation(BaseModel):
     attestation_text: str
 
     @property
-    def privacy_score(self) -> int:
-        """The summary score (0..100); the components are in ``score``."""
+    def privacy_score(self) -> int | None:
+        """The summary score (0..100), ``None`` when withheld; the components are in ``score``."""
         return self.score.score
 
     def to_api(self) -> dict[str, Any]:
@@ -100,6 +110,9 @@ class Attestation(BaseModel):
             "pseudonyms": self.pseudonyms,
             "tokens_sent": self.tokens_sent,
             "chain_ok": self.chain_ok,
+            "chain_status": self.chain_status,
+            "chain_reason": self.chain_reason,
+            "chain_entries": self.chain_entries,
             "zero_leak": {
                 "checked": self.zero_leak.terms_checked,
                 "occurrences": self.zero_leak.occurrences,
@@ -172,19 +185,38 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
     return lines
 
 
+def _chain_line(att: dict[str, Any]) -> str:
+    check: ChainCheck = att["chain"]
+    policy = f"Policy hash: {att['policy_hash'] or 'none'}."
+    if check.ok is None:
+        return f"Ledger chain: {NOT_CHECKED_TEXT}. {policy}"
+    counts = f"{count_words(check.entries, 'entry', 'entries')}, {att['entries']} of this scan"
+    if check.ok:
+        return f"Ledger chain: verified ({counts}). {policy}"
+    return f"Ledger chain: NOT verified, {check.detail} ({counts}). {policy}"
+
+
+def _score_line(score: int | None) -> str:
+    if score is None:
+        return (
+            "No privacy score is given, because there is no ledger to check it against "
+            "(see score_components for what was measured)."
+        )
+    return f"Privacy score {score}/100 (summary of named components; see score_components)."
+
+
 def _text(att: dict[str, Any]) -> str:
     lines = [
         f"Scan {att['scan_id']} was prepared at privacy level {att['level']} "
         f"for provider {att['provider'] or 'none'} ({att['tier']} trust tier).",
-        f"{att['payloads']} sanitised payload(s) were recorded, {att['blocked']} blocked by the "
-        f"egress guard and {att['withheld']} withheld by policy{_unavailable(att)}.",
+        f"{att['payloads']} sanitised payload(s) were {att['verb']}, {att['blocked']} blocked by "
+        f"the egress guard and {att['withheld']} withheld by policy{_unavailable(att)}.",
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
         *_policy_lines(att),
-        f"Ledger chain: {'verified' if att['chain_ok'] else 'NOT verified'}"
-        f" ({att['entries']} entries). Policy hash: {att['policy_hash'] or 'none'}.",
-        f"Privacy score {att['score']}/100 (summary of named components; see score_components).",
+        _chain_line(att),
+        _score_line(att["score"]),
     ]
-    if att["local"]:
+    if att["local"] and att["entries"]:
         lines.append(
             "The provider answered inside the trust boundary: the ledger shows what would have "
             "left the environment, not what did."
@@ -230,11 +262,14 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     ``level`` is the scan's recorded privacy level. Without it the level comes from the scan's
     stored record, and only a scan with no record falls back to ``settings.privacy.level``: the
     settings may have changed since the scan ran.
+
+    Raises:
+        UnknownScanError: the state directory holds nothing about ``scan_id``.
     """
     layout = state_dir if isinstance(state_dir, StateLayout) else StateLayout(state_dir)
     try:
         store: OnDiskArtefactStore | None = OnDiskArtefactStore.open_existing(layout, scan_id)
-    except Exception:  # noqa: BLE001 - a scan with no records still has an attestation
+    except Exception:  # noqa: BLE001 - a scan whose records are gone may still be in the ledger
         store = None
     scan_level = str(level or _recorded_level(store) or settings.privacy.level)
     rows, disclosure = _gather(store, settings)
@@ -247,12 +282,12 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     except Exception:  # noqa: BLE001 - llm disabled
         _log.info("attestation_no_provider")
 
-    chain_ok, entries, head, blocked, tokens = True, 0, None, 0, 0
-    reader = None
+    entries, head, blocked, tokens = 0, None, 0, 0
+    chain = check_chain(layout, (scan_id,), settings)
+    ledger = open_reader(layout, settings=settings)
+    reader: LedgerReader | None = ledger
     try:
-        reader = open_reader(layout, settings=settings)
-        chain_ok = reader.verify_chain().ok
-        for record in reader.records(scan_id):
+        for record in ledger.records(scan_id):
             entries += 1
             head = record.entry_hash
             provider, model = record.provider, record.model
@@ -260,9 +295,11 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             if record.outcome.value == "sent":
                 tokens += record.token_counts.prompt
             blocked += record.outcome.value == "blocked"
-    except Exception:  # noqa: BLE001 - nothing sent means no ledger to read
+    except Exception:  # noqa: BLE001 - the chain check above has said that it is broken
         _log.info("attestation_ledger_unreadable")
         reader = None
+    if store is None and not entries:
+        raise UnknownScanError(f"nothing is stored about scan {scan_id!r}")
 
     payload_levels: list[PrivacyLevel] = []
     placeholders: Counter[str] = Counter()
@@ -307,7 +344,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         count = len(stubs)
         payload_levels = [s.level for s in stubs]
         pseudonyms = sum(s.pseudonym_count for s in stubs)
-    if terms and not count and not entries:
+    if terms and not count and not entries and chain.ok is not False:
         checked = True  # nothing was recorded, so no listed term can be in a payload
 
     by_level = Counter(row.level.value for row in rows if not row.withheld)
@@ -328,7 +365,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             residual_occurrences=occurrences,
             tokens_total=len(token_owners),
             tokens_shared=shared,
-            chain_ok=chain_ok,
+            chain_ok=chain.ok,
             placeholders_by_subtype=tuple(sorted(placeholders.items())),
             clear_names=len(clear_names),
             clear_token_share=share_sum / count if count else 0.0,
@@ -338,7 +375,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     if checked and not count:
         leak = f"{count_words(len(terms), 'term')}, no occurrences (no payloads recorded)"
     elif not checked:
-        leak = "not checked (no terms configured)"
+        why = "no payload text is recorded" if terms else "no terms configured"
+        leak = f"not checked ({why})"
     else:
         leak = f"{count_words(len(terms), 'term')}, {count_words(occurrences, 'occurrence')}"
     local = tier is TrustTier.LOCAL
@@ -349,6 +387,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "provider": provider,
             "tier": tier.value,
             "payloads": count,
+            "verb": "recorded" if entries else "prepared",
             "blocked": blocked,
             "withheld": withheld,
             "unavailable": unavailable,
@@ -356,7 +395,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "comments_retained": comments_retained,
             "pct": f"{pct:.2f}",
             "leak": leak,
-            "chain_ok": chain_ok,
+            "chain": chain,
             "entries": entries,
             "policy_hash": next(iter(hashes))[:16] if len(hashes) == 1 else None,
             "score": score.score,
@@ -377,7 +416,10 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         placeholders_by_type=dict(sorted(placeholders.items())),
         pseudonyms=pseudonyms,
         tokens_sent=tokens,
-        chain_ok=chain_ok,
+        chain_ok=chain.ok,
+        chain_status=chain.status,
+        chain_reason=chain.detail,
+        chain_entries=chain.entries,
         ledger_entries=entries,
         ledger_head_hash=head,
         zero_leak=ZeroLeakResult(

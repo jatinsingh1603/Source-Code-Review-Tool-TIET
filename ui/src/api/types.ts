@@ -196,7 +196,8 @@ export interface Scan {
   privacy_summary?: {
     payloads: number;
     blocked: number;
-    chain_ok: boolean;
+    chain_ok: boolean | null;
+    chain_status?: ChainStatus | null;
     zero_leak?: { checked: number; occurrences: number; passed: boolean };
     tokens_sent?: number;
     bytes_sent?: number | null;
@@ -419,6 +420,8 @@ export interface FindingFilters {
   q?: string;
 }
 
+export type ChainStatus = "verified" | "broken" | "not_checked";
+
 export interface PrivacySummary {
   level: PrivacyLevel;
   payloads: number;
@@ -426,7 +429,11 @@ export interface PrivacySummary {
   placeholders_by_type: Record<string, number>;
   pseudonyms: number;
   tokens_sent: number;
-  chain_ok: boolean;
+  /** null: the ledger holds no entry, so there was no chain to verify. */
+  chain_ok: boolean | null;
+  chain_status?: ChainStatus | null;
+  /** Why the chain is broken, in words. */
+  chain_reason?: string | null;
   zero_leak: { checked: number; occurrences: number; passed: boolean };
   privacy_score?: number | null;
   provider: string;
@@ -517,7 +524,11 @@ export interface LedgerDetail {
 }
 
 export interface LedgerVerifyResult {
-  ok: boolean;
+  /** null: the ledger holds no entry, so nothing was verified. */
+  ok: boolean | null;
+  chain_ok?: boolean | null;
+  chain_status?: ChainStatus;
+  chain_reason?: string | null;
   entries: number;
   first_bad_seq?: number | null;
   message?: string;
@@ -645,7 +656,8 @@ export type ScanEvent = (
       secrets_checked?: number;
       terms_checked?: number;
       terms_found?: number;
-      chain_ok?: boolean;
+      chain_ok?: boolean | null;
+      chain_status?: ChainStatus;
       final?: boolean;
     }
 ) & { /** Server timestamp of the event (ISO 8601), when sent. */ at?: string };

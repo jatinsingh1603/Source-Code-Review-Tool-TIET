@@ -106,6 +106,8 @@ is not in the scan answers `404 finding_not_in_scan`.
 | `bytes_sent`, `lines_sent` | UTF-8 size and line count of the payloads with outcome `sent`. |
 | `bytes_recorded`, `lines_recorded` | The same for payloads recorded but not sent (dry run). |
 | `repo_bytes`, `lines_total` | Size of the scanned copy of the code; lines scanned. |
+| `chain_ok`, `chain_status`, `chain_reason`, `chain_entries` | The ledger chain: `true` / `verified`, `false` / `broken` (with the reason in words) or `null` / `not_checked` when the ledger has no entry. The first two are also in `privacy_summary` of a scan. |
+| `privacy_score` | 0 to 100, or `null` when the ledger has no entry to verify. |
 | `score_parts[]` | `{label, value, kind}` from the privacy score components (`kind` is `measured`, `indicative` or `not_computed`). |
 
 `GET /scans/{id}/ledger` (L): parameters `q` (seq, hashes, candidate, finding, provider, model,
@@ -120,7 +122,8 @@ task, outcome, block code), `outcome` (comma list), `provider`, `finding_id`, `o
 
 `POST /scans/{id}/ledger/verify` (L) now also searches the payloads for the listed terms and adds
 `hashes_ok`, `hashes_mismatched`, `payloads_missing`, `blocked`, `terms_checked`, `terms_found`
-and `head_hash`.
+and `head_hash`. `ok` is `true`, `false`, or `null` when the ledger has no entry, so that nothing
+was verified; `chain_ok`, `chain_status` and `chain_reason` are as in the privacy summary.
 
 `GET /scans/{id}/ledger-verification?format=json|txt` (L): the same verification as a download.
 
@@ -128,7 +131,8 @@ and `head_hash`.
 core_scan_id, levels_used, bytes_sent, lines_sent, ledger_head_hash, generated_at, digest,
 digest_algorithm, signature, signature_note}`, built by
 `codekavach.privacy.attestation.build_attestation`. `signature` is `null`: the server has no
-signing key; the digest and the ledger head hash are the verifiable parts.
+signing key; the digest and the ledger head hash are the verifiable parts. A scan whose stored
+records and ledger entries are gone answers `409 scan_records_missing`.
 `attestation.pdf` returns the PDF report, which carries the attestation (needs the PDF renderer).
 
 ## Statistics

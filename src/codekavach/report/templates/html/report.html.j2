@@ -310,7 +310,7 @@
 <section class="chapter" id="privacy">
 <h2><span class="num">{{ num.privacy }}</span>Privacy attestation</h2>
 <div class="attest">
-<p><span class="seal{{ '' if (att.zero_leak.passed or not att.zero_leak.checked) and att.chain_ok is not false else ' fail' }}">{{ 'Ledger verified' if att.chain_ok else ('Ledger not verified' if att.chain_ok is none else 'Ledger verification failed') }}</span>
+<p><span class="seal{{ ' fail' if att.chain_ok is false or (att.zero_leak.checked and not att.zero_leak.passed) else (' none' if att.chain_ok is none else '') }}">{{ 'Ledger verified' if att.chain_ok else ('No ledger to verify' if att.chain_ok is none else 'Ledger verification failed') }}</span>
 {% if att.zero_leak.checked %} <span class="seal{{ '' if att.zero_leak.passed else ' fail' }}">Zero-leak {{ 'passed' if att.zero_leak.passed else 'FAILED' }}</span>{% endif %}</p>
 <p>This attestation states exactly what left the client environment during the review. It is computed from the hash-chained egress ledger, which records every request to a language model before it is sent.</p>
 {% if att.offline_notice %}<div class="callout warn">{{ att.offline_notice }}</div>{% endif %}

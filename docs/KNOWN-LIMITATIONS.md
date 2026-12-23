@@ -116,17 +116,22 @@ Fixed in this audit: `privacy ledger verify` warns (`payload_orphaned`) when sto
 named by no entry, and `privacy ledger verify --expect-head HASH` fails when the chain no longer
 contains an entry with that hash.
 
+Fixed since (2026-12-24): the attestation, the report, the dashboard and `privacy ledger verify`
+compare the ledger with the scan's own stored records. A chain that was deleted, or cut below the
+number of requests the scan counted, is reported as broken, and a ledger with no entry at all is
+reported as not checked and given no privacy score.
+
 Not fixed:
 
 - **The ledger chain is unkeyed and its head is not anchored inside the state directory
-  (medium).** Entry hashes are plain SHA-256. Someone who can write the ledger directory can cut
-  whole entries off the end, delete `chain.ndjson`, or rewrite the chain and recompute every
-  hash; `verify_chain`, the dashboard's **Verify again** and the attestation's "chain intact" all
-  pass (reproduced: 5 entries cut to 3, a deleted chain, and a 4-entry chain resealed without
-  entry 2). What does detect it: the head hash kept outside the directory (the report, its
-  `report.manifest.json` and the verification file print it) checked with `--expect-head`, and, for a cut
-  at the end only, the orphan warning, unless the payload files are removed too. The dashboard
-  does not show the orphan warning and has no expected-head field. A keyed chain (HMAC under the
+  (medium).** Entry hashes are plain SHA-256. Someone who can write the whole state directory can
+  rewrite the chain and recompute every hash, or cut or delete it and also alter the scan's own
+  records (its summary, payload stubs and stored payloads), and every check then passes. Changing
+  the ledger alone is found when it removes a request the scan counted or leaves a stored payload
+  unnamed; an entry whose contents are changed and the chain resealed is not. What detects
+  the rest: the head hash kept outside the directory (the report, its `report.manifest.json` and
+  the verification file print it) checked with `--expect-head`. The dashboard has no
+  expected-head field. A keyed chain (HMAC under the
   ledger data key) or a signed, externally stored head is the real fix.
 - **A writer appends to a cut chain without complaint (low).** After whole entries are removed
   from the end, the next append continues from the new last entry. Only a partial last line stops
@@ -138,8 +143,7 @@ Not fixed:
   exists but nothing calls it, and no command verifies a signature.
 - **The attestation is rebuilt on every request (low).** Its `ledger_head_hash` is the scan's last
   entry at the time of the call, not a value recorded when the scan finished, so the server holds
-  no earlier head to compare with. If the ledger cannot be opened at all, the attestation keeps
-  `chain_ok` true with zero entries instead of saying "not checked".
+  no earlier head to compare with.
 - **The server keeps the vault passphrase in a file next to the data (medium).** Without
   `CODEKAVACH_VAULT_PASSPHRASE` in the environment, the server writes a random passphrase to
   `<data_dir>/vault.passphrase` (mode 0600). A copy of the whole data directory therefore includes

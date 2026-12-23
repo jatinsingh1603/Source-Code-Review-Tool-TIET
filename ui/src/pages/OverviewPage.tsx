@@ -21,6 +21,7 @@ import type {
   Scan,
   TrendPoint,
 } from "@/api/types";
+import { chainStatus } from "@/lib/chain";
 import { isOpen, providerName, scanPayloads, scanProviderId, scanTarget, sevCounts, sortScans } from "@/lib/domain";
 import {
   ENGINE_COLUMNS,
@@ -241,7 +242,7 @@ function PrivacyScoreKpi({ p, prev, locked }: { p?: PrivacySummary; prev?: Priva
       detail={
         d === null ? (
           p ? (
-            `${p.level} · ${p.payloads} payloads`
+            score === null && chainStatus(p) === "not_checked" ? "no ledger entries to verify" : `${p.level} · ${p.payloads} payloads`
           ) : locked ? (
             LOCKED
           ) : (

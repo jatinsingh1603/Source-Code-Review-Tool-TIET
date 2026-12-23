@@ -24,6 +24,7 @@ from codekavach.server.db.engine import as_utc
 if TYPE_CHECKING:
     from codekavach.config import Settings
     from codekavach.core.models.finding import Finding
+    from codekavach.privacy.chain import ChainCheck
 
 _log = get_logger("codekavach.server.results")
 
@@ -117,7 +118,9 @@ class PrivacySummary:
     lines_sent: int = 0
     bytes_recorded: int = 0
     lines_recorded: int = 0
-    chain_ok: bool = False
+    chain_ok: bool | None = None  # None: there was no ledger entry to verify
+    chain_status: str = "not_checked"  # verified, broken or not_checked
+    chain_reason: str | None = None
     chain_entries: int = 0
     ledger_head: str | None = None
     zero_leak: dict[str, Any] = field(default_factory=dict)
@@ -633,13 +636,11 @@ class ScanResults:
                 _log.info("server_payloads_unreadable", error_type=type(error).__name__)
         return out
 
-    def chain(self) -> tuple[bool, int, str | None]:
-        """``(ok, entries, reason)`` of the ledger chain walk."""
-        try:
-            report = self.reader.verify_chain()
-        except Exception as error:  # noqa: BLE001 - an unreadable ledger is not intact
-            return False, 0, type(error).__name__
-        return bool(report.ok), int(report.entries), report.reason
+    def chain(self) -> "ChainCheck":
+        """The chain walk, compared with what the scan and its reviews say they sent."""
+        from codekavach.privacy.chain import check_chain  # noqa: PLC0415
+
+        return check_chain(self.layout, self.scan_ids, reader=self.reader)
 
     def verify(self, terms_file: Path | None) -> list[Any]:
         """The ledger verification steps (chain, payloads, listed terms)."""
@@ -647,6 +648,7 @@ class ScanResults:
 
         context = VerifyContext(
             reader=self.reader,
+            layout=self.layout,
             options={
                 "terms_files": [terms_file] if terms_file and terms_file.is_file() else [],
                 "ignore_case": True,
@@ -695,7 +697,9 @@ class ScanResults:
         if summary.pseudonyms:
             placeholders["identifier"] += summary.pseudonyms
         summary.placeholders_by_type = dict(sorted(placeholders.items()))
-        summary.chain_ok, summary.chain_entries, _reason = self.chain()
+        chain = self.chain()
+        summary.chain_ok, summary.chain_status = chain.ok, chain.status
+        summary.chain_reason, summary.chain_entries = chain.detail, chain.entries
         results = self.verify(terms_file)
         terms = next((result for result in results if result.name == "terms"), None)
         hits = terms.data.get("hits", []) if terms is not None else []
@@ -877,12 +881,18 @@ def attestation(summary: PrivacySummary) -> str:
     """A factual paragraph about what this scan disclosed, built from the measured figures."""
     provider = summary.provider or "none"
     model = summary.model or "provider default"
-    chain = (
-        f"The egress ledger hash chain verified intact over {summary.chain_entries} entries"
-        + (f" (head {summary.ledger_head[:16]})" if summary.ledger_head else "")
-        if summary.chain_ok
-        else "The egress ledger hash chain did not verify"
-    )
+    if summary.chain_ok:
+        chain = (
+            f"The egress ledger hash chain verified intact over {summary.chain_entries} entries"
+            + (f" (head {summary.ledger_head[:16]})" if summary.ledger_head else "")
+        )
+    elif summary.chain_ok is None:
+        chain = "The egress ledger holds no entry, so there was no hash chain to verify"
+    else:
+        chain = (
+            "The egress ledger hash chain did not verify "
+            f"({summary.chain_reason or 'it could not be read'})"
+        )
     from codekavach.privacy.attest import count_words  # noqa: PLC0415
 
     zero = summary.zero_leak
@@ -904,6 +914,22 @@ def attestation(summary: PrivacySummary) -> str:
         f"{chain}. {leak} Only sanitised payloads are eligible to leave the machine; original "
         "code, secrets and the pseudonym vault stay local."
     )
+
+
+def with_chain_status(privacy: dict[str, Any]) -> dict[str, Any]:
+    """``privacy`` with ``chain_status``, also for a scan stored before the status was recorded.
+
+    Those scans kept only ``chain_ok``, which was true, with a full score, when the ledger held no
+    entry at all; that case reads as not checked and has no score.
+    """
+    if not privacy or privacy.get("chain_status"):
+        return privacy
+    from codekavach.privacy.chain import status_of  # noqa: PLC0415
+
+    chain_ok = privacy.get("chain_ok")
+    if chain_ok and not privacy.get("chain_entries"):
+        return {**privacy, "chain_ok": None, "chain_status": "not_checked", "privacy_score": None}
+    return {**privacy, "chain_status": status_of(chain_ok)}
 
 
 def with_attestation(
@@ -938,7 +964,9 @@ def with_attestation(
         return data
     mine_checked = bool(data.get("zero_leak", {}).get("checked"))
     for key, value in extra.items():
-        if value is None or (key == "zero_leak" and mine_checked and not value.get("checked")):
+        if (value is None and key not in {"chain_ok", "chain_reason", "privacy_score"}) or (
+            key == "zero_leak" and mine_checked and not value.get("checked")
+        ):
             continue
         if key in {"provider", "model"} and data.get(key):
             continue

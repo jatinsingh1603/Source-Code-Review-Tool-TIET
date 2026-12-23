@@ -5,6 +5,7 @@ import { useCurrentProject } from "@/app/project-context";
 import { useCan, useSession } from "@/app/session";
 import { useCreateProject, useFindings, useLedger, useLedgerEntry, usePrivacy, useReports, useScans, useStartScan } from "@/api/queries";
 import type { Severity } from "@/api/types";
+import { chainStatus } from "@/lib/chain";
 import { isOpen, sevCounts, sortScans } from "@/lib/domain";
 import { fmtElapsed, fmtInt, fmtLong, lineCount, payloadLineCount } from "@/lib/display";
 import { CWE_SHORT } from "@/lib/taxonomy";
@@ -33,6 +34,7 @@ export default function GettingStartedPage() {
   const findings = useFindings(lastDone?.id).data;
   const { can } = useSession();
   const privacy = usePrivacy(lastDone?.id).data;
+  const chain = privacy ? chainStatus(privacy) : undefined;
   const create = useCreateProject();
   const start = useStartScan();
   const navigate = useNavigate();
@@ -88,8 +90,8 @@ export default function GettingStartedPage() {
     {
       title: "Verify the egress ledger",
       body: "Every payload is hashed into a chained ledger. Verify the chain and export it for your auditors.",
-      fact: privacy ? (privacy.chain_ok ? "Chain verified" : "Chain broken") : undefined,
-      done: !!privacy?.chain_ok,
+      fact: chain ? { verified: "Chain verified", broken: "Chain broken", not_checked: "No ledger entries to verify" }[chain] : undefined,
+      done: chain === "verified",
       action: lastDone && can("privacy:read") ? { label: "Open Egress Ledger", to: `/privacy/ledger${scanQuery}` } : undefined,
     },
     {
@@ -167,6 +169,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
   const mayReport = useCan("reports:read");
   const findings = useFindings(scanId).data;
   const privacy = usePrivacy(scanId).data;
+  const chain = privacy ? chainStatus(privacy) : undefined;
   const ledger = useLedger(scanId).data;
   const reports = useReports(mayReport ? scanId : undefined).data;
   const head = ledger?.find((e) => e.outcome === "sent" && e.finding_id);
@@ -226,7 +229,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
         </Link>
         <Link className="card stack" to={`/privacy/ledger?scan=${scanId}`} style={{ textDecoration: "none" }}>
           <div className="row between">
-            <span className="sec-h">Ledger {privacy?.chain_ok ? "verified" : ""}</span>
+            <span className="sec-h">Ledger {chain === "verified" ? "verified" : ""}</span>
             <Icon name="arrow-right" className="faint" />
           </div>
           <div style={{ fontSize: 30, fontWeight: 500 }}>
@@ -236,7 +239,11 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
             </small>
           </div>
           <div className="row">
-            {privacy && <span className={privacy.chain_ok ? "chip fixed" : "chip"}>{privacy.chain_ok ? "chain ok" : "chain broken"}</span>}
+            {chain && (
+              <span className={chain === "verified" ? "chip fixed" : "chip"}>
+                {{ verified: "chain ok", broken: "chain broken", not_checked: "chain not checked" }[chain]}
+              </span>
+            )}
             {privacy && (
               <span className={privacy.zero_leak.occurrences === 0 ? "chip fixed" : "chip"}>{fmtInt(privacy.zero_leak.occurrences)} terms</span>
             )}

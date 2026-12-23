@@ -182,5 +182,5 @@ The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of 
 
 - Privacy level: L3; provider mock / mock-1
 - Ledger entries: 0; sent 0, blocked 0
-- Ledger head: `none`; chain not verified in this run
+- Ledger head: `none`; chain not checked: there is no ledger entry to verify
 - Zero-leak check: not checked in this run

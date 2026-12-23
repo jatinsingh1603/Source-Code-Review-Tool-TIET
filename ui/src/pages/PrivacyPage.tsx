@@ -6,6 +6,7 @@ import { useCan } from "@/app/session";
 import { useFindings, useOptional, usePolicy, usePrivacy, useProviders } from "@/api/queries";
 import { downloadApiFile, endpoints, fetchReport, saveBlob } from "@/api/endpoints";
 import type { Budgets, PrivacyLevel, PrivacySummary } from "@/api/types";
+import { CHAIN_WORDS, chainStatus } from "@/lib/chain";
 import { locationOf, sortScans } from "@/lib/domain";
 import { fmtBytesText, fmtInt, fmtLong, LEVEL_NAME, scanLabel } from "@/lib/display";
 import { matches, policyDoc, strictest } from "@/lib/policy";
@@ -157,7 +158,11 @@ export default function PrivacyPage() {
                 <>
                   <div className="row" style={{ alignItems: "baseline", gap: 6 }}>
                     <span className="big-num">{p.privacy_score ?? "—"}</span>
-                    <span className="faint">/ 100</span>
+                    {p.privacy_score === null && chainStatus(p) === "not_checked" ? (
+                      <span className="faint">not scored: no ledger entries to verify</span>
+                    ) : (
+                      <span className="faint">/ 100</span>
+                    )}
                     {delta !== null && delta !== 0 && (
                       <span className={`sm ${delta > 0 ? "down" : "up"}`} style={{ marginLeft: 8 }}>
                         {delta > 0 ? "+" : ""}
@@ -476,7 +481,8 @@ export default function PrivacyPage() {
                   </dd>
                   <dt>{t("privacyPage.checks")}</dt>
                   <dd className="sm">
-                    Ledger chain {p.chain_ok ? "verified" : "broken"}; zero-leak check ({fmtInt(p.zero_leak.checked)} terms){" "}
+                    Ledger chain {CHAIN_WORDS[chainStatus(p)]}
+                    {p.chain_reason ? `: ${p.chain_reason}` : ""}; zero-leak check ({fmtInt(p.zero_leak.checked)} terms){" "}
                     {p.zero_leak.passed
                       ? "passed"
                       : p.payloads === 0
@@ -574,6 +580,8 @@ function downloadAttestation(scanId: string, p: PrivacySummary) {
     disclosure: p.disclosure,
     zero_leak: p.zero_leak,
     chain_ok: p.chain_ok,
+    chain_status: chainStatus(p),
+    chain_reason: p.chain_reason,
     ledger_head: p.ledger_head ?? p.ledger_head_hash,
     attestation_digest: p.attestation_digest,
     privacy_score: p.privacy_score,
