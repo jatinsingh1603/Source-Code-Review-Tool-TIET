@@ -1,0 +1,43 @@
+id: go.xss.unescaped-template-type
+languages:
+- go
+message: Value marked as safe for a template, which switches escaping off
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 79
+  owasp:
+  - A03:2021
+  capec:
+  - 63
+  licence: MIT
+  source: CodeKavach original
+  remediation: Pass the plain string to html/template and let it escape; sanitise HTML that must keep its tags.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'template.HTML($X)'
+    where:
+    - metavariable: $X
+      is_constant: false
+  - pattern: 'template.HTMLAttr($X)'
+    where:
+    - metavariable: $X
+      is_constant: false
+  - pattern: 'template.JS($X)'
+    where:
+    - metavariable: $X
+      is_constant: false
+  - pattern: 'template.JSStr($X)'
+    where:
+    - metavariable: $X
+      is_constant: false
+  - pattern: 'template.CSS($X)'
+    where:
+    - metavariable: $X
+      is_constant: false
+  - pattern: 'template.URL($X)'
+    where:
+    - metavariable: $X
+      is_constant: false

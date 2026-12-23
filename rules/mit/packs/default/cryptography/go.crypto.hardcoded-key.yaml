@@ -1,0 +1,20 @@
+id: go.crypto.hardcoded-key
+languages:
+- go
+message: Encryption or signing key written in the source code
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 321
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Load the key from the environment or a secret manager and rotate the one in the code.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'aes.NewCipher([]byte("..."))'
+  - pattern: 'hmac.New($H, []byte("..."))'
+  - pattern: '$T.SignedString([]byte("..."))'

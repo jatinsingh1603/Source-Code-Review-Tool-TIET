@@ -65,7 +65,7 @@ from codekavach.core.models import Language
 from codekavach.core.models.taint import TaintPath
 from codekavach.parsing.models import ParsedFile
 
-MATCHER_VERSION: Final = "2"
+MATCHER_VERSION: Final = "3"
 CALL_NODES: Final = frozenset({"call", "call_expression"})
 DEFAULT_RULE_SECONDS: Final = 2.0
 MAX_STEPS_PER_CLOCK_CHECK: Final = 512

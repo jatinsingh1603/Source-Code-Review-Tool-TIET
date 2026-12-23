@@ -1,0 +1,38 @@
+id: java.injection.expression-eval
+languages:
+- java
+message: Script or expression evaluated from variable data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 95
+  - 917
+  owasp:
+  - A03:2021
+  capec:
+  - 242
+  licence: MIT
+  source: CodeKavach original
+  remediation: Do not evaluate text from outside; for SpEL use SimpleEvaluationContext with a fixed expression.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$E.eval($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$E.eval($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+    - metavariable: $E
+      regex: '(?i)engine|script'
+  - pattern: '$P.parseExpression($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$P.parseExpression($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived

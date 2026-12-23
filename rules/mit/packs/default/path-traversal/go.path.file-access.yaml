@@ -1,0 +1,71 @@
+id: go.path.file-access
+languages:
+- go
+message: File path built from request data
+severity: medium
+confidence: low
+metadata:
+  cwe:
+  - 22
+  owasp:
+  - A01:2021
+  capec:
+  - 126
+  licence: MIT
+  source: CodeKavach original
+  remediation: Open the file through os.Root, or check with filepath.IsLocal before joining it to the base directory.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'os.Open($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.OpenFile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.ReadFile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.WriteFile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.Create($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.Remove($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.RemoveAll($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'os.ReadDir($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'ioutil.ReadFile($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'ioutil.WriteFile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.ServeFile($W, $R, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$C.File($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$C.SendFile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived

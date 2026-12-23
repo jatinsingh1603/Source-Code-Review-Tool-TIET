@@ -12,7 +12,12 @@ from codekavach.core.models import Candidate, Language
 from codekavach.parsing import parse
 from tests.support.rule_files import rule_data
 
-EXTENSIONS = {Language.PYTHON: "py", Language.JAVASCRIPT: "js"}
+EXTENSIONS = {
+    Language.PYTHON: "py",
+    Language.JAVASCRIPT: "js",
+    Language.JAVA: "java",
+    Language.GO: "go",
+}
 
 
 def candidates_in(

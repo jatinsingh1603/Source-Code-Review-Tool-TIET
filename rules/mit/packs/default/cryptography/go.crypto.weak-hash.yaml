@@ -1,0 +1,22 @@
+id: go.crypto.weak-hash
+languages:
+- go
+message: Broken hash function
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 328
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use crypto/sha256 or better; for passwords use bcrypt or Argon2 from golang.org/x/crypto.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'md5.New()'
+  - pattern: 'md5.Sum($X)'
+  - pattern: 'sha1.New()'
+  - pattern: 'sha1.Sum($X)'
+  - pattern: 'md4.New()'

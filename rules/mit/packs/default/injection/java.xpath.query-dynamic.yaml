@@ -1,0 +1,31 @@
+id: java.xpath.query-dynamic
+languages:
+- java
+message: XPath query built from variable data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 643
+  owasp:
+  - A03:2021
+  capec:
+  - 83
+  licence: MIT
+  source: CodeKavach original
+  remediation: Bind the values with an XPathVariableResolver instead of building the query text.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$P.evaluate($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $P
+      regex: '(?i)xpath'
+  - pattern: '$P.compile($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $P
+      regex: '(?i)xpath'

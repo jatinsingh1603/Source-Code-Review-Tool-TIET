@@ -1,0 +1,20 @@
+id: go.crypto.tls-verify-disabled
+languages:
+- go
+message: Certificate check of TLS switched off
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 295
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Remove InsecureSkipVerify and add a private certificate authority to RootCAs instead.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern_regex: '\bInsecureSkipVerify\s*[:=]\s*true\b'

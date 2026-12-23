@@ -261,7 +261,7 @@ def _wrap_statements(text: str) -> str:
 
 
 def _end_statement(text: str) -> str:
-    """A PHP or C# pattern is a statement: end it with a semicolon unless it already is one."""
+    """A PHP, C# or Java pattern is a statement: end it with a semicolon unless it is one."""
     return text if text.endswith((";", "}")) else text + ";"
 
 
@@ -280,9 +280,13 @@ def _compile(text: str, language: Language, grammar: str) -> CompiledPattern:
     rewritten, names = rewrite(text)
     if language is Language.PHP:
         rewritten = _PHP_HEAD + _end_statement(rewritten.strip())
-    elif language is Language.CSHARP:
+    elif language in {Language.CSHARP, Language.JAVA}:
         rewritten = _end_statement(rewritten.strip())
+    elif language is Language.GO:
+        rewritten = rewritten.strip() + chr(10)  # a Go statement ends at the end of its line
     parsed = _parse(rewritten, language)
+    if parsed.error_count and rewritten.endswith("}"):  # ``new String[]{...}`` is no block
+        parsed = _parse(rewritten + ";", language)
     top: list[Node] = []
     if parsed.tree is not None and parsed.error_count == 0:
         top = [

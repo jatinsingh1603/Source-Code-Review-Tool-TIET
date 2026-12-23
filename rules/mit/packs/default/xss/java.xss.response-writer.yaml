@@ -1,0 +1,35 @@
+id: java.xss.response-writer
+languages:
+- java
+message: Response text written from request data without escaping
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 79
+  owasp:
+  - A03:2021
+  capec:
+  - 63
+  licence: MIT
+  source: CodeKavach original
+  remediation: Render through a template engine that escapes, or encode the value with the OWASP Java Encoder.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$R.getWriter().print($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.getWriter().println($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.getWriter().write($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.getWriter().append($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived

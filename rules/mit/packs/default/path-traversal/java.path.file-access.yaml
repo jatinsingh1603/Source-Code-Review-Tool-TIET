@@ -1,0 +1,63 @@
+id: java.path.file-access
+languages:
+- java
+message: File path built from request data
+severity: medium
+confidence: low
+metadata:
+  cwe:
+  - 22
+  owasp:
+  - A01:2021
+  capec:
+  - 126
+  licence: MIT
+  source: CodeKavach original
+  remediation: Resolve against the base directory, normalise, and check that the result starts with the base, or map input to a fixed list.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new File($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new File($B, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Paths.get($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Paths.get($B, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Path.of($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'Path.of($B, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new FileInputStream($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new FileOutputStream($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new FileReader($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new FileWriter($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new RandomAccessFile($X, $M)'
+    where:
+    - metavariable: $X
+      kind: request_derived

@@ -1,0 +1,119 @@
+id: java.injection.os-command
+languages:
+- java
+message: Operating system command built from variable data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 78
+  owasp:
+  - A03:2021
+  capec:
+  - 88
+  licence: MIT
+  source: CodeKavach original
+  remediation: Run a fixed program with ProcessBuilder and pass each value as its own argument, checked against an allow-list.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'Runtime.getRuntime().exec($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'Runtime.getRuntime().exec($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.exec($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder($X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new String[]{"sh", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new String[]{"sh", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new String[]{"bash", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new String[]{"bash", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new String[]{"/bin/sh", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new String[]{"/bin/sh", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new String[]{"/bin/bash", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new String[]{"/bin/bash", "-c", $X}'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("cmd.exe", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("cmd.exe", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new ProcessBuilder("cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'new ProcessBuilder("cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived

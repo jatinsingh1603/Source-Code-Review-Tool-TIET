@@ -1,0 +1,23 @@
+id: java.session.csrf-disabled
+languages:
+- java
+message: Protection against cross-site request forgery switched off
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 352
+  owasp:
+  - A01:2021
+  capec:
+  - 62
+  licence: MIT
+  source: CodeKavach original
+  remediation: Keep the default CSRF protection for pages that use a session cookie; switch it off only for a stateless API with token authentication.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$H.csrf().disable()'
+  - pattern: '$H.csrf($C -> $C.disable())'
+  - pattern: '$H.csrf(AbstractHttpConfigurer::disable)'
+  - pattern: '$H.csrf(CsrfConfigurer::disable)'

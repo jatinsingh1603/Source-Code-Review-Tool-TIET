@@ -43,6 +43,8 @@ def test_the_pack_loads_clean_and_stays_small(pack: RulePack) -> None:
         "ruby",
         "csharp",
         "kotlin",
+        "java",
+        "go",
     }
     assert 50 <= len(pack.rules) <= 250
 
@@ -76,6 +78,8 @@ def test_every_rule_has_a_positive_and_a_negative_fixture(pack: RulePack) -> Non
                 "ruby": "rb",
                 "csharp": "cs",
                 "kotlin": "kt",
+                "java": "java",
+                "go": "go",
             }[language]
             text = (FIXTURES / language / f"{rule.id}.{suffix}").read_text(encoding="utf-8")
             assert f"ruleid: {rule.id}" in text, rule.id
@@ -104,6 +108,8 @@ def test_the_rule_ids_name_their_language_and_class(pack: RulePack) -> None:
             "ruby",
             "csharp",
             "kotlin",
+            "java",
+            "go",
         }, rule.id
         assert set(rule.languages) <= {
             "python",
@@ -114,6 +120,8 @@ def test_the_rule_ids_name_their_language_and_class(pack: RulePack) -> None:
             "ruby",
             "csharp",
             "kotlin",
+            "java",
+            "go",
         }
         directory = next(PACK_DIR.rglob(f"{rule.id}.yaml")).parent.name
         assert directory != "default", rule.id

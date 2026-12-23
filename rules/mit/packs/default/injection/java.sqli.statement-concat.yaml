@@ -1,0 +1,87 @@
+id: java.sqli.statement-concat
+languages:
+- java
+message: SQL statement built by concatenation or formatting
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 89
+  owasp:
+  - A03:2021
+  capec:
+  - 66
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use PreparedStatement or JdbcTemplate with ? placeholders and bind the values.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$S.executeQuery($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.executeUpdate($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.executeLargeUpdate($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.execute($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.addBatch($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.prepareStatement($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.prepareCall($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.createQuery($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.createNativeQuery($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.createSQLQuery($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.queryForObject($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.queryForList($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.queryForMap($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.queryForRowSet($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.query($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.update($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: '$S.batchUpdate($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string

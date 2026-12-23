@@ -1,6 +1,7 @@
-"""Syntax helpers the native matchers share, over tree-sitter nodes for Python and JavaScript.
+"""Syntax helpers the native matchers share, over tree-sitter nodes.
 
-Owning epic: E13. MVP; extended by E16, whose rule language replaces these predicates.
+Owning epic: E13; extended by E16, whose rule language uses the same predicates. What only Java, Go
+and C# code states, the declared types, is read by ``declared.py``.
 
 Everything here is syntactic and says so: a "request-derived" value is a name that is a parameter
 of the enclosing function, a value read from ``request`` or ``req``, or a local variable assigned
@@ -14,6 +15,16 @@ from typing import Final
 
 from tree_sitter import Node
 
+from codekavach.analysis.rules.declared import (
+    declared_type,
+    formatted,
+    go_assignments,
+    is_harmless,
+    literal_parameters,
+    top_level_declarations,
+    typed_parameters,
+)
+
 FUNCTION_TYPES: Final = frozenset(
     {
         "function_definition",
@@ -24,6 +35,7 @@ FUNCTION_TYPES: Final = frozenset(
         "arrow_function",
         "method_definition",
         "method_declaration",
+        "constructor_declaration",
         "method",
         "singleton_method",
         "local_function_statement",
@@ -72,14 +84,22 @@ STRING_KINDS: Final = frozenset(
         "encapsed_string",
         "interpolated_string_expression",
         "string_literal",
+        "interpreted_string_literal",
+        "raw_string_literal",
     }
 )
+TYPED_STRINGS: Final = frozenset(
+    {"string_literal", "interpreted_string_literal", "raw_string_literal",
+     "interpolated_string_expression"}
+)  # fmt: skip
+"""String literals of the languages that declare types, and of C and C++."""
 INTERPOLATION_TYPES: Final = frozenset(
     {"interpolation", "template_substitution", "interpolated_expression"}
 )
 BINARY_KINDS: Final = frozenset(
     {"binary_operator", "binary_expression", "binary", "additive_expression"}
 )
+FORMAT_CALLS: Final = frozenset({"method_invocation", "call_expression", "invocation_expression"})
 CONCAT_OPERATORS: Final = frozenset({"+", "%", "."})
 ESCAPE_NAMES: Final = frozenset(
     {
@@ -93,8 +113,11 @@ _NUMBERISH: Final = frozenset(
 )
 _WORD: Final = re.compile(r"[A-Za-z0-9_]+")
 _STATIC_LITERALS: Final = frozenset(
-    {"integer", "float", "number", "true", "false", "none", "null", "undefined", "comment"}
-)
+    {"integer", "float", "number", "true", "false", "none", "null", "undefined", "comment",
+     "int_literal", "float_literal", "nil", "null_literal", "decimal_integer_literal",
+     "decimal_floating_point_literal", "character_literal", "integer_literal", "real_literal",
+     "boolean_literal"}
+)  # fmt: skip
 
 
 def text_of(node: Node) -> str:
@@ -199,6 +222,11 @@ def function_parameters(function: Node) -> set[str]:
         return set()
     if holder.type in IDENTIFIER_TYPES:
         return {text_of(holder)}
+    typed = typed_parameters(holder)
+    nested = literal_parameters(function)
+    if typed is not None or nested:
+        declared = {**nested, **(typed or {})}
+        return {name for name, kind in declared.items() if not is_harmless(kind)}
     names: set[str] = set()
     for child in holder.named_children:
         target = child
@@ -235,6 +263,7 @@ def assignments_of(scope: Node, name: str, *, module_level: bool = False) -> lis
         else walk(scope)
     )
     for node in nodes:
+        found.extend(value for target, value in go_assignments(node) if text_of(target) == name)
         if node.type not in ASSIGNMENT_TYPES:
             continue
         target = node.child_by_field_name("left") or node.child_by_field_name("name")
@@ -248,6 +277,7 @@ def _statement_nodes(statement: Node) -> Iterator[Node]:
     yield statement
     if statement.type in {"expression_statement", "lexical_declaration", "variable_declaration"}:
         yield from statement.named_children
+    yield from top_level_declarations(statement)
 
 
 def is_static_string(node: Node) -> bool:
@@ -257,6 +287,8 @@ def is_static_string(node: Node) -> bool:
         "encapsed_string",
         "interpolated_string_expression",
         "string_literal",
+        "interpreted_string_literal",
+        "raw_string_literal",
     }:
         return all(
             child.type not in INTERPOLATION_TYPES | {"variable_name", "interpolated_identifier"}
@@ -314,17 +346,26 @@ def string_parts(node: Node) -> list[Node] | None:
         return string_parts(node.named_children[0])
     if kind in BINARY_KINDS and _operator(node) in CONCAT_OPERATORS:
         return _chain_parts(node)
-    if kind in CALL_TYPES:
-        function = node.child_by_field_name("function")
-        member = function.child_by_field_name("attribute") if function is not None else None
-        member = member or (function.child_by_field_name("property") if function else None)
-        owner = function.child_by_field_name("object") if function is not None else None
-        if member is not None and owner is not None and text_of(member) in {"format", "concat"}:
-            if string_parts(owner) is None:
-                return None
-            args, _ = call_arguments(node)
-            return [item for item in args if not is_literal(item)] + (string_parts(owner) or [])
-    return None
+    return _call_parts(node) if kind in CALL_TYPES | FORMAT_CALLS else None
+
+
+def _call_parts(node: Node) -> list[Node] | None:
+    """``string_parts`` of a call: a formatting function, ``.format(...)`` or ``.concat(...)``."""
+    made = formatted(node)
+    if made is not None:
+        return [item for item in (made[0], *made[1]) if item is not None and not is_literal(item)]
+    function = node.child_by_field_name("function")
+    if function is None:
+        return None
+    member = function.child_by_field_name("attribute") or function.child_by_field_name("property")
+    owner = function.child_by_field_name("object")
+    if member is None or owner is None or text_of(member) not in {"format", "concat"}:
+        return None
+    inner = string_parts(owner)
+    if inner is None:
+        return None
+    args, _ = call_arguments(node)
+    return [item for item in args if not is_literal(item)] + inner
 
 
 def _chain_parts(node: Node) -> list[Node] | None:
@@ -356,6 +397,43 @@ def _chain_parts(node: Node) -> list[Node] | None:
     return parts
 
 
+_CONSTANT_NAME: Final = re.compile(r"(?:\w{1,200}\.){0,5}[A-Z][A-Z0-9_]{1,200}")
+
+
+def dynamic_parts(node: Node) -> list[Node]:
+    """The parts of a string built at run time that can hold text from outside.
+
+    In a language that declares types, a constant (``"SELECT * FROM " + TABLE``) and a value of a
+    numeric type are left out: neither can change what the string means.
+    """
+    function, root = enclosing_function(node), node
+    while root.parent is not None:
+        root = root.parent
+    if node.type == "identifier":  # ``String sql = "..." + id; statement.executeQuery(sql)``
+        node = resolve_string(node, function, root)
+        if not _holds_typed_string(node):
+            return []
+    parts = string_parts(node) or []
+    if not _holds_typed_string(node):
+        return parts
+    return [
+        part
+        for part in parts
+        if not _CONSTANT_NAME.fullmatch(text_of(part))
+        and not (
+            part.type in IDENTIFIER_TYPES
+            and (
+                is_literal(resolve_string(part, function, root))
+                or is_harmless(declared_type(text_of(part), function) or "")
+            )
+        )
+    ]
+
+
+def _holds_typed_string(node: Node) -> bool:
+    return any(item.type in TYPED_STRINGS for item in walk(node))
+
+
 def static_text(node: Node) -> str:
     """Every static fragment of a string expression, joined."""
     return "".join(
@@ -385,6 +463,9 @@ def resolve_string(node: Node, function: Node | None, root: Node, depth: int = 0
     return current
 
 
+_MEMBER_FIELDS: Final = {"method_invocation": "name", "field_access": "field"}
+
+
 def is_request_derived(expression: Node, function: Node | None, root: Node, depth: int = 0) -> bool:
     """Whether ``expression`` uses caller input: a parameter, ``request`` data or a local."""
     parameters = function_parameters(function) if function is not None else set()
@@ -397,8 +478,15 @@ def is_request_derived(expression: Node, function: Node | None, root: Node, dept
             )
             if owner is not None and owner.id != item.id:
                 continue  # an attribute name, not a variable
+        member = _MEMBER_FIELDS.get(item.parent.type)
+        if member is not None:
+            named = item.parent.child_by_field_name(member)
+            if named is not None and named.id == item.id:
+                continue  # the name of a Java method or field
         name = text_of(item)
-        if name in REQUEST_ROOTS or name in parameters:
+        if name in parameters or (
+            name in REQUEST_ROOTS and not is_harmless(declared_type(name, function) or "")
+        ):
             return True
         if depth < MAX_RESOLVE_DEPTH and function is not None:
             for value in assignments_of(function, name):

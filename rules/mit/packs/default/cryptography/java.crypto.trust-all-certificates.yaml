@@ -1,0 +1,20 @@
+id: java.crypto.trust-all-certificates
+languages:
+- java
+message: Trust manager that accepts every certificate
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 295
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Remove the custom X509TrustManager and use the default one with a trust store.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern_regex: 'void\s+checkServerTrusted\s*\([^)]{0,300}\)\s*(throws\s+[\w., ]{1,200})?\{\s*\}'

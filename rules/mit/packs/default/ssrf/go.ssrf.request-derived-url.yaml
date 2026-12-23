@@ -1,0 +1,43 @@
+id: go.ssrf.request-derived-url
+languages:
+- go
+message: Outbound request to a URL taken from request data
+severity: high
+confidence: low
+metadata:
+  cwe:
+  - 918
+  owasp:
+  - A10:2021
+  capec:
+  - 664
+  licence: MIT
+  source: CodeKavach original
+  remediation: Parse the URL, allow-list the host and refuse private addresses in the Control function of the dialer.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'http.Get($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.Head($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.Post($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.PostForm($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.NewRequest($M, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'http.NewRequestWithContext($C, $M, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived

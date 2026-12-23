@@ -1,0 +1,29 @@
+id: java.xxe.parser-default
+languages:
+- java
+message: XML parser that resolves external entities
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 611
+  owasp:
+  - A05:2021
+  capec:
+  - 201
+  licence: MIT
+  source: CodeKavach original
+  remediation: Set the feature http://apache.org/xml/features/disallow-doctype-decl to true, or ACCESS_EXTERNAL_DTD and ACCESS_EXTERNAL_SCHEMA to an empty string, before parsing.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'DocumentBuilderFactory.newInstance(...)'
+  - pattern: 'SAXParserFactory.newInstance(...)'
+  - pattern: 'XMLInputFactory.newInstance(...)'
+  - pattern: 'XMLInputFactory.newFactory(...)'
+  - pattern: 'XMLReaderFactory.createXMLReader(...)'
+  - pattern: 'new SAXBuilder(...)'
+  - pattern: 'new SAXReader(...)'
+  none:
+  - pattern_regex: '.'
+    function_regex: '(?i)disallow-doctype-decl|FEATURE_SECURE_PROCESSING|ACCESS_EXTERNAL_DTD|external-general-entities|SUPPORT_DTD|IS_SUPPORTING_EXTERNAL_ENTITIES'

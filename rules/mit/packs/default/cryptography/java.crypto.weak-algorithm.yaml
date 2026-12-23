@@ -1,0 +1,36 @@
+id: java.crypto.weak-algorithm
+languages:
+- java
+message: Broken hash, cipher or cipher mode
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 327
+  - 328
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use SHA-256 or better and AES/GCM/NoPadding; for passwords use bcrypt or Argon2.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'MessageDigest.getInstance($A, ...)'
+    where:
+    - metavariable: $A
+      regex: '(?i)^"(MD2|MD4|MD5|SHA|SHA-?1)"$'
+  - pattern: 'DigestUtils.md5Hex(...)'
+  - pattern: 'DigestUtils.md5(...)'
+  - pattern: 'DigestUtils.sha1Hex(...)'
+  - pattern: 'DigestUtils.sha1(...)'
+  - pattern: 'Hashing.md5()'
+  - pattern: 'Hashing.sha1()'
+  - pattern: 'Cipher.getInstance($A, ...)'
+    where:
+    - metavariable: $A
+      regex: '(?i)^"(DES|DESede|TripleDES|RC2|RC4|ARCFOUR|AES|Blowfish)"$|/ECB/|^"(DES|DESede|RC2|RC4|Blowfish)/'
+  - pattern: 'KeyGenerator.getInstance($A, ...)'
+    where:
+    - metavariable: $A
+      regex: '(?i)^"(DES|DESede|RC2|RC4|ARCFOUR|Blowfish)"$'

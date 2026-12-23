@@ -1,0 +1,19 @@
+id: java.crypto.hardcoded-key
+languages:
+- java
+message: Encryption key written in the source code
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 321
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Load the key from a key store or a secret manager and rotate the one in the code.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new SecretKeySpec("...".getBytes(...), ...)'
+  - pattern: 'Keys.hmacShaKeyFor("...".getBytes(...))'

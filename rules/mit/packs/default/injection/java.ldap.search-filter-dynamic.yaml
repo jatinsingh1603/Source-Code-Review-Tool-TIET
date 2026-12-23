@@ -1,0 +1,25 @@
+id: java.ldap.search-filter-dynamic
+languages:
+- java
+message: LDAP search filter built from variable data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 90
+  owasp:
+  - A03:2021
+  capec:
+  - 136
+  licence: MIT
+  source: CodeKavach original
+  remediation: Pass the values as filter arguments of DirContext.search, or encode them with LdapEncoder.filterEncode.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$C.search($B, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+    - metavariable: $X
+      regex: '\(\s*[&|!]?\s*\(?\w+='

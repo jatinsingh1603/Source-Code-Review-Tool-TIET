@@ -1,0 +1,23 @@
+id: java.deser.object-input-stream
+languages:
+- java
+message: Object deserialisation that can run code from the data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 502
+  owasp:
+  - A08:2021
+  capec:
+  - 586
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use a data-only format such as JSON with a fixed schema, or set an ObjectInputFilter allow-list.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new ObjectInputStream($X)'
+  - pattern: 'new XMLDecoder($X, ...)'
+  - pattern: '$M.enableDefaultTyping(...)'
+  - pattern: 'new XStream(...)'

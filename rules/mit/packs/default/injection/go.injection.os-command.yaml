@@ -1,0 +1,147 @@
+id: go.injection.os-command
+languages:
+- go
+message: Operating system command built from variable data
+severity: high
+confidence: medium
+metadata:
+  cwe:
+  - 78
+  owasp:
+  - A03:2021
+  capec:
+  - 88
+  licence: MIT
+  source: CodeKavach original
+  remediation: Run a fixed program with exec.Command and pass each value as its own argument, checked against an allow-list.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'exec.Command($X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, $X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "/bin/sh", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "/bin/bash", "-c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("cmd", "/C", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("cmd", "/C", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "cmd", "/C", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "cmd", "/C", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "cmd", "/c", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.Command("powershell", "-Command", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.Command("powershell", "-Command", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'exec.CommandContext($C, "powershell", "-Command", $X)'
+    where:
+    - metavariable: $X
+      kind: dynamic_string
+  - pattern: 'exec.CommandContext($C, "powershell", "-Command", $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived

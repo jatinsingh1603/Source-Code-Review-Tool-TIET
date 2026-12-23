@@ -195,6 +195,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.rules.bundle",
         "codekavach.analysis.rules.compile",
         "codekavach.analysis.rules.constraints",
+        "codekavach.analysis.rules.declared",
         "codekavach.analysis.rules.dsl",
         "codekavach.analysis.rules.coverage",
         "codekavach.analysis.rules.errors",

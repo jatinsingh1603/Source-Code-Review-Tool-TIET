@@ -1,0 +1,55 @@
+id: java.ssrf.request-derived-url
+languages:
+- java
+message: Outbound request to a URL taken from request data
+severity: high
+confidence: low
+metadata:
+  cwe:
+  - 918
+  owasp:
+  - A10:2021
+  capec:
+  - 664
+  licence: MIT
+  source: CodeKavach original
+  remediation: Parse the URL, allow-list the host and block private address ranges before fetching.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new URL($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new URI($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'URI.create($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.getForObject($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.getForEntity($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.postForObject($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$R.postForEntity($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new HttpGet($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new HttpPost($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived

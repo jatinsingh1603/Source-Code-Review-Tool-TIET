@@ -17,12 +17,12 @@ from tree_sitter import Node
 
 from codekavach.analysis.rules.dsl import Constraint
 from codekavach.analysis.rules.syntax import (
+    dynamic_parts,
     enclosing_function,
     function_parameters,
     is_literal,
     is_request_derived,
     resolve_string,
-    string_parts,
 )
 
 CALL_TYPES: Final = frozenset(
@@ -60,6 +60,7 @@ NUMBER_TYPES: Final = frozenset(
         "number_literal",
         "char_literal",
         "decimal_integer_literal",
+        "null_literal",
         "int_literal",
         "float_literal",
         "true",
@@ -172,7 +173,7 @@ def has_kind(node: Node, kind: str) -> bool:
         "argument": lambda n: n.parent is not None and n.parent.type in ARGUMENT_PARENTS,
         "parameter": is_parameter,
         "request_derived": is_request_input,
-        "dynamic_string": lambda n: bool(string_parts(n)),
+        "dynamic_string": lambda n: bool(dynamic_parts(n)),
         "constant_binding": is_constant_binding,
     }
     test = tests.get(kind)

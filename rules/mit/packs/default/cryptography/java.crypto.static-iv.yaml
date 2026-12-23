@@ -1,0 +1,21 @@
+id: java.crypto.static-iv
+languages:
+- java
+message: Fixed initialisation vector
+severity: medium
+confidence: high
+metadata:
+  cwe:
+  - 329
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Fill a new array from SecureRandom for every message and send it with the ciphertext.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'new IvParameterSpec("...".getBytes(...))'
+  - pattern: 'new IvParameterSpec(new byte[$N])'
+  - pattern: 'new GCMParameterSpec($T, "...".getBytes(...))'
+  - pattern: 'new GCMParameterSpec($T, new byte[$N])'

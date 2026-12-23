@@ -1,0 +1,27 @@
+id: java.crypto.tls-verify-disabled
+languages:
+- java
+message: Host name or certificate check of TLS switched off
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 295
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Keep the default verifier; add a private certificate authority to a trust store instead.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'NoopHostnameVerifier.INSTANCE'
+  - pattern: 'new NoopHostnameVerifier()'
+  - pattern: 'TrustAllStrategy.INSTANCE'
+  - pattern: 'new TrustAllStrategy()'
+  - pattern: '$C.setHostnameVerifier(($A, $B) -> true)'
+  - pattern: '$C.setDefaultHostnameVerifier(($A, $B) -> true)'
+  - pattern: '$C.hostnameVerifier(($A, $B) -> true)'
+  - pattern: 'InsecureTrustManagerFactory.INSTANCE'

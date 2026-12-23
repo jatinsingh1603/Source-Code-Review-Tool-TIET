@@ -1,0 +1,19 @@
+id: go.crypto.jwt-verification-disabled
+languages:
+- go
+message: Token read without checking its signature
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 347
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use jwt.Parse with a key function that checks the signing method, and read the claims only when the token is valid.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$P.ParseUnverified($T, ...)'
+  - pattern: 'jwt.UnsafeAllowNoneSignatureType'

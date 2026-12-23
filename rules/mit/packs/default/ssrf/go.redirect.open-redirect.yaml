@@ -1,0 +1,25 @@
+id: go.redirect.open-redirect
+languages:
+- go
+message: Redirect to an address taken from request data
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 601
+  owasp:
+  - A01:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Redirect to a fixed path, or check that the parsed target has no host and starts with a single slash.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'http.Redirect($W, $R, $X, $S)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '$C.Redirect($S, $X)'
+    where:
+    - metavariable: $X
+      kind: request_derived

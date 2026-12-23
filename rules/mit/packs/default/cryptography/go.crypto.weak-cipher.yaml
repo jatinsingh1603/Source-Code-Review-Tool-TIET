@@ -1,0 +1,20 @@
+id: go.crypto.weak-cipher
+languages:
+- go
+message: Broken cipher
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 327
+  owasp:
+  - A02:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use AES through cipher.NewGCM, or chacha20poly1305.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'des.NewCipher($X)'
+  - pattern: 'des.NewTripleDESCipher($X)'
+  - pattern: 'rc4.NewCipher($X)'

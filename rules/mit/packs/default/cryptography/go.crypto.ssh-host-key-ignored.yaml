@@ -1,0 +1,20 @@
+id: go.crypto.ssh-host-key-ignored
+languages:
+- go
+message: Host key of an SSH server not checked
+severity: high
+confidence: high
+metadata:
+  cwe:
+  - 322
+  owasp:
+  - A02:2021
+  capec:
+  - 94
+  licence: MIT
+  source: CodeKavach original
+  remediation: Use knownhosts.New or ssh.FixedHostKey as the HostKeyCallback.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: 'ssh.InsecureIgnoreHostKey()'

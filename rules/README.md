@@ -128,6 +128,11 @@ decorators, which is how a `none` clause says "this handler already checks"; `re
 `not_regex` also test the value a lone local name was assigned. A rule with `kind: hotspot` yields
 a `CandidateKind.HOTSPOT` candidate: an observation for the reasoning step, not a finding.
 
+In Java, Go and C# the constraints read declared types: a parameter or variable of a numeric, date or
+service type (`long`, `UUID`, `Connection`, `context.Context`) is neither `request_derived` nor a
+part that makes a string dynamic, and a part named like a constant (`TABLE`) does not count either.
+A Go pattern is a statement and a Java pattern needs no closing semicolon.
+
 The `default` pack (`packs/default/`, one directory per weakness class) is original CodeKavach
 work under the MIT licence; every rule says so in `metadata.source`. `docs/reference/rule-coverage.md`
 is generated from it (`uv run python -m codekavach.analysis.rules.coverage`) and lists what each

@@ -1,0 +1,29 @@
+id: java.redirect.open-redirect
+languages:
+- java
+message: Redirect to an address taken from request data
+severity: medium
+confidence: medium
+metadata:
+  cwe:
+  - 601
+  owasp:
+  - A01:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Redirect to a fixed path, or check the target against a list of allowed addresses.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$R.sendRedirect($X)'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: '"redirect:" + $X'
+    where:
+    - metavariable: $X
+      kind: request_derived
+  - pattern: 'new RedirectView($X, ...)'
+    where:
+    - metavariable: $X
+      kind: request_derived

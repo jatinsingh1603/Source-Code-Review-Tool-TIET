@@ -1,0 +1,20 @@
+id: java.session.cookie-flags
+languages:
+- java
+message: Cookie set without the Secure or HttpOnly flag
+severity: medium
+confidence: high
+metadata:
+  cwe:
+  - 614
+  - 1004
+  owasp:
+  - A05:2021
+  licence: MIT
+  source: CodeKavach original
+  remediation: Call setSecure(true) and setHttpOnly(true) on every cookie that holds a session or a token.
+  added_in: 1.0.0
+match:
+  any:
+  - pattern: '$C.setSecure(false)'
+  - pattern: '$C.setHttpOnly(false)'
