@@ -477,7 +477,11 @@ class IrSettings(SectionModel):
 
 
 class LiteralSettings(SectionModel):
-    """``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02)."""
+    """``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02).
+
+    The section is restricted: every key can only show more than the default, and a project that is
+    not trusted may tighten privacy but not loosen it (ADR-0006, D6).
+    """
 
     numeric_mode: Literal["keep", "bucket"] = Field(
         default="bucket",
@@ -486,13 +490,14 @@ class LiteralSettings(SectionModel):
             "size written with ones (50000 as 11111); keep sends numbers as written. A finding "
             "whose evidence is a business threshold cannot be judged by the model in bucket mode."
         ),
+        json_schema_extra=restricted(),
     )
     keep_numbers: list[int] = Field(
         default_factory=list,
         description=(
             "Numbers always kept as written, beside the built-in list of public security values."
         ),
-        json_schema_extra=union_merge(),
+        json_schema_extra=union_merge() | restricted(),
     )
     enum_mode: Literal["keep", "pseudonymise"] = Field(
         default="pseudonymise",
@@ -500,6 +505,7 @@ class LiteralSettings(SectionModel):
             "pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so "
             "comparisons survive and the vocabulary does not; keep sends it as written."
         ),
+        json_schema_extra=restricted(),
     )
     security_vocabulary_keeplist: bool = Field(
         default=False,

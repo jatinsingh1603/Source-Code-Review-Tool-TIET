@@ -22,6 +22,7 @@ class ScaSettings(SectionModel):
     enabled: bool = Field(
         default=True,
         description="Inventory dependencies and match them; also needs engines.native.sca.",
+        json_schema_extra=restricted(),
     )
     offline: bool = Field(
         default=False,
@@ -44,6 +45,7 @@ class ScaSettings(SectionModel):
     min_severity: Literal["info", "low", "medium", "high", "critical"] = Field(
         default="info",
         description="Lowest advisory severity reported; the SBOM keeps every component.",
+        json_schema_extra=restricted(),
     )
     mirror_max_age_days: Annotated[int, in_range(1, 3650, "sca.mirror_max_age_days")] = Field(
         default=14,

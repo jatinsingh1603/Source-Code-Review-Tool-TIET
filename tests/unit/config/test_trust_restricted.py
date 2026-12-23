@@ -30,6 +30,7 @@ DOCUMENTED = (
     "engines.sandbox.**",
     "engines.allow_build",
     "engines.native.**",
+    "engines.rule_packs",
     "reporting.template_dir",
     "reporting.docx.template",
     "reporting.integrity.sign_pdf",
@@ -41,12 +42,14 @@ DOCUMENTED = (
     "privacy.detect.**",
     "privacy.egress.**",
     "privacy.pseudonym.role_hints",
-    "privacy.literals.security_vocabulary_keeplist",
+    "privacy.literals.**",
     "privacy.slice.**",
     "privacy.ir.**",
     "taint.**",
     "plugins.**",
     "ingest.follow_symlinks",
+    "sca.enabled",
+    "sca.min_severity",
     "sca.offline",
     "sca.online_lookup",
     "sca.exploit_index",
@@ -314,6 +317,9 @@ def test_empty_restricted_tables_set_nothing(tmp_path: Path) -> None:
         ("[taint]\nmax_depth = 1\n", "taint.max_depth"),
         ("[taint]\nmax_summarised_functions = 1\n", "taint.max_summarised_functions"),
         ("[engines.native]\ntaint = false\n", "engines.native.taint"),
+        ("[engines]\nrule_packs = []\n", "engines.rule_packs"),
+        ("[sca]\nenabled = false\n", "sca.enabled"),
+        ('[sca]\nmin_severity = "critical"\n', "sca.min_severity"),
     ],
 )
 def test_a_project_cannot_hide_its_flaws_from_the_analysis(
@@ -324,6 +330,24 @@ def test_a_project_cannot_hide_its_flaws_from_the_analysis(
         config_sandbox.load(use_user_config=False)
     assert [(i.code.value, i.key) for i in info.value.issues] == [("CK-CFG-040", key)]
     assert config_sandbox.load(trust_project_config=True).project_trust == "flag"
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ('[privacy.literals]\nenum_mode = "keep"\n', "privacy.literals.enum_mode"),
+        ('[privacy.literals]\nnumeric_mode = "keep"\n', "privacy.literals.numeric_mode"),
+        ("[privacy.literals]\nkeep_numbers = [73125]\n", "privacy.literals.keep_numbers"),
+    ],
+)
+def test_a_project_cannot_show_more_of_its_literals(
+    config_sandbox: ConfigSandbox, text: str, key: str
+) -> None:
+    """The file travels with the code, so whoever wrote it could widen what the client sends."""
+    config_sandbox.write_project(text)
+    with pytest.raises(ProjectTrustError) as info:
+        config_sandbox.load(use_user_config=False)
+    assert [(i.code.value, i.key) for i in info.value.issues] == [("CK-CFG-040", key)]
 
 
 def test_the_operator_may_block_unknown_callees(config_sandbox: ConfigSandbox) -> None:

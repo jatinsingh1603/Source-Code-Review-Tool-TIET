@@ -762,12 +762,13 @@
           "type": "object"
         },
         "rule_packs": {
-          "description": "Native rule packs from rules/.",
+          "description": "Native rule packs from rules/; the taint analysis reads its sources and sinks from them too.",
           "items": {
             "type": "string"
           },
           "title": "Rule Packs",
-          "type": "array"
+          "type": "array",
+          "x-ck-restricted": true
         },
         "rule_paths": {
           "description": "Extra directories of native YAML rules.",
@@ -1510,7 +1511,7 @@
     },
     "LiteralSettings": {
       "additionalProperties": false,
-      "description": "``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02).",
+      "description": "``[privacy.literals]``: how numbers and enumeration strings are shown (E26-02).\n\nThe section is restricted: every key can only show more than the default, and a project that is\nnot trusted may tighten privacy but not loosen it (ADR-0006, D6).",
       "properties": {
         "enum_mode": {
           "default": "pseudonymise",
@@ -1520,7 +1521,8 @@
             "pseudonymise"
           ],
           "title": "Enum Mode",
-          "type": "string"
+          "type": "string",
+          "x-ck-restricted": true
         },
         "keep_numbers": {
           "description": "Numbers always kept as written, beside the built-in list of public security values.",
@@ -1529,7 +1531,8 @@
           },
           "title": "Keep Numbers",
           "type": "array",
-          "x-ck-merge": "union"
+          "x-ck-merge": "union",
+          "x-ck-restricted": true
         },
         "numeric_mode": {
           "default": "bucket",
@@ -1539,7 +1542,8 @@
             "bucket"
           ],
           "title": "Numeric Mode",
-          "type": "string"
+          "type": "string",
+          "x-ck-restricted": true
         },
         "security_vocabulary_keeplist": {
           "default": false,
@@ -2868,7 +2872,8 @@
           "default": true,
           "description": "Inventory dependencies and match them; also needs engines.native.sca.",
           "title": "Enabled",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "exploit_index": {
           "default": "",
@@ -2896,7 +2901,8 @@
             "critical"
           ],
           "title": "Min Severity",
-          "type": "string"
+          "type": "string",
+          "x-ck-restricted": true
         },
         "mirror_max_age_days": {
           "default": 14,

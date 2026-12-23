@@ -210,7 +210,10 @@ class EnginesSettings(SectionModel):
         json_schema_extra={**volatile(), **bounds(MIN_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS)},
     )
     rule_packs: StrList = Field(
-        default_factory=lambda: ["default"], description="Native rule packs from rules/."
+        default_factory=lambda: ["default"],
+        description="Native rule packs from rules/; the taint analysis reads its sources and "
+        "sinks from them too.",
+        json_schema_extra=restricted(),
     )
     rule_paths: list[Path] = Field(
         default_factory=list, description="Extra directories of native YAML rules."

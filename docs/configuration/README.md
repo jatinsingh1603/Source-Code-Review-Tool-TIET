@@ -282,7 +282,7 @@ In CI and pull-request scans the project file is written by whoever opened the p
 
 **It may tighten privacy but not loosen it.** A project file that lowers `privacy.level`, switches on `llm.allow_remote` or otherwise loosens a tighten-only key is refused (CK-CFG-041). The keys marked "tighten-only" in the reference are the ones concerned.
 
-**An untrusted project may not set what decides where code goes, what runs or what the analysis can see.** Providers, endpoints, secret references, executable paths, plugin allow-lists and integration targets are among the keys marked "restricted" in the reference. So are the built-in analysers (`engines.native.*`) and the whole `[taint]` section: a repository that could set `taint.unknown_callee = "block"` or a very low limit could hide its own flaws from the review. An untrusted project file that sets one is refused (CK-CFG-040):
+**An untrusted project may not set what decides where code goes, what runs or what the analysis can see.** Providers, endpoints, secret references, executable paths, plugin allow-lists and integration targets are among the keys marked "restricted" in the reference. So are the built-in analysers (`engines.native.*`), their rule packs (`engines.rule_packs`), `sca.enabled`, `sca.min_severity`, the whole `[taint]` section and `[privacy.literals]`: a repository that could empty the rule packs, set `taint.unknown_callee = "block"` or a very low limit could hide its own flaws from the review. An untrusted project file that sets one is refused (CK-CFG-040):
 
 <!-- expect: CK-CFG-040 -->
 ```toml-invalid

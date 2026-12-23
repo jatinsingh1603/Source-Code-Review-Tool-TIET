@@ -605,7 +605,7 @@ level = "L3"
 # disabled = []
 #~ Time limit per engine in seconds.
 # timeout_seconds = 600
-#~ Native rule packs from rules/.
+#~ Native rule packs from rules/; the taint analysis reads its sources and sinks from them too.
 # rule_packs = ["default"]
 #~ Extra directories of native YAML rules.
 # rule_paths = []

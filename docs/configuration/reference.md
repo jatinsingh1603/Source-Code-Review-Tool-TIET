@@ -131,12 +131,12 @@ Dependency analysis and its advisory mirror.
 
 | Key | Type | Default | Environment variable | Markers | Description |
 |-----|------|---------|----------------------|---------|-------------|
-| `sca.enabled` | bool | `true` | `CODEKAVACH_SCA__ENABLED` |  | Inventory dependencies and match them; also needs engines.native.sca. |
+| `sca.enabled` | bool | `true` | `CODEKAVACH_SCA__ENABLED` | restricted | Inventory dependencies and match them; also needs engines.native.sca. |
 | `sca.offline` | bool | `false` | `CODEKAVACH_SCA__OFFLINE` | restricted | Refuse `codekavach sca update`; the air-gapped profile sets it. |
 | `sca.online_lookup` | bool | `false` | `CODEKAVACH_SCA__ONLINE_LOOKUP` | restricted | Also query OSV online for public components; internal names are never sent. |
 | `sca.exploit_index` | str | `""` | `CODEKAVACH_SCA__EXPLOIT_INDEX` | restricted | Local Exploit-DB `files_exploits.csv` (or its directory); metadata only. |
 | `sca.reachability` | bool | `true` | `CODEKAVACH_SCA__REACHABILITY` |  | Add the import and call-graph hint to dependency findings. |
-| `sca.min_severity` | info \| low \| medium \| high \| critical | `"info"` | `CODEKAVACH_SCA__MIN_SEVERITY` |  | Lowest advisory severity reported; the SBOM keeps every component. |
+| `sca.min_severity` | info \| low \| medium \| high \| critical | `"info"` | `CODEKAVACH_SCA__MIN_SEVERITY` | restricted | Lowest advisory severity reported; the SBOM keeps every component. |
 | `sca.mirror_max_age_days` | int | `14` | `CODEKAVACH_SCA__MIRROR_MAX_AGE_DAYS` |  | Age in days past which the advisory mirror is reported as stale. |
 | `sca.public_registries` | list[str] | `[]` | `CODEKAVACH_SCA__PUBLIC_REGISTRIES` | restricted | Extra hosts that serve public packages, such as a proxy of a public registry. |
 | `sca.internal_scopes` | list[str] | `[]` | `CODEKAVACH_SCA__INTERNAL_SCOPES` |  | Package name prefixes treated as private, for example `@acme/`. |
@@ -192,9 +192,9 @@ What may leave the machine.
 | `privacy.ir.include_guard_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_GUARD_FACTS` | restricted | Describe the checks and branches between source and sink at L4. |
 | `privacy.ir.include_type_facts` | bool | `true` | `CODEKAVACH_PRIVACY__IR__INCLUDE_TYPE_FACTS` | restricted | Describe the coarse types of values on the path at L4. |
 | `privacy.ir.question_set_version` | int | `1` | `CODEKAVACH_PRIVACY__IR__QUESTION_SET_VERSION` | restricted | Version of the closed L4 question set, rendered into every L4 payload so an answer recorded under one set is never replayed against another (E27-02). |
-| `privacy.literals.numeric_mode` | keep \| bucket | `"bucket"` | `CODEKAVACH_PRIVACY__LITERALS__NUMERIC_MODE` |  | bucket replaces a number that is not security evidence by a stand-in of the same size written with ones (50000 as 11111); keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode. |
-| `privacy.literals.keep_numbers` | list[int] | `[]` | `CODEKAVACH_PRIVACY__LITERALS__KEEP_NUMBERS` | union | Numbers always kept as written, beside the built-in list of public security values. |
-| `privacy.literals.enum_mode` | keep \| pseudonymise | `"pseudonymise"` | `CODEKAVACH_PRIVACY__LITERALS__ENUM_MODE` |  | pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written. |
+| `privacy.literals.numeric_mode` | keep \| bucket | `"bucket"` | `CODEKAVACH_PRIVACY__LITERALS__NUMERIC_MODE` | restricted | bucket replaces a number that is not security evidence by a stand-in of the same size written with ones (50000 as 11111); keep sends numbers as written. A finding whose evidence is a business threshold cannot be judged by the model in bucket mode. |
+| `privacy.literals.keep_numbers` | list[int] | `[]` | `CODEKAVACH_PRIVACY__LITERALS__KEEP_NUMBERS` | restricted, union | Numbers always kept as written, beside the built-in list of public security values. |
+| `privacy.literals.enum_mode` | keep \| pseudonymise | `"pseudonymise"` | `CODEKAVACH_PRIVACY__LITERALS__ENUM_MODE` | restricted | pseudonymise turns an enumeration-like string (SUPER_ADMIN) into a const token, so comparisons survive and the vocabulary does not; keep sends it as written. |
 | `privacy.literals.security_vocabulary_keeplist` | bool | `false` | `CODEKAVACH_PRIVACY__LITERALS__SECURITY_VOCABULARY_KEEPLIST` | restricted | Keep the generic security words admin, owner, tenant, role, user, guest, read, write and delete in clear inside enumeration strings. A deliberate, logged disclosure that the attestation states. |
 | `privacy.perturb.normalise_layout` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__NORMALISE_LAYOUT` |  | Re-indent and strip trailing space, keeping every line. |
 | `privacy.perturb.reorder_independent_statements` | bool | `false` | `CODEKAVACH_PRIVACY__PERTURB__REORDER_INDEPENDENT_STATEMENTS` |  | Swap adjacent independent simple assignments (Python), keeping the evidence. |
@@ -354,7 +354,7 @@ Which analysers run and how.
 | `engines.enabled` | list[str] | `[]` | `CODEKAVACH_ENGINES__ENABLED` |  | External engine ids to run; empty means every installed engine applicable to the detected languages. |
 | `engines.disabled` | list[str] | `[]` | `CODEKAVACH_ENGINES__DISABLED` |  | External engine ids that are not run. |
 | `engines.timeout_seconds` | int | `600` | `CODEKAVACH_ENGINES__TIMEOUT_SECONDS` | volatile | Time limit per engine in seconds. |
-| `engines.rule_packs` | list[str] | `["default"]` | `CODEKAVACH_ENGINES__RULE_PACKS` |  | Native rule packs from rules/. |
+| `engines.rule_packs` | list[str] | `["default"]` | `CODEKAVACH_ENGINES__RULE_PACKS` | restricted | Native rule packs from rules/; the taint analysis reads its sources and sinks from them too. |
 | `engines.rule_paths` | list[path] | `[]` | `CODEKAVACH_ENGINES__RULE_PATHS` |  | Extra directories of native YAML rules. |
 | `engines.allow_build` | bool | `false` | `CODEKAVACH_ENGINES__ALLOW_BUILD` | restricted | Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs. |
 | `engines.native.rules` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__RULES` | restricted | Native pattern rules. |
