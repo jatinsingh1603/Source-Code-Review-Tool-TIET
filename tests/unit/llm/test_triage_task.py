@@ -1,6 +1,7 @@
 """The triage task, its prompt and its schema (E13-02)."""
 
 import re
+from typing import Any
 
 import pytest
 
@@ -27,7 +28,7 @@ def payload() -> SanitisedPayload:
     return make_payload(facts=FACTS)
 
 
-def render(**kwargs: str) -> str:
+def render(**kwargs: Any) -> str:
     return TriageTask().render(payload(), CandidateFacts.from_payload(payload()), **kwargs)
 
 
