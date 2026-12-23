@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import random
+import time
 
 import pytest
 
@@ -85,6 +86,48 @@ def test_lines_quoted_one_by_one_stay_separate_literals() -> None:
 
 
 @pytest.mark.parametrize(
+    "line",
+    ["// {}", "    // {}", " * {}", 'out.append("{}\\n");', "  out.add('{}\\n')", '    + "{}\\n"'],
+)
+@pytest.mark.parametrize("with_end", [True, False])
+def test_a_key_in_comments_or_built_line_by_line(line: str, with_end: bool) -> None:
+    lines = [*lines_of(4, closing=0 if not with_end else 30), *([END] if with_end else [])]
+    text = "\n".join(line.replace("{}", item) for item in lines) + "\nafter = 1\n"
+    result = redacted(text)
+    assert all(item not in result for item in lines)
+    assert result.count("\n") == text.count("\n") and result.endswith("\nafter = 1\n")
+
+
+RSA_STARTS = [
+    "MIIEvQIBADANBgkqhkiG9w0BAQEFAASC",
+    "MIICdwIBADANBgkq",
+    "MIIEpAIBAAKCAQEA",
+    "MIICXAIBAAKBgQ",
+]
+
+
+@pytest.mark.parametrize("start", RSA_STARTS)
+@pytest.mark.parametrize("text", ['SIGNER = "{}"\n', 'load("{}")\n', "SIGNER={}\n"])
+def test_an_rsa_key_on_one_line_is_redacted_and_reported(start: str, text: str) -> None:
+    """``PRIVATE_KEY = "MIIEvQ..."`` was longer than any detector read, so it was sent."""
+    key = start + "".join(lines_of(24)) + "=="
+    written = text.replace("{}", key)
+    assert redacted(written) == text.replace("{}", "<SECRET:private_key_block:1>")
+    (hit,) = hits_in(written, "app.py", Language.PYTHON, Settings(), secret_registry())
+    assert hit.subtype == "private_key_block"
+
+
+@pytest.mark.parametrize(
+    "start", ["MIIDdzCCAl+gAwIBAgIE", "MIIBIjANBgkqhkiG9w0BAQEFAAOC", "iVBORw0KGgo"]
+)
+def test_any_long_run_is_redacted_but_only_a_private_key_is_reported(start: str) -> None:
+    """A certificate, a public key and an image."""
+    text = f'BLOB = "{start}{"".join(lines_of(12))}"\n'
+    assert redacted(text) == 'BLOB = "<SECRET:high_entropy_string:1>"\n'
+    assert hits_in(text, "app.py", Language.PYTHON, Settings(), secret_registry()) == []
+
+
+@pytest.mark.parametrize(
     "text",
     [
         "\n".join(hashlib.sha256(bytes([n])).hexdigest() for n in range(6)),  # digests
@@ -116,3 +159,11 @@ def test_a_long_text_is_walked_once() -> None:
     """20,000 base64 lines with many END lines finish well inside the test timeout."""
     text = "\n".join([*lines_of(20_000), *([END, "x"] * 200)])
     assert subtypes(text) == {"high_entropy_string", "private_key_block"}
+
+
+def test_many_end_lines_do_not_read_the_text_again_for_each() -> None:
+    """It took over nine seconds when each of 3,000 END lines looked back 16,000 characters."""
+    text = "\n".join(["ab cd " * 20, END] * 3_000)
+    started = time.process_time()
+    assert subtypes(text) == {"private_key_block"}
+    assert time.process_time() - started < 5

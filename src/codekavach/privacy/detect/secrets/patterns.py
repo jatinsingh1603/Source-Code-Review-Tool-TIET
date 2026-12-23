@@ -311,6 +311,16 @@ SECRET_PATTERNS: Final[tuple[SecretPattern, ...]] = (
         hints=("-----begin",),
     ),
     SecretPattern(
+        "private_key_block",
+        # DER: SEQUENCE, INTEGER 0, then the RSA algorithm (PKCS#8) or the modulus (PKCS#1). A
+        # certificate and a public key have no INTEGER 0 there.
+        r"(?<![A-Za-z0-9+/])MII[A-Za-z0-9+/]{2}[AQgw]IB(?:ADAN|AAK[BC])"
+        r"[A-Za-z0-9+/]{200,16000}={0,2}",
+        Confidence.HIGH,
+        "RSA private key as base64 on one line, without its BEGIN and END lines.",
+        hints=("mii",),
+    ),
+    SecretPattern(
         "ssh_private_key",
         r"-----BEGIN (OPENSSH PRIVATE KEY)-----[\s\S]{0,16000}?-----END \1-----",
         Confidence.HIGH,

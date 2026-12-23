@@ -52,7 +52,7 @@ from codekavach.privacy.detect.secrets.stats import ScanSecretStats
 
 DETECTOR_ID: Final = "secret.entropy"
 SUBTYPE: Final = "high_entropy_string"
-_MAX_LITERAL: Final = 512
+MAX_LITERAL: Final = 512
 
 
 @dataclass(frozen=True)
@@ -105,10 +105,10 @@ def is_high_entropy(value: str) -> bool:
 
 
 _VALUE_CHARS = r"[A-Za-z0-9+/=_\-]"
-_QUOTED: Final = safe_compile(rf"""(?P<q>["'`])(?P<v>{_VALUE_CHARS}{{16,{_MAX_LITERAL}}})(?P=q)""")
+_QUOTED: Final = safe_compile(rf"""(?P<q>["'`])(?P<v>{_VALUE_CHARS}{{16,{MAX_LITERAL}}})(?P=q)""")
 _LINE_VALUE: Final = safe_compile(
     rf"""(?m)^[ \t]*(?:export[ \t]+)?(?P<name>[\w.\-"']{{1,64}})[ \t]*[:=][ \t]*"""
-    rf"""(?P<v>{_VALUE_CHARS}{{16,{_MAX_LITERAL}}})[ \t]*\r?$"""
+    rf"""(?P<v>{_VALUE_CHARS}{{16,{MAX_LITERAL}}})[ \t]*\r?$"""
 )
 _NAME_BEFORE: Final = safe_compile(r"""([A-Za-z_][\w.\-]{0,63})["']?\s*(?::=|=>|[:=])\s*["'`]?$""")
 
@@ -192,4 +192,11 @@ class EntropyDetector:
         return spans
 
 
-__all__ = ["ALPHABETS", "REPEAT_THRESHOLD", "EntropyDetector", "classify", "is_high_entropy"]
+__all__ = [
+    "ALPHABETS",
+    "MAX_LITERAL",
+    "REPEAT_THRESHOLD",
+    "EntropyDetector",
+    "classify",
+    "is_high_entropy",
+]

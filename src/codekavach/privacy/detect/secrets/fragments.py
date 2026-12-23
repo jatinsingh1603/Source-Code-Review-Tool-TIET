@@ -11,14 +11,18 @@ their own match nothing. This detector finds what is left:
 * **A middle piece**: two or more consecutive base64 lines of the same full width, which is 64
   (PEM), 70 (OpenSSH) or 76 (MIME) characters, plus the shorter line that closes them. ``LOW``,
   subtype ``high_entropy_string``, because nothing says what the bytes are.
+* **A long run**: one unbroken word of base64 that is longer than ``secret.entropy`` reads (512
+  characters), such as an encrypted key or a key store in one literal. ``LOW``, same subtype. An
+  RSA key in this form has a known start, which ``patterns.py`` reports.
 
-A middle piece can also be a certificate or an embedded image. Those are redacted as well: a review
-of the code around them loses nothing, and a certificate names its owner. They are not hard-coded
-credentials, so the secret scan that *reports findings* leaves this detector out
+A middle piece or a long run can also be a certificate or an embedded image. Those are redacted as
+well: a review of the code around them loses nothing, and a certificate names its owner. They are
+not hard-coded credentials, so the secret scan that *reports findings* leaves this detector out
 (``register_secret_detectors(fragments=False)``); redaction, report masking and the egress guard
 use it. Lists of hexadecimal digests have full-width lines too, but not the entropy of base64.
 
-Lines may be indented, quoted one by one, or separated by a written ``\n``. When quotes stand
+Lines may be indented, commented, separated by a written ``\n``, or quoted one by one with the code
+of one statement between them (``out.append("...\n");``). When quotes stand
 between them each line is a span of its own, so the literals around them stay literals. Every
 pattern is bounded and each text is walked once. This module performs no network operation.
 """
@@ -31,7 +35,7 @@ from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.offsets import ByteOffsets
 from codekavach.privacy.detect.prefilter import TextFacts
 from codekavach.privacy.detect.safe_regex import safe_compile
-from codekavach.privacy.detect.secrets.entropy import shannon_entropy
+from codekavach.privacy.detect.secrets.entropy import MAX_LITERAL, shannon_entropy
 
 DETECTOR_ID: Final = "secret.fragment"
 FULL_WIDTHS: Final = frozenset({64, 70, 76})
@@ -43,7 +47,12 @@ _MIN_TAIL_LINE: Final = 16  # any line but the last, so that a word before the k
 _START = r"(?:(?<=\\[nr])|(?<![A-Za-z0-9+/=_\\]))"
 _FULL_LINE: Final = safe_compile(_START + r"[A-Za-z0-9+/]{64,76}(?![A-Za-z0-9+/=_])")
 _ANY_LINE: Final = safe_compile(_START + r"=?[A-Za-z0-9+/]++={0,2}")
-_BETWEEN: Final = safe_compile(r"""(?:\\[nr]|[\s"'`+,;.\\#*]){1,120}""")
+_LONG_RUN: Final = safe_compile(_START + rf"[A-Za-z0-9+/_\-]{{{MAX_LITERAL + 1},}}+={{0,2}}")
+_BETWEEN: Final = safe_compile(r"""(?:\\[nr]|[\s"'`+,;.\\#*/]){1,120}""")
+# Two literals on two lines, with a call or an assignment around each.
+_BETWEEN_LITERALS: Final = safe_compile(
+    r"""(?:\\[nr]){0,2}["'`][^"'`\n]{0,60}\n[^"'`\n]{0,60}["'`]"""
+)
 _BREAK: Final = safe_compile(r"\n|\\n")
 _QUOTE: Final = safe_compile(r"""["'`]""")
 _END: Final = safe_compile(r"-----END [A-Z ]{0,24}PRIVATE KEY(?: BLOCK)?-----")
@@ -52,7 +61,13 @@ type _Lines = list[tuple[int, int]]
 
 
 def _follows(raw: str, before: tuple[int, int], start: int) -> bool:
-    """Whether only a line break, indentation, quotes and joiners stand between two lines."""
+    """Whether two lines belong together.
+
+    Only a line break, indentation, quotes, comment marks and joiners stand between them, or each
+    is a literal in a statement of its own.
+    """
+    if _BETWEEN_LITERALS.fullmatch(raw, before[1], start) is not None:
+        return True
     between = _BETWEEN.fullmatch(raw, before[1], start)
     return between is not None and _BREAK.search(raw, before[1], start) is not None
 
@@ -92,13 +107,21 @@ def _middles(raw: str) -> Iterator[_Lines]:
 
 def _tails(raw: str) -> Iterator[_Lines]:
     """The base64 lines before each END line, first line first, then the END line itself."""
+    before = 0  # a key does not reach over the END line of another, so no text is read twice
     for end in _END.finditer(raw):
-        window = max(0, end.start() - _TAIL_WINDOW)
-        found = [match.span() for match in _ANY_LINE.finditer(raw, window, end.start())]
+        window = max(before, end.start() - _TAIL_WINDOW)
+        before = end.end()
+        found = [
+            match.span()
+            for match in _ANY_LINE.finditer(raw, window, end.start())
+            if match.group().strip("/")  # the mark of a comment is no line of a key
+        ]
         lines: _Lines = [end.span()]
         for line in reversed(found):
-            too_short = len(lines) > 1 and line[1] - line[0] < _MIN_TAIL_LINE
-            if too_short or not _follows(raw, line, lines[0][0]):
+            short = line[1] - line[0] < _MIN_TAIL_LINE
+            if (short and len(lines) > 1) or not _follows(raw, line, lines[0][0]):
+                if short:  # a word of the code between two literals; ``_follows`` judges it
+                    continue
                 break
             lines.insert(0, line)
         if len(lines) > 1:
@@ -136,6 +159,11 @@ class FragmentDetector:
             (start, end, "high_entropy_string", Confidence.LOW)
             for lines in _middles(raw)
             for start, end in _spans(raw, lines)
+        )
+        found.extend(
+            (*match.span(), "high_entropy_string", Confidence.LOW)
+            for match in _LONG_RUN.finditer(raw)
+            if shannon_entropy(match.group()) >= MIN_BITS
         )
         if not found:
             return []
