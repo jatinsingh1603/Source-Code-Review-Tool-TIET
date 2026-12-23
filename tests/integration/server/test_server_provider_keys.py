@@ -277,6 +277,8 @@ def test_a_key_is_saved_only_for_a_provider_the_server_knows(client: TestClient)
     }
     assert {"agentrouter", "openai", "anthropic"} <= set(targets)
     assert not {"mock", "ollama", "lmstudio"} & set(targets)
+    # The form offers names, not configuration ids.
+    assert all(row["name"] != row["id"] for row in targets.values()), targets
     assert targets["agentrouter"]["default_model"] and not targets["openai"]["default_model"]
     for unknown in ("opnai", "mock", "ollama"):
         refused = _save(client, admin, unknown, ACME_KEY, model="m")

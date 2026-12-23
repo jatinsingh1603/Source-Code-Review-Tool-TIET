@@ -65,6 +65,10 @@ const BUILT_IN_NAMES: Record<string, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   gemini: "Google Gemini",
+  xai: "xAI",
+  openrouter: "OpenRouter",
+  lmstudio: "LM Studio",
+  vllm: "vLLM",
   ollama: "Ollama (local)",
 };
 

@@ -30,6 +30,10 @@ NAMES: Final = {
     "openai": "OpenAI",
     "anthropic": "Anthropic",
     "gemini": "Google Gemini",
+    "xai": "xAI",
+    "openrouter": "OpenRouter",
+    "lmstudio": "LM Studio",
+    "vllm": "vLLM",
     "ollama": "Ollama",
 }
 
