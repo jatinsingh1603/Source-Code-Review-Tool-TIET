@@ -36,13 +36,13 @@ from codekavach.server.db.models import AuditEvent, FindingRow, Project, ScanRow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends
-from codekavach.server.key_refs import KeyRefNotAllowedError
+from codekavach.server.key_refs import KeyRefNotAllowedError, public_ref
 from codekavach.server.provider_keys import described, load_server_settings, opened, states
 from codekavach.server.providers import list_providers, test_provider
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SEVERITY_ORDER
 from codekavach.server.schemas import PolicyBody, ProviderTestBody, SettingsBody
-from codekavach.server.state import ServerState
+from codekavach.server.state import ProviderIncompleteError, ServerState
 
 _log = get_logger("codekavach.server.system")
 router = APIRouter(tags=["system"])
@@ -374,6 +374,8 @@ def put_settings(
                      outcome="denied", client=client_of(request),
                      detail={"reason": "key_ref_not_allowed"})  # fmt: skip
         raise ApiError(400, "key_ref_not_allowed", str(error)) from None
+    except ProviderIncompleteError as error:
+        raise ApiError(400, "provider_incomplete", str(error)) from None
     except ValueError as error:
         raise ApiError(400, "key_not_reference", str(error)) from None
     # The top bar's "Offline" pill follows the default provider: say so on the next health
@@ -436,7 +438,19 @@ def providers(state: StateDep, principal: Principal = ReadDep) -> list[dict[str,
                        f"{type(error).__name__}") from None  # fmt: skip
     default = state.get_settings().get("default_provider")
     sealed = states(state, principal.tenant_id)
-    return list_providers(settings, str(default) if default else None, sealed)
+    rows = list_providers(settings, str(default) if default else None, sealed)
+    return rows if principal.operator else [_without_locations(row) for row in rows]
+
+
+def _without_locations(row: dict[str, Any]) -> dict[str, Any]:
+    """``row`` without where the operator keeps a key (``key_refs.public_ref``)."""
+    return {
+        **row,
+        "key_refs": [public_ref(ref) for ref in row["key_refs"]],
+        "key_ref_status": [
+            {**item, "ref": public_ref(item["ref"])} for item in row["key_ref_status"]
+        ],
+    }
 
 
 USAGE_FILE: Final = "usage.json"
@@ -537,6 +551,7 @@ def provider_test(
 
 @router.get("/audit")
 def audit_log(
+    state: StateDep,
     session: SessionDep,
     principal: Principal = Depends(require(Permission.audit_read)),
     limit: int = 200,
@@ -551,7 +566,9 @@ def audit_log(
     The chain runs through the events of every organisation, so its state is one answer for all.
     How many events it holds is told to the default organisation; another is told its own count.
     """
-    intact, checked = audit.verify_audit_chain(session)
+    # A session of its own: the request's sees one organisation's events under row-level security.
+    with state.db.transaction() as whole:
+        intact, checked = audit.verify_audit_chain(whole)
     query = where_visible(session, select(AuditEvent), AuditEvent)
     if principal.tenant_id != DEFAULT_TENANT:
         checked = session.scalar(select(func.count()).select_from(query.subquery())) or 0

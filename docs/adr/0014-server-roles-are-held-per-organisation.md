@@ -48,7 +48,7 @@ A CodeKavach server holds several organisations (tenants). Projects, scans and f
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)
 
-`tests/security/authz_matrix.yaml` lists every route with its permission and scope. `tests/security/test_server_authz.py` fails for a route that is not listed, compares each guard with the list, calls every route as every role and anonymously, and calls each organisation-scoped route as an administrator of another organisation against seeded rows. `tests/integration/server/test_server_organisations.py` holds the reproduction of the takeover and the adoption of older databases.
+`tests/security/authz_matrix.yaml` lists every route with its permission and scope. `tests/security/test_server_authz.py` fails for a route that is not listed, compares each guard with the list, calls every route as every role and anonymously, and calls each organisation-scoped route as an administrator of another organisation against seeded rows. `tests/integration/server/test_server_organisations.py` holds the reproduction of the takeover and the adoption of older databases. On PostgreSQL the calls into another organisation were also refused with the application's own tenant conditions switched off (measured 2026-12-24), because row-level security then hides the rows; `tests/integration/server/test_server_postgres.py` checks those policies, on a machine that offers a server.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)
 

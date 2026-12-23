@@ -1,6 +1,7 @@
 """Which secret references a provider key and a tenant's vault key may name."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -10,13 +11,16 @@ from codekavach.config.keys import held_secret
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import SettingRow
 from codekavach.server.key_refs import (
+    OPERATOR_REF,
     PROVIDER_KEY_REFS_ENV,
     VAULT_KEY_REFS_ENV,
     KeyRefNotAllowedError,
     check_provider_key_ref,
     check_vault_key_ref,
+    public_ref,
 )
-from codekavach.server.state import SETTINGS_KEY, ServerState
+from codekavach.server.provider_keys import load_server_settings
+from codekavach.server.state import SETTINGS_KEY, ProviderIncompleteError, ServerState
 
 
 @pytest.fixture
@@ -147,8 +151,59 @@ def test_a_stored_reference_that_is_not_allowed_is_ignored_on_load(config: Serve
                 )
             )
         assert state.get_settings()["provider_key_refs"] == {"anthropic": "env:ANTHROPIC_API_KEY"}
-        providers = state.provider_overrides()["llm"]["providers"]
-        assert "openai" not in providers
-        assert providers["anthropic"]["api_key"] == "env:ANTHROPIC_API_KEY"
     finally:
         state.close()
+
+
+def _providers(state: ServerState) -> dict[str, Any]:
+    """The providers of a scan's configuration, loaded as a scan loads them."""
+    return dict(load_server_settings(state, state.provider_overrides()).llm.providers)
+
+
+def test_a_reference_alone_cannot_make_the_configuration_invalid(config: ServerConfig) -> None:
+    """A provider without a model stopped every scan and the providers page of the server."""
+    state = ServerState(config)
+    refs = {"openai": "env:OPENAI_API_KEY"}
+    try:
+        with pytest.raises(
+            ProviderIncompleteError, match="CODEKAVACH_LLM__PROVIDERS__OPENAI__MODEL"
+        ):
+            state.put_settings({"provider_key_refs": refs})
+        assert state.get_settings()["provider_key_refs"] == {}
+        # As an older release stored it: left out, and everything else still loads.
+        with state.db.transaction() as session:
+            session.add(SettingRow(key=SETTINGS_KEY, value={"provider_key_refs": refs}))
+        assert "openai" not in _providers(state)
+        # The default provider with the default model is complete.
+        chosen = {"default_provider": "openai", "default_model": "gpt-test"}
+        state.put_settings({**chosen, "provider_key_refs": refs})
+        found = _providers(state)["openai"]
+        assert (found.model, found.api_key) == ("gpt-test", "env:OPENAI_API_KEY")
+        state.put_settings({"default_provider": "mock", "default_model": None})
+        assert "openai" not in _providers(state)
+    finally:
+        state.close()
+
+
+def test_a_reference_reaches_a_provider_the_operator_configured(
+    config: ServerConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CODEKAVACH_LLM__PROVIDERS__CLAUDE__PRESET", "anthropic")
+    monkeypatch.setenv("CODEKAVACH_LLM__PROVIDERS__CLAUDE__MODEL", "claude-test")
+    config.provider_key_refs = ("env:TEAM_LLM_KEY",)
+    state = ServerState(config)
+    try:
+        state.put_settings({"provider_key_refs": {"claude": "env:TEAM_LLM_KEY"}})
+        found = _providers(state)["claude"]
+        assert (found.model, found.api_key) == ("claude-test", "env:TEAM_LLM_KEY")
+        with pytest.raises(ProviderIncompleteError):  # nothing on this server has that name
+            state.put_settings({"provider_key_refs": {"nobody": "env:TEAM_LLM_KEY"}})
+    finally:
+        state.close()
+
+
+def test_only_documented_variables_are_shown_to_everyone() -> None:
+    assert public_ref("env:OPENAI_API_KEY") == "env:OPENAI_API_KEY"
+    assert public_ref("env:CODEKAVACH_AGENTROUTER_API_KEY") == "env:CODEKAVACH_AGENTROUTER_API_KEY"
+    for private in ("env:TEAM_LLM_KEY", "file:/run/secrets/openai", "keyring:codekavach/openai"):
+        assert public_ref(private) == OPERATOR_REF

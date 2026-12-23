@@ -120,6 +120,11 @@ class Database:
         _private(path)  # the first connection created the -wal and -shm files
         self._factory = sessionmaker(self.engine, expire_on_commit=False)
 
+    @property
+    def sessions(self) -> "sessionmaker[Session]":
+        """The session factory, for the hooks that every session gets."""
+        return self._factory
+
     def session(self) -> Session:
         """A new session (the caller closes it)."""
         return self._factory()

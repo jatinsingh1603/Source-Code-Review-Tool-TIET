@@ -38,6 +38,7 @@ SERVER_SECRET_VARIABLES: Final = frozenset(
         "CODEKAVACH_OIDC_CLIENT_SECRET",
     }
 )
+OPERATOR_REF: Final = "set by the operator"
 # The service under which the vault keeps its key in the operating system's keyring.
 VAULT_KEYRING_SERVICE: Final = "codekavach-vault"
 
@@ -118,6 +119,23 @@ def documented_refs(provider_id: str) -> tuple[str, ...]:
     refs = [f"env:{name}" for name in names]
     refs += [f"file:{path}" for name in names if (path := os.environ.get(f"{name}_FILE", ""))]
     return tuple(refs)
+
+
+def public_ref(reference: str) -> str:
+    """``reference`` as anyone may read it: a documented variable, else only that one is set.
+
+    A file path, a keyring entry or a variable the operator chose tells where the server keeps a
+    secret, and that is the operator's to know.
+    """
+    from codekavach.config.models.llm import PRESETS  # noqa: PLC0415
+
+    documented = {f"env:{name}" for names in DEFAULT_KEY_ENV.values() for name in names}
+    documented |= {
+        preset.api_key
+        for preset in PRESETS.values()
+        if preset.api_key is not None and preset.api_key.startswith("env:")
+    }
+    return reference if reference in documented else OPERATOR_REF
 
 
 def check_provider_key_ref(reference: str, provider_id: str, config: "ServerConfig") -> None:

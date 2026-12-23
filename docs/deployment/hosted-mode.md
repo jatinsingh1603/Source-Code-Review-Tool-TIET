@@ -44,9 +44,14 @@ intended.
 
 These checks run in the application on every request and work the same on SQLite and PostgreSQL.
 On PostgreSQL an operator can add row-level security as a second layer
-(`CODEKAVACH_SERVER_ROW_LEVEL_SECURITY=1`): each tenant table then gets a policy on
-`current_setting('codekavach.tenant_id', true)`. It is a second layer only; the server never
-relies on it alone.
+(`CODEKAVACH_SERVER_ROW_LEVEL_SECURITY=1`). The tables of projects, scans, findings, audit events,
+report records and jobs then carry a policy, and each request names its tenant to the database, so a
+query that forgot its tenant condition still returns that tenant's rows only. Work that serves no
+signed-in request sees every row: sign-in, a signed report link, scans, the audit writer and the
+retention sweep. Accounts, memberships and provider keys have no policy; the application alone keeps
+them apart. PostgreSQL applies no policy to a superuser or a role with `BYPASSRLS`, so the server does
+not start with the setting when it connects as one, or when the database is SQLite. Let it connect as
+an ordinary role that owns its database.
 
 ## What the operator can read
 

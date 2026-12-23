@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final, NewType
 
-from sqlalchemy import Engine, Select, delete, or_, select, text
-from sqlalchemy.orm import Session
+from sqlalchemy import Connection, Engine, Select, delete, event, or_, select, text
+from sqlalchemy.orm import Session, sessionmaker
 
 from codekavach.server.db.models import (
     AuditEvent,
@@ -277,35 +277,72 @@ def retention_sweep(session: Session, *, now: datetime | None = None, days: int)
     }
 
 
+class RowLevelSecurityError(ValueError):
+    """Row-level security was asked for, and this database would not enforce it."""
+
+
 def rls_statements(tables: tuple[str, ...] = TENANT_TABLES) -> list[str]:
-    """The PostgreSQL statements that enable row-level security on every tenant table."""
+    """The PostgreSQL statements that put row-level security on every tenant table.
+
+    ``FORCE``: the server owns its tables, and an owner is exempt otherwise. A session that serves
+    no organisation (a worker, the audit writer, the start-up) sets no tenant and sees every row;
+    each request's session does (``bind_requests``). A row without a tenant is the default one's.
+    """
+    setting = "nullif(current_setting('codekavach.tenant_id', true), '')"
+    owner = f"coalesce(tenant_id, '{DEFAULT_TENANT}')"
     statements = []
     for table in tables:
-        statements.append(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
-        statements.append(
+        statements += [
+            f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY",
+            f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY",
+            f"DROP POLICY IF EXISTS tenant_isolation_{table} ON {table}",
             f"CREATE POLICY tenant_isolation_{table} ON {table} USING "
-            "(tenant_id = current_setting('codekavach.tenant_id', true))"
-        )
+            f"({setting} IS NULL OR {owner} = {setting})",
+        ]
     return statements
 
 
-def enable_row_level_security(engine: Engine) -> bool:
-    """Enable row-level security on PostgreSQL; a no-op (``False``) on any other database."""
+def enable_row_level_security(engine: Engine) -> None:
+    """Put the policies on the tenant tables, replacing those of an earlier start.
+
+    Raises:
+        RowLevelSecurityError: the database is not PostgreSQL, or the server connects as a role
+            that PostgreSQL exempts from every policy. The setting would then protect nothing.
+    """
     if engine.dialect.name != "postgresql":
-        return False
+        raise RowLevelSecurityError("row-level security needs a PostgreSQL database")
     with engine.begin() as connection:
+        exempt = connection.scalar(
+            text("SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user")
+        )
+        if exempt:
+            raise RowLevelSecurityError(
+                "PostgreSQL applies no row-level security to a superuser or a role with "
+                "BYPASSRLS; connect as an ordinary role that owns the server's tables"
+            )
+        # Several server processes may start at once: one changes the policies at a time.
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('codekavach.rls'))"))
         for statement in rls_statements():
             connection.execute(text(statement))
-    return True
 
 
-def set_session_tenant(session: Session, scope: TenantScope) -> None:
-    """``SET LOCAL codekavach.tenant_id`` on PostgreSQL, for row-level security; else nothing."""
-    bind = session.get_bind()
-    if bind.dialect.name == "postgresql":
-        session.execute(
-            text("SELECT set_config('codekavach.tenant_id', :t, true)"), {"t": scope.tenant_id}
-        )
+def bind_requests(sessions: "sessionmaker[Session]") -> None:
+    """Name the acting tenant at the start of each transaction that serves a request.
+
+    ``set_config(..., true)`` lasts until the transaction ends, so a pooled connection never
+    carries one request's tenant into another.
+    """
+
+    def _begin(session: Session, _transaction: Any, connection: Connection) -> None:
+        request = session.info.get("request")
+        principal = getattr(getattr(request, "state", None), "principal", None)
+        if principal is not None:
+            connection.execute(
+                text("SELECT set_config('codekavach.tenant_id', :tenant, true)"),
+                {"tenant": principal.tenant_id},
+            )
+
+    event.listen(sessions, "after_begin", _begin)
 
 
 __all__ = [

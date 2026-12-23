@@ -127,7 +127,7 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /scans/{id}/ledger`, `GET /scans/{id}/ledger/{seq}`, `POST /scans/{id}/ledger/verify` | Egress ledger entries; one entry with `payload_text`, `original_text` and change `markup`; chain and payload verification. |
 | `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes. |
 | `GET /providers`, `POST /providers/{id}/test` | Configured LLM providers (keys as references only; the `agentrouter` preset is always listed). The test sends one constant synthetic payload through the egress guard, ledger and transport and returns `{ok, latency_ms, model, message}`. |
-| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (shown to a server operator only; provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`). |
+| `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (shown to a server operator only; provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`, and one for a provider that has no model on this server with `provider_incomplete`). |
 | `GET/PUT /policy` | The privacy policy (`codekavach.policy.toml`) applied to every server scan, validated before it is saved. |
 | `GET/POST /users`, `PATCH/DELETE /users/{id}` | The accounts of the organisation. |
 | `GET /audit` | Audit events and chain state. |
@@ -143,8 +143,9 @@ All paths are below `/api/v1`. Errors have the body
    `bitbucket.org`) that resolves only to public addresses, and is cloned with depth 1, no
    submodules, no hooks and no symbolic links.
 2. The configuration is loaded as for `codekavach scan`, with the scan's privacy level, provider
-   and model as overrides, and the server's policy document copied into the source root when the
-   project has none.
+   and model as overrides. The server's policy document, once an operator has stored one, always
+   applies: it is read from the data directory, never copied into the scanned source, and a policy
+   file of the project does not replace it. Without a stored one the project's own file applies.
 3. `run_scan` runs the real pipeline in a worker thread with a cancellation token. With `send`
    false, payloads are prepared and recorded in the ledger but not sent. With a remote provider and
    `send` true, the request carries the operator's consent; the egress guard still decides per

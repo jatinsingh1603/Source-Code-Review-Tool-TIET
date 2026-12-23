@@ -216,17 +216,15 @@ exposure account), `max_payload_bytes`, `rate_per_minute`, `llm.budget.max_reque
 
 `GET /providers` (R) adds per provider: `wire` (request protocol, for example `OpenAI Responses
 API`), `endpoint` (base URL), `models` (the default model, then those of `options.models`), `preset`,
-<<<<<<< HEAD
-`hint` (for a built-in provider that is not enabled yet: the variables to set), `retention_note` (who receives payloads and what they keep, in
-words) and `terms` (the same as `{operator, aggregator, verified, retention_days, training, zero_retention,
-zero_retention_exclusions, docs_url, checked}`), and `key_ref_status: [{ref, state, present}]` where
-=======
-`hint` (for a built-in provider that is not enabled yet: the variables to set), `sealed_key` (`set`
-when the caller's tenant saved a key of its own, `error` when that key no longer opens, else null;
+`hint` (for a built-in provider that is not enabled yet: the variables to set), `retention_note` (who
+receives payloads and what they keep, in words), `terms` (the same as `{operator, aggregator, verified,
+retention_days, training, zero_retention, zero_retention_exclusions, docs_url, checked}`), `sealed_key`
+(`set` when the caller's tenant saved a key of its own, `error` when that key no longer opens, else null;
 such a provider lists no key reference, because none is used), and `key_ref_status: [{ref, state, present}]` where
->>>>>>> 8eeb9c58 (api: send the provider key an organisation saved)
 `state` is `set`, `not-set`, `backend-unavailable` or `error`; only references and their state
-are returned, not key values.
+are returned, not key values. Anyone but a server operator reads the variables that this page documents
+for the provider; any other reference (a file, a keyring entry, a variable of the operator's choosing)
+is shown as `set by the operator`.
 
 ## Evaluation
 

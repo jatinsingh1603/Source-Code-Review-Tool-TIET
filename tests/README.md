@@ -70,6 +70,7 @@ uv run pytest                          # everything except network tests
 uv run pytest -m unit                  # one tier (unit, integration, e2e, privacy)
 uv run pytest -m "not network and not perf"   # skip performance budgets on a slow machine
 uv run pytest -n auto                  # in parallel (pytest-xdist)
+CODEKAVACH_TEST_POSTGRES_URL=postgresql+psycopg://role:password@host/db uv run pytest tests/integration/server/test_server_postgres.py tests/security/test_server_authz.py   # the server on PostgreSQL (tests/support/postgres.py)
 HYPOTHESIS_PROFILE=ci uv run pytest    # the property-based settings CI uses
 uv run pytest --cov --cov-report=term-missing --cov-report=xml --cov-report=html
 ```

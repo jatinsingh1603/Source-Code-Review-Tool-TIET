@@ -77,6 +77,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             AdminPasswordError,
             ServerConfig,
         )
+        from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
     except ImportError as error:
         raise UsageError(
             f"the server needs the 'server' extra ({error.name} is missing); install it with "
@@ -84,9 +85,12 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             code="server_extra_missing",
         ) from None
 
-    config = ServerConfig(workers=workers)
-    if data_dir is not None:
-        config = ServerConfig(data_dir=data_dir, workers=workers)
+    try:
+        config = ServerConfig(workers=workers)
+        if data_dir is not None:
+            config = ServerConfig(data_dir=data_dir, workers=workers)
+    except ValueError as error:  # each names the variable that is wrong
+        raise UsageError(str(error), code="server_setting_invalid") from None
     if ui_dir is not None:
         config.ui_dir = ui_dir
     if print_openapi:
@@ -108,6 +112,8 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             code="admin_password_unusable",
             hint="set another CODEKAVACH_ADMIN_PASSWORD, or leave it out to have one generated",
         ) from None
+    except RowLevelSecurityError as error:
+        raise _row_level_security_refused(error) from None
     shown = "localhost" if host in {"127.0.0.1", "0.0.0.0"} else host  # noqa: S104 - display only
     ui = config.ui_dir if config.ui_dir is not None else "not built (API only)"
     typer.echo(
@@ -133,6 +139,15 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         log_level="info",
         proxy_headers=False,
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
+    )
+
+
+def _row_level_security_refused(error: Exception) -> UsageError:
+    return UsageError(
+        str(error),
+        code="row_level_security_unavailable",
+        hint="or leave CODEKAVACH_SERVER_ROW_LEVEL_SECURITY out: organisations are kept apart by "
+        "the application either way",
     )
 
 
@@ -179,10 +194,14 @@ def _sign_in_lines(config: "ServerConfig") -> list[str]:
 
 def _run_worker(config: "ServerConfig") -> None:
     """Lease and run queued scans from the shared data directory until Ctrl+C."""
+    from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
     from codekavach.server.jobs.worker import run_worker  # noqa: PLC0415
     from codekavach.server.state import ServerState  # noqa: PLC0415
 
-    state = ServerState(config)
+    try:
+        state = ServerState(config)
+    except RowLevelSecurityError as error:
+        raise _row_level_security_refused(error) from None
     typer.echo(f"CodeKavach scan worker\n  data dir:    {config.data_dir}", err=True)
     try:
         ran = run_worker(state)
@@ -233,11 +252,14 @@ def init_admin_command(
             f"the server needs the 'server' extra ({error.name} is missing)",
             code="server_extra_missing",
         ) from None
-    config = (
-        ServerConfig(seed=False)
-        if data_dir is None
-        else ServerConfig(data_dir=data_dir, seed=False)
-    )
+    try:
+        config = (
+            ServerConfig(seed=False)
+            if data_dir is None
+            else ServerConfig(data_dir=data_dir, seed=False)
+        )
+    except ValueError as error:
+        raise UsageError(str(error), code="server_setting_invalid") from None
     try:
         result = init_admin(config, email=email, password=password, tenant_slug=tenant, force=force)
     except ValueError as error:

@@ -4,13 +4,15 @@ import sqlite3
 import time
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import event, select, text
 
 from codekavach.server import audit
 from codekavach.server.db.engine import Database, server_engine, upgrade_schema
-from codekavach.server.db.models import AuditEvent, Project, ProviderConfig, utcnow
+from codekavach.server.db.models import AuditEvent, Project, ProviderConfig, ServerBase, utcnow
 from codekavach.server.db.secrets import (
     SealError,
     describe,
@@ -24,9 +26,12 @@ from codekavach.server.db.secrets import (
 )
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
+    TENANT_TABLES,
+    RowLevelSecurityError,
     TenantId,
     TenantMismatchError,
     TenantScope,
+    bind_requests,
     bootstrap_tenant,
     enable_row_level_security,
     ensure_default_tenant,
@@ -206,7 +211,46 @@ def test_engine_schemes_and_row_level_security(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="postgresql"):
         server_engine("mysql://x")
     engine = server_engine(f"sqlite+pysqlite:///{tmp_path / 'a.db'}")
-    assert enable_row_level_security(engine) is False  # SQLite: application checks only
+    with pytest.raises(RowLevelSecurityError, match="PostgreSQL"):  # never a silent no-op
+        enable_row_level_security(engine)
     statements = rls_statements()
-    assert "ALTER TABLE projects ENABLE ROW LEVEL SECURITY" in statements
-    assert any("current_setting('codekavach.tenant_id', true)" in s for s in statements)
+    for table in TENANT_TABLES:
+        assert f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY" in statements  # the owner too
+        # A second start replaces the policy: CREATE POLICY alone fails when it exists.
+        drop = statements.index(f"DROP POLICY IF EXISTS tenant_isolation_{table} ON {table}")
+        assert statements[drop + 1].startswith(f"CREATE POLICY tenant_isolation_{table} ON {table}")
+
+
+def test_every_table_with_a_tenant_has_a_policy() -> None:
+    scoped = {
+        table.name
+        for table in ServerBase.metadata.sorted_tables
+        if "tenant_id" in table.columns and table.columns["tenant_id"].nullable
+    }
+    assert scoped == set(TENANT_TABLES)
+
+
+def test_each_transaction_of_a_request_names_its_tenant_to_the_database(tmp_path: Path) -> None:
+    """The policies read ``codekavach.tenant_id``; nothing ever set it."""
+    calls: list[tuple[Any, ...]] = []
+
+    def set_config(*arguments: Any) -> str:
+        calls.append(arguments)
+        return str(arguments[1])
+
+    db = Database(tmp_path / "rls.db")
+    event.listen(db.engine, "connect", lambda connection, _record: connection.create_function(
+        "set_config", 3, set_config))  # fmt: skip
+    db.engine.dispose()  # the pooled connection was opened before the function existed
+    bind_requests(db.sessions)
+    with db.transaction() as session:  # a worker, the audit writer
+        session.execute(text("SELECT 1"))
+    assert calls == []
+    principal = SimpleNamespace(tenant_id="tenant_acme")
+    with db.transaction() as session:
+        session.info["request"] = SimpleNamespace(state=SimpleNamespace(principal=principal))
+        session.execute(text("SELECT 1"))
+        session.commit()  # starting a scan commits half-way: the setting ended with it
+        session.execute(text("SELECT 1"))
+    assert calls == [("codekavach.tenant_id", "tenant_acme", 1)] * 2
+    db.dispose()

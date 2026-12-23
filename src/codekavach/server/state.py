@@ -47,6 +47,7 @@ from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
     add_member,
     adopt_accounts,
+    bind_requests,
     enable_row_level_security,
     ensure_default_tenant,
     retention_sweep,
@@ -82,6 +83,18 @@ KEY_REFERENCE_PREFIXES: Final = ("env:", "file:", "keyring:")
 def new_id(prefix: str) -> str:
     """A random identifier such as ``prj_3f9c...``."""
     return f"{prefix}_{secrets.token_hex(10)}"
+
+
+class ProviderIncompleteError(ValueError):
+    """A key reference for a provider that this server has no model (or address) for."""
+
+    def __init__(self, provider_id: str) -> None:
+        name = provider_id.upper().replace("-", "_")
+        super().__init__(
+            f"this server has no complete definition of the provider {provider_id}, so a key alone "
+            f"does not enable it: set CODEKAVACH_LLM__PROVIDERS__{name}__MODEL (and __KIND or "
+            "__PRESET), or make it the default provider with a default model"
+        )
 
 
 class RateLimiter:
@@ -165,6 +178,7 @@ class ServerState:
         self.db = Database(config.db_path, url=config.database_url)
         if config.row_level_security:
             enable_row_level_security(self.db.engine)
+            bind_requests(self.db.sessions)
         self.hub = EventHub(config.scans_dir)
         self.login_limiter = RateLimiter(config.login_attempts_per_minute)
         self.api_limiter = RateLimiter(max(1, config.api_requests_per_minute))
@@ -208,6 +222,7 @@ class ServerState:
 
         Raises:
             KeyRefNotAllowedError: a provider key reference the server does not allow.
+            ProviderIncompleteError: a reference for a provider this server cannot ask.
             ValueError: a provider key that is not a reference.
         """
         current = self.get_settings()
@@ -223,6 +238,11 @@ class ServerState:
                 check_provider_key_ref(ref, provider_id, self.config)
             values = {**values, "provider_key_refs": chosen}
         current.update({key: value for key, value in values.items() if key in DEFAULT_SETTINGS})
+        if refs:
+            usable = self._referenced_providers(current)
+            for provider_id in values["provider_key_refs"]:
+                if provider_id not in usable:
+                    raise ProviderIncompleteError(provider_id)
         with self.db.transaction() as session:
             row = session.get(SettingRow, SETTINGS_KEY)
             if row is None:
@@ -235,18 +255,61 @@ class ServerState:
         """Configuration overrides that add the built-in provider presets and key references.
 
         The ``agentrouter`` preset is always offered; a key reference stored in the settings
-        (``provider_key_refs``) is applied to its provider. Only references are stored.
+        (``provider_key_refs``) is applied to its provider when that provider is complete
+        (``_referenced_providers``). Only references are stored.
         """
         try:
-            from codekavach.config.models.llm import AGENTROUTER, PRESETS  # noqa: PLC0415
+            from codekavach.config.models.llm import AGENTROUTER  # noqa: PLC0415
         except ImportError:
             return {}
-        refs = self.get_settings().get("provider_key_refs") or {}
         providers: dict[str, Any] = {AGENTROUTER: {"preset": AGENTROUTER}}
-        for provider_id, ref in refs.items():
-            if provider_id in PRESETS and isinstance(ref, str) and ref:
-                providers.setdefault(provider_id, {"preset": provider_id})["api_key"] = ref
+        for provider_id, entry in self._referenced_providers(self.get_settings()).items():
+            providers.setdefault(provider_id, {}).update(entry)
         return {"llm": {"providers": providers}}
+
+    def _referenced_providers(self, values: dict[str, Any]) -> dict[str, dict[str, Any]]:
+        """The configuration entry of each provider that ``provider_key_refs`` names a key for.
+
+        A provider the operator configured keeps its definition and takes the reference. Any other
+        comes from its preset, with the default model when it is the default provider. One that
+        still lacks a model or an address is left out: a single incomplete entry makes the whole
+        configuration invalid, and no scan of any organisation would start.
+        """
+        from codekavach.config import ConfigError  # noqa: PLC0415
+        from codekavach.config.models.llm import (  # noqa: PLC0415
+            AGENTROUTER,
+            PRESETS,
+            ProviderSettings,
+        )
+        from codekavach.server.provider_keys import load_server_settings  # noqa: PLC0415
+
+        refs: dict[str, str] = values.get("provider_key_refs") or {}
+        entries: dict[str, dict[str, Any]] = {}
+        configured: Any = None
+        for provider_id, ref in refs.items():
+            entry: dict[str, Any] = {"api_key": ref}
+            if provider_id != AGENTROUTER:  # its preset is complete, and always offered
+                if configured is None:
+                    try:
+                        configured = load_server_settings(self, {}).llm.providers
+                    except ConfigError:
+                        configured = {}  # reported by the routes that need the configuration
+                if provider_id not in configured:
+                    if provider_id not in PRESETS:
+                        _log.warning("server_provider_key_ref_unused", provider=provider_id[:64])
+                        continue
+                    entry["preset"] = provider_id
+                    if values.get("default_provider") == provider_id and (
+                        model := values.get("default_model")
+                    ):
+                        entry["model"] = model
+                    try:
+                        ProviderSettings.model_validate(entry).check(provider_id)
+                    except ValueError:
+                        _log.warning("server_provider_key_ref_unused", provider=provider_id[:64])
+                        continue
+            entries[provider_id] = entry
+        return entries
 
     def report_settings(self, settings: "Settings") -> "Settings":
         """``settings`` with the organisation name, title and classification of the server."""
