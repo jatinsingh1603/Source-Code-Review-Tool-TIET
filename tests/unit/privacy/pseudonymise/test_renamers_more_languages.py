@@ -50,8 +50,7 @@ def stem(name: str) -> tuple[Language, Path]:
 
 def kept_words(renamed: Renamed) -> set[str]:
     decisions = renamed.classification.decisions
-    allowed = {d.name for d in decisions if d.classification is IdentifierClass.PUBLIC}
-    return allowed | set(renamed.classification.kept_dynamic)
+    return {d.name for d in decisions if d.classification is IdentifierClass.PUBLIC}
 
 
 def words_of(text: str) -> set[str]:

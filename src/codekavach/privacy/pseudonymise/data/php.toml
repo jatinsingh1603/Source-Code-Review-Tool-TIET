@@ -15,7 +15,7 @@
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "php-2026.12.23.1"
+version = "php-2026.12.24.1"
 language = "php"
 
 [packages.builtins]
@@ -161,4 +161,12 @@ attribute_calls = [
 [dynamic_code]
 calls = [
     "assert", "create_function", "eval",
+]
+
+# Names between double underscores that the language or its tools define: the magic constants of the PHP manual.
+# Any other such name (a header guard, a client's own marker) is the client's.
+[magic]
+names = [
+    "__CLASS__", "__DIR__", "__FILE__", "__FUNCTION__", "__LINE__", "__METHOD__", "__NAMESPACE__",
+    "__PROPERTY__", "__TRAIT__",
 ]

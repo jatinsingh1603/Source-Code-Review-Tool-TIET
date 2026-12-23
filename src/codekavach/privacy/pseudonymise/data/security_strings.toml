@@ -5,7 +5,7 @@
 # case are equal), or is built from the parts of [transformation] or [openssl]. A sentence that
 # merely contains one is shaped like any other text. See ADR-0015. Changing this file changes what
 # leaves the machine: raise the version and add a changelog fragment that starts with "Privacy:".
-version = 1
+version = 2
 
 # ``algorithm``, ``algorithm/mode`` or ``algorithm/mode/padding``: the transformation names of the
 # Java Security Standard Algorithm Names document, section Cipher.
@@ -30,6 +30,29 @@ paddings = [
 names = ["aes", "aria", "bf", "blowfish", "camellia", "cast", "cast5", "chacha20", "des", "des-ede", "des-ede3", "des3", "idea", "rc2", "rc4", "seed", "sm4"]
 sizes = [40, 56, 64, 128, 192, 256]
 modes = ["cbc", "ccm", "cfb", "cfb1", "cfb8", "ctr", "ecb", "gcm", "ocb", "ofb", "poly1305", "wrap", "xts"]
+
+# The scheme of a URL, or a scheme and the driver, transport or option after it, joined by a plus
+# sign (``git+ssh``, ``postgresql+psycopg2``). Any other scheme is an application's own link
+# scheme and names the application, so it takes a pseudonym. Sources: IANA Uniform Resource
+# Identifier (URI) Schemes registry, the stream wrappers of the PHP manual, and the connection URL
+# names of JDBC, SQLAlchemy and the brokers and stores listed.
+[schemes]
+names = [
+    "about", "amqp", "amqps", "blob", "bolt", "chrome-extension", "content", "data", "dict", "dns",
+    "docker", "expect", "file", "ftp", "ftps", "git", "glob", "gopher", "grpc", "gs", "hdfs", "http",
+    "https", "imap", "imaps", "intent", "jar", "javascript", "kafka", "ldap", "ldapi", "ldaps",
+    "mailto", "mariadb", "market", "memcached", "mongodb", "mqtt", "mqtts", "ms-appx",
+    "mssql", "mysql", "nats", "neo4j", "nfs", "oci", "ogg", "oracle", "phar", "php", "pop3", "pop3s",
+    "postgres", "postgresql", "redis", "rediss", "resource", "rmi", "rtmp", "rtsp", "s3", "scp",
+    "sftp", "sip", "sips", "smb", "smtp", "smtps", "socks4", "socks5", "sqlite", "sqlserver", "ssh",
+    "ssl", "stun", "svn", "tcp", "tel", "telnet", "tls", "turn", "udp", "unix", "urn", "view-source",
+    "vnc", "ws", "wss", "zip", "zlib",
+]
+additions = [
+    "aiomysql", "aiosqlite", "asyncpg", "cx_oracle", "file", "http", "https", "mysqlconnector",
+    "mysqldb", "oracledb", "pg8000", "psycopg", "psycopg2", "pymssql", "pymysql", "pyodbc", "srv",
+    "ssh", "unix",
+]
 
 [[group]]
 name = "digests_and_signatures"

@@ -22,8 +22,7 @@ only.
 
 **Strings that name a binding.** A string equal to an internal name that the classifier marked as
 dynamic (``getattr(x, "name")``) or as a serialisation field is rewritten to the token, so the
-code stays consistent; a string equal to a name the classifier kept in clear is not shaped, so
-the pair stays consistent in clear. Both are counted.
+code stays consistent. It is counted.
 
 **Fail closed (I4).** A file that does not parse cleanly, a decision that does not sit on the
 name it claims, a token that collides with a public name, an unknown symbol kind or an invalid
@@ -365,7 +364,7 @@ class BaseRenamer:
             numbers_generalised=len(numbers),
             name_strings_rewritten=name_strings,
             comments_blanked=len(parsed.comments()),
-            kept_identifier=classification.counts.kept_identifier + kept + facts.dynamic_accesses,
+            kept_identifier=kept + facts.dynamic_accesses,
         )
         return plan, report
 
@@ -440,8 +439,6 @@ class BaseRenamer:
             original = span.raw_text
             if data[start:end] != original.encode("utf-8"):
                 raise PseudonymError("a string literal does not sit where the parse says")
-            if original in classification.kept_dynamic:
-                continue  # the pair stays in clear and consistent, and is counted as kept
             special = self.literal_edits(original, start, end, tokens, facts)
             if special is not None:
                 edits.extend(special)
@@ -469,6 +466,12 @@ class BaseRenamer:
                     and self.is_name_string(root.descendant_for_byte_range(start, end))
                 )
             ):
+                edits.append(RenameEdit(start, end, token, EditReason.NAME_STRING))
+                name_strings += 1
+                continue
+            if original in classification.dynamic_only:
+                name = self.canonical_name(original)  # ``getattr(x, "name")``: a member of x
+                token = generator.token(PseudonymKind.FIELD, name)
                 edits.append(RenameEdit(start, end, token, EditReason.NAME_STRING))
                 name_strings += 1
                 continue

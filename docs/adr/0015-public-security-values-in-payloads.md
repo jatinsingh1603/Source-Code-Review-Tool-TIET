@@ -66,6 +66,7 @@ Only registered codes count: 250 is not one, so `amount == 250` is not kept. An 
 
 - `tests/unit/privacy/pseudonymise/test_numbers.py`: the table of values, sites and names.
 - `tests/unit/privacy/pseudonymise/test_security_evidence.py`: a payload per language with a weak cipher, an unsigned token, a listener on every interface and a PBKDF2 count, which must hold the evidence and no client word; every group names a source; no stand-in is a listed value.
+- `tests/unit/privacy/pseudonymise/test_written_characters.py`: only published URL schemes are shown; the list is in `security_strings.toml` with its sources.
 - `tests/unit/privacy/test_egress_scanners.py`: a listed word blocks a request everywhere but in a literal of its own.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)

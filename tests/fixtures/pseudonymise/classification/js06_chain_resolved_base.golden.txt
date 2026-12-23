@@ -1,5 +1,5 @@
 file: js06_chain_resolved_base.js
-allowlist: javascript-2026.11.06.1
+allowlist: javascript-2026.12.24.1
 1:7 express variable -> public allowlisted_import
 1:17 require variable -> public keyword_or_builtin
 2:7 router variable -> public well_known
@@ -19,6 +19,6 @@ allowlist: javascript-2026.11.06.1
 5:39 req parameter -> internal default_internal
 5:43 query field -> public well_known
 5:49 note field -> internal default_internal
-counts: unresolved_base=2 unresolved_name=0 incomplete_table=0 kept_identifier=0 dynamic_name_marked=0 dynamic_code=0
+counts: unresolved_base=2 unresolved_name=0 incomplete_table=0 dynamic_name_marked=0 dynamic_code=0
 kept_public: Router, express, get, json, params, query, require, router
-kept_dynamic: 
+dynamic_only: 

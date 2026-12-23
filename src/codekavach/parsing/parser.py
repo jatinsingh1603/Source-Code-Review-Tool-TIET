@@ -32,6 +32,7 @@ this once a tree-sitter release fixes the chunked-parse crash.
 """
 
 import warnings
+from dataclasses import replace
 from typing import Final
 
 from tree_sitter import Node as TSNode
@@ -42,6 +43,7 @@ from tree_sitter import Tree as TSTree
 from codekavach.config.models.parsing import ParsingSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, Location, RawCode
+from codekavach.parsing.escapes import holds_escapes, without_escapes
 from codekavach.parsing.literals import LiteralContext, classify_literal
 from codekavach.parsing.loader import grammar_available, is_jsx_dialect, load_language
 from codekavach.parsing.models import TIMED_OUT, LiteralSpan, ParsedFile
@@ -148,20 +150,37 @@ def _string_span(node: TSNode) -> tuple[int, int]:
     return (start, end) if start <= end else (node.start_byte, node.end_byte)
 
 
+def _is_split_query(literal: TSNode | None) -> bool:
+    """Whether ``literal`` is a query whose escape sequences cut it into several content nodes."""
+    if literal is None or not any(child.type == "escape_sequence" for child in literal.children):
+        return False
+    return classify_literal(without_escapes(_node_text(literal)).strip("\"'` ")) == "sql"
+
+
 def _build_literals(
     locations: list[Location], nodes: list[TSNode], spec: LanguageSpec | None
 ) -> tuple[LiteralSpan, ...]:
     literal_context = getattr(spec, "literal_context", None)
     spans = []
+    split: tuple[int, bool] = (0, False)  # the last literal looked at, and whether it is a query
     for node, location in zip(nodes, locations, strict=True):
         context: LiteralContext | None = literal_context(node) if literal_context else None
         start, end = _string_span(node)
         text = (node.text or b"")[start - node.start_byte : end - node.start_byte].decode(
             "utf-8", errors="replace"
         )
-        spans.append(
-            LiteralSpan(location=location, kind=classify_literal(text, context), raw_text=text)
-        )
+        escaped = holds_escapes(node)
+        subject = text
+        if escaped:
+            subject = without_escapes(text)
+            if context is not None and context.joined_text is not None:
+                context = replace(context, joined_text=without_escapes(context.joined_text))
+        kind = classify_literal(subject, context)
+        if not escaped and node.parent is not None:
+            if node.parent.id != split[0]:
+                split = (node.parent.id, _is_split_query(node.parent))
+            kind = "sql" if split[1] else kind
+        spans.append(LiteralSpan(location=location, kind=kind, raw_text=text, escaped=escaped))
     return tuple(spans)
 
 

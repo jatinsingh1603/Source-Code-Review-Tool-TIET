@@ -14,7 +14,6 @@ from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import (
     NAME_ONLY_RULES,
     IdentifierClass,
-    Rule,
 )
 from tests.support.classification import classify_text
 
@@ -87,7 +86,7 @@ def test_an_incomplete_table_never_produces_a_public_default(names: list[str]) -
     assert result.decisions
     for decision in result.decisions:
         if decision.classification is IdentifierClass.PUBLIC:
-            assert decision.rule in NAME_ONLY_RULES or decision.rule is Rule.KEPT_DYNAMIC, (
+            assert decision.rule in NAME_ONLY_RULES, (
                 decision.name,
                 decision.rule,
             )

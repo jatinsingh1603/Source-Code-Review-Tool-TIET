@@ -15,7 +15,7 @@
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "cpp-2026.12.23.1"
+version = "cpp-2026.12.24.1"
 language = "cpp"
 
 [packages.builtins]
@@ -129,4 +129,28 @@ attribute_calls = []
 [dynamic_code]
 calls = [
     "eval",
+]
+
+# Names between double underscores that the language or its tools define: ISO C++ and the predefined macros, keywords and attributes of GCC and Clang.
+# Any other such name (a header guard, a client's own marker) is the client's.
+[magic]
+names = [
+    "__ANDROID__", "__APPLE__", "__BIG_ENDIAN__", "__BYTE_ORDER__", "__COUNTER__", "__CYGWIN__",
+    "__DATE__", "__EMSCRIPTEN__", "__EXCEPTIONS__", "__FILE__", "__FUNCTION__", "__FreeBSD__",
+    "__GLIBCXX__", "__GLIBC_MINOR__", "__GLIBC__", "__GNUC_MINOR__", "__GNUC__", "__GXX_RTTI__",
+    "__INTEL_COMPILER__", "__LINE__", "__LITTLE_ENDIAN__", "__LP64__", "__MACH__", "__MINGW32__",
+    "__MINGW64__", "__NetBSD__", "__OBJC__", "__OPTIMIZE__", "__ORDER_BIG_ENDIAN__",
+    "__ORDER_LITTLE_ENDIAN__", "__OpenBSD__", "__PRETTY_FUNCTION__", "__SANITIZE_ADDRESS__",
+    "__SIZEOF_INT128__", "__SIZEOF_LONG__", "__SIZEOF_POINTER__", "__SSE2__", "__STDC_HOSTED__",
+    "__STDC_NO_ATOMICS__", "__STDC_NO_THREADS__", "__STDC_NO_VLA__", "__STDC_VERSION__", "__STDC__",
+    "__TIMESTAMP__", "__TIME__", "__VA_ARGS__", "__VA_OPT__", "__aarch64__", "__aligned__",
+    "__alignof__", "__always_inline__", "__amd64__", "__arm__", "__asm__", "__attribute__",
+    "__clang__", "__cleanup__", "__cold__", "__complex__", "__const__", "__constructor__",
+    "__deprecated__", "__destructor__", "__extension__", "__fallthrough__", "__format__",
+    "__func__", "__gnu_printf__", "__hot__", "__i386__", "__imag__", "__inline__", "__label__",
+    "__linux__", "__malloc__", "__mode__", "__noinline__", "__nonnull__", "__noreturn__",
+    "__packed__", "__powerpc__", "__printf__", "__pure__", "__real__", "__restrict__",
+    "__returns_nonnull__", "__riscv__", "__scanf__", "__section__", "__signed__", "__thread__",
+    "__typeof__", "__unix__", "__unused__", "__used__", "__visibility__", "__volatile__",
+    "__warn_unused_result__", "__weak__", "__wur__", "__x86_64__",
 ]

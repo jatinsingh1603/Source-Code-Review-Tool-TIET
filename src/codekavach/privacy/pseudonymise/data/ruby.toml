@@ -15,7 +15,7 @@
 # the language's or its standard library's, never the client's. Adding a name here is a disclosure
 # decision; renaming a framework contract name changes behaviour.
 
-version = "ruby-2026.12.23.1"
+version = "ruby-2026.12.24.1"
 language = "ruby"
 
 [packages.builtins]
@@ -121,4 +121,12 @@ attribute_calls = [
 [dynamic_code]
 calls = [
     "class_eval", "eval", "instance_eval", "module_eval",
+]
+
+# Names between double underscores that the language or its tools define: Ruby's Kernel and BasicObject.
+# Any other such name (a header guard, a client's own marker) is the client's.
+[magic]
+names = [
+    "__ENCODING__", "__FILE__", "__LINE__", "__callee__", "__dir__", "__id__", "__method__",
+    "__send__",
 ]

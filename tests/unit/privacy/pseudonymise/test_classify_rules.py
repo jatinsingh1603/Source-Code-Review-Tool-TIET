@@ -201,6 +201,11 @@ def test_dunder_name_is_public() -> None:
     assert dunder.rule is Rule.MAGIC
 
 
+def test_a_dunder_of_the_client_is_internal() -> None:
+    result = classify_text(Language.PYTHON, "__festival_bonus__ = 1\n")
+    assert decision(result, "__festival_bonus__").classification is INTERNAL
+
+
 def test_serialisation_fields_are_internal_and_flagged_for_renaming() -> None:
     text = (
         "from dataclasses import dataclass\n\n\n"
@@ -229,22 +234,38 @@ def test_getattr_with_literal_name_is_marked_when_the_rewrite_is_provable() -> N
     assert definition.classification is INTERNAL
     assert ClassificationNote.DYNAMIC_NAME in definition.notes
     assert result.counts.dynamic_name_marked == 1
-    assert result.kept_dynamic == frozenset()
+    assert result.dynamic_only == frozenset()
 
 
-def test_getattr_with_literal_name_is_kept_and_counted_when_not_provable() -> None:
+def test_getattr_with_a_name_that_is_defined_elsewhere_is_marked_too() -> None:
     text = "def read(account):\n    return getattr(account, 'festival_bonus_rate', 0.0)\n"
     result = classify_text(Language.PYTHON, text)
-    assert result.kept_dynamic == frozenset({"festival_bonus_rate"})
-    assert result.counts.kept_identifier == 1
-    assert "festival_bonus_rate" in result.kept_public_names()
+    assert result.dynamic_only == frozenset({"festival_bonus_rate"})
+    assert result.counts.dynamic_name_marked == 1
+    assert result.kept_public_names() == ("getattr",)
+
+
+def test_a_key_that_is_also_an_attribute_defined_elsewhere_is_marked_at_every_occurrence() -> None:
+    text = "def join(user, answers):\n    user.loyalty_tier = answers['loyalty_tier']\n"
+    result = classify_text(Language.PYTHON, text)
+    attribute = decision(result, "loyalty_tier")
+    assert attribute.classification is INTERNAL
+    assert ClassificationNote.DYNAMIC_NAME in attribute.notes
+    assert result.dynamic_only == frozenset()
+    assert result.kept_public_names() == ()
+
+
+def test_getattr_with_a_public_member_name_leaves_it_public() -> None:
+    text = "import os\n\n\ndef run(args):\n    return getattr(os, 'system')(args)\n"
+    result = classify_text(Language.PYTHON, text)
+    assert result.dynamic_only == frozenset()
+    assert result.counts.dynamic_name_marked == 0
 
 
 def test_getattr_with_a_variable_name_leaves_nothing_to_rewrite() -> None:
     text = "def read(account, field_name):\n    return getattr(account, field_name)\n"
     result = classify_text(Language.PYTHON, text)
-    assert result.kept_dynamic == frozenset()
-    assert result.counts.kept_identifier == 0
+    assert result.dynamic_only == frozenset()
     assert result.counts.dynamic_name_marked == 0
     assert {d.classification for d in decisions_of(result, "field_name")} == {INTERNAL}
 
@@ -267,15 +288,14 @@ def test_a_request_key_passed_on_under_the_same_parameter_name_is_protected(argu
         f"def invoices(request):\n    return list_invoices({argument})\n"
     )
     result = classify_text(Language.PYTHON, text)
-    assert result.kept_dynamic == frozenset()
+    assert result.dynamic_only == frozenset()
     assert result.counts.dynamic_name_marked == 1
     assert "customer" not in result.kept_public_names()
 
 
 def test_subscript_with_a_literal_key_outside_the_file_is_left_to_the_literal_rules() -> None:
     result = classify_text(Language.PYTHON, "def s(config):\n    return config['database_url']\n")
-    assert result.kept_dynamic == frozenset()
-    assert result.counts.kept_identifier == 0
+    assert result.dynamic_only == frozenset()
     assert "database_url" not in result.kept_public_names()
 
 
@@ -371,7 +391,6 @@ def test_worked_example_produces_exactly_the_documented_decision_map() -> None:
     # The one unresolved base is ``app`` in ``@app.route``. ``route`` is public by its decorator
     # rule, but its base has no binding, so the conservative counter records it.
     assert result.counts.unresolved_base == 1
-    assert result.counts.kept_identifier == 0
 
 
 def test_every_occurrence_of_a_name_in_a_chain_has_a_decision() -> None:

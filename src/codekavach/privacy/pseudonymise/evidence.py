@@ -49,6 +49,8 @@ class _Strings:
     openssl_names: frozenset[str]
     openssl_sizes: frozenset[str]
     openssl_modes: frozenset[str]
+    schemes: frozenset[str]
+    scheme_additions: frozenset[str]
 
 
 def _load(name: str) -> dict[str, Any]:
@@ -95,6 +97,8 @@ def _strings() -> _Strings:
         openssl_names=_folded(openssl["names"]),
         openssl_sizes=frozenset(str(size) for size in openssl["sizes"]),
         openssl_modes=_folded(openssl["modes"]),
+        schemes=_folded(data["schemes"]["names"]),
+        scheme_additions=_folded(data["schemes"]["additions"]),
     )
 
 
@@ -140,6 +144,16 @@ def is_security_string(text: str) -> bool:
 def is_public_address(host: str) -> bool:
     """Whether ``host`` is the unspecified or a loopback address, which names nobody's machine."""
     return host.casefold() in _strings().addresses
+
+
+def is_public_scheme(scheme: str) -> bool:
+    """Whether ``scheme`` is a published URL scheme, with a published driver or transport or none.
+
+    An application's own link scheme (``acmepay://``) is not: it names the application.
+    """
+    known = _strings()
+    name, *additions = scheme.casefold().split("+")
+    return name in known.schemes and all(item in known.scheme_additions for item in additions)
 
 
 def blank_security_strings(text: str) -> str:

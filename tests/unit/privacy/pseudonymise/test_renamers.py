@@ -83,7 +83,6 @@ def kept_words(renamed: Renamed) -> set[str]:
     """Names that may appear in the output: public somewhere, kept dynamic, or a shorthand key."""
     decisions = renamed.classification.decisions
     allowed = {d.name for d in decisions if d.classification is IdentifierClass.PUBLIC}
-    allowed |= set(renamed.classification.kept_dynamic)
     allowed |= {
         e.replacement.split(":", 1)[0]
         for e in renamed.plan.edits
@@ -280,10 +279,12 @@ def test_a_dynamic_name_that_is_provable_is_rewritten_with_its_definition() -> N
     assert renamed.report.kept_identifier == 0
 
 
-def test_a_dynamic_name_that_is_not_provable_stays_in_clear_and_is_counted() -> None:
-    renamed = run(fixture("py25_dynamic_kept"))
-    assert 'getattr(param_1, "loyalty_points_total")' in renamed.text
-    assert renamed.report.kept_identifier == 1
+def test_a_dynamic_name_that_is_defined_elsewhere_is_rewritten_too() -> None:
+    renamed = run(fixture("py25_dynamic_elsewhere"))
+    assert re.search(r'getattr\(param_1, "(field_\d+)"\)', renamed.text)
+    assert "loyalty_points_total" not in renamed.text
+    assert renamed.report.name_strings_rewritten == 1
+    assert renamed.report.kept_identifier == 0
 
 
 def test_a_keyword_follows_the_parameter_it_binds() -> None:
@@ -457,7 +458,7 @@ def test_two_rules_claiming_the_same_bytes_raise_and_name_both_reasons() -> None
         decisions=(*renamed.classification.decisions, stray),
         counts=ConservativeCounts(),
         allowlist_version=renamed.classification.allowlist_version,
-        kept_dynamic=frozenset(),
+        dynamic_only=frozenset(),
     )
     with pytest.raises(PseudonymError) as caught:
         PythonRenamer().plan(

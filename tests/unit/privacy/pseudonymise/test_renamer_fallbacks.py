@@ -1,8 +1,8 @@
-"""Every fallback path of the Kotlin, PHP, C#, Ruby, C and C++ renamers is counted (E09-07).
+"""Every fallback path of the Kotlin, PHP, C#, Ruby, C and C++ renamers (E09-07).
 
-A name a renamer cannot follow is acceptable only because it is counted and surfaced: each test
-plants one hazard, checks that ``RenameReport.kept_identifier`` goes up by one against the same
-code without the hazard, and that the payload still re-parses with the input's node types.
+An access whose target is computed at run time cannot be followed: ``RenameReport.kept_identifier``
+goes up by one against the same code without it. A name in a string that is defined elsewhere is
+rewritten to a token. In both cases the payload still re-parses with the input's node types.
 The C family has no kept path: a macro word it cannot place is blanked instead, which these tests
 also pin, since nothing of it may survive.
 """
@@ -16,18 +16,6 @@ from tests.support.rename import Renamed, node_types, rename_text
 # (language, path, the code without the hazard, the same code with it)
 KEPT_CASES = [
     (
-        Language.KOTLIN,
-        "a.kt",
-        "fun peek(target: Class<*>) = target.toString()\n",
-        'fun peek(target: Class<*>) = target.getDeclaredField("hiddenLedger")\n',
-    ),
-    (
-        Language.PHP,
-        "a.php",
-        "<?php\nfunction rebate() { return strlen('x'); }\n",
-        "<?php\nfunction rebate() { return call_user_func('computeRebate'); }\n",
-    ),
-    (
         Language.PHP,
         "a.php",
         "<?php\nfunction rebate($slotName) { return $slotName; }\n",
@@ -39,17 +27,32 @@ KEPT_CASES = [
         "<?php\nfunction card($card, $field) { return $card->hostel; }\n",
         "<?php\nfunction card($card, $field) { return $card->$field; }\n",
     ),
+]
+# A string that names a member defined elsewhere: (language, path, code, the member's name)
+NAMED_CASES = [
+    (
+        Language.KOTLIN,
+        "a.kt",
+        'fun peek(target: Class<*>) = target.getDeclaredField("hiddenLedger")\n',
+        "hiddenLedger",
+    ),
+    (
+        Language.PHP,
+        "a.php",
+        "<?php\nfunction rebate() { return call_user_func('computeRebate'); }\n",
+        "computeRebate",
+    ),
     (
         Language.CSHARP,
         "a.cs",
-        "class A { object Peek(System.Type target) => target.ToString(); }\n",
         'class A { object Peek(System.Type target) => target.GetMethod("ComputeRebate"); }\n',
+        "ComputeRebate",
     ),
     (
         Language.RUBY,
         "a.rb",
-        "def rebate(ledger)\n  ledger.to_s\nend\n",
         'def rebate(ledger)\n  ledger.public_send("compute_rebate")\nend\n',
+        "compute_rebate",
     ),
 ]
 
@@ -72,6 +75,19 @@ def test_a_planted_hazard_increments_the_kept_count_and_the_payload_still_valida
     after = rename_text(language, hazard, path=path)
     assert after.report.kept_identifier == before.report.kept_identifier + 1
     _validates(language, path, after)
+
+
+@pytest.mark.parametrize(
+    ("language", "path", "source", "name"), NAMED_CASES, ids=[case[0].value for case in NAMED_CASES]
+)
+def test_a_string_that_names_a_member_defined_elsewhere_takes_a_token(
+    language: Language, path: str, source: str, name: str
+) -> None:
+    renamed = rename_text(language, source, path=path)
+    assert name in source and name not in renamed.text
+    assert renamed.report.name_strings_rewritten == 1
+    assert renamed.report.kept_identifier == 0
+    _validates(language, path, renamed)
 
 
 @pytest.mark.parametrize(

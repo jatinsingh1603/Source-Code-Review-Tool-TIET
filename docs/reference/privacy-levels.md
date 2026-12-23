@@ -35,3 +35,17 @@ Anything else becomes a stand-in with as many digits, all of them `1`, in the li
 ## Public security words in strings
 
 A string literal is shown as written when the whole of it is public security vocabulary: a cipher transformation (`"AES/ECB/PKCS5Padding"`, `"aes-128-ecb"`), a digest or signature name, a JWT algorithm or option (`"none"`, `"verify_signature"`), a TLS version, a standard HTTP header name, a cookie attribute, or the unspecified or loopback address with or without a port (`"0.0.0.0:8080"`). The words and their sources are in `src/codekavach/privacy/pseudonymise/data/security_strings.toml`. A sentence that contains one of them is shaped like any other text.
+
+The scheme of a URL is shown when it is a published one (`https`, `postgresql+psycopg2`, `php`, `file`); an application's own link scheme (`acmepay://`) names the application and takes a token.
+
+## Text written another way
+
+Client text does not always look like text. At L2 and L3 these are replaced too:
+
+- a letter, a digit or a key byte written as an escape sequence (`"\u092e\u0930"`, `"\x6d\x61"`, `"\155"`) becomes the escape of `x` in the same form. Control characters, punctuation, spaces and direction marks stay (`"\n"`, `"\x00"`, `"\u202e"`), because they are what a reviewer looks for;
+- a run of four or more digits in a regular expression becomes ones; repetition bounds stay (`{8,64}`);
+- a string that names a member (`getattr(user, "loyalty_tier")`, `form["loyalty_tier"]` beside `user.loyalty_tier`) takes the token of that name, wherever the name is defined;
+- a name between double underscores stays only when the language defines it (`__init__`, `__FILE__`); a header guard such as `__ACME_LEDGER_H__` is renamed;
+- the key of a Go struct tag stays only when it belongs to the standard library or a widely used public package (`json`, `gorm`, `validate`).
+
+Single characters (`'m'`) and strings of up to three characters are not replaced.

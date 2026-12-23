@@ -53,9 +53,6 @@ _DATA_FILES: Final[Mapping[Language, str]] = {
     Language.CPP: "cpp.toml",
 }
 _PACKAGE_KINDS: Final = frozenset({"stdlib", "third_party", "pseudo", "builtin"})
-_MAGIC_MIN_LENGTH: Final = 5  # "__x__" is the shortest dunder name
-
-
 _QUOTED_PATH: Final = re.compile(r"""(?<=["'`])[\w@.-]+(?:/[\w@.~-]+)*(?=\\?["'`])""")
 
 
@@ -125,6 +122,7 @@ class _Bundle:
     reflect_objects: Mapping[str, frozenset[str]]
     dynamic_code: frozenset[str]
     name_argument: int
+    magic: frozenset[str]
 
 
 def _strings(table: Mapping[str, object], key: str, where: str) -> tuple[str, ...]:
@@ -163,8 +161,9 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
     well_known = data.get("well_known", {})
     reflection = data.get("reflection", {})
     dynamic = data.get("dynamic_code", {})
+    magic = data.get("magic", {})
     if not all(
-        isinstance(t, dict) for t in (contracts, decorators, well_known, reflection, dynamic)
+        isinstance(t, dict) for t in (contracts, decorators, well_known, reflection, dynamic, magic)
     ):
         raise AllowlistDataError(f"{filename}: a section is not a table")
     reflect_objects = reflection.get("reflect_objects", {})
@@ -194,6 +193,7 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
         reflect_objects={base: frozenset(names) for base, names in reflect_objects.items()},
         dynamic_code=frozenset(_strings(dynamic, "calls", f"{filename}:dynamic_code")),
         name_argument=name_argument,
+        magic=frozenset(_strings(magic, "names", f"{filename}:magic")),
     )
 
 
@@ -201,10 +201,6 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
 def _load(filename: str, language: Language) -> _Bundle:
     text = (importlib.resources.files(DATA_PACKAGE) / filename).read_text(encoding="utf-8")
     return _parse_bundle(text, filename, language)
-
-
-def _is_magic(name: str) -> bool:
-    return len(name) >= _MAGIC_MIN_LENGTH and name.startswith("__") and name.endswith("__")
 
 
 class PublicAllowlist:
@@ -280,8 +276,11 @@ class PublicAllowlist:
         return name in self._keywords
 
     def is_magic(self, name: str) -> bool:
-        """Whether ``name`` is a dunder (magic) name, such as ``__init__``."""
-        return _is_magic(name)
+        """Whether ``name`` is a dunder the language defines, such as ``__init__``.
+
+        The spelling alone says nothing: ``__ACME_LEDGER_H__`` is a client's header guard.
+        """
+        return name in self._bundle.magic
 
     def is_extra(self, name: str) -> bool:
         """Whether ``name`` was added by the user's ``public_allowlist_extra``."""

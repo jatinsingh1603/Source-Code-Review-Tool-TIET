@@ -24,7 +24,7 @@
 #   * Only the names here, the reserved words and builtins, and the user's public_allowlist_extra
 #     are ever public. Adding a name here is a disclosure decision.
 
-version = "javascript-2026.11.06.1"
+version = "javascript-2026.12.24.1"
 language = "javascript"
 
 [packages.builtins]
@@ -251,3 +251,10 @@ reflect_objects = { Reflect = ["get", "set", "has", "deleteProperty", "definePro
 [dynamic_code]
 # Calls that execute text the classifier cannot see: a file that calls one is opaque to renaming.
 calls = ["eval", "Function"]
+
+# Names between double underscores that the language or its tools define: ECMA-262 annex B.
+# Any other such name (a header guard, a client's own marker) is the client's.
+[magic]
+names = [
+    "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__", "__proto__",
+]

@@ -50,22 +50,17 @@ builtin, dunder, framework contract or decorator, well-known name) stay PUBLIC.
 
 **Dynamic names: the trade-off.** ``getattr(account, "festival_bonus_rate")`` and
 ``Reflect.get(obj, "name")`` hold an identifier inside a string literal, and ``obj["name"]``
-indexes by one. Four treatments were considered for a name N that a literal refers to. (a)
-Rewrite the definitions and the string together when every occurrence of N is bound to a definition
-in this file (``DYNAMIC_NAME``): the code stays consistent and the name is protected. N may be
-defined in several scopes, as a parameter passed from function to function is, because one name has
-one token in a payload. This is used when it can be proved. (b) Leave the definition, every
-occurrence and the string alone, and count it (``kept_identifier``): the name stays in clear, but
-the payload provenance lists it and the report says so. This is used when the rewrite cannot be
-proved, typically when the attribute is defined in another file. (c) Fail the candidate closed
-on every dynamic access: rejected, because a literal-keyed ``getattr`` is common in real code and
-would make the tool unusable on it. (d) Rename the definition and not the string: rejected, since
-it leaves inconsistent code and leaks the name anyway. Option (b) is therefore the honest default
-for unprovable names, and it is a measured disclosure, not a hidden one. A subscript with a
-literal key is treated as dynamic only when the key is an identifier of the file; any other string
-is left to the literal rules of E09-03, so ordinary dictionary keys do not enter the provenance.
-``eval``, ``exec``, ``compile`` and ``Function`` execute text the classifier cannot see; their
-occurrences carry ``DYNAMIC_CODE`` so that a file containing one is treated as opaque.
+indexes by one. A name N that a literal refers to is rewritten in the string and at every
+occurrence together (``DYNAMIC_NAME``), because one name has one token in a payload, so the code
+stays consistent and the name is protected. The definition is often in another file, or in a part
+of this one that the slice leaves out; the access then names a token that nothing in the payload
+defines, as any other member of an object defined elsewhere does. Leaving such a name in clear was
+the earlier rule and is wrong: it is a client name in a request (invariant I6), and the common
+shape ``user.loyalty_tier = form["loyalty_tier"]`` is of this kind. A name that a listed package
+has as a member is public and stays. A subscript with a literal key is treated as dynamic only
+when the key is an identifier of the file; any other string is left to the literal rules of
+E09-03. ``eval``, ``exec``, ``compile`` and ``Function`` execute text the classifier cannot see;
+their occurrences carry ``DYNAMIC_CODE`` so that a file containing one is treated as opaque.
 
 **Serialisation fields.** A class-body field of a dataclass, a Pydantic model or a Marshmallow
 schema is INTERNAL with ``SERIALISATION_FIELD``, so that E09-04 renames the definition and its
@@ -149,7 +144,6 @@ class Rule(StrEnum):
     KEYWORD_NOT_LISTED = "keyword_not_listed"
     KEYWORD_KEPT_ELSEWHERE = "keyword_kept_elsewhere"
     KEYWORD_OF_INTERNAL = "keyword_of_internal"
-    KEPT_DYNAMIC = "kept_dynamic"
     INCOMPLETE_TABLE = "incomplete_table"
     CLIENT_ALIAS = "client_alias"
     DEFAULT_INTERNAL = "default_internal"
@@ -185,33 +179,35 @@ class ConservativeCounts(NamedTuple):
     ``unresolved_base``: a member access whose base is not a resolved binding and not a known
     package member, decided by name. ``unresolved_name``: a plain name with no visible binding
     that is INTERNAL. ``incomplete_table``: a PUBLIC-by-table decision forced to INTERNAL.
-    ``kept_identifier``: a dynamic name left in clear. ``dynamic_name_marked``: a dynamic name
-    rewritten consistently. ``dynamic_code``: a call that executes text.
+    ``dynamic_name_marked``: a dynamic name rewritten with every occurrence of it.
+    ``dynamic_code``: a call that executes text.
     """
 
     unresolved_base: int = 0
     unresolved_name: int = 0
     incomplete_table: int = 0
-    kept_identifier: int = 0
     dynamic_name_marked: int = 0
     dynamic_code: int = 0
 
 
 class ClassificationResult(NamedTuple):
-    """Every decision of one file, in source order, with the provenance the payload records."""
+    """Every decision of one file, in source order, with the provenance the payload records.
+
+    ``dynamic_only`` holds the dynamic names that no identifier of the file spells.
+    """
 
     decisions: tuple[ClassificationDecision, ...]
     counts: ConservativeCounts
     allowlist_version: str
-    kept_dynamic: frozenset[str]
+    dynamic_only: frozenset[str]
 
     def kept_public_names(self) -> tuple[str, ...]:
-        """The distinct names that leave in clear: every PUBLIC occurrence and every kept name.
+        """The distinct names that leave in clear: those of every PUBLIC occurrence.
 
         This is the set the leakage harness counts as the disclosed stack fingerprint.
         """
         names = {d.name for d in self.decisions if d.classification is IdentifierClass.PUBLIC}
-        return tuple(sorted(names | self.kept_dynamic))
+        return tuple(sorted(names))
 
 
 class _Verdict(NamedTuple):
@@ -249,7 +245,6 @@ class _Tally:
         "dynamic_code",
         "dynamic_name_marked",
         "incomplete_table",
-        "kept_identifier",
         "unresolved_base",
         "unresolved_name",
     )
@@ -258,7 +253,6 @@ class _Tally:
         self.unresolved_base = 0
         self.unresolved_name = 0
         self.incomplete_table = 0
-        self.kept_identifier = 0
         self.dynamic_name_marked = 0
         self.dynamic_code = 0
 
@@ -267,7 +261,6 @@ class _Tally:
             unresolved_base=self.unresolved_base,
             unresolved_name=self.unresolved_name,
             incomplete_table=self.incomplete_table,
-            kept_identifier=self.kept_identifier,
             dynamic_name_marked=self.dynamic_name_marked,
             dynamic_code=self.dynamic_code,
         )
@@ -416,6 +409,11 @@ class _Run:
             if ref.bound is not None:
                 self._refs_by_name.setdefault(ref.bound, ref)
         self._listing = self._scope_listing()
+        self._wildcards = frozenset(
+            _top_package(ref.module, self._language)
+            for ref in table.imports
+            if ref.imported == "*" and self._import(ref).classification is IdentifierClass.PUBLIC
+        )
         self._memo: list[_Verdict | None] = [None] * len(table.symbols)
         self._kept_keywords: frozenset[str] | None = None
         self._named_listed: dict[str, _Verdict | None] = {}
@@ -572,7 +570,7 @@ class _Run:
             return None
         return _Verdict(IdentifierClass.PUBLIC, Rule.KEYWORD_OF_PUBLIC, depends_on_table=True)
 
-    def _external(self, index: int, symbol: Symbol) -> _Verdict:
+    def _external(self, index: int, symbol: Symbol) -> _Verdict:  # noqa: PLR0911 - a rule table
         """An occurrence with no visible binding: a module segment, a member or a keyword."""
         if self._language is Language.JAVA:
             if symbol.kind in {"field", "parameter", "variable"}:
@@ -581,6 +579,11 @@ class _Run:
                     return element
             if self._java_library_path(index):
                 return _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_OF_PUBLIC, ("builtins",))
+            listed = tuple(p for p in self._listing.get(symbol.name, ()) if p in self._wildcards)
+            if listed and symbol.name[:1].isupper():  # a type of ``import java.sql.*``
+                return _Verdict(
+                    IdentifierClass.PUBLIC, Rule.MEMBER_NAME, listed, depends_on_table=True
+                )
         if symbol.kind in {"module", "import"}:
             return self._module_segment(symbol)
         if symbol.kind == "field" or (symbol.kind in _QUALIFIED_KINDS and self._after_dot(index)):
@@ -1025,28 +1028,16 @@ class _Run:
                 notes.setdefault(index, set()).add(ClassificationNote.DYNAMIC_CODE)
                 self._tally.dynamic_code += 1
 
-        kept: set[str] = set()
+        dynamic_only: set[str] = set()
         for name in sorted(self._dynamic_literals(set(by_name))):
             if self._name_level(name, listed=True) is not None:
                 continue  # already public by its name; nothing to protect
+            self._tally.dynamic_name_marked += 1
             occurrences = by_name.get(name, [])
-            defined = {symbols[i].scope_id for i in occurrences if symbols[i].is_definition}
-            provable = bool(defined - {UNRESOLVED}) and all(
-                symbols[i].scope_id in defined - {UNRESOLVED}
-                or rules[i] is Rule.KEYWORD_OF_INTERNAL  # names a parameter of client code
-                for i in occurrences
-            )
-            if provable:
-                self._tally.dynamic_name_marked += 1
-                for index in occurrences:
-                    notes.setdefault(index, set()).add(ClassificationNote.DYNAMIC_NAME)
-                continue
-            kept.add(name)
-            self._tally.kept_identifier += 1
+            if not occurrences:
+                dynamic_only.add(name)
             for index in occurrences:
-                if classes[index] is IdentifierClass.INTERNAL:
-                    classes[index] = IdentifierClass.PUBLIC
-                    rules[index] = Rule.KEPT_DYNAMIC
+                notes.setdefault(index, set()).add(ClassificationNote.DYNAMIC_NAME)
 
         decisions = tuple(
             ClassificationDecision(
@@ -1065,7 +1056,7 @@ class _Run:
             decisions=decisions,
             counts=self._tally.freeze(),
             allowlist_version=self._allowlist.version(),
-            kept_dynamic=frozenset(kept),
+            dynamic_only=frozenset(dynamic_only),
         )
 
 

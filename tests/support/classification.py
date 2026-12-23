@@ -87,9 +87,9 @@ def render(result: ClassificationResult, *, name: str, allowlist_version: str) -
     lines.append(
         "counts: "
         f"unresolved_base={counts.unresolved_base} unresolved_name={counts.unresolved_name} "
-        f"incomplete_table={counts.incomplete_table} kept_identifier={counts.kept_identifier} "
+        f"incomplete_table={counts.incomplete_table} "
         f"dynamic_name_marked={counts.dynamic_name_marked} dynamic_code={counts.dynamic_code}"
     )
     lines.append("kept_public: " + ", ".join(result.kept_public_names()))
-    lines.append("kept_dynamic: " + ", ".join(sorted(result.kept_dynamic)))
+    lines.append("dynamic_only: " + ", ".join(sorted(result.dynamic_only)))
     return "\n".join(lines) + "\n"

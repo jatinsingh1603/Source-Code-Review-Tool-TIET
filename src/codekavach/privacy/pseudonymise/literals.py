@@ -44,7 +44,12 @@ from typing import TYPE_CHECKING, Final, Protocol
 from codekavach.core.models import PrivacyLevel
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN
 from codekavach.privacy.errors import PseudonymError
-from codekavach.privacy.pseudonymise.evidence import is_public_address, is_security_string
+from codekavach.privacy.pseudonymise.escapes import hide_escape, split_escapes
+from codekavach.privacy.pseudonymise.evidence import (
+    is_public_address,
+    is_public_scheme,
+    is_security_string,
+)
 from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
@@ -297,7 +302,12 @@ def _shape_class(bracketed: str, ctx: _Context) -> str:
     return shaped
 
 
-def _shape_regex_body(text: str, ctx: _Context) -> str | None:
+# A character written by its code, and the bounds of a repetition (``{2,64}``).
+_CODED_CHARACTER: Final = re.compile(r"\\(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})")
+_QUANTIFIER: Final = re.compile(r"\{\d+(?:,\d*)?\}")
+
+
+def _shape_regex_body(text: str, ctx: _Context) -> str | None:  # noqa: PLR0912, PLR0915 - a scanner
     """Shape a pattern, or return ``None`` when it cannot be shaped safely."""
     out: list[str] = []
     index = 0
@@ -305,6 +315,13 @@ def _shape_regex_body(text: str, ctx: _Context) -> str | None:
     while index < length:
         char = text[index]
         if char == "\\":
+            coded = _CODED_CHARACTER.match(text, index)
+            if coded is not None:
+                hidden = hide_escape(coded.group(0))
+                out.append(hidden)
+                (ctx.keep if hidden == coded.group(0) else ctx.replace)()
+                index = coded.end()
+                continue
             if index + 2 < length and text[index + 1] in "pPN" and text[index + 2] == "{":
                 close = text.find("}", index + 3)
                 if close == -1:
@@ -335,6 +352,20 @@ def _shape_regex_body(text: str, ctx: _Context) -> str | None:
             else:
                 out.append(run)
                 ctx.keep()
+            index = end
+            continue
+        if char == "{" and (bounds := _QUANTIFIER.match(text, index)) is not None:
+            out.append(bounds.group(0))
+            ctx.keep()
+            index = bounds.end()
+            continue
+        if char.isdigit():
+            end = index
+            while end < length and text[end].isdigit():
+                end += 1
+            hide = end - index >= NATURAL_MIN_LENGTH
+            out.append("1" * (end - index) if hide else text[index:end])
+            (ctx.replace if hide else ctx.keep)()
             index = end
             continue
         out.append(char)
@@ -500,8 +531,14 @@ def _shape_url(text: str, ctx: _Context) -> str:
     match = _URL.match(text)
     if match is None:
         return _shape_natural(text, ctx)
-    out = [match.group("scheme"), "://"]
-    ctx.keep(2)
+    scheme = match.group("scheme")
+    if is_public_scheme(scheme):
+        ctx.keep()
+    else:  # an app's own link scheme names the app
+        ctx.replace()
+        scheme = ctx.pseudonym(PseudonymKind.MOD, scheme)
+    out = [scheme, "://"]
+    ctx.keep()
     if match.group("userinfo") is not None:
         ctx.replace()
     if match.group("host"):
@@ -724,12 +761,34 @@ _SHAPERS: Final[dict[str, Callable[[str, _Context], str]]] = {
 }
 
 
-def _shape_content(text: str, kind: str, ctx: _Context) -> str:
+def _shape_pieces(text: str, shaper: Callable[[str, _Context], str], ctx: _Context) -> str:
+    """Shape the text between the escape sequences of a literal, and each sequence by itself."""
+    out: list[str] = []
+    for piece, is_escape in split_escapes(text):
+        if not is_escape:
+            out.append(shaper(piece, ctx))
+            continue
+        hidden = hide_escape(piece)
+        if hidden == piece:
+            ctx.keep()
+        else:
+            ctx.replace()
+        out.append(hidden)
+    return "".join(out)
+
+
+def _shape_content(text: str, kind: str, ctx: _Context, *, escaped: bool = False) -> str:
     """Shape the content of one literal, placeholder tokens passed through untouched."""
     if is_security_string(text):
         ctx.keep()
         return text
     shaper = _SHAPERS[kind]
+    if escaped and kind != "regex":  # a pattern is shaped as a whole: its escapes are its syntax
+        plain = shaper
+
+        def shaper(piece: str, ctx: _Context) -> str:
+            return _shape_pieces(piece, plain, ctx)
+
     out: list[str] = []
     position = 0
     for match in PLACEHOLDER_MASK_PATTERN.finditer(text):
@@ -753,8 +812,11 @@ def shape_content(
     generator: PseudonymGenerator,
     allowlist: PublicAllowlist,
     display: ShapeDisplay = DEFAULT_DISPLAY,
+    escaped: bool = False,
 ) -> tuple[str, ShapeProvenance]:
     """Shape the content of a literal of ``kind``, returning the shaped text and its provenance.
+
+    ``escaped`` says that ``content`` holds escape sequences as written (``LiteralSpan.escaped``).
 
     Raises:
         PseudonymError: ``kind`` is not one of the six literal kinds (fail closed).
@@ -762,7 +824,7 @@ def shape_content(
     if kind not in _SHAPERS:
         raise PseudonymError("an unknown literal kind cannot be shaped")
     ctx = _Context(generator=generator, allowlist=allowlist, display=display)
-    shaped = _shape_content(content, kind, ctx)
+    shaped = _shape_content(content, kind, ctx, escaped=escaped)
     return shaped, ShapeProvenance(
         kind=kind,
         tokens_kept=ctx.kept,
@@ -796,6 +858,7 @@ def shape(
         generator=generator,
         allowlist=allowlist,
         display=display,
+        escaped=span.escaped,
     )
     return shaped
 
@@ -814,5 +877,6 @@ def shaped_provenance(
         generator=generator,
         allowlist=allowlist,
         display=display,
+        escaped=span.escaped,
     )
     return provenance

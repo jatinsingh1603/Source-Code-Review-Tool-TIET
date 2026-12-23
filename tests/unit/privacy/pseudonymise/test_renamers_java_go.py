@@ -51,8 +51,7 @@ def stem(name: str) -> tuple[Language, Path]:
 
 def kept_words(renamed: Renamed) -> set[str]:
     decisions = renamed.classification.decisions
-    allowed = {d.name for d in decisions if d.classification is IdentifierClass.PUBLIC}
-    return allowed | set(renamed.classification.kept_dynamic)
+    return {d.name for d in decisions if d.classification is IdentifierClass.PUBLIC}
 
 
 # --- the fixture set --------------------------------------------------------------------------
@@ -175,7 +174,7 @@ def test_java_reflection_by_name_follows_the_binding_it_names() -> None:
     assert renamed.classification.counts.dynamic_name_marked == 1
 
 
-def test_java_reflection_on_a_name_the_file_does_not_define_stays_in_clear_and_is_counted() -> None:
+def test_java_reflection_on_a_name_the_file_does_not_define_takes_a_field_token() -> None:
     source = (
         "class Probe {\n"
         "    Object read(Object target) throws Exception {\n"
@@ -184,8 +183,26 @@ def test_java_reflection_on_a_name_the_file_does_not_define_stays_in_clear_and_i
         "}\n"
     )
     renamed = rename_text(Language.JAVA, source, path="Probe.java")
-    assert 'getDeclaredField("festivalBonus")' in renamed.text
-    assert renamed.report.kept_identifier >= 1
+    assert re.search(r'getDeclaredField\("field_\d+"\)', renamed.text)
+    assert "festivalBonus" not in renamed.text
+
+
+def test_java_types_of_a_public_wildcard_import_stay_and_other_types_do_not() -> None:
+    source = (
+        "import java.sql.*;\nimport com.bank.*;\n"
+        "class Desk {\n"
+        "    ResultSet find(Connection link, Ledger ledger, String text) throws SQLException {\n"
+        "        Statement query = link.createStatement();\n"
+        "        return query.executeQuery(text);\n"
+        "    }\n"
+        "}\n"
+    )
+    text = rename_text(Language.JAVA, source, path="Desk.java").text
+    assert re.search(r"ResultSet fn_\d+\(Connection param_\d+, \w+_\d+ param_\d+, String", text)
+    assert "throws SQLException" in text and "Statement var_" in text
+    assert "Ledger" not in text and "bank" not in text
+    alone = rename_text(Language.JAVA, source.replace("import java.sql.*;", ""), path="Desk.java")
+    assert "ResultSet" not in alone.text
 
 
 def test_java_class_library_imports_are_kept_and_internal_packages_are_not() -> None:
@@ -294,7 +311,7 @@ def test_go_reflection_by_name_follows_the_binding_it_names() -> None:
     assert renamed.report.name_strings_rewritten == 1
 
 
-def test_go_reflection_on_a_name_the_file_does_not_define_stays_in_clear_and_is_counted() -> None:
+def test_go_reflection_on_a_name_the_file_does_not_define_takes_a_field_token() -> None:
     source = (
         'package p\n\nimport "reflect"\n\n'
         "func read(target any) any {\n"
@@ -302,8 +319,8 @@ def test_go_reflection_on_a_name_the_file_does_not_define_stays_in_clear_and_is_
         "}\n"
     )
     renamed = rename_text(Language.GO, source, path="p.go")
-    assert 'FieldByName("FestivalBonus")' in renamed.text
-    assert renamed.report.kept_identifier >= 1
+    assert re.search(r'FieldByName\("[Ff]ield_\d+"\)', renamed.text)
+    assert "FestivalBonus" not in renamed.text
 
 
 def test_go_embedded_field_and_its_promoted_use_agree() -> None:

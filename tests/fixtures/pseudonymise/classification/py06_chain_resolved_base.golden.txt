@@ -1,5 +1,5 @@
 file: py06_chain_resolved_base.py
-allowlist: python-2026.12.23.1
+allowlist: python-2026.12.24.1
 1:6 flask module -> public allowlisted_import
 1:19 request import -> public allowlisted_import
 4:5 read_form function -> internal default_internal
@@ -12,6 +12,6 @@ allowlist: python-2026.12.23.1
 5:50 form field -> public member_of_public
 5:55 getlist field -> internal default_internal
 5:63 field_name parameter -> internal default_internal
-counts: unresolved_base=0 unresolved_name=0 incomplete_table=0 kept_identifier=0 dynamic_name_marked=0 dynamic_code=0
+counts: unresolved_base=0 unresolved_name=0 incomplete_table=0 dynamic_name_marked=0 dynamic_code=0
 kept_public: flask, form, get, request
-kept_dynamic: 
+dynamic_only: 

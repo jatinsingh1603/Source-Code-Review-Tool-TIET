@@ -9,11 +9,11 @@ the classification. Two places need more than a plain rename:
 
 **Struct tags.** A tag names the wire or column a field maps to (``json:"festivalBonus"``).
 Renaming the field and leaving the tag leaks the name; renaming them differently breaks the
-contract the reviewer needs to see. The rule is: the tag keys (``json``, ``db``, ``validate``)
-stay in clear, the name a name-bearing key carries becomes the field's token so the two agree,
-options such as ``omitempty`` stay, and the arguments of other keys are kept only when they are
-rule words or numbers (``required``, ``min=3``); anything else becomes the token. A tag on a
-field that stays in clear is shaped as ordinary text.
+contract the reviewer needs to see. The rule is: the public tag keys (``json``, ``db``,
+``validate``) stay in clear and any other key is blanked, the name a name-bearing key carries
+becomes the field's token so the two agree, options such as ``omitempty`` stay, and the arguments
+of other keys are kept only when they are rule words or numbers (``required``, ``min=3``);
+anything else becomes the token. A tag on a field that stays in clear is shaped as ordinary text.
 
 **Import paths.** An import path is kept when it names a standard-library package or a listed
 module, so a reviewer still sees ``database/sql``. Of any other path a public code host stays in
@@ -57,6 +57,22 @@ NAME_KEYS: Final = frozenset(
         "header", "param", "csv", "env", "ini", "msgpack", "protobuf", "gorm_name",
     }
 )  # fmt: skip
+# Other keys of the standard library and of widely used public packages. A key that is in neither
+# list is read by the client's own code (``acme:"ledger"``) and names it, so it is blanked.
+OTHER_KEYS: Final = frozenset(
+    {
+        "aliases", "arg", "asn1", "avro", "bigquery", "binding", "bun", "cbor", "cli", "cmd",
+        "comment", "conf", "config", "copier", "datastore", "default", "description", "diff",
+        "doc", "dynamo", "dynamodbav", "enum", "enums", "envDefault", "envPrefix", "envSeparator",
+        "envconfig", "example", "extensions", "faker", "firestore", "flag", "format", "gorm",
+        "graphql", "group", "hcl", "help", "hidden", "inject", "jsonschema", "koanf", "kong",
+        "long", "maximum", "minimum", "mod", "name", "note", "parquet", "parser", "path", "pg",
+        "placeholder", "properties", "protobuf_key", "protobuf_oneof", "protobuf_val",
+        "redis", "reform", "regexp", "required", "rlp", "schema", "short", "spanner", "split_words",
+        "sql", "structs", "swaggerignore", "swaggertype", "tag", "tfsdk", "title", "url", "usage",
+        "valid", "validate", "validation", "values", "xorm",
+    }
+)  # fmt: skip
 # Options after the name that are part of the key's grammar and carry no client name.
 SAFE_OPTIONS: Final = frozenset(
     {"omitempty", "omitzero", "string", "inline", "attr", "chardata", "cdata", "comment",
@@ -80,13 +96,14 @@ def _query() -> Query:
 
 
 def rewrite_tag(tag: str, token: str) -> str:
-    """``tag`` with every name replaced by ``token``; the keys and the grammar stay."""
+    """``tag`` with every name replaced by ``token``; the public keys and the grammar stay."""
     out: list[str] = []
     position = 0
     for match in _PAIR.finditer(tag):
         out.append(tag[position : match.start()])
         key, value = match.group(1), match.group(2)
-        out.append(f'{key}:"{_value(key, value, token)}"')
+        shown = key if key in NAME_KEYS or key in OTHER_KEYS else "x" * len(key)
+        out.append(f'{shown}:"{_value(key, value, token)}"')
         position = match.end()
     rest = tag[position:]
     if rest.strip():

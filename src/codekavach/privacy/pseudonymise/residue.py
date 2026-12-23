@@ -16,6 +16,8 @@ the word belongs to the language, to its public library or to a small public voc
 * In **free text** (a page, a data section, a directive's message) every word is blanked, however
   short, and every digit becomes ``0``; HTML element and attribute names stay, because they are
   what makes a cross-site scripting finding readable.
+* An **escape sequence** that writes a letter, a digit or a byte of text as a number becomes the
+  escape of ``x``; one that is a control character or punctuation stays (see ``escapes``).
 * Any other leaf has its words of four characters or more blanked with ``x``.
 
 Blanking keeps the length, and the check that the payload parses to the same tree runs after it,
@@ -29,6 +31,7 @@ from typing import Final
 from tree_sitter import Node
 
 from codekavach.parsing.imports import c_header_names, cpp_header_names
+from codekavach.privacy.pseudonymise.escapes import hide_escapes
 from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
 
 BLANK: Final = "x"
@@ -39,8 +42,15 @@ _NAME_LEAVES: Final = frozenset(
     {"label", "heredoc_beginning", "heredoc_start", "heredoc_end", "raw_string_delimiter"}
 )
 _FREE_TEXT: Final = frozenset({"text", "uninterpreted", "preproc_arg"})
-# Grammar with no room for a word: an escape in a string, the flags after a regular expression.
-_SKIPPED: Final = frozenset({"escape_sequence", "regex_flags"})
+# Grammar with no room for a word: the flags after a regular expression.
+_SKIPPED: Final = frozenset({"regex_flags"})
+_ESCAPED: Final = "escape_sequence"
+# One character, whose escape is part of the leaf (or, in Kotlin, its only child).
+_ONE_CHARACTER: Final = frozenset(
+    {"character", "character_escape_seq", "character_literal", "rune_literal"}
+)
+# C and C++: one or more ``character`` leaves; four or more spell a word (``'mari'``).
+_CHARACTERS: Final = "char_literal"
 _HEADER: Final = "system_lib_string"
 # Words of a grammar that its language specification does not list among the keywords.
 _GRAMMAR_WORDS: Final = frozenset(
@@ -111,6 +121,14 @@ class _Leaves:
             node = stack.pop()
             if node.type in _SKIPPED:
                 continue
+            if node.type in _ONE_CHARACTER:
+                self.found.append((_ESCAPED, node.start_byte, node.end_byte))
+                continue
+            if node.type == _CHARACTERS and node.named_child_count >= _MIN_WORD:
+                self.found.extend(
+                    (_CHARACTERS, child.start_byte, child.end_byte) for child in node.named_children
+                )
+                continue
             if node.child_count == 0:
                 # A keyword or an operator is its own type: the grammar's word, not the client's.
                 if node.is_named or (node.text or b"") != node.type.encode():
@@ -156,6 +174,13 @@ def residue_edits(
         # A leaf can end inside a character (an invisible one); its bytes stay in place.
         text = piece.decode("utf-8", errors="surrogateescape")
         if kind == _HEADER and _is_public_header(text.strip("<> ")):
+            continue
+        if kind in (_ESCAPED, _CHARACTERS):
+            shown = hide_escapes(text)
+            if kind == _CHARACTERS and text.isalnum():
+                shown = BLANK
+            if shown != text:
+                replace(begin, text, shown)
             continue
         free = kind in _FREE_TEXT
         for match in (_FREE_WORD if free else _WORD).finditer(text):
