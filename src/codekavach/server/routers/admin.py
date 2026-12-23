@@ -62,7 +62,7 @@ from codekavach.server.db.tenancy import (
     where_visible,
 )
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.key_refs import KeyRefNotAllowedError, check_vault_key_ref
+from codekavach.server.key_refs import KeyRefNotAllowedError
 from codekavach.server.provider_keys import key_targets, load_server_settings
 from codekavach.server.providers import NAMES as PROVIDER_NAMES
 from codekavach.server.rbac import Permission
@@ -74,7 +74,9 @@ from codekavach.server.schemas import (
     RoleBody,
     TenantCreate,
     VaultDestroyBody,
+    VaultKeyBody,
 )
+from codekavach.server.vault_access import CustodyError, check_custody, key_origin
 
 _log = get_logger("codekavach.server.admin")
 
@@ -175,8 +177,10 @@ def revoke_any_token(
     return {"ok": True}
 
 
-@router.get("/vault", dependencies=[AdminDep])
-def vault_status(state: StateDep, session: SessionDep) -> dict[str, Any]:
+@router.get("/vault")
+def vault_status(
+    state: StateDep, session: SessionDep, principal: Principal = AdminDep
+) -> dict[str, Any]:
     """Metadata of each scan's mapping vault: no key is probed and no mapping is read (I3)."""
     # Loaded by name, as the CLI loads the vault back end: the server imports nothing of the
     # vault package statically (the MappingRecord contract), and ``vault_info`` reads only the
@@ -219,12 +223,13 @@ def vault_status(state: StateDep, session: SessionDep) -> dict[str, Any]:
                 "size_bytes": size,
             }
         )
+    tenant = session.get(Tenant, principal.tenant_id)
     return {
         "vaults": vaults,
         "count": len(vaults),
         "records": sum(int(item.get("records") or 0) for item in vaults),
         "retention_days": settings.privacy.vault.retention_days,
-        "key_source": state.passphrase_origin,
+        "key_source": key_origin(tenant, state.passphrase_origin),
         "note": "metadata only: the server never returns or logs a vault mapping",
     }
 
@@ -336,6 +341,7 @@ def tenant_json(tenant: Tenant, role: str | None = None) -> dict[str, Any]:
         "slug": tenant.slug,
         "vault_key_custody": tenant.vault_key_custody,
         "vault_key_ref": tenant.vault_key_ref,
+        "vault_key_id": tenant.vault_key_id,
         "created_at": as_utc(tenant.created_at),
         "role": role,
     }
@@ -367,13 +373,7 @@ def create_organisation(
     """Create a tenant (a server operator only); the caller becomes its admin."""
     if session.scalars(select(Tenant).where(Tenant.slug == body.slug)).first() is not None:
         raise ApiError(409, "tenant_exists", f"a tenant with the slug {body.slug} exists")
-    if body.vault_key_ref:
-        try:
-            check_vault_key_ref(body.vault_key_ref, state.config)
-        except KeyRefNotAllowedError as exc:
-            raise ApiError(400, "key_ref_not_allowed", str(exc)) from None
-        except ValueError as exc:
-            raise ApiError(400, "invalid_tenant", str(exc)) from None
+    _check_custody(state, body)
     try:
         tenant = bootstrap_tenant(
             session,
@@ -381,6 +381,7 @@ def create_organisation(
             slug=body.slug,
             custody=body.vault_key_custody,
             vault_key_ref=body.vault_key_ref,
+            vault_key_id=body.vault_key_id,
         )
     except ValueError as exc:
         raise ApiError(400, "invalid_tenant", str(exc)) from exc
@@ -388,6 +389,50 @@ def create_organisation(
     audit.record(state.db, actor=principal.username, action="tenant.create", resource=tenant.id,
                  client=client_of(request), tenant_id=tenant.id)  # fmt: skip
     return tenant_json(tenant, "admin")
+
+
+def _check_custody(state: StateDep, body: VaultKeyBody) -> None:
+    try:
+        check_custody(
+            server_settings(state),
+            state.config,
+            custody=body.vault_key_custody,
+            vault_key_ref=body.vault_key_ref,
+            vault_key_id=body.vault_key_id,
+        )
+    except KeyRefNotAllowedError as exc:
+        raise ApiError(400, "key_ref_not_allowed", str(exc)) from None
+    except CustodyError as exc:
+        raise ApiError(400, "custody_unavailable", str(exc)) from None
+    except ValueError as exc:
+        raise ApiError(400, "invalid_tenant", str(exc)) from None
+
+
+@router.put("/orgs/{tenant_id}/vault-key")
+def set_vault_key(
+    tenant_id: str,
+    body: VaultKeyBody,
+    request: Request,
+    state: StateDep,
+    session: SessionDep,
+    principal: Principal = OperatorDep,
+) -> dict[str, Any]:
+    """Choose who holds the vault key of a tenant's future scans (a server operator only).
+
+    A finished scan keeps the key it was sealed with.
+    """
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise not_found("tenant")
+    _check_custody(state, body)
+    before = tenant.vault_key_custody
+    tenant.vault_key_custody = body.vault_key_custody
+    tenant.vault_key_ref = body.vault_key_ref
+    tenant.vault_key_id = body.vault_key_id
+    audit.record(state.db, actor=principal.username, action="tenant.vault_key", resource=tenant.id,
+                 client=client_of(request), tenant_id=tenant.id,
+                 detail={"from": before, "to": body.vault_key_custody})  # fmt: skip
+    return tenant_json(tenant)
 
 
 def _admin_tenant(session: Session, tenant_id: str, principal: Principal) -> Tenant:

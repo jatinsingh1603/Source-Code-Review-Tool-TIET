@@ -47,10 +47,11 @@ class JobRunner:
         self._tokens: dict[str, CancellationToken] = {}
         self._futures: dict[str, Future[None]] = {}
 
-    def submit(self, scan_id: str) -> None:
-        """Queue the scan ``scan_id``."""
+    def submit(self, scan_id: str, vault_passphrase: str | None = None) -> None:
+        """Queue the scan ``scan_id``; its passphrase, when it has one, stays in this process."""
         token = CancellationToken()
-        job = ScanJob(scan_id=scan_id, state=self._state, token=token)
+        job = ScanJob(scan_id=scan_id, state=self._state, token=token,
+                      vault_passphrase=vault_passphrase)  # fmt: skip
         with self._lock:
             self._tokens[scan_id] = token
             self._futures[scan_id] = self._pool.submit(self._run, job)

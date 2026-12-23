@@ -122,6 +122,7 @@ def bootstrap_tenant(
     tenant_id: str | None = None,
     custody: str = "operator",
     vault_key_ref: str | None = None,
+    vault_key_id: str | None = None,
 ) -> Tenant:
     """The tenant with ``slug``, created when missing. ``vault_key_ref`` is a reference only.
 
@@ -142,6 +143,7 @@ def bootstrap_tenant(
         slug=slug,
         vault_key_custody=custody,
         vault_key_ref=vault_key_ref,
+        vault_key_id=vault_key_id,
     )
     session.add(tenant)
     session.flush()

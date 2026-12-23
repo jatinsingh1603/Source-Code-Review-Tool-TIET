@@ -58,8 +58,8 @@ server:
   GET /api/v1/settings: read
   GET /api/v1/policy: read
   GET /api/v1/policy/templates: read
-  GET /api/v1/providers: read
   POST /api/v1/providers/{provider_id}/test: provider:test
+  GET /api/v1/providers/keys/targets: users:admin
   GET /api/v1/engines: read
   GET /api/v1/evaluation: read
   GET /api/v1/evaluation/runs/{run_id}: read
@@ -68,6 +68,7 @@ operator:
   PUT /api/v1/settings: {org_name: "Taken over"}
   PUT /api/v1/policy: {toml: "policy_version = 1\n"}
   POST /api/v1/orgs: {name: "New", slug: "new"}
+  PUT /api/v1/orgs/{tenant_id}/vault-key: {vault_key_custody: "operator"}
   POST /api/v1/retention/sweep:
   POST /api/v1/evaluation/run:
   GET /api/v1/system/health:
@@ -80,6 +81,7 @@ tenant:
   GET /api/v1/trends:
     permission: read
     probes: [{}, {query: {project_id: "{project}"}}]
+  GET /api/v1/providers: {permission: read, probes: [{}]}
   GET /api/v1/providers/usage: {permission: "privacy:read_ledger", probes: [{}]}
   GET /api/v1/audit:
     permission: audit:read
@@ -214,7 +216,7 @@ tenant:
   GET /api/v1/providers/keys: {permission: "users:admin", probes: [{}]}
   PUT /api/v1/providers/{provider_id}/key:
     permission: users:admin
-    probes: [{path: {provider_id: openai}, body: {api_key: "own-key-value"}, expect: own, victim_sees: false}]
+    probes: [{path: {provider_id: openai}, body: {api_key: "own-key-value", model: "own-model"}, expect: own, victim_sees: false}]
   DELETE /api/v1/providers/{provider_id}/key:
     permission: users:admin  # pragma: allowlist secret
     probes: [{path: {provider_id: "{provider}"}}]

@@ -33,7 +33,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Final, Literal
 
 from pydantic import AfterValidator, SecretStr, WithJsonSchema
 
@@ -58,7 +58,11 @@ Scheme = Literal["env", "keyring", "file", "memory"]
 
 # The values of ``held_secret`` by token. Never copied to a file, a log or a child process; a
 # ``None`` marks a secret that exists but could not be opened, which reads as "not set".
-_held: dict[str, SecretStr | None] = {}
+_held: dict[str, SecretStr | None] = {"withheld": None}
+
+# A valid reference that never resolves: "somebody else holds this secret". The server stores it
+# in the place of a passphrase it must not know, so reading such a scan without one fails closed.
+UNSET_SECRET: Final = "memory:withheld"  # noqa: S105 - a reference, not a secret
 
 
 @contextmanager

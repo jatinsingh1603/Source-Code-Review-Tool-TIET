@@ -72,6 +72,14 @@ A password that somebody else chose is temporary: the login answer and `GET /aut
 `POST /me/password {current_password, new_password}` has set a new one. `POST /users` and
 `PATCH /users/{id}` take `must_change_password: false` for a service account.
 
+An organisation may keep the vault passphrase to itself
+([custody](../deployment/hosted-mode.md#key-custody-options)). Then the requests that start a scan,
+open a ledger payload, verify the ledger, build the attestation or review a finding carry it,
+base64-encoded, in the header `X-CodeKavach-Vault-Passphrase`. The refusals are
+`409 vault_passphrase_required`, `409 vault_passphrase_wrong`, `400 vault_passphrase_weak` (fewer than
+12 characters) and `400 vault_passphrase_invalid` (not base64); `409 vault_key_unavailable` means that
+the server cannot honour the organisation's custody at all.
+
 | Permission | admin | auditor | developer | viewer |
 |------------|:-----:|:-------:|:---------:|:------:|
 | read projects, scans, findings, stats | yes | yes | yes | yes |

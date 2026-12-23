@@ -196,6 +196,9 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
     issue_api_token(session, admin, token_id=ids["token"], name=mark, ttl_days=None)
     store_provider_key(session, tenant=org, provider_id=ids["provider"], api_key="sk-victim-key",
                        server_key=state.server_key())  # fmt: skip
+    # A provider this organisation alone can use, because it alone saved a key for it.
+    store_provider_key(session, tenant=org, provider_id="gemini", api_key="sk-victim-key",
+                       server_key=state.server_key(), model=mark)  # fmt: skip
     state.hub.log(ids["scan"]).append("log", {"level": "info", "message": mark})
     audit.record(state.db, actor=admin.username, action="project.create",
                  resource=ids["project"], tenant_id=column)  # fmt: skip

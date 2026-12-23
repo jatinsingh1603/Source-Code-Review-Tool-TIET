@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useCan } from "@/app/session";
@@ -561,7 +561,7 @@ function ExposureBudget({ p, budgets }: { p: PrivacySummary; budgets?: Budgets |
         {p.bytes_sent !== undefined && p.bytes_sent !== null
           ? `${fmtBytesText(p.bytes_sent)} ${p.send === false || p.provider_tier === "local" ? "recorded (not transmitted)" : "sent"} in this scan. `
           : ""}
-        {p.later_reviews?.payloads ? `${fmtBytesText(p.later_reviews.bytes_sent)} more sent later by Review with model. ` : ""}
+        {p.later_reviews?.payloads ? `${p.later_reviews.bytes_sent === null ? plural("privacyPage.payloads_count", p.later_reviews.payloads) : fmtBytesText(p.later_reviews.bytes_sent)} more sent later by Review with model. ` : ""}
         Limits come from the privacy configuration on the server.
       </p>
     </div>

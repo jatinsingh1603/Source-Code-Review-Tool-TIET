@@ -24,6 +24,7 @@ from codekavach.server.config import ServerConfig
 from codekavach.server.errors import install_handlers
 from codekavach.server.middleware import install_log_redaction, install_middleware
 from codekavach.server.state import ServerState
+from codekavach.server.vault_access import HEADER as VAULT_PASSPHRASE_HEADER
 
 _log = get_logger("codekavach.server.app")
 
@@ -132,7 +133,13 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
             allow_origins=origins,
             allow_credentials=True,
             allow_methods=["*"],
-            allow_headers=["Authorization", "Content-Type", "Last-Event-ID", "X-Request-ID"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "Last-Event-ID",
+                "X-Request-ID",
+                VAULT_PASSPHRASE_HEADER,
+            ],
         )
     app.include_router(_api_router())
     install_api_docs(app)

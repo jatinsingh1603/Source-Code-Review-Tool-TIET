@@ -466,6 +466,8 @@
   "privacyPage.open_policy": "Open policy",
   "privacyPage.path": "Path",
   "privacyPage.payloads": "Payloads",
+  "privacyPage.payloads_count.one": "{count} payload",
+  "privacyPage.payloads_count.other": "{count} payloads",
   "privacyPage.policy_decisions": "Policy decisions",
   "privacyPage.privacy_attestation": "Privacy attestation",
   "privacyPage.privacy_centre": "Privacy Centre",

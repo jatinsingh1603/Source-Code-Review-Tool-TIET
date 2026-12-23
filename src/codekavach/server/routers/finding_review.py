@@ -42,7 +42,9 @@ from codekavach.server.results import (
     scan_env,
 )
 from codekavach.server.routers.findings import get_finding
+from codekavach.server.routers.scans import scan_results
 from codekavach.server.state import ServerState
+from codekavach.server.vault_access import passphrase_to_review
 
 _log = get_logger("codekavach.server.routers.finding_review")
 router = APIRouter(tags=["findings"])
@@ -143,7 +145,8 @@ def review_finding(
             raise ApiError(409, "review_in_progress", "a review of this scan is already running")
         _busy.add(scan.id)
     try:
-        chosen = _overrides(paths, provider, model, row.fingerprint)
+        chosen = passphrase_to_review(_overrides(paths, provider, model, row.fingerprint))
+        scan_results(state, scan)  # refuses a passphrase that does not open this scan
         with opened(state, scan.tenant_id, chosen) as live:
             findings, failures = _run_review(state, paths, live, provider)
     finally:

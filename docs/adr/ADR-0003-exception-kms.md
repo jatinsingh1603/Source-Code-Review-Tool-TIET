@@ -32,7 +32,7 @@ This record is an amendment to [ADR-0003](0003-single-egress.md) under its excep
 
 **Destination class.** The key-management service named by `privacy.vault.kms.endpoint`, and only if the host of that endpoint is in `privacy.vault.kms.host_allowlist`.
 
-**What crosses the connection.** Exactly one 32-byte vault data key per `wrap` call (so the service can seal it) and its sealed form per `unwrap` call, plus the service credential in a header. The data key is sent in the clear inside TLS on `wrap`; the service therefore sees it, as any transit-style service does. No client code, no mapping, no pseudonym, no original, no file name and no scan content is an input of this module, and a test asserts that the request body holds one field. The master key never exists on this machine.
+**What crosses the connection.** Exactly one 32-byte data key (of a mapping vault or, since 2026-12-24, of the egress ledger beside it, [ADR-0018](0018-vault-key-custody-per-organisation.md)) per `wrap` call (so the service can seal it) and its sealed form per `unwrap` call, plus the service credential in a header. The data key is sent in the clear inside TLS on `wrap`; the service therefore sees it, as any transit-style service does. No client code, no mapping, no pseudonym, no original, no file name and no scan content is an input of this module, and a test asserts that the request body holds one field. The master key never exists on this machine.
 
 **Policy of the client, each enforced in code and asserted in tests against an in-process fake:**
 

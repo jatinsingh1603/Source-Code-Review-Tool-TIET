@@ -107,8 +107,9 @@ def install_handlers(app: FastAPI) -> None:
                     "vault_key_mismatch",
                     "This scan's stored payloads are encrypted with another vault key, "
                     "so they cannot be shown.",
-                    "The vault passphrase changed since the scan ran. Restore the old "
-                    "CODEKAVACH_VAULT_PASSPHRASE, or run the scan again.",
+                    "The vault passphrase or key changed since the scan ran, or the "
+                    "key-management service refused. Restore the old "
+                    "CODEKAVACH_VAULT_PASSPHRASE or key, or run the scan again.",
                 ),
                 status_code=409,
             )

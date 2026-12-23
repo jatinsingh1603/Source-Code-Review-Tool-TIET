@@ -4,11 +4,11 @@ Owning epic: E10. Governed by ADR-0003 and its exception record
 ``docs/adr/ADR-0003-exception-kms.md``: this is the only module of the vault package, and one of
 two modules in the whole of ``codekavach``, that may import a network client library.
 
-**What crosses the connection.** One 32-byte vault data key (on ``wrap``, so the service can seal
-it) or its sealed form (on ``unwrap``), over TLS, to a host the operator listed in
-``privacy.vault.kms.host_allowlist``. No client code, no mapping, no pseudonym and no original ever
-goes through this module: its only inputs are key bytes. The service credential is resolved through
-``resolve_secret`` and never logged.
+**What crosses the connection.** One 32-byte data key of a vault or of the egress ledger beside it
+(on ``wrap``, so the service can seal it) or its sealed form (on ``unwrap``), over TLS, to a host
+the operator listed in ``privacy.vault.kms.host_allowlist``. No client code, no mapping, no
+pseudonym and no original ever goes through this module: its only inputs are key bytes. The service
+credential is resolved through ``resolve_secret`` and never logged.
 
 **What the client refuses**, each case asserted against an in-process fake (no test opens a socket):
 

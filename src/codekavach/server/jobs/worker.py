@@ -42,8 +42,15 @@ class QueueRunner:
     def __init__(self, state: "ServerState") -> None:
         self._state = state
 
-    def submit(self, scan_id: str) -> None:
-        """Enqueue the scan ``scan_id`` for a worker."""
+    def submit(self, scan_id: str, vault_passphrase: str | None = None) -> None:
+        """Enqueue the scan ``scan_id`` for a worker.
+
+        Raises:
+            ValueError: a passphrase was given. The only way to a worker is the database, where it
+                must never be (``server.vault_access`` refuses such a scan before this).
+        """
+        if vault_passphrase is not None:
+            raise ValueError("a vault passphrase cannot be passed to another process")
         with self._state.db.transaction() as session:
             row = session.get(ScanRow, scan_id)
             queue.enqueue(session, "scan", {}, tenant=row.tenant_id if row else None,

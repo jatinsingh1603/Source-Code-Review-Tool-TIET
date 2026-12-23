@@ -28,6 +28,7 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from codekavach.server import audit
+from codekavach.server.vault_access import PassphraseHeader
 
 API_CSP: Final = "default-src 'none'; frame-ancestors 'none'"
 UI_CSP: Final = (
@@ -141,6 +142,7 @@ def _over_limit(request: Request) -> float | None:
 
 def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
     """Add the middleware to ``app``."""
+    app.add_middleware(PassphraseHeader)
     app.add_middleware(BodyLimit, max_bytes=max_body_bytes)
 
     @app.middleware("http")

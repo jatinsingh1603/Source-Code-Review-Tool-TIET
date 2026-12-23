@@ -591,14 +591,15 @@ class ScanResults:
                 _log.info("server_ledger_unreadable", error_type=type(error).__name__)
         return sorted(out, key=lambda record: record.seq)
 
-    def review_egress(self) -> dict[str, int]:
+    def review_egress(self) -> dict[str, int | None]:
         """What the on-demand reviews of this scan's findings sent after the scan finished.
 
         The scan's privacy summary and attestation are fixed when it completes; a later "Review
         with model" adds its payloads to the scan's ledger only. These figures let the Privacy
         Centre say so instead of showing fewer payloads than the ledger.
         """
-        out = {"payloads": 0, "bytes_sent": 0, "tokens_sent": 0, "blocked": 0}
+        out = {"payloads": 0, "tokens_sent": 0, "blocked": 0}
+        sent: list[tuple[int, int] | None] = []
         for scan_id in self.scan_ids[1:]:
             try:
                 records = self.reader.records(scan_id)
@@ -613,8 +614,10 @@ class ScanResults:
                     continue
                 out["payloads"] += 1
                 out["tokens_sent"] += int(record.token_counts.prompt)
-                out["bytes_sent"] += (self.payload_size(record.payload_hash) or (0, 0))[0]
-        return out
+                sent.append(self.payload_size(record.payload_hash))
+        # Unknown, not zero, when a body cannot be read (pruned, or its key is not at hand).
+        sizes = [size[0] for size in sent if size is not None]
+        return {**out, "bytes_sent": sum(sizes) if len(sizes) == len(sent) else None}
 
     def entries(self) -> list[Any]:
         """The payload entries (payload, candidate, slice, outcome) of the scan and its reviews."""

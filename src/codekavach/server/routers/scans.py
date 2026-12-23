@@ -33,7 +33,7 @@ from codekavach.server.auth.dependencies import (
     require,
 )
 from codekavach.server.db.engine import as_utc
-from codekavach.server.db.models import FindingRow, Project, ReportArtefact, ScanRow, utcnow
+from codekavach.server.db.models import FindingRow, Project, ReportArtefact, ScanRow, Tenant, utcnow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
@@ -62,6 +62,12 @@ from codekavach.server.results import (
 )
 from codekavach.server.schemas import GithubSyncBody, ScanCreate
 from codekavach.server.state import ServerState, new_id
+from codekavach.server.vault_access import (
+    locked,
+    passphrase_required,
+    passphrase_to_start,
+    unlocked,
+)
 
 router = APIRouter(tags=["scans"])
 ReadDep = Depends(require(Permission.read))
@@ -197,6 +203,9 @@ def start_scan(
         raise ApiError(400, "invalid_level", f"unknown privacy level {level}")
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", provider):
         raise ApiError(400, "invalid_provider", "the provider id is not valid")
+    passphrase = passphrase_to_start(
+        session.get(Tenant, project.tenant_id or DEFAULT_TENANT), state.config
+    )
     send = body.send if body.send is not None else bool(defaults.get("send_by_default", True))
     scan_id = new_id("scn")
     row = ScanRow(
@@ -226,7 +235,7 @@ def start_scan(
     state.hub.log(scan_id).append(
         "log", {"level": "info", "message": f"Scan queued for {project.name}"}
     )
-    state.runner.submit(scan_id)
+    state.runner.submit(scan_id, passphrase)
     return scan_json(row, project)
 
 
@@ -253,7 +262,19 @@ def scan_results(state: ServerState, row: ScanRow) -> ScanResults:
         settings = load_scan_settings(paths, state.config.home_dir, state.passphrase_env)
         with _cache_lock:
             _settings_cache[row.id] = settings
-    return ScanResults(paths, core_id, settings)
+    return ScanResults(paths, core_id, unlocked(settings, paths.state_dir))
+
+
+def scan_payloads(state: ServerState, row: ScanRow, purpose: str) -> ScanResults:
+    """The results reader for a route that opens payloads.
+
+    Raises:
+        ApiError: the organisation holds the vault passphrase and the request came without it.
+    """
+    results = scan_results(state, row)
+    if locked(results.settings):
+        raise passphrase_required(purpose)
+    return results
 
 
 def finding_map(session: Session, scan_id: str) -> dict[str, str]:
@@ -556,7 +577,7 @@ def scan_ledger_entry(
 ) -> dict[str, Any]:
     """One ledger entry with the payload sent and the original code it was built from."""
     row = get_scan_row(session, scan_id)
-    results = scan_results(state, row)
+    results = scan_payloads(state, row, "open a payload")
     detail = results.ledger_entry_detail(seq, finding_map(session, scan_id))
     candidate = (detail or {}).get("entry", {}).get("candidate_id")
     audit.record(state.db, actor=principal.username, action="privacy.read_original",
@@ -601,7 +622,7 @@ def scan_ledger_preview(
         .order_by(ScanRow.finished_at.desc())
     ).all()
     for other in others:
-        results = scan_results(state, other)
+        results = scan_payloads(state, other, "open a payload")
         other_seq = results.seq_of_fingerprint(fingerprint)
         if other_seq is None:
             continue
@@ -630,7 +651,7 @@ def terms_file_for(state: ServerState, session: Session, row: ScanRow) -> Path |
 
 def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str, Any]:
     """The full ledger verification of a scan: chain, payload hashes, listed terms."""
-    results = scan_results(state, row)
+    results = scan_payloads(state, row, "verify the stored payloads")
     steps = results.verify(terms_file_for(state, session, row))
     chain = results.chain()
     data = {step.name: step.data if isinstance(step.data, dict) else {} for step in steps}
@@ -765,7 +786,7 @@ def download_attestation(
         build_attestation,
     )
 
-    results = scan_results(state, row)
+    results = scan_payloads(state, row, "build the attestation")
     settings = results.settings
     terms = terms_file_for(state, session, row)
     if terms is not None:

@@ -447,7 +447,7 @@ export interface PrivacySummary {
   ledger_entries?: number;
   attestation_digest?: string | null;
   /** Payloads that "Review with model" on this scan's findings sent after the scan finished. */
-  later_reviews?: { payloads: number; bytes_sent: number; tokens_sent: number; blocked: number };
+  later_reviews?: { payloads: number; bytes_sent: number | null; tokens_sent: number; blocked: number };
   send?: boolean;
   provider_tier?: string;
   /** Who receives payloads and what they keep, in the server's words. */

@@ -84,7 +84,13 @@ from codekavach.privacy.vault.crypto import (
     wrap_data_key,
 )
 from codekavach.privacy.vault.errors import VaultError
-from codekavach.privacy.vault.keys import KeySource, ScryptParams, SecretBytes, resolve_master_key
+from codekavach.privacy.vault.keys import (
+    KeySource,
+    ScryptParams,
+    SecretBytes,
+    load_kms_source,
+    resolve_master_key,
+)
 
 __all__ = [
     "ChainReport",
@@ -597,6 +603,14 @@ class LedgerReader:
     def _unwrap(self, header: _Header) -> RecordCipher:
         if header.wrapped is None:
             raise LedgerIntegrityError("the ledger header holds no wrapped data key")
+        if self._key is None and header.key_source == KeySource.KMS.value:
+            # The service seals the data key itself, as it does the vault's: there is no master key.
+            try:
+                return RecordCipher(
+                    load_kms_source(self._settings, self._env).unwrap(header.wrapped)
+                )
+            except (ValueError, VaultError) as error:
+                raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
         master = self._master_key(header)
         try:
             data_key = unwrap_data_key(master.reveal(), header.wrapped)
@@ -869,10 +883,17 @@ class LedgerWriter(LedgerReader):
         if not self._encrypt:
             header = _Header(ledger_id, False, "none", None, None)
         else:
+            data_key = new_data_key()
             kdf_record: dict[str, Any] | None = None
             if self._key is not None:
-                master = _key_bytes(self._key)
                 source = "caller"
+                wrapped = wrap_data_key(_key_bytes(self._key).reveal(), data_key)
+            elif self._key_source == KeySource.KMS.value:
+                source = KeySource.KMS.value
+                try:
+                    wrapped = load_kms_source(self._settings, self._env).wrap(data_key)
+                except (ValueError, VaultError) as error:
+                    raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
             else:
                 try:
                     chosen = KeySource(self._key_source)
@@ -893,8 +914,7 @@ class LedgerWriter(LedgerReader):
                     )
                 except VaultError as error:
                     raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
-            data_key = new_data_key()
-            wrapped = wrap_data_key(master.reveal(), data_key)
+                wrapped = wrap_data_key(master.reveal(), data_key)
             self._cipher = RecordCipher(data_key)
             header = _Header(ledger_id, True, source, kdf_record, wrapped)
         atomic_write_bytes(self._header_path, header.to_json())

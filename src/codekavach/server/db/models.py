@@ -230,9 +230,10 @@ class UserPreference(ServerBase):
 class Tenant(ServerBase):
     """An organisation whose projects, scans and findings are kept apart from every other.
 
+    ``vault_key_custody`` says who holds the key of its scans' vaults (``server.vault_access``).
     ``vault_key_ref`` is a secret reference (``env:``, ``file:``, ``keyring:``), never key
-    material; ``data_key`` is the tenant's data key sealed by the server key, used for its
-    provider keys.
+    material; ``vault_key_id`` names a key in the key-management service. ``data_key`` is the
+    tenant's data key sealed by the server key, used for its provider keys.
     """
 
     __tablename__ = "tenants"
@@ -242,6 +243,7 @@ class Tenant(ServerBase):
     slug: Mapped[str] = mapped_column(String(64), unique=True)
     vault_key_custody: Mapped[str] = mapped_column(String(24), default="operator")
     vault_key_ref: Mapped[str | None] = mapped_column(String(256), default=None)
+    vault_key_id: Mapped[str | None] = mapped_column(String(128), default=None)
     data_key: Mapped[bytes | None] = mapped_column(LargeBinary, default=None)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 

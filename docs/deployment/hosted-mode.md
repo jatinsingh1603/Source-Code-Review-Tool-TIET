@@ -55,7 +55,9 @@ Anyone with access to the server's data directory or database can read:
 - every database row: users, projects, scans, findings with their triage history, settings and
   the audit log;
 - the source of every project (uploaded archives, clones and copies in the scan workspaces);
-- each scan's egress ledger, including the sanitised payloads that were sent to a model provider;
+- each scan's egress ledger: what was sent when, and, under the custody `operator`, the sanitised
+  payloads themselves;
+- the model's answers, kept so that an unchanged request is not sent twice;
 - the reports written for each scan.
 
 So the operator can read the client's code. Hosted mode does not hide source from the operator;
@@ -78,19 +80,54 @@ it keeps tenants apart from each other and keeps secrets sealed.
   It is never written to the scan's files, a log or an environment variable. After the key is
   deleted, or when the server key changed and it no longer opens, the provider counts as having
   no key for this tenant; in the second case the server's own key is not used instead.
-- **Pseudonym mappings** (the vault of each scan), when the tenant's key custody keeps the key
-  away from the operator. See below.
+- **Pseudonym mappings and stored payloads** (the vault and the ledger of each scan), when the
+  tenant's key custody keeps the key away from the operator. See below. The ledger's other fields
+  (time, provider, model, token counts, hashes) are not sealed.
 
 ## Key custody options
 
-Each tenant records how its vault key is held (`vault_key_custody`) and where (`vault_key_ref`, a
-reference such as `env:...`, `file:...` or `keyring:...`, never the key itself):
+Each scan has a mapping vault and an egress ledger, sealed with one key. A tenant's
+`vault_key_custody` says who holds that key
+([ADR-0018](../adr/0018-vault-key-custody-per-organisation.md)):
 
-| Option | Who can decrypt at rest | Trade-off |
-|--------|-------------------------|-----------|
-| `operator` | The operator. | Simplest; scheduled scans run unattended. |
-| `tenant_passphrase` | Nobody at rest: the passphrase is given for a session and kept in memory only for that scan. | Scans cannot run unattended. Recommended for regulated clients. |
-| `external_kms` | The holder of the key in the client's key management service, through an audited call. | Needs a key service the server can reach. |
+| Option | Where the key comes from | Who can decrypt at rest | Trade-off |
+|--------|--------------------------|-------------------------|-----------|
+| `operator` | The server's vault passphrase, or, with `vault_key_ref`, a passphrase the operator keeps for this tenant alone. | The operator. | Simplest; scans run unattended. |
+| `tenant_passphrase` | A passphrase the tenant's people give with each request that needs it. The server holds it in memory for that request or scan and stores nothing that opens the vault. | Nobody without the passphrase. | Scans cannot run unattended or in separate workers. A lost passphrase cannot be recovered. |
+| `external_kms` | The tenant's own key in a key-management service. | Whoever may use that key. | Needs a service the server can reach, for scans and for opening payloads later. |
+
+A server operator chooses the custody when creating the tenant (`POST /api/v1/orgs`, or **Admin**,
+**Organisations**) and changes it with `PUT /api/v1/orgs/{id}/vault-key`. A change affects new scans
+only: a finished scan keeps the key it was sealed with. A scan whose key is not available never
+falls back to the server's passphrase.
+
+**A passphrase of the tenant.** The dashboard asks for it when a scan starts and when somebody opens
+a payload, verifies the ledger, downloads the attestation or reviews a finding, and keeps it in the
+memory of that browser tab until it is reloaded or the user signs out. Other clients send it,
+base64-encoded, in a header:
+
+```bash
+curl -s -X POST localhost:8080/api/v1/projects/$PROJECT/scans \
+  -H "Authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -H "X-CodeKavach-Vault-Passphrase: $(printf %s "$PASSPHRASE" | base64 -w0)" -d '{}'
+```
+
+Use HTTPS, as for the password. Without the passphrase the answer is `409 vault_passphrase_required`
+and no scan is created. The passphrase passes through the memory of the operator's server while a
+scan runs, so this custody protects what is stored, not against an operator who changes the program.
+
+**A key-management service.** The service speaks the HashiCorp Vault transit API. The operator
+configures it once for the server:
+
+```bash
+CODEKAVACH_PRIVACY__VAULT__KMS__ENDPOINT=https://kms.example.com
+CODEKAVACH_PRIVACY__VAULT__KMS__HOST_ALLOWLIST='["kms.example.com"]'
+CODEKAVACH_SERVER_VAULT_KEY_REFS=file:/run/secrets/acme-kms-token
+```
+
+The tenant then gets `vault_key_custody: external_kms`, `vault_key_id` (the name of its key) and
+`vault_key_ref` (the credential, one the operator listed). When the client withdraws the credential
+or the key, nothing sealed with it opens, and a new scan sends nothing to a model.
 
 ## Audit log
 

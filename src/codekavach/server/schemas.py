@@ -224,13 +224,19 @@ class RoleBody(_Body):
     role: RoleName
 
 
-class TenantCreate(_Body):
+class VaultKeyBody(_Body):
+    """``PUT /orgs/{id}/vault-key``: who holds the key of the organisation's vaults."""
+
+    vault_key_custody: Literal["operator", "tenant_passphrase", "external_kms"] = "operator"
+    vault_key_ref: str | None = Field(default=None, max_length=256)
+    vault_key_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+
+
+class TenantCreate(VaultKeyBody):
     """``POST /orgs``."""
 
     name: str = Field(min_length=1, max_length=128)
     slug: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{1,62}$")
-    vault_key_custody: Literal["operator", "tenant_passphrase", "external_kms"] = "operator"
-    vault_key_ref: str | None = Field(default=None, max_length=256)
 
 
 class MemberBody(_Body):

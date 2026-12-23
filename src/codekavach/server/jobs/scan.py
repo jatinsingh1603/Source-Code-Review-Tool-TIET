@@ -20,14 +20,17 @@ import json
 import shutil
 import traceback
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
+from codekavach.config.keys import held_secret
 from codekavach.config.models.llm import AUTO
 from codekavach.core.log import get_logger
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
-from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
+from codekavach.server import vault_access
+from codekavach.server.db.models import FindingRow, Project, ScanRow, Tenant, utcnow
+from codekavach.server.db.tenancy import DEFAULT_TENANT
 from codekavach.server.events import EventLog
 from codekavach.server.insights import carry_triage
 from codekavach.server.jobs.workspace import (
@@ -174,6 +177,8 @@ class ScanJob:
     scan_id: str
     state: "ServerState"
     token: "CancellationToken"
+    # The organisation's own vault passphrase, when it keeps one (``server.vault_access``).
+    vault_passphrase: str | None = field(default=None, repr=False)
 
 
 class _Progress:
@@ -633,11 +638,26 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
     ``settings.json`` gets the overrides without any secret. Its provider keys exist in memory
     only, until this function returns.
     """
-    overrides = described(job.state, scan["tenant_id"], scan["overrides"])
+    owner = scan["tenant_id"] or DEFAULT_TENANT
+    with job.state.db.transaction() as session:
+        tenant = session.get(Tenant, owner)
+        overrides = vault_access.described(scan["overrides"], tenant, job.state.config)
+    overrides = described(job.state, owner, overrides)
     paths.workspace.mkdir(parents=True, exist_ok=True)
     paths.settings_json.write_text(json.dumps(overrides), encoding="utf-8")
-    with opened(job.state, scan["tenant_id"], overrides) as live:
-        outcome, settings = _run_pipeline(job, scan, live, paths, progress, dirty)
+    if vault_access.needs_passphrase(overrides) and job.vault_passphrase is None:
+        raise IntakeError("vault_passphrase_required", "the organisation's vault passphrase is not "
+                          "at hand; start the scan again and give it")  # fmt: skip
+    with (
+        held_secret(job.vault_passphrase) as passphrase,
+        opened(job.state, owner, overrides) as live,
+    ):
+        used = (
+            vault_access.with_passphrase(live, passphrase)
+            if vault_access.needs_passphrase(overrides)
+            else live
+        )
+        outcome, settings = _run_pipeline(job, scan, used, paths, progress, dirty)
         if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
             raise ScanCancelled
         if outcome.result.status.value == "failed":
