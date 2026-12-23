@@ -10,7 +10,7 @@ that setting is typed by the ``ReportFormat`` enum, so it is reached through
 Which frameworks appear comes from the render context: ``{"frameworks": [...]}``, or the
 ``reporting`` settings (``reporting.annex.frameworks``, else ``reporting.compliance``), or the
 default of ``reporting.compliance`` when there is no context. A framework that was not selected is
-not shown at all.
+not shown at all, so an empty ``reporting.compliance`` gives an annex that says none was selected.
 """
 
 from collections.abc import Iterable
@@ -19,7 +19,7 @@ from typing import Any, Final
 
 from markupsafe import Markup
 
-from codekavach.report.model.annex import ComplianceAnnex, build_annex
+from codekavach.report.model.annex import NO_FRAMEWORK_NOTE, ComplianceAnnex, build_annex
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.base import RenderError
 from codekavach.report.render.theme import DEFAULT_THEME, Theme
@@ -38,13 +38,13 @@ def _values(items: Iterable[Any]) -> tuple[str, ...]:
 
 
 def annex_frameworks(context: Any) -> tuple[str, ...] | None:
-    """The framework keys a render context selects, or None for the default selection."""
+    """The framework keys a render context selects, or None when it says nothing about them."""
     if isinstance(context, dict):
         chosen = context.get("frameworks")
         return _values(chosen) if chosen else None
     annex = getattr(context, "annex", None)
     chosen = getattr(annex, "frameworks", None) or getattr(context, "compliance", None)
-    return _values(chosen) if chosen else None
+    return _values(chosen) if chosen is not None else None
 
 
 def annex_for(doc: ReportDocument, context: Any = None) -> ComplianceAnnex:
@@ -131,6 +131,8 @@ def add_annex_docx(builder: Any, annex: ComplianceAnnex, *, heading: str, level:
             size=8.5,
             colour=theme.muted,
         )
+    if not annex.frameworks:
+        builder.para(NO_FRAMEWORK_NOTE, size=8.5, colour=theme.muted)
     for framework in annex.frameworks:
         builder.doc.add_heading(f"{framework.title} {framework.version}".strip(), level=level + 1)
         builder.para(

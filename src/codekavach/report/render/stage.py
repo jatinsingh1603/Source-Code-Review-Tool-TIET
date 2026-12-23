@@ -16,7 +16,6 @@ as ``render_failed``. Every written file is recorded as a ``RenderedFile`` with 
 """
 
 import hashlib
-import inspect
 from pathlib import Path
 from typing import Any
 
@@ -38,7 +37,12 @@ from codekavach.core.store.written import record_reports
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ReportOutput
 from codekavach.report.narrative.llm import SUMMARY_FAILED, ModelSummary, request_model_summary
-from codekavach.report.render.base import RenderError, check_prerequisites, rendered_file
+from codekavach.report.render.base import (
+    RenderError,
+    check_prerequisites,
+    render_document,
+    rendered_file,
+)
 from codekavach.report.render.registry import renderer_registry
 
 _log = get_logger(__name__)
@@ -115,7 +119,7 @@ class ReportStage:
             with guard_item(ctx, name, RENDER_FAILED):
                 target = out_dir / f"report.{renderer.extension}"
                 try:
-                    written = _render(renderer, document, target, ctx.config.reporting)
+                    written = render_document(renderer, document, target, ctx.config.reporting)
                 except RenderError as error:
                     _log.warning("render_failed", format=name, reason_code=error.reason_code)
                     ctx.fail_item(name, error.reason_code)
@@ -163,18 +167,3 @@ def _available(registry: Any, name: str) -> Any:
         return registry.get(name)
     except KeyError:
         return None
-
-
-def _render(renderer: Any, document: Any, target: Path, settings: Any) -> Any:
-    """Call ``renderer``, handing it ``reporting`` settings when it takes a ``context``.
-
-    The built-in renderers read their ``reporting.<format>`` subsection from it; a plugin
-    renderer written to the two-argument protocol keeps working unchanged.
-    """
-    try:
-        parameters = inspect.signature(renderer.render).parameters
-    except (TypeError, ValueError):
-        parameters = {}  # type: ignore[assignment]
-    if "context" in parameters:
-        return renderer.render(document, target, context=settings)
-    return renderer.render(document, target)

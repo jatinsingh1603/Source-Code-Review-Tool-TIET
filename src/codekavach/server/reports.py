@@ -142,7 +142,10 @@ def render(
         summarise_ledger,
     )
     from codekavach.report.model.document import ZeroLeak  # noqa: PLC0415
-    from codekavach.report.render.base import renderer_registry  # noqa: PLC0415
+    from codekavach.report.render.base import (  # noqa: PLC0415
+        render_document,
+        renderer_registry,
+    )
 
     renderer = renderer_registry(settings).get(fmt)
     scan = Scan.model_validate(json.loads(scan_json.read_text(encoding="utf-8")))
@@ -161,8 +164,7 @@ def render(
     out_dir.mkdir(parents=True, exist_ok=True)
     extension = str(getattr(renderer, "extension", fmt)).lstrip(".") or fmt
     target = out_dir / f"{stem}.{extension}"
-    written = renderer.render(document, target)
-    return Path(written)
+    return render_document(renderer, document, target, settings.reporting)
 
 
 def render_manifest(

@@ -39,7 +39,7 @@ from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.inspect_source import open_payload_source
 from codekavach.report.model.build import build_report_document, summarise_ledger
 from codekavach.report.model.document import ZeroLeak
-from codekavach.report.render.base import renderer_registry
+from codekavach.report.render.base import render_document, renderer_registry
 from codekavach.report.render.manifest import write_manifest
 from codekavach.report.render.pdf import PdfUnavailableError
 
@@ -306,7 +306,9 @@ def _run(
             continue
         renderer = formats.get(name)
         try:
-            written = renderer.render(document, out / f"report.{renderer.extension}")
+            written = render_document(
+                renderer, document, out / f"report.{renderer.extension}", settings.reporting
+            )
         except PdfUnavailableError as error:
             skipped.append(f"{name}: {error}")
             continue

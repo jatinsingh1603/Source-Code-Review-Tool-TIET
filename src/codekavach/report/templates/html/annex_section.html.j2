@@ -1,5 +1,7 @@
 {# The annex rows, shared by the report appendix and the standalone annex. #}
 <div class="callout"><div class="head">How to read this annex</div><p>{{ annex.disclaimer }}</p>{% if not annex.assessed %}<p>The scan analysed no file, so no clause is marked as having no findings.</p>{% endif %}</div>
+{% if not annex.frameworks %}<p>{{ annex.no_framework_note }}</p>
+{% endif %}
 {% for framework in annex.frameworks %}
 <h4 id="annex-{{ framework.key }}">{{ framework.title }}{% if framework.version != '-' %} {{ framework.version }}{% endif %}</h4>
 <p class="small muted">Mapping table {{ framework.mapping_table }}, version {{ framework.mapping_version }}.{% if framework.review == 'draft' %} Draft overlay.{% endif %}</p>

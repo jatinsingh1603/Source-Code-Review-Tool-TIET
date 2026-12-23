@@ -15,9 +15,11 @@ from codekavach.report.model import build_report_document
 from codekavach.report.model.compliance import DEFAULT_FRAMEWORKS, shown_clauses
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render import renderer_registry
+from codekavach.report.render.base import render_document
 from codekavach.risk.taxonomy.loader import load_knowledge_base
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
 from codekavach.server.db.models import FindingRow, utcnow
+from codekavach.server.reports import render as render_on_server
 from codekavach.server.results import finding_columns, finding_detail, shown_frameworks
 from tests.support.factories import make_finding, make_scan
 
@@ -122,3 +124,41 @@ def test_every_framework_with_a_table_can_be_selected() -> None:
     assert names == set(base.frameworks) | {"owasp-top10", "owasp-asvs", "cwe-top25", "capec"}
     assert set(DRAFTS) == {key for key, item in base.frameworks.items() if item.review == "draft"}
     assert tuple(item.value for item in Settings().reporting.compliance) == DEFAULT_FRAMEWORKS
+
+
+@pytest.mark.parametrize("fmt", ["html", "docx", "annex"])
+def test_the_annex_names_no_framework_when_none_is_selected(tmp_path: Path, fmt: str) -> None:
+    settings = Settings.model_validate({"reporting": {"compliance": []}})
+    doc = build_report_document(make_scan(), [logged_secret()], settings)
+    renderer = renderer_registry().get(fmt)
+    target = tmp_path / f"report.{renderer.extension}"
+    path = render_document(renderer, doc, target, settings.reporting)
+    if fmt == "docx":
+        with zipfile.ZipFile(path) as archive:
+            text = archive.read("word/document.xml").decode("utf-8")
+    else:
+        text = path.read_text(encoding="utf-8")
+    assert "No compliance framework is selected for this report." in text
+    assert "PCI DSS" not in text
+    assert "ISO/IEC 27001" not in text
+
+
+def test_a_report_of_the_server_has_the_annex_of_the_selection(tmp_path: Path) -> None:
+    settings = Settings.model_validate({"reporting": {"compliance": ["sebi"]}})
+    scan = make_scan()
+    (tmp_path / "scan").mkdir()
+    scan_json = tmp_path / "scan" / "scan.json"
+    scan_json.write_text(scan.model_dump_json(), encoding="utf-8")
+    for fmt in ("html", "compliance"):
+        path = render_on_server(
+            fmt,
+            scan_json=scan_json,
+            state_dir=tmp_path / "state",
+            findings=[logged_secret()],
+            settings=settings,
+            out_dir=tmp_path / "reports",
+            zero_leak=None,
+            stem="report",
+        )
+        frameworks = re.findall(r'data-framework="([^"]+)"', path.read_text(encoding="utf-8"))
+        assert frameworks == ["sebi"], fmt

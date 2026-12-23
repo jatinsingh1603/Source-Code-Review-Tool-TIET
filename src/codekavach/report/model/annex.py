@@ -41,6 +41,8 @@ DRAFT_NOTE: Final = (
     "number and must not be cited as a reviewed mapping."
 )
 
+NO_FRAMEWORK_NOTE: Final = "No compliance framework is selected for this report."
+
 STATUS_LABELS: Final[dict[str, str]] = {
     "evidence_provided": "Evidence provided",
     "no_findings": "No findings",
@@ -114,6 +116,7 @@ class ComplianceAnnex(KavachModel):
     frameworks: tuple[AnnexFramework, ...] = ()
     disclaimer: str = ANNEX_DISCLAIMER
     draft_note: str = DRAFT_NOTE
+    no_framework_note: str = NO_FRAMEWORK_NOTE
     assessed: bool = True
     """False when the scan analysed no file, so no clause can be called free of findings."""
 
@@ -352,10 +355,13 @@ def build_annex(
 ) -> ComplianceAnnex:
     """The annex of ``doc`` over ``frameworks`` (``reporting.compliance`` keys), in their order.
 
+    None means the default selection; an empty selection gives an annex without a framework.
+
     Without a knowledge base (the data tables are missing), every selected framework is shown
     as findings-only, so the annex still says what it found and what it could not assess.
     """
-    keys = list(dict.fromkeys(str(key) for key in (frameworks or DEFAULT_FRAMEWORKS)))
+    selected = DEFAULT_FRAMEWORKS if frameworks is None else frameworks
+    keys = list(dict.fromkeys(str(key) for key in selected))
     kb = knowledge_base if knowledge_base is not None else load_knowledge_base()
     evidence = _evidence(doc, kb)
     assessed = doc.coverage.files_analysed > 0 or bool(doc.coverage.files_reviewed)
@@ -381,6 +387,7 @@ __all__ = [
     "ANNEX_DISCLAIMER",
     "DEFAULT_FRAMEWORKS",
     "DRAFT_NOTE",
+    "NO_FRAMEWORK_NOTE",
     "STATUS_LABELS",
     "AnnexFramework",
     "AnnexRow",

@@ -18,6 +18,7 @@ A plugin renderer needs only ``format``, ``extension`` and ``render(doc, out)``.
 
 import hashlib
 import importlib.util
+import inspect
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, ClassVar, Final, Protocol, runtime_checkable
@@ -36,6 +37,7 @@ __all__ = [
     "Renderer",
     "RendererRegistry",
     "check_prerequisites",
+    "render_document",
     "rendered_file",
     "renderer_registry",
     "renderer_requires",
@@ -135,6 +137,22 @@ def rendered_file(format: str, path: Path | str) -> RenderedFile:  # noqa: A002 
         size_bytes=len(data),
         sha256=hashlib.sha256(data).hexdigest(),
     )
+
+
+def render_document(renderer: Any, document: ReportDocument, target: Path, settings: Any) -> Path:
+    """Call ``renderer``, handing it the ``reporting`` settings when it takes a ``context``.
+
+    The built-in renderers read their ``reporting.<format>`` subsection and the selected compliance
+    frameworks from it, so every caller that has settings renders through this function; a plugin
+    renderer written to the two-argument protocol keeps working unchanged.
+    """
+    try:
+        parameters = inspect.signature(renderer.render).parameters
+    except (TypeError, ValueError):
+        parameters = {}  # type: ignore[assignment]
+    if "context" in parameters:
+        return Path(renderer.render(document, target, context=settings))
+    return Path(renderer.render(document, target))
 
 
 def renderer_requires(renderer: object) -> tuple[str, ...]:
