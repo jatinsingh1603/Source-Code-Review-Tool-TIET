@@ -9,7 +9,8 @@ explicit ``trust_tier`` wins; otherwise the tier is derived from the kind and, f
 
 Endpoint URLs decide where payloads and keys go, so ``base_url`` rejects embedded credentials
 and plain ``http`` to hosts outside the machine or the private network unless
-``allow_insecure_http`` is set. Error messages name the provider id and the host, never the URL.
+``allow_insecure_http`` is set; what else plain http needs is in ``codekavach.config.endpoints``.
+Error messages name the provider id and the host, never the URL.
 
 ``default_provider = "auto"`` is resolved by E22: the first enabled provider in declaration
 order, other than ``mock`` and ``replay``, that ``allow_remote`` permits and whose key resolves or
@@ -26,10 +27,11 @@ from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
 from typing import Annotated, Any, Final, Self
+from urllib.parse import urlsplit
 
 from pydantic import AfterValidator, AnyHttpUrl, Field, field_validator, model_validator
 
-from codekavach.config.keys import SecretRef
+from codekavach.config.keys import KEY_REQUIRED_KINDS, SecretRef, effective_key_refs
 from codekavach.config.models.base import (
     INVALID,
     SectionModel,
@@ -108,6 +110,20 @@ _REQUIRED_BY_KIND: dict[ProviderKind, tuple[str, ...]] = {
     ProviderKind.CLI_BRIDGE: ("command",),
 }
 
+# The fixed endpoint of each hosted vendor, used when an entry has no ``base_url``. The adapters
+# read these too, so the host that is checked is the host that is contacted.
+VENDOR_BASE_URLS: Final[Mapping[ProviderKind, str]] = MappingProxyType(
+    {
+        ProviderKind.ANTHROPIC: "https://api.anthropic.com",
+        ProviderKind.OPENAI: "https://api.openai.com/v1",
+        ProviderKind.GEMINI: "https://generativelanguage.googleapis.com/v1beta",
+        ProviderKind.XAI: "https://api.x.ai/v1",
+    }
+)
+# A region or location becomes part of a host name, so nothing but a region name may pass.
+_REGION = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){0,5}$")
+_VERTEX_HOST = "aiplatform.googleapis.com"
+
 AGENTROUTER = "agentrouter"
 
 
@@ -158,20 +174,19 @@ PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
             description="AgentRouter gateway (OpenAI Responses API)",
         ),
         "openai": ProviderPreset(
-            "openai", ProviderKind.OPENAI, "https://api.openai.com/v1", None,
+            "openai", ProviderKind.OPENAI, VENDOR_BASE_URLS[ProviderKind.OPENAI], None,
             options=MappingProxyType({"wire_api": "responses"}), description="OpenAI",
         ),
         "anthropic": ProviderPreset(
-            "anthropic", ProviderKind.ANTHROPIC, "https://api.anthropic.com", None,
+            "anthropic", ProviderKind.ANTHROPIC, VENDOR_BASE_URLS[ProviderKind.ANTHROPIC], None,
             description="Anthropic Messages API",
         ),
         "gemini": ProviderPreset(
-            "gemini", ProviderKind.GEMINI,
-            "https://generativelanguage.googleapis.com/v1beta", None,
+            "gemini", ProviderKind.GEMINI, VENDOR_BASE_URLS[ProviderKind.GEMINI], None,
             description="Google Gemini API",
         ),
         "xai": ProviderPreset(
-            "xai", ProviderKind.XAI, "https://api.x.ai/v1", None, description="xAI",
+            "xai", ProviderKind.XAI, VENDOR_BASE_URLS[ProviderKind.XAI], None, description="xAI",
         ),
         "openrouter": ProviderPreset(
             "openrouter", ProviderKind.OPENAI_COMPATIBLE, "https://openrouter.ai/api/v1", None,
@@ -224,6 +239,11 @@ def _address(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
     if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped is not None:
         return address.ipv4_mapped
     return address
+
+
+def is_address_literal(host: str) -> bool:
+    """True when ``host`` is an IP address, with or without the IPv6 brackets."""
+    return _address(host) is not None
 
 
 def is_loopback_host(host: str | None) -> bool:
@@ -313,7 +333,11 @@ class ProviderSettings(SectionModel):
     )
     allow_insecure_http: bool = Field(
         default=False,
-        description="Accept plain http to a host outside the machine or private network.",
+        description=(
+            "Accept plain http to a host on your own network. It also needs the host on "
+            "privacy.egress.provider_host_allowlist and trust_tier private or local, and it "
+            "never reaches a public address."
+        ),
         json_schema_extra=restricted(),
     )
     api_key: SecretRef | None = Field(default=None, description="Secret reference to the API key.")
@@ -388,11 +412,26 @@ class ProviderSettings(SectionModel):
         return value
 
     @property
+    def endpoint(self) -> str | None:
+        """The base URL requests go to, or ``None`` for a provider without an endpoint.
+
+        ``base_url`` when it is set; otherwise the vendor's fixed endpoint, which for ``bedrock``
+        and ``vertex`` is derived from the region or location.
+        """
+        if self.base_url is not None:
+            return str(self.base_url)
+        if self.kind is ProviderKind.BEDROCK and self.region:
+            return f"https://bedrock-runtime.{self.region}.amazonaws.com"
+        if self.kind is ProviderKind.VERTEX and (location := self.options.get("location")):
+            prefix = "" if location == "global" else f"{location}-"
+            return f"https://{prefix}{_VERTEX_HOST}"
+        return VENDOR_BASE_URLS.get(self.kind)
+
+    @property
     def host(self) -> str | None:
-        """The ``base_url`` host without IPv6 brackets, or ``None``."""
-        if self.base_url is None or self.base_url.host is None:
-            return None
-        return self.base_url.host.strip("[]")
+        """The host of ``endpoint`` without IPv6 brackets, or ``None``."""
+        endpoint = self.endpoint
+        return urlsplit(endpoint).hostname if endpoint is not None else None
 
     @property
     def preset_host(self) -> str | None:
@@ -432,6 +471,10 @@ class ProviderSettings(SectionModel):
         """
         return not self.is_remote or self.zero_retention
 
+    def _location(self) -> str | None:
+        location = self.options.get("location")
+        return None if location is None else str(location)
+
     def check(self, provider_id: str) -> None:
         """Raise ``ValueError`` (033 or 034) when required fields or the endpoint are unsafe."""
         key = f"llm.providers.{provider_id}"
@@ -446,6 +489,9 @@ class ProviderSettings(SectionModel):
                     raise ValueError(
                         f"{MISSING_FIELD} {key}.options.{option} is required for kind {self.kind}"
                     )
+        for name, region in (("region", self.region), ("options.location", self._location())):
+            if region is not None and not _REGION.match(region):
+                raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
         if self.base_url is None:
             return
         host = self.host or ""
@@ -793,28 +839,7 @@ class LLMSettings(SectionModel):
         return MOCK, mock if mock is not None else ProviderSettings(kind=ProviderKind.MOCK), reason
 
 
-_KEYED_KINDS: Final = frozenset(
-    {
-        ProviderKind.ANTHROPIC,
-        ProviderKind.OPENAI,
-        ProviderKind.GEMINI,
-        ProviderKind.XAI,
-        ProviderKind.AZURE_OPENAI,
-        ProviderKind.VERTEX,
-        ProviderKind.BEDROCK,
-    }
-)
-_DEFAULT_KEY_VARIABLES: Final[Mapping[ProviderKind, tuple[str, ...]]] = MappingProxyType(
-    {
-        ProviderKind.ANTHROPIC: ("ANTHROPIC_API_KEY",),
-        ProviderKind.OPENAI: ("OPENAI_API_KEY",),
-        ProviderKind.GEMINI: ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
-        ProviderKind.XAI: ("XAI_API_KEY",),
-        ProviderKind.AZURE_OPENAI: ("AZURE_OPENAI_API_KEY",),
-        ProviderKind.VERTEX: ("VERTEX_ACCESS_TOKEN",),
-        ProviderKind.BEDROCK: ("AWS_ACCESS_KEY_ID",),
-    }
-)
+AWS_CREDENTIAL_VARIABLES: Final = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY")
 
 
 def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = None) -> bool:
@@ -827,10 +852,12 @@ def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = No
     refs: tuple[str, ...]
     if provider.api_key:
         refs = (provider.api_key,)
+    elif provider.kind is ProviderKind.BEDROCK:  # signs with the AWS variables, holds no API key
+        return all(environ.get(name, "").strip() for name in AWS_CREDENTIAL_VARIABLES)
     else:
-        refs = tuple(f"env:{name}" for name in _DEFAULT_KEY_VARIABLES.get(provider.kind, ()))
+        refs = effective_key_refs(provider.kind.value, None)
         if not refs:
-            return provider.kind not in _KEYED_KINDS
+            return provider.kind.value not in KEY_REQUIRED_KINDS
     for ref in refs:
         scheme, _, locator = ref.partition(":")
         if scheme == "env" and environ.get(locator, "").strip():

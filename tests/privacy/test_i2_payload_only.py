@@ -33,6 +33,14 @@ EXTRA: dict[str, dict[str, Any]] = {
 }
 
 
+@pytest.fixture(autouse=True)
+def aws_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Bedrock adapter signs with these when it is built; AWS's documented example pair."""
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")
+    # pragma: allowlist nextline secret
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+
+
 def _adapter(kind: str) -> LLMProvider:
     settings = ProviderSettings.model_validate(
         {"kind": kind, "model": "m-1", **EXTRA.get(kind, {})}

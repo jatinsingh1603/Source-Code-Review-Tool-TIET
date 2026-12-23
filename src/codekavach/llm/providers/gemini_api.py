@@ -10,7 +10,8 @@ parts; a ``promptFeedback.blockReason`` or a safety ``finishReason`` raises ``Pr
 * ``VertexProvider``: ``POST https://<location>-aiplatform.googleapis.com/v1/projects/<project>/
   locations/<location>/publishers/google/models/<model>:generateContent`` with a bearer access
   token (``api_key`` names where the token is; minting one from a service account is outside this
-  adapter). ``options.project`` and ``options.location`` are required.
+  adapter). ``options.project`` and ``options.location`` are required; location ``global`` uses
+  ``aiplatform.googleapis.com``.
 
 Generation is not streamed: ``generateContent``, not ``streamGenerateContent``.
 """
@@ -33,7 +34,6 @@ class GeminiProvider(HttpProvider):
         tool_calling=True,
         structured_modes=(StructuredMode.JSON_SCHEMA, StructuredMode.PROMPT),
     )
-    default_base_url: ClassVar[str | None] = "https://generativelanguage.googleapis.com/v1beta"
 
     def url(self) -> str:
         """``<base>/models/<model>:generateContent``."""
@@ -63,7 +63,6 @@ class VertexProvider(GeminiProvider):
     """Gemini on Vertex AI, addressed by project and location."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.VERTEX
-    default_base_url: ClassVar[str | None] = "https://aiplatform.googleapis.com"
 
     def url(self) -> str:
         """The regional ``generateContent`` URL of the publisher model."""
@@ -71,11 +70,8 @@ class VertexProvider(GeminiProvider):
         location = self._options.get("location")
         if not isinstance(project, str) or not isinstance(location, str):
             raise ProviderError("vertex_needs_project_and_location")
-        host = f"https://{location}-aiplatform.googleapis.com"
-        if self._settings.base_url is not None:
-            host = self._base
         return (
-            f"{host}/v1/projects/{project}/locations/{location}"
+            f"{self._base}/v1/projects/{project}/locations/{location}"
             f"/publishers/google/models/{self._model}:generateContent"
         )
 

@@ -16,6 +16,7 @@ from tests.support.scan_stub import install_stub
 
 Cli = Callable[..., CliResult]
 REMOTE_PROVIDER = (
+    '[privacy.egress]\nprovider_host_allowlist = ["api.openai.com"]\n'
     '[llm]\ndefault_provider = "cloud"\n[llm.providers.cloud]\nkind = "openai"\nmodel = "m"\n'
 )
 

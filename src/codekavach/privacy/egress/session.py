@@ -88,6 +88,7 @@ class Dispatch:
     headers: Mapping[str, str] = field(default_factory=dict)
     error_kind: str | None = None
     ledger_seq: int | None = None  # the ``sent`` (or ``blocked``) entry of this request
+    refusal: str | None = None  # why the transport's connection policy refused, if it did
 
     def __repr__(self) -> str:
         return f"Dispatch({self.kind}, block={self.block_code}, status={self.status})"
@@ -281,7 +282,11 @@ class EgressSession:
             with self._lock:
                 self._follow_up(ledger, draft, EgressOutcome.FAILED, sent.seq, 0)
             return Dispatch(
-                "failed", block_code=blocked.block_code, error_kind="refused", ledger_seq=sent.seq
+                "failed",
+                block_code=blocked.block_code,
+                error_kind="refused",
+                ledger_seq=sent.seq,
+                refusal=getattr(blocked, "reason", None),
             )
         except TransportError as error:
             with self._lock:
@@ -342,6 +347,10 @@ class EgressSession:
                 )
         except EgressBlocked as blocked:
             ledger.append(draft(EgressOutcome.BLOCKED, block_code=blocked.block_code), payload.text)
-            return Dispatch("blocked", block_code=blocked.block_code)
+            return Dispatch(
+                "blocked",
+                block_code=blocked.block_code,
+                refusal=getattr(blocked, "reason", None),
+            )
         ledger.append(draft(EgressOutcome.NOT_SENT_DRY_RUN), payload.text)
         return Dispatch("dry_run")

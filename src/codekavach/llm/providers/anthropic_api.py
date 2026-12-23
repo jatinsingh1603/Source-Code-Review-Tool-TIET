@@ -32,7 +32,6 @@ class AnthropicProvider(HttpProvider):
         tool_calling=True,
         structured_modes=(StructuredMode.TOOL, StructuredMode.PROMPT),
     )
-    default_base_url: ClassVar[str | None] = "https://api.anthropic.com"
 
     def url(self) -> str:
         """``<base>/v1/messages`` (a base that already ends in ``/v1`` is accepted)."""

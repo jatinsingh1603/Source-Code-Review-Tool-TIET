@@ -131,10 +131,11 @@ DEFAULT_KEY_ENV: Mapping[str, tuple[str, ...]] = MappingProxyType(
         "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
         "xai": ("XAI_API_KEY",),
         "azure-openai": ("AZURE_OPENAI_API_KEY",),
+        "vertex": ("VERTEX_ACCESS_TOKEN",),
         "github": ("GITHUB_TOKEN", "GH_TOKEN"),
     }
 )
-KEY_REQUIRED_KINDS = frozenset({"anthropic", "openai", "gemini", "xai", "azure-openai"})
+KEY_REQUIRED_KINDS = frozenset({"anthropic", "openai", "gemini", "xai", "azure-openai", "vertex"})
 
 SecretState = Literal["set", "not-set", "backend-unavailable", "error"]
 

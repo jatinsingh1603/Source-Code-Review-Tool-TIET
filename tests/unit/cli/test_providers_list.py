@@ -20,6 +20,9 @@ RESOLVER = "codekavach.llm.selection.resolve_default_provider"
 KEY_VARIABLE = "CK_TEST_PRIMARY_KEY"
 PLANTED_KEY = "AKIAIOSFODNN7EXAMPLE"  # pragma: allowlist secret
 THREE = f"""
+[privacy.egress]
+provider_host_allowlist = ["api.anthropic.com"]
+
 [llm.providers.primary]
 kind = "anthropic"
 model = "claude-test"
@@ -103,7 +106,7 @@ def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: N
         "enabled": True,
         "blocked": False,
         "locality": "remote",
-        "host": None,
+        "host": "api.anthropic.com",
         "trust_tier": "public",
         "min_level": "L3",
         "credential": "unchecked",

@@ -73,6 +73,20 @@ REASON_HINTS: Final[Mapping[str, str]] = {
         "the endpoint certificate was rejected; "
         "`allow_insecure_http` does not disable certificate checks"
     ),
+    "host_not_allowed": "the provider's host is not on the egress allow-list",
+    "scheme_not_allowed": "plain http to this host is not permitted",
+    "ip_literal_not_allowed": "an address in base_url is not permitted for this provider",
+    "host_not_resolved": "the provider's host name does not resolve; check base_url and DNS",
+    "private_address_not_allowed": (
+        "the host resolves to a private address; for a server on your own network set its "
+        '`trust_tier = "private"`'
+    ),
+    "public_address_not_allowed": (
+        "plain http is refused because the host resolves to a public address; use https"
+    ),
+    "remote_not_allowed": "set llm.allow_remote = true, or test a local provider",
+    "consent_missing": "approve egress to this provider: `codekavach privacy consent grant`",
+    "level_not_permitted": "privacy.level is weaker than this provider's trust tier permits",
     "rate_limited": "the provider throttled the probe; try again later",
     "bad_response": (
         "the provider answered in an unexpected format; run with `--debug` and report an issue"
@@ -375,7 +389,22 @@ def _count(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
-def probe_data(result: object, *, provider_id: str, kind: str) -> dict[str, Any]:
+def probe_hint(code: str, provider_id: str, settings: "Settings | None") -> str:
+    """The hint for ``code``; an endpoint the settings refuse names the host and the setting."""
+    from codekavach.config.endpoints import endpoint_hint, endpoint_problem  # noqa: PLC0415
+
+    provider = settings.llm.providers.get(provider_id) if settings is not None else None
+    if settings is None or provider is None:
+        return REASON_HINTS[code]
+    problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+    if problem is None or problem.value != code:
+        return REASON_HINTS[code]
+    return f"{REASON_HINTS[code]}; {endpoint_hint(problem, provider_id, provider)}"
+
+
+def probe_data(
+    result: object, *, provider_id: str, kind: str, settings: "Settings | None" = None
+) -> dict[str, Any]:
     """The fields of a probe result that may be shown; anything else it carries is ignored."""
     ok = getattr(result, "ok", False) is True
     structured = getattr(result, "structured_output", None)
@@ -397,7 +426,7 @@ def probe_data(result: object, *, provider_id: str, kind: str) -> dict[str, Any]
     if not ok:
         code = reason if isinstance(reason, str) and reason in REASON_HINTS else FALLBACK_REASON
         data["reason_code"] = code
-        data["hint"] = REASON_HINTS[code]
+        data["hint"] = probe_hint(code, provider_id, settings)
     return data
 
 
@@ -558,7 +587,7 @@ def test_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             consent=consent.decision(),
             state_dir=_state_dir(cli_ctx),
         )
-        results.append(probe_data(outcome, provider_id=name, kind=kind))
+        results.append(probe_data(outcome, provider_id=name, kind=kind, settings=cli_ctx.settings))
     lines = [line for data in results for line in probe_lines(data)]
     out.result({"results": results}, human=lambda console: _print(console, lines))
     failed = [data["provider_id"] for data in results if not data["ok"]]

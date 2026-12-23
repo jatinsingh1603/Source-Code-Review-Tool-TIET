@@ -84,6 +84,7 @@ def test_bad_set_option_is_a_report(dirs: tuple[Path, Path]) -> None:
 def test_check_secrets(memory_keyring: Any, dirs: tuple[Path, Path]) -> None:
     _, home = dirs
     (home / "config.toml").write_text(
+        '[privacy.egress]\nprovider_host_allowlist = ["api.anthropic.com"]\n'
         '[llm]\ndefault_provider = "primary"\n\n'
         '[llm.providers.primary]\nkind = "anthropic"\nmodel = "m"\n',
         encoding="utf-8",

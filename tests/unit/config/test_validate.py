@@ -60,13 +60,44 @@ def test_031_remote_while_forbidden() -> None:
 
 def test_031_hosted_provider_without_zero_retention() -> None:
     data: dict[str, Any] = {
-        "llm": {"require_zero_retention": True, "default_provider": "p", "providers": {"p": CLOUD}}
+        "llm": {"require_zero_retention": True, "default_provider": "p", "providers": {"p": CLOUD}},
+        "privacy": {"egress": {"provider_host_allowlist": ["api.anthropic.com"]}},
     }
     assert codes(build(data)) == ["CK-CFG-031"]
     data["llm"]["providers"] = {"p": {**CLOUD, "zero_retention": True}}
     assert codes(build(data)) == []
     data["llm"]["providers"] = {"p": LOCAL}
     assert codes(build(data)) == []
+
+
+@pytest.mark.parametrize(
+    ("provider", "host"),
+    [
+        (CLOUD, "api.anthropic.com"),
+        ({"kind": "bedrock", "model": "m", "region": "eu-west-1"},
+         "bedrock-runtime.eu-west-1.amazonaws.com"),
+        ({"kind": "openai-compatible", "model": "m", "base_url": "https://llm.corp.test/v1"},
+         "llm.corp.test"),
+    ],
+)  # fmt: skip
+def test_034_the_default_provider_host_must_be_allow_listed(
+    provider: dict[str, Any], host: str
+) -> None:
+    data: dict[str, Any] = {"llm": {"default_provider": "p", "providers": {"p": provider}}}
+    (issue,) = semantic_checks(build(data), {}, project_root=ROOT)
+    assert (issue.code.value, issue.key) == ("CK-CFG-034", "llm.providers.p.base_url")
+    assert host in issue.message
+    assert f'add "{host}" to privacy.egress.provider_host_allowlist' in (issue.hint or "")
+    listed = {"privacy": {"egress": {"provider_host_allowlist": [host]}}}
+    assert codes(build(deep_merge(data, listed))) == []
+    # A provider that is not the default, or an LLM that is off, sends nothing: no error.
+    assert codes(build(deep_merge(data, {"llm": {"default_provider": "auto"}}))) == []
+    assert codes(build(deep_merge(data, {"llm": {"enabled": False}}))) == []
+
+
+def test_034_does_not_ask_for_the_host_of_an_unchanged_preset() -> None:
+    preset = {"preset": "anthropic", "model": "m"}
+    assert codes(build({"llm": {"default_provider": "p", "providers": {"p": preset}}})) == []
 
 
 def test_032_l0_with_remote_provider() -> None:

@@ -77,9 +77,45 @@ kind = "openai-compatible"
 base_url = "https://llm.internal.example/v1"
 api_key = "file:/run/secrets/internal_llm_key"
 model = "qwen2.5-coder-32b"
+
+[privacy.egress]                      # every host a request may go to, by exact name
+provider_host_allowlist = ["api.anthropic.com", "llm.internal.example"]
 ```
 
+**The host must be on the allow-list.** A provider without a `base_url` uses its vendor's own endpoint, and that host is checked like any other:
+
+| Kind | Host |
+|------|------|
+| `anthropic` | `api.anthropic.com` |
+| `openai` | `api.openai.com` |
+| `gemini` | `generativelanguage.googleapis.com` |
+| `xai` | `api.x.ai` |
+| `bedrock` | `bedrock-runtime.<region>.amazonaws.com` |
+| `vertex` | `<location>-aiplatform.googleapis.com` (`aiplatform.googleapis.com` for location `global`) |
+
+If the default provider's host is missing, the configuration is refused with CK-CFG-034 and the message names the host to add. `providers test` reports `host_not_allowed` for any other provider. Only the unchanged endpoint of a preset (`preset = "anthropic"`, `agentrouter` and so on) is accepted without being listed, because it ships with the release; change its `base_url` and it must be listed too. The reasoning is in [ADR-0012](../adr/0012-provider-endpoints-and-plain-http.md).
+
 Key references are `env:NAME`, `file:/path` or `keyring:name`. The configuration loader refuses a plaintext key. Every option is in the [configuration reference](../configuration/reference.md).
+
+### A model server on your own network
+
+A vLLM, LM Studio or Ollama server on another machine is reached over HTTPS like any other host. If it has no TLS, plain HTTP is accepted when all of this is written down:
+
+```toml
+[llm.providers.lab]
+kind = "openai-compatible"
+model = "qwen2.5-coder-32b"
+base_url = "http://10.0.0.5:8000/v1"
+allow_insecure_http = true            # the payload crosses your network unencrypted
+trust_tier = "private"                # or "local"; it must be written out
+
+[privacy.egress]
+provider_host_allowlist = ["10.0.0.5"]
+```
+
+Every address the host name resolves to must be loopback or private (10/8, 172.16/12, 192.168/16, fc00::/7). The request goes to the address that was checked, directly and not through a proxy, so a name that is re-pointed afterwards changes nothing. Plain HTTP to a public address is refused whatever the settings say (`public_address_not_allowed`).
+
+A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach.
 
 ## Choosing a provider and a level
 

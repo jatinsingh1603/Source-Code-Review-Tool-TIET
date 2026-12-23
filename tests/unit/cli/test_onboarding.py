@@ -30,6 +30,7 @@ GOLDEN = Path(__file__).parent / "golden"
 FORBIDDEN = ("never", "guarantee", "guaranteed", "impossible", "100%")
 TITLE = "CodeKavach privacy notice"
 REMOTE = (
+    '[privacy.egress]\nprovider_host_allowlist = ["api.anthropic.com"]\n'
     '[llm]\ndefault_provider = "primary"\n'
     '[llm.providers.primary]\nkind = "anthropic"\nmodel = "m"\n'
 )

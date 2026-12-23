@@ -32,10 +32,14 @@ Cli = Callable[..., CliResult]
 NOW = datetime(2026, 10, 1, 9, 14, 3, tzinfo=UTC)
 TRUST = "--trust-project-config"
 REMOTE = (
+    '[privacy.egress]\nprovider_host_allowlist = ["api.anthropic.com"]\n'
     '[llm]\ndefault_provider = "primary"\n'
     '[llm.providers.primary]\nkind = "anthropic"\nmodel = "m"\n'
 )
-OTHER_HOST = REMOTE + 'base_url = "https://proxy.example.test/v1"\n'
+OTHER_HOST = (
+    REMOTE.replace("api.anthropic.com", "proxy.example.test")
+    + 'base_url = "https://proxy.example.test/v1"\n'
+)
 LOOPBACK = (
     '[llm]\ndefault_provider = "local"\n[llm.providers.local]\nkind = "ollama"\nmodel = "m"\n'
 )
@@ -63,7 +67,7 @@ def grant(level: PrivacyLevel = PrivacyLevel.L3, **changes: Any) -> ConsentGrant
     values: dict[str, Any] = {
         "provider_id": "primary",
         "kind": "anthropic",
-        "host": None,
+        "host": "api.anthropic.com",
         "trust_tier": provider().effective_trust_tier.value,
         "level": level,
         "granted_at": NOW,
@@ -164,7 +168,7 @@ def test_store_round_trip_mode_and_format(tmp_path: Path) -> None:
             {
                 "provider_id": "primary",
                 "kind": "anthropic",
-                "host": None,
+                "host": "api.anthropic.com",
                 "trust_tier": grant().trust_tier,
                 "level": "L3",
                 "granted_at": "2026-10-01T09:14:03Z",
@@ -324,7 +328,7 @@ def test_answering_on_a_terminal(
     declined = remote_scan(cli, project, tty=True, input="n\n")
     assert declined.exit_code == 3
     assert "Remote egress" in declined.stderr
-    assert "Send sanitised payloads to primary (default host) at level L3? [y/N]" in (
+    assert "Send sanitised payloads to primary (api.anthropic.com) at level L3? [y/N]" in (
         declined.stderr
     )
     assert stub.calls == []

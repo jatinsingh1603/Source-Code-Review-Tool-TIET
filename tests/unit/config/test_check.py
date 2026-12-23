@@ -82,6 +82,7 @@ def test_unexpected_exception_propagates(
 
 def test_check_secrets_default_provider(config_sandbox: ConfigSandbox) -> None:
     config_sandbox.write_user(
+        '[privacy.egress]\nprovider_host_allowlist = ["api.anthropic.com"]\n'
         '[llm]\ndefault_provider = "primary"\n\n'
         '[llm.providers.primary]\nkind = "anthropic"\nmodel = "m"\n'
     )

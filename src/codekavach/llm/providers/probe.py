@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Final
 
 from codekavach.config import Settings
+from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.paths import ensure_state_dir, user_config_dir
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.llm.providers.base import (
@@ -65,6 +66,24 @@ class ProbeOutcome:
     structured_output: str = "not-tested"
     ledger_seq: int | None = None
     reason_code: str | None = None
+
+
+def _refusal_reason(provider_id: str, settings: Settings, result: Dispatch) -> str:
+    """Why nothing was sent: the endpoint's problem, the transport's refusal or the block code.
+
+    A probe the egress policy stopped is not an answer from the provider, so it never reads as
+    ``bad_response``.
+    """
+    if result.refusal is not None:
+        return result.refusal
+    if result.block_code == "provider_not_allowed":
+        provider = settings.llm.providers[provider_id]
+        if provider.is_remote and not settings.llm.allow_remote:
+            return "remote_not_allowed"
+        problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+        if problem is not None:
+            return problem.value
+    return result.block_code or "provider_not_allowed"
 
 
 class _NoOriginals:
@@ -217,9 +236,10 @@ def probe_provider(
         return ProbeOutcome(False, provider_id, kind, chosen, reason_code=reason)
     provider, request, result, latency = sent.provider, sent.request, sent.result, sent.latency_ms
     seq = result.ledger_seq
-    if result.kind == "blocked":
+    if result.kind == "blocked" or result.error_kind == "refused":
+        reason = _refusal_reason(provider_id, settings, result)
         return ProbeOutcome(
-            False, provider_id, kind, request.model, ledger_seq=seq, reason_code="bad_response"
+            False, provider_id, kind, request.model, ledger_seq=seq, reason_code=reason
         )
     if result.kind == "failed":
         reason = _TRANSPORT_REASONS.get(result.error_kind or "", "unreachable")

@@ -435,7 +435,7 @@ def stored_grant(home: Path, level: PrivacyLevel = PrivacyLevel.L3) -> None:
     grant = ConsentGrant(
         provider_id="primary",
         kind="anthropic",
-        host=None,
+        host="api.anthropic.com",
         trust_tier=tier,
         level=level,
         granted_at=datetime(2026, 10, 1, tzinfo=UTC),

@@ -30,6 +30,7 @@ ALLOWED_HOSTS: dict[str, dict[str, str]] = {
         "api.anthropic.com": "the anthropic preset endpoint (#242)",
         "generativelanguage.googleapis.com": "the gemini preset endpoint (#242)",
         "api.x.ai": "the xai preset endpoint (#242)",
+        "bedrock-runtime.": "the start of the regional Bedrock host built from the region (#241)",
         "openrouter.ai": "the openrouter preset endpoint (#242)",
     },
     "schema.py": {"json-schema.org": "the JSON Schema dialect identifier; never fetched"},

@@ -404,7 +404,7 @@ def _reachable_outcome(
         timeout=plan.timeout * PROBE_TIMEOUT_SHARE,
         consent=decision,
     )
-    data = probe_data(result, provider_id=provider_id, kind=kind)
+    data = probe_data(result, provider_id=provider_id, kind=kind, settings=cli_ctx.settings)
     latency = data["latency_ms"]
     details: dict[str, JsonValue] = {
         "kind": kind,

@@ -78,7 +78,6 @@ class HttpProvider:
 
     kind: ClassVar[ProviderKind]
     capabilities: ProviderCapabilities
-    default_base_url: ClassVar[str | None] = None
     needs_key: ClassVar[bool] = True
 
     def __init__(
@@ -92,7 +91,7 @@ class HttpProvider:
         chosen = model or settings.model
         if chosen is None:
             raise ProviderError("model_not_configured")
-        base = str(settings.base_url) if settings.base_url is not None else self.default_base_url
+        base = settings.endpoint  # the host the egress guard checks (ADR-0012)
         if base is None:
             raise ProviderError("base_url_not_configured")
         if self.needs_key and api_key is None:

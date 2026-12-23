@@ -122,9 +122,9 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-034
 
-**Meaning.** A URL is malformed or insecure.
-**Typical cause.** An `http://` endpoint for a remote host, or a URL that contains a user name or password.
-**Fix.** Use `https://` without credentials in the URL, or set `allow_insecure_http` for a local test endpoint.
+**Meaning.** A URL is malformed or insecure, or the default provider's host is one that nothing may be sent to.
+**Typical cause.** An `http://` endpoint for a remote host, a URL that contains a user name or password, or a provider whose host is not on `privacy.egress.provider_host_allowlist`.
+**Fix.** Use `https://` without credentials in the URL and add the host named in the message to the allow-list. For a server on your own network that has no TLS, see [plain HTTP](../guide/providers.md#a-model-server-on-your-own-network).
 
 ### CK-CFG-035
 

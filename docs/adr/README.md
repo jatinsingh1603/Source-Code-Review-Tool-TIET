@@ -54,6 +54,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0009](0009-domain-model-conventions.md) | Domain-model conventions | Proposed | 2026-10-06 | | #49 (E02-01) |
 | [0010](0010-privacy-level-semantics.md) | Privacy level semantics | Proposed | 2026-11-13 | | #250 (E25-02) |
 | [0011](0011-privacy-score-components.md) | Privacy score components | Proposed | 2026-12-19 | | #258 (E28-03) |
+| [0012](0012-provider-endpoints-and-plain-http.md) | Provider endpoints and plain HTTP | Proposed | 2026-12-23 | | #241 (E22-01) |
 
 ### Amendment records
 

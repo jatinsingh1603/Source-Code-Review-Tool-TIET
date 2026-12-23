@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from codekavach.config.endpoints import endpoint_hint, endpoint_problem
 from codekavach.config.errors import DEFAULT_SEVERITY, ConfigErrorCode, ConfigIssue
 from codekavach.config.models.llm import AUTO, ProviderSettings
 from codekavach.config.models.root import Settings
@@ -81,6 +82,7 @@ def _default_provider(settings: Settings) -> tuple[str, ProviderSettings] | None
 
 
 def _llm_rules(settings: Settings, out: _Collector) -> None:
+    before = len(out.issues)
     chosen = _default_provider(settings)
     if chosen is None:
         return
@@ -111,6 +113,17 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             f"privacy.level is L0 (nothing leaves) but llm.default_provider '{name}' is a "
             "remote provider",
             hint=L0_HINT,
+        )
+    if not settings.llm.enabled or len(out.issues) > before:
+        return  # no request would be made, whatever the host
+    problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+    if provider.host and problem is not None:
+        out.add(
+            ConfigErrorCode.CK_CFG_034,
+            f"llm.providers.{name}.base_url",
+            f"llm.default_provider '{name}' cannot be reached at host {provider.host}: "
+            f"{problem.value}, so every request would be blocked",
+            hint=endpoint_hint(problem, name, provider),
         )
 
 

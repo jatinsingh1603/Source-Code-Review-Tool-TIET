@@ -242,7 +242,7 @@ def consent_summary(
 ) -> RenderableType:
     """The panel shown before the question."""
     lines = [
-        f"Provider: {provider_id} (kind {provider.kind.value}, host {provider.host or 'default'})",
+        f"Provider: {provider_id} (kind {provider.kind.value}, host {provider.host or 'unknown'})",
         f"Model: {model or 'provider default'}",
         f"Privacy level: {level.value}. {LEVEL_LINES[level]}",
         DISCLOSURE,
@@ -252,7 +252,7 @@ def consent_summary(
 
 def question(provider_id: str, provider: ProviderSettings, level: PrivacyLevel) -> str:
     """The yes/no question of the gate."""
-    host = provider.host or "default host"
+    host = provider.host or "unknown host"
     return f"Send sanitised payloads to {provider_id} ({host}) at level {level.value}?"
 
 

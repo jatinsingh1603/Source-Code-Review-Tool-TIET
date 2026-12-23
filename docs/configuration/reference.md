@@ -249,7 +249,7 @@ Language models and their providers.
 | `llm.providers.*.enabled` | bool | `true` |  | restricted | Whether the provider may be selected. |
 | `llm.providers.*.model` | str \| unset | unset |  | restricted | Model identifier sent to the provider. |
 | `llm.providers.*.base_url` | url \| unset | unset |  | restricted | Endpoint URL; where payloads and the API key are sent. |
-| `llm.providers.*.allow_insecure_http` | bool | `false` |  | restricted | Accept plain http to a host outside the machine or private network. |
+| `llm.providers.*.allow_insecure_http` | bool | `false` |  | restricted | Accept plain http to a host on your own network. It also needs the host on privacy.egress.provider_host_allowlist and trust_tier private or local, and it never reaches a public address. |
 | `llm.providers.*.api_key` | secret reference \| unset | unset |  | restricted | Secret reference to the API key. |
 | `llm.providers.*.trust_tier` | local \| private \| public \| unset | unset |  | restricted | Trust tier; derived from the kind and host when unset. |
 | `llm.providers.*.zero_retention` | bool | `false` |  | restricted | Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention. |
@@ -529,6 +529,7 @@ When a provider has no `api_key` reference, the variables below are tried in ord
 | `gemini` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
 | `xai` | `XAI_API_KEY` |
 | `azure-openai` | `AZURE_OPENAI_API_KEY` |
+| `vertex` | `VERTEX_ACCESS_TOKEN` |
 | `github` | `GITHUB_TOKEN`, `GH_TOKEN` |
 
 ## Tighten-only keys

@@ -175,6 +175,9 @@ A provider and its key belong in your user configuration file, not in the projec
 kind = "anthropic"
 model = "claude-sonnet-5-5"
 api_key = "env:ANTHROPIC_API_KEY" # pragma: allowlist secret
+
+[privacy.egress]
+provider_host_allowlist = ["api.anthropic.com"]
 ```
 
 `codekavach config path` shows where the user file is, and `codekavach config key status` says whether a reference resolves.
@@ -348,6 +351,8 @@ codekavach:
           kind = "anthropic"
           model = "claude-sonnet-5-5"
           api_key = "env:ANTHROPIC_API_KEY" # pragma: allowlist secret
+          [privacy.egress]
+          provider_host_allowlist = ["api.anthropic.com"]
           EOF
           codekavach scan . --profile ci --provider primary --config "$RUNNER_TEMP/codekavach.toml" --json > result.json
 ```

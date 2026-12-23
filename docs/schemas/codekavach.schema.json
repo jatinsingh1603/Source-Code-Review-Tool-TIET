@@ -2156,7 +2156,7 @@
       "properties": {
         "allow_insecure_http": {
           "default": false,
-          "description": "Accept plain http to a host outside the machine or private network.",
+          "description": "Accept plain http to a host on your own network. It also needs the host on privacy.egress.provider_host_allowlist and trust_tier private or local, and it never reaches a public address.",
           "title": "Allow Insecure Http",
           "type": "boolean",
           "x-ck-restricted": true

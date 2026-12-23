@@ -5,6 +5,7 @@ handler that counts its calls is how "nothing was sent" is asserted.
 """
 
 import inspect
+import ipaddress
 import json
 import re
 from collections.abc import Callable, Sequence
@@ -39,6 +40,10 @@ from codekavach.privacy.egress.transport import (
     path_template,
 )
 
+PRIVATE_NETWORKS = [
+    ipaddress.ip_network(net)
+    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7")
+]
 PAYLOAD = 'def fn_1(var_1):\n    return "é" + var_1\n'
 PAYLOAD_HASH = sha256_hex(PAYLOAD)
 BODY = json.dumps(
@@ -332,7 +337,139 @@ def test_a_host_that_does_not_resolve_is_refused() -> None:
     rig = Rig(table={})
     with pytest.raises(TransportRefused) as caught:
         rig.transport.send(request(), rig.ticket())
-    assert caught.value.reason == Refusal.HOST
+    assert caught.value.reason == Refusal.UNRESOLVED
+
+
+# --- plain HTTP to a server on the operator's own network (ADR-0012) -------------------------
+
+LAN_HOST = "ollama"
+
+
+def lan(
+    url: str = f"http://{LAN_HOST}:11434",
+    *,
+    tier: str | None = "private",
+    flag: bool = True,
+    listed: bool = True,
+) -> Settings:
+    provider = {"kind": "ollama", "model": "m", "base_url": url, "allow_insecure_http": flag}
+    if tier is not None:
+        provider["trust_tier"] = tier
+    host = httpx.URL(url).host
+    egress = {"provider_host_allowlist": ["api.example.test", *([host] if listed else [])]}
+    return Settings.model_validate(
+        {"llm": {"providers": {"lan": provider}}, "privacy": {"egress": egress}}
+    )
+
+
+def lan_reason(settings_: Settings, addresses: list[str]) -> str | None:
+    """Why the transport refuses the provider's own URL (``None``: it was sent)."""
+    rig = Rig(settings_=settings_, table={LAN_HOST: addresses})
+    ticket = Rig().ticket().model_copy(update={"provider": "lan"})
+    rig.guard._book.add(ticket)  # what the guard thinks is tested elsewhere
+    url = str(settings_.llm.providers["lan"].base_url) + "api/chat"
+    try:
+        rig.transport.send(request(url), ticket)
+    except TransportRefused as refused:
+        assert rig.wire.requests == []
+        return refused.reason
+    assert len(rig.wire.requests) == 1
+    return None
+
+
+PRIVATE = ["172.18.0.2"]
+
+
+@pytest.mark.parametrize("tier", ["private", "local"])
+@pytest.mark.parametrize(
+    "addresses", [["172.18.0.2"], ["10.0.0.5", "10.0.0.6"], ["127.0.0.1"], ["fd00::5"]]
+)
+def test_plain_http_reaches_a_private_address_when_every_condition_holds(
+    tier: str, addresses: list[str]
+) -> None:
+    assert lan_reason(lan(tier=tier), addresses) is None
+
+
+@pytest.mark.parametrize(
+    ("settings_", "addresses", "reason"),
+    [
+        (lan(flag=False, url="http://10.0.0.5:8000"), [], Refusal.SCHEME),
+        (lan(tier=None), PRIVATE, Refusal.SCHEME),
+        (lan(tier="public"), PRIVATE, Refusal.SCHEME),
+        (lan(listed=False), PRIVATE, Refusal.HOST),
+        (lan(tier="local", listed=False), PRIVATE, Refusal.HOST),
+        (lan(), ["93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (lan(tier="local"), ["93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (lan(), ["172.18.0.2", "93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (lan(), ["169.254.169.254"], Refusal.PUBLIC_ADDRESS),  # cloud metadata, link-local
+        (lan(), ["0.0.0.0"], Refusal.PUBLIC_ADDRESS),  # noqa: S104 - a hostile answer
+        (lan(), ["::ffff:93.184.216.34"], Refusal.PUBLIC_ADDRESS),
+        (lan(), [], Refusal.PUBLIC_ADDRESS),
+        (lan(url="http://93.184.216.34"), [], Refusal.IP_LITERAL),
+        (lan(url="http://93.184.216.34", tier="local"), [], Refusal.IP_LITERAL),
+        (lan(url="http://169.254.169.254", tier="local"), [], Refusal.IP_LITERAL),
+        (lan(url="http://10.0.0.5:8000", tier=None), [], Refusal.IP_LITERAL),
+        (lan(url="http://10.0.0.5:8000", listed=False), [], Refusal.HOST),
+    ],
+)
+def test_plain_http_is_refused_when_one_condition_is_missing(
+    settings_: Settings, addresses: list[str], reason: str
+) -> None:
+    assert lan_reason(settings_, addresses) == reason
+
+
+@pytest.mark.parametrize("scheme", ["http", "https"])
+def test_a_private_address_literal_is_accepted_for_a_private_tier(scheme: str) -> None:
+    assert lan_reason(lan(url=f"{scheme}://10.0.0.5:8000"), []) is None
+
+
+@settings(max_examples=200, deadline=None)
+@given(address=st.ip_addresses(), tier=st.sampled_from(["private", "local"]))
+def test_no_public_address_ever_receives_plain_http(address: Any, tier: str) -> None:
+    sent = lan_reason(lan(tier=tier), [str(address)]) is None
+    mapped = getattr(address, "ipv4_mapped", None) or address
+    assert sent == (mapped.is_loopback or any(mapped in net for net in PRIVATE_NETWORKS))
+
+
+def test_a_name_that_changes_its_address_after_the_check_changes_nothing() -> None:
+    """DNS rebinding: the request goes to the address that was checked, not to the name."""
+    answers = iter([["172.18.0.2"], ["93.184.216.34"]])
+    settings_ = lan()
+    rig = Rig(settings_=settings_)
+    rig.transport = Transport(
+        rig.guard,
+        settings_,
+        http_transport=httpx.MockTransport(rig.wire),
+        resolver=lambda _host: next(answers),
+    )
+    rig.transport.send(request(f"http://{LAN_HOST}:11434/api/chat"), rig.ticket("lan"))
+    (sent,) = rig.wire.requests
+    assert str(sent.url) == "http://172.18.0.2:11434/api/chat"
+    assert sent.headers["host"] == f"{LAN_HOST}:11434"
+    with pytest.raises(TransportRefused) as caught:  # resolved afresh for each request
+        rig.transport.send(request(f"http://{LAN_HOST}:11434/api/chat"), rig.ticket("lan"))
+    assert caught.value.reason == Refusal.PUBLIC_ADDRESS
+    assert len(rig.wire.requests) == 1
+
+
+def test_the_next_checked_address_is_tried_only_when_no_connection_was_made() -> None:
+    table = {LAN_HOST: ["10.0.0.5", "10.0.0.6"]}
+    url = f"http://{LAN_HOST}:11434/api/chat"
+    down = Rig(Wire(httpx.ConnectError("refused"), httpx.Response(200)), lan(), table)
+    assert down.transport.send(request(url), down.ticket("lan")).status == 200
+    assert [sent.url.host for sent in down.wire.requests] == ["10.0.0.5", "10.0.0.6"]
+    broken = Rig(Wire(httpx.ReadError("reset")), lan(), table)
+    with pytest.raises(TransportError) as caught:
+        broken.transport.send(request(url), broken.ticket("lan"))
+    assert caught.value.kind == "protocol"
+    assert len(broken.wire.requests) == 1  # the body may have been received: never sent twice
+
+
+def test_the_guard_blocks_the_same_plain_http_targets_before_a_ticket_exists() -> None:
+    for settings_ in (lan(tier=None), lan(tier="local", listed=False)):
+        rig = Rig(settings_=settings_)
+        with pytest.raises(AssertionError, match="provider_not_allowed"):
+            rig.ticket("lan")
 
 
 def test_a_declared_local_provider_may_use_http_on_loopback() -> None:

@@ -14,9 +14,9 @@ library's ``http.client`` (TLS verification and proxy handling would be hand-rol
 second client for convenience; an exception needs its own record (cross-epic decision D-L).
 
 **What a send is.** ``Transport.send(request, ticket)`` checks, in this order and before any byte
-leaves: the method, the URL (HTTPS only; plain HTTP only for a local provider that resolves to
-loopback; no credentials in the URL; no IP literal for a remote provider; the host on the
-allow-list; no private or link-local address for a public provider), the header allow-list, that
+leaves: the method, the URL (no credentials in it; the scheme, host and allow-list rule of
+``codekavach.config.endpoints``, ADR-0012; no private or link-local address for a public provider;
+loopback or private addresses only for plain HTTP), the header allow-list, that
 the ticket's payload hash is in the body, and finally the ticket itself against the guard's live
 book (process-local, unexpired, unconsumed). A refusal before the ticket check does not burn the
 ticket. Certificate verification is always on and there is no argument that turns it off; redirects
@@ -36,9 +36,10 @@ payload-hash prefix), and no exception or ``repr`` carries one either.
   cloud-routing tags, and the attestation records the provider and model used.
 * A proxy is a new trust boundary (adversary A4, ``docs/research/INSIGHTS.md`` section 4.1). It is
   used only when ``privacy.egress.proxy_url`` is set, and ``attestation()`` reports it.
-* The address check resolves the name once, and ``httpx`` resolves it again when it connects. A
-  resolver that answers differently the second time (DNS rebinding) is not caught here; the host
-  allow-list is the control for that.
+* **DNS rebinding.** Plain HTTP connects to the very addresses that were checked, never to the
+  name, so a resolver that answers differently a moment later changes nothing; it also never goes
+  through the proxy. For HTTPS ``httpx`` resolves the name again when it connects, and what binds
+  the peer to the name there is certificate verification, together with the host allow-list.
 """
 
 import hashlib
@@ -56,10 +57,11 @@ from urllib.parse import urlsplit
 import httpx
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderSettings, is_loopback_host
+from codekavach.config.endpoints import EndpointProblem, target_problem
+from codekavach.config.models.llm import ProviderSettings, is_loopback_host, is_private_host
 from codekavach.core.log import get_logger
 from codekavach.core.models import TrustTier
-from codekavach.privacy.egress.guard import EgressGuard, host_allowed, payload_in_body
+from codekavach.privacy.egress.guard import EgressGuard, payload_in_body
 from codekavach.privacy.egress.models import EgressBlocked, EgressMeta, EgressTicket
 
 _log = get_logger(__name__)
@@ -100,10 +102,12 @@ class Refusal:
 
     METHOD: Final = "method_not_allowed"
     URL: Final = "url_not_allowed"
-    SCHEME: Final = "scheme_not_allowed"
-    HOST: Final = "host_not_allowed"
-    IP_LITERAL: Final = "ip_literal_not_allowed"
+    SCHEME: Final = EndpointProblem.SCHEME.value
+    HOST: Final = EndpointProblem.HOST.value
+    IP_LITERAL: Final = EndpointProblem.IP_LITERAL.value
+    UNRESOLVED: Final = "host_not_resolved"
     PRIVATE_ADDRESS: Final = "private_address_not_allowed"
+    PUBLIC_ADDRESS: Final = "public_address_not_allowed"  # plain HTTP off the private network
     HEADER: Final = "header_not_allowed"
     BODY_HASH: Final = "payload_hash_not_in_body"
     PROVIDER: Final = "provider_not_usable"
@@ -245,6 +249,10 @@ def _loopback_only(addresses: Sequence[str]) -> bool:
     return bool(addresses) and all(ipaddress.ip_address(a).is_loopback for a in addresses)
 
 
+def _private_only(addresses: Sequence[str]) -> bool:
+    return bool(addresses) and all(is_private_host(a) for a in addresses)
+
+
 def _only_global(addresses: Sequence[str]) -> bool:
     return bool(addresses) and all(ipaddress.ip_address(a).is_global for a in addresses)
 
@@ -271,19 +279,20 @@ class _Policy:
             raise TransportRefused(Refusal.PROVIDER)
         return provider
 
-    def _addresses_of(self, host: str) -> tuple[str, ...]:
+    def _addresses_of(self, host: str, *, fresh: bool = False) -> tuple[str, ...]:
         now = self._clock()
-        cached = self._resolved.get(host)
+        cached = None if fresh else self._resolved.get(host)
         if cached is not None and now - cached[0] < _RESOLUTION_TTL_SECONDS:
             return cached[1]
         try:
             found = tuple(self._resolver(host))
         except OSError:
-            raise TransportRefused(Refusal.HOST) from None
+            raise TransportRefused(Refusal.UNRESOLVED) from None
         self._resolved[host] = (now, found)
         return found
 
-    def check_url(self, url: str, provider: ProviderSettings) -> None:
+    def check_url(self, url: str, provider: ProviderSettings) -> tuple[str, ...]:
+        """Check the target; returns the addresses to connect to for plain HTTP, else nothing."""
         try:
             parts = urlsplit(url)
             host = parts.hostname
@@ -292,32 +301,27 @@ class _Policy:
             raise TransportRefused(Refusal.URL) from None
         if not host or parts.username is not None or parts.password is not None or parts.fragment:
             raise TransportRefused(Refusal.URL)
-        local = provider.effective_trust_tier is TrustTier.LOCAL
-        literal = _is_ip_literal(host)
-        if literal and not local:
-            raise TransportRefused(Refusal.IP_LITERAL)
-        if parts.scheme == "https":
-            pass
-        elif parts.scheme == "http":
-            if not (local and is_loopback_host(host)):
-                raise TransportRefused(Refusal.SCHEME)
-        else:
-            raise TransportRefused(Refusal.SCHEME)
-        if local:
-            if (
-                parts.scheme == "http"
-                and not literal
-                and not _loopback_only(self._addresses_of(host))
-            ):
-                raise TransportRefused(Refusal.SCHEME)
-            return
         allowlist = self._settings.privacy.egress.provider_host_allowlist
-        if not host_allowed(host, allowlist) and host != provider.preset_host:
-            raise TransportRefused(Refusal.HOST)
+        problem = target_problem(parts.scheme, host, provider, allowlist)
+        if problem is not None:
+            raise TransportRefused(problem.value)
+        if parts.scheme == "http":
+            return self._http_addresses(host, provider)
         if provider.effective_trust_tier is TrustTier.PUBLIC and not _only_global(
             self._addresses_of(host)
         ):
             raise TransportRefused(Refusal.PRIVATE_ADDRESS)
+        return ()
+
+    def _http_addresses(self, host: str, provider: ProviderSettings) -> tuple[str, ...]:
+        """The checked addresses of a plain-HTTP host, resolved now and used for the connection."""
+        addresses = (host,) if _is_ip_literal(host) else self._addresses_of(host, fresh=True)
+        if is_loopback_host(host):
+            if not _loopback_only(addresses):
+                raise TransportRefused(Refusal.SCHEME)
+        elif not _private_only(addresses):
+            raise TransportRefused(Refusal.PUBLIC_ADDRESS)
+        return addresses
 
     @staticmethod
     def check_headers(headers: Mapping[str, str]) -> None:
@@ -328,16 +332,19 @@ class _Policy:
 
     def verify(
         self, request: OutboundRequest, ticket: EgressTicket, payload_text: str | None
-    ) -> ProviderSettings:
-        """Every check that does not consume the ticket; raises ``TransportRefused``."""
+    ) -> tuple[ProviderSettings, tuple[str, ...]]:
+        """Every check that does not consume the ticket; raises ``TransportRefused``.
+
+        Returns the provider and, for plain HTTP, the addresses the request must go to.
+        """
         if request.method.upper() not in ALLOWED_METHODS:
             raise TransportRefused(Refusal.METHOD)
         provider = self.provider_of(ticket)
-        self.check_url(request.url, provider)
+        addresses = self.check_url(request.url, provider)
         self.check_headers(request.headers)
         if not _hash_in_body(request.body, ticket, payload_text):
             raise TransportRefused(Refusal.BODY_HASH)
-        return provider
+        return provider, addresses
 
     def redeem(self, ticket: EgressTicket) -> None:
         self._guard.redeem(
@@ -424,11 +431,11 @@ class Transport:
     ) -> tuple[OutboundResponse, Delivery]:
         """Like ``send``, also returning what the caller needs for its ledger entry."""
         with self._lock:
-            provider = self._policy.verify(request, ticket, payload_text)
+            provider, addresses = self._policy.verify(request, ticket, payload_text)
             self._policy.redeem(ticket)
         started = self._clock()
         try:
-            response = self._perform(request, provider)
+            response = self._perform(request, provider, addresses)
         except TransportError as error:
             self._log(request, ticket, None, 0, started)
             raise TransportError(error.kind) from None
@@ -493,12 +500,12 @@ class Transport:
         caller writes the ledger entry: a diagnostic call appears in the audit trail too.
         """
         provider = self._settings.llm.providers.get(provider_id)
-        if provider is None or provider.base_url is None:
+        if provider is None or provider.endpoint is None:
             raise TransportRefused(Refusal.PROVIDER)
         body = PROBE_TEXT.encode("ascii")
         digest = _sha256(PROBE_TEXT)
         request = SimpleRequest(
-            "POST", str(provider.base_url), {"content-type": "text/plain"}, body + digest.encode()
+            "POST", provider.endpoint, {"content-type": "text/plain"}, body + digest.encode()
         )
         ticket = issue_ticket(request.body, digest)
         try:
@@ -513,12 +520,12 @@ class Transport:
 
     # ------------------------------------------------------------------ internals
 
-    def _client(self, provider: ProviderSettings) -> httpx.Client:
+    def _client(self, provider: ProviderSettings, *, direct: bool = False) -> httpx.Client:
+        proxied = not direct and provider.effective_trust_tier is not TrustTier.LOCAL
         with self._client_lock:
-            return self._client_locked(provider)
+            return self._client_locked(proxied=proxied)
 
-    def _client_locked(self, provider: ProviderSettings) -> httpx.Client:
-        proxied = provider.effective_trust_tier is not TrustTier.LOCAL
+    def _client_locked(self, *, proxied: bool) -> httpx.Client:
         client = self._clients.get(proxied)
         if client is not None:
             return client
@@ -535,15 +542,39 @@ class Transport:
         self._clients[proxied] = client
         return client
 
-    def _perform(self, request: OutboundRequest, provider: ProviderSettings) -> OutboundResponse:
+    def _perform(
+        self, request: OutboundRequest, provider: ProviderSettings, addresses: tuple[str, ...]
+    ) -> OutboundResponse:
+        if not addresses:
+            client = self._client(provider)
+            return self._exchange(client, request, httpx.URL(request.url), request.headers)
+        # Plain HTTP: connect to the checked addresses themselves, directly and in order. The next
+        # one is tried only when no connection was made, so the body is sent at most once.
+        url = httpx.URL(request.url)
+        headers = {**request.headers, "host": url.netloc.decode("ascii")}
+        client = self._client(provider, direct=True)
+        for address in addresses[:-1]:
+            try:
+                return self._exchange(client, request, url.copy_with(host=address), headers)
+            except TransportError as error:
+                if error.kind != "connect":
+                    raise
+        return self._exchange(client, request, url.copy_with(host=addresses[-1]), headers)
+
+    def _exchange(
+        self,
+        client: httpx.Client,
+        request: OutboundRequest,
+        url: httpx.URL,
+        headers: Mapping[str, str],
+    ) -> OutboundResponse:
         total = float(self._settings.llm.timeout_seconds)
         started = self._clock()
-        client = self._client(provider)
         try:
             with client.stream(
                 request.method.upper(),
-                request.url,
-                headers=dict(request.headers),
+                url,
+                headers=dict(headers),
                 content=request.body,
             ) as reply:
                 if 300 <= reply.status_code < 400:
@@ -557,7 +588,7 @@ class Transport:
                     if self._clock() - started > total:
                         raise TransportError("timeout")
                     chunks.append(chunk)
-                headers = {name.lower(): value for name, value in reply.headers.items()}
+                received = {name.lower(): value for name, value in reply.headers.items()}
                 status = reply.status_code
         except TransportError:
             raise
@@ -568,7 +599,7 @@ class Transport:
         except httpx.HTTPError:
             raise TransportError("protocol") from None
         elapsed = (self._clock() - started) * 1000.0
-        return OutboundResponse(status, headers, b"".join(chunks), elapsed)
+        return OutboundResponse(status, received, b"".join(chunks), elapsed)
 
     def _log(
         self,

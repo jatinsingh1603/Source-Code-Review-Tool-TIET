@@ -185,6 +185,9 @@ base_url = "https://llm.internal.examplebank.example/v1"
 model = "internal-model"
 api_key = "file:/run/secrets/llm_key" # pragma: allowlist secret
 trust_tier = "private"
+
+[privacy.egress]
+provider_host_allowlist = ["api.anthropic.com", "llm.internal.examplebank.example"]
 ```
 
 Store a key from a hidden prompt, or from standard input in automation. The value is not accepted as an argument, so it does not reach your shell history or the process list:
@@ -203,7 +206,8 @@ What is refused, and why:
 - A malformed reference is CK-CFG-011; one that cannot be resolved is CK-CFG-012.
 - A secret file readable by group or others produces a warning (CK-CFG-013). Fix the mode with `chmod 600`.
 - A keyring backend that is not secure enough to hold keys is refused (CK-CFG-014); use `env:` or `file:` instead.
-- Plain `http` to a host outside your machine or private network is refused unless the provider sets `allow_insecure_http` (CK-CFG-034).
+- Plain `http` to a host outside your machine or private network is refused unless the provider sets `allow_insecure_http` (CK-CFG-034). The setting alone is not enough: the host must also be on the allow-list, `trust_tier` must be written out as `private` or `local`, and the name must resolve to private addresses only ([ADR-0012](../adr/0012-provider-endpoints-and-plain-http.md)).
+- A named default provider whose host is not on `privacy.egress.provider_host_allowlist` is CK-CFG-034, and the message names the host to add.
 - A remote provider while `llm.allow_remote` is false is CK-CFG-031, and so is a named hosted provider not declared `zero_retention` while `llm.require_zero_retention` is true (`test_031_hosted_provider_without_zero_retention`); with `auto`, such providers are skipped and the run falls back to `mock` with reason `zero_retention_required` (`test_a_hosted_provider_without_zero_retention_is_skipped`). A project file cannot switch `require_zero_retention` off (`tests/unit/config/test_trust_tighten_only.py`). And a remote default provider at privacy level L0 is CK-CFG-032.
 
 For a hosted provider with no explicit `api_key`, the loader tries the conventional variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `AZURE_OPENAI_API_KEY`).
@@ -233,7 +237,7 @@ The settings, in the order you will usually reach for them:
 - `privacy.domain_terms` lists business words that must not appear verbatim in any payload; `privacy.domain_terms_file` reads them from a file with one term per line and `#` comments. Terms are treated as sensitive: `config show` masks them unless you pass `--reveal-domain-terms`.
 - `privacy.pii_locales` chooses which personal-data formats are detected: `intl` (email, international phone, payment card, IBAN, IPv4, IPv6, MAC address and date of birth), `in` (Aadhaar, PAN, IFSC, UPI, Indian mobile and GSTIN) and `passport`, a conservative passport-number detector that is off unless it is listed. The default is `["intl", "in"]`. An entry that is not one of these three is a configuration error, not a silent no-op.
 
-- `privacy.egress` bounds what the egress guard lets out. `provider_host_allowlist` names the hosts a remote provider may be reached on, exactly or as `*.example.com` for subdomains; it starts empty, and an empty list allows no remote host. A remote provider needs a `base_url` on this list, because the guard cannot check a host it is not told. `max_payload_bytes`, `rate_per_minute` and `aggregation_budget_pct` are budgets, `ticket_ttl_seconds` is how long a checked request may wait to be sent, and `scanner_timeout_seconds` limits each leak check, a check over the limit blocks the request. `encrypt_at_rest` covers the payloads stored with the egress ledger. No key switches a check off: each limit has a lower bound above zero (CK-CFG-003), and no key names a scanner or grants consent. Local, mock and replay providers do not use the allow-list.
+- `privacy.egress` bounds what the egress guard lets out. `provider_host_allowlist` names the hosts a remote provider may be reached on, exactly or as `*.example.com` for subdomains; it starts empty, and an empty list allows no remote host. The host is that of `base_url` or, without one, the vendor's own ([table](../guide/providers.md#configuring-any-provider)); only the unchanged endpoint of a preset needs no entry. `max_payload_bytes`, `rate_per_minute` and `aggregation_budget_pct` are budgets, `ticket_ttl_seconds` is how long a checked request may wait to be sent, and `scanner_timeout_seconds` limits each leak check, a check over the limit blocks the request. `encrypt_at_rest` covers the payloads stored with the egress ledger. No key switches a check off: each limit has a lower bound above zero (CK-CFG-003), and no key names a scanner or grants consent. Local, mock and replay providers do not use the allow-list.
 
 - `privacy.pseudonym.link_mode` chooses how an identifier is renamed across requests. `per_scan` (the default) gives one identifier one name for the whole scan, which keeps data flow readable and lets the verdict cache work, at the cost that a provider can link requests of one scan. `per_request` renames it afresh in every request: requests are harder to link, the verdict cache stops hitting, and the model cannot reason about one function across two slices. Neither mode is claimed to be safer; the leakage harness measures the difference.
 - `privacy.pseudonym.role_hints` (restricted, off by default) appends an analysis-derived role such as `_authz` to a pseudonym. Leave it off in a client engagement until the leakage arm has measured it; no result is claimed for it here.

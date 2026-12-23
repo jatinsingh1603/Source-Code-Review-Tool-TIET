@@ -242,6 +242,7 @@ is left with the control in place.
 | F7 sanitised payload | I | Typed sanitised payload only; guard re-check | E12, ADR-0003 | As P6 |
 | F8 record | R | Ledger written before the request leaves | E12 | As D2 |
 | F9 request | I: provider keeps or leaks the request | Privacy level, aggregation budget, L4 for sensitive paths | E25, E26, E27 | The provider sees what the level allows |
+| F9 request | I: a payload crosses a network in clear text, or a name is re-pointed after the check (DNS rebinding) | HTTPS with certificate checks; plain HTTP only with an explicit setting, an allow-listed host, an explicit private or local tier and private addresses, connecting to the checked address | E12, ADR-0012 | Whoever can read the operator's own network segment, when plain HTTP was accepted |
 | F10 answer | T: injected or malformed answer | Output defence | E24 | As P8 |
 | F11 checked verdict | T | Deterministic findings kept whatever the verdict | E13, E24 | A hurried auditor |
 | F12 findings | I | Restored text stays local | E10 | As D3 |

@@ -33,6 +33,7 @@ from datetime import datetime, timedelta
 from typing import Protocol, runtime_checkable
 
 from codekavach.config import Settings
+from codekavach.config.endpoints import endpoint_problem, host_allowed
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.canonical import sha256_hex
@@ -238,25 +239,6 @@ def _mint(book: _TicketBook, meta: EgressMeta, ttl_seconds: int, now: datetime) 
     return ticket
 
 
-def host_allowed(host: str | None, allowlist: Sequence[str]) -> bool:
-    """True when ``allowlist`` names ``host`` (``*.example.com`` matches subdomains only).
-
-    The list is default-deny: an empty list allows no remote host, and so does a provider with no
-    ``base_url``, whose host cannot be checked here.
-    """
-    if host is None:
-        return False
-    name = host.lower().rstrip(".")
-    for entry in allowlist:
-        pattern = entry.lower()
-        if pattern.startswith("*."):
-            if name.endswith(pattern[1:]) and len(name) > len(pattern) - 1:
-                return True
-        elif name == pattern:
-            return True
-    return False
-
-
 MIN_STATIC_CHARS = 24
 # These two judge the size and the share of the whole request, so they read the whole request.
 WHOLE_BODY_SCANNERS = frozenset({"budget", "aggregation"})
@@ -440,13 +422,10 @@ class EgressGuard:
     def _provider_permitted(provider: ProviderSettings, settings: Settings) -> bool:
         if not settings.llm.enabled or not provider.enabled:
             return False
-        if not provider.is_remote:
-            return True
+        if provider.is_remote and not settings.llm.allow_remote:
+            return False
         allowlist = settings.privacy.egress.provider_host_allowlist
-        return settings.llm.allow_remote and (
-            host_allowed(provider.host, allowlist)
-            or (provider.host is not None and provider.host == provider.preset_host)
-        )
+        return endpoint_problem(provider, allowlist) is None
 
     @staticmethod
     def _level_permitted(

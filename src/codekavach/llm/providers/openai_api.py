@@ -42,7 +42,6 @@ class OpenAIResponsesProvider(HttpProvider):
         tool_calling=True,
         structured_modes=_STRICT_MODES,
     )
-    default_base_url: ClassVar[str | None] = "https://api.openai.com/v1"
 
     def url(self) -> str:
         """``<base>/responses``."""
@@ -84,7 +83,6 @@ class OpenAIChatProvider(HttpProvider):
         tool_calling=True,
         structured_modes=_STRICT_MODES,
     )
-    default_base_url: ClassVar[str | None] = None
     needs_key: ClassVar[bool] = False
 
     def url(self) -> str:
@@ -125,7 +123,6 @@ class OpenAIHostedChatProvider(OpenAIChatProvider):
     """Chat Completions on api.openai.com (``options.wire_api = "chat"``)."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.OPENAI
-    default_base_url: ClassVar[str | None] = "https://api.openai.com/v1"
     needs_key: ClassVar[bool] = True
 
 
@@ -133,7 +130,6 @@ class XaiProvider(OpenAIChatProvider):
     """xAI's OpenAI-compatible Chat Completions endpoint."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.XAI
-    default_base_url: ClassVar[str | None] = "https://api.x.ai/v1"
     needs_key: ClassVar[bool] = True
 
 

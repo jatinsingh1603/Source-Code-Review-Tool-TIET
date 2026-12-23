@@ -143,10 +143,6 @@ class BedrockProvider(HttpProvider):
         if not settings.region:
             raise ProviderError("bedrock_needs_region")
         self._region = settings.region
-        if settings.base_url is None:
-            settings = settings.model_copy(
-                update={"base_url": f"https://bedrock-runtime.{settings.region}.amazonaws.com"}
-            )
         super().__init__(provider_id, settings, api_key=api_key, model=model)
         environ = os.environ if env is None else env
         access = environ.get("AWS_ACCESS_KEY_ID", "")
