@@ -222,11 +222,18 @@ class _Verdict(NamedTuple):
 _MAGIC_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.MAGIC)
 _EXTRA_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.EXTRA)
 _DEFAULT_VERDICT: Final = _Verdict(IdentifierClass.INTERNAL, Rule.DEFAULT_INTERNAL)
+_LIBRARY_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_NAME, ("builtins",))
 _RECEIVER_VERDICT: Final = _Verdict(IdentifierClass.PUBLIC, Rule.RECEIVER, depends_on_table=True)
 
 _JAVA_LIBRARY_ROOTS: Final = frozenset({"java", "javax", "jakarta"})
 _ANNOTATIONS: Final = frozenset({"annotation", "marker_annotation"})
 _CALL_BOUND_METHODS: Final = frozenset({Language.JAVA, Language.GO})
+# Languages whose imports are not resolved to packages: the ``builtins`` list of their allowlist
+# holds the names of the library itself. In the others it also holds the members of the built-in
+# objects (``console.log``), and a plain ``log`` is the client's.
+_LIBRARY_BY_NAME: Final = frozenset(
+    {Language.C, Language.CPP, Language.CSHARP, Language.KOTLIN, Language.PHP, Language.RUBY}
+)
 # Languages whose every segment of an import path takes the origin of the import.
 _DOTTED_IMPORTS: Final = frozenset({Language.JAVA, Language.KOTLIN, Language.CSHARP})
 _QUALIFIED_KINDS: Final = frozenset({"class", "variable", "method", "constant"})
@@ -579,8 +586,9 @@ class _Run:
         """
         if symbol.scope_id != UNRESOLVED:
             return None
-        if symbol.name.removeprefix(":") in self._allowlist.members_of("builtins"):
-            return _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_NAME, ("builtins",))
+        if self._language in _LIBRARY_BY_NAME:
+            known = symbol.name.removeprefix(":") in self._allowlist.members_of("builtins")
+            return _LIBRARY_VERDICT if known else None
         packages = self._listing.get(symbol.name, ()) if self._language is Language.GO else ()
         if packages and symbol.name[:1].isupper():
             end = self._start_of(index) + len(symbol.name)
