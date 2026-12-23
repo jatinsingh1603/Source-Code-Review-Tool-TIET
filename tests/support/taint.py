@@ -1,15 +1,18 @@
 """Helpers to lower a source snippet for the taint tests."""
 
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
 from codekavach.analysis.rules.loader import load_pack
 from codekavach.analysis.rules.pack import Catalogue
 from codekavach.analysis.taint.catalogue import Binding
+from codekavach.analysis.taint.frameworks import EntryPoint, EntryPoints
+from codekavach.analysis.taint.interproc import ProjectIndex
 from codekavach.analysis.taint.ir import Call, IRFunction, IRModule, Stmt
 from codekavach.analysis.taint.lowering import get_lowering
 from codekavach.analysis.taint.path import cap_per_sink
-from codekavach.analysis.taint.propagate import Budget, FlowWitness, propagate_bound
+from codekavach.analysis.taint.propagate import Budget, FlowWitness, Seed, propagate_bound
 from codekavach.analysis.taint.stage import candidates_for
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Candidate, Language
@@ -61,6 +64,17 @@ def shipped_catalogues() -> tuple[Catalogue, ...]:
     """The catalogues of the shipped default pack."""
     root = Path(__file__).resolve().parents[2] / "rules" / "mit" / "packs" / "default"
     return load_pack(root).catalogues
+
+
+def entry_point(index: ProjectIndex, path: str, function: IRFunction) -> EntryPoint | None:
+    """The entry point ``function`` is, by the shipped catalogues."""
+    return EntryPoints(shipped_catalogues(), index, index.packages()).of(path, function)
+
+
+def seeds_in(index: ProjectIndex, path: str, function: IRFunction) -> Mapping[str, Seed]:
+    """The parameters of ``function`` its framework fills with outside data."""
+    entry = entry_point(index, path, function)
+    return {} if entry is None else entry.seeds
 
 
 def flows_of(

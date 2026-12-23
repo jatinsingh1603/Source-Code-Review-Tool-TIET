@@ -1,0 +1,33 @@
+id: javascript.nestjs
+language: javascript
+framework: nestjs
+entry_points:
+  - id: javascript.nestjs.route
+    type: http_handler
+    pattern: "@$VERB(...)\n$M(...) { ... }"
+    names:
+      VERB: [Get, Post, Put, Patch, Delete, All, Options, Head]
+    requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]
+  - id: javascript.nestjs.message
+    type: message_consumer
+    pattern: "@$KIND(...)\n$M(...) { ... }"
+    names:
+      KIND: [MessagePattern, EventPattern, SubscribeMessage]
+    requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]
+  - id: javascript.nestjs.schedule
+    type: scheduled_task
+    pattern: "@$KIND(...)\n$M(...) { ... }"
+    names:
+      KIND: [Cron, Interval, Timeout]
+    requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]
+sources:
+  - {id: javascript.nestjs.param, type: http_param, pattern: "@Param(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.query, type: http_param, pattern: "@Query(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.body, type: http_body, pattern: "@Body(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.headers, type: http_header, pattern: "@Headers(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.uploaded-file, type: http_upload, pattern: "@UploadedFile(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.uploaded-files, type: http_upload, pattern: "@UploadedFiles(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.req, type: http, pattern: "@Req(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.request, type: http, pattern: "@Request(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.payload, type: message, pattern: "@Payload(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}
+  - {id: javascript.nestjs.message-body, type: message, pattern: "@MessageBody(...) $X", requires: ["@nestjs/common", "@nestjs/microservices", "@nestjs/schedule", "@nestjs/websockets"]}

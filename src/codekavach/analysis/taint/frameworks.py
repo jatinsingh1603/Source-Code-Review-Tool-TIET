@@ -1,116 +1,465 @@
 """Framework entry points: where untrusted data enters a function as a parameter (E17-03).
 
 Owning epic: E17. The catalogues name the request *objects* (``request.args``, ``req.query``); what
-they cannot name is a value the framework hands to a handler as an argument, such as the
-``account_id`` of ``@app.route("/accounts/<account_id>")``. This module reads the decorators of a
-lowered function and marks those parameters as tainted sources of the right kind, so the analysis
-starts where the data really enters.
+a source entry cannot name is a value the framework hands to a handler as an argument, such as the
+``account_id`` of ``@app.route("/accounts/<account_id>")``. The ``entry_points`` of the catalogues
+say which functions a framework calls and which of their parameters hold outside data, and this
+module finds those functions in the project. Nothing about a framework is written here: a
+catalogue of the operator's own is read in the same way.
 
-Modelled (Python): Flask and Quart ``route`` path converters, FastAPI and Starlette verb
-decorators (every parameter except the framework's own), Django ``path()`` views are covered by
-the request-object sources, Click commands (``cli``), Celery and Dramatiq tasks (``message``).
-Modelled (JavaScript and TypeScript): an Express or Fastify route handler is a function whose first
-parameter is ``req``/``request`` and whose second is ``res``/``response``/``reply``/``next``
-(anonymous callbacks passed to ``app.get(path, ...)`` have no decorator to read, so the signature
-is the evidence). Its request parameter is seeded as one tainted value, so ``helper(req)`` carries
-taint into the functions the handler calls. A read of a request value the catalogue names
-(``req.query.id``) replaces that seed with the catalogue source, so a direct flow is reported once,
-with the catalogue's source id. Message consumers and scheduled tasks beyond the decorators above
-are not modelled.
+An entry-point ``pattern`` has one of five forms. ``$NAME`` stands for any name, or for one of
+the listed ones when the entry has ``names`` for it; a leading ``$APP.`` stands for any receiver.
+
+* decorated function: ``@$APP.route(...)`` and ``def $F(...): ...`` on the next line, or for
+  TypeScript ``@$VERB(...)`` and ``$M(...) { ... }``;
+* method of a class with a known base: ``class $C($BASE):`` and ``def $VERB(self, ...): ...``;
+* registration: ``django.urls.path($P, $H, ...)`` or ``$R.$VERB($P, ..., $H)``, where ``$H`` is
+  the handler (an inline function, a function of any file, ``View.as_view()``, or one of these
+  wrapped in another call) and ``$P`` the route text; ``..., $H`` means any later argument;
+* signature: ``function $F($REQ, $RES, ...) { ... }``, for handlers that are only recognisable by
+  their parameters;
+* decorated parameter, as a *source* entry: ``@Param(...) $X``.
+
+A route text narrows what its parameters can hold (``<int:id>``), and so does an annotation when
+the framework converts values to it (``seeds.converts``).
 """
 
 import re
-from typing import Final
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Final, Literal
 
-from codekavach.analysis.taint.ir import IRFunction
-from codekavach.analysis.taint.propagate import Seed
-
-HTTP_VERBS: Final = r"(?:route|get|post|put|delete|patch|head|options|api_route|websocket)"
-_FLASK = re.compile(r"\.route\(\s*[rbf]?['\"]([^'\"]*)['\"]")
-_VERB = re.compile(rf"\.{HTTP_VERBS}\(\s*[rbf]?['\"]([^'\"]*)['\"]")
-_CLICK = re.compile(r"\b(?:click|typer)\b.*\.(?:command|group)\(|\.command\(")
-_TASK = re.compile(r"\b(?:shared_task|task|actor)\b")
-_CONVERTER = re.compile(r"<(?:[A-Za-z_]+:)?([A-Za-z_][A-Za-z0-9_]*)>")
-_BRACES = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)(?::[^}]*)?\}")
-FRAMEWORK_PARAMS: Final = frozenset(
-    {
-        "self",
-        "cls",
-        "request",
-        "response",
-        "req",
-        "res",
-        "db",
-        "session",
-        "conn",
-        "background_tasks",
-    }
+from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry, CatalogueKind, EntrySeeds
+from codekavach.analysis.taint.annotations import narrowed_contexts, type_names
+from codekavach.analysis.taint.catalogue import LANGUAGE_FAMILY
+from codekavach.analysis.taint.ir import (
+    Call,
+    Const,
+    Expr,
+    IRFunction,
+    IRModule,
+    IRParam,
+    Op,
+    Place,
 )
-_REQUEST_NAMES: Final = frozenset({"req", "request"})
-_RESPONSE_NAMES: Final = frozenset({"res", "response", "reply", "next"})
+from codekavach.analysis.taint.project import (
+    FunctionKey,
+    ProjectIndex,
+    calls_of,
+    parts_of,
+    receiver_name,
+)
+from codekavach.analysis.taint.propagate import Seed
+from codekavach.analysis.taint.strings import CONVERTERS, PIPES
+from codekavach.core.log import get_logger
+
 HTTP_HANDLER: Final = "http_handler"
-CLI_ENTRY: Final = "cli_entry"
-MESSAGE_CONSUMER: Final = "message_consumer"
+ENTRY_KINDS: Final = ("http_handler", "message_consumer", "scheduled_task", "cli_entry")
+INJECTED_NAMES: Final = frozenset(
+    {"request", "response", "req", "res", "db", "session", "conn", "background_tasks"}
+)
+"""Parameters that by convention hold a framework object when nothing else is said about them."""
+MAX_UNWRAP: Final = 4
+_LOG = get_logger("codekavach.analysis.taint.frameworks")
+
+_DECORATED: Final = re.compile(
+    r"@(?P<callee>[\w.$]+)(?:\(.*\))?\s*\n\s*(?:async )?(?:def )?\$\w+\("
+)
+_METHOD: Final = re.compile(
+    r"class \$\w+\((?P<base>[\w.$]+)\):\s*\n\s*(?:async )?def (?P<name>[\w$]+)\("
+)
+_SIGNATURE: Final = re.compile(r"(?:function|def) \$\w+\((?P<params>[^()]*)\)")
+_REGISTERED: Final = re.compile(r"(?P<callee>[\w.$]+)\((?P<args>[^()]*)\)")
+_DECORATED_PARAMETER: Final = re.compile(r"@(?P<name>\w+)\(\.\.\.\) \$\w+")
+_DECORATOR_ROUTE: Final = re.compile(
+    r"""^[^(]*\(\s*(?:\w+\s*=\s*)?[rbuRBU]{0,2}(['"`])(?P<route>.*?)\1""", re.DOTALL
+)
+_ANGLE: Final = re.compile(r"<(?:(?P<type>[A-Za-z_]\w*)(?:\([^)]*\))?:)?(?P<name>[A-Za-z_]\w*)>")
+_BRACE: Final = re.compile(r"\{(?P<name>[A-Za-z_]\w*)(?::(?P<type>[^}]*))?\}")
+_GROUP: Final = re.compile(r"\(\?P<(?P<name>[A-Za-z_]\w*)>")
+_CALL_NAME: Final = re.compile(r"([A-Za-z_]\w*)\s*\(")
+
+Form = Literal["decorated", "method", "signature", "registered"]
 
 
-def is_request_handler(function: IRFunction) -> bool:
-    """Whether the parameters read like an Express or Fastify handler ``(req, res|reply|next)``."""
-    return (
-        len(function.params) >= 2
-        and function.params[0] in _REQUEST_NAMES
-        and function.params[1] in _RESPONSE_NAMES
-    )
+@dataclass(frozen=True, slots=True)
+class EntryPoint:
+    """A function a framework calls: its kind, the catalogue entry and the seeded parameters."""
+
+    kind: str
+    entry_id: str
+    line: int
+    seeds: Mapping[str, Seed]
 
 
-def entry_kind(function: IRFunction) -> str | None:
-    """The kind of entry point ``function`` is, from its decorators, or ``None``."""
-    if is_request_handler(function):
-        return HTTP_HANDLER
-    for decorator in function.decorators:
-        if _VERB.search(decorator):
-            return HTTP_HANDLER
-        if _CLICK.search(decorator):
-            return CLI_ENTRY
-        if _TASK.search(decorator):
-            return MESSAGE_CONSUMER
+@dataclass(frozen=True, slots=True)
+class Shape:
+    """A compiled entry-point pattern."""
+
+    entry: CatalogueEntry
+    form: Form
+    names: tuple[str, ...]  # the callee, the base and method, or the parameters
+    arguments: tuple[str, ...] = ()
+
+    def accepts(self, token: str, value: str) -> bool:
+        """Whether the pattern name ``token`` can stand for ``value``."""
+        if not token.startswith("$"):
+            return token == value
+        allowed = self.entry.names.get(token[1:])
+        return allowed is None or value in allowed
+
+    def matches_name(self, name: str) -> bool:
+        """Whether the pattern's dotted callee can stand for the dotted ``name``."""
+        wanted, found = self.names, name.split(".")
+        if len(wanted) > 1 and wanted[0].startswith("$"):
+            if len(found) < len(wanted):
+                return False
+            wanted, found = wanted[1:], found[len(found) - len(wanted) + 1 :]
+        elif len(wanted) != len(found):
+            return False
+        return all(self.accepts(token, value) for token, value in zip(wanted, found, strict=True))
+
+
+def compile_entry(entry: CatalogueEntry) -> Shape | None:
+    """The shape of an entry point's pattern, or ``None`` when it has none of the known forms."""
+    pattern = (entry.pattern if entry.pattern is not None else f"{entry.symbol}($H)").strip()
+    if entry.type not in ENTRY_KINDS:
+        return None
+    if (found := _DECORATED.match(pattern)) is not None:
+        return Shape(entry, "decorated", tuple(found["callee"].split(".")))
+    if (found := _METHOD.match(pattern)) is not None:
+        return Shape(entry, "method", (found["base"], found["name"]))
+    if (found := _SIGNATURE.match(pattern)) is not None:
+        return Shape(entry, "signature", _tokens(found["params"]))
+    if (found := _REGISTERED.fullmatch(pattern)) is not None and "$H" in _tokens(found["args"]):
+        return Shape(entry, "registered", tuple(found["callee"].split(".")), _tokens(found["args"]))
     return None
 
 
-def entry_seeds(function: IRFunction) -> dict[str, Seed]:  # noqa: PLR0912 - one branch per framework
-    """Parameters of ``function`` that the framework fills with outside data, as seeds."""
-    seeds: dict[str, Seed] = {}
-    if is_request_handler(function):
-        seeds[function.params[0]] = Seed(
-            "framework.request",
-            "http_param",
-            f"request parameter {function.params[0]}",
-        )
-    for decorator in function.decorators:
-        flask = _FLASK.search(decorator)
-        verb = _VERB.search(decorator)
-        if verb is not None:
-            path = (flask or verb)[1]
-            named = set(_CONVERTER.findall(path))
-            braces = set(_BRACES.findall(path))
-            if flask is not None and not braces:
-                wanted = named  # Flask: only path converters
+def _tokens(text: str) -> tuple[str, ...]:
+    return tuple(token.strip() for token in text.split(",") if token.strip())
+
+
+@dataclass(slots=True)
+class _Language:
+    """The compiled entry points and parameter sources of one language family."""
+
+    shapes: dict[str, list[Shape]] = field(default_factory=dict)
+    parameters: dict[str, CatalogueEntry] = field(default_factory=dict)
+
+
+@dataclass(slots=True)
+class _Registration:
+    """How one function or class is registered: the entry and each route text (``None``: other)."""
+
+    shape: Shape
+    routes: list[str | None] = field(default_factory=list)
+
+
+class EntryPoints:
+    """The entry points of a project, by function."""
+
+    def __init__(
+        self,
+        catalogues: Iterable[Catalogue],
+        index: ProjectIndex,
+        packages: frozenset[str] | None = None,
+    ) -> None:
+        """Compile the entry points of ``catalogues`` that apply and find the registrations.
+
+        ``packages`` are the packages the project imports; without it no entry is left out.
+        """
+        self._index = index
+        self._languages: dict[str, _Language] = {}
+        self._registered: dict[FunctionKey, _Registration] = {}
+        for catalogue in catalogues:
+            rules = self._languages.setdefault(catalogue.language, _Language())
+            for entry in catalogue.items():
+                if packages is not None and entry.requires and packages.isdisjoint(entry.requires):
+                    continue
+                self._add(rules, entry)
+        for path, module in index.modules.items():
+            self._find_registrations(path, module, self._rules(module).shapes.get("registered", []))
+
+    @staticmethod
+    def _add(rules: _Language, entry: CatalogueEntry) -> None:
+        if entry.kind is CatalogueKind.SOURCE:
+            found = _DECORATED_PARAMETER.fullmatch((entry.pattern or "").strip())
+            if found is not None:
+                rules.parameters[found["name"]] = entry
+        elif entry.kind is CatalogueKind.ENTRY_POINT:
+            shape = compile_entry(entry)
+            if shape is None:
+                _LOG.warning("taint_entry_point_unsupported", entry=entry.id)
             else:
-                wanted = set(function.params) - FRAMEWORK_PARAMS  # FastAPI style
-            for name in function.params:
-                if name in wanted and name not in FRAMEWORK_PARAMS:
-                    seeds[name] = Seed(
-                        "framework.http_handler",
-                        "http_param",
-                        f"route parameter {name}",
-                    )
-        elif _CLICK.search(decorator):
-            for name in function.params:
-                if name not in FRAMEWORK_PARAMS:
-                    seeds[name] = Seed("framework.cli_entry", "cli", f"command argument {name}")
-        elif _TASK.search(decorator):
-            for name in function.params:
-                if name not in FRAMEWORK_PARAMS:
-                    seeds[name] = Seed(
-                        "framework.message_consumer", "message", f"message field {name}"
-                    )
+                rules.shapes.setdefault(shape.form, []).append(shape)
+
+    def _rules(self, module: IRModule) -> _Language:
+        return self._languages.get(
+            LANGUAGE_FAMILY.get(module.language, module.language), _Language()
+        )
+
+    # --- the answer --------------------------------------------------------------------------
+
+    def of(self, path: str, function: IRFunction) -> EntryPoint | None:
+        """The entry point ``function`` of ``path`` is, or ``None``."""
+        module = self._index.modules[path]
+        rules = self._rules(module)
+        parameters = self._parameter_seeds(rules, function)
+        found = self._match(path, module, rules, function)
+        if found is None:
+            if not parameters:
+                return None
+            entry = next(iter(rules.parameters.values()))
+            return EntryPoint(HTTP_HANDLER, entry.id, function.location.start_line, parameters)
+        shape, routes = found
+        own = receiver_name(function, module.language)
+        seeds = seeds_of(shape.entry, function, routes, own) | parameters
+        return EntryPoint(shape.entry.type, shape.entry.id, function.location.start_line, seeds)
+
+    def around(self, path: str, function: IRFunction) -> EntryPoint | None:
+        """The entry point ``function`` is or is nested in (a callback of a route handler)."""
+        current: IRFunction | None = function
+        name = function.qualname
+        while name:
+            entry = self.of(path, current) if current is not None else None
+            if entry is not None:
+                return entry
+            name = name.rpartition(".")[0]
+            current = self._index.functions.get((path, name))
+        return None
+
+    def _match(
+        self, path: str, module: IRModule, rules: _Language, function: IRFunction
+    ) -> tuple[Shape, Sequence[str | None]] | None:
+        registered = self._registered.get((path, function.qualname))
+        if registered is not None:
+            return registered.shape, registered.routes
+        for decorator in function.decorators:
+            for shape in rules.shapes.get("decorated", ()):
+                if any(shape.matches_name(n) for n in _names(module, _callee(decorator))):
+                    route = _decorator_route(decorator)
+                    if _plausible(shape, route):
+                        return shape, [route]
+        if function.method_of is not None:
+            bases = self._index.base_names(path, function.method_of)
+            for shape in rules.shapes.get("method", ()):
+                base, method = shape.names
+                if shape.accepts(method, function.name) and any(
+                    shape.accepts(base, name) for name in bases
+                ):
+                    by_class = self._registered.get((path, function.method_of))
+                    return shape, by_class.routes if by_class is not None else [None]
+        for shape in rules.shapes.get("signature", ()):
+            if _signature_matches(shape, function):
+                return shape, [None]
+        return None
+
+    @staticmethod
+    def _parameter_seeds(rules: _Language, function: IRFunction) -> dict[str, Seed]:
+        """Seeds of the parameters whose decorator is a source (``@Param('id') id``)."""
+        seeds: dict[str, Seed] = {}
+        for param in function.signature if rules.parameters else ():
+            for decorator in param.decorators:
+                entry = rules.parameters.get(_callee(decorator).rsplit(".", 1)[-1])
+                if entry is None:
+                    continue
+                pipes = [PIPES[name] for name in PIPES if name in decorator]
+                seeds[param.name] = Seed(
+                    entry.id,
+                    entry.type or "http_param",
+                    f"handler parameter {param.name}",
+                    clears=pipes[0].clears if pipes else frozenset(),
+                    whole=entry.type == "http",
+                )
+        return seeds
+
+    # --- registrations -----------------------------------------------------------------------
+
+    def _find_registrations(self, path: str, module: IRModule, shapes: list[Shape]) -> None:
+        for function in module.functions if shapes else ():
+            made: dict[str, Call] = {}
+            for call in calls_of(function):
+                if call.result is not None:
+                    made[call.result.text] = call
+                names = _names(module, call.callee.text.removeprefix("new "))
+                for shape in shapes:
+                    if any(shape.matches_name(name) for name in names):
+                        self._register(path, function, call, shape, made)
+
+    def _register(
+        self, path: str, function: IRFunction, call: Call, shape: Shape, made: dict[str, Call]
+    ) -> None:
+        tokens = shape.arguments
+        at = tokens.index("$H")
+        if at and tokens[at - 1] == "...":
+            handlers = [*call.args[at - 1 :], *(value for _, value in call.kwargs)]
+        else:
+            handlers = list(call.args[at : at + 1])
+        route = None
+        if "$P" in tokens:
+            position = tokens.index("$P")
+            value = call.args[position] if position < len(call.args) else None
+            route = value.shape or "" if isinstance(value, Const) and value.kind == "str" else None
+            if not _plausible(shape, route):
+                return
+        for handler in handlers:
+            for key in self._handlers(handler, path, function, made, MAX_UNWRAP):
+                target = self._index.functions.get(key)
+                if target is not None and not _first_named(shape, target):
+                    continue
+                self._registered.setdefault(key, _Registration(shape)).routes.append(route)
+
+    def _handlers(  # noqa: PLR0911 - one return per kind of value
+        self,
+        value: Expr,
+        path: str,
+        function: IRFunction,
+        made: dict[str, Call],
+        depth: int,
+    ) -> list[FunctionKey]:
+        """The functions, or classes used as views, that ``value`` stands for."""
+        if depth == 0:
+            return []
+        if isinstance(value, Const):
+            return [(path, value.name)] if value.name is not None else []
+        if isinstance(value, Op):
+            nested = (self._handlers(o, path, function, made, depth - 1) for o in value.operands)
+            return [key for keys in nested for key in keys] if value.style == "collection" else []
+        if not isinstance(value, Place):
+            return []
+        call = made.get(value.text) if value.base.startswith("$") else None
+        if call is not None:  # View.as_view(), or a handler wrapped by a decorator call
+            wrapped = [call.receiver] if call.receiver is not None else []
+            nested = (
+                self._handlers(o, path, function, made, depth - 1) for o in (*wrapped, *call.args)
+            )
+            return [key for keys in nested for key in keys]
+        parts = parts_of(value)
+        entity = None if parts is None else self._index.resolve(parts, path, function)
+        if entity is None or entity.kind not in {"function", "class"}:
+            return []
+        return [(entity.path, entity.name)]
+
+
+# --- matching details ------------------------------------------------------------------------
+
+
+def _callee(decorator: str) -> str:
+    return re.sub(r"\s", "", decorator.partition("(")[0])
+
+
+def _names(module: IRModule, text: str) -> tuple[str, ...]:
+    """A dotted name as written and as the imports of the file resolve it."""
+    head, dot, rest = text.partition(".")
+    target = dict(module.aliases).get(head)
+    return (text,) if target is None else (text, f"{target}{dot}{rest}")
+
+
+def _decorator_route(decorator: str) -> str | None:
+    found = _DECORATOR_ROUTE.match(decorator)
+    return None if found is None else found["route"]
+
+
+def _plausible(shape: Shape, route: str | None) -> bool:
+    """Whether ``route`` can be a route, when the callee alone does not say it is one.
+
+    ``@mock.patch("a.b")`` and ``cache.get("key", fn)`` have the form of a route on any object; a
+    route text there starts with a slash or a wildcard, or is empty.
+    """
+    if shape.entry.type != HTTP_HANDLER or not shape.names[0].startswith("$"):
+        return True
+    if len(shape.names) != 2 or not shape.names[1].startswith("$"):
+        return True  # a method name such as add_url_rule is evidence enough
+    return route is not None and (not route or route.startswith(("/", "*")))
+
+
+def _first_named(shape: Shape, function: IRFunction) -> bool:
+    """Whether the first parameter has one of the names the entry lists for ``REQ``."""
+    allowed = shape.entry.names.get("REQ")
+    return allowed is None or function.params[:1] == () or function.params[0] in allowed
+
+
+def _signature_matches(shape: Shape, function: IRFunction) -> bool:
+    tokens, params = shape.names, function.params
+    if tokens and tokens[-1] == "...":
+        tokens, params = tokens[:-1], params[: len(tokens) - 1]
+    return len(tokens) == len(params) and all(map(shape.accepts, tokens, params))
+
+
+# --- seeds -----------------------------------------------------------------------------------
+
+
+def seeds_of(
+    entry: CatalogueEntry,
+    function: IRFunction,
+    routes: Sequence[str | None],
+    receiver: str | None = None,
+) -> dict[str, Seed]:
+    """The parameters of ``function`` that ``entry`` says hold outside data."""
+    rules = entry.seeds
+    if rules is None or rules.params == "none":
+        return {}
+    params = [param for param in function.signature if param.name != receiver]
+    if rules.params == "first":
+        return {
+            param.name: Seed(entry.id, rules.type, f"request parameter {param.name}", whole=True)
+            for param in params[:1]
+        }
+    if rules.params == "after_first":
+        params = params[1:]
+    known = _route_parameters(routes)
+    seeds: dict[str, Seed] = {}
+    for param in params:
+        in_route = known is not None and param.name in known
+        if rules.params == "path" and not in_route:
+            continue
+        optional = param.rest or param.default is not None
+        if rules.params == "after_first" and known and not in_route and not optional:
+            continue  # not in the route text: another caller passes it
+        if not in_route and _injected(param, rules):
+            continue
+        clears = known[param.name] if known is not None and in_route else frozenset()
+        if rules.converts and param.annotation is not None:
+            clears |= narrowed_contexts(param.annotation)
+        note = f"{_WORDS.get(rules.type, 'route parameter')} {param.name}"
+        seeds[param.name] = Seed(entry.id, rules.type, note, clears=clears)
     return seeds
+
+
+_WORDS: Final = {"cli": "command argument", "message": "message field"}
+
+
+def _injected(param: IRParam, rules: EntrySeeds) -> bool:
+    """Whether the framework, not the outside world, fills ``param``."""
+    declared = {name.rsplit(".", 1)[-1] for name in type_names(param.annotation or "")}
+    if not declared.isdisjoint(rules.skip_types):
+        return True
+    marks = set(_CALL_NAME.findall(param.default or "")[:1])
+    if (param.annotation or "").startswith(("Annotated", "typing.Annotated", "t.Annotated")):
+        marks |= set(_CALL_NAME.findall(param.annotation or ""))
+    if not marks.isdisjoint(rules.skip_defaults):
+        return True
+    return param.annotation is None and param.default is None and param.name in INJECTED_NAMES
+
+
+def _route_parameters(routes: Sequence[str | None]) -> dict[str, frozenset[str]] | None:
+    """The parameters the route texts name and the contexts their converters make harmless.
+
+    ``None`` when a route is not literal, or captures without naming, so nothing can be ruled out.
+    """
+    found: dict[str, frozenset[str]] = {}
+    for route in routes:
+        if route is None:
+            return None
+        named = {m["name"]: m["type"] for m in _ANGLE.finditer(route)}
+        named |= {m["name"]: m["type"] for m in _BRACE.finditer(route)}
+        groups = [m["name"] for m in _GROUP.finditer(route)]
+        named |= dict.fromkeys(groups)
+        if not named and "(" in route.replace("(?:", ""):
+            return None  # a regular expression with positional groups
+        for name, converter in named.items():
+            rule = CONVERTERS.get((converter or "").strip())
+            clears = rule.clears if rule is not None else frozenset()
+            found[name] = found[name] & clears if name in found else clears
+    return found

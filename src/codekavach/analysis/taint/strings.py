@@ -150,6 +150,19 @@ NARROWING_TYPES: Final[dict[str, Narrowing]] = dict.fromkeys(
 """Parameter types a framework converts to before it calls the handler. A declared type counts only
 where the framework enforces it (FastAPI, Typer); a plain TypeScript annotation does not."""
 
+CONVERTERS: Final[dict[str, Narrowing]] = {
+    "int": _NUMERIC,
+    "float": _NUMERIC,
+    "uuid": _NUMERIC,
+    "slug": Narrowing(_NUMERIC.clears, "only letters, digits, hyphens and underscores"),
+}
+"""Route converters (``<int:id>``, ``{id:int}``) that reject any other text before the handler."""
+
+PIPES: Final[dict[str, Narrowing]] = dict.fromkeys(
+    ("ParseIntPipe", "ParseFloatPipe", "ParseBoolPipe", "ParseUUIDPipe"), _NUMERIC
+)
+"""NestJS pipes that reject a value of another type before the handler is called."""
+
 
 def operation_of(op: Op) -> str | None:
     """The step note for an operator node, or ``None`` when it carries no taint (a comparison)."""

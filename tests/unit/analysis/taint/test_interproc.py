@@ -3,13 +3,12 @@
 from pathlib import Path
 
 from codekavach.analysis.taint.catalogue import Binding
-from codekavach.analysis.taint.frameworks import entry_kind, entry_seeds
 from codekavach.analysis.taint.interproc import ProjectIndex, compute_summaries, make_lookup
 from codekavach.analysis.taint.propagate import Budget, FlowWitness, propagate_bound
 from codekavach.analysis.taint.summary import FunctionSummary
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language
-from tests.support.taint import function_of, lower_source, shipped_catalogues
+from tests.support.taint import entry_point, function_of, lower_source, seeds_in, shipped_catalogues
 
 SETTINGS = TaintSettings()
 
@@ -38,7 +37,7 @@ def _flows(
         bindings[path],
         budget=Budget.of(10),
         settings=SETTINGS,
-        seeds=entry_seeds(function),
+        seeds=seeds_in(index, path, function),
         lookup=make_lookup(index, summaries, path),
     )
 
@@ -98,11 +97,12 @@ def test_a_narrowing_callee_cuts_the_flow() -> None:
 
 
 def test_entry_points_are_recognised() -> None:
-    module = lower_source(REPO["svc/views.py"], path="svc/views.py")
-    show = function_of(module, "show")
-    assert entry_kind(show) == "http_handler"
-    assert set(entry_seeds(show)) == {"account_id"}
-    assert entry_kind(function_of(module, "<module>")) is None
+    index, _, _ = _project(REPO)
+    module = index.modules["svc/views.py"]
+    entry = entry_point(index, "svc/views.py", function_of(module, "show"))
+    assert entry is not None and entry.kind == "http_handler"
+    assert set(entry.seeds) == {"account_id"}
+    assert entry_point(index, "svc/views.py", function_of(module, "<module>")) is None
 
 
 def test_recursion_terminates() -> None:

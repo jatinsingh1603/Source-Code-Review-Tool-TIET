@@ -1,0 +1,28 @@
+id: python.aiohttp
+language: python
+framework: aiohttp
+entry_points:
+  - id: python.aiohttp.add-route
+    type: http_handler
+    pattern: "$APP.$ADD($P, ..., $H)"
+    names:
+      ADD: [add_get, add_post, add_put, add_patch, add_delete, add_head, add_route]
+  - id: python.aiohttp.route-definition
+    type: http_handler
+    pattern: "aiohttp.web.$VERB($P, ..., $H)"
+    names:
+      VERB: [get, post, put, patch, delete, head, route]
+sources:
+  - {id: python.aiohttp.request-query, type: http_param, pattern: "request.query"}
+  - {id: python.aiohttp.request-match-info, type: http_param, pattern: "request.match_info"}
+  - {id: python.aiohttp.request-url-query, type: http_param, pattern: "request.rel_url.query"}
+  - {id: python.aiohttp.request-post, type: http_param, pattern: "request.post()"}
+  - {id: python.aiohttp.request-text, type: http_body, pattern: "request.text()"}
+  - {id: python.aiohttp.request-read, type: http_body, pattern: "request.read()"}
+  - {id: python.aiohttp.request-cookies, type: http_cookie, pattern: "request.cookies"}
+  - {id: python.aiohttp.request-headers, type: http_header, pattern: "request.headers"}
+  - {id: python.aiohttp.self-request-query, type: http_param, pattern: "self.request.query"}
+  - {id: python.aiohttp.self-request-match-info, type: http_param, pattern: "self.request.match_info"}
+  - {id: python.aiohttp.self-request-json, type: http_body, pattern: "self.request.json()"}
+  - {id: python.aiohttp.self-request-post, type: http_param, pattern: "self.request.post()"}
+  - {id: python.aiohttp.self-request-text, type: http_body, pattern: "self.request.text()"}

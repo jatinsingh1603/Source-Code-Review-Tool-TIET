@@ -19,7 +19,7 @@ the step cap carries ``taint.path_trimmed=true``; a sink recognised only by meth
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final
 
@@ -28,7 +28,7 @@ from codekavach.analysis.rules.pack import Catalogue, RulePack
 from codekavach.analysis.taint.cache import cache_key, catalogue_digest, lower_cached
 from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.explain import Trace, write_dump, write_summary_dump
-from codekavach.analysis.taint.frameworks import entry_seeds
+from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.interproc import (
     ProjectIndex,
     SummaryCache,
@@ -115,6 +115,7 @@ SOURCE_WORDS: Final = {
     "environment": "an environment variable",
     "stdin": "standard input",
     "network": "network input",
+    "message": "a queued message",
 }
 """Source label to the words a finding title uses; others read as "untrusted input"."""
 
@@ -149,6 +150,8 @@ def _message(flow: FlowWitness) -> str:
 def candidate_properties(flow: FlowWitness, result: PathResult) -> tuple[tuple[str, str], ...]:
     """The engine-specific properties of the candidate of ``flow``."""
     properties = [("taint.sink", flow.sink.entry.id), ("taint.source", flow.source_id)]
+    if flow.entry is not None:
+        properties.append(("taint.entry_point", flow.entry[0]))
     if flow.uncertain:
         properties.append(("taint.uncertain", "true"))
     if result.trimmed:
@@ -342,13 +345,14 @@ class AnalyseTaintStage:
             summaries = {}
         if settings.explain and ctx.state_dir is not None:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
+        entries = EntryPoints(catalogues, index, index.packages())
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
         for item in loaded:
             ctx.check_cancelled()
             lookup = make_lookup(index, summaries, item.module.path)
             for position, function in enumerate(item.module.functions):
-                flows = self._function(ctx, item, function, position, lookup, block)
+                flows = self._function(ctx, item, function, position, lookup, entries, block)
                 found.extend((item, function, position, flow) for flow in flows)
         kept = self._cap(found, settings.max_paths_per_sink)
         candidates: list[Candidate] = []
@@ -399,6 +403,7 @@ class AnalyseTaintStage:
         function: IRFunction,
         index: int,
         lookup: SummaryLookup,
+        entries: EntryPoints,
         block: bool,
     ) -> list[FlowWitness]:
         settings = ctx.config.taint
@@ -409,16 +414,20 @@ class AnalyseTaintStage:
             return []
         trace = Trace()
         try:
+            entry = entries.of(item.module.path, function)
             flows = propagate_bound(
                 function,
                 item.binding,
                 budget=Budget.of(settings.timeout_seconds),
                 settings=settings,
                 observe=trace.record if settings.explain else None,
-                seeds=entry_seeds(function),
+                seeds=entry.seeds if entry is not None else None,
                 lookup=lookup,
                 block_unknown=block,
             )
+            around = entries.around(item.module.path, function) if flows else None
+            if around is not None:
+                flows = [replace(flow, entry=(around.kind, around.line)) for flow in flows]
             if settings.explain and ctx.state_dir is not None:
                 write_dump(ctx.state_dir, file.sha256, function, flows, trace)
             return flows

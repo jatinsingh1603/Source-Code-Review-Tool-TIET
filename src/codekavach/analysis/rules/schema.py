@@ -26,7 +26,7 @@ from codekavach.analysis.rules.dsl import (
     RuleMeta,
     TaintSpec,
 )
-from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry, PackManifest
+from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry, EntrySeeds, PackManifest
 
 ROOT: Final = Path(__file__).resolve().parents[4]
 SCHEMA_DIR: Final = ROOT / "docs" / "schemas" / "rules"
@@ -46,6 +46,7 @@ REFERENCE_MODELS: Final[tuple[type[BaseModel], ...]] = (
     PackManifest,
     Catalogue,
     CatalogueEntry,
+    EntrySeeds,
 )
 FIELD_NOTES: Final[dict[str, str]] = {
     "RuleDef.id": "Unique id, `<language>.<class>.<specific>`, for example `python.sqli.cursor-execute-concat`.",
@@ -115,7 +116,15 @@ FIELD_NOTES: Final[dict[str, str]] = {
     "CatalogueEntry.arg": "Index of the dangerous argument of a sink.",
     "CatalogueEntry.context": "Output context of a sink: html, html_attr, js, css, url, sql, shell, path, ldap, xpath, xml, header, log, template or deserialisation.",
     "CatalogueEntry.covers": "Contexts a sanitiser is adequate for; a sanitiser covers a sink only when the sink context is listed.",
+    "CatalogueEntry.names": "For an entry-point pattern, the names a metavariable may stand for, for example `{VERB: [get, post]}`.",
+    "CatalogueEntry.requires": "Packages of which the project must import at least one for the entry to apply; empty for always.",
+    "CatalogueEntry.seeds": "For an entry point, the parameters that hold outside data (see `EntrySeeds`).",
     "CatalogueEntry.description": "What the entry is.",
+    "EntrySeeds.params": "`none`, `path` (named in the route text), `first` (the request object), `after_first` or `all`.",
+    "EntrySeeds.type": "Source kind the seeded parameters get, such as `http_param`.",
+    "EntrySeeds.skip_types": "Annotations of parameters the framework fills itself, such as `Request`.",
+    "EntrySeeds.skip_defaults": "Default calls that mark an injected parameter, such as `Depends`.",
+    "EntrySeeds.converts": "True when the framework converts a value to its annotated type before the call.",
 }
 
 

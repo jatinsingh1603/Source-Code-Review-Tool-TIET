@@ -2,7 +2,26 @@ id: python.fastapi
 language: python
 framework: fastapi
 entry_points:
-  - {id: python.fastapi.route, type: http_handler, pattern: "@$APP.get(...)\ndef $F(...): ..."}
+  - id: python.fastapi.route
+    type: http_handler
+    pattern: "@$APP.$VERB(...)\ndef $F(...): ..."
+    names:
+      VERB: [get, post, put, patch, delete, head, options, trace, api_route, websocket]
+    seeds:
+      params: all
+      converts: true
+      skip_types:
+        - Request
+        - Response
+        - HTTPConnection
+        - WebSocket
+        - BackgroundTasks
+        - SecurityScopes
+        - Session
+        - AsyncSession
+        - scoped_session
+      skip_defaults: [Depends, Security]
+  - {id: python.fastapi.add-api-route, type: http_handler, pattern: "$APP.add_api_route($P, $H, ...)", seeds: {params: all, converts: true, skip_types: [Request, Response, HTTPConnection, WebSocket, BackgroundTasks, SecurityScopes, Session, AsyncSession, scoped_session], skip_defaults: [Depends, Security]}}
 sources:
   - {id: python.fastapi.query-params, type: http_param, pattern: "request.query_params"}
   - {id: python.fastapi.request-json, type: http_body, pattern: "request.json()"}

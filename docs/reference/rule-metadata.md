@@ -129,6 +129,10 @@ imports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the ou
 of a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.
 ``kind`` is taken from the section of the catalogue file the entry is listed in.
 
+``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``
+limits an entry to projects that import one of the listed packages. The taint engine reads both,
+and ``seeds`` for the parameters of an entry point.
+
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | `str` | yes | Entry id, referenced from rules and taint specs. |
@@ -139,7 +143,28 @@ of a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on 
 | `arg` | `int | None` | no | Index of the dangerous argument of a sink. |
 | `context` | `str | None` | no | Output context of a sink: html, html_attr, js, css, url, sql, shell, path, ldap, xpath, xml, header, log, template or deserialisation. |
 | `covers` | `tuple[str, ...]` | no | Contexts a sanitiser is adequate for; a sanitiser covers a sink only when the sink context is listed. |
+| `names` | `dict[str, tuple[str, ...]]` | no | For an entry-point pattern, the names a metavariable may stand for, for example `{VERB: [get, post]}`. |
+| `requires` | `tuple[str, ...]` | no | Packages of which the project must import at least one for the entry to apply; empty for always. |
+| `seeds` | `EntrySeeds | None` | no | For an entry point, the parameters that hold outside data (see `EntrySeeds`). |
 | `description` | `str` | no | What the entry is. |
+
+## EntrySeeds
+
+Which parameters of an entry point hold outside data when the framework calls it.
+
+``params``: ``none``; ``path``, those the route text names; ``first``, the request object;
+``after_first``, those after the request object; ``all``, every one the framework does not
+fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
+mark a parameter the framework fills. ``converts`` says that the framework converts a value to
+its annotated type before the call, so an ``int`` parameter holds a number.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `params` | `Literal[none, path, first, after_first, all]` | no | `none`, `path` (named in the route text), `first` (the request object), `after_first` or `all`. |
+| `type` | `str` | no | Source kind the seeded parameters get, such as `http_param`. |
+| `skip_types` | `tuple[str, ...]` | no | Annotations of parameters the framework fills itself, such as `Request`. |
+| `skip_defaults` | `tuple[str, ...]` | no | Default calls that mark an injected parameter, such as `Depends`. |
+| `converts` | `bool` | no | True when the framework converts a value to its annotated type before the call. |
 
 ## Example
 

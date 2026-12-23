@@ -2,11 +2,34 @@ id: javascript.koa
 language: javascript
 framework: koa
 entry_points:
-  - {id: javascript.koa.route, type: http_handler, pattern: "$R.get($P, $H)"}
+  - id: javascript.koa.route
+    type: http_handler
+    pattern: "$R.$VERB($P, ..., $H)"
+    names:
+      VERB: [get, post, put, patch, delete, del, all, options, head, use]
+      REQ: [ctx, context, c]
+    requires: [koa, koa-router, "@koa/router"]
+    seeds: {params: first}
+  - id: javascript.koa.middleware
+    type: http_handler
+    pattern: "function $F($CTX, $NEXT) { ... }"
+    names:
+      CTX: [ctx, context]
+      NEXT: [next]
+    seeds: {params: first}
+  - id: javascript.koa.handler
+    type: http_handler
+    pattern: "function $F($CTX) { ... }"
+    names:
+      CTX: [ctx]
+    requires: [koa, koa-router, "@koa/router"]
+    seeds: {params: first}
 sources:
   - {id: javascript.koa.ctx-query, type: http_param, pattern: "ctx.query"}
   - {id: javascript.koa.ctx-params, type: http_param, pattern: "ctx.params"}
   - {id: javascript.koa.ctx-request-body, type: http_body, pattern: "ctx.request.body"}
+  - {id: javascript.koa.ctx-request-query, type: http_param, pattern: "ctx.request.query"}
+  - {id: javascript.koa.ctx-headers, type: http_header, pattern: "ctx.headers"}
 sinks:
   - {id: javascript.sink.redirect.ctx-redirect, symbol: koa.Context.redirect, arg: 0, context: url}
   - {id: javascript.sink.path.ctx-attachment, symbol: koa.Context.attachment, arg: 0, context: path}

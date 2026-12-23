@@ -5,7 +5,6 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from codekavach.analysis.taint.catalogue import Binding
-from codekavach.analysis.taint.frameworks import entry_seeds
 from codekavach.analysis.taint.interproc import (
     ProjectIndex,
     compute_summaries,
@@ -16,7 +15,7 @@ from codekavach.analysis.taint.propagate import Budget, FlowWitness, propagate_b
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language
 from tests.support.perf import assert_within_budget, measure
-from tests.support.taint import function_of, lower_source, shipped_catalogues
+from tests.support.taint import function_of, lower_source, seeds_in, shipped_catalogues
 
 SETTINGS = TaintSettings()
 
@@ -37,7 +36,7 @@ def _analyse(
         bindings[path],
         budget=Budget.of(10),
         settings=config,
-        seeds=entry_seeds(target),
+        seeds=seeds_in(index, path, target),
         lookup=make_lookup(index, summaries, path),
         block_unknown=block,
     )

@@ -33,6 +33,13 @@ from codekavach.core.models import Location, TaintPath, TaintRole, TaintStep
 from codekavach.core.models.taint import MAX_NOTE_LENGTH
 
 MAX_SYMBOL: Final = 512
+ENTRY_WORDS: Final = {
+    "http_handler": "route handler",
+    "message_consumer": "message consumer",
+    "scheduled_task": "scheduled task",
+    "cli_entry": "command-line entry point",
+}
+"""Entry-point kind to the words the first step of a path uses for it."""
 _log = get_logger("codekavach.analysis.taint.path")
 
 
@@ -83,6 +90,11 @@ def _taint_step(step: Step, witness: FlowWitness, symbol: str | None) -> TaintSt
 
 def _steps(witness: FlowWitness, symbol: str | None) -> list[TaintStep]:
     steps = [_taint_step(step, witness, symbol) for step in witness.steps]
+    if witness.entry is not None and steps:
+        kind, line = witness.entry
+        where = f"from the {ENTRY_WORDS.get(kind, 'entry point')} at line {line}"
+        note = f"{steps[0].note or 'source'}; {where}"[:MAX_NOTE_LENGTH]
+        steps[0] = steps[0].model_copy(update={"note": note})
     steps.append(
         TaintStep(
             location=_located(witness.sink_location, witness.sink_symbol or symbol),

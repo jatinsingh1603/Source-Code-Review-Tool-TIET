@@ -2,12 +2,57 @@ id: python.django
 language: python
 framework: django
 entry_points:
-  - {id: python.django.view, type: http_handler, pattern: "def $F(request, ...): ..."}
+  - {id: python.django.view, type: http_handler, pattern: "django.urls.path($P, $H, ...)", seeds: {params: after_first}}
+  - {id: python.django.re-path, type: http_handler, pattern: "django.urls.re_path($P, $H, ...)", seeds: {params: after_first}}
+  - {id: python.django.url, type: http_handler, pattern: "django.conf.urls.url($P, $H, ...)", seeds: {params: after_first}}
+  - id: python.django.class-view
+    type: http_handler
+    pattern: "class $C($BASE):\n    def $VERB(self, request, ...): ..."
+    names:
+      BASE:
+        - View
+        - TemplateView
+        - RedirectView
+        - ListView
+        - DetailView
+        - FormView
+        - CreateView
+        - UpdateView
+        - DeleteView
+        - APIView
+        - GenericAPIView
+        - ListAPIView
+        - CreateAPIView
+        - RetrieveAPIView
+        - UpdateAPIView
+        - DestroyAPIView
+        - ListCreateAPIView
+        - RetrieveUpdateAPIView
+        - RetrieveDestroyAPIView
+        - RetrieveUpdateDestroyAPIView
+        - ViewSet
+        - GenericViewSet
+        - ModelViewSet
+        - ReadOnlyModelViewSet
+      VERB: [get, post, put, patch, delete, head, options, dispatch, list, create, retrieve, update, partial_update, destroy]
+    seeds: {params: after_first}
+  - {id: python.django.api-view, type: http_handler, pattern: "@api_view(...)\ndef $F(request, ...): ...", seeds: {params: after_first}}
+  - {id: python.django.action, type: http_handler, pattern: "@action(...)\ndef $F(self, request, ...): ...", seeds: {params: after_first}}
 sources:
   - {id: python.django.request-get, type: http_param, pattern: "request.GET"}
   - {id: python.django.request-post, type: http_param, pattern: "request.POST"}
   - {id: python.django.request-body, type: http_body, pattern: "request.body"}
   - {id: python.django.request-cookies, type: http_cookie, pattern: "request.COOKIES"}
+  - {id: python.django.request-files, type: http_upload, pattern: "request.FILES"}
+  - {id: python.django.request-meta, type: http_header, pattern: "request.META"}
+  - {id: python.django.rest-data, type: http_body, pattern: "request.data"}
+  - {id: python.django.rest-query-params, type: http_param, pattern: "request.query_params"}
+  - {id: python.django.self-request-get, type: http_param, pattern: "self.request.GET"}
+  - {id: python.django.self-request-post, type: http_param, pattern: "self.request.POST"}
+  - {id: python.django.self-request-body, type: http_body, pattern: "self.request.body"}
+  - {id: python.django.self-request-cookies, type: http_cookie, pattern: "self.request.COOKIES"}
+  - {id: python.django.self-rest-data, type: http_body, pattern: "self.request.data"}
+  - {id: python.django.self-rest-query-params, type: http_param, pattern: "self.request.query_params"}
 sinks:
   - {id: python.sink.html.mark-safe, symbol: django.utils.safestring.mark_safe, arg: 0, context: html}
   - {id: python.sink.redirect.django-redirect, symbol: django.shortcuts.redirect, arg: 0, context: url}

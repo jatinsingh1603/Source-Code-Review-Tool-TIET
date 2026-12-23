@@ -75,7 +75,6 @@ ANY_CONTEXT: Final = "*"
 VALIDATORS: Final = frozenset({"includes", "has", "contains", "__contains__"})
 PARAM_PREFIX: Final = "param:"
 ATTRIBUTE_PREFIX: Final = "self:"
-REQUEST_SEED: Final = "framework.request@"
 MUTATORS: Final = frozenset(
     {"append", "add", "extend", "update", "insert", "push", "unshift", "setdefault", "appendleft",
      "put", "set"}
@@ -89,6 +88,7 @@ class Seed(NamedTuple):
     label: str
     note: str
     clears: frozenset[str] = frozenset()  # contexts the framework's conversion makes harmless
+    whole: bool = False  # the request object, of which a source entry may name a part
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +143,7 @@ class FlowWitness:
     covered: frozenset[str] = frozenset()
     depth: int = 0
     sink_symbol: str | None = None
+    entry: tuple[str, int] | None = None  # the kind and line of the entry point it starts in
 
     @property
     def sort_key(self) -> tuple[int, int, str]:
@@ -164,6 +165,7 @@ class _Run:
     block_unknown: bool = False
     max_depth: int = MAX_DEPTH
     validators: dict[str, frozenset[str]] = field(default_factory=dict)
+    whole_requests: set[str] = field(default_factory=set)
 
 
 def propagate(
@@ -259,6 +261,8 @@ def _initial_state(run: _Run) -> TaintState:
     location = run.function.location
     for name, seed in run.seeds.items():
         origin = f"{seed.key}@{location.start_line}:{location.start_col}"
+        if seed.whole:
+            run.whole_requests.add(origin)
         step = Step(
             TaintRole.SOURCE,
             location.model_copy(update={"symbol": run.function.qualname}),
@@ -427,7 +431,7 @@ def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Fac
     entry = run.binding.source_for_place(place)
     if entry is not None:
         # the catalogue names this exact request value: it replaces the whole-request seed
-        facts = {o: f for o, f in facts.items() if not o.startswith(REQUEST_SEED)}
+        facts = {o: f for o, f in facts.items() if o not in run.whole_requests}
         facts = merge(facts, _source_fact(entry, location, place.text))
     return facts
 

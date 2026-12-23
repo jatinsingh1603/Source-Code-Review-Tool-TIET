@@ -1,6 +1,9 @@
 id: javascript.node
 language: javascript
 framework: node
+entry_points:
+  - {id: javascript.node.cron, type: scheduled_task, pattern: "$CRON.schedule($E, $H)", requires: [node-cron, cron]}
+  - {id: javascript.node.schedule-job, type: scheduled_task, pattern: "$S.scheduleJob(..., $H)", requires: [node-schedule]}
 sources:
   - {id: javascript.source.argv, type: cli, symbol: process.argv}
   - {id: javascript.source.env, type: environment, symbol: process.env}

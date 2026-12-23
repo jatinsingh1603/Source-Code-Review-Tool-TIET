@@ -2,7 +2,7 @@
   "$defs": {
     "CatalogueEntry": {
       "additionalProperties": false,
-      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.",
+      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.\n\n``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``\nlimits an entry to projects that import one of the listed packages. The taint engine reads both,\nand ``seeds`` for the parameters of an entry point.",
       "properties": {
         "arg": {
           "anyOf": [
@@ -63,6 +63,17 @@
           ],
           "default": null
         },
+        "names": {
+          "additionalProperties": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxProperties": 8,
+          "title": "Names",
+          "type": "object"
+        },
         "pattern": {
           "anyOf": [
             {
@@ -75,6 +86,26 @@
           ],
           "default": null,
           "title": "Pattern"
+        },
+        "requires": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32,
+          "title": "Requires",
+          "type": "array"
+        },
+        "seeds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EntrySeeds"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "symbol": {
           "anyOf": [
@@ -112,6 +143,55 @@
       ],
       "title": "CatalogueKind",
       "type": "string"
+    },
+    "EntrySeeds": {
+      "additionalProperties": false,
+      "description": "Which parameters of an entry point hold outside data when the framework calls it.\n\n``params``: ``none``; ``path``, those the route text names; ``first``, the request object;\n``after_first``, those after the request object; ``all``, every one the framework does not\nfill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that\nmark a parameter the framework fills. ``converts`` says that the framework converts a value to\nits annotated type before the call, so an ``int`` parameter holds a number.",
+      "properties": {
+        "converts": {
+          "default": false,
+          "title": "Converts",
+          "type": "boolean"
+        },
+        "params": {
+          "default": "none",
+          "enum": [
+            "none",
+            "path",
+            "first",
+            "after_first",
+            "all"
+          ],
+          "title": "Params",
+          "type": "string"
+        },
+        "skip_defaults": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Skip Defaults",
+          "type": "array"
+        },
+        "skip_types": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 64,
+          "title": "Skip Types",
+          "type": "array"
+        },
+        "type": {
+          "default": "http_param",
+          "maxLength": 32,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "title": "EntrySeeds",
+      "type": "object"
     }
   },
   "$id": "urn:codekavach:schema:rules-catalogue:1",

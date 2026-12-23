@@ -1,0 +1,15 @@
+id: python.tasks
+language: python
+framework: tasks
+entry_points:
+  - {id: python.tasks.shared-task, type: message_consumer, pattern: "@shared_task(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.task, type: message_consumer, pattern: "@task(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.app-task, type: message_consumer, pattern: "@$APP.task(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.app-shared-task, type: message_consumer, pattern: "@$APP.shared_task(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.actor, type: message_consumer, pattern: "@actor(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.broker-actor, type: message_consumer, pattern: "@$APP.actor(...)\ndef $F(...): ...", seeds: {params: all, type: message}}
+  - {id: python.tasks.scheduled-job, type: scheduled_task, pattern: "@$S.scheduled_job(...)\ndef $F(...): ..."}
+  - {id: python.tasks.periodic-task, type: scheduled_task, pattern: "@periodic_task(...)\ndef $F(...): ..."}
+  - {id: python.tasks.app-periodic-task, type: scheduled_task, pattern: "@$APP.periodic_task(...)\ndef $F(...): ..."}
+  - {id: python.tasks.add-job, type: scheduled_task, pattern: "$S.add_job($H, ...)", requires: [apscheduler]}
+  - {id: python.tasks.schedule-do, type: scheduled_task, pattern: "$S.do($H, ...)", requires: [schedule]}

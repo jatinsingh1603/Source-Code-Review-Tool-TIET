@@ -56,6 +56,37 @@ vocabulary: `html`, `html_attr`, `js`, `css`, `url`, `sql`, `shell`, `path`, `ld
 sanitiser that does *not* cover that context; the candidate then carries
 `sanitiser.inadequate` and `sanitiser.required_context`.
 
+### Entry points: which functions a framework calls
+
+An `entry_points` entry tells the taint engine that a framework calls a function, and which of its
+parameters then hold outside data. `type` is `http_handler`, `message_consumer`, `scheduled_task`
+or `cli_entry`; the first step of a path that starts there says so, for example "from the route
+handler at line 12", and the candidate carries `taint.entry_point`. The `pattern` has one of these
+forms:
+
+| Form | Example |
+|---|---|
+| decorated function | `"@$APP.route(...)\ndef $F(...): ..."`, or `"@$VERB(...)\n$M(...) { ... }"` for TypeScript |
+| method of a class with a known base | `"class $C($BASE):\n    def $VERB(self, request, ...): ..."` |
+| registration of a handler `$H` for a route `$P` | `"django.urls.path($P, $H, ...)"`, `"$R.$VERB($P, ..., $H)"` |
+| signature | `"function $F($REQ, $RES, ...) { ... }"` |
+
+`names` lists what a metavariable may stand for (`{VERB: [get, post]}`), and `requires` limits the
+entry to projects that import one of the listed packages. A registered handler is followed through
+imports, `View.as_view()` and a wrapping call such as `login_required(view)`. `seeds.params` chooses
+the parameters:
+
+* `path`: those the route text names, as in Flask;
+* `after_first`: those after the request object, as in Django;
+* `first`: the request object itself, as in Express and Koa;
+* `all`: every parameter except those the framework fills, which `skip_types` (annotations) and
+  `skip_defaults` (calls such as `Depends`) describe, as in FastAPI.
+
+A typed route converter (`<int:id>`) and, with `converts: true`, a numeric annotation make the value
+harmless in a query and a command. A TypeScript annotation does not, because nothing checks it at
+run time; a NestJS `ParseIntPipe` does. A source `pattern` of the form `"@Param(...) $X"` marks a
+parameter by its own decorator. A pattern of no known form is reported in the log and has no effect.
+
 Authoring helpers beyond E16-02: a catalogue id ending in `.*` selects every entry with that
 prefix (`python.sink.shell.*`); the kinds `parameter`, `request_derived`, `dynamic_string` and
 `constant_binding` (a literal, or a name assigned exactly one literal); `function_regex` on a

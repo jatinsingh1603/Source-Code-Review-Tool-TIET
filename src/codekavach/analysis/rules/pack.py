@@ -13,7 +13,7 @@ every operating system and for any file order or line ending.
 
 import re
 from enum import StrEnum
-from typing import ClassVar, Final, Self
+from typing import ClassVar, Final, Literal, Self
 
 from pydantic import Field, model_validator
 
@@ -52,6 +52,23 @@ CONTEXTS: Final = (
 _SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_$-]*(\.[A-Za-z_][A-Za-z0-9_$-]*)*$")
 
 
+class EntrySeeds(_RuleModel):
+    """Which parameters of an entry point hold outside data when the framework calls it.
+
+    ``params``: ``none``; ``path``, those the route text names; ``first``, the request object;
+    ``after_first``, those after the request object; ``all``, every one the framework does not
+    fill itself. ``skip_types`` and ``skip_defaults`` name the annotations and default calls that
+    mark a parameter the framework fills. ``converts`` says that the framework converts a value to
+    its annotated type before the call, so an ``int`` parameter holds a number.
+    """
+
+    params: Literal["none", "path", "first", "after_first", "all"] = "none"
+    type: str = Field(default="http_param", max_length=32)
+    skip_types: tuple[str, ...] = Field(default=(), max_length=64)
+    skip_defaults: tuple[str, ...] = Field(default=(), max_length=64)
+    converts: bool = False
+
+
 class CatalogueEntry(_RuleModel):
     """One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.
 
@@ -59,6 +76,10 @@ class CatalogueEntry(_RuleModel):
     imports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context
     of a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.
     ``kind`` is taken from the section of the catalogue file the entry is listed in.
+
+    ``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``
+    limits an entry to projects that import one of the listed packages. The taint engine reads both,
+    and ``seeds`` for the parameters of an entry point.
     """
 
     id: str = Field(pattern=RULE_ID_PATTERN, max_length=128)
@@ -69,6 +90,9 @@ class CatalogueEntry(_RuleModel):
     arg: int | None = Field(default=None, ge=0, le=32)
     context: str | None = Field(default=None, max_length=32)
     covers: tuple[str, ...] = Field(default=(), max_length=len(CONTEXTS))
+    names: dict[str, tuple[str, ...]] = Field(default_factory=dict, max_length=8)
+    requires: tuple[str, ...] = Field(default=(), max_length=32)
+    seeds: EntrySeeds | None = None
     description: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")

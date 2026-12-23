@@ -30,7 +30,6 @@ import pytest
 from codekavach import __version__
 from codekavach.analysis.rules.loader import load_pack
 from codekavach.analysis.taint.catalogue import Binding
-from codekavach.analysis.taint.frameworks import entry_seeds
 from codekavach.analysis.taint.interproc import ProjectIndex, compute_summaries, make_lookup
 from codekavach.analysis.taint.propagate import Budget, propagate_bound
 from codekavach.analysis.taint.stage import candidates_for
@@ -38,7 +37,7 @@ from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Candidate, Language
 from codekavach.core.models.text import split_lines
 from tests.support.kavachbank import FIXTURE_ROOT, load_manifest, load_negative_controls
-from tests.support.taint import lower_source
+from tests.support.taint import lower_source, seeds_in
 
 ROOT = Path(__file__).resolve().parents[3]
 RESULTS = ROOT / "docs" / "research" / "results" / "taint-precision-recall-kavachbank.json"
@@ -77,7 +76,7 @@ def analyse_project() -> list[Candidate]:
                 bindings[relative],
                 budget=Budget.of(10),
                 settings=SETTINGS,
-                seeds=entry_seeds(function),
+                seeds=seeds_in(index, relative, function),
                 lookup=lookup,
             )
             found.extend(

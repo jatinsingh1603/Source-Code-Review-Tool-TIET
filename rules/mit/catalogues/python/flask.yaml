@@ -2,7 +2,15 @@ id: python.flask
 language: python
 framework: flask
 entry_points:
-  - {id: python.flask.route, type: http_handler, pattern: "@$APP.route(...)\ndef $F(...): ..."}
+  - {id: python.flask.route, type: http_handler, pattern: "@$APP.route(...)\ndef $F(...): ...", seeds: {params: path}}
+  - {id: python.flask.add-url-rule, type: http_handler, pattern: "$APP.add_url_rule($P, ..., $H)", seeds: {params: path}}
+  - id: python.flask.method-view
+    type: http_handler
+    pattern: "class $C($BASE):\n    def $VERB(self, ...): ..."
+    names:
+      BASE: [MethodView, Resource]
+      VERB: [get, post, put, patch, delete, head, options]
+    seeds: {params: all}
 sources:
   - {id: python.flask.request-args, type: http_param, symbol: flask.request.args}
   - {id: python.flask.request-form, type: http_param, symbol: flask.request.form}

@@ -1,0 +1,17 @@
+id: python.cli
+language: python
+framework: cli
+entry_points:
+  - id: python.cli.typer-command
+    type: cli_entry
+    pattern: "@$CLI.$KIND(...)\ndef $F(...): ..."
+    names:
+      KIND: [command, callback]
+    requires: [typer]
+    seeds: {params: all, type: cli, converts: true, skip_types: [Context, CallbackParam]}
+  - id: python.cli.click-command
+    type: cli_entry
+    pattern: "@$CLI.$KIND(...)\ndef $F(...): ..."
+    names:
+      KIND: [command, group]
+    seeds: {params: all, type: cli, skip_types: [Context]}

@@ -2,7 +2,20 @@ id: javascript.express
 language: javascript
 framework: express
 entry_points:
-  - {id: javascript.express.route, type: http_handler, pattern: "$APP.get($P, $H)"}
+  - id: javascript.express.route
+    type: http_handler
+    pattern: "$APP.$VERB($P, ..., $H)"
+    names:
+      VERB: [get, post, put, patch, delete, all, options, head, use]
+      REQ: [req, request, _req]
+    seeds: {params: first}
+  - id: javascript.express.handler
+    type: http_handler
+    pattern: "function $F($REQ, $RES, ...) { ... }"
+    names:
+      REQ: [req, request]
+      RES: [res, response, reply, next]
+    seeds: {params: first}
 sources:
   - {id: javascript.express.req-query, type: http_param, pattern: "req.query"}
   - {id: javascript.express.req-params, type: http_param, pattern: "req.params"}
