@@ -32,7 +32,7 @@ commit.
 | `sync-issues` | `false` | Write one issue per finding (needs `issues: write` and `GITHUB_TOKEN` in `env`) |
 
 Outputs: `scan-id`, `findings-count`, `highest-severity`, `sarif-path`, `report-path` (the HTML
-report), `complete` (`true` when every stage of the scan worked) and `outcome`. Code scanning closes
+report), `complete` (`true` when every stage and engine of the scan worked) and `outcome`. Code scanning closes
 the alerts an upload does not repeat, so `upload-sarif` uploads only a complete scan.
 
 ## When the job fails
@@ -43,7 +43,7 @@ The last step of the action lets the job pass only when `outcome` is `passed`:
 |---|---|---|
 | `passed` | The scan is complete and no open finding reaches `fail-on` | passes |
 | `failed` | An open finding is at or above `fail-on` | fails |
-| `incomplete` | A stage of the scan failed, so something was not looked for; the job summary names it | fails, also with `fail-on: none` |
+| `incomplete` | A stage of the scan failed, or an external engine did not finish or is not installed although `engines.enabled` names it, so something was not looked for; the job summary names it | fails, also with `fail-on: none` |
 | empty | The scan or reading its result failed, or an input has a value that does not exist | fails |
 
 ## Secrets and consent
