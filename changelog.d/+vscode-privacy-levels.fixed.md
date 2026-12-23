@@ -1,0 +1,1 @@
+The VS Code extension describes the privacy levels correctly and lists them from the strictest to the most open, in the picker and in the settings. It had presented L1 as "Heavily abstracted", although L1 sends whole files with only secrets and personal data replaced, and L4 as redacted code, although L4 sends none.

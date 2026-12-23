@@ -15,9 +15,21 @@ the egress ledger.
 |---|---|
 | CodeKavach: Scan Workspace | Runs `codekavach scan` then loads the findings |
 | CodeKavach: Reload Findings From Last Scan | Reads the stored scan without scanning |
-| CodeKavach: Set Privacy Level | Chooses L0 to L4 (saved in user settings) |
+| CodeKavach: Set Privacy Level | Chooses the level, strictest first (saved in user settings) |
 | CodeKavach: Show Finding Details | Detail webview (also opens from the tree) |
 | CodeKavach: Open Dashboard | Opens the web dashboard (`codekavach.dashboardUrl`) |
+
+## Privacy levels
+
+The numbers are not the order. From the strictest to the most open:
+
+| Level | What an LLM provider may receive |
+|---|---|
+| L0 | Nothing |
+| L4 | Abstract facts and one question, no line of code |
+| L3 (default) | The minimal slice around a finding, with secrets and personal data replaced and names pseudonymised |
+| L2 | The whole files of a finding, replaced and pseudonymised in the same way |
+| L1 | The whole files with only secrets, personal data and listed terms replaced; your own names and logic are visible |
 
 Requires the `codekavach` command on the PATH (or set `codekavach.executable`). The extension
 calls the CLI with `--json` and uses `codekavach findings`; it never reads the vault.

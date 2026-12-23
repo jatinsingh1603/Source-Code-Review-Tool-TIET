@@ -50,10 +50,17 @@
         },
         "codekavach.privacyLevel": {
           "type": "string",
-          "enum": ["L0", "L1", "L2", "L3", "L4"],
+          "enum": ["L0", "L4", "L3", "L2", "L1"],
+          "enumDescriptions": [
+            "Nothing leaves the machine; no payload is built.",
+            "Abstract facts from a closed vocabulary and one question; no code line.",
+            "Placeholders plus pseudonyms on the minimal slice around the candidate.",
+            "Placeholders plus pseudonymised identifiers, on every file of the candidate, whole.",
+            "Typed placeholders for secrets, personal data and domain terms; whole files, code otherwise intact."
+          ],
           "default": "L3",
           "scope": "machine",
-          "description": "What may leave your machine when an LLM provider is used. User settings only; a workspace cannot override it."
+          "description": "What may leave your machine when an LLM provider is used, strictest first; the numbers are not the order. User settings only; a workspace cannot override it."
         },
         "codekavach.provider": {
           "type": "string",

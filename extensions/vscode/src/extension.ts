@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import * as path from "path";
 import { Finding, ScanData, Settings, Severity, load, scan } from "./findings";
+import { DEFAULT_LEVEL, LEVELS, PLACEHOLDER } from "./levels";
 import { showFinding } from "./webview";
 
 const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -9,7 +10,7 @@ function settings(): Settings {
   const c = vscode.workspace.getConfiguration("codekavach");
   return {
     executable: c.get<string>("executable", "codekavach"),
-    privacyLevel: c.get<string>("privacyLevel", "L3"),
+    privacyLevel: c.get<string>("privacyLevel", DEFAULT_LEVEL),
     provider: c.get<string>("provider", ""),
   };
 }
@@ -132,14 +133,13 @@ export function activate(context: vscode.ExtensionContext): void {
       if (f) showFinding(f);
     }),
     vscode.commands.registerCommand("codekavach.setPrivacyLevel", async () => {
-      const levels = [
-        { label: "L0", description: "Local only, nothing leaves the machine" },
-        { label: "L1", description: "Heavily abstracted" },
-        { label: "L2", description: "Pseudonymised, minimal slices" },
-        { label: "L3", description: "Pseudonymised slices (default)" },
-        { label: "L4", description: "Redacted code with more context" },
-      ];
-      const pick = await vscode.window.showQuickPick(levels, { placeHolder: "Privacy level for LLM requests" });
+      const current = settings().privacyLevel;
+      const levels = LEVELS.map(({ label, description }) => ({
+        label,
+        description: [label === current ? "current" : "", label === DEFAULT_LEVEL ? "default" : ""].filter(Boolean).join(", "),
+        detail: description,
+      }));
+      const pick = await vscode.window.showQuickPick(levels, { placeHolder: PLACEHOLDER });
       if (pick) {
         await vscode.workspace.getConfiguration("codekavach").update("privacyLevel", pick.label, vscode.ConfigurationTarget.Global);
       }
