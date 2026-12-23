@@ -45,9 +45,11 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
         keys.PAYLOAD_INDEX,
         keys.POLICY_DECISIONS,
         keys.FACT_RECORDS,
+        keys.CONTEXT_SERVICE,
     }
     assert info.category is StageCategory.PRIVACY
-    assert set(info.transient_provides) == {keys.PAYLOADS_SANITISED}
+    assert set(info.transient_provides) == {keys.PAYLOADS_SANITISED, keys.CONTEXT_SERVICE}
+    assert keys.CONTEXT_SERVICE in keys.RAW_CODE_KEYS  # so no LLM stage may read it
 
 
 def test_the_review_stage_reads_sanitised_payloads_and_no_raw_code() -> None:
