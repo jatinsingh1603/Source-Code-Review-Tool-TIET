@@ -280,7 +280,7 @@
   "integrationsPage.github_action": "GitHub Action",
   "integrationsPage.integrations": "Integrations",
   "integrationsPage.issues_through_the_rest_api": "Issues through the REST API · token reference on the server",
-  "integrationsPage.lets_a_local_coding_assistant": "Lets a local coding assistant query findings and the ledger. Read-only, no vault access (I3).",
+  "integrationsPage.lets_a_local_coding_assistant": "Lets a local coding assistant query findings and the ledger. Read-only, no vault access (I3). It answers when integrations.mcp.enabled is true in your configuration.",
   "integrationsPage.local_mcp_server": "Local MCP server",
   "integrationsPage.maps_to": "Maps to",
   "integrationsPage.pre_commit_hook": "Pre-commit hook",

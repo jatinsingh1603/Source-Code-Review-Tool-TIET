@@ -15,15 +15,20 @@ permissions:
 jobs:
   scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@6942e7b5650592e1eb14adc8312e2b47433bbeaf # main, 2026-12-24
         id: ck
         with:
           privacy-level: L3
           provider: none
           fail-on: high
-          upload-sarif: true`;
+          # A pull request from a fork gets a read-only token, which cannot upload.
+          upload-sarif: \${{ !github.event.pull_request.head.repo.fork }}`;
 
 const PRECOMMIT = `repos:
   - repo: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET

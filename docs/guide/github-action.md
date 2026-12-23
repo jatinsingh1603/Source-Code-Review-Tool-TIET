@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@283b6d7f0f552713a0622e2ac0426eae7290451a # main, 2026-11-13
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@6942e7b5650592e1eb14adc8312e2b47433bbeaf # main, 2026-12-24
         with:
           target: .
           provider: none
@@ -70,7 +70,7 @@ your token and key in its environment. Move the pin only after reviewing the new
 2. Replace the scan step:
 
 ```yaml
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@283b6d7f0f552713a0622e2ac0426eae7290451a # main, 2026-11-13
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@6942e7b5650592e1eb14adc8312e2b47433bbeaf # main, 2026-12-24
         with:
           target: .
           # A fork gets no secrets: its pull requests use the deterministic engines only.

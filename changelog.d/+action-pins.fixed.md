@@ -1,0 +1,1 @@
+The documented pins of the GitHub Action name a commit that has the current action. The former pin of 13 November wrote finding titles and paths to the job summary without escaping them. Move your own pin when you update.

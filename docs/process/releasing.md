@@ -18,6 +18,30 @@ rather than remembered.
    and the residual-term count.
 5. The changelog is built from `changelog.d/`.
 6. Tag with `make release-tag TAG=vX.Y.Z` and push the tag.
+7. Move the published pins of the GitHub Action to the commit of the tag, as below, and push that
+   commit to `main`.
+
+## Pins of the GitHub Action
+
+`action/README.md`, the workflows in `action/examples/`, the
+[GitHub Action guide](../guide/github-action.md) and the Integrations page of the dashboard tell
+clients to pin the action to a commit. A client who follows them runs exactly that version, so an
+old pin keeps every client on old defects.
+All pins name the same commit, followed by the tag it carries (or `main` and the date of the commit
+before the first release):
+
+```bash
+TAG=vX.Y.Z
+SHA=$(git rev-parse "$TAG^{commit}")
+git grep -lE '/action@[0-9a-f]{40}' -- action docs ui/src |
+  xargs sed -i -E "s|(/action@)[0-9a-f]{40} # .*|\1$SHA # $TAG|"
+```
+
+A commit cannot name itself, so the pins always move in a later commit. The same applies between
+releases when `action/run.sh` or `action/action.yml` changes before the first tag: commit the
+change, then move the pins to it. `tests/unit/repo/test_published_action_pin.py` fails when the
+pins differ from each other, name a commit that is not in the history, or name one whose action is
+not the current one or that of the latest release.
 
 ## What the helper refuses
 
