@@ -26,7 +26,7 @@ exclude = [
 ]  # default
 respect_gitignore = true  # default
 follow_symlinks = false   # default
-max_file_size_kb = 1024   # default
+max_file_size_kb = 5120   # default
 max_files = 50000         # default
 max_total_size_mb = 2048  # default
 jobs = 2                  # project: /repo/codekavach.toml:7

@@ -23,7 +23,7 @@ exclude = [
 ]
 respect_gitignore = true
 follow_symlinks = false
-max_file_size_kb = 1024
+max_file_size_kb = 5120
 max_files = 50000
 max_total_size_mb = 2048
 jobs = 2

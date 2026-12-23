@@ -40,7 +40,7 @@ SCALAR = Kind(
     env_value="104",
     cli={"scan": {"max_file_size_kb": 105}},
     values={"user": 101, "project": 102, "profile": 103, "env": 104, "cli": 105, "lock": 106},
-    default=1024,
+    default=5120,
 )
 LIST = Kind(
     name="list",
