@@ -338,7 +338,7 @@ class PreparedRequest:
     settings_key: str = ""
     # The headers of one attempt, for a service whose signature carries the time it was made.
     renew: "Callable[[], Mapping[str, str]] | None" = field(default=None, compare=False)
-    # Builds the one other request an ``Adjustment`` allows, or ``None`` when there is none.
+    # Builds the request an ``Adjustment`` allows, or ``None`` when there is none.
     adjust: "Callable[[Adjustment], PreparedRequest | None] | None" = field(
         default=None, compare=False
     )
