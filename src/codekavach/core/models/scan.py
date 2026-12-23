@@ -21,6 +21,7 @@ from codekavach.core.models.base import DataClassification, KavachModel, Version
 from codekavach.core.models.enums import Language, PrivacyLevel, ScanStatus, StageStatus
 from codekavach.core.models.errors import ModelError
 from codekavach.core.models.ids import ProjectId, ProjectIdField, ScanIdField, new_scan_id
+from codekavach.core.models.paths import RepoPath
 from codekavach.core.models.summary import ScanSummary
 from codekavach.core.models.timeutil import UtcDatetime
 
@@ -148,6 +149,20 @@ class Scan(VersionedModel):
     git_commit: str | None = Field(default=None, pattern=GIT_COMMIT_PATTERN)
     git_branch: str | None = Field(default=None, max_length=255)
     git_dirty: bool | None = None
+    subdirectory: RepoPath | None = Field(
+        default=None,
+        description=(
+            "The scanned directory below the project root; None when the whole project was "
+            "scanned. The paths of the findings are relative to the scanned directory."
+        ),
+    )
+    partial: bool = Field(
+        default=False,
+        description=(
+            "Files of the scanned directory were left out on request (--diff-since, "
+            "--subproject), so a finding that is absent is not known to be fixed."
+        ),
+    )
     languages: tuple[Language, ...] = ()
     privacy_level: PrivacyLevel
     provider: str | None = Field(default=None, min_length=1, max_length=128)

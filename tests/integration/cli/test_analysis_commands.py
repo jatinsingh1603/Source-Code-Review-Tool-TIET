@@ -34,7 +34,7 @@ def _finding(fingerprint: str, path: str = "app.py", line: int = 3) -> dict[str,
 
 
 def _scans(monkeypatch: pytest.MonkeyPatch, scans: dict[str, list[dict[str, Any]]]) -> None:
-    def fake(target: Path, settings: object, scan: str = "latest") -> store.StoredScan:
+    def fake(target: Path, settings: object, scan: str = "latest", **_: object) -> store.StoredScan:
         key = "b" if scan == "latest" else scan
         if key not in scans:
             raise store.ScanNotFoundError("no stored scan found; run codekavach scan first")

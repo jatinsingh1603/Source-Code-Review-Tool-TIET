@@ -5,8 +5,14 @@ Owning epic: E34.
 Read-only access to the local database through the stored-scan lookup. Findings are returned as
 plain dictionaries that carry metadata and the evidence lines the scan already holds; the vault
 is not touched, so original identifiers or secrets that were replaced never appear here.
+
+A scan belongs to the project (the directory of ``codekavach.toml``, else the repository) but may
+have read only a directory below it, and its paths are relative to that directory. ``load_scan``
+finds the scan from any directory of the project, keeps the findings that lie in the directory
+asked for and rewrites their paths relative to where the caller needs them to start.
 """
 
+import posixpath
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -18,33 +24,76 @@ class ScanNotFoundError(LookupError):
 
 @dataclass(frozen=True)
 class StoredScan:
-    """A stored scan with its findings as dictionaries."""
+    """A stored scan with its findings as dictionaries.
+
+    ``complete`` is false when the scan, or the directory asked for, covers only part of the
+    project: a finding that is absent then says nothing about whether it was fixed.
+    """
 
     scan_id: str
     state_dir: Path
     findings: list[dict[str, Any]]
     summary: dict[str, Any]
+    subdirectory: str | None = None
+    complete: bool = True
 
 
-def load_scan(target: Path, settings: Any, scan: str = "latest") -> StoredScan:
-    """The scan ``scan`` (an id or ``latest``) of the project at ``target``.
+def _rebase(node: Any, base: str, start: str) -> None:
+    """Rewrite every location below ``node`` from relative to ``base`` to relative to ``start``."""
+    if isinstance(node, dict):
+        if isinstance(node.get("path"), str) and "start_line" in node:
+            node["path"] = posixpath.relpath(posixpath.join(base, node["path"]), start)
+        for value in node.values():
+            _rebase(value, base, start)
+    elif isinstance(node, list):
+        for value in node:
+            _rebase(value, base, start)
+
+
+def _lies_in(finding: dict[str, Any], base: str, directory: str) -> bool:
+    path = posixpath.normpath(posixpath.join(base, finding["locations"][0]["path"]))
+    return directory == "." or path.startswith(f"{directory}/")
+
+
+def load_scan(
+    target: Path, settings: Any, scan: str = "latest", *, paths_from: Path | None = None
+) -> StoredScan:
+    """The scan ``scan`` (an id or ``latest``) of the project directory ``target``.
+
+    ``target`` may be any directory of the project; only its findings are returned. ``latest``
+    is the newest scan that read all of it, else the newest scan of a directory inside it.
+    ``paths_from`` is the directory at or above ``target`` the paths are relative to, by default
+    ``target`` itself; GitHub needs the top of the repository.
 
     Raises:
-        ScanNotFoundError: there is no such finished scan.
+        ScanNotFoundError: there is no such finished scan, or it did not read ``target``.
     """
-    from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
+    from codekavach.config.paths import (  # noqa: PLC0415
+        project_root_for,
+        resolve_state_dir,
+        subdirectory_of,
+    )
     from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415
 
-    root = target.resolve()
+    root = project_root_for(target)
+    directory = subdirectory_of(target, root)
     state_dir = resolve_state_dir(root, settings.project.state_dir)
     lookup = open_scan_lookup(state_dir)
-    stored = lookup.latest(root) if scan == "latest" else lookup.get(scan)
+    stored = lookup.latest(root, directory) if scan == "latest" else lookup.get(scan)
     if stored is None:
         raise ScanNotFoundError("no stored scan found; run codekavach scan first")
     findings = lookup.findings(str(stored.id))
     if findings is None:
         raise ScanNotFoundError("the scan did not finish; it has no findings")
+    base, wanted = stored.subdirectory or ".", directory or "."
+    ends = {base, wanted}
+    if "." not in ends and posixpath.commonpath([base, wanted]) not in ends:
+        raise ScanNotFoundError(f"the scan read {base}, not {wanted}")
     dumped = [f.model_dump(mode="json") for f in findings]
+    dumped = [item for item in dumped if _lies_in(item, base, wanted)]
+    start = (paths_from or target).resolve().as_posix()
+    for item in dumped:
+        _rebase(item, posixpath.join(root.as_posix(), base), start)
     by_severity: dict[str, int] = {}
     for item in dumped:
         by_severity[item["severity"]] = by_severity.get(item["severity"], 0) + 1
@@ -53,4 +102,6 @@ def load_scan(target: Path, settings: Any, scan: str = "latest") -> StoredScan:
         state_dir=state_dir,
         findings=dumped,
         summary={"findings_total": len(dumped), "by_severity": by_severity},
+        subdirectory=stored.subdirectory,
+        complete=not (stored.partial or stored.subdirectory or directory),
     )

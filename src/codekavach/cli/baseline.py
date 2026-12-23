@@ -14,6 +14,7 @@ import typer
 from codekavach.cli.context import get_context, with_target
 from codekavach.cli.errors import UsageError
 from codekavach.cli.output import get_output, simple_table
+from codekavach.config.paths import project_root_for
 
 baseline_app = typer.Typer(
     help="Record, show and clear the baseline of accepted findings.", no_args_is_help=True
@@ -25,8 +26,8 @@ TargetArg = Annotated[Path, typer.Argument(help="Project directory.")]
 def _baseline_path(ctx: typer.Context, target: Path) -> Path:
     if not target.is_dir():
         raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
-    settings = with_target(ctx, target).settings
-    return target.resolve() / settings.aggregate.baseline_file
+    loaded = with_target(ctx, target).loaded
+    return loaded.project_root / loaded.settings.aggregate.baseline_file
 
 
 def _rule_id(finding: dict[str, Any]) -> str:
@@ -54,7 +55,7 @@ def create_command(
         )
     settings = get_context(ctx).settings
     try:
-        stored = load_scan(target, settings, scan)
+        stored = load_scan(target, settings, scan, paths_from=project_root_for(target))
     except ScanNotFoundError as error:
         raise UsageError(str(error), code="scan_not_found") from None
     entries = [
@@ -67,7 +68,7 @@ def create_command(
         for f in stored.findings
     ]
     count = write_entries(path, entries)
-    name = path.relative_to(target.resolve()).as_posix()
+    name = path.relative_to(project_root_for(target)).as_posix()
     data = {"file": name, "scan_id": stored.scan_id, "entries": count}
     get_output(ctx).result(
         data,
@@ -93,7 +94,7 @@ def show_command(ctx: typer.Context, target: TargetArg = Path()) -> None:
     ]
     exists = path.exists()
     data = {
-        "file": path.relative_to(target.resolve()).as_posix(),
+        "file": path.relative_to(project_root_for(target)).as_posix(),
         "exists": exists,
         "entries": rows,
     }
@@ -119,7 +120,7 @@ def clear_command(ctx: typer.Context, target: TargetArg = Path()) -> None:
     removed = path.exists()
     if removed:
         path.unlink()
-    data = {"file": path.relative_to(target.resolve()).as_posix(), "removed": removed}
+    data = {"file": path.relative_to(project_root_for(target)).as_posix(), "removed": removed}
     get_output(ctx).result(
         data,
         human=lambda console: console.print(

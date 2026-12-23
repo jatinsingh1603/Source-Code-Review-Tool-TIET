@@ -221,6 +221,9 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                 }
             ]
         results.append(result)
+    source_root = "Project root"
+    if doc.scan.subdirectory is not None:
+        source_root = f"The scanned directory, {doc.scan.subdirectory} below the project root"
     run_properties: dict[str, Any] = {
         "report_id": doc.report_id,
         "scan_id": str(doc.scan.id),
@@ -280,7 +283,7 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                     },
                 ],
                 "automationDetails": {"id": f"codekavach/{doc.scan.id}/"},
-                "originalUriBaseIds": {SRCROOT: {"description": {"text": "Project root"}}},
+                "originalUriBaseIds": {SRCROOT: {"description": {"text": source_root}}},
                 "results": results,
                 "properties": run_properties,
             }

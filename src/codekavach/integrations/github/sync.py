@@ -84,6 +84,8 @@ class SyncOptions:
     project_number: int | None = None
     attestation: str = ""
     protected: Sequence[str] = field(default_factory=tuple)
+    # False when the scan read only part of the project: an absent finding may still exist there.
+    complete: bool = True
 
 
 def resolve_token(token: str | None) -> str | None:
@@ -267,7 +269,8 @@ def _plan(
     if options.parent_issue:
         reported.add(audit_key(scan_id))
     plan = issue_sync.plan_issues(
-        items, existing, reported=reported, close_resolved=options.close_resolved,
+        items, existing, reported=reported,
+        close_resolved=options.close_resolved and options.complete,
         max_issues=options.max_issues, skipped=skipped,
     )  # fmt: skip
     return _Planned(items, reported, plan, existing, state, advisories)
@@ -365,6 +368,8 @@ def sync_scan(
     visibility: Visibility = repo_visibility(reader, repo) if reader is not None else "private"
     if visibility == "public" and not options.public_repo_ack:
         return _refused(repo, dry_run, len(findings), notes, client)
+    if options.close_resolved and not options.complete:
+        notes.append("no issue was closed: the scan covers only part of the project")
     planned = _plan(
         findings, scan_id=scan_id, repo=repo, client=reader, dry_run=dry_run, options=options,
         visibility=visibility, state_dir=state_dir, notes=notes,
@@ -498,12 +503,20 @@ def run_github_sync(
     if not repo:
         raise UsageError("no repository: pass --repo OWNER/NAME", code="repo_missing")
     if isinstance(scan, str):
-        from codekavach.integrations.store import load_scan  # noqa: PLC0415
+        from codekavach.config.paths import project_root_for, repository_root_for  # noqa: PLC0415
+        from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
 
-        stored = load_scan(target or Path.cwd(), settings, scan)
+        directory = target or Path.cwd()
+        top = repository_root_for(directory) or project_root_for(directory)
+        try:
+            stored = load_scan(directory, settings, scan, paths_from=top)
+        except ScanNotFoundError as error:
+            raise UsageError(str(error), code="scan_not_found") from None
         raw, scan_id, state_dir = stored.findings, stored.scan_id, stored.state_dir
+        complete = stored.complete
     else:
         raw, scan_id, state_dir = scan_findings(scan), str(getattr(scan, "id", "scan")), None
+        complete = True
     owner, number = _project(gh, repo, project, board)
     token = str(gh.token) if gh.token else "env:GITHUB_TOKEN"
     resolved: str | None = None
@@ -525,6 +538,7 @@ def run_github_sync(
         min_severity=gh.min_severity_for_issues.value,
         group_below=gh.group_below.value,
         close_resolved=gh.close_resolved,
+        complete=complete,
         max_issues=max_issues or gh.max_issues_per_run,
         detail=gh.detail_level,
         public_repo_ack=gh.public_repo_ack,

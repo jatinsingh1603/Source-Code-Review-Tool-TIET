@@ -80,7 +80,7 @@ class FakeLookup:
     stored: dict[str, Sequence[Finding] | None] = field(default_factory=dict)
     roots: list[Path] = field(default_factory=list)
 
-    def latest(self, project_root: Path) -> Scan | None:
+    def latest(self, project_root: Path, subdirectory: str | None = None) -> Scan | None:
         self.roots.append(project_root)
         finished = [scan for scan in self.scans if scan.status is ScanStatus.COMPLETED]
         return max(finished, key=lambda scan: scan.started_at, default=None)

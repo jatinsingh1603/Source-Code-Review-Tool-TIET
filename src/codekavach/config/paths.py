@@ -18,6 +18,7 @@ import os
 import stat
 import sys
 import tomllib
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -74,11 +75,24 @@ def project_root_for(start: Path) -> Path:
     found = find_project_config(start)
     if found is not None:
         return found.parent
+    return repository_root_for(start) or _start_dir(start)
+
+
+def subdirectory_of(directory: Path, root: Path) -> str | None:
+    """``directory`` relative to ``root``, as a POSIX path; ``None`` for ``root`` itself.
+
+    Also ``None`` for a directory outside ``root``, which no path relative to it can name.
+    """
+    inner, outer = directory.resolve(), root.resolve()
+    if inner == outer or not inner.is_relative_to(outer):
+        return None
+    return unicodedata.normalize("NFC", inner.relative_to(outer).as_posix())
+
+
+def repository_root_for(start: Path) -> Path | None:
+    """The top of the git working tree that holds ``start``; ``None`` outside one."""
     base = _start_dir(start)
-    for directory in (base, *base.parents):
-        if (directory / ".git").exists():
-            return directory
-    return base
+    return next((d for d in (base, *base.parents) if (d / ".git").exists()), None)
 
 
 def _is_windows() -> bool:

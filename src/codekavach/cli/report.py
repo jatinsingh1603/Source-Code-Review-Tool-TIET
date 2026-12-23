@@ -49,8 +49,8 @@ _KILO: Final = 1000
 class ScanLookup(Protocol):
     """Read access to the stored scans of one project."""
 
-    def latest(self, project_root: Path) -> "Scan | None":
-        """The newest completed scan of the project at ``project_root``."""
+    def latest(self, project_root: Path, subdirectory: str | None = None) -> "Scan | None":
+        """The newest completed scan of a directory of the project at ``project_root``."""
 
     def get(self, scan_id: str) -> "Scan | None":
         """The scan with ``scan_id``."""
@@ -220,9 +220,14 @@ def render_all(
     return files
 
 
-def find_scan(lookup: ScanLookup, requested: str, project_root: Path) -> "Scan":
+def find_scan(
+    lookup: ScanLookup, requested: str, project_root: Path, subdirectory: str | None = None
+) -> "Scan":
     """The scan to report on; ``scan_not_found`` when there is none."""
-    scan = lookup.latest(project_root) if requested == LATEST else lookup.get(requested)
+    if requested == LATEST:
+        scan = lookup.latest(project_root, subdirectory)
+    else:
+        scan = lookup.get(requested)
     if scan is None:
         raise UsageError(
             "no stored scan matches --scan", code="scan_not_found", hint="run codekavach scan first"
@@ -471,7 +476,7 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             requested = tuple(dict.fromkeys((*requested, ANNEX_FORMAT)))
     check_formats(requested, registry)
 
-    from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
+    from codekavach.config.paths import resolve_state_dir, subdirectory_of  # noqa: PLC0415
 
     state_dir = resolve_state_dir(loaded.project_root, settings.project.state_dir)
     destination = check_output_dir(
@@ -480,7 +485,9 @@ def report_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     lookup: ScanLookup = load_backend(
         "codekavach.core.store.repositories", "open_scan_lookup", feature="stored scans", epic="E04"
     )(state_dir)
-    stored = find_scan(lookup, scan, loaded.project_root)
+    stored = find_scan(
+        lookup, scan, loaded.project_root, subdirectory_of(project, loaded.project_root)
+    )
     findings = lookup.findings(str(stored.id))
     if findings is None:
         raise UsageError(

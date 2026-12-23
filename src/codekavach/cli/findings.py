@@ -16,6 +16,7 @@ import typer
 from codekavach.cli.context import get_context, with_target
 from codekavach.cli.errors import UsageError
 from codekavach.cli.output import get_output
+from codekavach.config.paths import project_root_for, repository_root_for
 
 SEVERITIES = ("info", "low", "medium", "high", "critical")
 
@@ -31,7 +32,11 @@ def findings_command(
         str, typer.Option("--format", help="json (use with --json) or sarif.")
     ] = "json",
 ) -> None:
-    """Print the findings of a stored scan (metadata and masked evidence only)."""
+    """Print the findings of a stored scan (metadata and masked evidence only).
+
+    The project directory may be any directory of the scanned project; only findings in it are
+    printed. Paths are relative to it, or to the top of the git repository with --format sarif.
+    """
     from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
 
     path = Path(target)
@@ -43,8 +48,12 @@ def findings_command(
         )
     settings = with_target(ctx, path).settings
     get_context(ctx)
+    # Code scanning resolves the paths of a SARIF log from the top of the repository.
+    start = (
+        (repository_root_for(path) or project_root_for(path)) if output_format == "sarif" else None
+    )
     try:
-        stored = load_scan(path, settings, scan)
+        stored = load_scan(path, settings, scan, paths_from=start)
     except ScanNotFoundError as error:
         raise UsageError(str(error), code="scan_not_found") from None
     floor = SEVERITIES.index(min_severity)
@@ -58,5 +67,11 @@ def findings_command(
     if output_format != "json":
         raise UsageError("--format must be json or sarif", code="bad_format")
     get_output(ctx).result(
-        {"scan_id": stored.scan_id, "summary": stored.summary, "findings": items}
+        {
+            "scan_id": stored.scan_id,
+            "scanned_directory": stored.subdirectory or ".",
+            "complete": stored.complete,
+            "summary": stored.summary,
+            "findings": items,
+        }
     )

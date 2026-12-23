@@ -70,7 +70,7 @@
       "file": "scan.schema.json",
       "name": "Scan",
       "schema_version": 1,
-      "sha256": "7c9d6cd46feed698555226cf5b6f188291b62745aff359acbbc58e3892be9d97"
+      "sha256": "dd239468a765d5ac4c64e0e3b3db7a8d75dc3d438d571ff7d94f5c60e17166fd"
     },
     {
       "file": "scan_summary.schema.json",

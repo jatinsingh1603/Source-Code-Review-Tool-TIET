@@ -10,6 +10,8 @@
   "git_commit": "0123abc",
   "git_branch": "main",
   "git_dirty": false,
+  "subdirectory": null,
+  "partial": false,
   "languages": [],
   "privacy_level": "L3",
   "provider": null,

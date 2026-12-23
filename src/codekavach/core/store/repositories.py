@@ -13,10 +13,10 @@ scan salt or vault contents (I3). Errors are logged by exception class only: SQL
 finding text and the engine hides them (``hide_parameters=True``).
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from pydantic import JsonValue
 from sqlalchemy import delete, func, insert, inspect, select
@@ -223,6 +223,19 @@ class ScanRepository:
         ).scalar_one_or_none()
         return None if document is None else load_versioned(Scan, document)
 
+    def newest_first(self, project_id: str, statuses: Collection[ScanStatus]) -> Iterator[Scan]:
+        """The scans of a project with one of ``statuses``, newest first, read one by one."""
+        documents = self._session.execute(
+            select(ScanRow.document_json)
+            .where(
+                ScanRow.project_id == project_id,
+                ScanRow.status.in_(sorted(status.value for status in statuses)),
+            )
+            .order_by(ScanRow.started_at.desc(), ScanRow.id.desc())
+        ).scalars()
+        for document in documents:
+            yield load_versioned(Scan, document)
+
     def running_before(self, project_id: str, started_before: datetime) -> Sequence[Scan]:
         """Scans of a project still ``running`` that started before ``started_before``."""
         documents = self._session.execute(
@@ -350,6 +363,13 @@ class ScanRecorder:
 FINISHED_STATUSES = frozenset({ScanStatus.COMPLETED, ScanStatus.COMPLETED_WITH_ERRORS})
 
 
+def _contains(outer: str | None, inner: str | None) -> bool:
+    """Whether project directory ``outer`` is ``inner`` or lies above it (``None``: the root)."""
+    if outer is None:
+        return True
+    return inner is not None and PurePosixPath(inner).is_relative_to(outer)
+
+
 class StoredScanLookup:
     """Read-only access to the stored scans of one state directory, for reports (E05-15).
 
@@ -372,15 +392,26 @@ class StoredScanLookup:
         finally:
             engine.dispose()
 
-    def latest(self, project_root: Path) -> Scan | None:
-        """The newest finished scan of the project at ``project_root``; others are skipped."""
+    def latest(self, project_root: Path, subdirectory: str | None = None) -> Scan | None:
+        """The newest finished scan of a project directory; unfinished scans are skipped.
+
+        ``subdirectory`` is relative to ``project_root``; ``None`` means the whole project. The
+        newest scan that read all of the directory is preferred. Without one, the newest scan of
+        a directory inside it is returned; a scan of a directory beside it never is.
+        """
         with self._session() as session:
             if session is None:
                 return None
             project = ProjectRepository(session).get_by_root(str(project_root))
             if project is None:
                 return None
-            return ScanRepository(session).latest(project.id, statuses=FINISHED_STATUSES)
+            inside: Scan | None = None
+            for scan in ScanRepository(session).newest_first(project.id, FINISHED_STATUSES):
+                if _contains(scan.subdirectory, subdirectory):
+                    return scan
+                if inside is None and _contains(subdirectory, scan.subdirectory):
+                    inside = scan
+            return inside
 
     def get(self, scan_id: str) -> Scan | None:
         """The scan with ``scan_id``, or ``None``."""

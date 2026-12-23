@@ -9,6 +9,8 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [Global options](#global-options)
 - [Exit codes](#exit-codes)
 - [codekavach](#codekavach)
+- [codekavach admin](#codekavach-admin)
+- [codekavach admin reset-password](#codekavach-admin-reset-password)
 - [codekavach baseline](#codekavach-baseline)
 - [codekavach baseline clear](#codekavach-baseline-clear)
 - [codekavach baseline create](#codekavach-baseline-create)
@@ -138,6 +140,39 @@ Usage: codekavach [OPTIONS] COMMAND [ARGS]...
 | `--version`, `-V` | flag | off | Show the version and exit. |
 
 Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach admin
+
+Recover access to the server's local accounts.
+
+```text
+Usage: codekavach admin [OPTIONS] COMMAND [ARGS]...
+```
+
+Run a sub-command with `--help` for its options.
+
+Global options apply.
+
+## codekavach admin reset-password
+
+Set a new temporary password for a server account.
+
+The account must choose its own password at the next sign-in; its open sessions and personal API tokens stop working. A generated password is printed once.
+
+```text
+Usage: codekavach admin reset-password [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--username`, `-u` | TEXT | admin | Account whose password is reset. |
+| `--data-dir` | PATH |  | Server data directory (default: $CODEKAVACH_SERVER_DATA_DIR or the platform data directory). |
+| `--password-stdin` | flag | off | Read the new password from the first line of standard input instead of generating one. |
+| `--activate` | flag | off | Also re-enable the account when it is disabled. |
 
 Global options apply.
 
@@ -730,6 +765,8 @@ Global options apply.
 ## codekavach findings
 
 Print the findings of a stored scan (metadata and masked evidence only).
+
+The project directory may be any directory of the scanned project; only findings in it are printed. Paths are relative to it, or to the top of the git repository with --format sarif.
 
 ```text
 Usage: codekavach findings [OPTIONS] [target]

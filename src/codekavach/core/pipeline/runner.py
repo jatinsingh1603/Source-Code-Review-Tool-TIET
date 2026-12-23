@@ -37,13 +37,14 @@ from typing import TYPE_CHECKING, Any, Final
 from urllib.parse import urlsplit
 
 from codekavach.config import LoadedConfig, Settings
-from codekavach.config.paths import resolve_state_dir
+from codekavach.config.paths import resolve_state_dir, subdirectory_of
 from codekavach.config.snapshot import build_snapshot, settings_fingerprint
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, ScanStatus
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.ids import new_project_id, new_scan_id
+from codekavach.core.models.paths import normalise_repo_path
 from codekavach.core.models.scan import GIT_COMMIT_PATTERN, Project, Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
@@ -199,6 +200,7 @@ def minimal_summary(store: ArtefactStore, duration_seconds: float) -> ScanSummar
 
 _COMMIT: Final = re.compile(GIT_COMMIT_PATTERN)
 _MAX_BRANCH: Final = 255
+_NARROWING_OPTIONS: Final = ("diff_since", "subprojects")
 
 
 def _revision(store: ArtefactStore) -> dict[str, str | bool | None]:
@@ -222,6 +224,27 @@ def _revision(store: ArtefactStore) -> dict[str, str | bool | None]:
     }
 
 
+def _coverage(store: ArtefactStore, project_root: Path | None) -> dict[str, str | bool | None]:
+    """What the scan read of the project: ``subdirectory`` and ``partial`` of the scan record.
+
+    Both come from ``scan.target``. A target that is not a directory of the project (a URL, an
+    archive, one file) covers no sub-directory a later command could name.
+    """
+    value = store.get_json(keys.TARGET) if store.has(keys.TARGET) else None
+    seeded = value if isinstance(value, dict) else {}
+    options, target = seeded.get("options"), seeded.get("target")
+    narrowed = isinstance(options, dict) and any(options.get(n) for n in _NARROWING_OPTIONS)
+    subdirectory: str | None = None
+    if project_root is not None and isinstance(target, str) and Path(target).is_dir():
+        subdirectory = subdirectory_of(Path(target), project_root)
+        try:
+            subdirectory = subdirectory and normalise_repo_path(subdirectory)
+        except ValueError:  # a control character in its name must not lose a finished scan
+            _log.warning("subdirectory_not_recorded")
+            return {"subdirectory": None, "partial": True}
+    return {"subdirectory": subdirectory, "partial": narrowed}
+
+
 def _summary(store: ArtefactStore, duration_seconds: float) -> ScanSummary:
     if store.has(keys.SCAN_SUMMARY):
         try:
@@ -238,6 +261,7 @@ def assemble_scan(
     settings: Settings,
     project: Project,
     clock: Callable[[], datetime],
+    project_root: Path | None = None,
 ) -> Scan:
     """The E02 ``Scan`` for a finished orchestrator run."""
     started_at = result.started_at or clock()
@@ -256,6 +280,7 @@ def assemble_scan(
             "privacy_level": settings.privacy.level,
             "languages": _languages(store),
             **_revision(store),
+            **_coverage(store, project_root),
             "stages": tuple(run.to_stage_result() for run in result.stage_runs),
             "summary": summary,
         }
@@ -441,7 +466,12 @@ def run_scan(
         )
     )
     scan = assemble_scan(
-        result=result, store=artefacts, settings=settings, project=project, clock=clock
+        result=result,
+        store=artefacts,
+        settings=settings,
+        project=project,
+        clock=clock,
+        project_root=loaded.project_root,
     )
     if resumed is not None and stored is not None:
         # A resumed scan keeps the start time and the project of its first attempt.

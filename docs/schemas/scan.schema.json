@@ -555,6 +555,12 @@
       "default": null,
       "title": "Model"
     },
+    "partial": {
+      "default": false,
+      "description": "Files of the scanned directory were left out on request (--diff-since, --subproject), so a finding that is absent is not known to be fixed.",
+      "title": "Partial",
+      "type": "boolean"
+    },
     "privacy_level": {
       "$ref": "#/$defs/PrivacyLevel"
     },
@@ -596,6 +602,19 @@
     },
     "status": {
       "$ref": "#/$defs/ScanStatus"
+    },
+    "subdirectory": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The scanned directory below the project root; None when the whole project was scanned. The paths of the findings are relative to the scanned directory.",
+      "title": "Subdirectory"
     },
     "summary": {
       "anyOf": [
