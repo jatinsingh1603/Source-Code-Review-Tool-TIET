@@ -1,7 +1,7 @@
 {
   "path": "services/api/transfer.py",
   "language": "python",
-  "lowering_version": "7",
+  "lowering_version": "8",
   "functions": [
     {
       "name": "<module>",
@@ -13,6 +13,7 @@
       "destructured": [],
       "returns": null,
       "method_of": null,
+      "captured": [],
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 1,
@@ -70,6 +71,7 @@
       "destructured": [],
       "returns": null,
       "method_of": null,
+      "captured": [],
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 5,
@@ -112,6 +114,7 @@
                 "truncated": false
               },
               "handler": null,
+              "defines": null,
               "location": {
                 "path": "services/api/transfer.py",
                 "start_line": 6,
@@ -151,6 +154,7 @@
                 "truncated": false
               },
               "handler": null,
+              "defines": null,
               "location": {
                 "path": "services/api/transfer.py",
                 "start_line": 7,
@@ -236,6 +240,7 @@
                 "truncated": false
               },
               "handler": null,
+              "defines": null,
               "location": {
                 "path": "services/api/transfer.py",
                 "start_line": 9,
@@ -360,6 +365,7 @@
                 "truncated": false
               },
               "handler": 7,
+              "defines": null,
               "location": {
                 "path": "services/api/transfer.py",
                 "start_line": 14,
@@ -420,6 +426,7 @@
               "result": null,
               "receiver": null,
               "handler": null,
+              "defines": null,
               "location": {
                 "path": "services/api/transfer.py",
                 "start_line": 12,

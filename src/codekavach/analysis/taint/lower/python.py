@@ -21,6 +21,7 @@ from codekavach.analysis.taint.ir import (
     Assign,
     Branch,
     Call,
+    CalleeRef,
     Const,
     Expr,
     IRClass,
@@ -36,14 +37,17 @@ from codekavach.analysis.taint.ir import (
     Unknown,
 )
 from codekavach.analysis.taint.lower.common import (
+    MAX_TEXT,
     Context,
     FunctionBuilder,
     Skip,
     any_index,
+    captured_names,
     const_of,
     function_const,
     mentions_of,
     unknown,
+    variables_of,
     with_step,
 )
 from codekavach.config.models.taint import TaintSettings
@@ -51,7 +55,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "7"
+VERSION: Final = "8"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -60,6 +64,8 @@ SKIPPED_STATEMENTS: Final = frozenset(
     {"global_statement", "nonlocal_statement", "future_import_statement", "type_alias_statement"}
 )
 FUNCTIONS: Final = frozenset({"function_definition"})
+FUNCTION_NODES: Final = FUNCTIONS | {"lambda"}
+MAX_NAME: Final = 1024
 COLLECTIONS: Final = frozenset({"list", "tuple", "set", "expression_list", "pattern_list"})
 COMPREHENSIONS: Final = frozenset(
     {"list_comprehension", "set_comprehension", "generator_expression", "dictionary_comprehension"}
@@ -71,8 +77,15 @@ TARGET_LISTS: Final = frozenset({"pattern_list", "tuple_pattern", "list_pattern"
 class _Function:
     """A function waiting to be lowered: its node, qualified name and decorators."""
 
-    def __init__(self, node: Node, qualname: str, decorators: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        node: Node,
+        qualname: str,
+        decorators: tuple[str, ...],
+        outer: "_Lowerer | None" = None,
+    ) -> None:
         self.node = node
+        self.outer = outer  # the function it is written in, whose variables it can use
         self.qualname = qualname
         self.decorators = decorators
 
@@ -129,6 +142,24 @@ class _Lowerer:
         self.b = FunctionBuilder(ctx)
         self.scope = ""
         self._used_dest = False
+        self._lambdas = 0
+        self.bound: frozenset[str] = frozenset()  # filled when the function is finished
+
+    def queue_inner(self, node: Node, qualname: str, decorators: tuple[str, ...] = ()) -> None:
+        """Queue a function written in this one; it is taken to run where it is written."""
+        if not self.scope or self.scope in self.ctx.classes:
+            self.queue.append(_Function(node, qualname, decorators))
+            return
+        self.queue.append(_Function(node, qualname, decorators, outer=self))
+        name = self.ctx.text(node.child_by_field_name("name")) or "callback"
+        self.b.emit(
+            Call(
+                callee=CalleeRef(text=name[:MAX_TEXT]),
+                defines=qualname[:MAX_NAME],
+                handler=self.b.handler,
+                location=self.ctx.loc(node),
+            )
+        )
 
     # --- entry points ------------------------------------------------------------------------
 
@@ -172,10 +203,16 @@ class _Lowerer:
             blocks = self.b.finish(node)
         except Skip as stop:
             skipped = stop.reason
+        captured: tuple[str, ...] = ()
+        if pending.outer is not None:
+            used = self.ctx.names_used(node, FUNCTION_NODES)
+            captured = captured_names(used, pending.outer.bound, params)
+        self.bound = variables_of(params, captured, blocks)
         return IRFunction(
             name=name,
             qualname=pending.qualname,
             params=params,
+            captured=captured,
             decorators=pending.decorators,
             signature=signature,
             annotations=tuple(self.b.annotations.items()),
@@ -281,7 +318,7 @@ class _Lowerer:
         dest = self.target_place(left)
         if right.type == "lambda" and left.type == "identifier":  # called by this name
             qualname = f"{self.scope}.{dest.base}".lstrip(".")
-            self.queue.append(_Function(right, qualname, ()))
+            self.queue_inner(right, qualname)
             value = function_const(qualname)
             self.b.emit(Assign(target=dest, value=value, location=self.ctx.loc(node)))
             return dest
@@ -596,7 +633,7 @@ class _Lowerer:
             return
         name = self.ctx.text(target.child_by_field_name("name"))
         qualname = f"{self.scope}.{name}" if self.scope else name
-        self.queue.append(_Function(target, qualname, tuple(decorators)))
+        self.queue_inner(target, qualname, tuple(decorators))
 
     def class_definition(self, node: Node) -> None:
         name = self.ctx.text(node.child_by_field_name("name"))
@@ -718,8 +755,10 @@ class _Lowerer:
         if kind in COMPREHENSIONS:
             return self.comprehension(node)
         if kind == "lambda":
-            qualname = f"{self.scope}.<lambda>".lstrip(".")
-            self.queue.append(_Function(node, qualname, ()))
+            self._lambdas += 1
+            number = "" if self._lambdas == 1 else self._lambdas
+            qualname = f"{self.scope}.<lambda{number}>".lstrip(".")
+            self.queue_inner(node, qualname)
             return function_const(qualname)
         if kind == "yield":
             inner = node.named_children
@@ -741,6 +780,8 @@ class _Lowerer:
         receiver: Place | None = None
         if function is not None and function.type == "attribute":
             receiver = self.place_of(function.child_by_field_name("object"))
+        elif function is not None and function.type == "call":  # ``make(value)()``
+            self.expr(function)
         args: list[Expr] = []
         kwargs: list[tuple[str, Expr]] = []
         if arguments is not None and arguments.type == "argument_list":

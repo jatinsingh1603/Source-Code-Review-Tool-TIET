@@ -42,7 +42,7 @@ from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "6"
+SUMMARY_VERSION: Final = "7"
 MAX_REACHES: Final = 32
 MAX_WIDENED_REACHES: Final = 256
 """Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
@@ -119,6 +119,7 @@ class FunctionSummary:
     keywords: int | None = None  # the index of a ``**kwargs`` parameter
     positions: tuple[int, ...] = ()  # the argument each parameter reads, when not its own index
     members: tuple[str | None, ...] = ()  # and the member of it (see ``IRParam``)
+    captured: tuple[str, ...] = ()  # variables of the enclosing function, indexed after ``params``
     degraded: bool = False
     reason: str | None = None
     blocked_calls: int = 0  # calls whose result ``taint.unknown_callee = block`` made clean
@@ -161,12 +162,13 @@ class FunctionSummary:
         measured is kept as it is; an added one is uncertain. The object a method is called on
         (``receiver``) is not an argument, so it is not one of the parameters.
         """
-        every = frozenset(range(len(self.params)))
+        names = (*self.params, *self.captured)
+        every = frozenset(range(len(names)))
         kept = {(r.param, r.key) for r in self.param_to_sink if r.attribute is None}
         added = (
             replace(sink, param=index, attribute=None, uncertain=True)
             for sink in sinks
-            for index, name in enumerate(self.params)
+            for index, name in enumerate(names)
             if name != receiver and (index, sink.key) not in kept
         )
         room = max(0, MAX_WIDENED_REACHES - len(self.param_to_sink))
@@ -354,10 +356,11 @@ def compute_summary(
     """
     symbol = key or function.qualname
     if not function.is_analysed:
-        return FunctionSummary(symbol, function.params).widened("function skipped", (), receiver)
+        blank = FunctionSummary(symbol, function.params, captured=function.captured)
+        return blank.widened("function skipped", (), receiver)
     seeds: dict[str, Seed] = {
         name: Seed(f"{PARAM_PREFIX}{index}", "param", f"parameter {name}")
-        for index, name in enumerate(function.params)
+        for index, name in enumerate((*function.params, *function.captured))
         if name != receiver
     }
     if receiver is not None:
@@ -400,6 +403,7 @@ def compute_summary(
         positions=() if plain else tuple(p.position for p in function.signature),
         members=() if plain else tuple(p.member for p in function.signature),
         params=function.params,
+        captured=function.captured,
         param_to_sink=reaches,
         param_to_param=frozenset(stores),
         **_returned(analysis),

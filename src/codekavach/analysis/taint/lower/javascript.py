@@ -25,6 +25,7 @@ from codekavach.analysis.taint.ir import (
     Assign,
     Branch,
     Call,
+    CalleeRef,
     Expr,
     IRClass,
     IRFunction,
@@ -40,13 +41,16 @@ from codekavach.analysis.taint.ir import (
     Unknown,
 )
 from codekavach.analysis.taint.lower.common import (
+    MAX_TEXT,
     Context,
     FunctionBuilder,
     Skip,
     any_index,
+    captured_names,
     const_of,
     function_const,
     unknown,
+    variables_of,
     with_step,
 )
 from codekavach.config.models.taint import TaintSettings
@@ -54,7 +58,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "5"
+VERSION: Final = "6"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -108,8 +112,15 @@ def unwrap(node: Node) -> Node:
 
 
 class _Pending:
-    def __init__(self, node: Node, qualname: str, decorators: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        node: Node,
+        qualname: str,
+        decorators: tuple[str, ...] = (),
+        outer: "_Lowerer | None" = None,
+    ) -> None:
         self.node = node
+        self.outer = outer  # the function it is written in, whose variables it can use
         self.qualname = qualname[:MAX_NAME]  # an object key may be any string
         self.decorators = decorators
 
@@ -166,6 +177,23 @@ class _Lowerer:
         self.scope = ""
         self._used_dest = False
         self._callbacks = 0
+        self.bound: frozenset[str] = frozenset()  # filled when the function is finished
+
+    def queue_inner(self, node: Node, qualname: str) -> None:
+        """Queue a function written in this one; it is taken to run where it is written."""
+        if not self.scope:
+            self.queue.append(_Pending(node, qualname))
+            return
+        self.queue.append(_Pending(node, qualname, outer=self))
+        name = self.ctx.text(node.child_by_field_name("name")) or "callback"
+        self.b.emit(
+            Call(
+                callee=CalleeRef(text=name[:MAX_TEXT]),
+                defines=qualname[:MAX_NAME],
+                handler=self.b.handler,
+                location=self.ctx.loc(node),
+            )
+        )
 
     def module(self, root: Node) -> IRFunction:
         try:
@@ -205,10 +233,17 @@ class _Lowerer:
             blocks = self.b.finish(node)
         except Skip as stop:
             skipped = stop.reason
+        params = tuple(param.name for param in signature)
+        captured: tuple[str, ...] = ()
+        if pending.outer is not None:
+            used = self.ctx.names_used(node, FUNCTION_TYPES)
+            captured = captured_names(used, pending.outer.bound, params)
+        self.bound = variables_of(params, captured, blocks)
         return IRFunction(
             name=name,
             qualname=pending.qualname,
-            params=tuple(param.name for param in signature),
+            params=params,
+            captured=captured,
             decorators=pending.decorators,
             signature=signature,
             annotations=tuple(self.b.annotations.items()),
@@ -370,7 +405,7 @@ class _Lowerer:
 
     def defer_function(self, node: Node) -> None:
         name = self.ctx.text(node.child_by_field_name("name"))
-        self.queue.append(_Pending(node, f"{self.scope}.{name}" if self.scope else name))
+        self.queue_inner(node, f"{self.scope}.{name}" if self.scope else name)
 
     def class_declaration(self, node: Node) -> None:
         name = self.ctx.text(node.child_by_field_name("name"))
@@ -491,7 +526,7 @@ class _Lowerer:
         value = unwrap(value)
         qualname = self.stored_name(dest)
         if value.type in FUNCTION_TYPES:
-            self.queue.append(_Pending(value, qualname))
+            self.queue_inner(value, qualname)
             self.b.emit(
                 Assign(
                     target=dest,
@@ -539,7 +574,7 @@ class _Lowerer:
         for child in node.named_children:
             if child.type == "method_definition":
                 name = self.ctx.text(child.child_by_field_name("name"))
-                self.queue.append(_Pending(child, f"{prefix}.{name}"))
+                self.queue_inner(child, f"{prefix}.{name}")
                 operands.append(self.member(name, function_const(f"{prefix}.{name}")))
                 continue
             if child.type == "spread_element" and child.named_children:
@@ -559,7 +594,7 @@ class _Lowerer:
     def property_value(self, value: Node, qualname: str) -> Expr:
         value = unwrap(value)
         if value.type in FUNCTION_TYPES:
-            self.queue.append(_Pending(value, qualname))
+            self.queue_inner(value, qualname)
             return function_const(qualname)
         if value.type == "class":
             self.class_body(value, qualname)
@@ -578,6 +613,30 @@ class _Lowerer:
             return self.expr(value)
         self._used_dest = False
         return self.expr(value, dest=dest)
+
+    def package_member(self, node: Node) -> str | None:
+        """What an expression names of an installed package: ``child_process.exec``.
+
+        Read are ``require('child_process').exec``, a member of an imported name, and either of
+        them given to ``promisify``, whose result takes the same arguments.
+        """
+        names: list[str] = []
+        while node.type == "member_expression":
+            names.append(self.ctx.text(node.child_by_field_name("property")))
+            node = unwrap(node.child_by_field_name("object") or node)
+        head = self.ctx.aliases.get(self.ctx.text(node)) if node.type == "identifier" else None
+        if node.type == "call_expression":
+            callee = self.ctx.text(node.child_by_field_name("function"))
+            arguments = node.child_by_field_name("arguments")
+            first = arguments.named_children[:1] if arguments is not None else []
+            if callee.rpartition(".")[2] == "promisify" and first and not names:
+                return self.package_member(first[0])
+            required = self.required(node)
+            head = required[0].removeprefix("node:") if required is not None else None
+        if not head or head.startswith("."):
+            return None
+        symbol = ".".join((head, *reversed(names)))
+        return symbol if len(symbol) <= MAX_TEXT else None
 
     def required(self, node: Node) -> tuple[str, str | None] | None:
         """The module and member of ``require('./x')`` or ``require('./x').member``."""
@@ -625,6 +684,10 @@ class _Lowerer:
                 self.b.annotations.setdefault(self.ctx.text(name), declared)
             if name is None or value is None:
                 continue
+            if not self.scope and name.type == "identifier":  # const run = promisify(cp.exec)
+                symbol = self.package_member(unwrap(value))
+                if symbol is not None:
+                    self.ctx.aliases.setdefault(self.ctx.text(name), symbol)
             self.assign_into(name, value, declarator)
 
     def assign_into(self, target: Node, value: Node, anchor: Node) -> None:
@@ -950,7 +1013,7 @@ class _Lowerer:
         if kind in FUNCTION_TYPES:
             self._callbacks += 1
             qualname = f"{self.scope}.<callback{self._callbacks}>".lstrip(".")
-            self.queue.append(_Pending(node, qualname))
+            self.queue_inner(node, qualname)
             return function_const(qualname)
         if kind == "sequence_expression":
             last: Expr = const_of("other")
@@ -979,7 +1042,7 @@ class _Lowerer:
             elif child.type == "method_definition":
                 self._callbacks += 1
                 qualname = f"{self.scope}.<callback{self._callbacks}>".lstrip(".")
-                self.queue.append(_Pending(child, qualname))
+                self.queue_inner(child, qualname)
             else:
                 operands.append(self.expr(child))
         return Op(operator="object", style="collection", operands=tuple(operands))
@@ -1023,8 +1086,8 @@ class _Lowerer:
             if named is not None and named.type != "string":
                 self.expr(named)
                 named = None
-        if function is not None and function.type in FUNCTION_TYPES:
-            self.expr(function)  # an immediately invoked function: its body runs here
+        if function is not None and function.type in {*FUNCTION_TYPES, "call_expression"}:
+            self.expr(function)  # an immediately invoked function, or ``make(value)()``
         if arguments is not None and arguments.type == "template_string":
             args = self.tagged_arguments(arguments)
         else:
@@ -1042,8 +1105,8 @@ class _Lowerer:
         if node.type == "new_expression":
             text = "new " + text
         callee = self.ctx.callee(function, text)
-        if node.type == "new_expression" and callee.symbol is None:
-            callee = callee.model_copy(update={"symbol": None})
+        if callee.symbol is None and function is not None and node.type == "call_expression":
+            callee = callee.model_copy(update={"symbol": self.package_member(function)})
         self.b.emit(
             Call(
                 callee=callee,

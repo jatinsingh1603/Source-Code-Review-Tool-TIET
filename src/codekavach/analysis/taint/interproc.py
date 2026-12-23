@@ -113,7 +113,8 @@ def make_lookup(
         summary = None if target is None else summaries.get(target.key)
         if target is None or summary is None:
             return None
-        return CalleeSummary(summary, target.offset, target.receiver)
+        inner = target.key[0] == path and target.key[1].startswith(f"{function.qualname}.")
+        return CalleeSummary(summary, target.offset, target.receiver, inner=inner)
 
     return lookup
 

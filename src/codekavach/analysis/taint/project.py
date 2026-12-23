@@ -14,9 +14,10 @@ no types:
 
 A call that none of this settles has no target and is an unknown callee for the propagation. Not
 followed: values stored in containers, an override in a subclass of the declared type, members of
-an object a function builds and returns, variables an inner function or callback takes from the
-function around it, and names computed at run time. A variable that is given objects of two classes
-counts as the first of them.
+an object a function builds and returns, and names computed at run time. A variable that is given
+objects of two classes counts as the first of them. An inner function or callback sees the
+variables of the function around it as they are where it is written and where it is called by its
+name; what it assigns to them is not seen outside.
 
 A module name matches a file on whole path segments only: ``app.svc`` is ``app/svc.py`` or
 ``src/app/svc.py`` but not ``myapp/svc.py``. When several files match, the one closest to the
@@ -213,6 +214,9 @@ class ProjectIndex:
     def _target(  # noqa: PLR0911 - one return per kind of callee
         self, call: Call, path: str, function: IRFunction
     ) -> CallTarget | None:
+        if call.defines is not None:
+            inner = (path, call.defines)
+            return CallTarget(inner) if inner in self.functions else None
         written = call.callee.text  # ``new Job(x).run()`` also starts with ``new``
         constructs = written.startswith("new ") and names_in(written[4:]) is not None
         entity = self.callee(call, path, function)
@@ -767,7 +771,8 @@ def _calls_super(call: Call) -> bool:
 
 def _site(call: Call, function: IRFunction) -> tuple[str, int, int, str]:
     loc = call.location
-    return (function.qualname, loc.start_line, loc.start_col or 0, call.callee.text)
+    text = call.callee.text if call.defines is None else f"={call.defines}"
+    return (function.qualname, loc.start_line, loc.start_col or 0, text)
 
 
 def _copied(stmt: Assign, member: str | None) -> tuple[Parts, ...]:

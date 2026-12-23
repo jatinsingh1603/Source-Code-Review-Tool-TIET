@@ -134,7 +134,11 @@ class Assign(_IRModel):
 
 
 class Call(_IRModel):
-    """A call. ``handler`` is the first block of the enclosing ``try`` handlers, if any."""
+    """A call. ``handler`` is the first block of the enclosing ``try`` handlers, if any.
+
+    ``defines`` marks the place where an inner function or callback is written: its qualified name.
+    The callback is taken to run there, with the variables it uses of the function around it.
+    """
 
     op: Literal["call"] = "call"
     callee: CalleeRef
@@ -143,6 +147,7 @@ class Call(_IRModel):
     result: Place | None = None
     receiver: Place | None = None
     handler: int | None = None
+    defines: str | None = Field(default=None, max_length=1024)
     location: Location
 
 
@@ -255,7 +260,8 @@ class IRFunction(_IRModel):
     ``signature`` describes the parameters in the order of ``params``; ``annotations`` holds the
     declared types of local places; ``destructured`` maps a name bound by ``const { a: b } = value``
     to the member it takes (empty when it is not a direct one) unless the value it is assigned says
-    so itself; ``method_of`` is the class a method belongs to.
+    so itself; ``method_of`` is the class a method belongs to. ``captured`` are the variables of the
+    enclosing function that an inner function uses.
     """
 
     name: str = Field(max_length=512)
@@ -267,6 +273,7 @@ class IRFunction(_IRModel):
     destructured: tuple[tuple[str, str], ...] = ()
     returns: str | None = Field(default=None, max_length=MAX_SIGNATURE)
     method_of: str | None = Field(default=None, max_length=1024)
+    captured: tuple[str, ...] = ()
     location: Location
     blocks: tuple[IRBlock, ...] = ()
     node_count: int = 0

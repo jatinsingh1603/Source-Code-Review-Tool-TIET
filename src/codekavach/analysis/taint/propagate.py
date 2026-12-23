@@ -123,6 +123,7 @@ class CalleeSummary:
     summary: "FunctionSummary"
     offset: int = 0  # the parameter the first positional argument binds
     receiver: Place | None = None  # the caller's place for the object the callee works on
+    inner: bool = False  # written inside the calling function, so it sees its variables
 
 
 SummaryLookup = Callable[[Call, IRFunction], CalleeSummary | None]
@@ -553,7 +554,17 @@ def _source_fact(entry: CatalogueEntry, location: Location, text: str) -> Facts:
     return {origin: Fact(Tainted(frozenset({label})), (step,), cleared=frozenset(entry.covers))}
 
 
+def _define(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
+    """An inner function runs with the variables of this one, whoever calls it."""
+    written = run.lookup(call, run.function) if run.lookup is not None else None
+    if written is not None and written.summary.captured:
+        _apply_summary(run, call, written, [], [], state, record=record)
+
+
 def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
+    if call.defines is not None:
+        _define(run, call, state, record=record)
+        return
     binding = run.binding
     name = call.callee.text.removeprefix("new ")
     method = last_segment(name)
@@ -710,7 +721,20 @@ def _bind_arguments(  # noqa: PLR0917 - the pieces of one call site
             bound[params.index(key)] = facts
         elif keywords is not None:
             give(keywords, facts)
+    if callee.inner:
+        for index, name in enumerate(callee.summary.captured, len(params)):
+            give(index, _captured(run, name, call.location, state))
     return bound
+
+
+def _captured(run: _Run, name: str, location: Location, state: TaintState) -> Facts:
+    """The facts of a variable that an inner function uses."""
+    facts = _read(run, Place(base=name), location, state)
+    known = run.objects.get(name)
+    if known is not None and known.name == name and not known.member:
+        # the source entries find what the inner function reads of the request by this name
+        return {o: f for o, f in facts.items() if o not in run.whole_requests}
+    return facts
 
 
 def _apply_summary(  # noqa: PLR0917
@@ -726,16 +750,21 @@ def _apply_summary(  # noqa: PLR0917
     """The result facts of a call to a function with a summary, and the flows it reaches."""
     summary = callee.summary
     by_index = _bind_arguments(run, call, callee, args, kwargs, state)
-    note = f"call {method_label(call.callee.text)}"[:120]
+    label = method_label(call.callee.text)
+    note = (f"call {label}" if call.defines is None else f"used in inner function {label}")[:120]
     held = _attribute_facts(run, callee, state)
     if record:
         for reach in summary.param_to_sink:
+            where = f"{call.location.start_line}:{call.location.start_col}"
             if reach.attribute is None:
                 facts, entered = by_index.get(reach.param, {}), f"{note} arg {reach.param}"
+                if reach.param >= len(summary.params):
+                    entered = note if call.defines is not None else f"{note} from around it"
+                    where = "inner"  # the same value: where it is written and where it is called
             else:
                 facts, entered = held.get(reach.attribute, {}), f"{note} via its object"
             if facts and reach.depth + 1 <= run.max_depth:
-                _record_reach(run, call, facts, reach, entered)
+                _record_reach(run, call, facts, reach, entered, where)
     result: Facts = {}
     for index in sorted(summary.param_to_return):
         facts = by_index.get(index, {})
@@ -766,14 +795,16 @@ def _summary_source(
     return facts if certain else with_step(facts, step, uncertain=True)
 
 
-def _record_reach(run: _Run, call: Call, facts: Facts, reach: "SinkReach", entered: str) -> None:
-    """Record a flow for every tainted origin that reaches a sink inside the callee."""
+def _record_reach(  # noqa: PLR0917 - the pieces of one flow
+    run: _Run, call: Call, facts: Facts, reach: "SinkReach", entered: str, where: str
+) -> None:
+    """Record a flow for every tainted origin that reaches a sink inside the callee, once."""
     for origin, fact in sorted(facts.items()):
         if reach.sink.context is not None and (
             reach.sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
         ):
             continue
-        seen_key = (origin, f"{call.location.start_line}:{call.location.start_col}", reach.key)
+        seen_key = (origin, where, reach.key)
         if seen_key in run.seen:
             continue
         run.seen.add(seen_key)

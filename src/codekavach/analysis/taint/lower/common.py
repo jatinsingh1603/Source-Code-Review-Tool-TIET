@@ -8,7 +8,7 @@ reorder anything or resolve names beyond the symbol table: when in doubt it emit
 
 import re
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -19,6 +19,7 @@ from codekavach.analysis.taint.ir import (
     MAX_SHAPE,
     MAX_SIGNATURE,
     TERMINATORS,
+    Assign,
     Branch,
     Call,
     CalleeRef,
@@ -42,6 +43,8 @@ from codekavach.parsing.symbols import SymbolTable
 
 CLOCK_EVERY: Final = 256
 MAX_TEXT: Final = 512
+NAME_NODES: Final = frozenset({"identifier", "shorthand_property_identifier"})
+RECEIVERS: Final = frozenset({"self", "cls", "this"})
 _FIRST_NAME: Final = re.compile(r"(?:new )?[\w$]{1,200}")
 _METHOD_NAME: Final = re.compile(r"\.[\w$]{1,200}\Z")
 
@@ -114,6 +117,7 @@ class Context:
     bindings: dict[str, str] = field(default_factory=dict)
     type_aliases: dict[str, str] = field(default_factory=dict)
     named_calls: dict[str, str] = field(default_factory=dict)
+    _names: dict[int, frozenset[str]] | None = None
     deadline: float = 0.0
     _locations: dict[tuple[int, int], Location] = field(default_factory=dict)
 
@@ -154,6 +158,13 @@ class Context:
         if symbol is not None and len(symbol) > MAX_TEXT:
             symbol = _shortened(symbol)
         return CalleeRef(text=raw, symbol=symbol)
+
+    def names_used(self, function: Node, functions: frozenset[str]) -> frozenset[str]:
+        """The identifiers in ``function`` and the functions inside it (``functions``: types)."""
+        if self._names is None:
+            assert self.parsed.tree is not None  # noqa: S101 - there is a node, so there is a tree
+            self._names = _names_by_function(self.parsed.tree.root_node, functions)
+        return self._names.get(function.id, frozenset())
 
     def shape(self, literal: str) -> str:
         """The part of a string literal kept as its shape."""
@@ -280,6 +291,52 @@ class FunctionBuilder:
             if not stmts or not isinstance(stmts[-1], TERMINATORS):
                 self.blocks[index] = [*stmts, Return(implicit=True)]
         return tuple(IRBlock(id=i, stmts=tuple(s)) for i, s in enumerate(self.blocks))
+
+
+MAX_CAPTURED: Final = 32
+
+
+def _names_by_function(root: Node, functions: frozenset[str]) -> dict[int, frozenset[str]]:
+    """The identifiers below each function node, from one walk of the file."""
+    found: dict[int, frozenset[str]] = {}
+    open_functions: list[set[str]] = [set()]
+    stack: list[tuple[Node, bool]] = [(root, False)]
+    while stack:
+        node, leaving = stack.pop()
+        if leaving:
+            names = open_functions.pop()
+            found[node.id] = frozenset(names)
+            open_functions[-1] |= names
+            continue
+        if node.type in NAME_NODES and node.text is not None:
+            open_functions[-1].add(node.text.decode("utf-8", "replace"))
+        if node.type in functions:
+            open_functions.append(set())
+            stack.append((node, True))
+        stack.extend((child, False) for child in node.named_children)
+    return found
+
+
+def captured_names(
+    used: frozenset[str], bound: Collection[str], params: Sequence[str]
+) -> tuple[str, ...]:
+    """The variables of the enclosing function an inner one uses, without its own parameters."""
+    names = used.intersection(bound).difference(params, RECEIVERS)
+    return tuple(sorted(names)[:MAX_CAPTURED])
+
+
+def variables_of(
+    params: Iterable[str], captured: Iterable[str], blocks: Iterable[IRBlock]
+) -> frozenset[str]:
+    """The names a function binds: parameters, captured variables and assigned ones."""
+    found = {*params, *captured}
+    for block in blocks:
+        for stmt in block.stmts:
+            target = stmt.target if isinstance(stmt, Assign) else None
+            target = stmt.result if isinstance(stmt, Call) else target
+            if target is not None and not target.steps and not target.base.startswith("$"):
+                found.add(target.base)
+    return frozenset(found)
 
 
 def walk(node: Node) -> Iterator[Node]:
