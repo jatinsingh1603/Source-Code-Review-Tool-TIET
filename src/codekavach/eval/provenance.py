@@ -16,15 +16,11 @@ from pathlib import Path
 from typing import Any, Final
 
 from codekavach.core.pipeline.runner import codekavach_version
+from codekavach.core.resources import checkout_root
 from codekavach.eval.datasets.cache import tree_sha256
 from codekavach.eval.datasets.layouts import Dataset
 
 GIT_TIMEOUT_SECONDS: Final = 20
-
-
-def _checkout() -> Path | None:
-    root = Path(__file__).resolve().parents[3]
-    return root if (root / "pyproject.toml").is_file() and (root / ".git").exists() else None
 
 
 def _git(root: Path, *arguments: str) -> str | None:
@@ -58,9 +54,9 @@ def provenance(
     command: str, *, dataset: Dataset | None = None, seeds: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """The ``provenance`` block of a results file."""
-    checkout = _checkout()
+    checkout = checkout_root()
     commit = changes = None
-    if checkout is not None:
+    if checkout is not None and (checkout / ".git").exists():
         commit = _git(checkout, "rev-parse", "HEAD")
         changes = _git(checkout, "status", "--porcelain", "--untracked-files=no")
     return {
