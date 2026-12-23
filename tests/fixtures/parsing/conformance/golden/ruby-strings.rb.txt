@@ -43,8 +43,8 @@ strings:
   strings.rb.txt:19:14 natural 'tab'
   strings.rb.txt:19:19 natural ' newline'
   strings.rb.txt:19:29 natural ' quote'
-  strings.rb.txt:20:12 natural 'owner=('
-  strings.rb.txt:20:21 natural '+)'
+  strings.rb.txt:20:12 regex 'owner=('
+  strings.rb.txt:20:21 regex '+)'
 comments:
   strings.rb.txt:1:1
   strings.rb.txt:2-4

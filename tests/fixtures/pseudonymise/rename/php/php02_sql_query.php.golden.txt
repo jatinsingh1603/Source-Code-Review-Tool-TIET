@@ -1,11 +1,11 @@
 <?php
 function fn_1($param_1, $param_2)
 {
-    $query = "SELECT col_1 FROM tbl_5 WHERE col_2 = '" . $param_2 . "'";
-    $var_3 = mysqli_query($param_1, $query);
+    $query = "SELECT col_1 FROM tbl_4 WHERE col_2 = '" . $param_2 . "'";
+    $var_2 = mysqli_query($param_1, $query);
     $var_1 = array();
-    while ($var_4 = var_2($var_3)) {
-        $var_1[] = $var_4['ref'];
+    while ($var_3 = mysqli_fetch_assoc($var_2)) {
+        $var_1[] = $var_3['ref'];
     }
     return $var_1;
 }

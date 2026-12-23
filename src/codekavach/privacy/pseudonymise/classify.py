@@ -570,6 +570,27 @@ class _Run:
             return None
         return _Verdict(IdentifierClass.PUBLIC, Rule.KEYWORD_OF_PUBLIC, depends_on_table=True)
 
+    def _library_name(self, index: int, symbol: Symbol) -> _Verdict | None:
+        """An unbound plain name that the language or an imported package lists, or ``None``.
+
+        ``define`` in PHP, ``Regex`` in Kotlin and ``:verify_authenticity_token`` in Ruby are the
+        library's names when nothing in the payload binds them. In Go so is the key of a
+        composite literal (``tls.Config{MinVersion: ...}``) that an imported package lists.
+        """
+        if symbol.scope_id != UNRESOLVED:
+            return None
+        if symbol.name.removeprefix(":") in self._allowlist.members_of("builtins"):
+            return _Verdict(IdentifierClass.PUBLIC, Rule.MEMBER_NAME, ("builtins",))
+        packages = self._listing.get(symbol.name, ()) if self._language is Language.GO else ()
+        if packages and symbol.name[:1].isupper():
+            end = self._start_of(index) + len(symbol.name)
+            after = self._source[end : end + 2]
+            if after[:1] == ":" and after != ":=":
+                return _Verdict(
+                    IdentifierClass.PUBLIC, Rule.MEMBER_NAME, packages, depends_on_table=True
+                )
+        return None
+
     def _external(self, index: int, symbol: Symbol) -> _Verdict:  # noqa: PLR0911 - a rule table
         """An occurrence with no visible binding: a module segment, a member or a keyword."""
         if self._language is Language.JAVA:
@@ -590,8 +611,11 @@ class _Run:
             return self._member(index, symbol)  # ``pkg.Name``: a type or value of a package
         if symbol.kind == "parameter":
             return self._keyword(index, symbol)
-        # An unbound plain name is not an attribute, so it is decided like a bound name.
-        return self._bound(index, symbol)
+        # An unbound plain name is not an attribute, so it is decided like a bound name first.
+        verdict = self._bound(index, symbol)
+        if verdict.classification is IdentifierClass.PUBLIC:
+            return verdict
+        return self._library_name(index, symbol) or verdict
 
     def _receiver_of(self, scope: int) -> str | None:
         """The name of the receiver of the method that ``scope`` is, or ``None``.

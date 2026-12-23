@@ -86,9 +86,9 @@ def test_the_policy_comes_from_privacy_literals() -> None:
 
 
 def test_the_keep_list_is_restricted_for_untrusted_project_configuration() -> None:
-    from codekavach.config.trust import RESTRICTED_PATTERNS  # noqa: PLC0415
+    from codekavach.config.trust import is_restricted  # noqa: PLC0415
 
-    assert "privacy.literals.security_vocabulary_keeplist" in RESTRICTED_PATTERNS
+    assert is_restricted("privacy.literals.security_vocabulary_keeplist")
 
 
 # ---- perturbations -----------------------------------------------------------------------------

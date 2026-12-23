@@ -96,6 +96,9 @@ _SHAPES: Final = Shapes(
     callee_field="function",
     arguments="value_arguments",
     assignments=frozenset({"property_declaration", "assignment"}),
+    wrappers=frozenset({"value_argument"}),
+    argument_suffix="call_suffix",
+    regex_conversion=".toRegex",
 )
 
 _KINDS: Final = {

@@ -185,3 +185,77 @@ def test_any_run_of_escapes_is_shaped_or_refused(text: str) -> None:
     except PseudonymError:
         return
     assert parse("a", Language.PYTHON, shaped).error_count == 0
+
+
+# ---- patterns, single backslashes and library names --------------------------------------------
+
+PATTERN_CALLS = {
+    Language.PYTHON: 'import re\nre.fullmatch(r"{p}", v)',
+    Language.JAVASCRIPT: 'const ok = new RegExp("{p}").test(v);',
+    Language.JAVA: 'class A {{ boolean f(String v) {{ return v.matches("{p}"); }} }}',
+    Language.GO: "var ok = regexp.MustCompile(`{p}`)",
+    Language.CSHARP: 'class A {{ object a = new Regex("{p}"); }}',
+    Language.PHP: "$ok = preg_match('{p}', $v);",
+    Language.KOTLIN: 'val ok = "{p}".toRegex()',
+    Language.RUBY: 'ok = Regexp.new("{p}")',
+}
+
+
+@pytest.mark.parametrize("language", sorted(PATTERN_CALLS))
+def test_a_validation_pattern_with_a_slash_stays_readable(language: Language) -> None:
+    """Shaped as a path it read ``file_2/file_3``, and the model could not judge the check."""
+    text = payload(language, PATTERN_CALLS[language].format(p="^[a-z]{3,20}/marigold[0-9]{2}$"))
+    assert "^[a-z]{3,20}/xxxxxxxx[0-9]{2}$" in text
+
+
+def test_a_ruby_pattern_literal_keeps_its_anchors_and_loses_its_words() -> None:
+    text = payload(Language.RUBY, r"ok = v =~ /\A[a-z]{2,9}-marigold\z/")
+    assert r"/\A[a-z]{2,9}-xxxxxxxx\z/" in text
+
+
+def test_a_pattern_cut_by_an_escape_keeps_its_punctuation() -> None:
+    source = r'class A { boolean f(String v) { return v.matches("^[^\\w./]+marigold(\\d{3})$"); } }'
+    assert r'"^[^\\x./]+xxxxxxxx(\\x{3})$"' in payload(Language.JAVA, source)
+
+
+@pytest.mark.parametrize(
+    ("language", "source"),
+    [
+        (Language.PYTHON, r'a = "C:\Marigold\Users"'),
+        (Language.PHP, r'$a = "C:\Marigold\Users";'),
+        (Language.PHP, "$a = <<<EOT\nC:\\Marigold\\Users\nEOT;"),
+        (Language.PHP, r'preg_match("/^marigold-(\d+)\/x$/D", $v);'),
+    ],
+)
+def test_a_single_backslash_in_a_string_does_not_fail_the_candidate(
+    language: Language, source: str
+) -> None:
+    text = payload(language, source).lower()
+    assert "arigold" not in text and "users" not in text
+
+
+@pytest.mark.parametrize(
+    ("language", "source", "kept"),
+    [
+        (Language.PHP, "define('MARIGOLD_KEY', $v);", "define("),
+        (Language.KOTLIN, 'val a = Regex("[a-z]")', "Regex("),
+        (Language.C, "void f(int marigold) { char *p = alloca(marigold); }", "alloca("),
+        (Language.RUBY, "skip_before_action :verify_authenticity_token", ":verify_authenticity"),
+        (Language.RUBY, "a = Digest::MD5.hexdigest(marigold)", "Digest::MD5.hexdigest("),
+        (
+            Language.GO,
+            'import "crypto/tls"\nvar marigold = tls.Config{MinVersion: tls.VersionTLS10}',
+            "{MinVersion: tls.VersionTLS10}",
+        ),
+    ],
+)
+def test_a_library_name_that_nothing_binds_stays(
+    language: Language, source: str, kept: str
+) -> None:
+    text = payload(language, source)
+    assert kept in text and "marigold" not in text.lower()
+
+
+def test_a_client_function_with_a_listed_name_is_still_renamed() -> None:
+    text = payload(Language.PHP, "function define($a) { return $a; }\n$b = define($c);")
+    assert "define" not in text

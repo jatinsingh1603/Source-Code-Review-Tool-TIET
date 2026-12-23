@@ -107,6 +107,8 @@ class _Context:
     kept: int = 0
     replaced: int = 0
     fallbacks: int = 0
+    piece: bool = False
+    foreign: bool = False
 
     def keep(self, count: int = 1) -> None:
         self.kept += count
@@ -268,8 +270,17 @@ def _class_end(text: str, start: int) -> int:
     return -1
 
 
-def _regex_compiles(pattern: str) -> bool:
+# What other engines write and ``re`` rejects, only for the check that a pattern is well formed:
+# the anchors ``\z``, ``\Z``, ``\G``, the class ``\h`` and the group ``(?<name>...)``.
+_FOREIGN_ESCAPE: Final = re.compile(r"\\(?:([zZGhHRK])|(.))", re.DOTALL)
+_FOREIGN_GROUP: Final = re.compile(r"\(\?<(?=[A-Za-z_])")
+
+
+def _regex_compiles(pattern: str, ctx: _Context) -> bool:
     """Whether ``pattern`` compiles; a warning from the compiler never escapes this check."""
+    if ctx.foreign:
+        pattern = _FOREIGN_ESCAPE.sub(lambda m: "w" if m[1] else m[0], pattern)
+        pattern = _FOREIGN_GROUP.sub("(?P<", pattern)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
@@ -374,20 +385,42 @@ def _shape_regex_body(text: str, ctx: _Context) -> str | None:  # noqa: PLR0912,
     return "".join(out)
 
 
+_PATTERN_PIECE: Final = re.compile(
+    r"(?P<coded>\\(?:x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}))"
+    r"|(?P<syntax>\\.|\{\d+(?:,\d*)?\})|(?P<word>[^\W\d_]+)|(?P<number>\d+)",
+    re.DOTALL,
+)
+
+
+def _fill_pattern(text: str) -> str:
+    """``text`` with every letter and digit filled; its punctuation and escapes stay."""
+
+    def fill(match: re.Match[str]) -> str:
+        if match["coded"]:
+            return hide_escape(match["coded"])
+        if match["syntax"]:
+            return match["syntax"]
+        return _filler(match["word"]) if match["word"] else "1" * len(match["number"])
+
+    return _PATTERN_PIECE.sub(fill, text)
+
+
 def _shape_regex(text: str, ctx: _Context) -> str:
-    """Shape a pattern; a pattern that does not compile before or after shaping is replaced.
+    r"""Shape a pattern; a pattern that does not compile before or after shaping is replaced.
 
     The replacement is a filler pattern of the same length, not the original (I4 and I6 both
-    forbid sending the original). Counts from a failed attempt are rolled back first.
+    forbid sending the original). A piece of a pattern that an escape sequence of the host
+    language cut in two (``"^[^\\w]+$"`` in Java) cannot compile alone: it keeps its punctuation
+    and loses its letters and digits. Counts from a failed attempt are rolled back first.
     """
     kept, replaced = ctx.kept, ctx.replaced
-    shaped = _shape_regex_body(text, ctx) if _regex_compiles(text) else None
-    if shaped is not None and _regex_compiles(shaped):
+    shaped = _shape_regex_body(text, ctx) if _regex_compiles(text, ctx) else None
+    if shaped is not None and _regex_compiles(shaped, ctx):
         return shaped
     ctx.kept, ctx.replaced = kept, replaced
     ctx.fallbacks += 1
     ctx.replace(len(text))
-    return _filler(text)
+    return _fill_pattern(text) if ctx.piece else _filler(text)
 
 
 # ---- path --------------------------------------------------------------------------------------
@@ -813,17 +846,23 @@ def shape_content(
     allowlist: PublicAllowlist,
     display: ShapeDisplay = DEFAULT_DISPLAY,
     escaped: bool = False,
+    piece: bool = False,
+    foreign: bool = False,
 ) -> tuple[str, ShapeProvenance]:
     """Shape the content of a literal of ``kind``, returning the shaped text and its provenance.
 
-    ``escaped`` says that ``content`` holds escape sequences as written (``LiteralSpan.escaped``).
+    ``escaped`` says that ``content`` holds escape sequences as written (``LiteralSpan.escaped``)
+    and ``piece`` that it is one side of an escape sequence (``LiteralSpan.piece``);
+    ``foreign`` that its patterns are not Python's (``LiteralSpan.foreign``).
 
     Raises:
         PseudonymError: ``kind`` is not one of the six literal kinds (fail closed).
     """
     if kind not in _SHAPERS:
         raise PseudonymError("an unknown literal kind cannot be shaped")
-    ctx = _Context(generator=generator, allowlist=allowlist, display=display)
+    ctx = _Context(
+        generator=generator, allowlist=allowlist, display=display, piece=piece, foreign=foreign
+    )
     shaped = _shape_content(content, kind, ctx, escaped=escaped)
     return shaped, ShapeProvenance(
         kind=kind,
@@ -859,6 +898,8 @@ def shape(
         allowlist=allowlist,
         display=display,
         escaped=span.escaped,
+        piece=span.piece,
+        foreign=span.foreign,
     )
     return shaped
 
@@ -878,5 +919,7 @@ def shaped_provenance(
         allowlist=allowlist,
         display=display,
         escaped=span.escaped,
+        piece=span.piece,
+        foreign=span.foreign,
     )
     return provenance

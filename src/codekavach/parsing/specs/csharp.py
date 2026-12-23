@@ -143,6 +143,7 @@ _SHAPES: Final = Shapes(
     arguments="argument_list",
     assignments=frozenset({"variable_declarator", "assignment_expression"}),
     wrappers=frozenset({"argument"}),
+    creations=frozenset({"object_creation_expression"}),
 )
 
 _KINDS: Final = {

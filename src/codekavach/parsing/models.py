@@ -55,6 +55,8 @@ class LiteralSpan:
     kind: LiteralKind
     raw_text: str
     escaped: bool = False
+    piece: bool = False  # an escape sequence cut the literal, and this is the text on one side
+    foreign: bool = False  # a pattern in it has the syntax of another engine than Python's
 
 
 @dataclass(frozen=True, slots=True)

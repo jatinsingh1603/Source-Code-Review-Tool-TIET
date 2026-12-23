@@ -43,7 +43,7 @@ The scheme of a URL is shown when it is a published one (`https`, `postgresql+ps
 Client text does not always look like text. At L2 and L3 these are replaced too:
 
 - a letter, a digit or a key byte written as an escape sequence (`"\u092e\u0930"`, `"\x6d\x61"`, `"\155"`) becomes the escape of `x` in the same form. Control characters, punctuation, spaces and direction marks stay (`"\n"`, `"\x00"`, `"\u202e"`), because they are what a reviewer looks for;
-- a run of four or more digits in a regular expression becomes ones; repetition bounds stay (`{8,64}`);
+- a run of four or more digits in a regular expression becomes ones; repetition bounds stay (`{8,64}`). The structure of a pattern stays and its words of four or more letters are filled, in a pattern literal and in a string given to the pattern functions of each language;
 - a string that names a member (`getattr(user, "loyalty_tier")`, `form["loyalty_tier"]` beside `user.loyalty_tier`) takes the token of that name, wherever the name is defined;
 - a name between double underscores stays only when the language defines it (`__init__`, `__FILE__`); a header guard such as `__ACME_LEDGER_H__` is renamed;
 - the key of a Go struct tag stays only when it belongs to the standard library or a widely used public package (`json`, `gorm`, `validate`).

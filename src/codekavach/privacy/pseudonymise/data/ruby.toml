@@ -34,10 +34,11 @@ members = [
     "each_with_index", "empty?", "end_with?", "eval", "exec", "exec_query", "execute", "exist?",
     "exit", "expand_path", "extend", "fail", "fetch", "find", "find_all", "find_by",
     "find_by_sql", "first", "foreach", "format", "freeze", "generate", "get", "gets", "gsub",
+    "halt",
     "h", "has_many", "has_one", "head", "html_safe", "include", "include?", "includes",
     "initialize", "inject", "instance_eval", "instance_variable_get", "instance_variable_set",
     "join", "joins", "keys", "lambda", "last", "length", "limit", "load", "load_file", "loop",
-    "map", "match", "merge", "method_missing", "module_eval", "module_function", "namespace",
+    "map", "match", "match?", "merge", "method_missing", "module_eval", "module_function", "namespace",
     "new", "nil?", "open", "order", "p", "pack", "params", "parse", "patch", "permit", "pluck",
     "pop", "popen", "popen3", "post", "pp", "prepare", "prepend", "print", "printf", "private",
     "proc", "protect_from_forgery", "protected", "public", "public_send", "push", "put", "puts",
@@ -48,7 +49,7 @@ members = [
     "skip_before_action", "sleep", "spawn", "split", "sprintf", "srand", "start_with?", "strip",
     "strong_parameters", "sub", "system", "tap", "then", "throw", "to_a", "to_f", "to_h",
     "to_i", "to_json", "to_s", "to_sym", "to_yaml", "unpack", "unshift", "upcase", "update",
-    "update!", "validates", "values", "where", "write",
+    "update!", "validates", "verify_authenticity_token", "values", "where", "write",
 ]
 
 [framework_contracts]
@@ -107,7 +108,7 @@ conventional_instances = ["logger", "log", "app"]
 evidence = [
     "JWT", "decode", "encode", "algorithm", "PKCS5", "PKey", "RSA", "Cipher", "HMAC", "BCrypt",
     "Password", "TCPServer", "TCPSocket", "UDPSocket", "pbkdf2_hmac", "pbkdf2_hmac_sha1",
-    "hexdigest", "VERIFY_NONE", "VERIFY_PEER", "verify_mode", "use_ssl", "ssl_version",
+    "hexdigest", "MD5", "SHA1", "SHA256", "SHA384", "SHA512", "VERIFY_NONE", "VERIFY_PEER", "verify_mode", "use_ssl", "ssl_version",
     "min_version", "set_cookie", "httponly", "same_site",
 ]
 

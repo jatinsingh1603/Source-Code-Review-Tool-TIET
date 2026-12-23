@@ -32,6 +32,10 @@ class Shapes:
     plus: str = "+"
     wrappers: frozenset[str] = frozenset()
     extra_calls: frozenset[str] = frozenset()
+    creations: frozenset[str] = frozenset()  # ``new Regex("...")``: the callee is ``new Regex``
+    argument_suffix: str = ""  # the node between a call and its arguments (Kotlin)
+    regex: str = ""  # the literal of a regular expression, whose content is a pattern (Ruby)
+    regex_conversion: str = ""  # the end of ``"[a-z]+".toRegex``, which reads a pattern (Kotlin)
 
 
 def _text(node: TSNode | None) -> str | None:
@@ -95,6 +99,11 @@ def _enclosing(start: TSNode, shapes: Shapes) -> tuple[str | None, str | None]:
         return None, None
     if ancestor.type == shapes.arguments:
         call = ancestor.parent
+        if call is not None and call.type == shapes.argument_suffix:
+            call = call.parent
+        if call is not None and call.type in shapes.creations:
+            created = _text(call.child_by_field_name("type"))
+            return (f"new {created}" if created else None), None
         if call is not None and (call.type == shapes.call or call.type in shapes.extra_calls):
             return _callee_text(call, shapes), None
     elif ancestor.type in shapes.assignments:
@@ -109,6 +118,8 @@ def _callee_text(call: TSNode, shapes: Shapes) -> str | None:
             callee = call.child_by_field_name(fallback)
             if callee is not None:
                 break
+    if callee is None and shapes.argument_suffix and call.named_children:
+        callee = call.named_children[0]  # a grammar without field names
     text = _text(callee)
     owner = call.child_by_field_name("object") or call.child_by_field_name("receiver")
     if owner is not None and (owner_text := _text(owner)) is not None and text is not None:
@@ -129,9 +140,16 @@ def _assignment_target(node: TSNode) -> str | None:
 
 def literal_context(node: TSNode, shapes: Shapes) -> LiteralContext:
     """The classifier context for ``node``, a string-content node of one literal."""
+    if shapes.regex and node.parent is not None and node.parent.type == shapes.regex:
+        return LiteralContext(is_regex_literal=True)
     literal = (
         node.parent if node.parent is not None and node.parent.type in shapes.literals else node
     )
+    if shapes.regex_conversion and literal.parent is not None:
+        member = literal.parent
+        converted = (_text(member) or "").endswith(shapes.regex_conversion)
+        if converted and member.children[0] == literal:
+            return LiteralContext(is_regex_literal=True)
     top = _top_of_chain(literal, shapes)
     joined: str | None = None
     if top is not literal:

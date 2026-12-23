@@ -154,6 +154,7 @@ _SHAPES: Final = Shapes(
     callee_field="method",
     arguments="argument_list",
     assignments=frozenset({"assignment"}),
+    regex="regex",
 )
 
 _KINDS: Final = {

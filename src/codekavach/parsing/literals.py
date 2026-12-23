@@ -58,20 +58,31 @@ _FORMAT_NAMED = re.compile(r"%\(\w+\)[sdifgxXoc]")
 _FORMAT_BRACE = re.compile(r"\{[\w]*\}")
 _FORMAT_SHELL_STYLE = re.compile(r"\$\{[^{}]*\}")
 
+# The calls that take a pattern, by the last two names of the callee: ``java.util.regex.`` and a
+# PHP namespace before them do not matter.
 _REGEX_CALLEES = frozenset(
-    {
-        "re.compile",
-        "re.match",
-        "re.search",
-        "re.fullmatch",
-        "re.findall",
-        "re.finditer",
-        "re.sub",
-        "re.split",
-        "new RegExp",
-        "RegExp",
-    }
-)
+    f"{owner}.{name}"
+    for owner, names in {
+        "re": (
+            *("compile", "match", "search", "fullmatch", "findall", "finditer", "sub", "subn"),
+            "split",
+        ),
+        "Pattern": ("compile", "matches"),
+        "regexp": (
+            *("Compile", "MustCompile", "CompilePOSIX", "MustCompilePOSIX", "Match"),
+            *("MatchReader", "MatchString"),
+        ),
+        "Regex": ("IsMatch", "Match", "Matches", "Replace", "Split", "Count"),
+        "Regexp": ("new", "compile"),
+    }.items()
+    for name in names
+) | {
+    *("new RegExp", "RegExp", "Regex", "new Regex", "regcomp", "std::regex", "std::wregex"),
+    *("preg_match", "preg_match_all", "preg_replace", "preg_replace_callback", "preg_filter"),
+    *("preg_split", "preg_grep"),
+}
+_REGEX_METHOD = ".matches"  # ``value.matches("[a-z]+")`` of Java and Kotlin
+_OWNER_AND_NAME = re.compile(r"(?:new\s+)?(?:[\w$]+\.)?[\w$:]+$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,7 +136,12 @@ def _looks_like_format(text: str) -> bool:
 def _looks_like_regex(context: LiteralContext) -> bool:
     if context.is_regex_literal:
         return True
-    return context.callee_text in _REGEX_CALLEES
+    if context.callee_text is None:
+        return False
+    if context.callee_text.endswith(_REGEX_METHOD):
+        return True
+    callee = _OWNER_AND_NAME.search(context.callee_text)
+    return callee is not None and callee[0] in _REGEX_CALLEES
 
 
 def classify_literal(text: str, context: LiteralContext | None = None) -> LiteralKind:

@@ -150,10 +150,13 @@ def _string_span(node: TSNode) -> tuple[int, int]:
     return (start, end) if start <= end else (node.start_byte, node.end_byte)
 
 
-def _is_split_query(literal: TSNode | None) -> bool:
-    """Whether ``literal`` is a query whose escape sequences cut it into several content nodes."""
-    if literal is None or not any(child.type == "escape_sequence" for child in literal.children):
-        return False
+def _is_cut(literal: TSNode) -> bool:
+    """Whether escape sequences cut ``literal`` into several content nodes."""
+    return any(child.type == "escape_sequence" for child in literal.children)
+
+
+def _is_split_query(literal: TSNode) -> bool:
+    """Whether ``literal`` is a query, read as a whole."""
     return classify_literal(without_escapes(_node_text(literal)).strip("\"'` ")) == "sql"
 
 
@@ -161,8 +164,9 @@ def _build_literals(
     locations: list[Location], nodes: list[TSNode], spec: LanguageSpec | None
 ) -> tuple[LiteralSpan, ...]:
     literal_context = getattr(spec, "literal_context", None)
+    foreign = spec is not None and spec.language is not Language.PYTHON
     spans = []
-    split: tuple[int, bool] = (0, False)  # the last literal looked at, and whether it is a query
+    cut: tuple[int, bool, bool] = (0, False, False)  # the last literal, whether cut, and a query
     for node, location in zip(nodes, locations, strict=True):
         context: LiteralContext | None = literal_context(node) if literal_context else None
         start, end = _string_span(node)
@@ -176,11 +180,23 @@ def _build_literals(
             if context is not None and context.joined_text is not None:
                 context = replace(context, joined_text=without_escapes(context.joined_text))
         kind = classify_literal(subject, context)
+        piece = False
         if not escaped and node.parent is not None:
-            if node.parent.id != split[0]:
-                split = (node.parent.id, _is_split_query(node.parent))
-            kind = "sql" if split[1] else kind
-        spans.append(LiteralSpan(location=location, kind=kind, raw_text=text, escaped=escaped))
+            if node.parent.id != cut[0]:
+                pieces = _is_cut(node.parent)
+                cut = (node.parent.id, pieces, pieces and _is_split_query(node.parent))
+            piece = cut[1]
+            kind = "sql" if cut[2] else kind
+        spans.append(
+            LiteralSpan(
+                location=location,
+                kind=kind,
+                raw_text=text,
+                escaped=escaped,
+                piece=piece,
+                foreign=foreign,
+            )
+        )
     return tuple(spans)
 
 

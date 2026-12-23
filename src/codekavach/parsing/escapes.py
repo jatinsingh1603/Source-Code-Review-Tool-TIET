@@ -20,6 +20,7 @@ ESCAPE: Final = re.compile(
     r"|N\{[^}]*\}|[0-7]{1,3}|\r?\n|.)",
     re.DOTALL,
 )
+_PHP_INTERPOLATED: Final = frozenset({"encapsed_string", "heredoc_body"})
 _SPACES: Final = frozenset("abfnrtv\n\r")
 
 
@@ -37,14 +38,12 @@ def without_escapes(text: str) -> str:
 
 def holds_escapes(node: TSNode) -> bool:
     """Whether the text of the content node ``node`` holds escape sequences as written."""
-    if any(child.type == "escape_sequence" for child in node.children):
-        return True  # Python
+    if any(child.type in ("escape_sequence", "\\") for child in node.children):
+        return True  # Python, whose grammar also marks the backslash of an unknown escape (``\M``)
     text, literal = node.text or b"", node.parent
+    if node.type != "string_content" or b"\\" not in text or literal is None:
+        return False
+    if literal.type in _PHP_INTERPOLATED:
+        return True  # PHP keeps the backslash of an unknown escape: ``"C:\Marigold"``
     # Kotlin. The content node of C, C++ and Ruby ends at an escape sequence, so it holds none.
-    return (
-        node.type == "string_content"
-        and b"\\" in text
-        and literal is not None
-        and literal.type == "string_literal"
-        and not (literal.text or b"").startswith(b'"""')
-    )
+    return literal.type == "string_literal" and not (literal.text or b"").startswith(b'"""')
