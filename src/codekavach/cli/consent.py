@@ -350,9 +350,7 @@ def ensure_egress_consent(
             raise downgrade_refusal(provider_id, earlier.level, level)
         raise refusal(provider_id, level)
     get_err_console().print(
-        consent_summary(
-            provider_id=provider_id, provider=provider, settings=effective, level=level
-        )
+        consent_summary(provider_id=provider_id, provider=provider, settings=effective, level=level)
     )
     if not confirm(ctx, question(provider_id, provider, level)):
         raise refusal(provider_id, level)
