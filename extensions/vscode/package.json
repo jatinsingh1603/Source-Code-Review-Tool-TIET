@@ -71,7 +71,8 @@
         "codekavach.dashboardUrl": {
           "type": "string",
           "default": "http://127.0.0.1:8080",
-          "description": "Address of the CodeKavach dashboard."
+          "scope": "machine",
+          "description": "Address of the CodeKavach dashboard. User settings only; a workspace cannot override it."
         }
       }
     }

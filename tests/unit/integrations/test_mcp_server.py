@@ -113,13 +113,19 @@ def test_get_finding_masks_code_when_allowed(
 def test_list_filters_and_unknown_finding(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
     low = {**FINDING, "id": "find_2", "severity": "low"}
     monkeypatch.setattr(
-        server, "_cli", lambda args, cwd: {"ok": True, "data": {"findings": [FINDING, low]}}
+        server,
+        "_cli",
+        lambda args, cwd: {
+            "ok": True,
+            "data": {"findings": [FINDING, low], "failed_stages": ["analyse-taint"]},
+        },
     )
     args = {"path": str(tmp_path), "min_severity": "high"}
     out = call(
         {"id": 1, "method": "tools/call", "params": {"name": "list_findings", "arguments": args}}
     )
-    assert json.loads(out["result"]["content"][0]["text"])["total"] == 1
+    listed = json.loads(out["result"]["content"][0]["text"])
+    assert (listed["total"], listed["failed_stages"]) == (1, ["analyse-taint"])
     miss = call(
         {
             "id": 2,

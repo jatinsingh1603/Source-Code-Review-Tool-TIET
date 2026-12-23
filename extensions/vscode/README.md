@@ -1,6 +1,6 @@
 # CodeKavach for VS Code
 
-Scans the open workspace with the local `codekavach` command and shows the findings in the
+Scans the open workspace with the local `codekavach` command and shows the open findings in the
 Problems panel and in a CodeKavach tree view. Click a finding to open a detail page with the
 code, taxonomy references and remediation.
 
@@ -35,8 +35,8 @@ Requires the `codekavach` command on the PATH (or set `codekavach.executable`). 
 calls the CLI with `--json` and uses `codekavach findings`; it never reads the vault.
 
 The code under review is untrusted, so the extension only runs in trusted workspaces, and
-`codekavach.executable`, `codekavach.provider` and `codekavach.privacyLevel` are read from user
-settings only: a repo's `.vscode/settings.json` cannot change them. The executable must be a
+`codekavach.executable`, `codekavach.provider`, `codekavach.privacyLevel` and
+`codekavach.dashboardUrl` are read from user settings only: a repo's `.vscode/settings.json` cannot change them. The executable must be a
 name found on an absolute PATH entry outside the workspace, or an absolute path outside it.
 
 ## Build

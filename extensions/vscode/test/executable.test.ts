@@ -53,7 +53,7 @@ test("absolute executable outside the workspace is used as is", () => {
 test("settings that run code or send it out cannot be set by a workspace", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "..", "package.json"), "utf8"));
   const props = pkg.contributes.configuration.properties;
-  for (const key of ["codekavach.executable", "codekavach.provider", "codekavach.privacyLevel"]) {
+  for (const key of ["codekavach.executable", "codekavach.provider", "codekavach.privacyLevel", "codekavach.dashboardUrl"]) {
     assert.equal(props[key].scope, "machine", key);
   }
   assert.equal(pkg.capabilities.untrustedWorkspaces.supported, false);

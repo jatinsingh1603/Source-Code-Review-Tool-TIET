@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import * as path from "path";
 import { Finding, ScanData, Settings, Severity, load, scan } from "./findings";
 import { DEFAULT_LEVEL, LEVELS, PLACEHOLDER } from "./levels";
+import { incompleteMessage } from "./result";
 import { showFinding } from "./webview";
 
 const ORDER: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -120,7 +121,9 @@ export function activate(context: vscode.ExtensionContext): void {
             async () => {
               const data = await scan(settings(), r);
               publish(r, data);
-              void vscode.window.showInformationMessage(`CodeKavach: ${data.summary.findings_total} findings.`);
+              const incomplete = incompleteMessage(data);
+              if (incomplete) void vscode.window.showWarningMessage(incomplete);
+              else void vscode.window.showInformationMessage(`CodeKavach: ${data.summary.findings_total} open findings.`);
             },
           ),
         ),

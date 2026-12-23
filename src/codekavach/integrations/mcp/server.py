@@ -134,12 +134,13 @@ def _brief(finding: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _findings(arguments: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
+def _findings(arguments: dict[str, Any]) -> dict[str, Any]:
     project = _project(arguments)
     envelope = _cli(["findings", project], project)
     if not envelope.get("ok"):
         raise ToolError("no stored scan: run the scan tool first")
-    return project, list(envelope["data"]["findings"])
+    data: dict[str, Any] = envelope["data"]
+    return data
 
 
 def tool_scan(arguments: dict[str, Any]) -> Any:
@@ -156,6 +157,7 @@ def tool_scan(arguments: dict[str, Any]) -> Any:
     return {
         "scan_id": data.get("scan_id"),
         "summary": data.get("summary"),
+        "failed_stages": data.get("degraded_stages") or [],
         "privacy_level": data.get("privacy_level"),
         "egress": data.get("egress"),
     }
@@ -163,22 +165,28 @@ def tool_scan(arguments: dict[str, Any]) -> Any:
 
 def tool_list_findings(arguments: dict[str, Any]) -> Any:
     """List findings, most severe first."""
-    _, findings = _findings(arguments)
+    data = _findings(arguments)
     floor = SEVERITIES.index(str(arguments.get("min_severity") or "info"))
     status = arguments.get("status")
     chosen = [
         f
-        for f in findings
+        for f in data["findings"]
         if SEVERITIES.index(f["severity"]) >= floor and (not status or f["status"] == status)
     ]
     chosen.sort(key=lambda f: -SEVERITIES.index(f["severity"]))
     limit = int(arguments.get("limit") or 50)
-    return {"total": len(chosen), "findings": [_brief(f) for f in chosen[:limit]]}
+    # Findings may be missing when a stage failed: an empty list is then no clean bill of health.
+    failed = list(data.get("failed_stages") or ())
+    return {
+        "total": len(chosen),
+        "failed_stages": failed,
+        "findings": [_brief(f) for f in chosen[:limit]],
+    }
 
 
 def tool_get_finding(arguments: dict[str, Any]) -> Any:
     """One finding in detail; code lines only when the operator allowed them."""
-    _, findings = _findings(arguments)
+    findings = _findings(arguments)["findings"]
     wanted = str(arguments.get("id"))
     found = next((f for f in findings if wanted in (f["id"], f["fingerprint"])), None)
     if found is None:

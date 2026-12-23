@@ -1,0 +1,1 @@
+The VS Code extension shows open findings only, without those a person or a suppression settled, and says when a scan is incomplete. The MCP server names failed stages too. The address of the dashboard is read from user settings only.

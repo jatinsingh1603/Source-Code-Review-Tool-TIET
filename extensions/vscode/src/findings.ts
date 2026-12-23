@@ -1,5 +1,6 @@
 import { execFile } from "child_process";
 import { resolveExecutable } from "./executable";
+import { openOnly } from "./result";
 
 export type Severity = "info" | "low" | "medium" | "high" | "critical";
 
@@ -23,6 +24,7 @@ export interface ScanData {
   scan_id: string;
   summary: { findings_total: number; by_severity: Record<string, number> };
   findings: Finding[];
+  failed_stages?: string[];
 }
 
 export interface Settings {
@@ -82,11 +84,11 @@ export async function scan(settings: Settings, cwd: string): Promise<ScanData> {
   return load(settings, cwd);
 }
 
-/** Load the findings of the latest stored scan. */
+/** Load the open findings of the latest stored scan. */
 export async function load(settings: Settings, cwd: string): Promise<ScanData> {
   const result = await json<ScanData>(settings, ["findings", cwd], cwd);
   if (!result.ok || !result.data) {
     throw new Error(result.errors?.[0]?.message ?? "No stored scan. Run a scan first.");
   }
-  return result.data;
+  return openOnly(result.data);
 }
