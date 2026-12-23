@@ -1,7 +1,7 @@
 {
   "path": "services/api/transfer.py",
   "language": "python",
-  "lowering_version": "3",
+  "lowering_version": "4",
   "functions": [
     {
       "name": "<module>",
@@ -517,5 +517,6 @@
     }
   ],
   "bindings": [],
+  "type_aliases": [],
   "degraded_reason": null
 }

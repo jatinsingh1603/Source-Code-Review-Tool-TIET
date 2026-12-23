@@ -97,6 +97,13 @@ FLOWS: dict[str, dict[str, str]] = {
     },
     "fastapi_text_parameter": fastapi("name: str", "name"),
     "fastapi_text_or_number": fastapi("name: int | str", "str(name)"),
+    "fastapi_text_named_in_another_file": {
+        **fastapi("name: Name", "name", "from deps import Name\n\n"),
+        "deps.py": (
+            "from typing import Annotated\nfrom fastapi import Query\n"
+            "Name = Annotated[str, Query(max_length=5)]\n"
+        ),
+    },
     "fastapi_body_model": fastapi("item: Item", "item.name", "class Item:\n    pass\n\n"),
     "aiohttp_query": {
         "main.py": (
@@ -167,6 +174,19 @@ CLEAN: dict[str, dict[str, str]] = {
             "def show(settings: Annotated[Settings, Depends(get)]):\n"
             "    os.system('ls ' + settings.root)\n"
         )
+    },
+    "fastapi_dependency_named_in_the_file": fastapi(
+        "settings: SettingsDep",
+        "settings.root",
+        "from typing import Annotated\nSettingsDep = Annotated[Settings, Depends(get)]\n\n",
+    ),
+    "fastapi_dependency_named_in_another_file": {
+        **fastapi("db: SessionDep", "db.name", "from deps import SessionDep\n\n"),
+        "deps/__init__.py": "from .database import SessionDep\n",
+        "deps/database.py": (
+            "from typing import Annotated\nfrom fastapi import Depends\n"
+            "SessionDep = Annotated[Session, Depends(get_session)]\n"
+        ),
     },
     "fastapi_session": fastapi("db: Session", "db.name"),
     "fastapi_background_tasks": fastapi("later: BackgroundTasks", "later.name"),

@@ -24,7 +24,7 @@ importing file wins.
 import posixpath
 import re
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
 from codekavach.analysis.taint.annotations import type_names
@@ -49,7 +49,10 @@ Parts = tuple[str, ...]
 # time leads nowhere the second, which keeps a web of re-exports linear and ends every cycle.
 _Seen = set[tuple[str, Parts]]
 MAX_LINEAGE: Final = 32
-MAX_NAMES: Final = 256  # most names followed to settle one call
+MAX_ALIASES: Final = 5  # most names followed to settle one annotation
+MAX_NESTING: Final = 16  # most functions whose local types depend on one another
+CLASS_METHODS: Final = frozenset({"__new__", "__init_subclass__", "__class_getitem__"})
+MAX_NAMES: Final = 96  # most names followed to settle one call
 EXPORTS: Final[Parts] = ("module", "exports")
 CONSTRUCTORS: Final = {"python": "__init__"}
 _JS_EXTENSIONS: Final = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
@@ -115,6 +118,18 @@ def receiver_name(function: IRFunction, language: str) -> str | None:
     return function.params[0]
 
 
+def _of_class(function: IRFunction) -> bool:
+    """Whether the first parameter of a Python method is the class (``cls``), not an object."""
+    return "classmethod" in function.decorators or function.name in CLASS_METHODS
+
+
+def _place_of(text: str) -> Place | None:
+    names = names_in(text)
+    if names is None:
+        return None
+    return Place(base=names[0], steps=tuple(f".{name}" for name in names[1:]))
+
+
 def parts_of(place: Place) -> Parts | None:
     """``a.b.c`` as names, or ``None`` for a place with an index or a cut path."""
     if place.truncated or ANY_INDEX in place.steps:
@@ -141,6 +156,7 @@ class ProjectIndex:
     modules: dict[str, IRModule] = field(default_factory=dict)
     functions: dict[FunctionKey, IRFunction] = field(default_factory=dict)
     path_aliases: tuple[PathAliases, ...] = ()
+    root_name: str = ""  # the folder that is scanned, which can itself be a Python package
     _python: dict[str, list[str]] = field(default_factory=dict)
     _classes: dict[str, dict[str, IRClass]] = field(default_factory=dict)
     _imports: dict[str, dict[str, IRImport]] = field(default_factory=dict)
@@ -150,6 +166,7 @@ class ProjectIndex:
     _types: dict[FunctionKey, _Types] = field(default_factory=dict)
     _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
     _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
+    _nesting: int = 0
 
     def add(self, module: IRModule) -> None:
         """Register ``module`` and its functions."""
@@ -210,6 +227,8 @@ class ProjectIndex:
             return CallTarget(key, 0, call.result)
         callee = self.functions[key]
         receiver = call.receiver if entity.via == "instance" else None
+        if receiver is None and entity.via == "instance":
+            receiver = _place_of(written)  # ``job(value)`` runs ``job.__call__``
         if receiver is not None and self._is_super(receiver, path, function):
             own = receiver_name(function, self.modules[path].language)
             receiver = Place(base=own) if own else None
@@ -228,7 +247,14 @@ class ProjectIndex:
         )
 
     def callee(self, call: Call, path: str, function: IRFunction) -> Entity | None:
-        """The definition the callee expression of ``call`` names."""
+        """The function or class the callee expression of ``call`` names."""
+        entity = self._named(call, path, function)
+        if entity is None or entity.kind != "instance":
+            return entity
+        method = self.method(entity.path, entity.name, "__call__")  # an object that is called
+        return None if method is None else replace(method, via="instance")
+
+    def _named(self, call: Call, path: str, function: IRFunction) -> Entity | None:
         text = call.callee.text.removeprefix("new ")
         if call.receiver is not None:
             owner = parts_of(call.receiver)
@@ -269,7 +295,8 @@ class ProjectIndex:
         head, rest = parts[0], parts[1:]
         language = self.modules[path].language
         if function.method_of is not None and head == receiver_name(function, language):
-            return self._walk(Entity("instance", path, function.method_of), rest, seen)
+            kind: Literal["class", "instance"] = "class" if _of_class(function) else "instance"
+            return self._walk(Entity(kind, path, function.method_of), rest, seen)
         if head in function.params:
             return None  # a parameter hides a definition of the same name
         nested = f"{function.qualname}.{head}"
@@ -442,12 +469,38 @@ class ProjectIndex:
     def _typed(self, annotation: str, path: str, seen: _Seen | None = None) -> Entity | None:
         """An instance of the project class an annotation names."""
         seen = set() if seen is None else seen
-        for text in type_names(annotation):
+        for text in type_names(self.annotation(annotation, path)):
             names = names_in(text)
             entity = None if names is None else self._in_module(names, path, seen)
             if entity is not None and entity.kind == "class":
                 return Entity("instance", entity.path, entity.name)
         return None
+
+    def annotation(self, written: str, path: str, hops: int = MAX_ALIASES) -> str:
+        """An annotation of a Python file with a name such as ``SessionDep`` replaced by its text.
+
+        Only a name given to an ``Annotated`` type is followed, through imports as well.
+        """
+        names = names_in(written)
+        if names is None or not hops or self.modules[path].language != "python":
+            return written
+        known = dict(self.modules[path].type_aliases).get(written)
+        if known is not None:
+            return known
+        for split in range(len(names), 0, -1):
+            item = self._imports[path].get(".".join(names[:split]))
+            if item is None:
+                continue
+            level = len(item.module) - len(item.module.lstrip("."))
+            module = tuple(name for name in item.module[level:].split(".") if name)
+            member = () if item.member in (None, "*") else (str(item.member),)
+            wanted: Parts = module + member + names[split:]
+            name = wanted[-1]
+            for found in self._python_files(wanted[:-1], level, path):
+                expanded = self.annotation(name, found, hops - 1)
+                if expanded != name:
+                    return expanded
+        return written
 
     def _local_types(self, path: str, function: IRFunction) -> _Types:
         """The visible types of the places ``function`` assigns or declares."""
@@ -455,7 +508,17 @@ class ProjectIndex:
         cached = self._types.get(key)
         if cached is not None:
             return cached
+        if self._nesting >= MAX_NESTING:
+            return _Types()  # not cached: asked for on its own, the answer is complete
         types = self._types[key] = _Types()
+        self._nesting += 1
+        try:
+            self._fill_types(types, path, function)
+        finally:
+            self._nesting -= 1
+        return types
+
+    def _fill_types(self, types: _Types, path: str, function: IRFunction) -> None:
         declared = [(p.name, p.annotation) for p in function.signature if p.annotation]
         for place, annotation in (*declared, *function.annotations):
             entity = self._typed(annotation, path)
@@ -472,7 +535,6 @@ class ProjectIndex:
                     made = self._made(stmt, path, function)
                     if made is not None:
                         types.entities.setdefault(stmt.result.text, made)
-        return types
 
     def _made(self, call: Call, path: str, function: IRFunction) -> Entity | None:
         """What ``call`` returns: a new object, a module or a value of an annotated type."""
@@ -487,7 +549,8 @@ class ProjectIndex:
             return None
         if entity.kind == "class":
             return Entity("instance", entity.path, entity.name)
-        returns = self.functions[(entity.path, entity.name)].returns if entity.name else None
+        made_by = self.functions.get((entity.path, entity.name))
+        returns = None if made_by is None else made_by.returns
         return None if returns is None else self._typed(returns, entity.path)
 
     # --- modules -----------------------------------------------------------------------------
@@ -534,6 +597,10 @@ class ProjectIndex:
                 continue  # a package member needs the package name, unless run as a script
             shared = len(posixpath.commonprefix([path.split("/"), home]))
             found.append((-shared, len(path), path))
+        if not found and self.root_name in names[:-1] and "__init__.py" in self.modules:
+            inner = "/".join(names[names.index(self.root_name) + 1 :])
+            options = [f"{inner}.py", f"{inner}/__init__.py"]
+            return [option for option in options if option in self.modules]
         return [path for _, _, path in sorted(found)]
 
     def js_module(self, name: str, caller: str) -> str | None:
@@ -599,15 +666,29 @@ class ProjectIndex:
         """The packages the project imports by name: ``koa``, ``@koa/router``, ``mysql2``."""
         found: set[str] = set()
         for module in self.modules.values():
-            for item in module.imports:
-                name = item.module
-                if not name or name.startswith("."):
+            python = module.language == "python"
+            names = [item.module for item in module.imports]
+            names += [] if python else _required(module)
+            for name in names:
+                if not name or name.startswith((".", "/")):
                     continue
-                if module.language == "python":
-                    found.add(name.partition(".")[0])
-                else:
-                    found.add("/".join(name.split("/")[: 2 if name.startswith("@") else 1]))
+                parts = name.split("." if python else "/")
+                found.add("/".join(parts[: 2 if name.startswith("@") else 1]))
         return frozenset(found)
+
+
+_REQUIRED: Final = re.compile(r"""\brequire\(\s*['"`]([^'"`]+)['"`]\s*\)""")
+
+
+def _required(module: IRModule) -> list[str]:
+    """What the module loads without naming it: ``require('knex')(options)``."""
+    calls = [call for function in module.functions for call in calls_of(function)]
+    found = [name for call in calls for name in _REQUIRED.findall(call.callee.text)]
+    for call in calls:
+        value = call.args[0] if call.args and call.callee.text in {"require", "import"} else None
+        if isinstance(value, Const) and value.kind == "str" and value.shape:
+            found.append(value.shape)
+    return found
 
 
 def _calls_super(call: Call) -> bool:

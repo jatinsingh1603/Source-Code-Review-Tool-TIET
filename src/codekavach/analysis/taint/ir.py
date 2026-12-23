@@ -276,7 +276,8 @@ class IRModule(_IRModel):
 
     ``classes``, ``imports`` and ``bindings`` are what a caller in another file needs to find a
     function through this one. A binding says that one dotted name of the file stands for another
-    (``module.exports.run`` for ``run``).
+    (``module.exports.run`` for ``run``). ``type_aliases`` are the names a Python file gives to an
+    annotation (``SessionDep = Annotated[Session, Depends(get_session)]``).
     """
 
     path: str
@@ -287,6 +288,7 @@ class IRModule(_IRModel):
     classes: tuple[IRClass, ...] = ()
     imports: tuple[IRImport, ...] = ()
     bindings: tuple[tuple[str, str], ...] = ()
+    type_aliases: tuple[tuple[str, str], ...] = ()
     degraded_reason: str | None = None
 
     def function(self, qualname: str) -> IRFunction | None:

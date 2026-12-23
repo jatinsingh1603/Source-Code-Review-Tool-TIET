@@ -213,9 +213,22 @@ class EntryPoints:
             entry = next(iter(rules.parameters.values()))
             return EntryPoint(HTTP_HANDLER, entry.id, function.location.start_line, parameters)
         shape, routes = found
+        function = self._annotated(path, function)
         own = receiver_name(function, module.language)
         seeds = seeds_of(shape.entry, function, routes, own) | parameters
         return EntryPoint(shape.entry.type, shape.entry.id, function.location.start_line, seeds)
+
+    def _annotated(self, path: str, function: IRFunction) -> IRFunction:
+        """``function`` with the names its annotations use for an injected type written out."""
+        signature = tuple(
+            param
+            if param.annotation is None
+            else param.model_copy(
+                update={"annotation": self._index.annotation(param.annotation, path)}
+            )
+            for param in function.signature
+        )
+        return function.model_copy(update={"signature": signature})
 
     def around(self, path: str, function: IRFunction) -> EntryPoint | None:
         """The entry point ``function`` is or is nested in (a callback of a route handler)."""
@@ -269,7 +282,7 @@ class EntryPoints:
                     entry.id,
                     entry.type or "http_param",
                     f"handler parameter {param.name}",
-                    clears=pipes[0].clears if pipes else frozenset(),
+                    clears=frozenset(entry.covers).union(*(pipe.clears for pipe in pipes)),
                     whole=entry.type == "http",
                 )
         return seeds

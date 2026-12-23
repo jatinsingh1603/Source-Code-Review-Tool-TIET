@@ -322,7 +322,8 @@ class AnalyseTaintStage:
             path_aliases=load_path_aliases(
                 ctx.source_root,
                 [i.module.path for i in loaded if i.file.language is not Language.PYTHON],
-            )
+            ),
+            root_name=ctx.source_root.resolve().name,
         )
         by_path = {item.module.path: item for item in loaded}
         for item in loaded:

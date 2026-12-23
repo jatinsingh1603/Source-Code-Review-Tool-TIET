@@ -29,6 +29,17 @@ def handler(imports: str, body: str, signature: str = "def handler():") -> str:
 
 
 PYTHON: dict[str, dict[str, str]] = {
+    "object_made_by_a_class_method": {
+        "routes.py": handler("from job import Job", "Job.of(request.args['q']).run()"),
+        "job.py": (
+            f"{STORED}\n    @classmethod\n    def of(cls, value) -> 'Job':\n"
+            "        return cls('n', value)\n"
+        ),
+    },
+    "called_object_in_a_variable": {
+        "routes.py": handler("from svc import Service", "s = Service()\ns(request.args['q'])"),
+        "svc.py": SERVICE.replace("def run", "def __call__"),
+    },
     "from_package_import_module": {
         "app/routes.py": handler("from . import svc", "svc.run(request.args['q'])"),
         "app/svc.py": RUN,
@@ -368,6 +379,19 @@ def test_the_closest_module_of_the_same_name_wins(tmp_path: Path) -> None:
     assert found(scan(tmp_path, files)) == []
 
 
+@pytest.mark.parametrize(("package", "count"), [("shop", 1), ("other", 0)])
+def test_a_scan_of_the_package_folder_itself_resolves_its_name(
+    tmp_path: Path, package: str, count: int
+) -> None:
+    files = {
+        "__init__.py": "",
+        "web/__init__.py": "",
+        "web/routes.py": handler(f"from {package}.core import run", "run(request.args['q'])"),
+        "core.py": RUN,
+    }
+    assert len(scan(tmp_path / "shop", files)) == count
+
+
 def test_swapping_a_re_export_is_not_answered_from_the_cache(tmp_path: Path) -> None:
     files = {
         "routes.py": handler(
@@ -392,4 +416,29 @@ def test_a_cycle_of_re_exports_ends(tmp_path: Path) -> None:
         "z.js": route("import { run } from './x';", "run(req.query.q);"),
         "loop.py": "class A(B):\n    pass\n\nclass B(A):\n    pass\n\ndef f(a: A):\n    a.go(1)\n",
     }
+    assert found(scan(tmp_path, files)) == []
+
+
+def test_an_object_that_cannot_be_called_does_not_lose_the_other_flows(tmp_path: Path) -> None:
+    files = {
+        "routes.py": handler("from core import run", "run(request.args['q'])"),
+        "core.py": RUN,
+        "odd.py": (
+            "class Box:\n    @classmethod\n    def of(cls, v):\n        made = cls(v)\n"
+            "        return made()\n\n    def use(self):\n        return self()\n"
+        ),
+    }
+    assert found(scan(tmp_path, files)) == [("taint.http_param.shell", "core.py", 4)]
+
+
+def test_very_long_chains_are_given_up_not_failed(tmp_path: Path) -> None:
+    """A name re-exported by hundreds of files, and classes that each hold the next one."""
+    files = {"routes.py": handler("from m0 import run", "run(request.args['q'])")}
+    for number in range(400):
+        files[f"m{number}.py"] = f"from m{number + 1} import run\n"
+        files[f"c{number}.py"] = (
+            f"from c{number + 1} import C{number + 1}\n\nclass C{number}:\n"
+            f"    def __init__(self):\n        self.next = C{number + 1}()\n\n"
+            "    def go(self, v):\n        self.next.next.next.go(v)\n"
+        )
     assert found(scan(tmp_path, files)) == []
