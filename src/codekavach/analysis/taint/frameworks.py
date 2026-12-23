@@ -261,7 +261,7 @@ class EntryPoints:
         return EntryPoint(shape.entry.type, shape.entry.id, line, filled | seeds, objects)
 
     def _annotated(self, path: str, function: IRFunction) -> IRFunction:
-        """``function`` with its annotations written out: ``SessionDep``, or an ``import as``."""
+        """``function`` with ``SessionDep``, ``=UserDep`` and an ``import as`` written out."""
         aliases = dict(self._index.modules[path].aliases)
 
         def written_out(annotation: str) -> str:
@@ -270,13 +270,15 @@ class EntryPoints:
             target = aliases.get(head)
             return text if target is None else f"{target}{dot}{rest}"
 
-        signature = tuple(
-            param
-            if param.annotation is None
-            else param.model_copy(update={"annotation": written_out(param.annotation)[:300]})
-            for param in function.signature
-        )
-        return function.model_copy(update={"signature": signature})
+        signature = []
+        for param in function.signature:
+            update = {}
+            if param.annotation is not None:
+                update["annotation"] = written_out(param.annotation)[:300]
+            if param.default is not None:
+                update["default"] = self._index.declared_default(param.default, path)[0][:300]
+            signature.append(param.model_copy(update=update) if update else param)
+        return function.model_copy(update={"signature": tuple(signature)})
 
     def _closed(self, path: str, function: IRFunction) -> frozenset[str]:
         """The parameters that hold one of the values of an enumeration of the project."""
@@ -402,8 +404,10 @@ class EntryPoints:
 
     def _dependency(self, path: str, param: IRParam, shape: Shape) -> FunctionKey | None:
         """The function that computes ``param``; for a class it is the constructor."""
-        written, home = param.annotation or "", path
-        found = _dependency_name(param.default, _marks(shape))
+        written, home = self._index.declared_default(param.default or "", path)
+        found = _dependency_name(written, _marks(shape))
+        if not found:  # nothing, or ``Depends()``, which stands for the annotated type
+            written, home = param.annotation or "", path
         if found is None:
             written, home = self._index.declared_annotation(written, path)
             found = _dependency_name(written, _marks(shape)) if _is_annotated(written) else None

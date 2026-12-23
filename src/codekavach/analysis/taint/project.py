@@ -25,7 +25,7 @@ importing file wins.
 
 import posixpath
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 
@@ -490,17 +490,28 @@ class ProjectIndex:
         """An annotation of a Python file with a name such as ``SessionDep`` written out."""
         return self.declared_annotation(written, path)[0]
 
-    def declared_annotation(
-        self, written: str, path: str, hops: int = MAX_ALIASES
-    ) -> tuple[str, str]:
+    def declared_annotation(self, written: str, path: str) -> tuple[str, str]:
         """The text a named annotation stands for and the file whose names that text uses.
 
         Only a name given to an ``Annotated`` type is followed, through imports as well.
         """
+        return self._written_out(written, path, lambda module: module.type_aliases)
+
+    def declared_default(self, written: str, path: str) -> tuple[str, str]:
+        """The same for a default such as ``UserDep``, a name given to ``Depends(get_user)``."""
+        return self._written_out(written, path, lambda module: module.named_calls)
+
+    def _written_out(
+        self,
+        written: str,
+        path: str,
+        table: Callable[[IRModule], tuple[tuple[str, str], ...]],
+        hops: int = MAX_ALIASES,
+    ) -> tuple[str, str]:
         names = names_in(written)
         if names is None or not hops or self.modules[path].language != "python":
             return written, path
-        known = dict(self.modules[path].type_aliases).get(written)
+        known = dict(table(self.modules[path])).get(written)
         if known is not None:
             return known, path
         for split in range(len(names), 0, -1):
@@ -513,7 +524,7 @@ class ProjectIndex:
             wanted: Parts = module + member + names[split:]
             name = wanted[-1]
             for found in self._python_files(wanted[:-1], level, path):
-                expanded, home = self.declared_annotation(name, found, hops - 1)
+                expanded, home = self._written_out(name, found, table, hops - 1)
                 if expanded != name:
                     return expanded, home
         return written, path

@@ -51,7 +51,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "6"
+VERSION: Final = "7"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -115,6 +115,7 @@ class PythonLowering:
             classes=tuple(ctx.classes.values()),
             imports=tuple(ctx.imports),
             type_aliases=tuple(ctx.type_aliases.items()),
+            named_calls=tuple(ctx.named_calls.items()),
             degraded_reason="syntax errors in the file" if root.has_error else None,
         )
 
@@ -265,6 +266,8 @@ class _Lowerer:
             written = self.ctx.text(right.child_by_field_name("value"))
             if right.type == "subscript" and written.rsplit(".", 1)[-1] == "Annotated":
                 self.ctx.type_aliases[self.ctx.text(left)] = self.ctx.clip(right) or ""
+            elif right.type == "call" and self.ctx.clip(right) is not None:
+                self.ctx.named_calls[self.ctx.text(left)] = self.ctx.clip(right) or ""
         if right is None:  # an annotation without a value defines nothing
             return None
         if right.type == "assignment":  # a = b = value

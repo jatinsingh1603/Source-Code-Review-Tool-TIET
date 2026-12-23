@@ -113,6 +113,7 @@ class Context:
     classes: dict[str, IRClass] = field(default_factory=dict)
     bindings: dict[str, str] = field(default_factory=dict)
     type_aliases: dict[str, str] = field(default_factory=dict)
+    named_calls: dict[str, str] = field(default_factory=dict)
     deadline: float = 0.0
     _locations: dict[tuple[int, int], Location] = field(default_factory=dict)
 

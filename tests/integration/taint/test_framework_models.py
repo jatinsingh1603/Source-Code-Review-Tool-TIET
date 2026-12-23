@@ -160,6 +160,14 @@ FLOWS: dict[str, dict[str, str]] = {
         "page.q",
         "class Page:\n    def __init__(self, q: str = ''):\n        self.q = q\n\n",
     ),
+    "fastapi_dependency_in_a_constant_of_another_file": {
+        **fastapi("q=QDep", "q", "from deps import QDep\n\n"),
+        "deps.py": (
+            "from fastapi import Depends, Request\n\n"
+            "def get_q(request: Request):\n    return request.query_params['q']\n\n"
+            "QDep = Depends(get_q)\n"
+        ),
+    },
     "fastapi_flow_inside_a_dependency": fastapi(
         "x=Depends(outer)",
         "'x'",
@@ -273,6 +281,10 @@ CLEAN: dict[str, dict[str, str]] = {
         "kind.value",
         "from enum import Enum\n\nclass Kind(str, Enum):\n    A = 'a'\n\n",
     ),
+    "fastapi_dependency_in_a_constant": {
+        **fastapi("user: User = UserDep", "user.home", "from deps import UserDep\n\n"),
+        "deps.py": "from fastapi import Depends\n\nUserDep = Depends(require('admin'))\n",
+    },
     "fastapi_literal": fastapi("kind: Literal['a', 'b']", "kind"),
     "fastapi_state_of_the_application": fastapi("request: Request", "request.app.root"),
     "flask_two_integer_routes": {
