@@ -20,8 +20,7 @@ from pathlib import Path
 
 from codekavach.cli.errors import UsageError
 from codekavach.core.models.text import split_lines
-
-MIN_TERM_LENGTH = 4
+from codekavach.core.termsearch import MIN_TERM_LENGTH, TermIndex
 
 
 @dataclass(frozen=True)
@@ -94,44 +93,19 @@ def load_terms(path: Path) -> LoadedTerms:
     return LoadedTerms(terms=tuple(terms), short_lines=tuple(short))
 
 
-def _index(texts: Sequence[str]) -> dict[str, list[tuple[int, str]]]:
-    """Terms grouped by their first four characters (every term has at least four)."""
-    index: dict[str, list[tuple[int, str]]] = {}
-    for position, text in enumerate(texts):
-        index.setdefault(text[:MIN_TERM_LENGTH], []).append((position, text))
-    return index
-
-
-def _found(index: dict[str, list[tuple[int, str]]], text: str) -> set[int]:
-    """Positions (in the term list) of the terms occurring in ``text``: one pass over ``text``."""
-    found: set[int] = set()
-    for start in range(len(text) - MIN_TERM_LENGTH + 1):
-        bucket = index.get(text[start : start + MIN_TERM_LENGTH])
-        if bucket is None:
-            continue
-        for position, term in bucket:
-            if position not in found and text.startswith(term, start):
-                found.add(position)
-    return found
-
-
 def search_payloads(
     terms: Sequence[Term], payloads: Iterable[tuple[str, str]], *, ignore_case: bool
 ) -> list[TermHit]:
     """Every (term, payload) pair where the term occurs verbatim in the payload text.
 
-    Plain substring matching; terms are indexed by their first four characters so that each
-    payload is scanned once, whatever the number of terms.
+    Plain substring matching with ``codekavach.core.termsearch``: each payload is scanned once,
+    whatever the number of terms.
     """
-    exact = _index([term.text for term in terms])
-    folded = _index([term.text.casefold() for term in terms]) if ignore_case else {}
+    index = TermIndex([term.text for term in terms], ignore_case=ignore_case)
     hits: list[TermHit] = []
     for payload_hash, text in payloads:
-        found = _found(exact, text)
-        if ignore_case:
-            found |= _found(folded, text.casefold())
         hits.extend(
             TermHit(terms[position].terms_file, terms[position].line, payload_hash)
-            for position in found
+            for position in index.counts(text)
         )
     return sorted(hits, key=lambda hit: (hit.terms_file, hit.line, hit.payload_hash))
