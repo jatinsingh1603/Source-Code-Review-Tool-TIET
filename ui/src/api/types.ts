@@ -286,8 +286,10 @@ export interface LlmVerdict {
 
 export interface ComplianceRef {
   framework: string;
-  clause: string;
-  title?: string;
+  /** Null for a draft mapping: its clause has not been reviewed, so only the title is shown. */
+  clause: string | null;
+  title?: string | null;
+  draft?: boolean;
 }
 
 export interface Reference {

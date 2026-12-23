@@ -512,7 +512,7 @@ level = "L3"
 # snippet_context_lines = 3
 #~ Include the section showing what left the environment.
 # include_privacy_attestation = true
-#~ Compliance frameworks findings are mapped to.
+#~ Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf, rbi, rbi-itgrca, sebi, cert-in. The last four are draft mappings, shown by title without a clause number.
 # compliance = ["owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf"]
 
 #~ SARIF export limits and snippets.

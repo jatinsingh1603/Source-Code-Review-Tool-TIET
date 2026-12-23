@@ -55,7 +55,9 @@ class ComplianceFramework(StrEnum):
     iso27001 = "iso27001"
     nist_ssdf = "nist-ssdf"
     rbi = "rbi"
+    rbi_itgrca = "rbi-itgrca"
     sebi = "sebi"
+    cert_in = "cert-in"
 
 
 def _enum_list(enum: type[StrEnum], key: str) -> BeforeValidator:
@@ -428,7 +430,11 @@ class ReportingSettings(SectionModel):
             ComplianceFramework.iso27001,
             ComplianceFramework.nist_ssdf,
         ],
-        description="Compliance frameworks findings are mapped to.",
+        description=(
+            "Compliance frameworks shown with each finding and in the annex: owasp-top10, "
+            "owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf, rbi, rbi-itgrca, sebi, "
+            "cert-in. The last four are draft mappings, shown by title without a clause number."
+        ),
     )
 
     sarif: SarifSettings = Field(

@@ -329,21 +329,21 @@ export default function FindingDetailPage() {
     );
   // Every clause of a framework, not only the first: the first is often the baseline control
   // (PCI DSS 6.2.3, code review) and the weakness-specific one follows (6.2.4, injection).
-  const byFramework = new Map<string, { clause: string; title?: string | null }[]>();
+  const byFramework = new Map<string, { clause: string | null; title?: string | null }[]>();
   for (const c of f.compliance ?? []) {
     if (["owasp-asvs", "capec", "cwe-top25"].includes(c.framework)) continue;
     const list = byFramework.get(c.framework) ?? [];
-    if (!list.some((x) => x.clause === c.clause)) list.push(c);
+    if (!list.some((x) => x.clause === c.clause && x.title === c.title)) list.push(c);
     byFramework.set(c.framework, list);
   }
-  for (const [framework, clauses] of [...byFramework].slice(0, 4)) {
+  for (const [framework, clauses] of byFramework) {
     tags.push(
       <span
         key={`c-${framework}`}
         className="tag"
-        title={clauses.map((c) => `${c.clause}${c.title ? `: ${c.title}` : ""}`).join("\n")}
+        title={clauses.map((c) => [c.clause, c.title].filter(Boolean).join(": ")).join("\n")}
       >
-        {frameworkLabel(framework)} {clauses.map((c) => c.clause).join(", ")}
+        {frameworkLabel(framework)} {clauses.map((c) => c.clause ?? c.title).join(", ")}
       </span>,
     );
   }

@@ -19,6 +19,7 @@ from typing import ClassVar, Final, Literal
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
+from codekavach.report.model.compliance import DEFAULT_FRAMEWORKS
 from codekavach.report.model.document import ReportDocument
 from codekavach.risk.taxonomy.loader import KnowledgeBase, load_knowledge_base
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
@@ -45,9 +46,6 @@ STATUS_LABELS: Final[dict[str, str]] = {
     "no_findings": "No findings",
     "not_assessed": "Not assessed",
 }
-
-DEFAULT_FRAMEWORKS: Final = ("owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf")
-"""The default of ``reporting.compliance``, used when the caller names no frameworks."""
 
 OWASP_TOP10: Final = "owasp-top10"
 CWE_TOP25: Final = "cwe-top25"

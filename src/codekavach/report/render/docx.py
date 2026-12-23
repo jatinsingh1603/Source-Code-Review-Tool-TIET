@@ -376,7 +376,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
     b.para(f"Prevent recurrence: {v.remediation_long_term}")
     if v.compliance:
         b.para(
-            "Compliance: " + "; ".join(f"{c.framework} {c.clause}" for c in v.compliance),
+            "Compliance: " + "; ".join(c.label for c in v.compliance),
             size=8.5,
             colour=b.theme.muted,
         )

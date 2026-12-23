@@ -55,6 +55,7 @@ from codekavach.server.insights import (
 )
 from codekavach.server.rbac import Permission
 from codekavach.server.results import finding_detail
+from codekavach.server.routers.scans import scan_frameworks
 from codekavach.server.schemas import BulkTriage, FindingPatch, ViewCreate
 from codekavach.server.state import ServerState, new_id
 
@@ -139,6 +140,7 @@ def list_all_findings(
     page = list_findings(
         session, _scope(session, scan_id, project_id), filters, settings=state.get_settings(),
         offset=offset, limit=limit, baseline=baseline, me=principal.username,
+        frameworks_of=lambda scan: scan_frameworks(state, scan),
     )  # fmt: skip
     page["filters"] = filters.as_dict()
     return page
@@ -163,7 +165,7 @@ def finding_json(
         raise not_found("finding")
     scan = session.get(ScanRow, row.scan_id)
     source = Path(scan.workspace) / "src" if scan is not None and scan.workspace else None
-    detail = finding_detail(row, source)
+    detail = finding_detail(row, source, scan_frameworks(state, scan))
     data = row.data or {}
     detail["verdict"] = verdict_word(data)
     detail["privacy_level"] = review_level(data) or (scan.privacy_level if scan else None)

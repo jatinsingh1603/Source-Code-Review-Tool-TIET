@@ -175,7 +175,9 @@
         "iso27001",
         "nist-ssdf",
         "rbi",
-        "sebi"
+        "rbi-itgrca",
+        "sebi",
+        "cert-in"
       ],
       "title": "ComplianceFramework",
       "type": "string"
@@ -2490,7 +2492,7 @@
           "type": "string"
         },
         "compliance": {
-          "description": "Compliance frameworks findings are mapped to.",
+          "description": "Compliance frameworks shown with each finding and in the annex: owasp-top10, owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf, rbi, rbi-itgrca, sebi, cert-in. The last four are draft mappings, shown by title without a clause number.",
           "items": {
             "$ref": "#/$defs/ComplianceFramework"
           },

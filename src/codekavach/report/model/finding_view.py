@@ -15,7 +15,7 @@ one, otherwise a taxonomy reference of the matching scheme. A field that is abse
 "not scored", never as an invented value.
 """
 
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from typing import Any, ClassVar, Final, Literal
 
 from pydantic import Field
@@ -24,6 +24,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef
 from codekavach.core.models.taxonomy import TaxonomyRef
+from codekavach.report.model.compliance import compliance_refs, shown_clauses
 from codekavach.report.model.library import (
     OWASP_2021,
     CweEntry,
@@ -166,9 +167,17 @@ class ComplianceItem(KavachModel):
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
 
     framework: str
-    clause: str
+    clause: str | None
+    """The clause id; None when the mapping is a draft, which is shown by its title."""
     title: str | None = None
     derived: bool = False
+
+    @property
+    def label(self) -> str:
+        """The framework and the clause id, or the title of a draft mapping."""
+        return (
+            f"{self.framework} {self.clause}" if self.clause else f"{self.framework}: {self.title}"
+        )
 
 
 class EvidenceLine(KavachModel):
@@ -402,8 +411,12 @@ class FindingView(KavachModel):
         context_lines: int | None = None,
         include_secure_example: bool = True,
         business_impact: str = "",
+        frameworks: Collection[str] | None = None,
     ) -> "FindingView":
-        """The view of ``finding``; ``business_impact`` comes from the local asset profile."""
+        """The view of ``finding``; ``business_impact`` comes from the local asset profile.
+
+        ``frameworks`` is the ``reporting.compliance`` selection; None means its default.
+        """
         entry = lookup(tuple(finding.cwe))
         rating = RatingDetails.from_finding(finding)
         known = weakness(tuple(finding.cwe))
@@ -412,7 +425,7 @@ class FindingView(KavachModel):
         capec = _scheme_ids(finding, _CAPEC_SCHEMES) or tuple(
             f"CAPEC-{number}" for number in (known.capec[:MAX_CAPEC] if known else ())
         )
-        compliance = _compliance(finding, asvs)
+        compliance = _compliance(finding, frameworks)
         likelihood = finding.likelihood.level
         impact_level = finding.impact.level
         score = likelihood * impact_level
@@ -534,64 +547,17 @@ def _owasp(finding: Finding, known: Weakness | None) -> tuple[ComplianceItem, ..
     return ()
 
 
-def _compliance(finding: Finding, asvs: tuple[str, ...]) -> tuple[ComplianceItem, ...]:
-    skip = _CVSS31_SCHEMES | _CVSS4_SCHEMES | _CAPEC_SCHEMES | {"owasp-top10"}
-    stated = [
+def _compliance(finding: Finding, frameworks: Collection[str] | None) -> tuple[ComplianceItem, ...]:
+    return tuple(
         ComplianceItem(
-            framework=_FRAMEWORK_NAMES.get(ref.scheme, ref.scheme.upper())
-            + (f" {ref.version}" if ref.version else ""),
-            clause=ref.id,
-            title=ref.title,
-            derived=getattr(ref, "basis", None) == "derived",
+            framework=_FRAMEWORK_NAMES.get(item.framework, item.framework.upper())
+            + (f" {item.version}" if item.version else ""),
+            clause=item.clause,
+            title=item.title,
+            derived=item.derived,
         )
-        for ref in finding.compliance
-        if ref.scheme not in skip
-    ]
-    if stated:
-        return tuple(stated)
-    # Derived mapping: the clauses a secure-code finding of this class is evidence against.
-    derived: list[ComplianceItem] = []
-    if asvs:
-        derived.append(
-            ComplianceItem(
-                framework="OWASP ASVS 4.0.3",
-                clause=asvs[0],
-                title="Verification requirement",
-                derived=True,
-            )
-        )
-    derived.extend(
-        (
-            ComplianceItem(
-                framework="PCI DSS 4.0",
-                clause="6.2.4",
-                title="Software engineering techniques prevent common attacks",
-                derived=True,
-            ),
-            ComplianceItem(
-                framework="ISO/IEC 27001:2022",
-                clause="A.8.28",
-                title="Secure coding",
-                derived=True,
-            ),
-            ComplianceItem(
-                framework="NIST SSDF",
-                clause="PW.7.2",
-                title="Review and analyse code for vulnerabilities",
-                derived=True,
-            ),
-        )
+        for item in shown_clauses(compliance_refs(finding), frameworks)
     )
-    if any(c in CWE_TOP25_2024 for c in finding.cwe):
-        derived.append(
-            ComplianceItem(
-                framework="CWE Top 25 (2024)",
-                clause=", ".join(f"CWE-{c}" for c in finding.cwe if c in CWE_TOP25_2024),
-                title="Most dangerous software weaknesses",
-                derived=True,
-            )
-        )
-    return tuple(derived)
 
 
 OFFLINE_PROVIDERS: Final = frozenset({"mock"})

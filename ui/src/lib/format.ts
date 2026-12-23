@@ -84,7 +84,7 @@ export function confidenceFraction(c: number | string | undefined | null): numbe
 }
 
 const FRAMEWORK_LABEL: Record<string, string> = {
-  "pci-dss": "PCI DSS 4.0",
+  "pci-dss": "PCI DSS 4.0.1",
   iso27001: "ISO/IEC 27001:2022",
   "nist-ssdf": "NIST SSDF",
   "nist-800-53": "NIST SP 800-53",

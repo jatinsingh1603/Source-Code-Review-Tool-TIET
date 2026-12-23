@@ -14,6 +14,7 @@ import json
 import os
 import re
 from collections import Counter
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
@@ -474,9 +475,63 @@ def _library_text(data: dict[str, Any], cwes: list[int], entry: Any) -> dict[str
     return {**data, "impact": impact, "remediation": remediation}
 
 
-def finding_detail(row: Any, source_root: Path | None = None) -> dict[str, Any]:
-    """The detail JSON of a finding row: everything the dashboard's finding page shows."""
+def _shown_clauses(
+    data: dict[str, Any], keys: tuple[str, ...], frameworks: Collection[str] | None
+) -> list[dict[str, Any]]:
+    """The clauses under ``keys`` that the reports of the scan would show, in the API's shape."""
+    from codekavach.core.models.taxonomy import TaxonomyRef  # noqa: PLC0415
+    from codekavach.report.model.compliance import shown_clauses  # noqa: PLC0415
+
+    refs = [
+        TaxonomyRef(
+            scheme=str(item["scheme"]),
+            id=str(item["id"]),
+            title=item.get("title"),
+            version=item.get("version"),
+            basis=item.get("basis"),
+        )
+        for key in keys
+        for item in _refs(data, key)
+        if item.get("scheme") and item.get("id")
+    ]
+    return [
+        {
+            "framework": item.framework,
+            "clause": item.clause,
+            "title": item.title,
+            "version": item.version,
+            "derived": item.derived,
+            "draft": item.draft,
+        }
+        for item in shown_clauses(refs, frameworks)
+    ]
+
+
+def shown_frameworks(data: dict[str, Any], frameworks: Collection[str] | None) -> list[str]:
+    """The keys of the selected frameworks that a stored finding maps to, sorted."""
+    clauses = _shown_clauses(data, ("compliance", "taxonomy"), frameworks)
+    return sorted({str(item["framework"]) for item in clauses})
+
+
+def finding_detail(
+    row: Any, source_root: Path | None = None, frameworks: Collection[str] | None = None
+) -> dict[str, Any]:
+    """The detail JSON of a finding row: everything the dashboard's finding page shows.
+
+    ``frameworks`` is the ``reporting.compliance`` selection of the scan; None means its default.
+    """
     raw: dict[str, Any] = dict(row.data or {})
+    shown = _shown_clauses(raw, ("compliance",), frameworks)
+    raw["compliance"] = [
+        {
+            "scheme": item["framework"],
+            "id": item["clause"],
+            "title": item["title"],
+            "version": item["version"],
+            "basis": "derived" if item["derived"] else "official",
+        }
+        for item in shown
+    ]
     detail = finding_summary(row)
     cwes = _cwe_numbers(raw)
     entry = _kb_entry(cwes)
@@ -492,10 +547,7 @@ def finding_detail(row: Any, source_root: Path | None = None) -> dict[str, Any]:
     ]
     if entry is not None and not references:
         references = [{"title": f"CWE-{entry.id}: {entry.name}", "url": entry.url}]
-    compliance = [
-        {"framework": item.get("scheme"), "clause": item.get("id"), "title": item.get("title")}
-        for item in _refs(data, "compliance") + _refs(data, "taxonomy")
-    ]
+    compliance = shown + _shown_clauses(data, ("taxonomy",), frameworks)
     code, snippet = _code(data)
     verdict = _verdict(data)
     if verdict is not None and offline:

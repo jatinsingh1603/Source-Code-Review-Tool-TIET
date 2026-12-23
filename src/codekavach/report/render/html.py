@@ -150,16 +150,17 @@ def disclosure_label(name: str) -> str:
 
 def compliance_rows(document: ReportDocument) -> list[ComplianceRow]:
     """The compliance annex: one row per (framework, clause), findings in report order."""
-    rows: dict[tuple[str, str], tuple[str | None, list[str]]] = {}
+    rows: dict[tuple[str, str, str], tuple[str | None, list[str]]] = {}
     for view in document.views:
         for item in (*view.owasp, *view.compliance):
-            key = (item.framework, item.clause)
+            # A draft mapping has no clause id, so its title tells its rows apart.
+            key = (item.framework, item.clause or "", "" if item.clause else item.title or "")
             _title, ids = rows.setdefault(key, (item.title, []))
             if view.report_id not in ids:
                 ids.append(view.report_id)
     return [
         ComplianceRow(framework, clause, title, tuple(ids))
-        for (framework, clause), (title, ids) in sorted(rows.items())
+        for (framework, clause, _), (title, ids) in sorted(rows.items())
     ]
 
 

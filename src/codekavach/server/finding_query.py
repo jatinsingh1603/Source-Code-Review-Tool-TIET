@@ -10,7 +10,7 @@ and the total, so ``GET /findings`` and the saved-view counts share one implemen
 """
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -28,7 +28,7 @@ from codekavach.server.insights import (
     sla_policy,
     verdict_word,
 )
-from codekavach.server.results import finding_summary
+from codekavach.server.results import finding_summary, shown_frameworks
 
 MAX_LIMIT = 1000
 VERDICTS = frozenset({"vulnerable", "not_vulnerable", "uncertain", "unreviewed"})
@@ -145,6 +145,7 @@ def enrich(
     has_baseline: bool,
     policy: dict[str, int | None],
     scan_level: str | None,
+    frameworks: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """The list JSON of a finding with the derived fields."""
     data = row.data or {}
@@ -156,13 +157,7 @@ def enrich(
     item["llm_confidence"] = reviews[-1].get("confidence") if reviews else None
     item["privacy_level"] = review_level(data) or scan_level
     item["language"] = data.get("language")
-    item["frameworks"] = sorted(
-        {
-            str(c.get("scheme"))
-            for c in [*(data.get("compliance") or []), *(data.get("taxonomy") or [])]
-            if isinstance(c, dict) and c.get("scheme")
-        }
-    )
+    item["frameworks"] = shown_frameworks(data, frameworks)
     item["baseline_state"] = states.get(row.id, "new" if has_baseline else None)
     item.update(sla(row, policy))
     return item
@@ -178,8 +173,12 @@ def list_findings(
     limit: int | None = None,
     baseline: str | None = None,
     me: str | None = None,
+    frameworks_of: Callable[[ScanRow], Collection[str] | None] = lambda _scan: None,
 ) -> dict[str, Any]:
-    """``{items, total, offset, limit, baseline_scan_id}`` for ``scan_ids`` under ``filters``."""
+    """``{items, total, offset, limit, baseline_scan_id}`` for ``scan_ids`` under ``filters``.
+
+    ``frameworks_of`` gives the ``reporting.compliance`` selection of a scan.
+    """
     scans = {row.id: row for row in session.scalars(select(ScanRow).where(
         ScanRow.id.in_(list(scan_ids))))}  # fmt: skip
     policy = sla_policy(settings)
@@ -191,10 +190,12 @@ def list_findings(
         baseline_ids[scan_id] = base_id
         fixed_ids.extend(fixed)
         folded = also_reported_by(scan)
+        frameworks = frameworks_of(scan)
         rows = session.scalars(_sql([scan_id], filters, me))
         for row in rows:
             item = enrich(row, folded=folded, states=states, has_baseline=base_id is not None,
-                          policy=policy, scan_level=scan.privacy_level)  # fmt: skip
+                          policy=policy, scan_level=scan.privacy_level,
+                          frameworks=frameworks)  # fmt: skip
             if _matches(item, row.data or {}, filters):
                 items.append(item)
     if filters.baseline_state and "fixed" in _split(filters.baseline_state) and fixed_ids:

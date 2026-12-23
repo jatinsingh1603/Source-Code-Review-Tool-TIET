@@ -71,7 +71,8 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
         for c in view.cwe:
             cwes.setdefault(c)
         for item in view.owasp:
-            owasp.setdefault(item.clause)
+            if item.clause:
+                owasp.setdefault(item.clause)
     cwe_index = {c: i for i, c in enumerate(sorted(cwes))}
     owasp_index = {o: i for i, o in enumerate(sorted(owasp))}
     results: list[dict[str, Any]] = []
@@ -179,6 +180,7 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                 "toolComponent": {"name": "OWASP Top 10", "index": 1},
             }
             for o in view.owasp
+            if o.clause
         ]
         if taxa:
             result["taxa"] = taxa

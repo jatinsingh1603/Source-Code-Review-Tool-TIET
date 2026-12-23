@@ -23,6 +23,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from codekavach.config.errors import ConfigError
 from codekavach.core.log import get_logger
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import (
@@ -253,15 +254,21 @@ def _completed(row: ScanRow) -> tuple[ScanPaths, str]:
     return ScanPaths(Path(row.workspace)), row.core_scan_id
 
 
-def scan_results(state: ServerState, row: ScanRow) -> ScanResults:
-    """The results reader of a completed scan (settings cached per scan)."""
-    paths, core_id = _completed(row)
+def _scan_settings(state: ServerState, row: ScanRow, paths: ScanPaths) -> Any:
+    """The settings a completed scan ran with, read once per scan."""
     with _cache_lock:
         settings = _settings_cache.get(row.id)
     if settings is None:
         settings = load_scan_settings(paths, state.config.home_dir, state.passphrase_env)
         with _cache_lock:
             _settings_cache[row.id] = settings
+    return settings
+
+
+def scan_results(state: ServerState, row: ScanRow) -> ScanResults:
+    """The results reader of a completed scan (settings cached per scan)."""
+    paths, core_id = _completed(row)
+    settings = _scan_settings(state, row, paths)
     return ScanResults(paths, core_id, unlocked(settings, paths.state_dir))
 
 
@@ -275,6 +282,18 @@ def scan_payloads(state: ServerState, row: ScanRow, purpose: str) -> ScanResults
     if locked(results.settings):
         raise passphrase_required(purpose)
     return results
+
+
+def scan_frameworks(state: ServerState, row: ScanRow | None) -> tuple[str, ...] | None:
+    """The compliance frameworks the reports of a scan show; None for the default selection."""
+    if row is None or row.status != "completed" or not row.workspace:
+        return None
+    try:
+        settings = _scan_settings(state, row, ScanPaths(Path(row.workspace)))
+    except (ConfigError, OSError, ValueError):
+        # The page still opens when the scan's own settings cannot be read any more.
+        return None
+    return tuple(str(item.value) for item in settings.reporting.compliance)
 
 
 def finding_map(session: Session, scan_id: str) -> dict[str, str]:
@@ -414,7 +433,8 @@ def scan_findings(
     )  # fmt: skip
     page = list_findings(session, [scan_id], filters, settings=state.get_settings(),
                          offset=offset, limit=limit, baseline=baseline,
-                         me=principal.username)  # fmt: skip
+                         me=principal.username,
+                         frameworks_of=lambda scan: scan_frameworks(state, scan))  # fmt: skip
     response.headers["X-Total-Count"] = str(page["total"])
     response.headers["X-Offset"] = str(page["offset"])
     response.headers["X-Limit"] = str(page["limit"])
