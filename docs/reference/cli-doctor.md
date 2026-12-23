@@ -94,7 +94,7 @@ A check whose back end belongs to an epic that has not landed is `SKIP not avail
 4. The test doubles pass without a probe (`local mock provider; nothing was sent`).
 5. A remote provider is `SKIP remote providers are not allowed` when `llm.allow_remote = false`, and `SKIP privacy level L0 sends nothing` at level `L0`.
 6. A remote provider needs consent, as for a scan: a stored grant, `--accept-egress`, or `CODEKAVACH_ACCEPT_EGRESS=1`. `doctor` does not ask the question and does not store a grant: without consent the check is `SKIP consent required`, with the command that grants it as hint, and nothing is sent (invariant I4).
-7. The probe is called once, with 80 % of `--timeout`. A well-formed answer is `PASS answered in <n> ms`. A failure is `FAIL probe failed: <code>`, where `<code>` is one of `unreachable`, `unauthorised`, `model_not_found`, `rate_limited`, `tls_error`, `timeout` or `bad_response`, with the hint of `codekavach providers test`. The text of the provider's or the transport's error is not shown.
+7. The probe is called once, with 80 % of `--timeout`. A well-formed answer is `PASS answered in <n> ms`. A failure is `FAIL probe failed: <code>`, where `<code>` is one of `unreachable`, `unauthorised`, `model_not_found`, `rate_limited`, `quota_exhausted`, `provider_unavailable`, `request_refused`, `tls_error`, `timeout` or `bad_response`, with the hint of `codekavach providers test`. The text of the provider's or the transport's error is not shown.
 
 A probe to a paid API costs a few tokens. A failed optional check is reported, and the exit code stays 0 unless `--strict` is given.
 

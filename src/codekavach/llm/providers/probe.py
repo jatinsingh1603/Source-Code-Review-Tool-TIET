@@ -35,6 +35,7 @@ from codekavach.llm.providers.base import (
     ProviderRefused,
     ProviderUnavailable,
     RawResponse,
+    account_spent,
     model_unknown,
     usage_of,
 )
@@ -69,6 +70,22 @@ class ProbeOutcome:
     structured_output: str = "not-tested"
     ledger_seq: int | None = None
     reason_code: str | None = None
+
+
+def _error_reason(status: int, body: bytes) -> str | None:
+    """The reason code of an error answer, else ``None``; the text of the answer is not kept."""
+    if 200 <= status < 300:
+        return None
+    if model_unknown(status, body):
+        return "model_not_found"
+    if account_spent(body):
+        return "quota_exhausted"
+    if status == 429:
+        return "rate_limited"
+    if status == 408 or status >= 500:
+        return "provider_unavailable"
+    fallback = "request_refused" if 400 <= status < 500 else "bad_response"
+    return _STATUS_REASONS.get(status, fallback)
 
 
 def _refusal_reason(provider_id: str, settings: Settings, result: Dispatch) -> str:
@@ -262,14 +279,8 @@ def probe_provider(
     usage = usage_of(result.body)
     tokens_in = usage.input_tokens or None
     tokens_out = usage.output_tokens or None
-    failure: str | None = None
-    if model_unknown(status, result.body):
-        failure = "model_not_found"
-    elif status == 429:
-        failure = "rate_limited"
-    elif not 200 <= status < 300:
-        failure = _STATUS_REASONS.get(status, "bad_response")
-    state = "passed" if structured else "not-tested"
+    failure = _error_reason(status, result.body)
+    state = "passed" if structured and failure is None else "not-tested"
     if failure is None:
         try:
             provider.parse(RawResponse(status, result.body, result.headers))
@@ -284,7 +295,7 @@ def probe_provider(
         latency_ms=latency,
         prompt_tokens=tokens_in,
         completion_tokens=tokens_out,
-        structured_output=state if failure in {None, "bad_response"} else "not-tested",
+        structured_output=state,
         ledger_seq=seq,
         reason_code=failure,
     )

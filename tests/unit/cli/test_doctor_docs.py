@@ -98,7 +98,13 @@ def test_the_page_names_every_reason_code_and_the_gates() -> None:
     text = PAGE.read_text(encoding="utf-8")
     for code in ("unreachable", "unauthorised", "model_not_found", "rate_limited", "tls_error"):
         assert f"`{code}`" in text
-    for code in ("timeout", "bad_response"):
+    for code in (
+        "timeout",
+        "bad_response",
+        "quota_exhausted",
+        "provider_unavailable",
+        "request_refused",
+    ):
         assert f"`{code}`" in text
     for phrase in (
         "--probe-providers",

@@ -92,6 +92,12 @@ REASON_HINTS: Final[Mapping[str, str]] = {
     "consent_missing": "approve egress to this provider: `codekavach privacy consent grant`",
     "level_not_permitted": "privacy.level is weaker than this provider's trust tier permits",
     "rate_limited": "the provider throttled the probe; try again later",
+    "quota_exhausted": "the account's quota or spend limit is used up; raise it at the provider",
+    "provider_unavailable": "the provider is overloaded or out of order; try again later",
+    "request_refused": (
+        "the provider refused the request itself; check `model`, `base_url` and the provider's "
+        "`options`, such as `structured_mode`"
+    ),
     "bad_response": (
         "the provider answered in an unexpected format; run with `--debug` and report an issue"
     ),

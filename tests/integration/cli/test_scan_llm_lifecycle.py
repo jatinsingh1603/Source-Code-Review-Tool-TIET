@@ -308,3 +308,29 @@ def test_a_provider_that_auto_chose_and_egress_refuses_is_named_with_its_host(
     said = warned(result)["provider_endpoint_refused"]
     assert 'add "api.anthropic.com" to privacy.egress.provider_host_allowlist' in said
     assert said in report_text(root).replace('\\"', '"')
+
+
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        ((529, {"message": "Overloaded"}), "provider_unavailable"),
+        ((429, {"message": "Slow down"}), "rate_limited"),
+        ((429, {"message": "Quota exceeded", "code": "insufficient_quota"}), "quota_exhausted"),
+        ((400, {"message": "Unknown field"}), "request_refused"),
+        ((401, {"message": "Bad key"}), "unauthorised"),
+        ((400, {"message": "The model `test-model` does not exist"}), "model_not_found"),
+    ],
+)
+def test_the_provider_test_names_what_the_provider_said(
+    cli: Cli, tmp_path: Path, server: Server, answer: tuple[int, dict[str, Any]], reason: str
+) -> None:
+    settings = tmp_path / "settings.toml"
+    settings.write_text(CONFIG.format(llm="max_retries = 0", provider="", tail=""), "utf-8")
+    server.fail = lambda _: answer
+    result = cli(
+        ["--config", str(settings), "providers", "test", "server", "--structured", "--json"]
+    )
+    assert result.exit_code != 0
+    (found,) = result.json["data"]["results"]
+    assert found["reason_code"] == reason and found["hint"]
+    assert found["structured_output"] == "not-tested"  # there was no answer to judge
