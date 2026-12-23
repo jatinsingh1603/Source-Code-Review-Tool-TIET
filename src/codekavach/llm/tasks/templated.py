@@ -41,7 +41,7 @@ from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_exa
 from codekavach.llm.prompts.loader import PromptTemplate, latest_version, load_prompt
 from codekavach.llm.schema.abstract import fact_lines
 from codekavach.llm.schema.tasks import parse_answer, schema_for
-from codekavach.llm.schema.triage import ParsedAnswer
+from codekavach.llm.schema.triage import ParsedAnswer, as_named_by
 from codekavach.llm.tasks.base import CandidateFacts
 
 DELIMITER_BYTES: Final = NONCE_BYTES
@@ -162,7 +162,11 @@ class TemplatedTask:
         return examples_block(select_examples(candidate_facts.cwe, limit=self.few_shot_limit))
 
     def output_schema(self) -> dict[str, object]:
-        """The answer schema (the analysis field first)."""
+        """The answer schema, its first field named as this version of the prompt names it."""
+        return as_named_by(self._template.text, self.answer_schema())
+
+    def answer_schema(self) -> dict[str, object]:
+        """The schema of the answer model (the analysis or explanation field first)."""
         if self.answer_model is None:
             raise NotImplementedError
         return schema_for(self.answer_model)

@@ -6,11 +6,11 @@
       "cwe": [
         862
       ],
+      "explanation": "Mock analysis of payload 7026a2a43646: the data flow was not executed.",
       "exploit_scenario": "",
       "impact": "",
       "is_vulnerable": false,
       "needs_context": [],
-      "reasoning": "Mock analysis of payload 7026a2a43646: the data flow was not executed.",
       "remediation": "",
       "secure_example": "",
       "secure_example_language": "",

@@ -37,6 +37,10 @@ Everything before the first delimiter is CodeKavach's own public text and is the
 candidate of a task and CWE family, so a provider may cache it. Client material only ever comes
 after the first delimiter.
 
+## Ask for an explanation, not for reasoning
+
+Anthropic documents that its current models may decline a request that asks for the model's reasoning in the answer, in words or as a `reasoning`, `thinking` or `trace` field of the JSON (the refusal category `reasoning_extraction`), and that another model does not help. So a template asks for a short explanation or for the evidence, the field is called `explanation` or `analysis`, and no template says "think step by step". `tests/unit/llm/test_review_task_schemas.py` checks this for the newest version of every task. A pinned older version (`triage@v3`, `review@v2` and before) keeps its wording and the field name `reasoning` in its schema; answers are read under both names.
+
 ## Few-shot examples
 
 `prompts/examples/<family>/<id>.json` holds synthetic examples, at least two per family with one

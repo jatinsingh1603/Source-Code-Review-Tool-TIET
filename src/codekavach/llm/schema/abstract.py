@@ -48,7 +48,7 @@ class AbstractVerdict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     analysis: Annotated[UntrustedText, Field(max_length=3000)] = Field(
-        description="Think step by step here first; refer to facts by their identifiers."
+        description="The facts that decide the question and how, briefly; name them by identifier."
     )
     is_vulnerable: bool | None = Field(
         description="true if exploitable as described, false if not; null only with missing_facts."

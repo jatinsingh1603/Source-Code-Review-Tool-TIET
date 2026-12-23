@@ -37,7 +37,7 @@ def _mock_review(payload_hash: str, cwe: tuple[int, ...]) -> dict[str, object]:
         return text if vulnerable else ""
 
     return {
-        "reasoning": triage["reasoning"],
+        "explanation": triage["reasoning"],
         "is_vulnerable": vulnerable,
         "confidence": triage["confidence"],
         "cwe": triage["cwe"],

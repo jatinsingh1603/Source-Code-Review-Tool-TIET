@@ -1,6 +1,7 @@
 """The E23-02 review tasks: wire schemas, ``parse_answer``, CWE abstraction and summary facts."""
 
 import json
+import re
 from typing import Any
 
 import pytest
@@ -16,7 +17,7 @@ from codekavach.llm.schema.tasks import (
     schema_for,
 )
 from codekavach.llm.schema.triage import ParsedAnswer, TriageExtras
-from codekavach.llm.tasks import build_task
+from codekavach.llm.tasks import TASKS, build_task
 from codekavach.llm.tasks.mock_answers import mock_answer
 from codekavach.llm.tasks.templated import ReviewTaskBase
 from codekavach.report.narrative.summary_facts import build_summary_facts
@@ -54,7 +55,7 @@ def test_every_task_name_resolves_to_a_task_with_a_schema(name: str) -> None:
     text = json.dumps(schema)
     assert "$ref" not in text and "$defs" not in text
     properties = list(schema["properties"])  # type: ignore[call-overload]
-    assert properties[0] in {"analysis", "reasoning"}
+    assert properties[0] in {"analysis", "explanation"}
     assert schema["required"] == properties
     assert task.scope in {"candidate", "hotspot", "scan"}
     assert task.max_output_tokens_hint > 0
@@ -192,3 +193,43 @@ def test_summary_facts_are_built_from_counts_and_render_closed_lines() -> None:
         for line in lines
     )
     assert schema_for(SummaryFacts)
+
+
+# --- an explanation is asked for, not the model's reasoning -------------------------------------
+
+ASKS_FOR_REASONING = re.compile(
+    r"`(?:reasoning|thinking|trace)`|\b(?:think|reason)\b[^.]{0,30}\b(?:step|first|aloud)\b",
+    re.IGNORECASE,
+)
+
+
+@pytest.mark.parametrize("name", sorted(TASKS))
+def test_no_task_asks_the_model_to_write_out_its_reasoning(name: str) -> None:
+    """Current Claude models may decline such a request (refusal ``reasoning_extraction``)."""
+    task = build_task(name)
+    schema = task.output_schema()
+    assert not {"reasoning", "thinking", "trace"} & set(schema["properties"])  # type: ignore[call-overload]
+    for text in (task.rubric_text(), json.dumps(schema)):
+        assert ASKS_FOR_REASONING.search(text) is None, name
+
+
+@pytest.mark.parametrize(("name", "pin"), [("triage", "v3"), ("review", "v2")])
+def test_a_pinned_prompt_and_its_schema_use_the_same_name(name: str, pin: str) -> None:
+    task = build_task(name, version=pin)
+    assert "`reasoning`" in task.rubric_text()
+    schema = task.output_schema()
+    assert next(iter(schema["properties"])) == "reasoning"  # type: ignore[call-overload]
+    assert schema["required"] == list(schema["properties"])  # type: ignore[call-overload]
+
+
+@pytest.mark.parametrize("name", ["triage", "review"])
+def test_both_names_of_the_explanation_are_read_but_not_together(name: str) -> None:
+    task = build_task(name)
+    answer = {**mock_answer("review", "0" * 64, (89,)), "explanation": "param_2 reaches the sink"}
+    if name == "triage":
+        fields = {"is_vulnerable", "confidence", "cwe", "explanation", "impact", "remediation"}
+        answer = {key: value for key, value in answer.items() if key in fields}
+    older = {("reasoning" if key == "explanation" else key): value for key, value in answer.items()}
+    assert task.parse_answer(json.dumps(answer)) == task.parse_answer(json.dumps(older))
+    with pytest.raises(ValueError, match="answer_violates_schema"):
+        task.parse_answer(json.dumps({**older, **answer}))

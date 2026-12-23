@@ -22,7 +22,7 @@ from codekavach.llm.schema.abstract import AbstractVerdict, to_verdict
 from codekavach.llm.tasks.templated import TemplatedTask
 
 TASK_NAME: Final = "abstract_triage"
-PROMPT_VERSION: Final = "v1"
+PROMPT_VERSION: Final = "v2"
 
 
 class AbstractTriageTask(TemplatedTask):

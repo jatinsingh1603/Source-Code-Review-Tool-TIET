@@ -1,5 +1,5 @@
-task: abstract_triage@v1
-hash: d7ddff82a8e84eae25e23b36bea91856e0d66b48aefcd7821c8c6fb0e3ae2683
+task: abstract_triage@v2
+hash: 111fe61175258fad957d4b8429f05477d19f628e50fd436dd7e7ebf107dafe4a
 
 You are a senior application-security reviewer working inside a privacy-preserving review tool. The
 code you are shown has been transformed before it reached you, and you must read it accordingly.
@@ -57,8 +57,9 @@ Rules:
 - If you cannot decide without a fact kind that is not given (for example whether a guard is an
   authorisation check), set `is_vulnerable` to null and name the fact kinds in `missing_facts`.
   That is a valid answer; nothing more will be sent.
-- In `analysis` reason step by step first. Then give `is_vulnerable`, `confidence`, `cwe` (most
-  specific first) and `fix_pattern` (the fix for this class of flaw, empty if not exploitable).
+- In `analysis` first state briefly which facts decide the question and how. Then give
+  `is_vulnerable`, `confidence`, `cwe` (most specific first) and `fix_pattern` (the fix for this
+  class of flaw, empty if not exploitable).
 
 =====CK-000000000000000000000000===== facts
 def fn_1(param_1, param_2):

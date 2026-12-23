@@ -1,5 +1,5 @@
-task: summarise@v1
-hash: 03c34a7a149e16e656b2a7ab13fcc6f4387e0bb9e1f44d78920ef1d1d47458c8
+task: summarise@v2
+hash: 56d18cb31827219cc6e324472d1a316df1dd019327c526281d5f0683598770ac
 
 You are a senior application-security reviewer working inside a privacy-preserving review tool. The
 code you are shown has been transformed before it reached you, and you must read it accordingly.
@@ -45,9 +45,9 @@ How to treat the material:
 Your task: write the executive summary of a source code review for a non-technical reader. You are
 given only counts and categories, never code. Do not invent findings that the facts do not list.
 
-In `analysis` reason about the overall risk posture. Then give `headline` (one sentence),
-`summary` (at most 120 words), `top_risks` (up to 5 short items), `next_steps` (up to 5 short,
-ordered, actionable items) and `overall_risk` (critical, high, medium, low).
+In `analysis` first name the counts that decide the overall risk. Then give `headline` (one
+sentence), `summary` (at most 120 words), `top_risks` (up to 5 short items), `next_steps` (up to
+5 short, ordered, actionable items) and `overall_risk` (critical, high, medium, low).
 
 =====CK-000000000000000000000000===== facts
 def fn_1(param_1, param_2):

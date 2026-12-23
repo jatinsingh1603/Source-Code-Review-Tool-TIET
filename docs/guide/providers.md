@@ -216,7 +216,7 @@ The estimate printed before the first request is an upper figure for the request
 | `llm_budget_exhausted` | A limit of `llm.budget` was reached; the candidate was not sent. | Raise the limit, or review fewer candidates with `llm.review_limit`. |
 | `llm_output_truncated` | The answer was cut off, also with twice the room. | Raise `max_output_tokens`, or lower `reasoning_effort`. |
 | `llm_prompt_too_large` | The prompt does not fit the context window. It was not sent, or the provider refused it for its length. | Set `context_window` to the model's real window, or use a model with a larger one. |
-| `llm_refused` | The model, or a content filter in front of it, declined. | Use another model for this code. |
+| `llm_refused` | The model, or a content filter in front of it, declined. | Use another model for this code. Claude models apply safeguards of their own to security topics: finding vulnerabilities in source code is allowed, but an ordinary review can be declined. Anthropic's [Cyber Verification Program](https://support.claude.com/en/articles/14604842) is for organisations whose work this blocks. If you pinned `llm.prompt_version`, remove the pin: older prompts ask for the model's reasoning, which current Claude models may decline. |
 | `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
 | `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. |
 

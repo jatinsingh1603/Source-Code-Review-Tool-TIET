@@ -921,7 +921,7 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
         is_vulnerable=answer.is_vulnerable,
         confidence=answer.confidence,
         cwe=tuple(number for number in answer.cwe if number >= 1)[:5],
-        reasoning=answer.reasoning,
+        reasoning=answer.explanation,
         impact=impact[:MAX_IMPACT],
         remediation=remediation[:MAX_REMEDIATION],
         needs_context=answer.needs_context,

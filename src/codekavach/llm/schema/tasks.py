@@ -14,7 +14,7 @@ import copy
 import json
 from typing import Annotated, Any, Final, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import (
@@ -24,6 +24,7 @@ from codekavach.core.models.verdict import (
     offer_supported_context,
 )
 from codekavach.llm.schema.portable import strip_unsupported
+from codekavach.llm.schema.triage import EXPLANATION, EXPLANATION_DESCRIPTION, with_first_called
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
 Token = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:/{}<>@$-]+$")]
@@ -37,7 +38,7 @@ class _Answer(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     analysis: Annotated[UntrustedText, Field(max_length=3000)] = Field(
-        description="Think step by step here first; refer to stand-in names exactly."
+        description="What in the material decides the answer, briefly; use stand-in names exactly."
     )
 
 
@@ -200,18 +201,19 @@ class AuthzAnswer(_Answer):
 
 # The combined review (``review`` task): triage, impact and remediation of one candidate in one
 # answer, for providers that serve one request at a time. The request still carries exactly one
-# payload. The triage fields mirror ``LLMVerdict`` and come first, ``reasoning`` before everything
-# else; the enrichment fields are empty strings when the code is not vulnerable. The review flow
-# folds the answer into an ``LLMVerdict`` in pseudonym space (``llm.review.verdict_of``), which
-# the output defence, consensus and the restore stage then treat like a triage verdict. The
-# docstring is the schema description the provider sees, so it stays one line.
+# payload. The triage fields mirror ``LLMVerdict`` and come first, the explanation before everything
+# else (``schema.triage`` says why it is not called ``reasoning``); the enrichment fields are empty
+# strings when the code is not vulnerable. The review flow folds the answer into an ``LLMVerdict``
+# in pseudonym space (``llm.review.verdict_of``), which the output defence, consensus and the
+# restore stage then treat like a triage verdict. The docstring is the schema description the
+# provider sees, so it stays one line.
 class ReviewAnswer(BaseModel):
     """Triage verdict, impact and remediation of one finding."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    reasoning: Annotated[UntrustedText, Field(max_length=4000)] = Field(
-        description="Think step by step here first; refer to stand-in names exactly."
+    explanation: Annotated[UntrustedText, Field(max_length=4000)] = Field(
+        description=EXPLANATION_DESCRIPTION
     )
     is_vulnerable: bool | None = Field(
         description="true if vulnerable, false if not; null only together with needs_context."
@@ -240,6 +242,11 @@ class ReviewAnswer(BaseModel):
     secure_example_language: Annotated[UntrustedText, Field(max_length=32)] = Field(
         description="Programming language of the example; empty if none."
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_explanation(cls, data: Any) -> Any:
+        return with_first_called(EXPLANATION, data)
 
 
 def _inline(node: Any, defs: dict[str, Any]) -> Any:

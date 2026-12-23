@@ -8,7 +8,7 @@ prompt would be cheaper and is rejected on purpose: with one candidate per call 
 influence only its own verdict, so the blast radius of any injected text is one finding
 (``docs/research/INSIGHTS.md`` insight 6). Do not add a batch method.
 
-The prompt is the fixed rubric of ``prompts/triage/v3.md`` (preceded by the shared primer of
+The prompt is the fixed rubric of ``prompts/triage/v4.md`` (preceded by the shared primer of
 ``prompts/common``) followed by the client material after a random delimiter. The delimiter is
 generated per request (``render`` takes an optional one for tests), is long enough that code cannot
 guess it, and must not occur in the material; if it does the render fails closed rather than
@@ -22,7 +22,7 @@ from codekavach.llm.schema.triage import ParsedAnswer, TriageAnswer, triage_answ
 from codekavach.llm.tasks.templated import PromptBoundaryError, TemplatedTask, facts_block
 
 TASK_NAME: Final = "triage"
-PROMPT_VERSION: Final = "v3"
+PROMPT_VERSION: Final = "v4"
 _facts_block = facts_block
 
 __all__ = ["PROMPT_VERSION", "TASK_NAME", "PromptBoundaryError", "TriageTask"]
@@ -34,8 +34,8 @@ class TriageTask(TemplatedTask):
     def __init__(self, version: str = PROMPT_VERSION) -> None:
         super().__init__(TASK_NAME, version)
 
-    def output_schema(self) -> dict[str, object]:
-        """The triage wire schema, ``TriageAnswer`` (the analysis field first)."""
+    def answer_schema(self) -> dict[str, object]:
+        """The triage wire schema, ``TriageAnswer`` (the explanation first)."""
         return triage_answer_schema()
 
     def parse_answer(self, text: str) -> ParsedAnswer:

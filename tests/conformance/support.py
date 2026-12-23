@@ -65,7 +65,9 @@ def offline_kinds() -> frozenset[str]:
 
 def verdict_json(verdict: LLMVerdict) -> str:
     """The verdict as a model would write it."""
-    return json.dumps(verdict.model_dump(mode="json", exclude={"schema_version"}))
+    answer = verdict.model_dump(mode="json", exclude={"schema_version"})
+    answer["explanation"] = answer.pop("reasoning")  # the name the prompt and the schema use
+    return json.dumps(answer)
 
 
 def envelope(fmt: str, text: str) -> dict[str, Any]:

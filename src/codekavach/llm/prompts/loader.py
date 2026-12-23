@@ -27,7 +27,9 @@ _VERSION: Final = re.compile(r"^v[0-9]{1,3}$")
 # new version makes its hash disagree with this table and the load fail.
 PUBLISHED: Final[dict[tuple[str, str], str]] = {
     ("abstract_triage", "v1"): "4a4b7fe36bde54d7901b9c28d695b64ce905011ac86d2117a689b4bddea44ece",
+    ("abstract_triage", "v2"): "286c3bada2b8260efbdcd75e64614f3ecf2c9a3161638a4ce66f12837e0ba489",
     ("authz", "v1"): "e7100d6524b367e6a8789b671a17485f86382d5854053500517cc18861806976",
+    ("authz", "v2"): "2584fd91be404875ab6d91cedf88a51dda6fae11cf9a2a6e9f0168881c4e4fbb",
     ("classify", "v1"): "6a9e30d71fe931fb0ec6aaf54cff756da95ec093bafd80492df9d4a15bfd352a",
     ("common", "v1"): "23b52e4d8e52068e69a501b00b9511da0aaa528efdcbf70ce07ea003c08d906e",
     ("common", "v2"): "92c5efd06f29d14ae48d4d7897c2a2c4ef643bb2ee41024d7a7f6678d5477026",
@@ -36,10 +38,13 @@ PUBLISHED: Final[dict[tuple[str, str], str]] = {
     ("remediate", "v1"): "cff04dc01702173d89520b48c219d714d003f3d27410554b5e2a63491d9e947c",
     ("review", "v1"): "b3bec33dc1cd1240fdcf25d687f38f492bf942a6ea22f68b177fb9927db539c0",
     ("review", "v2"): "205d8995faadec1732a8b05847d01133e918cbaae9484aaa43361a03e2e75a52",
+    ("review", "v3"): "37eb39b37c2c66e3d600f33f00ac3954faa5f654d2b09da93f2ea75e046ee54e",
     ("summarise", "v1"): "cb99beffda68cb088cfca58fdd83a746ebbca3bcb31b441242bd7d45de49322a",
+    ("summarise", "v2"): "dc851a8235deca91cf804f42aa3935b52f8298ff2b97bf9f41442dfe15551bc7",
     ("triage", "v1"): "20eff69ce05a9ceaeb43decc51278a3c4ddec67a6c88204fec7fb962ebe43b5e",
     ("triage", "v2"): "d3070caa82f466e27f6929c992f83fa08677f058771ce2fcb645f87182fa5c23",
     ("triage", "v3"): "97c8a2b8d9abc3b6946dd83d9efe5300fda50c62e4ada56b93191931afbf6c23",
+    ("triage", "v4"): "6923ba777bd8354c3432f3b52f43ce0937653adfa5fd7169eaa9bd7e59388c61",
 }
 
 

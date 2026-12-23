@@ -175,7 +175,7 @@ def test_a_pin_selects_the_newest_version_not_newer_than_it() -> None:
 
 
 def test_pinning_v1_renders_v1_even_though_v2_exists() -> None:
-    assert build_task("triage").prompt_version == "v3"
+    assert build_task("triage").prompt_version == "v4"
     assert build_task("triage", version="v1").prompt_version == "v1"
     assert build_task("explain", version="v3").prompt_version == "v1"
     # The shared primer follows the pin too: v2 explains the ones that stand in for a number.

@@ -2,11 +2,18 @@
 
 Owning epic: E13. MVP; extended by E23, which adds the schemas of the other tasks.
 
-**The free-text analysis comes first.** The model is asked for ``reasoning`` before the verdict
+**The explanation comes first.** The model is asked for ``explanation`` before the verdict
 fields, because an answer that commits to ``is_vulnerable`` first and explains afterwards tends to
 rationalise it (``docs/research/INSIGHTS.md`` section 1.4). Providers that honour property order in
-structured output therefore generate the analysis first; for the others the order is still the
+structured output therefore generate the explanation first; for the others the order is still the
 order the prompt asks for.
+
+**It is an explanation, not the model's reasoning.** ``LLMVerdict`` calls the field ``reasoning``,
+and so did the wire until prompt versions triage@v3 and review@v2. Anthropic documents that its
+current models may decline a request with a ``reasoning`` field in the JSON answer, or one that
+asks for the reasoning itself, and recommends a short explanation of the evidence. The answer
+models read both names, so stored answers stay readable. A pinned older prompt still names
+``reasoning``, and ``as_named_by`` gives the schema that name too.
 
 ``triage_schema(strict=True)`` is the variant for providers with a strict structured-output mode:
 the same schema wrapped in the envelope those modes expect (a name and ``strict: true``), with
@@ -18,7 +25,7 @@ import copy
 from functools import cache
 from typing import Annotated, Any, Final
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from codekavach.core.models.base import KavachModel
 from codekavach.core.models.verdict import LLMVerdict, UntrustedText
@@ -26,6 +33,18 @@ from codekavach.llm.schema.portable import strip_unsupported
 
 SCHEMA_NAME: Final = "triage_verdict"
 FIRST_FIELD: Final = "reasoning"
+EXPLANATION: Final = "explanation"  # what the wire calls it
+EXPLANATION_DESCRIPTION: Final = (
+    "The evidence in the code shown that decides the verdict, briefly; use stand-in names exactly."
+)
+
+
+def with_first_called(name: str, data: Any) -> Any:
+    """An answer with its explanation under ``name``, whichever of the two names it came with."""
+    other = FIRST_FIELD if name == EXPLANATION else EXPLANATION
+    if isinstance(data, dict) and other in data and name not in data:
+        return {name if key == other else key: value for key, value in data.items()}
+    return data
 
 
 def _reordered(schema: dict[str, object]) -> dict[str, object]:
@@ -105,6 +124,11 @@ class TriageAnswer(LLMVerdict):
         ),
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def _read_explanation(cls, data: Any) -> Any:
+        return with_first_called(FIRST_FIELD, data)
+
     def to_answer(self) -> ParsedAnswer:
         """The ``LLMVerdict`` a schema without the preconditions would have produced, and them."""
         data = self.model_dump(exclude={"exploit_preconditions", "schema_version"})
@@ -116,13 +140,29 @@ class TriageAnswer(LLMVerdict):
 
 @cache
 def _built_answer() -> dict[str, object]:
-    schema = _reordered(TriageAnswer.llm_output_schema())
+    schema = renamed_first(_reordered(TriageAnswer.llm_output_schema()), EXPLANATION)
+    schema["properties"][EXPLANATION]["description"] = EXPLANATION_DESCRIPTION  # type: ignore[index]
     strip_unsupported(schema, state_limits=True)
     return schema
 
 
+def renamed_first(schema: dict[str, object], name: str) -> dict[str, object]:
+    """``schema`` with its first property called ``name``."""
+    properties: dict[str, Any] = dict(schema["properties"])  # type: ignore[call-overload]
+    first = next(iter(properties))
+    named = {name if key == first else key: value for key, value in properties.items()}
+    return {**schema, "properties": named, "required": list(named)}
+
+
+def as_named_by(template: str, schema: dict[str, object]) -> dict[str, object]:
+    """``schema`` with the explanation under the name that the prompt ``template`` uses for it."""
+    if next(iter(schema["properties"])) == EXPLANATION and f"`{FIRST_FIELD}`" in template:  # type: ignore[call-overload]
+        return renamed_first(schema, FIRST_FIELD)
+    return schema
+
+
 def triage_answer_schema() -> dict[str, object]:
-    """The JSON Schema of the triage wire answer (``TriageAnswer``), the analysis field first.
+    """The JSON Schema of the triage wire answer (``TriageAnswer``), the explanation first.
 
     Only keywords that every vendor's structured-output mode accepts (``schema.portable``).
     """

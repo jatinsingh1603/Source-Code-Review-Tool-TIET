@@ -66,10 +66,12 @@ PINNED = {
     ("common", "v2"): None,
     ("triage", "v2"): None,
     ("triage", "v3"): None,
+    ("triage", "v4"): None,
     ("explain", "v1"): None,
     ("remediate", "v1"): None,
     ("review", "v1"): None,
     ("review", "v2"): None,
+    ("review", "v3"): None,
     ("classify", "v1"): None,
     ("discover", "v1"): None,
     ("summarise", "v1"): None,
@@ -130,7 +132,7 @@ def test_each_task_schema_is_strict_and_puts_analysis_first(name: str) -> None:
     schema = build_task(name).output_schema()
     properties = schema["properties"]
     assert isinstance(properties, dict)
-    assert next(iter(properties)) in {"reasoning", "analysis"}
+    assert next(iter(properties)) in {"explanation", "analysis"}
     assert schema["additionalProperties"] is False
     assert schema["required"] == list(properties)
     json.dumps(schema)
@@ -574,7 +576,7 @@ def test_the_combined_review_asks_once_and_carries_impact_and_remediation() -> N
     assert merged is not None and merged.is_vulnerable
     assert "Attack scenario:" in merged.impact and "Model-assessed severity:" in merged.impact
     assert "Secure example:" in merged.remediation and "```python" in merged.remediation
-    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v2"
+    assert rv.counts.enriched == 1 and rv.prompts["review"][0] == "v3"
 
 
 def test_an_enabled_classification_also_runs_after_the_combined_review() -> None:
@@ -675,7 +677,7 @@ def test_combined_consensus_samples_use_the_review_task_and_keep_the_enrichment(
 def test_verdict_of_maps_a_review_answer_and_refuses_an_undecided_one_without_context() -> None:
     answer = ReviewAnswer.model_validate(mock_answer("review", HASH, (89,)))
     verdict = verdict_of(answer)
-    assert verdict.reasoning == answer.reasoning and verdict.cwe == (89,)
+    assert verdict.reasoning == answer.explanation and verdict.cwe == (89,)
     undecided = answer.model_copy(update={"is_vulnerable": None, "needs_context": ()})
     with pytest.raises(ValueError):
         verdict_of(undecided)
@@ -702,7 +704,7 @@ def test_the_review_schema_is_strict_mode_compatible() -> None:
     closed(schema)
     properties = schema["properties"]
     assert isinstance(properties, dict)
-    assert next(iter(properties)) == "reasoning"
+    assert next(iter(properties)) == "explanation"
 
 
 def test_the_review_mode_and_limit_settings() -> None:
