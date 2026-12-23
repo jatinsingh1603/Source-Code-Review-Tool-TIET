@@ -40,11 +40,13 @@ from codekavach.config.paths import resolve_state_dir
 from codekavach.config.snapshot import build_snapshot, settings_fingerprint
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, ScanStatus
+from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.ids import new_project_id, new_scan_id
 from codekavach.core.models.scan import Project, Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
+from codekavach.core.notices import fallback_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.budget import (
     LLM_COST_MICRO_USD,
@@ -85,6 +87,7 @@ from codekavach.core.store.admin import CacheAdmin
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError, ArtefactStore
 from codekavach.core.store.layout import StateLayout, atomic_write_bytes
+from codekavach.core.store.usage import add_notices
 
 if TYPE_CHECKING:
     from codekavach.core.store.repositories import ScanRecorder
@@ -232,6 +235,15 @@ def assemble_scan(
     )
 
 
+def _record_fallback(state_dir: Path, scan_id: str, settings: Settings) -> None:
+    """Keep with the scan why ``auto`` fell back to ``mock``, for the summary and the report."""
+    if not settings.llm.enabled or settings.privacy.level is PrivacyLevel.L0:
+        return
+    reason = settings.llm.select_provider()[2]
+    if reason is not None:
+        add_notices(state_dir, scan_id, [fallback_notice(reason)])
+
+
 def run_scan(
     loaded: LoadedConfig,
     target: str,
@@ -347,6 +359,7 @@ def run_scan(
     )
     started_at = clock()
     _write_snapshot(layout, scan_id, loaded, started_at)
+    _record_fallback(layout.root, scan_id, settings)
     manifest_inputs = _ManifestInputs(
         scan_id=scan_id,
         plan=plan,

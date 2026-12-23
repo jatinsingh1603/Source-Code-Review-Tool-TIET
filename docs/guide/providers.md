@@ -179,6 +179,16 @@ The estimate printed before the first request is an upper figure for the request
 | `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
 | `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. |
 
+### Notices about the model review
+
+Three things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
+
+| Code | Meaning | What to do |
+|------|---------|------------|
+| `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message gives the reason: none configured, remote not allowed, zero retention required, or no key. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
+| `model_not_available` | The provider answered that it does not know the model, or does not offer it to your key. Such an answer is not retried. If the model has not answered before, no further candidate is sent. | Set `llm.providers.<id>.model` (or `--model` for one run) to a model your key may use. |
+| `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
+
 ## Choosing a provider and a level
 
 | Situation | Suggestion |

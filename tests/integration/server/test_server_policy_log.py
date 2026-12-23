@@ -21,12 +21,14 @@ POLICY = 'policy_version = 1\n\n[[path]]\npattern = "services/web/**"\nnever_sen
 _PASSWORD = "kavach-admin"  # pragma: allowlist secret
 
 
-def _scan(client: TestClient, headers: dict[str, str]) -> tuple[list[str], int]:
+def _scan(
+    client: TestClient, headers: dict[str, str], provider: str = "mock"
+) -> tuple[list[str], int]:
     projects = client.get(f"{API}/projects", headers=headers).json()
     sample = next(item for item in projects if item["source"]["type"] == "sample")
     created = client.post(
         f"{API}/projects/{sample['id']}/scans",
-        json={"privacy_level": "L3", "provider": "mock", "send": True},
+        json={"privacy_level": "L3", "provider": provider, "send": True},
         headers=headers,
     )
     assert created.status_code == 201, created.text
@@ -95,3 +97,17 @@ def test_review_of_an_l4_finding_sends_facts_and_returns_a_verdict(tmp_path: Pat
         review = reply.json()["provenance"]["llm_reviews"][-1]
         assert review["level"] == "L4"
         assert review["task"] == "abstract_triage"
+
+
+def test_a_server_scan_that_falls_back_to_mock_says_why(tmp_path: Path) -> None:
+    config = ServerConfig(data_dir=tmp_path, ui_dir=None, workers=1, admin_password=_PASSWORD)
+    with TestClient(create_app(config)) as client:
+        reply = client.post(f"{API}/auth/login", json={"username": "admin", "password": _PASSWORD})
+        headers = {"Authorization": f"Bearer {reply.json()['token']}"}
+        words, _ = _scan(client, headers, provider="auto")
+        latest = client.get(f"{API}/scans", headers=headers).json()[0]
+        assert latest["provider"] == "mock"
+        (notice,) = latest["notices"]
+        assert notice["code"] == "provider_fallback_mock"
+        assert "no provider is configured" in notice["message"]
+        assert notice["message"] in words

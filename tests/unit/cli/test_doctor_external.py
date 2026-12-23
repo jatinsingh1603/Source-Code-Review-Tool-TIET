@@ -612,7 +612,7 @@ def test_every_failure_reason_renders_as_fail_with_its_code_only(
     result = run(cli, project, "--check", LOCAL_PROVIDER, "--probe-providers")
     (entry,) = rows(result).values()
     assert (entry["status"], entry["summary"]) == ("fail", f"probe failed: {reason}")
-    assert entry["remediation"] == REASON_HINTS[reason]
+    assert entry["remediation"].startswith(REASON_HINTS[reason])
     assert entry["details"]["reason"] == reason
     assert RAW_ERROR not in result.stdout + result.stderr
     assert result.exit_code == 0  # optional: a failed probe is reported, not an exit code

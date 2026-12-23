@@ -189,6 +189,8 @@ export interface Scan {
   eta_seconds?: number | null;
   commit?: string | null;
   duration_seconds?: number | null;
+  /** What the reader must know about the model review, in the server's words. */
+  notices?: { code: string; message: string }[];
   privacy_summary?: {
     payloads: number;
     blocked: number;

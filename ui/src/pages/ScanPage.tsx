@@ -290,6 +290,7 @@ export default function ScanPage() {
           {/privacy|I4/i.test(scan.error ?? "") ? " Request aborted under I4. Nothing was sent." : ""}
         </div>
       )}
+      <ScanNotices notices={scan.notices} />
 
       <section className="g g-side-l">
         <LaunchSummary
@@ -560,4 +561,17 @@ function rerunLink(scan: Scan): string {
   if (scan.provider && scan.provider !== "none") q.set("provider", scan.provider);
   if (scan.model) q.set("model", scan.model);
   return `/projects/${scan.project_id}/scan?${q.toString()}`;
+}
+
+/** Why a scan's model review is not what the reader may expect: one banner per notice. */
+export function ScanNotices({ notices }: { notices?: Scan["notices"] }) {
+  return (
+    <>
+      {(notices ?? []).map((notice) => (
+        <div key={notice.code} className="banner warn sm" role="status">
+          {notice.message}
+        </div>
+      ))}
+    </>
+  );
 }

@@ -46,7 +46,7 @@ from codekavach.core.pipeline.items import (
 )
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
-from codekavach.core.store.usage import read_usage, write_usage
+from codekavach.core.store.usage import add_notices, read_usage, write_usage
 from codekavach.llm.cache import CACHE_DIR, ResponseCache
 from codekavach.llm.defence.output import OutputRejected, check_text, prompt_shingles
 from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession
@@ -158,10 +158,13 @@ _FAILURE_CODES: Final = {
 }
 
 
-def _write_usage(state_dir: Path, scan_id: str, usage: dict[str, object]) -> None:
-    """Keep the scan's request, token and cache-hit counts for the summary (E22-03)."""
+def _write_usage(
+    state_dir: Path, scan_id: str, usage: dict[str, object], managed: ManagedSession
+) -> None:
+    """Keep the scan's request, token and cache-hit counts and its notices (E22-03)."""
     try:
         write_usage(state_dir, scan_id, usage)
+        add_notices(state_dir, scan_id, managed.notices)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
         _log.info("llm_usage_not_written", error_type=type(error).__name__)
 
@@ -407,6 +410,7 @@ class LlmReviewStage:
                 "estimate": estimate,
                 **managed.budget.summary(),
             },
+            managed,
         )
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
 
@@ -505,7 +509,7 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
             wait_seconds=float(llm.timeout_seconds),
         )
     if within_scan and not isinstance(provider, OfflineProvider):
-        _write_usage(state_dir, scan_id, managed.budget.summary())
+        _write_usage(state_dir, scan_id, managed.budget.summary(), managed)
     if result.error_kind == BUDGET_EXHAUSTED:
         return SummaryOutcome(None, LLM_BUDGET_EXHAUSTED)
     if result.kind == "blocked":

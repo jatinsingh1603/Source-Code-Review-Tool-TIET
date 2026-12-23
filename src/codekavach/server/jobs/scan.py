@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
+from codekavach.config.models.llm import AUTO
 from codekavach.core.log import get_logger
 from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
 from codekavach.server.events import EventLog
@@ -624,9 +625,12 @@ def _run_pipeline(
     consent = None
     remote = False
     if llm.enabled:
-        provider = llm.providers.get(scan["provider"])
-        if provider is None:
-            raise ValueError(f"provider {scan['provider']} is not configured on this server")
+        if scan["provider"] == AUTO:  # the row keeps "auto" until the scan is stored
+            scan["provider"], provider = llm.selected_provider()
+        else:
+            if scan["provider"] not in llm.providers:
+                raise ValueError(f"provider {scan['provider']} is not configured on this server")
+            provider = llm.providers[scan["provider"]]
         remote = bool(provider.is_remote)
         model = scan["model"] or llm.model or provider.model
         with state.db.transaction() as session:
@@ -657,6 +661,48 @@ def _run_pipeline(
     return outcome, loaded.settings
 
 
+def _notices(paths: ScanPaths, core_id: str, log: EventLog) -> list[dict[str, str]]:
+    """The scan's notices for its record, each also said in the scan log."""
+    from codekavach.core.store.usage import read_notices  # noqa: PLC0415
+
+    notices = read_notices(paths.state_dir, core_id)
+    for notice in notices:
+        log.append("log", {"level": "warning", "message": notice.message})
+    return [{"code": notice.code, "message": notice.message} for notice in notices]
+
+
+def _render_reports(  # noqa: PLR0917 - the parts of one result
+    job: ScanJob,
+    project: Project,
+    paths: ScanPaths,
+    findings: Any,
+    settings: Any,
+    zero_leak: dict[str, Any],
+    log: EventLog,
+) -> int:
+    """Render the reports every scan has ready; the number of formats asked for."""
+    from codekavach.server.reports import available_formats, render  # noqa: PLC0415
+
+    formats = [fmt for fmt in EAGER_FORMATS if fmt in available_formats(settings)]
+    for fmt in formats:
+        try:
+            render(
+                fmt,
+                scan_json=paths.scan_json,
+                state_dir=paths.state_dir,
+                findings=findings,
+                settings=job.state.report_settings(settings),
+                out_dir=paths.reports,
+                zero_leak=zero_leak,
+                stem="report",
+                project_name=project.name,
+            )
+        except Exception as error:  # noqa: BLE001 - a report can be rendered later on demand
+            log.append("log", {"level": "warning", "message": f"{fmt} report not rendered: "
+                               f"{type(error).__name__}"})  # fmt: skip
+    return len(formats)
+
+
 def _store(  # noqa: PLR0917 - the parts of one result
     job: ScanJob,
     outcome: Any,
@@ -665,8 +711,6 @@ def _store(  # noqa: PLR0917 - the parts of one result
     paths: ScanPaths,
     log: EventLog,
 ) -> None:
-    from codekavach.server.reports import available_formats, render  # noqa: PLC0415
-
     state = job.state
     core_id = str(outcome.scan.id)
     paths.scan_json.write_text(outcome.scan.model_dump_json(), encoding="utf-8")
@@ -713,21 +757,24 @@ def _store(  # noqa: PLR0917 - the parts of one result
                   "label": STAGE_LABELS["privacy-check"]},
     )  # fmt: skip
     results = ScanResults(paths, core_id, settings)
+    provider = settings.llm.selected_provider()[0] if settings.llm.enabled else None
     privacy = results.privacy_summary(
         level=str(outcome.scan.privacy_level.value)
         if outcome.scan.privacy_level
         else str(settings.privacy.level.value),
-        provider=None if not settings.llm.enabled else settings.llm.default_provider,
+        provider=provider,
         model=None,
         terms_file=_terms_file(project, job, paths),
     )
     privacy_json = with_attestation(
         privacy, paths, core_id, settings, _terms_file(project, job, paths)
     )
+    privacy_json["notices"] = _notices(paths, core_id, log)
     with state.db.transaction() as session:
         row = session.get(ScanRow, job.scan_id)
         if row is not None:
             row.privacy = privacy_json
+            row.provider = provider or row.provider
             if not row.model and privacy.model:
                 row.model = privacy.model
             row.progress = 92
@@ -762,26 +809,10 @@ def _store(  # noqa: PLR0917 - the parts of one result
          f"{_zero_leak_words(privacy_json.get('zero_leak') or privacy.zero_leak)}"},
     )  # fmt: skip
     log.append("stage", {"name": "report", "status": "started", "label": STAGE_LABELS["report"]})
-    formats = [fmt for fmt in EAGER_FORMATS if fmt in available_formats(settings)]
-    for fmt in formats:
-        try:
-            render(
-                fmt,
-                scan_json=paths.scan_json,
-                state_dir=paths.state_dir,
-                findings=findings,
-                settings=job.state.report_settings(settings),
-                out_dir=paths.reports,
-                zero_leak=privacy.zero_leak,
-                stem="report",
-                project_name=project.name,
-            )
-        except Exception as error:  # noqa: BLE001 - a report can be rendered later on demand
-            log.append("log", {"level": "warning", "message": f"{fmt} report not rendered: "
-                               f"{type(error).__name__}"})  # fmt: skip
+    count = _render_reports(job, project, paths, findings, settings, privacy.zero_leak, log)
     log.append(
         "stage",
         {"name": "report", "status": "completed", "label": "Reports ready",
-         "count": len(formats), "total": len(formats)},
+         "count": count, "total": count},
     )  # fmt: skip
     log.append("progress", {"percent": 100, "message": f"{len(findings)} findings"})

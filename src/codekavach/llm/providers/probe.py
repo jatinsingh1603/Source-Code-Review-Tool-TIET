@@ -35,6 +35,7 @@ from codekavach.llm.providers.base import (
     ProviderRefused,
     ProviderUnavailable,
     RawResponse,
+    model_unknown,
     usage_of,
 )
 from codekavach.llm.providers.factory import build_provider
@@ -260,7 +261,9 @@ def probe_provider(
     tokens_in = usage.input_tokens or None
     tokens_out = usage.output_tokens or None
     failure: str | None = None
-    if status == 429:
+    if model_unknown(status, result.body):
+        failure = "model_not_found"
+    elif status == 429:
         failure = "rate_limited"
     elif not 200 <= status < 300:
         failure = _STATUS_REASONS.get(status, "bad_response")

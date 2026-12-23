@@ -166,6 +166,8 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
             if row.finished_at is not None and row.started_at is not None
             else None
         ),
+        # what the reader must know about the model review: [{code, message}]
+        "notices": privacy.get("notices") or [],
         "privacy_summary": {
             key: privacy.get(key)
             for key in (

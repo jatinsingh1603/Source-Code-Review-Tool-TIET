@@ -23,6 +23,10 @@ flow is unchanged while every request gains:
    answer cut off at the output limit is asked once more with twice the room, if the budget
    allows. Any other 4xx is final.
 
+An answer that says the model is unknown or not offered is final whatever its status. When no
+request of the scan has been answered before, it holds for the whole scan: nothing more is sent.
+That, and an answer the provider says it stored, is kept as a notice for the reader of the scan.
+
 Every request, retried or rebuilt, is a fresh dispatch: the guard evaluates the body again and
 issues a new ticket, the ledger records it and the budget is reserved for it.
 
@@ -42,6 +46,12 @@ from urllib.parse import urlsplit
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
+from codekavach.core.notices import (
+    MODEL_NOT_AVAILABLE,
+    Notice,
+    model_not_available,
+    response_stored,
+)
 from codekavach.core.store.spend import DailySpend
 from codekavach.llm.budget import Reservation, ScanBudget, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
@@ -52,7 +62,9 @@ from codekavach.llm.providers.base import (
     Usage,
     cut_off_at_output_limit,
     extract_content,
+    model_unknown,
     rejection_of,
+    stored_by_provider,
     usage_of,
 )
 from codekavach.llm.providers.request import estimate_tokens
@@ -111,6 +123,9 @@ class ManagedSession:
         self._pending: dict[int, tuple[Dispatch, CacheKey]] = {}
         self._learned: Adjustment | None = None  # the change a provider accepted in this scan
         self._failed_adjustments = 0
+        self._answered = False  # whether the model has answered any request of this scan
+        self._model_gone = False
+        self._notices: dict[str, Notice] = {}
         self.retries = 0
         self.adjusted = 0  # requests rebuilt after the provider refused or cut one off
 
@@ -141,6 +156,31 @@ class ManagedSession:
         """What this scan has spent."""
         return self._budget
 
+    @property
+    def notices(self) -> tuple[Notice, ...]:
+        """What the reader of the scan must know about the answers, each code once."""
+        with self._lock:
+            return tuple(self._notices.values())
+
+    def _observe(self, request: Any, result: Dispatch) -> None:
+        """Take from an answer what the reader must know and what stops further requests."""
+        if result.kind != "answered":
+            return
+        status = result.status or 0
+        with self._lock:
+            if 200 <= status < 300:
+                self._answered = True
+                if stored_by_provider(result.body):
+                    self._note(response_stored(request.provider))
+            elif model_unknown(status, result.body):
+                self._note(model_not_available(request.provider, request.model))
+                self._model_gone = self._model_gone or not self._answered
+
+    def _note(self, notice: Notice) -> None:
+        if notice.code not in self._notices:
+            _log.warning("llm_notice", code=notice.code)
+            self._notices[notice.code] = notice
+
     def _key(self, request: PreparedRequest, task: str, payload: SanitisedPayload) -> CacheKey:
         sample_key = (task, payload.payload_hash, request.variant_hash)
         with self._lock:
@@ -170,7 +210,10 @@ class ManagedSession:
     def _transient(result: Dispatch) -> bool:
         if result.kind == "failed":
             return result.error_kind in TRANSIENT_ERRORS
-        return result.kind == "answered" and (result.status or 0) in TRANSIENT_STATUSES
+        status = result.status or 0
+        if result.kind != "answered" or status not in TRANSIENT_STATUSES:
+            return False
+        return not model_unknown(status, result.body)
 
     @staticmethod
     def _worst_case(request: Any) -> Reservation:
@@ -194,6 +237,8 @@ class ManagedSession:
         need = self._worst_case(request)
         attempt = 0
         while True:
+            if self._model_gone:
+                return Dispatch("failed", error_kind=MODEL_NOT_AVAILABLE)
             if not offline:
                 limit = self._budget.reserve(need, final=final)
                 if limit is not None:
@@ -206,6 +251,7 @@ class ManagedSession:
             finally:
                 if not offline:
                     self._budget.settle(need, used)
+            self._observe(request, result)
             if attempt >= self._max_retries or not self._transient(result):
                 return result
             delay = self._backoff(attempt, result)
@@ -229,6 +275,8 @@ class ManagedSession:
     ) -> tuple[PreparedRequest, Dispatch]:
         """After a 400 or 422: one request built differently, when the adapter has one."""
         if result.kind != "answered" or result.status not in REJECTED_STATUSES:
+            return request, result
+        if model_unknown(result.status, result.body):
             return request, result
         with self._lock:
             if self._failed_adjustments >= MAX_FAILED_ADJUSTMENTS:

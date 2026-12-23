@@ -29,6 +29,7 @@ KEYED = (
     '[llm]\ndefault_provider = "primary"\n'
     '[llm.providers.primary]\nkind = "anthropic"\nmodel = "m"\n'
     f'api_key = "{KEY_REFERENCE}"\n'  # pragma: allowlist secret
+    '[privacy.egress]\nprovider_host_allowlist = ["api.anthropic.com"]\n'
 )
 
 

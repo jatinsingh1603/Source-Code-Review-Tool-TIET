@@ -103,6 +103,47 @@ def rejection_of(body: bytes) -> Adjustment:
     return Adjustment("rejected", frozenset(name for name in ADJUSTABLE_FIELDS if name in text))
 
 
+# How providers and gateways say that a model is unknown or not offered to the caller's key. The
+# answers have no common form: error codes (OpenAI, Azure, Anthropic) or a sentence only (New API
+# gateways such as AgentRouter, Ollama, Gemini, xAI, Bedrock).
+_MODEL_UNKNOWN: Final = re.compile(
+    r"model_not_found|model_not_available|unknown_model|invalid_model|deploymentnotfound"
+    r"|no available channel for model|无可用渠道"
+    r"|model identifier is invalid"
+    r"|not_found_error.{0,80}\bmodel: "
+    r"|\bmodels?\b[^{}]{0,200}?\b(?:does not exist|(?:is |was )?not found)\b"
+    r"|\bmodel\W{1,4}[\w./:-]{1,120}\W{1,4}is not (?:supported|available)\b",
+    re.IGNORECASE | re.DOTALL,
+)
+# These statuses are about the key or the rate, whatever the text says.
+_NOT_ABOUT_THE_MODEL: Final = frozenset({401, 408, 429})
+
+
+def model_unknown(status: int, body: bytes) -> bool:
+    """Whether an answer says that the requested model is unknown or not offered to this key.
+
+    Gateways use any error status for it, 503 included, so the status alone does not tell it from
+    an outage or from a wrong path. The text is only searched, never kept.
+    """
+    if 200 <= status < 400 or status in _NOT_ABOUT_THE_MODEL:
+        return False
+    text = body[:_MAX_ERROR_BYTES].decode("utf-8", errors="replace")
+    return _MODEL_UNKNOWN.search(text) is not None
+
+
+def stored_by_provider(body: bytes) -> bool:
+    """Whether a Responses API answer reports ``store: true``."""
+    try:
+        document = _document(body)
+    except ProviderParseError:
+        return False
+    return (
+        isinstance(document, dict)
+        and document.get("object") == "response"
+        and document.get("store") is True
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class ProviderCapabilities:
     """What a provider can do, read by the stage and by the policy."""

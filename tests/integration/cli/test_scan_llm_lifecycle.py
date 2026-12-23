@@ -206,3 +206,33 @@ def test_a_mode_the_provider_does_not_have_is_named(
     assert result.exit_code == 2
     assert "CK-CFG-003" in result.stderr and "json_object" in result.stderr
     assert server.bodies == []
+
+
+def test_a_model_the_provider_does_not_offer_is_asked_for_once(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 5)
+    server.refuse = lambda body: f"The model `{body['model']}` does not exist."
+    result = scan(cli, root, "--json")
+    assert result.exit_code == 0, result.stderr
+    assert len(server.bodies) == 1  # the other candidates would get the same answer
+    assert "llm.providers.server.model" in warned(result)["model_not_available"]
+    notices = result.json["data"]["notices"]
+    assert [notice["code"] for notice in notices] == ["model_not_available"]
+    assert "does not offer the model test-model" in report_text(root)
+
+
+def test_a_scan_without_a_provider_says_so_in_its_json_and_its_report(
+    cli: Cli, tmp_path: Path
+) -> None:
+    root = make_project(tmp_path / "app", 1)
+    settings = tmp_path / "settings.toml"
+    settings.write_text('[reporting]\nformats = ["json"]\n', encoding="utf-8")
+    result = cli(["--config", str(settings), "scan", str(root), "--fail-on", "none", "--json"])
+    assert result.exit_code == 0, result.stderr
+    (notice,) = result.json["data"]["notices"]
+    assert notice["code"] == "provider_fallback_mock"
+    limitations = json.loads(report_text(root))["limitations"]
+    said = [item["statement"] for item in limitations]
+    assert notice["message"] in said and "no provider is configured" in notice["message"]
+    assert not any("No live language model" in statement for statement in said)  # said once

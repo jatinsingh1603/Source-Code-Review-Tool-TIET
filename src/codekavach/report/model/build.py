@@ -34,9 +34,11 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
+from codekavach.core.notices import MOCK_FALLBACK, Notice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.usage import read_notices
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
@@ -111,6 +113,7 @@ class LedgerSummary:
     comments_retained: bool = False
     level_groups: tuple[tuple[str, str, int], ...] = ()
     never_send: int = 0
+    notices: tuple[Notice, ...] = ()  # what the scan recorded about its model review
 
 
 def _group_of(path: str) -> str:
@@ -284,6 +287,7 @@ def summarise_ledger(
         comments_retained=policy[2],
         level_groups=groups,
         never_send=never_send,
+        notices=read_notices(state_dir, scan_id),
     )
 
 
@@ -436,7 +440,9 @@ def _limitations(
             "engine for dependency analysis was enabled for the run.",
         ),
     ]
-    if scan.provider in {None, "mock", "replay"}:
+    notices = ledger.notices if ledger else ()
+    fell_back = any(notice.code == MOCK_FALLBACK for notice in notices)  # says the same, with why
+    if scan.provider in {None, "mock", "replay"} and not fell_back:
         items.append(
             Limitation(
                 id="L-5",
@@ -445,6 +451,10 @@ def _limitations(
                 "shown, come from the offline provider.",
             )
         )
+    items.extend(
+        Limitation(id=f"L-{number}", kind="model", statement=notice.message)
+        for number, notice in enumerate(notices, len(items) + 1)
+    )
     if ledger and ledger.not_reviewed:
         failed = "; ".join(
             f"{not_reviewed_label(code)} ({count})" for code, count in ledger.not_reviewed

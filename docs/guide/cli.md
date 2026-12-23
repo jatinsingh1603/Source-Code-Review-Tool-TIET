@@ -99,7 +99,7 @@ next: codekavach privacy inspect --scan scan_01M4AZVWZEBM2972Q14GCY9GS8
 next: codekavach report --scan scan_01M4AZVWZEBM2972Q14GCY9GS8
 ```
 
-`init` writes a commented `codekavach.toml` and changes nothing else; `--stdout` prints it instead and `--minimal` leaves out the comments. The caption of the table is the scan id, wrapped to the width of the table, and the rows are the findings by severity. Then come the threshold, the provider with its privacy level, and the number of payloads that were recorded or blocked by the egress guard. The `next:` lines name the commands that continue from this scan. The warning `no_stages` goes to stderr, as every diagnostic does: stdout holds the result and stderr holds the rest.
+`init` writes a commented `codekavach.toml` and changes nothing else; `--stdout` prints it instead and `--minimal` leaves out the comments. The caption of the table is the scan id, wrapped to the width of the table, and the rows are the findings by severity. Then come the threshold, the provider with its privacy level, and the number of payloads that were recorded or blocked by the egress guard. The `next:` lines name the commands that continue from this scan. When `auto` finds no provider it may use, the warning `provider_fallback_mock` gives the reason before the scan starts ([notices](providers.md#notices-about-the-model-review)). The warning `no_stages` goes to stderr, as every diagnostic does: stdout holds the result and stderr holds the rest.
 
 The `demo` profile switches the severity gate off (`threshold: none`). A scan with another profile has a gate, so its exit code can be 1 (section 7).
 

@@ -80,6 +80,19 @@ class FailOn(StrEnum):
     none = "none"
 
 
+FALLBACK_HINTS: Final[Mapping[str, str]] = {
+    "no_provider_configured": (
+        "configure one under [llm.providers] in your user configuration, or name a built-in one "
+        "with --provider; codekavach providers list shows them"
+    ),
+    "remote_not_allowed": "set llm.allow_remote = true, or configure a local provider",
+    "zero_retention_required": (
+        "set zero_retention = true on a provider whose contract says so, or use a local one"
+    ),
+    "no_key_available": "codekavach providers list --check-secrets shows which key is missing",
+}
+
+
 @dataclass(frozen=True)
 class ProviderChoice:
     """The provider this scan would use (``None`` id when the LLM is disabled)."""
@@ -88,6 +101,7 @@ class ProviderChoice:
     kind: str | None
     remote: bool
     model: str | None
+    fallback_reason: str | None = None  # why ``auto`` chose ``mock``
 
 
 @dataclass(frozen=True)
@@ -269,11 +283,24 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
     llm = cli_ctx.settings.llm
     if not llm.enabled:
         return ProviderChoice(id=None, kind=None, remote=False, model=None)
-    provider_id, provider = llm.selected_provider()
-    model = llm.model or provider.model
+    provider_id, provider, reason = llm.select_provider()
     return ProviderChoice(
-        id=provider_id, kind=provider.kind.value, remote=provider.is_remote, model=model
+        id=provider_id,
+        kind=provider.kind.value,
+        remote=provider.is_remote,
+        model=llm.model or provider.model,
+        # at L0 nothing is prepared for a model, so it does not matter which one was chosen
+        fallback_reason=reason if str(cli_ctx.privacy_level.value) != "L0" else None,
     )
+
+
+def _announce_fallback(out: Output, provider: ProviderChoice) -> None:
+    """Say before the scan that no model will review it, and what to do about that."""
+    from codekavach.core.notices import fallback_notice  # noqa: PLC0415
+
+    if provider.fallback_reason is not None:
+        notice = fallback_notice(provider.fallback_reason)
+        out.warn(notice.code, notice.message, hint=FALLBACK_HINTS.get(provider.fallback_reason))
 
 
 def _report_files(outcome: Any) -> tuple[Path, ...]:
@@ -466,7 +493,9 @@ def scan_data(
             "kind": provider.kind,
             "remote": provider.remote,
             "model": provider.model,
+            "fallback_reason": provider.fallback_reason,
         },
+        "notices": (result.llm_usage or {}).get("notices", []),
         "summary": {
             "findings_total": result.summary.findings_total if result.summary else 0,
             "by_severity": _counts(result.summary),
@@ -547,6 +576,9 @@ def _check_cost_limits(out: Output, cli_ctx: "CliContext") -> None:
 
 
 def _warnings(out: Output, result: CliScanResult) -> None:
+    from codekavach.core.notices import MOCK_FALLBACK  # noqa: PLC0415
+    from codekavach.core.store.usage import notices_of  # noqa: PLC0415
+
     if result.stages_run == 0:
         out.warn("no_stages", "no stages are installed; nothing was analysed")
     for stage in result.degraded_stages:
@@ -558,6 +590,9 @@ def _warnings(out: Output, result: CliScanResult) -> None:
             "those candidates are reported from deterministic evidence",
         )
     usage = result.llm_usage or {}
+    for notice in notices_of(usage):
+        if notice.code != MOCK_FALLBACK:  # said before the scan
+            out.warn(notice.code, notice.message)
     if usage.get("stopped_by"):
         left = usage.get("over_budget") or 0
         after = (
@@ -742,6 +777,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     out = get_output(ctx)
     provider = resolve_provider(cli_ctx)
     maybe_show_first_run_notice(ctx)
+    _announce_fallback(out, provider)
     consent = EgressConsent("not-required")
     if provider.id is not None:
         consent = ensure_egress_consent(

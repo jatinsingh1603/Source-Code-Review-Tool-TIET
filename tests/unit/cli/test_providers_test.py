@@ -216,11 +216,13 @@ def test_each_failure_reason_exits_1_with_its_hint(
     result = run(cli, project, "lab")
     assert result.exit_code == 1
     assert f"provider lab (ollama, qwen2.5-coder:7b): FAILED ({reason})" in result.stdout
-    assert f"hint: {REASON_HINTS[reason]}" in " ".join(result.stdout.split())
+    said = " ".join(result.stdout.split())
+    assert f"hint: {REASON_HINTS[reason]}" in said
+    assert ("llm.providers.lab.model" in said) is (reason == "model_not_found")
     machine = run(cli, project, "lab", "--json")
     entry = machine.json["data"]["results"][0]
     assert (machine.json["exit_code"], entry["ok"], entry["reason_code"]) == (1, False, reason)
-    assert entry["hint"] == REASON_HINTS[reason]
+    assert entry["hint"].startswith(REASON_HINTS[reason])
 
 
 @pytest.mark.parametrize("flags", [(), ("-v",), ("-vv",), ("-vvv",), ("--debug",), ("--json",)])

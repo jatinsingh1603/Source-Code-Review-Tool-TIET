@@ -131,6 +131,61 @@ def test_remote_provider_is_refused(
     assert len(stub.calls) == 1
 
 
+_REMOTE = '[llm.providers.cloud]\nkind = "openai"\nmodel = "m"\n'
+_LOCAL = (
+    '[llm.providers.lab]\nkind = "openai-compatible"\nmodel = "m"\n'
+    'base_url = "http://127.0.0.1:8000/v1"\n'
+)
+_FALLBACKS = {
+    "no_provider_configured": ("", "no provider is configured"),
+    "remote_not_allowed": (
+        f"[llm]\nallow_remote = false\n{_REMOTE}",
+        "llm.allow_remote is false",
+    ),
+    "zero_retention_required": (
+        f"[llm]\nallow_remote = true\nrequire_zero_retention = true\n{_REMOTE}",
+        "llm.require_zero_retention is true",
+    ),
+    "no_key_available": (
+        f'{_LOCAL}api_key = "env:CK_TEST_UNSET_KEY"\n',
+        "the API key of the configured provider is not set",
+    ),
+}
+
+
+@pytest.mark.parametrize("reason", _FALLBACKS)
+def test_a_scan_that_falls_back_to_mock_says_why_first(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    config, words = _FALLBACKS[reason]
+    (project / "codekavach.toml").write_text(config)
+    monkeypatch.delenv("CK_TEST_UNSET_KEY", raising=False)
+    install_stub(monkeypatch)
+    human = cli(["scan", str(project), "--trust-project-config"])
+    assert human.exit_code == 0, human.stderr
+    said = " ".join(human.stderr.split())
+    assert "warning[provider_fallback_mock]: The offline mock provider was used" in said
+    assert words in said and "verdicts are illustrative" in said
+    machine = cli(["scan", str(project), "--trust-project-config", "--json"]).json
+    assert machine["data"]["provider"]["id"] == "mock"
+    assert machine["data"]["provider"]["fallback_reason"] == reason
+    warning = next(w for w in machine["warnings"] if w["code"] == "provider_fallback_mock")
+    assert words in warning["message"] and warning["hint"]
+
+
+@pytest.mark.parametrize(
+    "flags", [("--provider", "mock"), ("--no-llm",), ("--privacy-level", "L0")]
+)
+def test_a_provider_that_was_chosen_or_not_needed_is_no_fallback(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch, flags: tuple[str, ...]
+) -> None:
+    install_stub(monkeypatch)
+    result = cli(["scan", str(project), *flags, "--json"])
+    assert result.exit_code == 0, result.stderr
+    assert result.json["data"]["provider"]["fallback_reason"] is None
+    assert "provider_fallback_mock" not in [w["code"] for w in result.json["warnings"]]
+
+
 def test_warnings_in_both_modes(cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     install_stub(
         monkeypatch,
@@ -144,7 +199,7 @@ def test_warnings_in_both_modes(cli: Cli, project: Path, monkeypatch: pytest.Mon
     assert "warning[egress_blocked]" in human.stderr
     machine = cli(["scan", str(project), "--json"])
     codes = [warning["code"] for warning in machine.json["warnings"]]
-    assert codes == ["stage_degraded", "egress_blocked"]
+    assert codes == ["provider_fallback_mock", "stage_degraded", "egress_blocked"]
     assert machine.json["data"]["degraded_stages"] == ["analyse-taint"]
     assert machine.json["data"]["egress"]["blocked"] == 2
 

@@ -64,8 +64,7 @@ REASON_HINTS: Final[Mapping[str, str]] = {
         "the key value is never shown"
     ),
     "model_not_found": (
-        "the configured model name is not offered by this provider; "
-        "see `codekavach providers list --kinds`"
+        "the provider does not offer the configured model to this key; use a model it offers"
     ),
     "unreachable": _NETWORK_HINT,
     "timeout": _NETWORK_HINT,
@@ -388,6 +387,8 @@ def probe_hint(code: str, provider_id: str, settings: "Settings | None") -> str:
     """The hint for ``code``; an endpoint the settings refuse names the host and the setting."""
     from codekavach.config.endpoints import endpoint_hint, endpoint_problem  # noqa: PLC0415
 
+    if code == "model_not_found":
+        return f"{REASON_HINTS[code]} (llm.providers.{provider_id}.model, or --model)"
     provider = settings.llm.providers.get(provider_id) if settings is not None else None
     if settings is None or provider is None:
         return REASON_HINTS[code]
