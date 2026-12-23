@@ -1,0 +1,20 @@
+// codekavach payload L3
+// file_1
+package mod_4.mod_1.mod_2
+
+import java.sql.Connection
+import mod_4.mod_1.mod_3.var_4
+
+const val const_1 = 10000
+
+                           
+class cls_1(private val field_3: var_4) : var_3() {
+    fun fn_1(param_1: Connection, param_2: String?): Any {
+        var_6@ for (var_2 in field_3.field_1()) {
+            if (var_2.size > const_1) continue@var_6
+            field_3.field_2("""xxxxxxxx $var_2""")
+        }
+        val var_1 = param_1.createStatement()
+        return var_1.executeQuery("SELECT * FROM tbl_5 WHERE col_4 = '$param_2'")
+    }
+}

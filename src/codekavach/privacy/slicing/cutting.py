@@ -21,11 +21,13 @@ from codekavach.parsing.models import TIMED_OUT, ParsedFile
 from codekavach.privacy.slicing.assemble import file_text
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.languages import shape_of
 from codekavach.privacy.slicing.shape import (
-    IMPORT_TYPES,
     SUPPORTED,
     Lines,
     first,
+    is_a,
+    is_root,
     kept_lines,
     last,
     node_for_lines,
@@ -58,8 +60,14 @@ def is_coherent(parsed: ParseIndex, segments: list[SliceSegment], language: Lang
 
 
 def imports_for(parsed: ParseIndex, path: str, taken: list[Lines]) -> list[Lines]:
-    """Top-level import statements that bind a name used inside the taken ranges."""
+    """The top-level import statements that the taken ranges need.
+
+    An import that binds a name is needed when the name is used. One that binds none (C#'s
+    ``using System.Data``, a C ``#include``, ``import java.sql.*``) may name any of the public
+    types used, so in the languages that have them it is taken when it is not the client's own.
+    """
     file = parsed.parsed_of(path)
+    shape = shape_of(file.language)
     table = parsed.symbols_of(path)
     if not table.imports:
         return []
@@ -70,19 +78,21 @@ def imports_for(parsed: ParseIndex, path: str, taken: list[Lines]) -> list[Lines
     }
     found: list[Lines] = []
     for reference in table.imports:
-        if reference.bound is None or reference.bound not in used:
+        if reference.bound in {None, "*"}:
+            if not shape.unbound_imports or reference.origin == "internal":
+                continue
+        elif reference.bound not in used:
             continue
         node = node_for_lines(file, reference.location.start_line, reference.location.end_line)
-        statement = statement_of(node)
+        statement = statement_of(node, file.language)
         if (
             statement is None
-            or statement.parent is None
-            or statement.parent.type not in {"module", "program"}
-            or statement.type not in IMPORT_TYPES
+            or not is_root(statement.parent, shape)
+            or not is_a(statement, shape.imports)
         ):
             continue
         lines = span(statement)
-        if not any(shares(lines, other) for other in taken):
+        if lines not in found and not any(shares(lines, other) for other in taken):
             found.append(lines)
     return found
 
@@ -136,8 +146,10 @@ def supported_language(parsed: ParseIndex, path: str) -> Language:
     try:
         file = parsed.parsed_of(path)
     except KeyError:
-        # The path passed the exclusion check, so the scan knows it; it just was not parsed.
-        raise SlicingError("unsupported_language") from None
+        # The path passed the exclusion check, so the scan knows it; it just was not parsed: it
+        # has no grammar, or it is too large or too broken to be read.
+        known = parsed.language_of(path) in SUPPORTED
+        raise SlicingError("not_coherent" if known else "unsupported_language") from None
     if file.language not in SUPPORTED:
         raise SlicingError("unsupported_language")
     if file.tree is None:

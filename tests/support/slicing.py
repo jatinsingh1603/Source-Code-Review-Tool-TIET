@@ -15,7 +15,19 @@ from codekavach.privacy.slicing.assemble import assemble, numbered_labels
 from codekavach.privacy.slicing.index import ParseIndex
 from tests.support.factories import make_candidate, make_location
 
-EXTENSIONS = {".py": Language.PYTHON, ".js": Language.JAVASCRIPT, ".ts": Language.TYPESCRIPT}
+EXTENSIONS = {
+    ".py": Language.PYTHON,
+    ".js": Language.JAVASCRIPT,
+    ".ts": Language.TYPESCRIPT,
+    ".java": Language.JAVA,
+    ".go": Language.GO,
+    ".cs": Language.CSHARP,
+    ".c": Language.C,
+    ".cpp": Language.CPP,
+    ".php": Language.PHP,
+    ".kt": Language.KOTLIN,
+    ".rb": Language.RUBY,
+}
 
 
 def language_of(path: str) -> Language:

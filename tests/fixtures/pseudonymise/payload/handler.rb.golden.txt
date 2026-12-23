@@ -1,0 +1,26 @@
+# codekavach payload L3
+# file_1
+require 'open3'
+require 'file_2/file_3'
+
+module Cls_1
+                        
+  class Cls_2 < Var_5
+    Const_1 = 10000
+    attr_reader :var_4
+
+    def fn_2(params)
+      var_6 = params[:var_6]
+      var_3 = <<~var_7
+        xxxxxxxx xxxxxx for #{var_6}
+      var_7
+      @var_4.fn_1(var_3, :var_2)
+      system("xxxx #{var_6}")
+    rescue StandardError => var_1
+      fn_1(var_1)
+    end
+  end
+end
+
+__END__
+xxxxxxxxxxx xxxxxxxx 00000

@@ -1,0 +1,33 @@
+line 35
+// file_1
+import java.sql.Connection
+// ... elided ...
+@RestController
+class FestivalController(private val ledgerStore: LedgerStore) : BaseLedger() {
+// ... elided ...
+    @GetMapping("/payee")
+    fun findPayee(payeeName: String?, conn: Connection): String {
+// ... elided ...
+        if (payeeName == null) {
+            throw IllegalArgumentException("payee missing")
+        } else if (payeeName.length > 40) {
+            return prefix
+        } else {
+            audit(prefix)
+        }
+// ... elided ...
+        try {
+            conn.createStatement().executeQuery("SELECT * FROM payees WHERE name = '" + payeeName + "'")
+        } catch (failure: Exception) {
+            audit("boom")
+        } finally {
+            conn.close()
+        }
+// ... elided ...
+    }
+// ... elided ...
+}
+
+// out_of_slice
+fun audit(line: String) {}
+// effects unknown; derived: syntactic

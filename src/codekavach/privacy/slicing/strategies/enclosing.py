@@ -68,9 +68,11 @@ from codekavach.privacy.slicing.shape import (
     kept_lines,
     node_for_lines,
     runs,
+    signature_lines,
     span,
     statement_of,
     unit_of,
+    with_heredocs,
 )
 from codekavach.privacy.slicing.stubs import StubStats, build_stubs, fit_stubs
 
@@ -143,7 +145,7 @@ class _Job:
         taken: dict[str, list[Lines]] = {}
         for number, unit in enumerate(self.units):
             file = self.parsed.parsed_of(unit.path)
-            for lines in _code(unit, flags, number, file.language):
+            for lines in _code(unit, flags, number, file):
                 ranges.append(Range(unit.path, lines, "code"))
                 taken.setdefault(unit.path, []).append(lines)
             if unit.node is not None:
@@ -287,12 +289,16 @@ def _units(parsed: ParseIndex, candidate: Candidate) -> list[_Unit]:
 
 def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: bool) -> _Unit:
     found = node_for_lines(file, location.start_line, location.end_line)
-    statement = statement_of(found)
+    statement = statement_of(found, file.language)
     function = parsed.enclosing_function(location)
     if function is not None and found is not None:
         node: Node | None = found
         while node is not None and not is_function_of(
-            node, function.full.start_line, function.header.start_line, function.full.end_line
+            node,
+            file.language,
+            start=function.full.start_line,
+            header_start=function.header.start_line,
+            end=function.full.end_line,
         ):
             node = node.parent
         if node is not None:
@@ -303,20 +309,20 @@ def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: 
                 statement if statement != node else None,
                 function,
                 Lines(function.full.start_line, function.full.end_line),
-                Lines(function.full.start_line, function.header.end_line),
+                signature_lines(node, function, file.language),
             )
     if statement is None:
         if primary:
             raise SlicingError("no_enclosing_code")
         return _Unit(location.path, location, None, None, None, _lines_of(location), None)
-    member = unit_of(statement)
+    member = unit_of(statement, file.language)
     return _Unit(location.path, location, member, statement, None, span(member), None)
 
 
-def _code(unit: _Unit, flags: _Flags, number: int, language: Language) -> list[Lines]:
+def _code(unit: _Unit, flags: _Flags, number: int, file: ParsedFile) -> list[Lines]:
     node = unit.node
     if number in flags.elided and node is not None:
-        return _elided(unit, language)
+        return _elided(unit, file)
     if unit.function is None and node is not None:
         return [_window(unit, flags.window)]
     return [unit.anchor]
@@ -347,8 +353,8 @@ def _window(unit: _Unit, size: int) -> Lines:
     return Lines(start, end)
 
 
-def _elided(unit: _Unit, language: Language) -> list[Lines]:
-    node = unit.node
+def _elided(unit: _Unit, file: ParsedFile) -> list[Lines]:
+    node, language = unit.node, file.language
     assert node is not None  # noqa: S101 - callers pass units with a node
     kept: set[int]
     if unit.statement is not None:
@@ -357,9 +363,10 @@ def _elided(unit: _Unit, language: Language) -> list[Lines]:
         kept = set(range(unit.location.start_line, unit.location.end_line + 1))
         if unit.signature is not None:
             kept.update(range(unit.signature.start, unit.signature.end + 1))
-            body = body_of(node)
+            body = body_of(node, language)
             closing = closer_line(body, language) if body is not None else None
             if closing is not None:
                 kept.add(closing.start)
+    kept = with_heredocs(file, kept)
     inside = {line for line in kept if unit.anchor.contains(line)}
     return runs(inside) or [unit.anchor]

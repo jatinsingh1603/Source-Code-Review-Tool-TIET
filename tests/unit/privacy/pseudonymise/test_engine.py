@@ -53,6 +53,28 @@ PY = file_slice("handler.py", Language.PYTHON)
 JS = file_slice("route.js", Language.JAVASCRIPT)
 JAVA = file_slice("handler.java", Language.JAVA)
 GO = file_slice("handler.go", Language.GO)
+CSHARP = file_slice("handler.cs", Language.CSHARP)
+C = file_slice("handler.c", Language.C)
+CPP = file_slice("handler.cpp", Language.CPP)
+PHP = file_slice("page.php", Language.PHP)
+KOTLIN = file_slice("handler.kt", Language.KOTLIN)
+RUBY = file_slice("handler.rb", Language.RUBY)
+
+
+@pytest.mark.parametrize(
+    "slice_",
+    [CSHARP, C, CPP, PHP, KOTLIN, RUBY],
+    ids=["csharp", "c", "cpp", "php", "kotlin", "ruby"],
+)
+@pytest.mark.parametrize("level", [PrivacyLevel.L2, PrivacyLevel.L3])
+def test_a_payload_holds_no_word_of_the_client_wherever_the_grammar_puts_it(
+    slice_: CodeSlice, level: PrivacyLevel
+) -> None:
+    """Names, strings, comments, and the tags, labels, headers and page text between them."""
+    text = run(slice_, level=level).payload.text.expose()
+    words = re.compile(r"examplebank|festival|borrower|loan|disburse|73125", re.IGNORECASE)
+    assert words.search(slice_.segments[0].text.expose())
+    assert words.findall(text) == []
 
 
 # --- golden payloads and the shape of the result --------------------------------------------
@@ -65,8 +87,14 @@ GO = file_slice("handler.go", Language.GO)
         (JS, "route.js.golden.txt"),
         (JAVA, "handler.java.golden.txt"),
         (GO, "handler.go.golden.txt"),
+        (CSHARP, "handler.cs.golden.txt"),
+        (C, "handler.c.golden.txt"),
+        (CPP, "handler.cpp.golden.txt"),
+        (PHP, "page.php.golden.txt"),
+        (KOTLIN, "handler.kt.golden.txt"),
+        (RUBY, "handler.rb.golden.txt"),
     ],
-    ids=["python", "javascript", "java", "go"],
+    ids=["python", "javascript", "java", "go", "csharp", "c", "cpp", "php", "kotlin", "ruby"],
 )
 def test_the_payload_matches_its_golden(slice_, golden: str) -> None:  # type: ignore[no-untyped-def]
     result = run(slice_)

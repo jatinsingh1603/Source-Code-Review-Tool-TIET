@@ -17,12 +17,21 @@ Syntactic coherence (the rule the slicing strategies keep and the tests check by
 
 ``elide_region`` is the text-level form of the rule: given the lines of a region and the line
 ranges to keep, it returns the kept lines with one marker for every removed stretch.
+
+PHP needs one thing more: its code is code only after an opening tag, so ``ModeTracker`` says
+which tag line has to come before a segment or one of our own lines (``slicing.phptags``).
 """
 
 from collections.abc import Sequence
 from typing import Final
 
 from codekavach.core.models import Language
+from codekavach.privacy.slicing.phptags import (
+    CLOSE_TAG,
+    OPEN_TAG,
+    ends_in_code,
+    starts_in_code,
+)
 
 _HASH_COMMENT: Final = "# ... elided ..."
 _SLASH_COMMENT: Final = "// ... elided ..."
@@ -32,6 +41,12 @@ _BY_LANGUAGE: Final = {
     Language.TYPESCRIPT: _SLASH_COMMENT,
     Language.JAVA: _SLASH_COMMENT,
     Language.GO: _SLASH_COMMENT,
+    Language.CSHARP: _SLASH_COMMENT,
+    Language.C: _SLASH_COMMENT,
+    Language.CPP: _SLASH_COMMENT,
+    Language.PHP: _SLASH_COMMENT,
+    Language.KOTLIN: _SLASH_COMMENT,
+    Language.RUBY: _HASH_COMMENT,
 }
 
 
@@ -55,6 +70,43 @@ def supported(language: Language) -> bool:
 def comment_prefix(language: Language) -> str:
     """The line-comment opener of ``language`` (``#`` or ``//``)."""
     return elision_marker(language).split(" ", 1)[0]
+
+
+def opening(language: Language) -> str:
+    """What has to come before the first comment of a text for it to be code (PHP's tag)."""
+    return f"{OPEN_TAG} " if language is Language.PHP else ""
+
+
+def standalone(text: str, language: Language) -> str:
+    """A piece of code as a text that parses as code on its own."""
+    return f"{OPEN_TAG}\n{text}" if language is Language.PHP else text
+
+
+class ModeTracker:
+    """The tag lines a text needs between its pieces; none at all outside PHP."""
+
+    def __init__(self, language: Language, *, in_code: bool = False) -> None:
+        self._php = language is Language.PHP
+        self._in_code = in_code
+
+    def _switch(self, wanted: bool) -> tuple[str, ...]:
+        if not self._php or wanted is self._in_code:
+            return ()
+        self._in_code = wanted
+        return (OPEN_TAG if wanted else CLOSE_TAG,)
+
+    def before_comment(self) -> tuple[str, ...]:
+        """The lines needed before a comment line of our own."""
+        return self._switch(True)
+
+    def before_segment(self, text: str, first_line: int) -> tuple[str, ...]:
+        """The lines needed before a segment, whose text is then passed over."""
+        if not self._php:
+            return ()
+        starts = starts_in_code(text, first_line)
+        lines = self._switch(starts)
+        self._in_code = ends_in_code(text, in_code=starts)
+        return lines
 
 
 def elide_region(text: str, keep_ranges: Sequence[tuple[int, int]], language: Language) -> str:

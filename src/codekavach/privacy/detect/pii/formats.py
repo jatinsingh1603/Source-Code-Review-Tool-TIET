@@ -297,7 +297,9 @@ PII_FORMATS: Final[tuple[PiiFormat, ...]] = (
     ),
     PiiFormat(
         "upi_id",
-        r"(?<![\w.%+\-])[A-Za-z0-9._\-]{2,64}@(?!localhost\b)[A-Za-z][A-Za-z0-9]{1,31}(?![\w\-]|\.\w)",
+        # ``continue@outer`` and ``this@Screen`` are Kotlin's labelled jumps, not payment addresses.
+        r"(?<![\w.%+\-])(?!(?:break|continue|return|super|this)@)"
+        r"[A-Za-z0-9._\-]{2,64}@(?!localhost\b)[A-Za-z][A-Za-z0-9]{1,31}(?![\w\-]|\.\w)",
         None,
         _INDIA,
         Confidence.MEDIUM,

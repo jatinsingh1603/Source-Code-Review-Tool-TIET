@@ -53,15 +53,22 @@ from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import IdentifierClass, IdentifierClassifier
 from codekavach.privacy.slicing.assemble import assemble
 from codekavach.privacy.slicing.budget import estimate
-from codekavach.privacy.slicing.elide import comment_prefix
+from codekavach.privacy.slicing.elide import comment_prefix, standalone
 from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.languages import SHAPES, LanguageShape, shape_of
 from codekavach.privacy.slicing.shape import (
-    CLASS_TYPES,
-    FUNCTION_TYPES,
     SUPPORTED,
     first,
     function_node,
+    is_a,
     last,
+)
+from codekavach.privacy.slicing.signatures import (
+    DECLARED,
+    Callee,
+    callee_of,
+    declared_signature,
+    is_own_receiver,
 )
 
 _LOG = get_logger("codekavach.privacy.slicing")
@@ -382,6 +389,8 @@ def _javascript_signature(node: Node, name: str, source: bytes) -> str:
 def signature_of(file: ParsedFile, node: Node, name: str) -> str:
     """The normalised signature of a function node: header only, defaults and literals replaced."""
     source = _source_of(file)
+    if file.language in DECLARED:
+        return declared_signature(node, source, file.language)[:MAX_SIGNATURE_CHARS]
     text = (
         _python_signature(node, source)
         if file.language is Language.PYTHON
@@ -451,14 +460,15 @@ def _call_target(call: Node) -> Node | None:
     return target
 
 
-def _scan_body(root: Node) -> _Facts:
+def _scan_body(root: Node, shape: LanguageShape) -> _Facts:
     """Walk a function body once, not entering nested functions or classes."""
     facts = _Facts()
+    nested = shape.functions | shape.classes
     stack = [root]
     while stack:
         node = stack.pop()
         kind = node.type
-        if node is not root and (kind in FUNCTION_TYPES or kind in CLASS_TYPES):
+        if node is not root and is_a(node, nested):
             continue
         if kind in _RETURNS:
             value = next((c for c in node.named_children if c.type != "comment"), None)
@@ -513,11 +523,15 @@ def _flows(parameters: list[list[str]], facts: _Facts) -> tuple[int, ...]:
 
 
 def effect_summary(node: Node, language: Language, *, drop_receiver: bool = False) -> EffectSummary:
-    """The syntactic effect summary of a function node (see the module docstring)."""
+    """The syntactic effect summary of a function node (see the module docstring).
+
+    Only Python, JavaScript and TypeScript bodies are read. For another language the summary says
+    that the effects are unknown, which the model is told to take as it stands.
+    """
     body = node.child_by_field_name("body")
-    if body is None:
+    if body is None or language in DECLARED:
         return EffectSummary(known=False)
-    facts = _scan_body(body)
+    facts = _scan_body(body, shape_of(language))
     returns_value = bool(facts.returned) or facts.yields
     if body.type != "statement_block" and language is not Language.PYTHON:
         facts.returned.append(body)  # an arrow function with an expression body returns it
@@ -583,7 +597,9 @@ def function_stub(
 # --- callees ----------------------------------------------------------------------------------
 
 
-def _callee_name_node(call: Node) -> Node | None:
+def _callee_name_node(call: Node, language: Language) -> Node | None:
+    if language in DECLARED:
+        return callee_of(call, language).name
     target = _call_target(call)
     if target is None:
         return None
@@ -592,12 +608,15 @@ def _callee_name_node(call: Node) -> Node | None:
     return target if target.type == "identifier" else None
 
 
-def _is_resolvable_receiver(call: Node, table: SymbolTable) -> bool:
+def _is_resolvable_receiver(call: Node, table: SymbolTable, language: Language) -> bool:
     """Whether a call can name a definition: a plain name, ``self.m()`` or ``imported.m()``.
 
     A call on an arbitrary object (``ledger.is_open()``) cannot be resolved without types, and a
     stub for it would say nothing the call site does not already say, so it is not collected.
     """
+    if language in DECLARED:
+        callee: Callee = callee_of(call, language)
+        return callee.receiver is None or is_own_receiver(callee.receiver, language)
     target = _call_target(call)
     if target is None or target.type not in _ATTRIBUTES:
         return True
@@ -608,29 +627,31 @@ def _is_resolvable_receiver(call: Node, table: SymbolTable) -> bool:
     return name in _SELF_NAMES or any(ref.bound == name for ref in table.imports)
 
 
-def _calls_in(root: Node, start: int, end: int) -> list[Node]:
-    """The call nodes of the tree that start on lines ``start`` to ``end``."""
+def _all_calls(root: Node, kinds: frozenset[str]) -> list[Node]:
+    """The call nodes of the tree in source order."""
     found: list[Node] = []
     stack = [root]
     while stack:
         node = stack.pop()
-        if last(node) < start or first(node) > end:
-            continue
-        if node.type in _CALLS and start <= first(node) <= end:
+        if node.is_named and node.type in kinds:
             found.append(node)
         stack.extend(node.children)
     return sorted(found, key=lambda n: (n.start_byte, n.end_byte))
 
 
-def _all_calls(root: Node) -> list[Node]:
-    return _calls_in(root, 1, last(root))
+def _calls_of(parsed: ParseIndex, path: str, language: Language) -> list[Node]:
+    kinds = SHAPES[language].calls
+    return parsed.calls_of(path, lambda root: _all_calls(root, kinds))
 
 
 def calls_named(parsed: ParseIndex, path: str, names: frozenset[str]) -> list[int]:
     """The lines of ``path`` on which a function or method called one of ``names`` is called."""
     found: list[int] = []
-    for call in parsed.calls_of(path, _all_calls):
-        node = _callee_name_node(call)
+    language = parsed.parsed_of(path).language
+    if language not in SUPPORTED:
+        return []
+    for call in _calls_of(parsed, path, language):
+        node = _callee_name_node(call, language)
         if node is not None and (node.text or b"").decode("utf-8", errors="replace") in names:
             found.append(first(call))
     return sorted(set(found))
@@ -654,11 +675,12 @@ def callees_of(segments: Sequence[SliceSegment], parsed: ParseIndex) -> tuple[Sy
             continue
         by_line, calls = loaded
         table = parsed.symbols_of(segment.path)
+        language = parsed.parsed_of(segment.path).language
         for call in calls:
             if not segment.region.start_line <= first(call) <= segment.region.end_line:
                 continue
-            name_node = _callee_name_node(call)
-            if name_node is None or not _is_resolvable_receiver(call, table):
+            name_node = _callee_name_node(call, language)
+            if name_node is None or not _is_resolvable_receiver(call, table, language):
                 continue
             name = (name_node.text or b"").decode("utf-8", errors="replace")
             match = by_line.get((name, first(name_node)))
@@ -682,7 +704,7 @@ def _calls_of_file(
     by_line: dict[tuple[str, int], Symbol] = {}
     for symbol in parsed.symbols_of(path).symbols:
         by_line.setdefault((symbol.name, symbol.location.start_line), symbol)
-    return by_line, parsed.calls_of(path, _all_calls)
+    return by_line, _calls_of(parsed, path, file.language)
 
 
 def _synthetic_callee(name: str, path: str, name_node: Node) -> Symbol:
@@ -786,6 +808,8 @@ def _callee_stub(
         reason = StubReason.OUT_OF_SLICE_CALLEE if where == path else StubReason.CROSS_FILE_CALLEE
         return function_stub(parsed, where, function, reason)
     language = parsed.parsed_of(path).language
+    if language in DECLARED:
+        return None  # without a definition a typed language has no signature to show
     reason = (
         StubReason.EXTERNAL_LIBRARY
         if _external_origin(parsed.symbols_of(path), symbol)
@@ -843,12 +867,12 @@ def _data_path_names(parsed: ParseIndex, path: str, line: int) -> set[str]:
         file = parsed.parsed_of(path)
     except KeyError:
         return set()
-    if file.tree is None:
+    if file.tree is None or file.language not in SUPPORTED:
         return set()
     used = {text for where, text in file.identifiers() if where.start_line == line}
     names: set[str] = set()
-    for call in parsed.calls_of(path, _all_calls):
-        name_node = _callee_name_node(call)
+    for call in _calls_of(parsed, path, file.language):
+        name_node = _callee_name_node(call, file.language)
         if name_node is None:
             continue
         name = (name_node.text or b"").decode("utf-8", errors="replace")
@@ -856,6 +880,8 @@ def _data_path_names(parsed: ParseIndex, path: str, line: int) -> set[str]:
             names.add(name)
             continue
         parent = call.parent
+        while parent is not None and parent.type == "expression_list":  # Go: ``a, err := f()``
+            parent = parent.parent
         if parent is None:
             continue
         left = parent.child_by_field_name("left") or parent.child_by_field_name("name")
@@ -867,8 +893,8 @@ def _data_path_names(parsed: ParseIndex, path: str, line: int) -> set[str]:
 # --- class context and imports ----------------------------------------------------------------
 
 
-def _class_of(node: Node | None) -> Node | None:
-    while node is not None and node.type not in CLASS_TYPES:
+def _class_of(node: Node | None, language: Language) -> Node | None:
+    while node is not None and not is_a(node, shape_of(language).classes):
         node = node.parent
     return node
 
@@ -890,7 +916,7 @@ def _field_name_of(node: Node, source: bytes) -> tuple[str, str] | None:
     return None
 
 
-def _declared_fields(class_node: Node, source: bytes) -> dict[str, str]:
+def _declared_fields(class_node: Node, source: bytes, language: Language) -> dict[str, str]:
     fields: dict[str, str] = {}
     body = class_node.child_by_field_name("body")
     for member in body.named_children if body is not None else ():
@@ -914,7 +940,7 @@ def _declared_fields(class_node: Node, source: bytes) -> dict[str, str]:
                         _text_of(attribute, source),
                         _text_of(node.child_by_field_name("type"), source),
                     )
-        if node.type not in CLASS_TYPES:
+        if not is_a(node, shape_of(language).classes):
             stack.extend(node.named_children)
     return fields
 
@@ -1011,14 +1037,14 @@ def class_stubs(
             file = parsed.parsed_of(path)
         except KeyError:
             continue
-        if file.tree is None or file.language not in SUPPORTED:
+        if file.tree is None or file.language not in SUPPORTED - DECLARED:
             continue
         source = _source_of(file)
         for function in parsed.function_ranges_of(path):
             if function.kind != "method" or not _inside(segments, path, function):
                 continue
             method = function_node(file, function)
-            klass = _class_of(method.parent if method is not None else None)
+            klass = _class_of(method.parent if method is not None else None, file.language)
             if method is None or klass is None or _class_inside(segments, path, klass):
                 continue
             name = _text_of(klass.child_by_field_name("name"), source)
@@ -1028,7 +1054,7 @@ def class_stubs(
     stubs: list[Stub] = []
     for (path, name), (file, klass, members) in sorted(wanted.items()):
         source = _source_of(file)
-        declared = _declared_fields(klass, source)
+        declared = _declared_fields(klass, source, file.language)
         chosen = [(n, declared[n]) for n in sorted(members) if n in declared]
         if not chosen:
             continue
@@ -1085,8 +1111,8 @@ def import_stubs(
             file = parsed.parsed_of(path)
         except KeyError:
             continue
-        if file.language not in SUPPORTED:
-            continue
+        if file.language not in SUPPORTED - DECLARED:
+            continue  # the slicer takes the import lines themselves (``cutting.imports_for``)
         resolved = allowlist or PublicAllowlist.bundled(file.language)
         regions = [s.region for s in segments if s.path == path]
         used = {
@@ -1207,7 +1233,7 @@ def fit_stubs(
 
 
 def _parses(stub: Stub, language: Language) -> bool:
-    result = parse("stub", language, stub.signature.expose())
+    result = parse("stub", language, standalone(stub.signature.expose(), language))
     return result.error_count == 0
 
 

@@ -16,7 +16,9 @@ rule words or numbers (``required``, ``min=3``); anything else becomes the token
 field that stays in clear is shaped as ordinary text.
 
 **Import paths.** An import path is kept when it names a standard-library package or a listed
-module, so a reviewer still sees ``database/sql``, and is shaped otherwise.
+module, so a reviewer still sees ``database/sql``. Of any other path a public code host stays in
+clear (``github.com``, ``gopkg.in``) and the segments after it, which name the owner and the
+repository, are shaped; a host that is not public (``gitlab.examplebank.in``) is shaped with them.
 """
 
 import re
@@ -29,7 +31,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.loader import load_language
 from codekavach.parsing.models import ParsedFile
 from codekavach.privacy.errors import PseudonymError
-from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, public_hosts
 from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
 from codekavach.privacy.pseudonymise.renamers.base import BaseRenamer, SourceFacts
 
@@ -151,6 +153,11 @@ class GoRenamer(BaseRenamer):
             return True
         key = "/".join(parts[:3]) if "." in parts[0] else content
         return key in allowlist.package_names()
+
+    def public_host(self, content: str, allowlist: PublicAllowlist) -> str:
+        """The host of a module path when it is a public one, else nothing."""
+        host, found, _ = content.partition("/")
+        return host if found and host in public_hosts(allowlist.package_names()) else ""
 
     def literal_edits(
         self, original: str, start: int, end: int, tokens: dict[str, str], facts: SourceFacts

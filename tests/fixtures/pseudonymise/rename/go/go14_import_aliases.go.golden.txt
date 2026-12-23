@@ -3,7 +3,7 @@ package mod_1
 import (
 	"encoding/json"
 	log "github.com/sirupsen/logrus"
-	"file_1.com/file_2/file_3/file_4/file_5"
+	"github.com/file_1/file_2/file_3/file_4"
 )
 
 func fn_1(param_1 any) []byte {

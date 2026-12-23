@@ -1,0 +1,33 @@
+line 43
+<?php // file_1
+use Illuminate\Http\Request;
+// ... elided ...
+final class FestivalController extends BaseLedgerController
+{
+// ... elided ...
+    public function findPayee(Request $request, $conn)
+    {
+        $payeeName = $_GET['payee_name'];
+        if ($payeeName === null) {
+            throw new \InvalidArgumentException('payee missing');
+        } elseif (strlen($payeeName) > 40) {
+            http_response_code(403);
+            return null;
+        } else {
+            audit_payee($payeeName);
+        }
+// ... elided ...
+        try {
+            $rows = mysqli_query($conn, "SELECT * FROM payees WHERE name = '" . $payeeName . "'");
+        } catch (\Exception $failure) {
+            error_log($failure->getMessage());
+        } finally {
+            audit_payee('done');
+        }
+// ... elided ...
+    }
+}
+
+// out_of_slice
+function audit_payee(string $payeeName): void {}
+// effects unknown; derived: syntactic

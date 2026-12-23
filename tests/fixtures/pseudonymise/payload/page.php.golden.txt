@@ -1,0 +1,27 @@
+<?php // codekavach payload L3
+// file_1
+?>
+<html><head><title>xxxxxxxxxxx xxxxxxxx xxxxx 00000</title></head>
+<?php
+namespace mod_2\mod_3;
+
+use Illuminate\mod_4\var_1;
+use mod_2\mod_1\var_5;
+
+                           
+final class cls_1 extends var_4
+{
+    public function __construct(private var_5 $field_2) {}
+
+    public function fn_1(var_1 $param_2, $param_1)
+    {
+        $var_2 = $_GET['const_1'];
+        $var_3 = <<<var_7
+        xxxxxxxx xxxxxx for {$var_2}
+        var_7;
+        $this->field_2->field_1($var_3);
+        return mysqli_query($param_1, "SELECT * FROM tbl_6 WHERE col_3 = '" . $var_2 . "'");
+    }
+}
+?>
+<body><h1 class="xxxxxxxx">xxxxx xx xxxxxxxxxxx</h1></body></html>

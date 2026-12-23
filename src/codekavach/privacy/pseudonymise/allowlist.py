@@ -25,8 +25,9 @@ seen in client code. The data files are the only source of such names.
 """
 
 import importlib.resources
+import re
 import tomllib
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from functools import cache
 from typing import TYPE_CHECKING, Final, Self
@@ -53,6 +54,42 @@ _DATA_FILES: Final[Mapping[Language, str]] = {
 }
 _PACKAGE_KINDS: Final = frozenset({"stdlib", "third_party", "pseudo", "builtin"})
 _MAGIC_MIN_LENGTH: Final = 5  # "__x__" is the shortest dunder name
+
+
+_QUOTED_PATH: Final = re.compile(r"""(?<=["'`])[\w@.-]+(?:/[\w@.~-]+)*(?=\\?["'`])""")
+
+
+def blank_public_specifiers(text: str, packages: Collection[str]) -> str:
+    """``text`` with every quoted import path of a public package blanked, for a survival check.
+
+    A listed package stays in clear in an import (``"github.com/labstack/echo"``), so a client
+    name that equals one of its words (a package of the client's called ``echo``) is not a leak
+    there. Only the part of a quoted path that names the package, or the public host it is on,
+    is blanked; the same word anywhere else is still found. The length does not change.
+    """
+    hosts = public_hosts(packages)
+
+    def blank(match: re.Match[str]) -> str:
+        parts = match.group(0).split("/")
+        for count in range(len(parts), 0, -1):
+            known = "/".join(parts[:count])
+            if known in packages or (count == 1 and len(parts) > 1 and known in hosts):
+                return " " * len(known) + match.group(0)[len(known) :]
+        return match.group(0)
+
+    return _QUOTED_PATH.sub(blank, text)
+
+
+# Hosts that serve modules of many owners; naming the host tells nothing about the owner.
+_CODE_HOSTS: Final = frozenset(
+    {"bitbucket.org", "github.com", "gitlab.com", "golang.org", "google.golang.org", "gopkg.in"}
+)
+
+
+def public_hosts(packages: Collection[str]) -> frozenset[str]:
+    """The hosts of public module paths: the code hosts, and those of the listed packages."""
+    listed = {name.split("/", 1)[0] for name in packages if "/" in name}
+    return _CODE_HOSTS | {host for host in listed if "." in host}
 
 
 class NoAllowlistError(LookupError):

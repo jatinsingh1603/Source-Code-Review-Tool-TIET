@@ -1,0 +1,49 @@
+line 46
+// file_1
+using System;
+using System.Data.SqlClient;
+using ExampleBank.Ledger;
+
+namespace ExampleBank.Festival
+{
+// ... elided ...
+    [ApiController]
+    [Route("api/festival")]
+    public class FestivalController : BaseLedgerController
+    {
+// ... elided ...
+        [HttpGet("payee")]
+        public IActionResult FindPayee(string payeeName, SqlConnection conn)
+        {
+// ... elided ...
+            if (payeeName == null)
+            {
+                throw new ArgumentException("payee missing");
+            }
+            else if (payeeName.Length > 40)
+            {
+                return StatusCode(403);
+            }
+            else
+            {
+                Audit(prefix);
+            }
+// ... elided ...
+            try
+            {
+                var cmd = new SqlCommand("SELECT * FROM payees WHERE name = '" + payeeName + "'", conn);
+                cmd.ExecuteReader();
+            }
+            catch (SqlException failure) when (failure.Number > 5)
+            {
+                Audit(failure.Message);
+            }
+            finally
+            {
+                conn.Close();
+            }
+// ... elided ...
+        }
+    }
+// ... elided ...
+}

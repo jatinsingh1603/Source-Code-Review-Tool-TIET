@@ -7,7 +7,7 @@ import pytest
 from codekavach.analysis.aggregate.stage import AggregateStage
 from codekavach.analysis.rules.stage import AnalyseRulesStage
 from codekavach.config import Settings
-from codekavach.core.models.enums import Confidence, Severity
+from codekavach.core.models.enums import CandidateKind, Confidence, Severity
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.plan import plan_from_stages
 from codekavach.core.pipeline.stage import Stage, StageCategory, describe_stage
@@ -24,9 +24,15 @@ from codekavach.privacy.payload_facts import (
     prompt_rule,
 )
 from codekavach.privacy.stages import (
+    SLICE_FAILED,
+    SLICE_LANGUAGE,
+    SLICE_UNAVAILABLE,
     PrivacyPrepareStage,
+    _slice_failure,
     review_rank,
 )
+from codekavach.report.model.scope import not_reviewed_label
+from codekavach.server.jobs.scan import ITEM_FAILURE_WORDS
 from tests.support.factories import make_candidate, make_slice
 from tests.support.payload import segment, slice_of, stub
 
@@ -284,3 +290,31 @@ def test_review_order_does_not_depend_on_engine_order() -> None:
     backward = sorted(list(reversed(candidates)), key=review_rank)  # noqa: C414
     assert [c.fingerprint for c in forward] == [c.fingerprint for c in backward]
     assert [c.fingerprint[-1] for c in forward] == ["5", "1", "9", "2", "3"]
+
+
+# --- why a candidate has no slice -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason", "code"),
+    [
+        (CandidateKind.SECRET, "unsupported_language", SLICE_FAILED),
+        (CandidateKind.DEPENDENCY, "unknown_file", SLICE_FAILED),
+        (CandidateKind.MISCONFIGURATION, "unsupported_language", SLICE_FAILED),
+        (CandidateKind.VULNERABILITY, "unsupported_language", SLICE_LANGUAGE),
+        (CandidateKind.VULNERABILITY, "not_coherent", SLICE_UNAVAILABLE),
+        (CandidateKind.HOTSPOT, "over_budget", SLICE_UNAVAILABLE),
+    ],
+)
+def test_a_code_finding_is_never_reported_as_one_without_code(
+    kind: CandidateKind, reason: str, code: str
+) -> None:
+    assert _slice_failure(make_candidate(kind=kind), reason) == code
+
+
+def test_the_report_and_the_scan_log_word_each_slice_failure() -> None:
+    for code in (SLICE_LANGUAGE, SLICE_UNAVAILABLE):
+        assert "nothing was sent" in not_reviewed_label(code)
+        assert "secret" not in not_reviewed_label(code)
+        assert "nothing was sent" in ITEM_FAILURE_WORDS[code][0]
+    assert "secret" in not_reviewed_label(SLICE_FAILED)

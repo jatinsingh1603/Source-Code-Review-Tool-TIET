@@ -45,7 +45,7 @@ from codekavach.parsing.loader import is_jsx_dialect
 from codekavach.parsing.symbols import build_symbol_table
 from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
-from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
+from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, blank_public_specifiers
 from codekavach.privacy.pseudonymise.classify import ConservativeCounts, classify_all
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import (
@@ -65,7 +65,7 @@ from codekavach.privacy.pseudonymise.validate import check_against, signature_of
 from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 
-PSEUDONYMISE_VERSION: Final = "e09.1"
+PSEUDONYMISE_VERSION: Final = "e09.2"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 
@@ -259,7 +259,8 @@ class Pseudonymiser:
         line_map = map_layout(layout, text)
         assignments = _used(generator.assignments(), text)
         kept = classification.kept_public_names()
-        _check_survival(text, assignments, frozenset(kept))
+        searched = blank_public_specifiers(text, allowlist.package_names())
+        _check_survival(searched, assignments, frozenset(kept))
         primary = next(s for s in slice_.segments if s.role is SegmentRole.PRIMARY)
         batch = MappingBatch(
             scan_id,
@@ -327,7 +328,7 @@ def _fixed_line(
 ) -> str:
     if line.kind is LineKind.LABEL and line.path is not None:
         return f"{prefix} {labels[line.path]}"
-    if line.kind in (LineKind.HEADER, LineKind.ELISION, LineKind.SEPARATOR):
+    if line.kind in (LineKind.HEADER, LineKind.ELISION, LineKind.SEPARATOR, LineKind.TAG):
         return line.text
     if line.kind is LineKind.STUB and redacted.lstrip().startswith(prefix):
         return redacted  # a summary line of ours; a stub holds no comment from the source

@@ -40,6 +40,10 @@ run that is exactly a word the tool writes into every payload (``_TOOL_WORDS``: 
 the effect-summary grammar, the header), only an original equal to the whole word is a hit, so
 the client variable ``resolved`` does not match the stub label ``unresolved``.
 
+**Public import paths.** A listed package stays in clear where it is imported, so a quoted path
+that is exactly one (``"github.com/labstack/echo"``) is not searched for the client name
+``labstack``. The same word anywhere else in the body is.
+
 **Levels.** The vault holds the names that L2 and L3 renamed, in this scan or an earlier scan of
 the same project. An L1 payload keeps names in clear by definition (ADR-0010), so it is not
 compared with the vault; the other five scanners run at every level.
@@ -73,10 +77,15 @@ from codekavach.privacy.egress.guard import (
 from codekavach.privacy.egress.models import EgressMeta, LeakHit
 from codekavach.privacy.egress.textview import forget, normalise, view_of
 from codekavach.privacy.levels import LEVEL_PLANS
-from codekavach.privacy.pseudonymise.allowlist import NoAllowlistError, PublicAllowlist
+from codekavach.privacy.pseudonymise.allowlist import (
+    NoAllowlistError,
+    PublicAllowlist,
+    blank_public_specifiers,
+)
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
 from codekavach.privacy.slicing.elide import elision_marker
+from codekavach.privacy.slicing.languages import SHAPES
 from codekavach.privacy.slicing.metrics import ScanDisclosure
 from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 
@@ -103,7 +112,8 @@ _TOOL_WORDS: Final = (
     | frozenset().union(*VOCABULARY.values())
     | frozenset(
         word
-        for text in (header_text(Language.PYTHON, PrivacyLevel.L3), elision_marker(Language.PYTHON))
+        for language in sorted(SHAPES)
+        for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
         for word in re.findall(r"[a-z_]{3,}", text)
     )
 )
@@ -304,6 +314,7 @@ class VaultOriginalScanner:
 
     def __init__(self) -> None:
         self._matcher: OriginalMatcher | None = None
+        self._packages: frozenset[str] = frozenset()
         self._signature: int | None = None
         self._lock = threading.Lock()
 
@@ -344,6 +355,9 @@ class VaultOriginalScanner:
                     folded = normalise(original)
                     if len(folded) >= MIN_ORIGINAL_LENGTH:
                         patterns[folded] = None
+            self._packages = frozenset(
+                name.casefold() for item in lists for name in item.package_names()
+            )
             folded_members = frozenset(member.casefold() for member in members)
 
             def public_run(run: str) -> bool:
@@ -371,7 +385,10 @@ class VaultOriginalScanner:
             raise RuntimeError("the vault automaton has not been built")
         if LEVEL_PLANS[meta.level].names_retained:
             return ()
-        count, first = _best(matcher.scan(text) for text in view_of(body).matching_texts())
+        count, first = _best(
+            matcher.scan(blank_public_specifiers(text, self._packages))
+            for text in view_of(body).matching_texts()
+        )
         return _hit(self.id, "vault_identifier", count, first) if count else ()
 
 

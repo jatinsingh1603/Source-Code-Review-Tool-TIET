@@ -3,7 +3,7 @@ package mod_1
 import (
 	"fmt"
 
-	mod_2 "file_1.com/file_2/file_3"
+	mod_2 "github.com/file_1/file_2"
 )
 
 type cls_1 struct {

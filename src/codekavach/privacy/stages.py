@@ -32,11 +32,14 @@ critical and high findings arrive first, and each queued candidate is announced 
 ``item.queued`` event. With a review limit (``llm.review_limit``, or the provider's
 ``options.review_limit``) only the N most severe candidates that policy lets leave are prepared at
 all; the rest keep their deterministic evidence and are recorded with ``llm_review_limit``, which
-the report lists as not reviewed by the model. A candidate with no code slice (a secret, a
-dependency, a configuration finding) is recorded as ``privacy_slice_failed`` at any limit, so the
-limit counts only what it actually held back. ``llm.review_only`` (finding fingerprints) restricts
-the scan's review to those candidates, for the on-demand review of one finding. Neither changes what
-one payload contains: every candidate's slice is still prepared, guarded and sent on its own.
+the report lists as not reviewed by the model. A candidate with no code slice keeps the reason it
+has without a limit, so the limit counts only what it actually held back: ``privacy_slice_failed``
+for a secret, a dependency or a configuration finding, which has no code to send,
+``privacy_slice_language`` for a code finding in a language the slicer has no table for, and
+``privacy_slice_unavailable`` for one that no usable slice could be cut around.
+``llm.review_only`` (finding fingerprints) restricts the scan's review to those candidates, for the
+on-demand review of one finding. Neither changes what one payload contains: every candidate's slice
+is still prepared, guarded and sent on its own.
 
 The original slices are published under ``slices`` (raw code, never readable by an LLM stage) so
 that the restore stage and ``privacy inspect`` can show them beside the payloads.
@@ -122,6 +125,12 @@ from codekavach.privacy.vault.store import Vault
 _log = get_logger("codekavach.privacy.stages")
 
 SLICE_FAILED: Final = "privacy_slice_failed"
+SLICE_LANGUAGE: Final = "privacy_slice_language"
+SLICE_UNAVAILABLE: Final = "privacy_slice_unavailable"
+# The findings that are about something other than a piece of code.
+_NO_CODE: Final = frozenset(
+    {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
+)
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
 VAULT_FAILED: Final = "privacy_vault_failed"
 REVIEW_LIMIT: Final = "llm_review_limit"
@@ -134,6 +143,13 @@ _CWE_PRIORITY: Final = (
     (327, 328, 330, 338, 326, 916, 295, 297, 319),
     (79, 352, 601, 1021, 434, 400, 770, 209, 532, 200),
 )
+
+
+def _slice_failure(candidate: Candidate, reason: str) -> str:
+    """The item error code of a candidate that cannot be sliced, by what it is and why."""
+    if candidate.kind in _NO_CODE:
+        return SLICE_FAILED
+    return SLICE_LANGUAGE if reason == "unsupported_language" else SLICE_UNAVAILABLE
 
 
 @dataclass(frozen=True, slots=True)
@@ -496,9 +512,9 @@ class PrivacyPrepareStage:
                     # A dependency or configuration finding has no code slice either: it would
                     # not have been sent without the limit, so the limit is not its reason.
                     view = policy_view(index, policy, tier, candidate, level)
-                    sliceable = self._sliceable(ctx, candidate, level, index=view, budget=budget)
-                    ctx.fail_item(str(candidate.id), REVIEW_LIMIT if sliceable else SLICE_FAILED)
-                    limited += sliceable  # kept, not sent
+                    refused = self._unsliceable(ctx, candidate, level, index=view, budget=budget)
+                    ctx.fail_item(str(candidate.id), refused or REVIEW_LIMIT)
+                    limited += refused is None  # kept, not sent
                     continue
                 with guard_item(ctx, str(candidate.id), ITEM_EXCEPTION):
                     names = _names(
@@ -618,11 +634,12 @@ class PrivacyPrepareStage:
                 selector = StrategySelector(ceiling=ceiling)
                 budget = SliceBudget(budget.max_tokens * UNIT_BUDGET_FACTOR)
             return selector.build(candidate, index, budget=budget)
-        except (SlicingError, KeyError):
-            raise SanitiseError(SLICE_FAILED) from None
+        except (SlicingError, KeyError) as error:
+            reason = error.reason if isinstance(error, SlicingError) else "unknown_file"
+            raise SanitiseError(_slice_failure(candidate, reason)) from None
 
     @classmethod
-    def _sliceable(
+    def _unsliceable(
         cls,
         ctx: RunContext,
         candidate: Candidate,
@@ -630,13 +647,16 @@ class PrivacyPrepareStage:
         *,
         index: ParseIndex,
         budget: SliceBudget,
-    ) -> bool:
-        """Whether ``candidate`` has a code slice to send (nothing is redacted or recorded)."""
+    ) -> str | None:
+        """Why ``candidate`` has no code slice to send, or ``None`` when it has one.
+
+        Nothing is redacted or recorded.
+        """
         try:
             cls._slice(ctx, candidate, level, index=index, budget=budget)
-        except SanitiseError:
-            return False
-        return True
+        except SanitiseError as failure:
+            return failure.code
+        return None
 
     @classmethod
     def _one(
@@ -678,7 +698,7 @@ class PrivacyPrepareStage:
         if candidate.taint_path is not None:
             path = candidate.taint_path.sink.location.path
         if not index.has_parsed(path):
-            raise SanitiseError(SLICE_FAILED)
+            raise SanitiseError(_slice_failure(candidate, "unknown_file"))
         parsed = index.parsed_of(path)
         symbols = index.symbols_of(path)
         try:

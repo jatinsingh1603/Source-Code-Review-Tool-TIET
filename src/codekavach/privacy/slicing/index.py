@@ -167,6 +167,11 @@ class ParseIndex:
             return True, "minified"
         return False, ""
 
+    def language_of(self, path: str) -> Language:
+        """The language the inventory gives ``path``, parsed or not."""
+        file = self._files.get(path)
+        return Language.UNKNOWN if file is None else file.language
+
     def has_parsed(self, path: str) -> bool:
         """Whether the scan parsed ``path`` (an excluded or unsupported file may be unparsed)."""
         return path in self._ast

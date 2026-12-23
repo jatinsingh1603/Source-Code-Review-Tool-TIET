@@ -16,6 +16,10 @@ on the scan salt and the set of names only (I5).
 **One plan.** Identifier, literal and comment edits are collected from the original, merged and
 validated by ``RenamePlan.build``, and applied once (``apply.apply_plan``).
 
+**What is left.** Text that is no identifier, string, number or comment (a heredoc tag, a loop
+label, the page around PHP code) goes through ``pseudonymise.residue``, which keeps public words
+only.
+
 **Strings that name a binding.** A string equal to an internal name that the classifier marked as
 dynamic (``getattr(x, "name")``) or as a serialisation field is rewritten to the token, so the
 code stays consistent; a string equal to a name the classifier kept in clear is not shaped, so
@@ -52,7 +56,7 @@ from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
 )
-from codekavach.privacy.pseudonymise.literals import shape
+from codekavach.privacy.pseudonymise.literals import shape, shape_content
 from codekavach.privacy.pseudonymise.plan import (
     EditReason,
     RenameEdit,
@@ -60,6 +64,7 @@ from codekavach.privacy.pseudonymise.plan import (
     edits_around_placeholders,
 )
 from codekavach.privacy.pseudonymise.renamers.numbers import number_edits
+from codekavach.privacy.pseudonymise.residue import residue_edits
 
 if TYPE_CHECKING:
     from codekavach.parsing.models import ParsedFile
@@ -136,8 +141,8 @@ class SourceFacts:
     )  # start of the text, not the quote
     # Go struct tags: (start of the tag text, name of the field the tag belongs to).
     tag_fields: tuple[tuple[int, str], ...] = ()
-    # C and C++ macro bodies: the start of each ``preproc_arg`` token.
-    macro_starts: frozenset[int] = field(default=frozenset())
+    # C and C++ macro bodies: the start of each ``preproc_arg`` token and the macro's name.
+    macros: tuple[tuple[int, str | None], ...] = ()
     # Names that stay in clear somewhere in this file (a PUBLIC decision); set by ``plan``.
     public_names: frozenset[str] = field(default=frozenset())
     # Accesses whose target name is computed at run time (PHP ``$$name``, ``$obj->$prop``): the
@@ -249,6 +254,10 @@ class BaseRenamer:
         """Whether the text of an import string names a package that stays in clear."""
         return _is_public_specifier(content, allowlist)
 
+    def public_host(self, content: str, allowlist: PublicAllowlist) -> str:
+        """The public host an import path starts with, which stays in clear (Go), or nothing."""
+        return ""
+
     def literal_edits(
         self, original: str, start: int, end: int, tokens: dict[str, str], facts: SourceFacts
     ) -> list[RenameEdit] | None:
@@ -329,8 +338,25 @@ class BaseRenamer:
             data=data,
             offsets=offsets,
         )
-        numbers = number_edits(parsed.tree.root_node, _protected_ranges(parsed, text, offsets))
+        protected = _protected_ranges(parsed, text, offsets)
+        numbers = number_edits(parsed.tree.root_node, protected)
         comments = self._comment_edits(parsed, text, data, offsets)
+        literals.extend(
+            residue_edits(
+                parsed.tree.root_node,
+                data,
+                [
+                    *protected,
+                    *_decided_ranges(parsed, classification, offsets),
+                    *((edit.start_byte, edit.end_byte) for edit in identifiers),
+                ],
+                is_public=allowlist.is_public,
+                token_for=lambda word: (
+                    tokens.get(word)
+                    or generator.token(PseudonymKind.VAR, self.canonical_name(word))
+                ),
+            )
+        )
         plan = RenamePlan.build(identifiers, [*literals, *numbers], comments, source=data)
         report = RenameReport(
             identifiers_renamed=len(identifiers),
@@ -421,8 +447,20 @@ class BaseRenamer:
                 edits.extend(special)
                 name_strings += len(special)
                 continue
-            if start in facts.specifier_starts and self.is_public_specifier(original, allowlist):
-                continue  # ``require('express')``: a listed package is recognisable by name
+            if start in facts.specifier_starts:
+                if self.is_public_specifier(original, allowlist):
+                    continue  # ``require('express')``: a listed package is recognisable by name
+                host = self.public_host(original, allowlist)
+                if host:
+                    rest = original[len(host) + 1 :]
+                    new, _ = shape_content(rest, "path", generator=generator, allowlist=allowlist)
+                    edits.extend(
+                        edits_around_placeholders(
+                            start + len(host.encode("utf-8")) + 1, rest, new, EditReason.LITERAL
+                        )
+                    )
+                    shaped_count += 1
+                    continue
             token = tokens.get(original)
             if token is not None and (
                 original in string_names
@@ -458,6 +496,21 @@ class BaseRenamer:
             if old != new:
                 edits.extend(edits_around_placeholders(start, old, new, EditReason.COMMENT))
         return edits
+
+
+def _decided_ranges(
+    parsed: "ParsedFile", classification: ClassificationResult, offsets: ByteOffsets
+) -> list[tuple[int, int]]:
+    """Byte ranges of every identifier with a decision (renamed or public) and every comment."""
+    ranges = []
+    for decision in classification.decisions:
+        start = offsets.at(decision.location.start_line, decision.location.start_col)
+        ranges.append((start, start + len(decision.name.encode("utf-8"))))
+    ranges.extend(
+        (offsets.at(at.start_line, at.start_col), offsets.at(at.end_line, at.end_col))
+        for at in parsed.comments()
+    )
+    return ranges
 
 
 def _protected_ranges(

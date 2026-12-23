@@ -1,0 +1,27 @@
+// codekavach payload L3
+// file_1
+#include <string>
+#include <vector>
+#include <xxxxxxxxxxx/xxxxx.hpp>
+
+namespace mod_1::mod_2 {
+
+template <typename cls_1>
+class cls_2 : public var_3 {
+public:
+    explicit cls_2(std::string param_1) : field_1(std::move(param_1)) {}
+
+    int fn_1(const char *param_2) {
+        char var_5[32];
+        const char *var_2 = R"var_6(xxxxxxxx xxxxxx)var_6";
+        for (const auto &var_1 : field_2) { var_4(var_1, var_2, 10000); }
+        strcpy(var_5, param_2);
+        return static_cast<int>(std::strlen(var_5));
+    }
+
+private:
+    std::string field_1;
+    std::vector<cls_1> field_2;
+};
+
+}                                 

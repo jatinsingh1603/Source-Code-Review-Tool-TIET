@@ -1,0 +1,5 @@
+id: privacy-languages-test
+version: 1.0.0
+licence: MIT
+description: One rule for each language of this fixture that the default pack has no rule for.
+languages: [java, go, typescript]

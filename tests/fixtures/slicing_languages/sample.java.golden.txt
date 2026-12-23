@@ -1,0 +1,29 @@
+line 38
+// file_1
+import java.sql.Connection;
+import java.sql.Statement;
+// ... elided ...
+@Service
+public class FestivalService extends BaseLedger implements PayeeApi {
+// ... elided ...
+    @PreAuthorize("hasRole('TREASURY_LEAD')")
+    public String findPayee(String payeeName, Connection conn) throws Exception {
+// ... elided ...
+        if (payeeName == null) {
+            throw new IllegalArgumentException("payee missing for examplebank");
+        } else if (payeeName.length() > 40) {
+            return prefix;
+        } else {
+            log.info("ok");
+        }
+// ... elided ...
+        try (Statement st = conn.createStatement()) {
+            st.executeQuery("SELECT * FROM payees WHERE name = '" + payeeName + "'");
+        } catch (Exception failure) {
+            log.error("boom", failure);
+        } finally {
+            conn.close();
+        }
+// ... elided ...
+    }
+}

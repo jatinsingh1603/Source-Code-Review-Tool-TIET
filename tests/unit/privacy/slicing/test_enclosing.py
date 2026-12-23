@@ -218,9 +218,9 @@ class TestRefusals:
         assert caught.value.reason == "unknown_file"
 
     def test_an_unsupported_language_is_refused(self) -> None:
-        index = make_index({"main.go": "package main\n"})
+        index = make_index({"main.zig": "const x = 1;\n"})
         with pytest.raises(SlicingError) as caught:
-            STRATEGY.build(candidate_at("main.go", 1), index, budget=BIG)
+            STRATEGY.build(candidate_at("main.zig", 1), index, budget=BIG)
         assert caught.value.reason == "unsupported_language"
 
     def test_a_blank_line_has_no_enclosing_code(self) -> None:

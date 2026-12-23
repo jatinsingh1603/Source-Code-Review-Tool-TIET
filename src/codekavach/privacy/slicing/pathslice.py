@@ -70,6 +70,7 @@ from codekavach.privacy.slicing.shape import (
     runs,
     statement_of,
     unit_of,
+    with_heredocs,
 )
 from codekavach.privacy.slicing.strategies.enclosing import slice_id_for
 from codekavach.privacy.slicing.stubs import StubSet, StubStats, build_stubs, fit_stubs
@@ -128,12 +129,14 @@ class _Resolved:
 
 def _module_level(parsed: ParseIndex, location: Location, *, whole: bool) -> _Resolved | None:
     file = parsed.parsed_of(location.path)
-    statement = statement_of(node_for_lines(file, location.start_line, location.end_line))
+    found = node_for_lines(file, location.start_line, location.end_line)
+    statement = statement_of(found, file.language)
     if statement is None:
         return None
-    lines = kept_lines(unit_of(statement), statement, file.language, signature=None)
+    unit = unit_of(statement, file.language)
+    lines = kept_lines(unit, statement, file.language, signature=None)
     del whole  # a module-level statement is always taken whole
-    return _Resolved(location.path, frozenset(lines), (), ())
+    return _Resolved(location.path, frozenset(lines), tuple(context_ranges(file, unit)), ())
 
 
 def _resolve(
@@ -238,6 +241,7 @@ class _Plan:
                     blocks = opening_blocks(file.tree.root_node, file.language)
                     self.block_cache[path] = blocks
                 lines = close_blocks(blocks, lines)
+            lines = with_heredocs(file, lines)
             taken = runs(lines)
             ranges.extend(Range(path, run, "code") for run in taken)
             if imports:

@@ -1,6 +1,6 @@
 def fn_1(param_2, param_1)
-  <<~NOTICE
+  <<~var_1
     xxxx #{param_2},
     xxxxxx xxxxx #{param_1} xxxxxx xxx xxxx.
-  NOTICE
+  var_1
 end

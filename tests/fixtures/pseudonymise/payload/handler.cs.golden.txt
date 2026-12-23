@@ -1,0 +1,26 @@
+// codekavach payload L3
+// file_1
+using System;
+using System.Data.SqlClient;
+using mod_1.mod_2;
+
+namespace mod_1.field_1
+{
+    #region xxxxxxxx xxxxx xxxxxxxx
+    public class cls_1 : var_3
+    {
+        private const int field_2 = 10000;
+        private readonly var_5 field_3;
+
+                               
+        [HttpGet("const_1")]
+        public var_6 fn_1(string param_2, SqlConnection param_1)
+        {
+            if (param_2 == null) { throw new var_2(nameof(param_2)); }
+            var var_1 = new SqlCommand($"SELECT * FROM tbl_7 WHERE ref = '{param_2}'", param_1);
+            field_3.field_4(@"C:\file_2\file_3.log", field_2);
+            return var_4(var_1.ExecuteReader());
+        }
+    }
+    #endregion
+}

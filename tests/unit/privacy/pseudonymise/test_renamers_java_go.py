@@ -12,16 +12,19 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.core.models import Language
+from codekavach.core.models import Language, PrivacyLevel
 from codekavach.parsing import REGISTRY, parse
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist
 from codekavach.privacy.pseudonymise.classify import IdentifierClass
+from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.renamers.go import STDLIB_ROOTS, rewrite_tag
 from codekavach.privacy.pseudonymise.renamers.registry import (
     NO_RENAMER_YET,
     default_registry,
 )
+from tests.support.factories import SCAN_ID
 from tests.support.golden import assert_matches_golden
+from tests.support.payload import SALT, segment, slice_of, unredacted
 from tests.support.rename import FIXTURES, Renamed, node_types, rename_text
 
 LANGUAGES = {"java": Language.JAVA, "go": Language.GO}
@@ -239,6 +242,42 @@ def test_go_import_paths_keep_standard_library_and_shape_the_rest() -> None:
     assert '"encoding/json"' in text
     assert "github.com/bank" not in text and "payments" not in text
     assert "rules" not in text
+
+
+def go_payload(*imports: str) -> str:
+    """The payload of a file with ``imports``; the last segment of each is used as its package."""
+    uses = "".join(f"\t{path.rsplit('/', 1)[1]}.Open()\n" for path in imports)
+    lines = ["package p", "", "import (", *(f'\t"{path}"' for path in imports), ")", ""]
+    lines += ["func run() {", *uses.splitlines(), "}"]
+    slice_ = slice_of(segment("p.go", 1, lines), language=Language.GO)
+    result = Pseudonymiser().process(
+        slice_, unredacted(slice_), salt=SALT, level=PrivacyLevel.L3, scan_id=SCAN_ID
+    )
+    return result.payload.text.expose()
+
+
+def test_go_an_internal_and_a_public_module_of_one_host_can_be_imported_together() -> None:
+    text = go_payload(
+        "github.com/examplebank/payments/internal/ledger",
+        "github.com/gin-gonic/gin",
+        "github.com/lib/pq",
+    )
+    assert '"github.com/gin-gonic/gin"' in text and '"github.com/lib/pq"' in text
+    assert re.search(r'"github\.com/file_\d+/file_\d+/file_\d+/file_\d+"', text)
+    assert not re.search("examplebank|payments|ledger", text)
+
+
+def test_go_an_owner_named_like_a_public_package_is_still_pseudonymised() -> None:
+    text = go_payload("github.com/examplebank/echo/labstack", "github.com/labstack/echo")
+    assert '"github.com/labstack/echo"' in text
+    assert text.count("echo") - text.count("echo.Open()") == 1
+    assert re.search(r'"github\.com/file_\d+/file_\d+/file_\d+"', text)
+
+
+def test_go_a_private_host_is_pseudonymised_with_the_rest_of_the_path() -> None:
+    text = go_payload("gitlab.examplebank.in/platform/audit", "gitlab.com/examplebank/audit")
+    assert '"gitlab.com/file_' in text
+    assert text.count("gitlab") == 1 and "examplebank" not in text
 
 
 def test_go_blank_identifier_and_blank_import_are_kept() -> None:

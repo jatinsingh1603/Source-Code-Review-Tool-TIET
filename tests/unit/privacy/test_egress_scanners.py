@@ -164,6 +164,14 @@ def test_exclusions_apply_only_to_the_exact_names() -> None:
     assert len(scanner.scan(body_of("printer_queue.flush()"), META)) == 1
 
 
+def test_a_public_import_path_is_not_searched_for_a_client_name_and_the_word_elsewhere_is() -> None:
+    scanner = vault_scanner("labstack", "github")
+    assert not scanner.scan(body_of('import "github.com/labstack/echo"'), META)
+    assert not scanner.scan(body_of('import "github.com/file_1/file_2"'), META)
+    assert scanner.scan(body_of('import "github.com/labstack/echo"\nlabstack.Open()'), META)
+    assert scanner.scan(body_of('import "github.com/file_1/labstack"'), META)
+
+
 def test_the_automaton_is_rebuilt_when_the_vault_grows() -> None:
     vault = FakeVault([OTHER])
     scanner = VaultOriginalScanner()

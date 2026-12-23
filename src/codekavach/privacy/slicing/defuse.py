@@ -37,6 +37,11 @@ function or the iteration (``return``, ``raise``, ``throw``, ``continue``, ``bre
 after ``if not allowed: raise`` runs only when ``allowed`` holds. A slice that kept the assignments
 but dropped such a guard would show a guarded sink as unguarded.
 
+**A call may change what it is given.** In the languages where that is the normal way to fill a
+buffer or a builder (``strcpy(buffer, name)``, ``sb.append(name)``, ``json.Unmarshal(b, &v)``; see
+``LanguageShape.calls_may_write``), a variable that is an argument or the receiver of a call counts
+as written there as well as read. Such a definition never hides an earlier one.
+
 Nested functions are part of their enclosing function's text, but their bindings have their own
 scope ids, so a nested definition never kills an outer one.
 """
@@ -54,19 +59,21 @@ from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.scopes import UNRESOLVED
 from codekavach.parsing.symbols import SymbolTable
+from codekavach.privacy.slicing.languages import Closing, LanguageShape, shape_of
 from codekavach.privacy.slicing.shape import (
-    BRACE_LANGUAGES,
-    CLAUSE_TYPES,
-    LIST_TYPES,
-    WHOLE_TYPES,
     Lines,
+    body_of,
     closer_line,
     first,
     function_node,
+    is_a,
+    is_list,
     kept_lines,
     last,
     runs,
+    signature_lines,
     span,
+    statement_span,
 )
 
 _LOG = get_logger("codekavach.privacy.slicing")
@@ -74,21 +81,10 @@ _LOG = get_logger("codekavach.privacy.slicing")
 Key = tuple[str, int]
 """A binding: ``(name, scope_id)``."""
 
-LOOP_TYPES: Final = frozenset(
-    {"for_statement", "while_statement", "for_in_statement", "do_statement", "for_of_statement"}
-)
-TERMINATORS: Final = frozenset(
-    {
-        "return_statement",
-        "raise_statement",
-        "continue_statement",
-        "break_statement",
-        "throw_statement",
-    }
-)
-GUARD_TYPES: Final = frozenset({"if_statement", "assert_statement"})
 # ``x += 1`` and ``i++`` read and write ``x``/``i``, whatever the binder says about the target.
 _AUGMENTED: Final = re.compile(r"\s*(?:(?:\*\*|//|>>>|>>|<<|&&|\|\||\?\?|[-+*/%&|^@])=|\+\+|--)")
+# A plain assignment to a name that the binder records as a use, because it was declared earlier.
+_ASSIGNED: Final = re.compile(r"\s*=(?![=~>])")
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,7 +98,7 @@ class Statement:
     @property
     def is_compound(self) -> bool:
         """Whether ``lines`` is the header of a statement that has a body of its own."""
-        return self.lines != span(self.node)
+        return self.lines.end < last(self.node)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,49 +111,81 @@ class _Occurrence:
     reads: bool
 
 
-def _is_statement(node: Node) -> bool:
-    if not node.is_named or node.type == "comment" or node.type in LIST_TYPES:
+def _is_statement(node: Node, shape: LanguageShape) -> bool:
+    if not node.is_named or node.type in shape.comments or is_list(node, shape):
         return False
-    parent = node.parent
-    return node.type in CLAUSE_TYPES or (parent is not None and parent.type in LIST_TYPES)
+    return node.type in shape.clauses or is_list(node.parent, shape)
+
+
+def _bodies(node: Node, shape: LanguageShape) -> list[Node]:
+    """The blocks and clauses of a compound statement, in source order."""
+    return [
+        child
+        for child in node.children
+        if is_list(child, shape) or is_a(child, shape.clauses) or is_a(child, shape.wrappers)
+    ]
 
 
 def statement_header(node: Node, language: Language) -> Lines:
     """The lines of a simple statement, or of the part of a compound one before its body."""
-    bodies = [c for c in node.children if c.type in LIST_TYPES or c.type in CLAUSE_TYPES]
+    shape = shape_of(language)
+    bodies = _bodies(node, shape)
     if not bodies:
-        return span(node)
+        return statement_span(node, language)
     body = min(bodies, key=first)
     begin = first(node)
-    end = first(body) if language in BRACE_LANGUAGES else first(body) - 1
+    if shape.closing is Closing.BRACE:
+        end = first(body)
+    elif shape.closing is Closing.END:
+        before = body.prev_sibling
+        end = begin if before is None else last(before)
+    else:
+        end = first(body) - 1
     return Lines(begin, max(begin, end))
 
 
-def _branch_exits(branch: Node | None) -> bool:
-    """Whether a branch (a block, or one statement) ends in a terminator."""
-    if branch is None:
-        return False
-    if branch.type in LIST_TYPES:
-        named = [c for c in branch.named_children if c.type != "comment"]
-        return bool(named) and named[-1].type in TERMINATORS
-    return branch.type in TERMINATORS
+def _leaves(node: Node, shape: LanguageShape) -> bool:
+    """Whether a statement leaves the function or the iteration (``return``, ``panic(...)``)."""
+    if is_a(node, shape.terminators):
+        return True
+    if is_a(node, shape.calls) or (node.type == "identifier" and node.is_named):
+        return shape.exits != frozenset() and _callee_text(node) in shape.exits
+    inner = [c for c in node.named_children if c.type not in shape.comments]
+    return node.type == "expression_statement" and len(inner) == 1 and _leaves(inner[0], shape)
 
 
-def _exits_early(node: Node) -> bool:
+def _callee_text(call: Node) -> str:
+    """The callee of a call as written, without its arguments (``os.Exit``, ``raise``)."""
+    for name in ("function", "method", "name"):
+        target = call.child_by_field_name(name)
+        if target is None:
+            continue
+        owner = call.child_by_field_name("object") if name == "name" else None
+        start = target.start_byte if owner is None else owner.start_byte
+        text = (call.text or b"")[start - call.start_byte : target.end_byte - call.start_byte]
+        return text.decode("utf-8", errors="replace")
+    head = call.named_children[0] if call.named_children else call
+    return (head.text or b"").decode("utf-8", errors="replace")
+
+
+def _exits_early(node: Node, shape: LanguageShape) -> bool:
     """Whether an ``if`` has a branch that leaves the function or the iteration."""
     if node.type == "assert_statement":
         return True
-    if node.type != "if_statement":
+    if not is_a(node, shape.guards):
         return False
-    if _branch_exits(node.child_by_field_name("consequence")):
-        return True
-    for child in node.children:
-        if child.type == "elif_clause" and _branch_exits(child.child_by_field_name("consequence")):
+    condition = node.child_by_field_name("condition")
+    stack = [child for child in node.named_children if child != condition]
+    while stack:
+        child = stack.pop()
+        if _leaves(child, shape):
             return True
-        if child.type == "else_clause":
-            inner = [c for c in child.named_children if c.type != "comment"]
-            if inner and _branch_exits(inner[0]):
+        if is_list(child, shape):
+            inside = [c for c in child.named_children if c.type not in shape.comments]
+            if inside and _leaves(inside[-1], shape):
                 return True
+        elif is_a(child, shape.clauses) or is_a(child, shape.wrappers) or is_a(child, shape.guards):
+            stack.extend(c for c in child.named_children if c.type not in shape.comments)
     return False
 
 
@@ -176,12 +204,14 @@ class FunctionFlow:
         self.language = parsed.language
         self.function = function
         self.node = node
-        self.signature = Lines(function.full.start_line, function.header.end_line)
+        self._shape = shape_of(parsed.language)
+        self.signature = signature_lines(node, function, parsed.language)
         self._statements = self._collect(node)
         self._starts = [s.lines.start for s in self._statements]
         count = len(self._statements)
         self._occurrences: list[list[_Occurrence]] = [[] for _ in range(count)]
         self._defs: dict[Key, list[int]] = {}
+        self._possible: set[tuple[int, Key]] = set()  # written by a call, perhaps
         self._place(table, lines, function.full.start_line, function.full.end_line)
         self._ancestors = [self._ancestor_ids(s.node) for s in self._statements]
         self._loops = [self._loops_of(s.node) for s in self._statements]
@@ -197,7 +227,7 @@ class FunctionFlow:
         while stack:
             current = stack.pop()
             stack.extend(current.children)
-            if _is_statement(current):
+            if _is_statement(current, self._shape):
                 found.append(Statement(0, current, statement_header(current, self.language)))
         found.sort(key=lambda s: (s.lines.start, -s.lines.end, s.node.start_byte))
         return [Statement(i, s.node, s.lines) for i, s in enumerate(found)]
@@ -225,9 +255,17 @@ class FunctionFlow:
             text = lines[line - 1] if 1 <= line <= len(lines) else ""
             after = text[column - 1 + len(symbol.name) :]
             augmented = _AUGMENTED.match(after) is not None
-            writes = symbol.is_definition or augmented
-            reads = (not symbol.is_definition) or augmented
             key = (symbol.name, symbol.scope_id)
+            assigned = self._shape.calls_may_write and _ASSIGNED.match(after) is not None
+            possible = (
+                self._shape.calls_may_write
+                and not (symbol.is_definition or augmented or assigned)
+                and self._is_given_to_a_call(line, text, column, symbol.name)
+            )
+            writes = symbol.is_definition or augmented or assigned or possible
+            reads = augmented or not (symbol.is_definition or assigned)
+            if possible:
+                self._possible.add((index, key))
             self._occurrences[index].append(
                 _Occurrence(symbol.name, key, line, column, writes, reads)
             )
@@ -235,6 +273,20 @@ class FunctionFlow:
                 bucket = self._defs.setdefault(key, [])
                 if not bucket or bucket[-1] != index:
                     bucket.append(index)
+
+    def _is_given_to_a_call(self, line: int, text: str, column: int, name: str) -> bool:
+        """Whether the name at ``line``:``column`` is an argument or the receiver of a call."""
+        begin = len(text[: column - 1].encode("utf-8"))
+        end = begin + len(name.encode("utf-8"))
+        node = self.node.descendant_for_point_range((line - 1, begin), (line - 1, end))
+        previous: Node | None = None
+        while node is not None and node != self.node and not is_list(node, self._shape):
+            if is_a(node, self._shape.calls):
+                callee = node.child_by_field_name("function") or node.child_by_field_name("name")
+                # The callee itself is only read, unless the name is what the method is called on.
+                return previous is None or previous != callee or bool(previous.children)
+            previous, node = node, node.parent
+        return False
 
     def _ancestor_ids(self, node: Node) -> frozenset[int]:
         ids: set[int] = set()
@@ -248,7 +300,7 @@ class FunctionFlow:
         loops: list[Lines] = []
         current: Node | None = node
         while current is not None and current != self.node:
-            if current.type in LOOP_TYPES:
+            if is_a(current, self._shape.loops):
                 loops.append(span(current))
             current = current.parent
         return tuple(loops)
@@ -290,7 +342,14 @@ class FunctionFlow:
             return cached
         defs = self._defs.get(key, [])
         before = [d for d in defs if d < use]
-        certain = next((d for d in reversed(before) if self._certain(d, use)), None)
+        certain = next(
+            (
+                d
+                for d in reversed(before)
+                if (d, key) not in self._possible and self._certain(d, use)
+            ),
+            None,
+        )
         reached = {d for d in before if certain is None or d >= certain}
         for loop in self._loops[use]:
             reached.update(
@@ -305,10 +364,12 @@ class FunctionFlow:
         node = self._statements[definition].node
         if node == self.node:
             return True  # a parameter is bound before any statement of the body runs
-        region = node.parent if node.parent is not None and node.parent.type in LIST_TYPES else node
+        region = (
+            node.parent if node.parent is not None and is_list(node.parent, self._shape) else node
+        )
         if region.id not in self._ancestors[use] and region != self.node:
             return False
-        if node.type in LOOP_TYPES:
+        if is_a(node, self._shape.loops):
             return node.id in self._ancestors[use] and use != definition
         return True
 
@@ -331,17 +392,17 @@ class FunctionFlow:
         current: Node | None = self._statements[index].node
         while current is not None and current != self.node:
             parent = current.parent
-            if parent is not None and parent.type in LIST_TYPES:
+            if parent is not None and is_list(parent, self._shape):
                 for sibling in parent.named_children:
                     if sibling == current:
                         break
-                    if sibling.type in GUARD_TYPES and _exits_early(sibling):
+                    if _exits_early(sibling, self._shape):
                         found.update(range(first(sibling), max(first(sibling), last(sibling)) + 1))
             current = parent
         return found
 
     def _function_frame(self) -> set[int]:
-        """The signature and, in brace languages, the line that closes the function."""
+        """The signature and, where a block has one, the line that closes the function."""
         frame = set(range(self.signature.start, self.signature.end + 1))
         closing = closer_line_of_function(self.node, self.language)
         if closing is not None:
@@ -371,24 +432,35 @@ class FunctionFlow:
         node = statement.node
         own = set(range(statement.lines.start, statement.lines.end + 1))
         parent = node.parent
-        if whole or node.type in WHOLE_TYPES or (parent is not None and parent.type in WHOLE_TYPES):
+        if whole or is_a(node, self._shape.wholes) or is_a(parent, self._shape.wholes):
             own = set(range(first(node), max(first(node), last(node)) + 1))
-        if statement.is_compound and self.language in BRACE_LANGUAGES:
-            for child in node.children:
-                if child.type in LIST_TYPES:
-                    closing = closer_line(child, self.language)
-                    if closing is not None:
-                        own.add(closing.start)
+        if statement.is_compound:
+            for child in _bodies(node, self._shape):
+                closing = _closer_of(child, self.language)
+                if closing is not None:
+                    own.add(closing.start)
         return own | self._function_frame() | self.control_lines(index)
 
 
 def closer_line_of_function(node: Node, language: Language) -> int | None:
     """The line that closes the body of a function in a brace language, else ``None``."""
-    body = node.child_by_field_name("body")
-    if body is None:
-        return None
-    closing = closer_line(body, language)
+    body = body_of(node, language)
+    closing = None if body is None else _closer_of(body, language)
     return None if closing is None else closing.start
+
+
+def _closer_of(body: Node, language: Language) -> Lines | None:
+    """The closing line of a body: a statement list, or a wrapper that holds one."""
+    shape = shape_of(language)
+    if is_list(body, shape):
+        return closer_line(body, language)
+    if not is_a(body, shape.wrappers):
+        return None  # a clause closes with the statement it belongs to
+    inner = next((c for c in body.children if is_list(c, shape)), None)
+    if inner is not None:
+        return closer_line(inner, language)
+    braced = body.children and body.children[-1].type == "}"
+    return Lines(last(body), last(body)) if braced else None
 
 
 def _inside(item: _Occurrence, within: Location | None) -> bool:

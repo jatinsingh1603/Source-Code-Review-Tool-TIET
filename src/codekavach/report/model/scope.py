@@ -65,6 +65,11 @@ class Limitation(KavachModel):
 
 NOT_REVIEWED_LABELS: dict[str, str] = {
     "privacy_slice_failed": "no code slice to send (secret, dependency or configuration finding)",
+    "privacy_slice_language": "code in a language the slicer does not support, so nothing was sent",
+    "privacy_slice_unavailable": (
+        "no usable slice could be cut around the finding (code that does not parse, a generated "
+        "or vendored file, or over the size budget), so nothing was sent"
+    ),
     "privacy_pseudonymise_failed": "pseudonymisation failed, so nothing was sent (fail closed)",
     "llm_review_limit": "over the per-scan review limit, ranked out by severity (llm.defence)",
     "llm_payload_too_long": "the code slice was longer than llm.defence.max_payload_lines",

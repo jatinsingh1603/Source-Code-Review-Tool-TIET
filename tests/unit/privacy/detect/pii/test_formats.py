@@ -231,6 +231,12 @@ def test_offsets_are_utf8_bytes() -> None:
 
 # --- locales --------------------------------------------------------------------------------
 
+
+@pytest.mark.parametrize("jump", ["continue@outer", "break@outer", "return@forEach", "this@Desk"])
+def test_a_kotlin_labelled_jump_is_not_a_payment_address(jump: str) -> None:
+    assert found(f"            if (done) {jump}", "upi_id") == []
+
+
 INDIAN = {"aadhaar_number", "pan_number", "ifsc_code", "upi_id", "indian_mobile", "gstin"}
 INTERNATIONAL = {
     "email", "phone_intl", "credit_card", "iban", "ipv4", "ipv6", "mac_address", "date_of_birth",

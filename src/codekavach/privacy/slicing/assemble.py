@@ -15,7 +15,7 @@ elision marker; segments of different files are separated by a blank line.
 from collections.abc import Callable, Iterable, Sequence
 
 from codekavach.core.models import Language, SliceSegment, Stub
-from codekavach.privacy.slicing.elide import comment_prefix, elision_marker
+from codekavach.privacy.slicing.elide import ModeTracker, comment_prefix, elision_marker, opening
 
 Labels = Callable[[str], str]
 
@@ -31,18 +31,23 @@ def ordered(segments: Iterable[SliceSegment]) -> list[SliceSegment]:
     return sorted(segments, key=lambda segment: (segment.path, segment.region.start_line))
 
 
-def file_text(segments: Sequence[SliceSegment], language: Language) -> str:
+def file_text(
+    segments: Sequence[SliceSegment], language: Language, *, in_code: bool = False
+) -> str:
     """The segments of one file as source text, with markers between the gaps; no label.
 
     This is what the strategies re-parse to prove that a slice is syntactically coherent.
+    ``in_code`` says that the text before it has already opened PHP's code tag.
     """
     marker = elision_marker(language)
+    mode = ModeTracker(language, in_code=in_code)
     lines: list[str] = []
     previous_end: int | None = None
     for segment in sorted(segments, key=lambda item: item.region.start_line):
         if previous_end is not None and segment.region.start_line > previous_end + 1:
-            lines.append(marker)
-        lines.append(segment.text.expose())
+            lines.extend((*mode.before_comment(), marker))
+        text = segment.text.expose()
+        lines.extend((*mode.before_segment(text, segment.region.start_line), text))
         previous_end = segment.region.end_line
     return "\n".join(lines)
 
@@ -60,7 +65,8 @@ def assemble(
     for segment in ordered(segments):
         by_path.setdefault(segment.path, []).append(segment)
     blocks = [
-        f"{prefix} {labels(path)}\n{file_text(group, language)}" for path, group in by_path.items()
+        f"{opening(language)}{prefix} {labels(path)}\n{file_text(group, language, in_code=True)}"
+        for path, group in by_path.items()
     ]
     ordered_stubs = sorted(stubs, key=lambda stub: (stub.path or "", stub.line or 0, stub.symbol))
     if ordered_stubs:

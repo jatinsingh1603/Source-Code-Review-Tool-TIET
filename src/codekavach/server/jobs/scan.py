@@ -83,6 +83,15 @@ ITEM_FAILURE_WORDS: Final = {
         "no code slice to send (secrets, dependencies or configuration findings)",
         "info",
     ),
+    "privacy_slice_language": (
+        "the code is in a language the slicer does not support, so nothing was sent",
+        "warning",
+    ),
+    "privacy_slice_unavailable": (
+        "no usable slice could be cut around the finding (code that does not parse, a generated "
+        "or vendored file, or over the size budget), so nothing was sent",
+        "warning",
+    ),
     "privacy_pseudonymise_failed": (
         "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
         "info",

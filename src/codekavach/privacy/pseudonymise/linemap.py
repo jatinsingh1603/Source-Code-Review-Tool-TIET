@@ -9,8 +9,8 @@ the stubs. Every line has one of the kinds of :class:`LineKind`, and only ``SEGM
 from a file:
 
 * a segment line maps to its file line;
-* a header, a label, an elision marker, a blank line or a stub line maps to nothing and is not
-  covered by any entry;
+* a header, a label, an elision marker, a blank line, a stub line or a PHP tag line maps to
+  nothing and is not covered by any entry;
 * a comment that the pseudonymiser blanks keeps its line, so the map is unchanged by blanking.
 
 The text that the redactor works on is ``layout_of(slice_, level).text``. The pseudonymiser checks
@@ -25,7 +25,7 @@ from codekavach.core.models import CodeSlice, Language, LineMapEntry, PrivacyLev
 from codekavach.core.models.text import split_lines
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.slicing.assemble import numbered_labels
-from codekavach.privacy.slicing.elide import comment_prefix, elision_marker
+from codekavach.privacy.slicing.elide import ModeTracker, comment_prefix, elision_marker, opening
 
 _FRAMED_LEVEL: Final = PrivacyLevel.L3
 
@@ -39,6 +39,7 @@ class LineKind(StrEnum):
     ELISION = "elision"
     SEPARATOR = "separator"
     STUB = "stub"
+    TAG = "tag"
 
 
 @dataclass(frozen=True, slots=True, repr=False)
@@ -73,7 +74,7 @@ class PayloadLayout:
 
 def header_text(language: Language, level: PrivacyLevel) -> str:
     """The header comment: the level and nothing else."""
-    return f"{comment_prefix(language)} codekavach payload {level.value}"
+    return f"{opening(language)}{comment_prefix(language)} codekavach payload {level.value}"
 
 
 def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) -> PayloadLayout:
@@ -87,6 +88,11 @@ def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) ->
     marker = elision_marker(language)
     labels = numbered_labels(segment.path for segment in slice_.segments)
     lines: list[LayoutLine] = []
+    mode = ModeTracker(language, in_code=framed)  # the header opens the code tag of PHP
+
+    def tags(wanted: tuple[str, ...], path: str | None = None) -> None:
+        lines.extend(LayoutLine(LineKind.TAG, text, path=path) for text in wanted)
+
     if framed:
         lines.append(LayoutLine(LineKind.HEADER, header_text(language, level)))
     by_path: dict[str, list[tuple[int, int]]] = {}
@@ -101,13 +107,17 @@ def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) ->
             lines.append(LayoutLine(LineKind.SEPARATOR, ""))
         first_file = False
         if framed:
+            tags(mode.before_comment(), path)
             lines.append(LayoutLine(LineKind.LABEL, f"{prefix} {labels(path)}", path=path))
         previous_end: int | None = None
         for index, _ in members:
             segment = slice_.segments[index]
             if previous_end is not None and segment.region.start_line > previous_end + 1:
+                tags(mode.before_comment(), path)
                 lines.append(LayoutLine(LineKind.ELISION, marker, path=path))
-            for offset, text in enumerate(split_lines(segment.text.expose())):
+            code = segment.text.expose()
+            tags(mode.before_segment(code, segment.region.start_line), path)
+            for offset, text in enumerate(split_lines(code)):
                 lines.append(
                     LayoutLine(
                         LineKind.SEGMENT,
@@ -122,6 +132,7 @@ def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) ->
     if stubs:
         if lines:
             lines.append(LayoutLine(LineKind.SEPARATOR, ""))
+        tags(mode.before_comment())
         for stub in stubs:
             lines.extend(
                 LayoutLine(LineKind.STUB, text) for text in stub.signature.expose().split("\n")

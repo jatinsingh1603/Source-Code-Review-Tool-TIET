@@ -55,18 +55,19 @@ from codekavach.privacy.slicing.cutting import (
     trim_blank,
 )
 from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.languages import LanguageShape, shape_of
 from codekavach.privacy.slicing.pathslice import close_blocks, opening_blocks
 from codekavach.privacy.slicing.select import StrategySelector
 from codekavach.privacy.slicing.shape import (
-    CLASS_TYPES,
-    FUNCTION_TYPES,
+    SUPPORTED,
     Lines,
     body_of,
-    closer_line,
     first,
-    header_lines,
+    frame_of,
+    is_a,
     runs,
     span,
+    with_heredocs,
 )
 from codekavach.privacy.slicing.strategies.enclosing import slice_id_for
 from codekavach.privacy.slicing.stubs import StubSet, calls_named, fit_stubs, function_stub
@@ -75,10 +76,6 @@ MAX_CALLERS: Final = 2
 MAX_TYPE_LINES: Final = 60
 MAX_METHOD_STUBS: Final = 12
 MIN_SITE_TOKENS: Final = 64
-_SHORT_TYPES: Final = frozenset(
-    {"interface_declaration", "type_alias_declaration", "enum_declaration"}
-)
-_TYPE_NODES: Final = CLASS_TYPES | _SHORT_TYPES
 # How a framework marks code that the outside world can reach. A name is only used to order the
 # callers, never as evidence that one is or is not reachable.
 _ENTRY_DECORATOR: Final = re.compile(
@@ -230,7 +227,7 @@ def type_named(parsed: ParseIndex, name: str, from_path: str) -> tuple[str, Node
             for path in dict.fromkeys(paths)
             if parsed.has_parsed(path)
             for node in _types_in(parsed, path)
-            if (node.child_by_field_name("name") or node).text == name.encode("utf-8")
+            if (named := _name_of(node)) is not None and named.text == name.encode("utf-8")
         ]
         if len(found) == 1:
             return found[0]
@@ -239,42 +236,57 @@ def type_named(parsed: ParseIndex, name: str, from_path: str) -> tuple[str, Node
     return None
 
 
+def _name_of(node: Node) -> Node | None:
+    """The name of a type: a field of its node, or in Kotlin the first identifier in it."""
+    return node.child_by_field_name("name") or next(
+        (child for child in node.named_children if child.type == "type_identifier"), None
+    )
+
+
 def _types_in(parsed: ParseIndex, path: str) -> list[Node]:
-    tree = parsed.parsed_of(path).tree
-    if tree is None:
+    file = parsed.parsed_of(path)
+    if file.tree is None or file.language not in SUPPORTED:
         return []
+    shape = shape_of(file.language)
+    types = shape.classes | shape.short_types
     found: list[Node] = []
-    stack = [tree.root_node]
+    stack = [file.tree.root_node]
     while stack:
         node = stack.pop()
-        if node.type in _TYPE_NODES and node.child_by_field_name("name") is not None:
-            found.append(node)
+        if is_a(node, types) and _name_of(node) is not None:
+            # In C ``struct ledger *l`` names a type that another place defines.
+            defined = not node.type.endswith("_specifier") or node.child_by_field_name("body")
+            if defined:
+                found.append(node)
         stack.extend(reversed(node.named_children))
     return found
 
 
-def _is_method(member: Node) -> bool:
+def _is_method(member: Node, shape: LanguageShape) -> bool:
+    if member.type == "template_declaration":
+        return any(is_a(child, shape.functions) for child in member.named_children)
     inner = (
         member.child_by_field_name("definition")
         if member.type == "decorated_definition"
         else member.child_by_field_name("value") or member
     )
-    return inner is not None and inner.type in FUNCTION_TYPES
+    return is_a(inner, shape.functions)
 
 
 def _type_lines(node: Node, language: Language) -> set[int]:
     """The header, the fields and the closing line of a class; a short type whole."""
-    body = body_of(node)
-    if node.type in _SHORT_TYPES or body is None:
-        return set(range(first(node), span(node).end + 1))
-    opening = header_lines(node, body, language)
-    keep = set(range(opening.start, opening.end + 1))
+    shape = shape_of(language)
+    body = body_of(node, language)
+    frame = None if body is None else frame_of(body, language)
+    if is_a(node, shape.short_types) or body is None or frame is None:
+        around = node.parent if node.parent is not None and is_a(node, {"type_spec"}) else node
+        return set(range(first(around), span(around).end + 1))
+    keep = set(range(frame.opening.start, frame.opening.end + 1))
     for member in body.named_children:
-        if not _is_method(member) and member.type != "decorator":
+        if not _is_method(member, shape) and member.type != "decorator":
             keep.update(range(first(member), span(member).end + 1))
-    closing = closer_line(body, language)
-    if closing is not None:
-        keep.add(closing.start)
+    if frame.closing is not None:
+        keep.add(frame.closing.start)
     return keep
 
 
@@ -291,7 +303,7 @@ def type_slice(
         raise SlicingError(reason)
     language = supported_language(parsed, path)
     file = parsed.parsed_of(path)
-    lines = _type_lines(node, language)
+    lines = with_heredocs(file, _type_lines(node, language))
     if len(lines) > MAX_TYPE_LINES:
         raise SlicingError("over_budget")
     if language is Language.PYTHON and file.tree is not None:

@@ -18,8 +18,9 @@ from codekavach.core.models import Candidate, CodeSlice, Location, SliceStrategy
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.languages import shape_of
 from codekavach.privacy.slicing.pathslice import Anchor, PathPlan, build_path_slice
-from codekavach.privacy.slicing.shape import SUPPORTED, span
+from codekavach.privacy.slicing.shape import SUPPORTED, members_of, span
 from codekavach.privacy.slicing.stubs import StubStats
 
 _MIN_WINDOW = 3
@@ -83,9 +84,10 @@ class SinkWindowStrategy:
             file = parsed.parsed_of(location.path)
             if file.tree is None or file.language not in SUPPORTED:
                 continue
-            for node in file.tree.root_node.named_children:
+            shape = shape_of(file.language)
+            for node in members_of(file.tree.root_node, shape):
                 lines = span(node)
-                if node.type != "comment" and lines.end >= low and lines.start <= high:
+                if node.type not in shape.comments and lines.end >= low and lines.start <= high:
                     rank = offset + _distance(lines.start, lines.end, location)
                     where = Location(path=location.path, start_line=lines.start, end_line=lines.end)
                     anchors.append(Anchor(where, rank, "step"))

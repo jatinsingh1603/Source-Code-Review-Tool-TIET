@@ -9,10 +9,13 @@ leave code that does not parse (a ``try`` without its ``except``, a ``switch`` w
 an ``else`` without its ``if``). All of it is read from the tree-sitter tree of the file, in lines
 (1-based, inclusive) because slices are made of whole lines.
 
-Only Python, JavaScript and TypeScript are described here. For any other language the slicer
-refuses (``unsupported_language``) rather than guess.
+The node types come from ``codekavach.privacy.slicing.languages``, one table per language. For a
+language without a table the slicer refuses (``unsupported_language``) rather than guess. A node
+is compared by type only when it is named: in some grammars a keyword token has the type of the
+statement it opens (Ruby's ``if`` and ``class``).
 """
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Final
 
@@ -21,53 +24,20 @@ from tree_sitter import Node
 from codekavach.core.models import Language
 from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.models import ParsedFile
+from codekavach.privacy.slicing.languages import (
+    HEREDOC_BODY,
+    SHAPES,
+    Closing,
+    LanguageShape,
+    shape_of,
+)
 
-LIST_TYPES: Final = frozenset({"module", "block", "program", "statement_block", "class_body"})
-FUNCTION_TYPES: Final = frozenset(
-    {
-        "function_definition",
-        "function_declaration",
-        "generator_function_declaration",
-        "function_expression",
-        "function",
-        "generator_function",
-        "arrow_function",
-        "method_definition",
-    }
-)
-CLASS_TYPES: Final = frozenset(
-    {"class_definition", "class_declaration", "abstract_class_declaration", "class"}
-)
-# Parts of a compound statement that cannot stand without the statement they belong to.
-CLAUSE_TYPES: Final = frozenset(
-    {
-        "else_clause",
-        "elif_clause",
-        "except_clause",
-        "except_group_clause",
-        "finally_clause",
-        "case_clause",
-        "catch_clause",
-        "switch_case",
-        "switch_default",
-    }
-)
-# Compound statements that are kept whole when the candidate sits inside one of their parts.
-WHOLE_TYPES: Final = frozenset(
-    {"try_statement", "try_star_statement", "match_statement", "switch_statement"}
-)
-IMPORT_TYPES: Final = frozenset(
-    {
-        "import_statement",
-        "import_from_statement",
-        "future_import_statement",
-        "lexical_declaration",
-        "variable_declaration",
-        "expression_statement",
-    }
-)
-BRACE_LANGUAGES: Final = frozenset({Language.JAVASCRIPT, Language.TYPESCRIPT})
-SUPPORTED: Final = frozenset({Language.PYTHON, Language.JAVASCRIPT, Language.TYPESCRIPT})
+SUPPORTED: Final = frozenset(SHAPES)
+
+
+def is_a(node: Node | None, types: Collection[str]) -> bool:
+    """Whether ``node`` is a named node of one of ``types``."""
+    return node is not None and node.is_named and node.type in types
 
 
 def first(node: Node) -> int:
@@ -119,26 +89,122 @@ def node_for_lines(parsed: ParsedFile, start: int, end: int) -> Node | None:
     return root.descendant_for_point_range((start - 1, begin), (end - 1, max(stop, 0)))
 
 
-def statement_of(node: Node | None) -> Node | None:
+def _inside_function(node: Node, shape: LanguageShape) -> bool:
+    current = node.parent
+    while current is not None:
+        if is_a(current, shape.functions):
+            return True
+        current = current.parent
+    return False
+
+
+def is_list(node: Node | None, shape: LanguageShape) -> bool:
+    """Whether the named children of ``node`` are statements or declarations of their own.
+
+    A preprocessor conditional counts as a list only around whole definitions: inside a function
+    (or inside a declaration such as a ``struct``) it is a part of the code around it.
+    """
+    if node is None or not node.is_named:
+        return False
+    if node.type in shape.lists:
+        return True
+    if node.type not in shape.directives:
+        return False
+    return is_list(node.parent, shape) and not _inside_function(node, shape)
+
+
+def is_root(node: Node | None, shape: LanguageShape) -> bool:
+    """Whether ``node`` is the statement list of the file itself."""
+    return is_a(node, shape.roots)
+
+
+def members_of(root: Node, shape: LanguageShape) -> list[Node]:
+    """The top-level statements of a file, looking inside preprocessor conditionals."""
+    found: list[Node] = []
+    stack = list(reversed(root.named_children))
+    while stack:
+        node = stack.pop()
+        if is_a(node, shape.directives):
+            stack.extend(reversed(node.named_children))
+        else:
+            found.append(node)
+    return found
+
+
+def statement_of(node: Node | None, language: Language) -> Node | None:
     """The statement around ``node``: the nearest ancestor-or-self that sits in a statement list.
 
     ``None`` when ``node`` is itself a statement list, or has no statement around it.
     """
+    shape = shape_of(language)
     current = node
     while current is not None:
         parent = current.parent
         if parent is None:
             return None
-        if parent.type in LIST_TYPES:
-            return None if current.type in LIST_TYPES else current
+        if is_list(parent, shape):
+            while current.type == HEREDOC_BODY and current.prev_named_sibling is not None:
+                current = current.prev_named_sibling  # the text belongs to what opens it
+            return None if is_list(current, shape) else current
         current = parent
     return None
 
 
-def is_function_of(node: Node, start: int, header_start: int, end: int) -> bool:
+def statement_span(node: Node, language: Language) -> Lines:
+    """The lines of a statement, with the text of the heredocs it opens."""
+    lines = span(node)
+    if language is not Language.RUBY:
+        return lines
+    end, after = lines.end, node.next_named_sibling
+    while after is not None and after.type == HEREDOC_BODY:
+        end = max(end, last(after))
+        after = after.next_named_sibling
+    return Lines(lines.start, end)
+
+
+def with_heredocs(file: ParsedFile, lines: set[int]) -> set[int]:
+    """``lines`` with every Ruby heredoc they cut into completed, from its opener to its end.
+
+    The opener and the text are nodes apart, so a set of statements can hold one without the
+    other, and either alone does not parse.
+    """
+    if file.language is not Language.RUBY or file.tree is None:
+        return lines
+    result = set(lines)
+    stack = [file.tree.root_node]
+    while stack:
+        node = stack.pop()
+        if node.type == HEREDOC_BODY:
+            opener = node.prev_named_sibling
+            while opener is not None and opener.type == HEREDOC_BODY:
+                opener = opener.prev_named_sibling
+            begin = first(node) if opener is None else last(opener)
+            whole = range(begin, last(node) + 1)
+            if not result.isdisjoint(whole):
+                result.update(whole)
+        else:
+            stack.extend(node.named_children)
+    return result
+
+
+def signature_lines(node: Node, function: FunctionRange, language: Language) -> Lines:
+    """The header of a function, with the line of its ``{`` when that stands on its own line."""
+    start, end = function.full.start_line, function.header.end_line
+    body = body_of(node, language)
+    if body is not None and shape_of(language).closing is Closing.BRACE:
+        opened = next((first(child) for child in body.children if child.type == "{"), end)
+        end = max(end, opened)
+    return Lines(start, end)
+
+
+def is_function_of(
+    node: Node, language: Language, *, start: int, header_start: int, end: int
+) -> bool:
     """Whether ``node`` is the function whose full range is ``start..end``."""
     return (
-        node.type in FUNCTION_TYPES and start <= first(node) <= header_start and last(node) == end
+        is_a(node, shape_of(language).functions)
+        and start <= first(node) <= header_start
+        and last(node) == end
     )
 
 
@@ -154,16 +220,20 @@ def function_node(file: ParsedFile, function: FunctionRange) -> Node | None:
         function.header.start_line,
         function.full.end_line,
     )
+
+    def wanted(candidate: Node) -> bool:
+        return is_function_of(candidate, file.language, start=start, header_start=header, end=end)
+
     found = node_for_lines(file, start, end)
     node = found
-    while node is not None and not is_function_of(node, start, header, end):
+    while node is not None and not wanted(node):
         node = node.parent
     if node is not None or found is None:
         return node
     stack = [found]
     while stack:
         current = stack.pop()
-        if is_function_of(current, start, header, end):
+        if wanted(current):
             return current
         stack.extend(
             child
@@ -173,46 +243,116 @@ def function_node(file: ParsedFile, function: FunctionRange) -> Node | None:
     return None
 
 
-def body_of(node: Node) -> Node | None:
+def body_of(node: Node, language: Language) -> Node | None:
     """The body of a function, class or compound statement."""
-    return node.child_by_field_name("body")
+    body = node.child_by_field_name("body")
+    if body is not None:
+        return body
+    shape = shape_of(language)
+    return next((c for c in node.children if is_list(c, shape) or is_a(c, shape.wrappers)), None)
 
 
-def header_lines(owner: Node, block: Node, language: Language) -> Lines:
-    """The lines that open ``owner`` before ``block``: its header and, with braces, the ``{``."""
+# --- what opens and what closes a block -------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    """The lines around a statement list: what owns it, what opens it and what closes it."""
+
+    owner: Node
+    opening: Lines
+    closing: Lines | None
+
+
+def _token_line(node: Node, token: str) -> int | None:
+    """The line of the last child of ``node`` that is the token ``token``."""
+    for child in reversed(node.children):
+        if child.type == token and not child.is_named:
+            return first(child)
+    return None
+
+
+def _brace_holder(block: Node, shape: LanguageShape) -> Node | None:
+    """The node that has the braces of ``block``: the list, or a wrapper around it."""
+    current: Node | None = block
+    while current is not None:
+        if any(child.type == "{" for child in current.children):
+            return current
+        current = current.parent
+        if not (is_a(current, shape.wrappers) or is_a(current, shape.functions)):
+            return None
+    return None
+
+
+def _owner(block: Node, shape: LanguageShape) -> Node | None:
+    """The definition or statement a list belongs to, past the wrappers between them."""
+    owner = block.parent
+    while owner is not None and is_a(owner, shape.wrappers):
+        owner = owner.parent
+    return owner
+
+
+def _directive_frame(block: Node) -> Frame:
+    """The directive line of a conditional and, on the one that opens it, its ``#endif``."""
+    condition = block.child_by_field_name("condition") or block.child_by_field_name("name")
+    end = first(block) if condition is None else last(condition)
+    closing = _token_line(block, "#endif")
+    return Frame(
+        block, Lines(first(block), end), None if closing is None else Lines(closing, closing)
+    )
+
+
+def frame_of(block: Node, language: Language) -> Frame | None:
+    """The frame of the statement list ``block``; ``None`` for the file's own list."""
+    shape = shape_of(language)
+    if is_a(block, shape.directives):
+        return _directive_frame(block)
+    owner = _owner(block, shape)
+    if owner is None:
+        return None
     start = first(owner)
-    if owner.parent is not None and owner.parent.type == "decorated_definition":
+    if owner.parent is not None and is_a(owner.parent, shape.prefixes):
         start = first(owner.parent)
-    end = first(block) if language in BRACE_LANGUAGES else first(block) - 1
-    return Lines(start, max(start, end))
+    if shape.closing is Closing.INDENT:
+        return Frame(owner, Lines(start, max(start, first(block) - 1)), None)
+    if shape.closing is Closing.END:
+        before = block.prev_sibling
+        end = max(start, last(before) if before is not None else start)
+        line = _token_line(block, "end") or _token_line(owner, "end")
+        return Frame(owner, Lines(start, end), None if line is None else Lines(line, line))
+    holder = _brace_holder(block, shape)
+    if holder is None:
+        return Frame(owner, Lines(start, max(start, first(block))), None)
+    opened = next(first(child) for child in holder.children if child.type == "{")
+    if block.children and block.children[0].type == ";":
+        opened = first(block)  # an ``enum``: its constants end at the ``;`` before the members
+    line = _token_line(holder, "}") or last(holder)
+    return Frame(owner, Lines(start, max(start, opened)), Lines(line, line))
 
 
 def closer_line(block: Node, language: Language) -> Lines | None:
-    """The line that closes a braced block, or ``None`` for an indentation-based language."""
-    if language not in BRACE_LANGUAGES:
+    """The line that closes a block, or ``None`` for an indentation-based language."""
+    if shape_of(language).closing is Closing.INDENT:
         return None
-    line = last(block)
-    return Lines(line, line)
+    frame = frame_of(block, language)
+    return None if frame is None else frame.closing
 
 
-def unit_of(statement: Node) -> Node:
+def unit_of(statement: Node, language: Language) -> Node:
     """The member of the top-level statement list that holds ``statement``.
 
     The list is the file's own, or the body of a class. A window of code outside any function is
     cut from the members of that list, so an ``if`` at module level is taken whole.
     """
+    shape = shape_of(language)
     current = statement
     while True:
         parent = current.parent
         if parent is None:
             return current
-        if parent.type in {"module", "program"}:
+        if is_root(parent, shape) or (is_a(parent, shape.directives) and is_list(parent, shape)):
             return current
-        if (
-            parent.type in LIST_TYPES
-            and parent.parent is not None
-            and parent.parent.type in CLASS_TYPES
-        ):
+        if is_list(parent, shape) and is_a(_owner(parent, shape), shape.classes):
             return current
         current = parent
 
@@ -221,38 +361,87 @@ def _add(keep: set[int], node: Node) -> None:
     keep.update(range(first(node), max(first(node), last(node)) + 1))
 
 
-def _step(  # noqa: PLR0911 - one return per structural case
-    node: Node, unit: Node, language: Language, signature: Lines | None, keep: set[int]
+def _add_lines(keep: set[int], lines: Lines) -> None:
+    keep.update(range(lines.start, lines.end + 1))
+
+
+def _continues_on(block: Node, owner: Node, line: int) -> bool:
+    """Whether ``owner`` goes on after ``block`` on the line that closes it (``} else {``)."""
+    current: Node | None = block
+    while current is not None and current != owner:
+        after = current.next_sibling
+        while after is not None and after.type == "}":  # the braces of a wrapper (Kotlin)
+            after = after.next_sibling
+        if after is not None:
+            return first(after) == line and after.type not in {";", ")"}
+        current = current.parent
+    return False
+
+
+def _outside_list(node: Node, parent: Node, shape: LanguageShape, keep: set[int]) -> Node:
+    """A move through a node that is not a statement list: a clause, a condition, a call."""
+    whole = (
+        is_a(node, shape.clauses)
+        or is_a(parent, shape.wholes)
+        or is_a(parent, shape.guards)
+        or is_a(parent, shape.loops)
+        or is_a(parent, shape.directives)
+    )
+    if whole:
+        _add(keep, parent)
+    return parent
+
+
+def _through_frame(
+    block: Node, frame: Frame, unit: Node, language: Language, *, to_unit: bool, keep: set[int]
 ) -> Node | None:
-    """One move from ``node`` towards ``unit``, keeping what the move passes; ``None`` stops."""
-    parent = node.parent
-    if parent is None:
-        return None
-    if parent.type not in LIST_TYPES:
-        if node.type in CLAUSE_TYPES or parent.type in WHOLE_TYPES:
-            _add(keep, parent)
-        return parent
-    owner = parent.parent
-    if owner is None:
-        return None
-    if owner == unit and signature is not None:
-        closing = closer_line(parent, language)
+    """A move out of a statement list, to the statement or definition that owns it."""
+    shape = shape_of(language)
+    owner, closing = frame.owner, frame.closing
+    if to_unit and owner == unit:
         if closing is not None:
-            keep.add(closing.start)
+            _add_lines(keep, closing)
         return None
-    if owner.type in CLAUSE_TYPES:
+    if is_a(owner, shape.clauses) or is_a(owner, shape.wholes):
         # The clause's own lines now; the next step keeps the whole statement it belongs to.
         _add(keep, owner)
         return owner
-    if owner.type in WHOLE_TYPES:
-        _add(keep, owner)
+    if closing is None:
+        _add_lines(keep, frame.opening)
         return owner
-    opening = header_lines(owner, parent, language)
-    keep.update(range(opening.start, opening.end + 1))
-    closing = closer_line(parent, language)
-    if closing is not None:
-        keep.add(closing.start)
+    if is_a(owner, shape.guards) and _continues_on(block, owner, closing.start):
+        _add(keep, owner)  # ``} else {`` closes one branch and opens the next: keep both
+        return owner
+    _add_lines(keep, frame.opening)
+    _add_lines(keep, closing)
+    around = statement_of(owner, language) if is_a(owner, shape.functions) else None
+    if around is not None and around != owner:
+        # A callback: the call it is passed to starts before it and ends after it.
+        _add_lines(keep, Lines(min(first(around), frame.opening.start), frame.opening.end))
+        _add_lines(keep, Lines(closing.start, max(closing.start, last(around))))
     return owner
+
+
+def _step(
+    node: Node, unit: Node, language: Language, *, to_unit: bool, keep: set[int]
+) -> Node | None:
+    """One move from ``node`` towards ``unit``, keeping what the move passes; ``None`` stops.
+
+    ``to_unit`` says that the unit is a function whose signature is already kept.
+    """
+    shape = shape_of(language)
+    parent = node.parent
+    if parent is None:
+        return None
+    if not is_list(parent, shape):
+        return _outside_list(node, parent, shape, keep)
+    for member in parent.named_children:
+        if is_a(member, shape.companions):
+            _add(keep, member)
+    frame = None if is_root(parent, shape) else frame_of(parent, language)
+    if frame is None:
+        return None
+    return _through_frame(parent, frame, unit, language, to_unit=to_unit, keep=keep)
 
 
 def kept_lines(
@@ -262,9 +451,10 @@ def kept_lines(
 
     Always kept: the lines of ``statement`` (the candidate's own), the unit's signature (for a
     function), and for every compound statement between the two the lines that open it and, in
-    brace languages, the line that closes it (a guard that dominates the candidate is exactly the
-    context whose absence makes a false positive). A compound statement that the candidate sits in
-    a later part of, or that cannot be cut (``try``, ``match``, ``switch``), is kept whole.
+    languages that close a block, the line that closes it (a guard that dominates the candidate is
+    exactly the context whose absence makes a false positive). A compound statement that the
+    candidate sits in a later part of, or that cannot be cut (``try``, ``match``, ``switch``, a
+    preprocessor conditional inside a function), is kept whole.
     """
     keep: set[int] = set()
     _add(keep, statement)
@@ -272,7 +462,7 @@ def kept_lines(
         keep.update(range(signature.start, signature.end + 1))
     node: Node | None = statement
     while node is not None and node != unit:
-        node = _step(node, unit, language, signature, keep)
+        node = _step(node, unit, language, to_unit=signature is not None, keep=keep)
     return keep
 
 
