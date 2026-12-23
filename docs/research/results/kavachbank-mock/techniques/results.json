@@ -1,0 +1,116 @@
+{
+  "dataset": {
+    "name": "KavachBank",
+    "synthetic": true
+  },
+  "kind": "techniques",
+  "level": "L3",
+  "pipeline_only": true,
+  "provenance": {
+    "command": "codekavach eval techniques --dataset kavachbank --provider mock --level L3",
+    "commit": "2a94e16d98ba792a81e129e6eb003c21120372b3",
+    "dataset_sha256": "1d7485f7023d08900ea89b90a93b1d6fcc99b7c0065e186bf3c42222f5b80a04",
+    "generated_at": "2026-12-23T19:34:23+00:00",
+    "seeds": {
+      "bootstrap": 20260101,
+      "scan_salt": "fixed evaluation salt"
+    },
+    "tool_version": "0.1.0.dev0",
+    "uncommitted_changes": true
+  },
+  "provider": "mock",
+  "scans": 10,
+  "schema_version": 1,
+  "techniques": {
+    "elide-dead-context": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "enum-tokens": {
+      "characters": 0.0016,
+      "disclosure": -0.0088,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": true,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "inline-helpers": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "normalise-layout": {
+      "characters": 0.0069,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0769,
+      "payloads_changed": true,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "number-buckets": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "outline-blocks": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "reorder-statements": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "role-hints": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    },
+    "security-keeplist": {
+      "characters": 0.0,
+      "disclosure": 0.0,
+      "f1": 0.8696,
+      "f1_off": 0.8696,
+      "flip_rate": 0.0,
+      "payloads_changed": false,
+      "precision": 0.7692,
+      "recall": 1.0
+    }
+  }
+}

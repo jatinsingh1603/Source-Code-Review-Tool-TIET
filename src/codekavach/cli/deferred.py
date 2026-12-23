@@ -11,12 +11,14 @@ opened. When the back end is present it is called once with the parsed arguments
 rendered through ``Output.result``.
 """
 
+import functools
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 
 import typer
+from rich.console import Console
 
 from codekavach.cli.backends import load_backend
 from codekavach.cli.errors import UsageError
@@ -123,11 +125,21 @@ def run_backend(
     feature: str,
     epic: str,
     arguments: Mapping[str, Any],
-) -> None:
+    human: Callable[[Console, Any], None] | None = None,
+) -> Any:
     """Call the back end of the owning epic once, or end with ``backend_unavailable``.
+
+    Returns its report after rendering it: with ``human`` on a terminal, else as a table.
 
     Raises:
         BackendUnavailableError: the module or the function is not part of this build.
     """
     backend = load_backend(module, attribute, feature=feature, epic=epic)
-    get_output(ctx).result(backend(**arguments))
+    report = backend(**arguments)
+    render = None if human is None else functools.partial(_render, human, report)
+    get_output(ctx).result(report, human=render)
+    return report
+
+
+def _render(human: Callable[[Console, Any], None], report: Any, console: Console) -> None:
+    human(console, report)

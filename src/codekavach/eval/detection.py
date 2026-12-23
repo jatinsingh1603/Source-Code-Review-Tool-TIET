@@ -21,20 +21,28 @@ arm, the way the report treats it.
 
 import json
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from codekavach.eval.controls import RunControls
 from codekavach.eval.datasets.layouts import Dataset, resolve_dataset
 from codekavach.eval.export import write_detection_outputs
 from codekavach.eval.matcher import match
 from codekavach.eval.metrics import breakdowns, score_result, to_reported
-from codekavach.eval.scanrun import ScanArtifacts, scan_dataset
+from codekavach.eval.provenance import command_line, provenance
+from codekavach.eval.scanrun import (
+    ScanArtifacts,
+    authorise,
+    levels_for,
+    scan_dataset,
+)
 
 ENGINES_ONLY = "engines-only"
 LLM_RAW = "llm-raw"
-DEFAULT_LEVELS = ("L1", "L2", "L3", "L4")
-SCHEMA_VERSION = 1
+ENGINES_LEVEL = "L0"  # nothing is sent; the strictest level satisfies every policy floor
+SCHEMA_VERSION = 2
+BOOTSTRAP_SEED = 20260101
 
 
 @dataclass
@@ -76,7 +84,10 @@ def evaluate_arm(
     dataset: Dataset, artifacts: ScanArtifacts, *, arm: str, window: int = 3
 ) -> ArmResult:
     """Match one scan's findings against the dataset's labels and score them."""
-    reported = to_reported(_kept(artifacts))
+    reported = [
+        replace(item, file=artifacts.original_path(item.file))
+        for item in to_reported(_kept(artifacts))
+    ]
     result = match(dataset.truth, reported, window=window)
     groups = breakdowns(result)
     return ArmResult(
@@ -101,7 +112,7 @@ L4_VS_L3 = "l4_vs_l3"
 _COMPARE_PROVIDERS = frozenset({"mock", "replay"})
 
 
-def _verdicts(artifacts: ScanArtifacts) -> dict[str, tuple[bool | None, bool]]:
+def verdicts(artifacts: ScanArtifacts) -> dict[str, tuple[bool | None, bool]]:
     """Fingerprint to (verdict, abstained) of each finding's first review."""
     out: dict[str, tuple[bool | None, bool]] = {}
     for finding in artifacts.findings:
@@ -134,7 +145,7 @@ def compare_levels(
         raise ValueError(msg)
     low = scan_dataset(dataset, level=baseline, provider=provider)
     high = scan_dataset(dataset, level=candidate, provider=provider)
-    before, after = _verdicts(low), _verdicts(high)
+    before, after = verdicts(low), verdicts(high)
     shared = sorted(before.keys() & after.keys())
     agree = to_yes = to_no = abstained = 0
     for key in shared:
@@ -173,14 +184,28 @@ def run_detection(
     *,
     progress: Callable[[str], None] | None = None,
     engines_only: bool = True,
+    controls: RunControls | None = None,
 ) -> dict[str, Any]:
     """Run the detection experiment and write the results directory.
 
+    Every arm is checked against the configuration, the organisation policy and the consent gate
+    before the first scan (``codekavach.eval.scanrun.authorise``). Without ``levels`` a remote
+    provider gets real code at the configured level only.
+
     Returns a small summary (the same numbers as ``results.json``) for the CLI to print.
+
+    Raises:
+        ConfigError, EvaluationError, PrivacyRefusal: an arm that may not run; nothing has run.
     """
+    controls = controls or RunControls()
     ds = resolve_dataset(dataset).limited(limit)
-    chosen_levels = list(levels) or list(DEFAULT_LEVELS)
-    chosen_providers = list(providers) or ["mock"]
+    chosen_providers = list(providers) or [controls.provider or "mock"]
+    chosen_arms = [
+        (name, level)
+        for name in chosen_providers
+        for level in levels_for(ds, controls, name, levels)
+    ]
+    consents = authorise(ds, controls, chosen_arms)
     say = progress or (lambda _m: None)
     arms: list[ArmResult] = []
     if engines_only:
@@ -188,15 +213,23 @@ def run_detection(
         arms.append(
             evaluate_arm(
                 ds,
-                scan_dataset(ds, level="L4", llm=False, keep_payloads=False),
+                scan_dataset(
+                    ds, level=ENGINES_LEVEL, llm=False, keep_payloads=False, controls=controls
+                ),
                 arm=ENGINES_ONLY,
             )
         )
-    for provider in chosen_providers:
-        for level in chosen_levels:
-            say(f"arm {provider} {level}")
-            art = scan_dataset(ds, level=level, provider=provider, keep_payloads=False)
-            arms.append(evaluate_arm(ds, art, arm=f"{provider}@{level}"))
+    for provider, level in chosen_arms:
+        say(f"arm {provider} {level}")
+        art = scan_dataset(
+            ds,
+            level=level,
+            provider=provider,
+            keep_payloads=False,
+            controls=controls,
+            consent=consents[provider],
+        )
+        arms.append(evaluate_arm(ds, art, arm=f"{provider}@{level}"))
     arms.append(
         ArmResult(
             LLM_RAW,
@@ -230,6 +263,19 @@ def run_detection(
             "precision": "in-scope findings only; out-of-scope findings are counted separately",
             "bootstrap": "1000 resamples of tp/fp/fn units, seed 20260101, 95 percent",
         },
+        "provenance": provenance(
+            command_line(
+                "detection",
+                [
+                    ("--dataset", dataset),
+                    *(("--provider", name) for name in chosen_providers),
+                    *(("--level", lv) for lv in dict.fromkeys(lv for _, lv in chosen_arms)),
+                    ("--limit", str(limit) if limit is not None else None),
+                ],
+            ),
+            dataset=ds,
+            seeds={"scan_salt": "fixed evaluation salt", "bootstrap": BOOTSTRAP_SEED},
+        ),
         "arms": [a.__dict__ for a in arms],
     }
     if out:

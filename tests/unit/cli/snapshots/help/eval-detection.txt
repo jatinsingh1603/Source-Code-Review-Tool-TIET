@@ -4,16 +4,20 @@
  Measure detection quality (precision, recall) on a benchmark dataset.
 
  Runs the scan on a labelled dataset at each requested privacy level and with each requested
- provider, and compares the findings with the labels. Delivered by epic E36.
+ provider, and compares the findings with the labels. Without --provider it uses the mock
+ provider. Without --level it uses L1 to L4, but only the configured level when a dataset that
+ is not synthetic would go to a remote provider. A remote provider needs consent, as for scan.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ *  --dataset           NAME_OR_PATH        Benchmark dataset to evaluate on. [required]          │
-│    --level             Lx                  Privacy level to evaluate; repeat for several (L0 to  │
-│                                            L4).                                                  │
-│    --provider          ID                  Provider to evaluate; repeat for several.             │
-│    --out               PATH                Where to write the results.                           │
-│    --limit             <int range> [x>=1]  Evaluate at most this many cases.                     │
-│    --help      -h                          Show this message and exit.                           │
+│ *  --dataset                NAME_OR_PATH        Benchmark dataset to evaluate on. [required]     │
+│    --level                  Lx                  Privacy level to evaluate; repeat for several    │
+│                                                 (L0 to L4).                                      │
+│    --provider               ID                  Provider to evaluate; repeat for several.        │
+│    --out                    PATH                Directory to write the results to.               │
+│    --limit                  <int range> [x>=1]  Evaluate at most this many cases.                │
+│    --accept-egress                              Approve sending the dataset's sanitised payloads │
+│                                                 to the remote provider.                          │
+│    --help           -h                          Show this message and exit.                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

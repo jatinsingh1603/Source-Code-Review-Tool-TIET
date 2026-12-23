@@ -7,7 +7,16 @@ $ codekavach eval detection --dataset kavachbank --level L1 --level L2 --level L
 $ codekavach eval leakage   --dataset kavachbank --level L1 --level L2 --level L3 --level L4 --out results/leakage
 ```
 
-Add `--provider agentrouter` (or any provider id) to `eval detection` to measure a real model. Without it the mock provider is used, which measures that the pipeline works at each level, not how good a model is. Each run is a real scan in a throw-away state directory, so a run with a hosted provider sends data like any scan does; leakage runs on synthetic datasets only.
+Add `--provider ID`, with the id of any provider your configuration defines, to measure a real model. Without it the mock provider is used, which measures that the pipeline works at each level, not how good a model is. Each run is a real scan in a throw-away state directory.
+
+**A run with a hosted provider sends data like any scan does, so the same controls apply.** The user configuration, `--config`, `--profile`, `--offline`, `llm.allow_remote` and the organisation policy are in force, and a remote provider needs egress consent: a recorded grant, an answer on the terminal, or `--accept-egress`. The dataset, the provider and the levels are shown first. Every level is checked before the first scan, so one level below the policy floor stops the run with nothing sent. Without `--level` the levels are L1 to L4, without those below the policy floor; but when a dataset that is not marked synthetic would go to a remote provider, only the configured level is used, and a weaker one has to be named. The global `--provider` and `--privacy-level` are used when the options of the command are not given.
+
+To see what your own project disclosed, attack a scan you already made:
+
+```console
+$ codekavach scan .
+$ codekavach eval leakage --scan latest --out results/my-project
+```
 
 Committed example results: [`docs/research/results/`](../research/results/README.md).
 
@@ -18,11 +27,11 @@ A dataset is a directory with source code and a ground truth. `--dataset` takes 
 | Layout | Detected by | Labels |
 |--------|-------------|--------|
 | KavachBank and the demo projects | `ground-truth/manifest.yaml` | Planted vulnerabilities with file, line, CWE; safe controls; planted secrets, personal data and business terms (used as canaries). |
-| Generic JSON | `ground-truth.json` at the root | `{"name", "synthetic", "vulnerabilities":[{id,cwe,file,line}], "negatives":[...], "terms":[...]}` |
+| Generic JSON | `ground-truth.json` at the root | `{"name", "synthetic", "sector", "vulnerabilities":[{id,cwe,file,line}], "negatives":[...], "terms":[...], "secrets":[...]}` |
 | OWASP Benchmark | `expectedresults-*.csv` | One label per test case file (`real vulnerability` true or false, CWE); file-level. |
 | Juliet | files named `CWE<n>_...` | Every file is a vulnerable case at file level; names with `good` and not `bad` are safe controls. |
 
-Datasets are read from local directories; nothing is downloaded.
+Datasets are read from local directories; nothing is downloaded. What is scanned is a copy without the ground truth, and for OWASP Benchmark and Juliet without the names and comments that give the answer away ([data hygiene](../eval/DATA_HYGIENE.md)). `sector` is the business sector of the code (`banking`, `healthcare`, `retail` or `telecom`); the manifest layout takes it from `application.sector`.
 
 ## Detection
 
@@ -44,20 +53,41 @@ Datasets are read from local directories; nothing is downloaded.
 
 **Adversary.** An honest-but-curious provider: it sees every payload that was sent, with its metadata, and may correlate them across a scan. It does not see the vault, the salt, the project tree or the ground truth.
 
-**Attackers.**
+**What is attacked.** Name one of the two:
+
+- `--dataset`: the harness scans the dataset at each level, with a canary module added to the copy (unique identifiers, an email address and a made-up API key). It knows every planted value.
+- `--scan ID` or `--scan latest`, with the project directory as an optional argument; this is the default. The payloads are read from the egress ledger of that scan, in order, and nothing is scanned or sent again. The ground truth is what the project keeps locally: the originals in its vault, the configured domain terms, and the symbol table of the scan. They stay in memory and appear in no output. A client's code has no labels, so sector inference, the detection F1 and the score are not applicable.
+
+**The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, listed business terms and, from L2 up, original identifiers (ignoring case). Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
+
+- no attacker and no further ablation runs, and no score is given;
+- the report names the category, the count and the `seq` of the ledger entries, never the value;
+- the command exits with code 3 (`canary_gate_failed`) after writing the report.
+
+**Attackers.** `--attacker` selects them; an unknown name is an error.
 
 | Attacker | What it does |
 |----------|--------------|
-| `canary` | Searches payloads for planted secrets, personal data, business terms and a canary module injected into the scanned copy (unique identifiers, an email, a token). Secrets, personal data and canary identifiers are a **hard gate**: any hit fails. At L1 identifier names are visible by design, so they do not fail the gate there. Results contain hashes of leaked values, never the values. |
-| `identifier` | How many project-defined identifiers can be read off the payloads, verbatim or by sub-word. |
-| `inference` | A keyword classifier guesses the business sector; reported as the share of sector evidence visible. |
-| `stitching` | How much of the code base the payloads cover, and how many payload pairs share a pseudonym and could be linked. |
-| `llm` | Optional model attacker; only on synthetic datasets and only through the egress path. Not run in the committed results. |
+| `identifier` | Of the names the project defines (functions, classes, parameters, variables, fields, constants, from the symbol table) that occur in the lines that were sent, the share visible verbatim, or by one of their words. `public_overlap` counts the visible names that a public library also uses (`connect`, `close`): they are visible for that reason, so the rate is an upper bound. |
+| `inference` | A keyword classifier guesses the business sector from whole words; reported as the share of the true sector's evidence words that is visible. |
+| `stitching` | The share of code lines the payloads cover, and the share of payload pairs that share a pseudonym or placeholder and so can be linked. At L1 a shared project function, class or constant name links two payloads. |
 
-**Score.** `leakage_score` is 0 to 100, higher is worse: 0.35 identifier recovery, 0.15 sector evidence, 0.25 code coverage, 0.10 linkability, 0.15 business-term occurrences (saturating at five); a hard canary hit scores 100. `privacy_score` is 100 minus that. It is a summary of *these* attackers. A good score means they recovered little.
+An attack with nothing to measure says why and gives no rate. At L4 a payload holds abstract facts and is cut from no line of code, so identifier recovery is not applicable there, which is not the same as zero.
 
-**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3 with sink-window slices, per-request pseudonyms and role hints.
+**Score.** `leakage_score` is 0 to 100, higher is worse: 0.40 identifier recovery (by word), 0.20 sector evidence, 0.30 code coverage, 0.10 linkability. `privacy_score` is 100 minus that. It exists only when all four were measured; otherwise both are `null` with the reason in `score_reason`, and tables show "not measured". Business terms have no weight because one listed term fails the gate. It is a summary of *these* attackers: a good score means they recovered little.
+
+There is no attack by a model. Asking one to guess the original names would send payloads to another provider and needs its own design.
+
+**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations.
+
+## Techniques
+
+`codekavach eval techniques` scans a dataset with each pseudonymisation technique on and off, and compares the two arms: precision, recall, F1, the share of verdicts that flip, and the change in the words and characters a reader sees. Use a real provider for the first four; with the mock provider only the disclosure figures mean something, and the report says so. It prints the table, and writes `results.json` and `summary.md` only with `--out`. The committed run is in [Pseudonymisation techniques](../research/notes/pseudonymisation-techniques.md).
+
+## Provenance
+
+Every `results.json` has a `provenance` block: tool version, git commit of the CodeKavach checkout and whether it had uncommitted changes, date, the command that repeats the run, the SHA-256 of the dataset tree and the seeds. Quote a figure together with it.
 
 ## Adding an attacker or a dataset
 
-Attackers are plain functions over `PayloadView` objects in `codekavach/eval/leakage.py`; add one and register its name in `ATTACKERS`. A dataset needs a loader in `codekavach/eval/datasets/layouts.py` that returns a `Dataset`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or a canary leaks at L2 or above.
+Attackers are plain functions over an `AttackInput` in `codekavach/eval/attackers.py`; add one, and register its name in `ATTACKERS` and its rates in `RATES`. A dataset needs a loader in `codekavach/eval/datasets/layouts.py` that returns a `Dataset`, with its `truth_files` (never scanned) and, when names give the answer away, its `tell_tales`. Both have unit tests under `tests/unit/eval/` to copy from. A smoke evaluation on KavachBank with the mock provider runs in the test suite and fails if recall drops below 0.8 or the canary gate fails at any level.

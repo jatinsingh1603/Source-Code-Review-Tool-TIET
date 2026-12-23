@@ -1,23 +1,55 @@
-"""The pseudonymisation technique report: one row per technique, measured or not (E26-02).
+"""What each pseudonymisation technique costs and buys, measured (E26-02, #280).
 
 Owning epic: E26.
 
 Each technique of E26-02 changes what a payload shows: number bucketing, enumeration tokens, the
-security vocabulary keep-list, the structure perturbations and role hints. The report states, per
-technique, the configuration of its two arms (on and off) and, once the detection harness (E36)
-and a live provider have measured it, precision, recall, F1, the verdict-flip rate and the change
-in the deterministic disclosure figures. Until then every row says plainly that it is not
-measured, so the report never implies a result that does not exist. The rows are regenerated, not
-hand-edited: ``codekavach eval techniques`` and ``tools/research/technique_report.py`` both write
-``docs/research/notes/pseudonymisation-techniques.md`` from ``TECHNIQUES``.
+security vocabulary keep-list, the structure perturbations and role hints. ``measure`` scans a
+labelled dataset with the technique on and off at one level and compares the two arms:
+
+* precision, recall and F1 of the arm with the technique on;
+* the verdict-flip rate: of the candidates reviewed in both arms, the share whose yes/no verdict
+  differs;
+* the disclosure change: the relative change in the number of distinct words and numbers a reader
+  of the payloads sees, summed over the payloads. The running number of a pseudonym is left out, so
+  a renamed name counts once per kind. Negative means that less is visible;
+* the change in characters sent.
+
+A setting that both arms share is scanned once. **With the mock provider the run checks the
+pipeline and the disclosure figures only**: its verdicts carry no judgement, so precision, recall,
+F1 and flips say nothing about what a model would do. The report says so.
+
+``docs/research/notes/pseudonymisation-techniques.md`` is this report over the committed results;
+``tools/research/technique_report.py`` writes it.
 """
 
+import json
+import re
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
 
+from codekavach.config.merge import deep_merge
+from codekavach.eval.attackers import payload_body
+from codekavach.eval.controls import RunControls
+from codekavach.eval.datasets.layouts import Dataset, resolve_dataset
+from codekavach.eval.detection import BOOTSTRAP_SEED, evaluate_arm, verdicts
+from codekavach.eval.provenance import command_line, provenance, provenance_line
+from codekavach.eval.scanrun import ScanArtifacts, arm_settings, authorise, scan_dataset
+
 REPORT_PATH: Final = Path("docs/research/notes/pseudonymisation-techniques.md")
+RESULTS_PATH: Final = Path("docs/research/results/kavachbank-mock/techniques/results.json")
 NOT_MEASURED: Final = "not measured"
+SCHEMA_VERSION: Final = 1
+DEFAULT_LEVEL: Final = "L3"
+_TOKEN: Final = re.compile(r"[^\W\d]\w*|\d[\w.]*")
+_NUMBERED: Final = re.compile(r"_\d+$")
+_PYTHON_ONLY: Final = "it applies to Python only, a payload in another language is unchanged"
+MOCK_CAVEAT: Final = (
+    "The provider was `mock`, whose answers carry no judgement: this run checks the pipeline and "
+    "the disclosure figures only. Precision, recall, F1 and verdict flips say nothing about what "
+    "a model would do with the technique."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +62,6 @@ class Technique:
     off: dict[str, Any]
     buys: str
     costs: str
-    covered: bool = True
 
 
 def _literals(**values: Any) -> dict[str, Any]:
@@ -96,8 +127,7 @@ TECHNIQUES: Final[tuple[Technique, ...]] = (
         _perturb("elide_dead_context", True),
         _perturb("elide_dead_context", False),
         "less unrelated code leaves the machine",
-        "not implemented: needs the candidate's taint path in the payload",
-        covered=False,
+        f"the model no longer sees how unrelated lines set the scene; {_PYTHON_ONLY}",
     ),
     Technique(
         "inline-helpers",
@@ -105,8 +135,7 @@ TECHNIQUES: Final[tuple[Technique, ...]] = (
         _perturb("inline_neutral_helpers", True),
         _perturb("inline_neutral_helpers", False),
         "the number and arity of small helpers stop being a fingerprint",
-        "not implemented: needs the candidate's taint path in the payload",
-        covered=False,
+        f"a model reads longer functions than the author wrote; {_PYTHON_ONLY}",
     ),
     Technique(
         "outline-blocks",
@@ -114,34 +143,50 @@ TECHNIQUES: Final[tuple[Technique, ...]] = (
         _perturb("outline_neutral_blocks", True),
         _perturb("outline_neutral_blocks", False),
         "a distinctive block shape stops being a fingerprint",
-        "not implemented: needs the candidate's taint path in the payload",
-        covered=False,
+        f"a model has to follow one more call; {_PYTHON_ONLY}",
     ),
 )
 
 
-def render_report(measured: dict[str, dict[str, float]] | None = None) -> str:
+def _figure(row: Mapping[str, Any], key: str) -> str:
+    value = row.get(key)
+    if value is None:
+        return NOT_MEASURED
+    return f"{value:+.3f}" if key in {"disclosure", "characters"} else f"{value:.3f}"
+
+
+def render_report(results: Mapping[str, Any] | None = None) -> str:
     """The Markdown report; a technique without a measurement says so in every column."""
-    measured = measured or {}
-    lines = [
-        "# Pseudonymisation techniques: what each costs and buys",
+    measured: Mapping[str, Any] = results["techniques"] if results else {}
+    lines = ["# Pseudonymisation techniques: what each costs and buys", ""]
+    if results:
+        lines += [
+            f"Measured on `{results['dataset']['name']}` at {results['level']} with the provider "
+            f"`{results['provider']}`. {provenance_line(results['provenance'])}",
+            "",
+            *([MOCK_CAVEAT, ""] if results["provider"] == "mock" else []),
+        ]
+    lines += [
+        "Precision, recall and F1 are those of the arm with the technique on; F1 off is the other "
+        "arm. Verdict flips: the share of candidates reviewed in both arms whose verdict differs. "
+        "Disclosure: the relative change, on against off, in the number of distinct words and "
+        "numbers visible, summed over the payloads. Characters: the relative change in the text "
+        "sent.",
         "",
-        "Written by `codekavach eval techniques`; do not edit by hand. A row reads "
-        f'"{NOT_MEASURED}" until the detection harness (E36) has run both arms of the '
-        "technique on a live provider. Rows marked not implemented have no arm to run yet.",
-        "",
-        "| Technique | Status | Precision | Recall | F1 | Verdict flips | Disclosure change |",
-        "|---|---|---|---|---|---|---|",
+        "| Technique | Precision | Recall | F1 | F1 off | Verdict flips | Disclosure | "
+        "Characters |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for item in TECHNIQUES:
-        row = measured.get(item.id)
-        status = "not implemented" if not item.covered else ("measured" if row else NOT_MEASURED)
-        cells = (
-            [f"{row[key]:.3f}" for key in ("precision", "recall", "f1", "flip_rate", "disclosure")]
-            if row
-            else [NOT_MEASURED] * 5
-        )
-        lines.append(f"| {item.title} | {status} | " + " | ".join(cells) + " |")
+        row = measured.get(item.id, {})
+        keys = ("precision", "recall", "f1", "f1_off", "flip_rate", "disclosure", "characters")
+        lines.append(f"| {item.title} | " + " | ".join(_figure(row, key) for key in keys) + " |")
+    same = [t.title for t in TECHNIQUES if measured.get(t.id, {}).get("payloads_changed") is False]
+    if same:
+        lines += [
+            "",
+            f"Without effect here, because no payload of this dataset changed: {', '.join(same)}.",
+        ]
     lines.append("")
     for item in TECHNIQUES:
         lines += [
@@ -155,18 +200,134 @@ def render_report(measured: dict[str, dict[str, float]] | None = None) -> str:
     return "\n".join(lines)
 
 
-def run_technique_report(*, out: str | None = None) -> dict[str, Any]:
-    """Write the report and return what ``codekavach eval techniques`` prints.
+def _visible(art: ScanArtifacts) -> tuple[int, int]:
+    """Distinct words and numbers, summed over the payloads, and characters."""
+    sent = [p for p in art.payloads if not p.blocked]
+    words = sum(
+        len({_NUMBERED.sub("", token) for token in _TOKEN.findall(payload_body(p.text))})
+        for p in sent
+    )
+    return words, sum(len(p.text) for p in sent)
 
-    No measurement exists yet, so nothing is run and every row says so; the command exists so
-    the harness of E36 can fill the rows in without changing its grammar.
-    """
-    target = Path(out) if out else REPORT_PATH
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render_report(), encoding="utf-8", newline="\n")
+
+def _change(on: int, off: int) -> float | None:
+    return round((on - off) / off, 4) if off else None
+
+
+def _flip_rate(on: ScanArtifacts, off: ScanArtifacts) -> float | None:
+    before, after = verdicts(off), verdicts(on)
+    shared = [
+        key
+        for key in before.keys() & after.keys()
+        if before[key][0] is not None and after[key][0] is not None
+    ]
+    if not shared:
+        return None
+    return round(sum(before[key][0] != after[key][0] for key in shared) / len(shared), 4)
+
+
+def _compare(dataset: Dataset, on: ScanArtifacts, off: ScanArtifacts) -> dict[str, Any]:
+    scores = evaluate_arm(dataset, on, arm="on").overall
+    words, characters = _visible(on)
+    words_off, characters_off = _visible(off)
     return {
-        "report": str(target),
-        "techniques": len(TECHNIQUES),
-        "measured": 0,
-        "not_implemented": sum(1 for item in TECHNIQUES if not item.covered),
+        "precision": scores["precision"],
+        "recall": scores["recall"],
+        "f1": scores["f1"],
+        "f1_off": evaluate_arm(dataset, off, arm="off").overall["f1"],
+        "flip_rate": _flip_rate(on, off),
+        "disclosure": _change(words, words_off),
+        "characters": _change(characters, characters_off),
+        "payloads_changed": {p.payload_hash for p in on.payloads}
+        != {p.payload_hash for p in off.payloads},
+    }
+
+
+def measure(
+    dataset: str = "kavachbank",
+    provider: str | None = None,
+    level: str | None = None,
+    *,
+    controls: RunControls | None = None,
+    techniques: tuple[Technique, ...] = TECHNIQUES,
+    progress: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Scan ``dataset`` with each technique on and off and return the figures.
+
+    Raises:
+        ConfigError, EvaluationError, PrivacyRefusal: a scan that may not run; nothing has run.
+    """
+    controls = controls or RunControls()
+    say = progress or (lambda _m: None)
+    ds = resolve_dataset(dataset)
+    used = provider or controls.provider or "mock"
+    at = level or controls.level or DEFAULT_LEVEL
+    consent = authorise(ds, controls, [(used, at)])[used]
+    scans: dict[str, ScanArtifacts] = {}
+
+    def scan(overrides: dict[str, Any]) -> ScanArtifacts:
+        privacy = arm_settings(
+            ds.root, controls, level=at, provider=used, extra=overrides
+        ).settings.privacy
+        key = json.dumps(privacy.model_dump(mode="json"), sort_keys=True, default=str)
+        if key not in scans:
+            say(f"scan {len(scans) + 1}: {json.dumps(overrides['privacy'])}")
+            scans[key] = scan_dataset(
+                ds,
+                level=at,
+                provider=used,
+                extra=deep_merge({}, overrides),
+                controls=controls,
+                consent=consent,
+            )
+        return scans[key]
+
+    figures = {item.id: _compare(ds, scan(item.on), scan(item.off)) for item in techniques}
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "kind": "techniques",
+        "dataset": {"name": ds.name, "synthetic": ds.synthetic},
+        "provider": used,
+        "level": at,
+        "pipeline_only": used == "mock",
+        "scans": len(scans),
+        "techniques": figures,
+        "provenance": provenance(
+            command_line(
+                "techniques", [("--dataset", dataset), ("--provider", used), ("--level", at)]
+            ),
+            dataset=ds,
+            seeds={"scan_salt": "fixed evaluation salt", "bootstrap": BOOTSTRAP_SEED},
+        ),
+    }
+
+
+def run_technique_report(*, out: str | None = None, **kwargs: Any) -> dict[str, Any]:
+    """Entry point of ``codekavach eval techniques``: measure, and write only where ``out`` says.
+
+    Without ``out`` nothing is written; the figures are returned for the terminal.
+    """
+    results = measure(**kwargs)
+    if out:
+        directory = Path(out).expanduser()
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "results.json").write_text(
+            json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
+        (directory / "summary.md").write_text(
+            render_report(results), encoding="utf-8", newline="\n"
+        )
+        results["files"] = ["results.json", "summary.md"]
+    return {
+        "dataset": results["dataset"]["name"],
+        "provider": results["provider"],
+        "level": results["level"],
+        "measured": len(results["techniques"]),
+        "techniques": [
+            {"technique": item.id, **results["techniques"][item.id]}
+            for item in TECHNIQUES
+            if item.id in results["techniques"]
+        ],
+        "note": MOCK_CAVEAT if results["pipeline_only"] else None,
+        "files": results.get("files", []),
     }

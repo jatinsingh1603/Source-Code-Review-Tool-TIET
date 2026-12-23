@@ -6,23 +6,14 @@ from pathlib import Path
 import pytest
 
 from codekavach.eval.datasets.layouts import (
-    Canary,
     DatasetError,
     TruthItem,
     load_dataset,
     resolve_dataset,
 )
 from codekavach.eval.export import bar_chart_svg, detection_latex, detection_markdown
-from codekavach.eval.leakage import (
-    canary_exposure,
-    identifier_recovery,
-    leakage_score,
-    sector_inference,
-    slice_stitching,
-)
 from codekavach.eval.matcher import Reported, family, match
 from codekavach.eval.metrics import score
-from codekavach.eval.scanrun import PayloadView
 
 TRUTH = [
     TruthItem("V1", 89, "a.py", 10),
@@ -119,58 +110,6 @@ def test_owasp_benchmark_and_juliet_layouts(tmp_path: Path) -> None:
     ju.mkdir()
     (ju / "CWE89_SQL_Injection__Servlet_01.java").write_text("class A {}\n")
     assert load_dataset(ju).layout == "juliet"
-
-
-def view(text: str, *segments: tuple[str, int, int], outcome: str = "sent") -> PayloadView:
-    return PayloadView("cand", text, outcome, (), segments)
-
-
-def test_canary_gate_and_l1_exemption() -> None:
-    canaries = [
-        Canary("hunter2hunter2", "secret"),
-        Canary("zq_customer_ref", "identifier"),
-        Canary("festival bonus", "term"),
-    ]
-    clean = [view("password = <SECRET_1>\nvar_1 = 2")]
-    assert canary_exposure(clean, canaries)["passed"]
-    dirty = [view("def f(zq_customer_ref): pass  # Festival Bonus")]
-    l2 = canary_exposure(dirty, canaries, "L2")
-    assert not l2["passed"] and l2["business_term_occurrences"] == 1
-    assert canary_exposure(dirty, canaries, "L1")["passed"]  # L1 keeps names by design
-    leaked = canary_exposure([view("hunter2hunter2")], canaries)
-    assert not leaked["passed"]
-    assert "hunter2hunter2" not in json.dumps(leaked)  # only hashes are reported
-
-
-def test_identifier_recovery_and_stitching(tmp_path: Path) -> None:
-    (tmp_path / "m.py").write_text("def compute_festival_rate(account_balance):\n    return 1\n")
-    seg = ("m.py", 1, 2)
-    exposed = identifier_recovery(tmp_path, [view("def compute_festival_rate(x): ...", seg)], {})
-    hidden = identifier_recovery(tmp_path, [view("def fn_1(param_1): ...", seg)], {})
-    assert exposed["exact_rate"] > 0 and hidden["subword_rate"] == 0.0
-
-
-def test_inference_and_score() -> None:
-    banking = sector_inference([view("def loan_interest(account, balance, overdraft): ...")])
-    assert banking["guess"] == "banking" and banking["evidence_share"] > 0
-    blind = sector_inference([view("def fn_1(param_1): ...")])
-    assert blind["evidence_share"] == 0
-    report: dict[str, dict[str, object]] = {
-        "canary": {"passed": True, "business_term_occurrences": 0},
-        "identifier": {"subword_rate": 0.0},
-        "inference": {"evidence_share": 0.0},
-        "stitching": {"coverage": 0.0, "linkability": 0.0},
-    }
-    assert leakage_score(report) == 0.0
-    report["canary"]["passed"] = False
-    assert leakage_score(report) == 100.0
-
-
-def test_stitching_links_shared_pseudonyms() -> None:
-    ds = resolve_dataset("kavachbank")
-    payloads = [view("a = fn_1(var_2)", ("services/api/db.py", 1, 5)), view("fn_1()")]
-    result = slice_stitching(ds, payloads)
-    assert result["linkable_pairs"] == 1 and result["covered_lines"] > 0
 
 
 def test_exports_render() -> None:

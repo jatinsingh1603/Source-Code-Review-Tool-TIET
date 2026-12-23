@@ -1,9 +1,17 @@
-# ruff: noqa: D102
 """Run one scan of a dataset at one privacy level and collect what the evaluations need (#278).
 
-The scan is the real pipeline (``run_scan``), on a copy of the dataset without its answer key, in
-a throw-away state directory with a random vault passphrase. For the leakage harness the payload
-texts are read back from the egress ledger, the only place that holds them (I3).
+The scan is the real pipeline (``run_scan``), on a copy of the dataset without its answer key
+(``Dataset.truth_files``) and without the names and comments that give the answers away
+(``Dataset.tell_tales``), in a throw-away state directory with a random vault passphrase. The
+payload texts are read back from the egress ledger, the only place that holds them (I3).
+
+**The controls of an ordinary scan apply** (#279). Settings come from the user configuration, the
+environment (organisation policy included) and the command line, as for ``codekavach scan``; the
+harness sets only what defines an arm (level, provider, LLM on or off) and what keeps the run
+self-contained (state directory, report directory, vault passphrase). ``authorise`` runs before the
+first scan: it loads the settings of every arm, so a policy floor stops the run before anything is
+sent, and a remote provider is used only when remote providers are allowed and
+``RunControls.approve`` has returned a consent decision.
 """
 
 import os
@@ -11,12 +19,14 @@ import secrets
 import shutil
 import tempfile
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from codekavach.config import load_settings
+from codekavach.config import LoadedConfig, Settings, load_settings
+from codekavach.config.merge import deep_merge
+from codekavach.config.models.llm import ProviderSettings, builtin_hint
 from codekavach.core.models import PrivacyLevel
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
@@ -25,36 +35,24 @@ from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
+from codekavach.eval.controls import EgressRequest, RunControls
+from codekavach.eval.corpus import PayloadCorpus, PayloadView, ScanFacts
 from codekavach.eval.datasets.layouts import Dataset
-from codekavach.privacy.inspect_source import open_payload_source
+from codekavach.eval.decontaminate import Decontaminator
+from codekavach.eval.errors import EvaluationError, PrivacyRefusal
 
-LOCAL_PROVIDERS: Final = frozenset({"mock", "replay"})
 EVAL_SALT_HEX: Final = "5e" * 32  # pragma: allowlist secret
 PASSPHRASE_VARIABLE: Final = "CODEKAVACH_EVAL_PASSPHRASE"  # noqa: S105 - a variable name
+DEFAULT_LEVELS: Final = ("L1", "L2", "L3", "L4")
 
 
 class ScanFailedError(RuntimeError):
     """The pipeline reported a failed scan."""
 
 
-@dataclass(frozen=True)
-class PayloadView:
-    """One prepared payload as an adversary would see it, plus what it was cut from."""
-
-    candidate_id: str
-    text: str
-    outcome: str
-    placeholder_tokens: tuple[str, ...]
-    segments: tuple[tuple[str, int, int], ...]
-
-    @property
-    def sent(self) -> bool:
-        return self.outcome == "sent"
-
-
 @dataclass
 class ScanArtifacts:
-    """Findings and payloads of one scan."""
+    """Findings, payloads and local ground truth of one scan."""
 
     level: str
     provider: str
@@ -63,23 +61,216 @@ class ScanArtifacts:
     payloads: list[PayloadView] = field(default_factory=list)
     llm_enabled: bool = True
     duration_s: float = 0.0
-    settings: object | None = None
+    settings: Settings | None = None
+    facts: ScanFacts = field(default_factory=ScanFacts)
+    original_path: Callable[[str], str] = field(default=lambda path: path, repr=False)
+    tell_tales_removed: int = 0
 
 
 def _overrides(
-    level: str, provider: str, llm: bool, extra: Mapping[str, Any] | None
+    controls: RunControls,
+    level: str | None,
+    provider: str,
+    llm: bool,
+    extra: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    out: dict[str, Any] = {"privacy": {"level": level}, "llm": {"enabled": llm}}
-    if llm and provider not in ("mock", "auto"):
-        out["llm"]["default_provider"] = provider
-        if provider == "replay":
-            out["llm"]["providers"] = {"replay": {"kind": "replay"}}
-        else:
-            out["llm"]["allow_remote"] = True
-    if extra:
-        for section, values in extra.items():
-            out.setdefault(section, {}).update(values)
-    return out
+    arm: dict[str, Any] = {
+        # Always explicit: with a user configuration, ``auto`` could pick a hosted provider.
+        "llm": {"enabled": llm, "default_provider": provider},
+        "project": {"state_dir": ".codekavach"},
+        "reporting": {"output_dir": "codekavach-report"},
+    }
+    if level is not None:
+        arm["privacy"] = {"level": level}
+    if provider == "replay":
+        arm["llm"]["providers"] = {"replay": {"kind": "replay"}}
+    return deep_merge(deep_merge(controls.overrides, arm), extra or {})
+
+
+def arm_settings(
+    root: Path,
+    controls: RunControls,
+    *,
+    level: str | None,
+    provider: str = "mock",
+    llm: bool = True,
+    extra: Mapping[str, Any] | None = None,
+    env: Mapping[str, str] | None = None,
+) -> LoadedConfig:
+    """The effective configuration of one arm; ``level`` ``None`` keeps the configured level.
+
+    Raises:
+        ConfigError: the arm is not permitted, for example by the floor of an organisation policy.
+    """
+    environment = dict(os.environ if controls.env is None else controls.env)
+    environment.update(env or {})
+    return load_settings(
+        target=root,
+        config_file=controls.config_file,
+        profile=controls.profile,
+        cli_overrides=_overrides(controls, level, provider, llm, extra),
+        env=environment,
+        use_user_config=controls.use_user_config,
+        trust_project_config=controls.trust_project_config,
+    )
+
+
+def project_settings(target: Path, controls: RunControls) -> LoadedConfig:
+    """The configuration ``codekavach`` would use in ``target``, unchanged by the harness."""
+    return load_settings(
+        target=target,
+        config_file=controls.config_file,
+        profile=controls.profile,
+        cli_overrides=controls.overrides,
+        env=dict(os.environ if controls.env is None else controls.env),
+        use_user_config=controls.use_user_config,
+        trust_project_config=controls.trust_project_config,
+    )
+
+
+def _provider_of(settings: Settings) -> tuple[str, ProviderSettings]:
+    provider_id, provider = settings.llm.selected_provider()
+    if not provider.enabled:
+        raise EvaluationError(f"provider '{provider_id}' is disabled", code="provider_disabled")
+    if provider.is_remote and not settings.llm.allow_remote:
+        raise PrivacyRefusal(
+            f"provider '{provider_id}' is remote and remote providers are not allowed in this run",
+            code="remote_not_allowed",
+            hint="drop --offline or set llm.allow_remote = true, or evaluate a local provider",
+        )
+    return provider_id, provider
+
+
+def check_provider(dataset: Dataset, controls: RunControls, name: str) -> None:
+    """Refuse a provider id that the configuration does not define, naming the ones it does.
+
+    Raises:
+        EvaluationError: ``provider_not_configured`` or ``unknown_provider``.
+    """
+    known = arm_settings(dataset.root, controls, level=None).settings.llm.providers
+    if name in known or name == "replay":
+        return
+    hint = builtin_hint(name)
+    if hint is not None:
+        raise EvaluationError(
+            f"provider '{name}' is built in but not configured",
+            code="provider_not_configured",
+            hint=hint,
+        )
+    raise EvaluationError(
+        f"unknown provider '{name}'",
+        code="unknown_provider",
+        hint=f"providers: {', '.join(sorted(known))}",
+    )
+
+
+def levels_for(
+    dataset: Dataset, controls: RunControls, provider: str, asked: Sequence[str] = ()
+) -> tuple[str, ...]:
+    """The levels to evaluate with ``provider``.
+
+    The levels asked for, else the global ``--privacy-level``. Otherwise every level the policy
+    floor permits, for a synthetic dataset or a local provider, and only the configured level when
+    real code would go to a remote provider: sending it at L1 must be asked for by name.
+    """
+    if asked:
+        return tuple(asked)
+    if controls.level is not None:
+        return (controls.level,)
+    check_provider(dataset, controls, provider)
+    settings = arm_settings(dataset.root, controls, level=None, provider=provider).settings
+    _, chosen = settings.llm.selected_provider()
+    configured = (settings.privacy.level.value,)
+    if chosen.is_remote and not dataset.synthetic:
+        return configured
+    floor = settings.privacy.min_level
+    return tuple(lv for lv in DEFAULT_LEVELS if PrivacyLevel(lv).at_least(floor)) or configured
+
+
+def authorise(
+    dataset: Dataset, controls: RunControls, arms: Iterable[tuple[str, str]]
+) -> dict[str, ConsentDecision | None]:
+    """Check every ``(provider, level)`` arm and establish consent, before any scan has run.
+
+    Returns the consent decision per provider, ``None`` for one that sends nothing off the machine.
+
+    Raises:
+        ConfigError: an arm the configuration or an organisation policy forbids.
+        EvaluationError: a provider that cannot be used.
+        PrivacyRefusal: a remote provider in an offline run, or without consent.
+    """
+    by_provider: dict[str, list[tuple[PrivacyLevel, Settings]]] = {}
+    for name, level in arms:
+        if name not in by_provider:
+            check_provider(dataset, controls, name)
+        settings = arm_settings(dataset.root, controls, level=level, provider=name).settings
+        _provider_of(settings)
+        by_provider.setdefault(name, []).append((settings.privacy.level, settings))
+    consents: dict[str, ConsentDecision | None] = {}
+    for name, checked in by_provider.items():
+        provider_id, provider = _provider_of(checked[0][1])
+        sending = [(level, s) for level, s in checked if not level.sends_nothing_external]
+        if not provider.is_remote or not sending:
+            consents[name] = None
+            continue
+        weakest = next(
+            settings
+            for level, settings in sending
+            if all(other.at_least(level) for other, _ in sending)
+        )
+        decision = None
+        if controls.approve is not None:
+            decision = controls.approve(
+                EgressRequest(
+                    dataset=dataset.name,
+                    synthetic=dataset.synthetic,
+                    provider_id=provider_id,
+                    provider=provider,
+                    levels=tuple(level for level, _ in sending),
+                    settings=weakest,
+                )
+            )
+        if decision is None or not decision.granted:
+            raise PrivacyRefusal(
+                f"remote provider '{provider_id}' has not been approved for this evaluation",
+                code="consent_required",
+                hint="pass --accept-egress, or grant consent on a terminal",
+            )
+        consents[name] = decision
+    return consents
+
+
+def copy_dataset(dataset: Dataset, root: Path) -> Decontaminator:
+    """Copy the code under test to ``root``, without answers; says how to map a path back."""
+
+    def ignored(directory: str, names: list[str]) -> set[str]:
+        base = Path(directory).relative_to(dataset.root)
+        return {
+            name for name in names if name == ".git" or dataset.is_truth((base / name).as_posix())
+        }
+
+    if root.exists():
+        shutil.rmtree(root)
+    shutil.copytree(dataset.root, root, ignore=ignored)
+    cleaner = Decontaminator(dataset.tell_tales)
+    cleaner.apply(root)
+    (root / ".git").mkdir(exist_ok=True)
+    return cleaner
+
+
+def _harness_env(dataset: Dataset, work: Path) -> dict[str, str]:
+    env = {
+        "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
+        "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE": f"env:{PASSPHRASE_VARIABLE}",
+    }
+    # A client lists its business terms, so the harness does. It never lists the planted secrets:
+    # the detectors must find those, and a listed secret would hide a detector that does not.
+    listed = [canary.value for canary in dataset.canaries if canary.category == "term"]
+    if listed:
+        terms = work / "terms.txt"
+        terms.write_text("\n".join(listed) + "\n", encoding="utf-8")
+        env["CODEKAVACH_PRIVACY__DOMAIN_TERMS_FILE"] = str(terms)
+    return env
 
 
 def scan_dataset(
@@ -92,48 +283,43 @@ def scan_dataset(
     keep_payloads: bool = True,
     work_dir: Path | None = None,
     inject: Mapping[str, str] | None = None,
+    controls: RunControls | None = None,
+    consent: ConsentDecision | None = None,
 ) -> ScanArtifacts:
-    """Scan ``dataset`` once. ``inject`` adds files (relative path to text) to the scanned copy."""
+    """Scan ``dataset`` once. ``inject`` adds files (relative path to text) to the scanned copy.
+
+    ``consent`` is the decision ``authorise`` returned for ``provider``. Without one a remote
+    provider is refused here too, so a caller that skipped ``authorise`` cannot send anything.
+    """
+    controls = controls or RunControls()
     own = work_dir is None
     work = work_dir or Path(tempfile.mkdtemp(prefix="kavach-eval-"))
     try:
         root = work / "project"
-        if root.exists():
-            shutil.rmtree(root)
-        shutil.copytree(
-            dataset.root, root, ignore=shutil.ignore_patterns("ground-truth", ".git", "cassettes")
-        )
-        (root / ".git").mkdir(exist_ok=True)
-        (work / "home").mkdir(exist_ok=True)
+        cleaner = copy_dataset(dataset, root)
         for rel, text in (inject or {}).items():
             target = root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-        passphrase = secrets.token_hex(24)
         previous = os.environ.get(PASSPHRASE_VARIABLE)
-        os.environ[PASSPHRASE_VARIABLE] = passphrase
+        os.environ[PASSPHRASE_VARIABLE] = secrets.token_hex(24)
         try:
-            env = {
-                "CODEKAVACH_HOME": str(work / "home"),
-                "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
-                "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE": f"env:{PASSPHRASE_VARIABLE}",
-            }
-            if dataset.canaries:
-                terms = work / "terms.txt"
-                terms.write_text(
-                    "\n".join(c.value for c in dataset.canaries if c.category in {"term", "secret"})
-                    + "\n",
-                    encoding="utf-8",
-                )
-                env["CODEKAVACH_PRIVACY__DOMAIN_TERMS_FILE"] = str(terms)
-            loaded = load_settings(
-                target=root, env=env, cli_overrides=_overrides(level, provider, llm, extra)
+            loaded = arm_settings(
+                root,
+                controls,
+                level=level,
+                provider=provider,
+                llm=llm,
+                extra=extra,
+                env=_harness_env(dataset, work),
             )
-            consent = (
-                ConsentDecision(granted=True, source="flag")
-                if llm and provider not in LOCAL_PROVIDERS and provider != "auto"
-                else None
-            )
+            if llm:
+                provider_id, chosen = _provider_of(loaded.settings)
+                if chosen.is_remote and not (consent is not None and consent.granted):
+                    raise PrivacyRefusal(
+                        f"remote provider '{provider_id}' needs consent before a dataset is sent",
+                        code="consent_required",
+                    )
             started = time.monotonic()
             outcome = run_scan(
                 loaded,
@@ -141,7 +327,7 @@ def scan_dataset(
                 salt=ScanSalt.from_hex(EVAL_SALT_HEX),
                 persist=False,
                 no_send=not llm,
-                consent=consent,
+                consent=consent if llm else None,
             )
             elapsed = time.monotonic() - started
             if outcome.result.status.value == "failed":
@@ -150,36 +336,24 @@ def scan_dataset(
             layout = StateLayout(outcome.state_dir)
             scan_id = str(outcome.scan.id)
             store = OnDiskArtefactStore.open_existing(layout, scan_id)
-            findings = store.get_list(keys.FINDINGS, Finding) if store.has(keys.FINDINGS) else []
-            payloads: list[PayloadView] = []
-            if keep_payloads and llm:
-                source = open_payload_source(layout, scan_id, settings=loaded.settings)
-                for payload in source.payloads(scan_id):
-                    # An L4 payload is cut from no code: its slice is built and kept locally to
-                    # derive the facts, but none of its lines is sent, so it covers nothing.
-                    slice_ = (
-                        source.slice_of(payload) if payload.level is not PrivacyLevel.L4 else None
-                    )
-                    segments = (
-                        tuple(
-                            (s.path, s.region.start_line, s.region.end_line)
-                            for s in slice_.segments
-                        )
-                        if slice_
-                        else ()
-                    )
-                    payloads.append(
-                        PayloadView(
-                            str(payload.candidate_id),
-                            payload.text.expose(),
-                            source.ledger_outcome(payload.payload_hash) or "unknown",
-                            tuple(p.token for p in payload.placeholders),
-                            segments,
-                        )
-                    )
-            return ScanArtifacts(
-                level, provider, scan_id, findings, payloads, llm, elapsed, loaded.settings
+            found = ScanArtifacts(
+                level,
+                provider,
+                scan_id,
+                store.get_list(keys.FINDINGS, Finding) if store.has(keys.FINDINGS) else [],
+                llm_enabled=llm,
+                duration_s=elapsed,
+                settings=loaded.settings,
+                original_path=cleaner.original,
+                tell_tales_removed=cleaner.removed,
             )
+            if keep_payloads and llm:
+                corpus = PayloadCorpus.from_ledger(
+                    layout, scan_id=scan_id, settings=loaded.settings
+                )
+                found.payloads = list(corpus)
+                found.facts = ScanFacts.from_store(layout, scan_id)
+            return found
         finally:
             if previous is None:
                 os.environ.pop(PASSPHRASE_VARIABLE, None)

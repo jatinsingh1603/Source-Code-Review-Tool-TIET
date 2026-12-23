@@ -1,18 +1,24 @@
 # Pseudonymisation techniques: what each costs and buys
 
-Written by `codekavach eval techniques`; do not edit by hand. A row reads "not measured" until the detection harness (E36) has run both arms of the technique on a live provider. Rows marked not implemented have no arm to run yet.
+Measured on `KavachBank` at L3 with the provider `mock`. Produced 2026-12-23T19:34:23+00:00 with version 0.1.0.dev0, commit 2a94e16d98ba with uncommitted changes by `codekavach eval techniques --dataset kavachbank --provider mock --level L3`.
 
-| Technique | Status | Precision | Recall | F1 | Verdict flips | Disclosure change |
-|---|---|---|---|---|---|---|
-| Number bucketing | not measured | not measured | not measured | not measured | not measured | not measured |
-| Enumeration tokens | not measured | not measured | not measured | not measured | not measured | not measured |
-| Security vocabulary keep-list | not measured | not measured | not measured | not measured | not measured | not measured |
-| Role hints in pseudonyms | not measured | not measured | not measured | not measured | not measured | not measured |
-| Layout normalisation | not measured | not measured | not measured | not measured | not measured | not measured |
-| Reordering independent statements | not measured | not measured | not measured | not measured | not measured | not measured |
-| Eliding dead context | not implemented | not measured | not measured | not measured | not measured | not measured |
-| Inlining neutral helpers | not implemented | not measured | not measured | not measured | not measured | not measured |
-| Outlining neutral blocks | not implemented | not measured | not measured | not measured | not measured | not measured |
+The provider was `mock`, whose answers carry no judgement: this run checks the pipeline and the disclosure figures only. Precision, recall, F1 and verdict flips say nothing about what a model would do with the technique.
+
+Precision, recall and F1 are those of the arm with the technique on; F1 off is the other arm. Verdict flips: the share of candidates reviewed in both arms whose verdict differs. Disclosure: the relative change, on against off, in the number of distinct words and numbers visible, summed over the payloads. Characters: the relative change in the text sent.
+
+| Technique | Precision | Recall | F1 | F1 off | Verdict flips | Disclosure | Characters |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Number bucketing | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Enumeration tokens | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | -0.009 | +0.002 |
+| Security vocabulary keep-list | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Role hints in pseudonyms | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Layout normalisation | 0.769 | 1.000 | 0.870 | 0.870 | 0.077 | +0.000 | +0.007 |
+| Reordering independent statements | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Eliding dead context | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Inlining neutral helpers | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+| Outlining neutral blocks | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
+
+Without effect here, because no payload of this dataset changed: Number bucketing, Security vocabulary keep-list, Role hints in pseudonyms, Reordering independent statements, Eliding dead context, Inlining neutral helpers, Outlining neutral blocks.
 
 ## Number bucketing
 
@@ -52,18 +58,18 @@ Arm on: `{'privacy': {'perturb': {'reorder_independent_statements': True}}}`; ar
 
 ## Eliding dead context
 
-Buys: less unrelated code leaves the machine. Costs: not implemented: needs the candidate's taint path in the payload.
+Buys: less unrelated code leaves the machine. Costs: the model no longer sees how unrelated lines set the scene; it applies to Python only, a payload in another language is unchanged.
 
 Arm on: `{'privacy': {'perturb': {'elide_dead_context': True}}}`; arm off: `{'privacy': {'perturb': {'elide_dead_context': False}}}`.
 
 ## Inlining neutral helpers
 
-Buys: the number and arity of small helpers stop being a fingerprint. Costs: not implemented: needs the candidate's taint path in the payload.
+Buys: the number and arity of small helpers stop being a fingerprint. Costs: a model reads longer functions than the author wrote; it applies to Python only, a payload in another language is unchanged.
 
 Arm on: `{'privacy': {'perturb': {'inline_neutral_helpers': True}}}`; arm off: `{'privacy': {'perturb': {'inline_neutral_helpers': False}}}`.
 
 ## Outlining neutral blocks
 
-Buys: a distinctive block shape stops being a fingerprint. Costs: not implemented: needs the candidate's taint path in the payload.
+Buys: a distinctive block shape stops being a fingerprint. Costs: a model has to follow one more call; it applies to Python only, a payload in another language is unchanged.
 
 Arm on: `{'privacy': {'perturb': {'outline_neutral_blocks': True}}}`; arm off: `{'privacy': {'perturb': {'outline_neutral_blocks': False}}}`.

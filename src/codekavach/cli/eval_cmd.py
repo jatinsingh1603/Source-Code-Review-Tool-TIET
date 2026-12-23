@@ -1,17 +1,25 @@
-"""``codekavach eval detection|leakage``: the evaluation harnesses (E05-27).
+"""``codekavach eval detection|leakage|techniques``: the evaluation harnesses (E05-27).
 
 Owning epic: E05.
 
-The grammar is fixed here so that the evaluation scripts can be written against it. The back ends
-are ``codekavach.eval.run_detection_eval`` (epic E36) and ``codekavach.eval.run_leakage_eval``
-(epic E37). Until they land, a command validates its arguments and ends with
-``backend_unavailable``; it prints no metric and writes no file.
+The back ends are ``codekavach.eval.run_detection_eval``, ``run_leakage_eval`` and
+``run_technique_report``. The command line gives them a ``RunControls``: the global options, the
+configuration inputs and the consent gate of this invocation. An evaluation therefore obeys
+``--offline``, the user configuration, the organisation policy and egress consent exactly as
+``codekavach scan`` does, and a refusal comes before the first scan (#279).
+
+``eval leakage`` exits with the privacy-block code when its canary gate fails: the report is
+written and shown first (#281).
 """
 
-from typing import Annotated, Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Annotated, Any
 
 import typer
+from rich.console import Console
 
+from codekavach.cli.consent import ensure_egress_consent
+from codekavach.cli.context import get_context
 from codekavach.cli.deferred import (
     check_dataset,
     check_levels,
@@ -19,22 +27,89 @@ from codekavach.cli.deferred import (
     check_scan,
     run_backend,
 )
-from codekavach.cli.errors import UsageError
+from codekavach.cli.errors import PrivacyBlockError, UsageError
+from codekavach.cli.output import get_output, simple_table
+
+if TYPE_CHECKING:
+    from codekavach.core.pipeline.context import ConsentDecision
+    from codekavach.eval.controls import EgressRequest, RunControls
 
 eval_app = typer.Typer(help="Run the detection and leakage evaluations.", no_args_is_help=True)
 
+LEVEL_HELP = "Privacy level to evaluate; repeat for several (L0 to L4)."
+OUT_HELP = "Directory to write the results to."
+AcceptOption = Annotated[
+    bool,
+    typer.Option(
+        "--accept-egress",
+        help="Approve sending the dataset's sanitised payloads to the remote provider.",
+    ),
+]
 
-def _run(ctx: typer.Context, **kwargs: Any) -> None:
-    """Call the back end; a dataset the harness cannot read is a usage error, not a crash."""
+
+def _controls(ctx: typer.Context, *, accept: bool) -> "RunControls":
+    """The loader inputs and the consent gate of this invocation."""
+    from codekavach.eval.controls import RunControls  # noqa: PLC0415
+
+    cli_ctx = get_context(ctx)
+
+    def approve(request: "EgressRequest") -> "ConsentDecision | None":
+        kind = "synthetic" if request.synthetic else "NOT marked synthetic"
+        get_output(ctx).info(
+            f"dataset {request.dataset} ({kind}) goes to provider {request.provider_id} "
+            f"at {', '.join(level.value for level in request.levels)}"
+        )
+        return ensure_egress_consent(
+            ctx,
+            provider_id=request.provider_id,
+            provider=request.provider,
+            level=request.level,
+            accept=accept,
+            settings=request.settings,
+        ).decision()
+
+    return RunControls(
+        overrides=cli_ctx.cli_overrides.data,
+        config_file=cli_ctx.config_file,
+        profile=cli_ctx.profile,
+        use_user_config=cli_ctx.use_user_config,
+        trust_project_config=cli_ctx.trust_project_config,
+        approve=approve,
+    )
+
+
+def _run(ctx: typer.Context, **kwargs: Any) -> Any:
+    """Call the back end; what it refuses is a usage error or a privacy block, not a crash."""
     try:
-        run_backend(ctx, module="codekavach.eval", **kwargs)
+        return run_backend(ctx, module="codekavach.eval", **kwargs)
     except ValueError as error:
-        if type(error).__name__ == "DatasetError":
-            raise UsageError(str(error), code="dataset_not_found") from error
+        from codekavach.eval.errors import EvaluationError, PrivacyRefusal  # noqa: PLC0415
+
+        if isinstance(error, EvaluationError):
+            refusal = PrivacyBlockError if isinstance(error, PrivacyRefusal) else UsageError
+            raise refusal(str(error), code=error.code, hint=error.hint) from error
         raise
 
 
-LEVEL_HELP = "Privacy level to evaluate; repeat for several (L0 to L4)."
+def _cell(value: object) -> str:
+    if value is None:
+        return "not measured"
+    return f"{value:.3f}" if isinstance(value, float) else str(value)
+
+
+def _table(console: Console, rows: list[dict[str, Any]], columns: dict[str, str]) -> None:
+    """``rows`` with the fields of ``columns`` (field to header)."""
+    if rows:
+        console.print(
+            simple_table(
+                list(columns.values()), [[_cell(row.get(key)) for key in columns] for row in rows]
+            )
+        )
+
+
+def _files(console: Console, report: dict[str, Any], out: str | None) -> None:
+    if out and report.get("files"):
+        console.print(f"written to {out}: {', '.join(report['files'])}", markup=False)
 
 
 @eval_app.command("detection")
@@ -51,18 +126,19 @@ def detection_command(  # noqa: PLR0917 - Typer maps each parameter to one optio
         list[str] | None,
         typer.Option("--provider", metavar="ID", help="Provider to evaluate; repeat for several."),
     ] = None,
-    out: Annotated[
-        str | None, typer.Option("--out", metavar="PATH", help="Where to write the results.")
-    ] = None,
+    out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
     limit: Annotated[
         int | None,
         typer.Option("--limit", min=1, help="Evaluate at most this many cases."),
     ] = None,
+    accept_egress: AcceptOption = False,
 ) -> None:
     """Measure detection quality (precision, recall) on a benchmark dataset.
 
     Runs the scan on a labelled dataset at each requested privacy level and with each requested
-    provider, and compares the findings with the labels. Delivered by epic E36.
+    provider, and compares the findings with the labels. Without --provider it uses the mock
+    provider. Without --level it uses L1 to L4, but only the configured level when a dataset that
+    is not synthetic would go to a remote provider. A remote provider needs consent, as for scan.
     """
     levels = check_levels(level or [])
     check_dataset(dataset)
@@ -78,13 +154,56 @@ def detection_command(  # noqa: PLR0917 - Typer maps each parameter to one optio
             "providers": providers,
             "out": out,
             "limit": limit,
+            "controls": _controls(ctx, accept=accept_egress),
+            "progress": get_output(ctx).info,
         },
     )
+
+
+def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> None:
+    scan = report.get("scan")
+    console.print(f"scan {scan}" if scan else f"dataset {report.get('dataset')}", markup=False)
+    verdict = {True: "passed", False: "FAILED", None: "incomplete"}[report.get("zero_leak")]
+    console.print(f"payloads {report.get('payloads')}, zero-leak gate {verdict}", markup=False)
+    columns = {
+        "level": "Level",
+        "sent": "Sent",
+        "canary_hits": "Canary hits",
+        "identifier_recovery": "Identifiers",
+        "sector_evidence": "Sector",
+        "coverage": "Coverage",
+        "linkability": "Linkable",
+        "privacy_score": "Privacy score",
+        "f1": "F1",
+    }
+    levels = report.get("levels") or []
+    _table(console, levels, columns)
+    for row in levels:
+        if row.get("seq"):
+            seqs = ", ".join(map(str, row["seq"]))
+            console.print(f"{row['level']}: found in ledger entries {seqs}", markup=False)
+        if row.get("note"):
+            console.print(f"{row['level']}: no score, {row['note']}", markup=False)
+    _table(
+        console,
+        report.get("ablations") or [],
+        {
+            "ablation": "Ablation",
+            "leakage_score": "Leakage",
+            "canary_passed": "Gate passed",
+            "f1": "F1",
+        },
+    )
+    _files(console, report, out)
 
 
 @eval_app.command("leakage")
 def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ctx: typer.Context,
+    target: Annotated[
+        str,
+        typer.Argument(metavar="[TARGET]", help="Project whose stored scan to attack."),
+    ] = ".",
     scan: Annotated[
         str | None,
         typer.Option("--scan", metavar="[SCAN_ID|latest]", help="A stored scan to attack."),
@@ -94,67 +213,142 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         typer.Option("--dataset", metavar="NAME_OR_PATH", help="A dataset to prepare and attack."),
     ] = None,
     level: Annotated[
-        list[str] | None, typer.Option("--level", metavar="Lx", help=LEVEL_HELP)
+        list[str] | None,
+        typer.Option("--level", metavar="Lx", help=f"{LEVEL_HELP} Only with --dataset."),
+    ] = None,
+    provider: Annotated[
+        str | None,
+        typer.Option("--provider", metavar="ID", help="Provider of the scans of a dataset."),
     ] = None,
     attacker: Annotated[
         list[str] | None,
-        typer.Option("--attacker", metavar="NAME", help="Attack to run; repeat for several."),
+        typer.Option(
+            "--attacker",
+            metavar="NAME",
+            help="Attack to run: canary, identifier, inference or stitching; repeat for several.",
+        ),
     ] = None,
-    out: Annotated[
-        str | None, typer.Option("--out", metavar="PATH", help="Where to write the results.")
-    ] = None,
+    out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
+    accept_egress: AcceptOption = False,
 ) -> None:
     """Measure what a curious provider could reconstruct from the prepared payloads.
 
-    Attacks the payloads of a stored scan, or of a dataset, at each requested privacy level and
-    reports how much an attacker recovers. Takes --scan or --dataset, not both; without either it
-    uses the latest scan. Delivered by epic E37.
+    Attacks the payloads of a stored scan of TARGET, read from its egress ledger, or scans a
+    labelled dataset at each requested privacy level and attacks that. Takes --scan or --dataset,
+    not both; without either it uses the latest scan. A client scan has no labels, so its sector
+    inference and detection quality are not applicable.
+
+    Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an
+    original identifier is found in a payload.
     """
     if scan is not None and dataset is not None:
         raise UsageError("give --scan or --dataset, not both", code="scan_dataset_conflict")
-    if scan is not None:
-        check_scan(scan)
-    if dataset is not None:
-        check_dataset(dataset)
     levels = check_levels(level or [])
     attackers = check_names(attacker or [], option="--attacker")
-    _run(
+    if dataset is not None:
+        check_dataset(dataset)
+    else:
+        scan = check_scan(scan or "latest")
+        if levels or provider is not None:
+            raise UsageError(
+                "--level and --provider apply to --dataset; a stored scan has its own",
+                code="level_with_scan",
+            )
+        if not Path(target).is_dir():
+            raise UsageError(f"project directory does not exist: {target}", code="target_not_found")
+    if provider is not None:
+        check_names([provider], option="--provider")
+    report = _run(
         ctx,
         attribute="run_leakage_eval",
         feature="the leakage evaluation",
         epic="E37",
         arguments={
-            "scan": scan if scan is not None or dataset is not None else "latest",
+            "scan": scan,
             "dataset": dataset,
             "levels": levels,
             "attackers": attackers,
             "out": out,
+            "target": target,
+            "provider": provider,
+            "controls": _controls(ctx, accept=accept_egress),
+            "progress": get_output(ctx).info,
+        },
+        human=lambda console, data: _show_leakage(console, data, out),
+    )
+    if isinstance(report, dict) and report.get("zero_leak") is False:
+        raise PrivacyBlockError(
+            "the canary gate failed: a payload contains what must never leave",
+            code="canary_gate_failed",
+            hint="the report names the category and the ledger entries, never the value",
+        )
+
+
+def _show_techniques(console: Console, report: dict[str, Any], out: str | None) -> None:
+    console.print(
+        f"dataset {report.get('dataset')} at {report.get('level')}, "
+        f"provider {report.get('provider')}",
+        markup=False,
+    )
+    _table(
+        console,
+        report.get("techniques") or [],
+        {
+            "technique": "Technique",
+            "precision": "Precision",
+            "recall": "Recall",
+            "f1": "F1",
+            "f1_off": "F1 off",
+            "flip_rate": "Flips",
+            "disclosure": "Disclosure",
+            "characters": "Characters",
         },
     )
+    if report.get("note"):
+        console.print(report["note"], markup=False)
+    _files(console, report, out)
 
 
 @eval_app.command("techniques")
-def techniques_command(
+def techniques_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ctx: typer.Context,
-    out: Annotated[
+    dataset: Annotated[
+        str,
+        typer.Option("--dataset", metavar="NAME_OR_PATH", help="Labelled dataset to measure on."),
+    ] = "kavachbank",
+    provider: Annotated[
         str | None,
-        typer.Option(
-            "--out",
-            metavar="PATH",
-            help="Where to write the report (default docs/research/notes/"
-            "pseudonymisation-techniques.md).",
-        ),
+        typer.Option("--provider", metavar="ID", help="Provider to measure with (default mock)."),
     ] = None,
+    level: Annotated[
+        str | None,
+        typer.Option("--level", metavar="Lx", help="Privacy level to measure at (default L3)."),
+    ] = None,
+    out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
+    accept_egress: AcceptOption = False,
 ) -> None:
-    """Write the pseudonymisation technique report: one row per technique, measured or not.
+    """Measure what each pseudonymisation technique costs and buys.
 
-    Each row names the configuration of the technique's two arms and what it costs and buys; a
-    row says "not measured" until the detection harness has run both arms on a live provider.
+    Scans the dataset with each technique on and off, and reports precision, recall, F1, how many
+    verdicts flip and how much the visible text changes. With the mock provider only the pipeline
+    and the disclosure figures are meaningful. Writes files only with --out.
     """
+    check_dataset(dataset)
+    levels = check_levels([level] if level else [])
+    if provider is not None:
+        check_names([provider], option="--provider")
     _run(
         ctx,
         attribute="run_technique_report",
         feature="the technique report",
         epic="E26",
-        arguments={"out": out},
+        arguments={
+            "dataset": dataset,
+            "provider": provider,
+            "level": levels[0] if levels else None,
+            "out": out,
+            "controls": _controls(ctx, accept=accept_egress),
+            "progress": get_output(ctx).info,
+        },
+        human=lambda console, data: _show_techniques(console, data, out),
     )

@@ -6,6 +6,7 @@ schema_version: 1
 
 application:
   name: KavachBank
+  sector: banking
   description: >-
     A deliberately vulnerable retail-banking sample: savings and deposit accounts, fee and
     interest engines, loan scoring and fraud rules behind a Python API and a Node web front end.

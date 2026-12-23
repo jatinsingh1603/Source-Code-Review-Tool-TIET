@@ -71,8 +71,13 @@ DOCUMENTED = {
         "--scan", "--repo", "--project", "--issues", "--no-issues", "--board", "--no-board",
         "--dry-run", "--max-issues", "[target]",
     ],
-    "eval detection": ["--dataset", "--level", "--provider", "--out", "--limit"],
-    "eval leakage": ["--scan", "--dataset", "--level", "--attacker", "--out"],
+    "eval detection": [
+        "--dataset", "--level", "--provider", "--out", "--limit", "--accept-egress",
+    ],
+    "eval leakage": [
+        "--scan", "--dataset", "--level", "--provider", "--attacker", "--out", "--accept-egress",
+        "[TARGET]",
+    ],
     "demo": ["--fixture", "--out", "--keep-state"],
 }  # fmt: skip
 
@@ -171,8 +176,9 @@ def test_a_present_back_end_is_called_once_and_its_report_rendered(
     result = cli(case.words, cwd=project)
     assert result.exit_code == 0, result.stderr
     assert len(recorder.calls) == 1
-    # sync github renders its plan (create, update, close); the others print the report as is.
-    assert ("to create" if case.words == ["sync", "github"] else "synced") in result.stdout
+    # sync github renders its plan and eval leakage its gate; the others print the report as is.
+    shown = {"sync github": "to create", "eval leakage": "gate incomplete"}
+    assert shown.get(case.name, "synced") in result.stdout
     as_json = cli(["--json", *case.words], cwd=project)
     assert as_json.exit_code == 0
     assert as_json.json["data"] == {"synced": 3, "dry_run": False}
@@ -228,6 +234,27 @@ def test_sync_github_accepts_a_project_url(
     assert recorder.calls[0]["project"] == url
 
 
+def invocation(call: dict[str, Any]) -> Any:
+    """Take the loader inputs and the progress callback out of ``call``; return the inputs."""
+    assert callable(call.pop("progress"))
+    return call.pop("controls")
+
+
+def test_eval_passes_the_global_options_to_the_back_end(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    recorder = install(monkeypatch, CASES[1])
+    cli(
+        ["--offline", "--no-user-config", "--privacy-level", "L4", "--profile", "ci", TRUST,
+         "eval", "detection", "--dataset", "x"],
+        cwd=project,
+    )  # fmt: skip
+    controls = invocation(recorder.calls[0])
+    assert controls.overrides["llm"]["allow_remote"] is False
+    assert controls.level == "L4" and controls.profile == "ci"
+    assert controls.trust_project_config is True and controls.use_user_config is False
+
+
 def test_eval_detection_passes_the_parsed_arguments(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -241,6 +268,7 @@ def test_eval_detection_passes_the_parsed_arguments(
         cwd=project,
     )  # fmt: skip
     assert result.exit_code == 0, result.stderr
+    invocation(recorder.calls[0])
     assert recorder.calls == [
         {
             "dataset": "owasp-benchmark",
@@ -267,22 +295,68 @@ def test_eval_leakage_passes_the_parsed_arguments(
 ) -> None:
     recorder = install(monkeypatch, CASES[2])
     cli(["eval", "leakage"], cwd=project)
+    invocation(recorder.calls[0])
     assert recorder.calls[0] == {
         "scan": "latest", "dataset": None, "levels": [], "attackers": [], "out": None,
+        "target": ".", "provider": None,
+    }  # fmt: skip
+    recorder.calls.clear()
+    (project / "sub").mkdir()
+    cli(
+        ["eval", "leakage", "--scan", SCAN, "--attacker", "identifier", "--attacker",
+         "stitching", "--out", "leak", "sub"],
+        cwd=project,
+    )  # fmt: skip
+    invocation(recorder.calls[0])
+    assert recorder.calls[0] == {
+        "scan": SCAN, "dataset": None, "levels": [], "attackers": ["identifier", "stitching"],
+        "out": "leak", "target": "sub", "provider": None,
     }  # fmt: skip
     recorder.calls.clear()
     cli(
-        ["eval", "leakage", "--scan", SCAN, "--level", "L2", "--attacker", "recover-names",
-         "--attacker", "summarise", "--out", "leak.json"],
+        ["eval", "leakage", "--dataset", "canaries", "--level", "L2", "--provider", "lab"],
         cwd=project,
-    )  # fmt: skip
-    assert recorder.calls[0] == {
-        "scan": SCAN, "dataset": None, "levels": ["L2"],
-        "attackers": ["recover-names", "summarise"], "out": "leak.json",
+    )
+    call = recorder.calls[0]
+    assert call["scan"] is None and call["dataset"] == "canaries"
+    assert call["levels"] == ["L2"] and call["provider"] == "lab"
+
+
+def test_eval_leakage_exits_with_a_privacy_block_after_showing_a_failed_gate(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = {
+        "dataset": "toy", "scan": None, "payloads": 3, "zero_leak": False, "ablations": [],
+        "levels": [{"level": "L3", "sent": 3, "canary_hits": 2, "seq": [4, 9], "note": "gate"}],
+        "files": [],
     }  # fmt: skip
-    recorder.calls.clear()
-    cli(["eval", "leakage", "--dataset", "canaries"], cwd=project)
-    assert recorder.calls[0]["scan"] is None and recorder.calls[0]["dataset"] == "canaries"
+    fake_backend(monkeypatch, CASES[2].seam, lambda **_kwargs: report)
+    result = cli(["eval", "leakage", "--dataset", "toy"], cwd=project)
+    assert result.exit_code == 3
+    assert "error[canary_gate_failed]" in result.stderr
+    assert "4, 9" in result.stdout and "FAILED" in result.stdout
+    enveloped = cli(["--json", "eval", "leakage", "--dataset", "toy"], cwd=project)
+    assert enveloped.exit_code == 3 and enveloped.json["data"]["zero_leak"] is False
+
+
+@pytest.mark.parametrize(
+    ("words", "code"),
+    [
+        (["--dataset", "kavachbank", "--attacker", "nosuch"], "unknown_attacker"),
+        (["--dataset", "kavachbank", "--attacker", "llm"], "unknown_attacker"),
+        (["--level", "L2"], "level_with_scan"),
+        (["--provider", "mock"], "level_with_scan"),
+        (["no-such-directory"], "target_not_found"),
+        ([], "scan_not_found"),
+        (["--dataset", "no-such-dataset"], "dataset_not_found"),
+    ],
+)
+def test_eval_leakage_refuses_what_it_cannot_evaluate(
+    words: list[str], code: str, cli: Cli, project: Path
+) -> None:
+    result = cli(["eval", "leakage", *words], cwd=project)
+    assert result.exit_code == 2, result.stderr
+    assert f"error[{code}]" in result.stderr
 
 
 def test_demo_passes_the_parsed_arguments(
@@ -416,9 +490,9 @@ def test_what_looks_like_a_path() -> None:
 PAGE = Path(__file__).resolve().parents[3] / "docs" / "reference" / "cli-global-options.md"
 
 
-def test_the_reference_explains_the_deferred_commands() -> None:
+def test_the_reference_explains_the_commands_with_a_back_end() -> None:
     text = PAGE.read_text(encoding="utf-8")
-    section = text.split("## Commands delivered by later milestones", 1)[1]
+    section = text.split("## Commands with a separate back end", 1)[1]
     assert "backend_unavailable" in section
     for case in CASES:
         command = " ".join(case.words[:2]) if case.name != "demo" else "demo"

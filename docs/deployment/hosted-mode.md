@@ -103,7 +103,8 @@ verifies. Scans and their workspaces are kept until someone deletes them
 
 State three things and no more: what the server removes from code before it leaves (see the
 privacy levels), what is still disclosed (the sanitised payloads in the ledger, and everything
-above to the operator), and what was measured (the leakage evaluation of the scan). Do not
+above to the operator), and what was measured (the leakage evaluation of the scan:
+`codekavach eval leakage --scan ID` in the project directory). Do not
 describe hosted mode as hiding code from the operator: it does not.
 
 ## API and workers in separate processes

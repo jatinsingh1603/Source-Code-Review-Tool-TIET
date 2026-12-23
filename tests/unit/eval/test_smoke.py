@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from codekavach.eval.detection import run_detection
-from codekavach.eval.leakage import run_leakage
+from codekavach.eval.leakage import CANARIES, run_leakage
 
 
 def test_detection_smoke(tmp_path: Path) -> None:
@@ -19,13 +19,24 @@ def test_detection_smoke(tmp_path: Path) -> None:
     assert json.loads((tmp_path / "results.json").read_text())["kind"] == "detection"
 
 
+LEVELS = ("L1", "L2", "L4")
+
+
 def test_leakage_smoke_zero_leak(tmp_path: Path) -> None:
-    results = run_leakage(None, "kavachbank", ["L2", "L4"], [], str(tmp_path), ablations=False)
-    assert results["zero_leak"], "no canary may reach a payload at L2 or above"
-    assert (
-        results["levels"]["L4"]["payloads_sent"] == 0
-        or results["levels"]["L4"]["leakage_score"] < 5
-    )
-    assert results["levels"]["L2"]["canary"]["by_category"]["secret"]["checked"] > 0
-    text = (tmp_path / "results.json").read_text()
-    assert "zebraquartz" not in text and "hunter2hunter2" not in text
+    results = run_leakage(dataset="kavachbank", levels=LEVELS, out=str(tmp_path), ablations=False)
+    assert results["zero_leak"], "no planted value may reach a payload, L1 included"
+    for level in LEVELS:
+        gate = results["levels"][level]["canary"]
+        assert all(gate["by_category"][name]["checked"] for name in ("secret", "pii", "term"))
+    for level in ("L1", "L2"):
+        gate = results["levels"][level]["canary"]
+        assert gate["probe_payloads"] > 0, "the canary module must be in a payload to prove a thing"
+    l1, l2, l4 = (results["levels"][level] for level in LEVELS)
+    assert l1["identifier"]["subword_rate"] > 0.9
+    assert l2["identifier"]["subword_rate"] < 0.4
+    assert l1["privacy_score"] < l2["privacy_score"]
+    assert l4["payloads_sent"] > 0 and l4["privacy_score"] is None and l4["score_reason"]
+    text = "".join(p.read_text() for p in tmp_path.iterdir())
+    for canary in CANARIES:
+        assert canary.value not in text
+    assert "hunter2hunter2" not in text

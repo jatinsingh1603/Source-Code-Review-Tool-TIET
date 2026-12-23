@@ -16,25 +16,37 @@ Supported layouts, detected from the directory:
 * ``juliet`` - files named ``CWE<number>_<name>__<variant>.<ext>`` (every such file is a labelled
   "bad" case at file level; ``*_good*`` names are safe controls).
 
+Each loader declares in ``Dataset.truth_files`` which files hold the answers, and in ``tell_tales``
+which names and comments of the code give them away, so that the scanned copy contains neither.
 Datasets are only ever read from local directories; nothing is downloaded here.
 """
 
 import csv
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, Literal
 
 import yaml
 
 from codekavach.core.resources import checkout_root, shipped_dir
+from codekavach.eval.decontaminate import TellTales, juliet_tell_tales, owasp_tell_tales
+from codekavach.eval.errors import EvaluationError
 
 Kind = Literal["vulnerability", "safe"]
 TRUTH_FILE: Final = "ground-truth.json"
 MANIFEST: Final = Path("ground-truth") / "manifest.yaml"
 NEGATIVES: Final = Path("ground-truth") / "negative_controls.yaml"
 TERMS: Final = Path("ground-truth") / "terms.txt"
+# Written beside a corpus by the cache and the label audit; never part of the code under test.
+RECORD_FILES: Final = (
+    "SOURCE.json",
+    "LICENCE.txt",
+    "ground-truth.jsonl",
+    "ground-truth.jsonl.sha256",
+    "label-audit.jsonl",
+)
 SOURCE_SUFFIXES: Final = frozenset(
     {".py", ".js", ".ts", ".java", ".go", ".rb", ".php", ".cs", ".c", ".cpp", ".kt"}
 )
@@ -54,8 +66,11 @@ LANGUAGE_BY_SUFFIX: Final = {
 _JULIET: Final = re.compile(r"^CWE(\d+)_.*?(?:__)?(.*)\.[A-Za-z]+$")
 
 
-class DatasetError(ValueError):
+class DatasetError(EvaluationError):
     """A dataset could not be found or its ground truth is malformed."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, code="dataset_not_found")
 
 
 @dataclass(frozen=True)
@@ -94,6 +109,18 @@ class Dataset:
     canaries: list[Canary] = field(default_factory=list)
     synthetic: bool = False
     description: str = ""
+    sector: str | None = None
+    """The business sector the code belongs to, when the ground truth states it."""
+    truth_files: tuple[str, ...] = ()
+    """Files and directories, relative to ``root``, that hold answers: never scanned."""
+    tell_tales: TellTales = field(default_factory=TellTales)
+
+    def is_truth(self, relative: str) -> bool:
+        """Whether ``relative`` is, or lies below, a declared truth file or a corpus record."""
+        return any(
+            relative == name or relative.startswith(f"{name}/")
+            for name in (*self.truth_files, *RECORD_FILES)
+        )
 
     @property
     def vulnerabilities(self) -> list[TruthItem]:
@@ -109,7 +136,7 @@ class Dataset:
             for p in self.root.rglob("*")
             if p.is_file()
             and p.suffix.lower() in SOURCE_SUFFIXES
-            and "ground-truth" not in p.parts
+            and not self.is_truth(p.relative_to(self.root).as_posix())
             and "node_modules" not in p.parts
         )
 
@@ -120,15 +147,7 @@ class Dataset:
         keep = self.vulnerabilities[:limit]
         files = {t.file for t in keep}
         controls = [t for t in self.controls if t.file in files]
-        return Dataset(
-            self.name,
-            self.root,
-            self.layout,
-            [*keep, *controls],
-            self.canaries,
-            self.synthetic,
-            self.description,
-        )
+        return replace(self, truth=[*keep, *controls])
 
 
 def _checkout() -> list[Path]:
@@ -208,6 +227,8 @@ def _load_json(root: Path) -> Dataset:
         canaries,
         bool(data.get("synthetic", False)),
         str(data.get("description", "")),
+        sector=_sector(data.get("sector")),
+        truth_files=(TRUTH_FILE,),
     )
 
 
@@ -227,12 +248,13 @@ def _load_manifest(root: Path) -> Dataset:
     canaries: list[Canary] = []
     terms = root / TERMS
     if terms.is_file():
-        secret_like = re.compile(r"[A-Z0-9/+=_-]{12,}|://|BEGIN |@")
+        # The file lists every planted value; the manifest says which of them are business terms.
+        # Everything else is a planted secret, whatever it looks like.
+        business = {str(term) for term in manifest.get("business_domain_dictionary", [])}
         for line in terms.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
-                kind: Literal["secret", "term"] = "secret" if secret_like.search(line) else "term"
-                canaries.append(Canary(line, kind))
+                canaries.append(Canary(line, "term" if line in business else "secret"))
     seed = root / "fixtures" / "seed" / "customers.json"
     if seed.is_file():
         for value in _string_leaves(json.loads(seed.read_text(encoding="utf-8"))):
@@ -247,7 +269,14 @@ def _load_manifest(root: Path) -> Dataset:
         _dedupe(canaries),
         True,
         str(app.get("description", "")).strip(),
+        sector=_sector(app.get("sector")),
+        # The cassettes are recorded answers about the planted vulnerabilities.
+        truth_files=("ground-truth", "cassettes"),
     )
+
+
+def _sector(value: object) -> str | None:
+    return str(value).strip().lower() or None if value is not None else None
 
 
 def _string_leaves(node: object) -> list[str]:
@@ -291,7 +320,22 @@ def _load_owasp_benchmark(root: Path) -> Dataset:
             )
     if not truth:
         raise DatasetError(f"{csv_file.name} lists no test case present under {root}")
-    return Dataset(root.name, root, "owasp-benchmark", truth, [], False, "OWASP Benchmark layout")
+    # The suite ships the answers three times: the expected-results tables, one metadata file per
+    # test case, and the scorecards made from them.
+    answers = [p.name for p in root.glob("expectedresults-*")]
+    answers += [p.relative_to(root).as_posix() for p in root.rglob("BenchmarkTest*.xml")]
+    answers += [name for name in ("results", "scorecard") if (root / name).is_dir()]
+    return Dataset(
+        root.name,
+        root,
+        "owasp-benchmark",
+        truth,
+        [],
+        False,
+        "OWASP Benchmark layout",
+        truth_files=tuple(sorted(answers)),
+        tell_tales=owasp_tell_tales([item.cls for item in truth]),
+    )
 
 
 def _load_juliet(root: Path) -> Dataset:
@@ -308,4 +352,14 @@ def _load_juliet(root: Path) -> Dataset:
         truth.append(
             TruthItem(path.stem, int(match.group(1)), str(path.relative_to(root)), 0, kind, "")
         )
-    return Dataset(root.name, root, "juliet", truth, [], False, "Juliet layout")
+    return Dataset(
+        root.name,
+        root,
+        "juliet",
+        truth,
+        [],
+        False,
+        "Juliet layout",
+        truth_files=("manifest.xml",),  # the published flaw list
+        tell_tales=juliet_tell_tales(),
+    )

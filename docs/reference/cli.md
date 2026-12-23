@@ -654,7 +654,7 @@ Global options apply.
 
 Measure detection quality (precision, recall) on a benchmark dataset.
 
-Runs the scan on a labelled dataset at each requested privacy level and with each requested provider, and compares the findings with the labels. Delivered by epic E36.
+Runs the scan on a labelled dataset at each requested privacy level and with each requested provider, and compares the findings with the labels. Without --provider it uses the mock provider. Without --level it uses L1 to L4, but only the configured level when a dataset that is not synthetic would go to a remote provider. A remote provider needs consent, as for scan.
 
 ```text
 Usage: codekavach eval detection [OPTIONS]
@@ -667,8 +667,9 @@ Usage: codekavach eval detection [OPTIONS]
 | `--dataset` | NAME_OR_PATH | required | Benchmark dataset to evaluate on. |
 | `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). |
 | `--provider` | ID (repeatable) |  | Provider to evaluate; repeat for several. |
-| `--out` | PATH |  | Where to write the results. |
+| `--out` | PATH |  | Directory to write the results to. |
 | `--limit` | INTEGER >= 1 |  | Evaluate at most this many cases. |
+| `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
 
 Global options apply.
 
@@ -676,11 +677,19 @@ Global options apply.
 
 Measure what a curious provider could reconstruct from the prepared payloads.
 
-Attacks the payloads of a stored scan, or of a dataset, at each requested privacy level and reports how much an attacker recovers. Takes --scan or --dataset, not both; without either it uses the latest scan. Delivered by epic E37.
+Attacks the payloads of a stored scan of TARGET, read from its egress ledger, or scans a labelled dataset at each requested privacy level and attacks that. Takes --scan or --dataset, not both; without either it uses the latest scan. A client scan has no labels, so its sector inference and detection quality are not applicable.
+
+Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an original identifier is found in a payload.
 
 ```text
-Usage: codekavach eval leakage [OPTIONS]
+Usage: codekavach eval leakage [OPTIONS] [TARGET]
 ```
+
+**Arguments**
+
+| Argument | Type | Default | Description |
+|---|---|---|---|
+| `[TARGET]` | [TARGET] | . | Project whose stored scan to attack. |
 
 **Options**
 
@@ -688,17 +697,19 @@ Usage: codekavach eval leakage [OPTIONS]
 |---|---|---|---|
 | `--scan` | [SCAN_ID\|latest] |  | A stored scan to attack. |
 | `--dataset` | NAME_OR_PATH |  | A dataset to prepare and attack. |
-| `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). |
-| `--attacker` | NAME (repeatable) |  | Attack to run; repeat for several. |
-| `--out` | PATH |  | Where to write the results. |
+| `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). Only with --dataset. |
+| `--provider` | ID |  | Provider of the scans of a dataset. |
+| `--attacker` | NAME (repeatable) |  | Attack to run: canary, identifier, inference or stitching; repeat for several. |
+| `--out` | PATH |  | Directory to write the results to. |
+| `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
 
 Global options apply.
 
 ## codekavach eval techniques
 
-Write the pseudonymisation technique report: one row per technique, measured or not.
+Measure what each pseudonymisation technique costs and buys.
 
-Each row names the configuration of the technique's two arms and what it costs and buys; a row says "not measured" until the detection harness has run both arms on a live provider.
+Scans the dataset with each technique on and off, and reports precision, recall, F1, how many verdicts flip and how much the visible text changes. With the mock provider only the pipeline and the disclosure figures are meaningful. Writes files only with --out.
 
 ```text
 Usage: codekavach eval techniques [OPTIONS]
@@ -708,7 +719,11 @@ Usage: codekavach eval techniques [OPTIONS]
 
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
-| `--out` | PATH |  | Where to write the report (default docs/research/notes/pseudonymisation-techniques.md). |
+| `--dataset` | NAME_OR_PATH | kavachbank | Labelled dataset to measure on. |
+| `--provider` | ID |  | Provider to measure with (default mock). |
+| `--level` | Lx |  | Privacy level to measure at (default L3). |
+| `--out` | PATH |  | Directory to write the results to. |
+| `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
 
 Global options apply.
 

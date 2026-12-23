@@ -319,6 +319,7 @@ def ensure_egress_consent(
     level: PrivacyLevel,
     accept: bool,
     interactive: bool = True,
+    settings: Settings | None = None,
 ) -> EgressConsent:
     """Establish consent for this run or refuse it.
 
@@ -326,14 +327,15 @@ def ensure_egress_consent(
     ``CODEKAVACH_ACCEPT_EGRESS=1``, which store nothing; a question on a terminal, which stores a
     grant on yes; otherwise the refusal. With ``interactive=False`` the question is never asked
     and nothing is stored (``doctor`` diagnoses and changes nothing): without a grant, the flag or
-    the variable the result is the refusal.
+    the variable the result is the refusal. ``settings`` replaces the settings of the invocation
+    for a command that runs under others (an evaluation arm).
 
     Raises:
         PrivacyBlockError: ``consent_required``, or ``consent_downgrade_required`` when a grant
             exists only at a stricter level (exit 3); nothing has run.
     """
-    cli_ctx = get_context(ctx)
-    if not consent_required(provider, cli_ctx.settings):
+    effective = get_context(ctx).settings if settings is None else settings
+    if not consent_required(provider, effective):
         return EgressConsent("not-required")
     store = ConsentStore.load(os.environ)
     if find_grant(store, provider_id, provider, level) is not None:
@@ -349,7 +351,7 @@ def ensure_egress_consent(
         raise refusal(provider_id, level)
     get_err_console().print(
         consent_summary(
-            provider_id=provider_id, provider=provider, settings=cli_ctx.settings, level=level
+            provider_id=provider_id, provider=provider, settings=effective, level=level
         )
     )
     if not confirm(ctx, question(provider_id, provider, level)):

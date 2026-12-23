@@ -62,7 +62,7 @@ L4 is not "leaks nothing". A provider that receives L4 payloads learns:
 
 On the KavachBank fixture an L4 payload is often longer in characters than the L3 slice for the same candidate, because each fact and the question are written out in words. The difference is what is sent, not how much: L4 carries vocabulary words and public API names, and no identifier, literal or line of the project's code.
 
-The leakage harness (`codekavach eval leakage`) counts no code coverage for an L4 payload, because none of its lines comes from the code. Its identifier check would otherwise match a few vocabulary and question words that are also common identifier names in the fixture (`file`, `path`, `source`, `statement`); on KavachBank no project-defined identifier appears in an L4 payload.
+The leakage evaluation (`codekavach eval leakage`) counts no code coverage for an L4 payload, because none of its lines comes from the code, and reports identifier recovery as not applicable for the same reason: a payload of vocabulary words and question text has no identifier to recover, and matching those words (`file`, `path`, `source`) against the project's names would measure the vocabulary. An L4 run therefore has no privacy score. What does apply is the canary gate: on KavachBank no planted secret, personal datum, business term or original identifier appears in an L4 payload.
 
 ## Comparing L4 with L3
 

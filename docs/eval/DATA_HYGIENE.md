@@ -40,3 +40,22 @@ assumed 1.0, and that figure is carried into the dataset table of any result.
 File names that encode the answer (Juliet's `bad` and `goodG2B`), expected-results tables and
 patch diffs are ground truth. They are read by the evaluation harness only, never by
 `codekavach.llm`, and a test keeps the LLM package from importing the ground-truth module.
+
+The harness scans a copy of the dataset (`codekavach.eval.scanrun.copy_dataset`), and the copy has
+no answers in it:
+
+- Each layout declares its truth files: `ground-truth.json`; the `ground-truth/` and `cassettes/`
+  directories; OWASP Benchmark's `expectedresults-*` tables, per-case metadata XML, `results/` and
+  `scorecard/`; Juliet's `manifest.xml`. They are left out, and so are the records the dataset
+  cache writes beside a corpus (`SOURCE.json`, `LICENCE.txt`, `ground-truth.jsonl` and its
+  checksum, `label-audit.jsonl`).
+- For OWASP Benchmark and Juliet, case ids, `good` and `bad` function names and the category in a
+  servlet path are replaced, in the code and in file names, by a neutral name derived from their
+  hash. Comments that mark the flaw or the fix are blanked. Lines do not move, so labels stay
+  valid, and findings are matched under the dataset's own paths. Every arm sees the same copy.
+
+This changes what an engine or a model sees compared with a scan of the published suite, so results
+are comparable between CodeKavach arms, not with scorecards of tools that saw the original names.
+
+`tests/security/test_eval_ground_truth.py` walks every payload of a run on each layout and fails on
+an item id, an expected-results line or a case id.

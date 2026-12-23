@@ -1,19 +1,31 @@
 
- Usage: codekavach eval leakage [OPTIONS]
+ Usage: codekavach eval leakage [OPTIONS] [TARGET]
 
  Measure what a curious provider could reconstruct from the prepared payloads.
 
- Attacks the payloads of a stored scan, or of a dataset, at each requested privacy level and
- reports how much an attacker recovers. Takes --scan or --dataset, not both; without either it
- uses the latest scan. Delivered by epic E37.
+ Attacks the payloads of a stored scan of TARGET, read from its egress ledger, or scans a
+ labelled dataset at each requested privacy level and attacks that. Takes --scan or --dataset,
+ not both; without either it uses the latest scan. A client scan has no labels, so its sector
+ inference and detection quality are not applicable.
 
+ Exits with code 3 when a secret, personal datum, listed business term or, from L2 up, an
+ original identifier is found in a payload.
+
+╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
+│   [TARGET]      <str>  Project whose stored scan to attack. [default: .]                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan              [SCAN_ID|latest]  A stored scan to attack.                                   │
-│ --dataset           NAME_OR_PATH      A dataset to prepare and attack.                           │
-│ --level             Lx                Privacy level to evaluate; repeat for several (L0 to L4).  │
-│ --attacker          NAME              Attack to run; repeat for several.                         │
-│ --out               PATH              Where to write the results.                                │
-│ --help      -h                        Show this message and exit.                                │
+│ --scan                   [SCAN_ID|latest]  A stored scan to attack.                              │
+│ --dataset                NAME_OR_PATH      A dataset to prepare and attack.                      │
+│ --level                  Lx                Privacy level to evaluate; repeat for several (L0 to  │
+│                                            L4). Only with --dataset.                             │
+│ --provider               ID                Provider of the scans of a dataset.                   │
+│ --attacker               NAME              Attack to run: canary, identifier, inference or       │
+│                                            stitching; repeat for several.                        │
+│ --out                    PATH              Directory to write the results to.                    │
+│ --accept-egress                            Approve sending the dataset's sanitised payloads to   │
+│                                            the remote provider.                                  │
+│ --help           -h                        Show this message and exit.                           │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
@@ -22,7 +34,6 @@
 │                                                             or ci).                              │
 │ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
 │                                                             go below the configured floor.       │
-│ --provider                      <str>                       LLM provider id to use.              │
 │ --model                         <str>                       Model of the selected provider.      │
 │ --offline                                                   Open no connection outside this      │
 │                                                             machine (no remote provider or       │

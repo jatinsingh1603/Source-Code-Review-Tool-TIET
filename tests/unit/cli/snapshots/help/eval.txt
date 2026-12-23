@@ -42,5 +42,5 @@
 ╭─ Commands ───────────────────────────────────────────────────────────────────────────────────────╮
 │ detection   Measure detection quality (precision, recall) on a benchmark dataset.                │
 │ leakage     Measure what a curious provider could reconstruct from the prepared payloads.        │
-│ techniques  Write the pseudonymisation technique report: one row per technique, measured or not. │
+│ techniques  Measure what each pseudonymisation technique costs and buys.                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
