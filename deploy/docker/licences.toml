@@ -40,6 +40,12 @@ mode = "bundled"
 hosted = true
 verdict = "INSIGHTS 6.1 trap 13: data/ with SOURCES.yaml notices; identifiers and titles only"
 
+[components.swagger-ui]
+licence = "Apache-2.0"
+mode = "bundled"
+hosted = true
+verdict = "swagger-ui-dist 5.36.0, unmodified; licence and notice in src/codekavach/server/static/swagger-ui"
+
 [components.kavachbank]
 licence = "MIT"
 mode = "bundled"

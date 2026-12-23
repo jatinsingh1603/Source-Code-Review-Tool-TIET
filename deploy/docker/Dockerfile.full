@@ -61,7 +61,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 RUN set -eu; mkdir -p /licence-gate/present; \
     /app/.venv/bin/python -c "import tree_sitter_language_pack as p; p.get_parser('python')"; \
     cd /licence-gate/present; \
-    touch codekavach tree-sitter-grammars mapping-data rules-mit kavachbank report-libraries
+    touch codekavach tree-sitter-grammars mapping-data rules-mit swagger-ui kavachbank report-libraries
 
 # --------------------------------------------------------------------------------------------
 # Stage: Python engines, one virtualenv each so their dependencies never meet CodeKavach's

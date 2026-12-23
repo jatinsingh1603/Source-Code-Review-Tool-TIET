@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from codekavach.core.log import get_logger
+from codekavach.server.api_docs import install_api_docs
 from codekavach.server.config import ServerConfig
 from codekavach.server.errors import install_handlers
 from codekavach.server.middleware import install_log_redaction, install_middleware
@@ -113,8 +114,8 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
         title="CodeKavach API",
         version="1.0",
         description="Privacy-preserving, LLM-assisted secure source code review.",
-        docs_url="/api/docs",
-        redoc_url="/api/redoc",
+        docs_url=None,  # install_api_docs serves the bundled copy; FastAPI's pages use a CDN
+        redoc_url=None,
         openapi_url="/api/openapi.json",
         lifespan=lifespan,
     )
@@ -134,5 +135,6 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
             allow_headers=["Authorization", "Content-Type", "Last-Event-ID", "X-Request-ID"],
         )
     app.include_router(_api_router())
+    install_api_docs(app)
     _mount_ui(app, server.config.ui_dir)
     return app

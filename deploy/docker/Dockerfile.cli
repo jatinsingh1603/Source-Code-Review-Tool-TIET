@@ -52,7 +52,8 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 RUN set -eu; mkdir -p /licence-gate/present; \
     /app/.venv/bin/python -c "import tree_sitter_language_pack as p; p.get_parser('python')"; \
     touch /licence-gate/present/codekavach /licence-gate/present/tree-sitter-grammars \
-          /licence-gate/present/mapping-data /licence-gate/present/rules-mit
+          /licence-gate/present/mapping-data /licence-gate/present/rules-mit \
+          /licence-gate/present/swagger-ui
 
 # --------------------------------------------------------------------------------------------
 # Stage: licence gate (fails the build, never warns)

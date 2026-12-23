@@ -234,9 +234,9 @@ Not fixed:
   history and in the log of any proxy in front of the server.
 - **No TLS in the server itself (low).** `codekavach serve` speaks plain HTTP and sends HSTS only
   when the request scheme is https; a deployment needs a TLS-terminating proxy.
-- **The interactive API pages have no Content-Security-Policy (low).** `/api/docs` and
-  `/api/redoc` load their scripts from a public CDN and are served without a CSP; they and
-  `/api/openapi.json` are readable without a token, so the route list is public.
+- **The route list is public (low).** `/api/docs` and `/api/openapi.json` are readable without a
+  token. The page uses the bundled Swagger UI under a Content-Security-Policy that allows this
+  server only; it shows routes and schemas, never data.
 - **Report rendering is on demand and unthrottled (low).** Any role with `report:read` (a viewer
   included) can request the PDF of every scan; one PDF of the sample took tens of seconds of CPU on
   the test machine, and there is no per-user rate limit on API calls other than login.

@@ -13,7 +13,7 @@ repos:
       - id: trailing-whitespace
         # Issue templates keep "- [ ] " and "Blocked by: " as fill-in prompts; vendored
         # scripts stay byte for byte as published.
-        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/|docs/assets/javascripts/vendor/)
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/|\.github/ISSUE_TEMPLATE/|docs/assets/javascripts/vendor/|src/codekavach/server/static/swagger-ui/)
       - id: mixed-line-ending
         args: [--fix=lf]
         exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
@@ -32,7 +32,8 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=512]
         # Generated sample reports (E31): the PDF and HTML of the KavachBank run exceed the limit.
-        exclude: ^docs/samples/
+        # Swagger UI: the unmodified upstream bundle behind /api/docs (1.8 MB).
+        exclude: ^(docs/samples/|src/codekavach/server/static/swagger-ui/)
       - id: check-executables-have-shebangs
       - id: detect-private-key
         exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)

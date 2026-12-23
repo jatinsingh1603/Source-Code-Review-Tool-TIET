@@ -4,13 +4,15 @@ Owning epic: E32.
 
 API responses get ``Content-Security-Policy: default-src 'none'; frame-ancestors 'none'``,
 ``X-Content-Type-Options: nosniff``, ``Referrer-Policy: no-referrer``, ``X-Frame-Options: DENY``
-and, when authenticated, ``Cache-Control: no-store``. The dashboard's static pages get a CSP that
-allows their own scripts and styles only. Request bodies above the limit are refused with 413
-before they are read; a body sent without ``Content-Length`` (chunked) is counted as it arrives
-and refused once it passes the same limit. API requests are rate limited per caller and per client
-address (``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
-``Retry-After``. The ``access_token`` query parameter is redacted from
-the access log.
+and ``Cache-Control: no-store``. The dashboard's static pages and the API documentation page get a
+CSP that allows their own scripts and styles only; no policy names another host.
+
+Request bodies above the limit are refused with 413 before they are read; a body sent without
+``Content-Length`` (chunked) is counted as it arrives and refused once it passes the same limit.
+API requests are rate limited per caller and per client address
+(``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
+``Retry-After``. The ``access_token`` query parameter and the query of a sign-in callback are
+redacted from the access log.
 """
 
 import hashlib
@@ -27,12 +29,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 API_CSP: Final = "default-src 'none'; frame-ancestors 'none'"
 UI_CSP: Final = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' "
-    "https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; "
-    "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' blob:; "
-    "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; "
+    "frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 )
-DOCS_PATHS: Final = ("/api/docs", "/api/redoc", "/api/openapi.json")
+# The API documentation page: its own bundled script, the schema of this server, nothing else.
+# Swagger UI sets style attributes from script and draws its icons from data: URLs.
+DOCS_CSP: Final = (
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+    "form-action 'none'"
+)
+DOCS_PATH: Final = "/api/docs"
 
 
 _TOKEN_PARAM: Final = re.compile(r"(?i)(access_token=)[^&\s\"]*")
@@ -170,7 +178,9 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
         headers.setdefault("Referrer-Policy", "no-referrer")
         headers.setdefault("X-Frame-Options", "DENY")
         headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-        if path.startswith("/api/") and not path.startswith(DOCS_PATHS):
+        if path == DOCS_PATH or path.startswith(f"{DOCS_PATH}/"):
+            headers.setdefault("Content-Security-Policy", DOCS_CSP)
+        elif path.startswith("/api/"):
             headers.setdefault("Content-Security-Policy", API_CSP)
             if (
                 "authorization" in request.headers
@@ -180,7 +190,7 @@ def install_middleware(app: FastAPI, *, max_body_bytes: int) -> None:
                 headers["Cache-Control"] = "no-store"
             else:
                 headers.setdefault("Cache-Control", "no-store")
-        elif not path.startswith(DOCS_PATHS):
+        else:
             headers.setdefault("Content-Security-Policy", UI_CSP)
         if request.url.scheme == "https":
             headers.setdefault("Strict-Transport-Security", "max-age=31536000")
