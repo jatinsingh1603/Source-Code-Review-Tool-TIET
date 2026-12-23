@@ -9,15 +9,23 @@ origin (``param:<index>``) and runs the ordinary propagation of ``propagate.py``
 summary is exactly as precise as the intraprocedural engine and inherits its sanitiser and
 narrowing model. ``param_to_param`` (a callee storing one argument into another, by writing
 below the parameter or through a container mutator) is read from the exit state of the same run.
+
+A method also reads and writes the object it is called on. Each attribute the method reads is
+seeded with an origin of its own (``self:<attribute>``), and ``attribute_flows`` records what the
+method leaves in the attributes, so a value a constructor stores is still tainted when another
+method of the same object uses it.
 """
 
 from dataclasses import dataclass, replace
 from typing import Final
 
 from codekavach.analysis.taint.catalogue import Binding, SinkMatch
-from codekavach.analysis.taint.ir import IRFunction
+from codekavach.analysis.taint.defuse import reads_of
+from codekavach.analysis.taint.ir import Call, IRFunction
 from codekavach.analysis.taint.propagate import (
+    ATTRIBUTE_PREFIX,
     PARAM_PREFIX,
+    Analysis,
     Budget,
     FlowWitness,
     Seed,
@@ -28,14 +36,18 @@ from codekavach.analysis.taint.state import Step
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "1"
-SKIPPED_PARAMS: Final = frozenset({"self", "cls"})
+SUMMARY_VERSION: Final = "2"
 MAX_REACHES: Final = 32
+RECEIVER: Final = -1
 
 
 @dataclass(frozen=True, slots=True)
 class SinkReach:
-    """Parameter ``param`` reaches ``sink`` at ``location``, ``depth`` calls below the callee."""
+    """Parameter ``param`` reaches ``sink`` at ``location``, ``depth`` calls below the callee.
+
+    When ``attribute`` is set it is that attribute of the receiver which reaches the sink, and
+    ``param`` is ``RECEIVER``.
+    """
 
     param: int
     sink: SinkMatch
@@ -46,12 +58,30 @@ class SinkReach:
     uncertain: bool = False
     depth: int = 0
     symbol: str | None = None
+    attribute: str | None = None
 
     @property
     def key(self) -> str:
         """Identity of the sink occurrence, used to deduplicate paths to the same sink."""
         loc = self.location
         return f"{self.sink.entry.id}@{loc.path}:{loc.start_line}:{loc.start_col}"
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class AttributeFlow:
+    """Taint a method moves into or out of the attributes of its receiver.
+
+    Exactly one of ``param``, ``attribute`` and ``label`` (a source the method reads itself) says
+    where the value comes from. ``target`` is the attribute it is stored in, or empty when an
+    attribute is returned.
+    """
+
+    param: int = RECEIVER
+    attribute: str = ""
+    label: str = ""
+    target: str = ""
+    cleared: tuple[str, ...] = ()
+    uncertain: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +96,8 @@ class FunctionSummary:
     source_to_return: frozenset[str] = frozenset()
     param_to_param: frozenset[tuple[int, int]] = frozenset()
     sanitises: tuple[tuple[int, str], ...] = ()
+    attribute_flows: tuple[AttributeFlow, ...] = ()
+    rest: int | None = None  # the index of a ``*args`` parameter
     degraded: bool = False
     reason: str | None = None
 
@@ -73,10 +105,11 @@ class FunctionSummary:
         """The parts a fixed-point iteration compares: relations, not the chains inside them."""
         return (
             self.param_to_return,
-            tuple(sorted((r.param, r.key) for r in self.param_to_sink)),
+            tuple(sorted((r.param, r.attribute or "", r.key) for r in self.param_to_sink)),
             self.source_to_return,
             self.param_to_param,
             self.sanitises,
+            self.attribute_flows,
             self.degraded,
         )
 
@@ -86,16 +119,89 @@ class FunctionSummary:
         return replace(self, param_to_return=every, degraded=True, reason=reason)
 
 
+def _param_of(origin: str) -> int | None:
+    """The parameter index of a seeded origin (``param:2@4:0``)."""
+    if not origin.startswith(PARAM_PREFIX):
+        return None
+    index = origin[len(PARAM_PREFIX) : origin.index("@")]
+    return int(index) if index.isdigit() else None
+
+
+def _attribute_of(origin: str) -> str | None:
+    """The receiver attribute of a seeded origin (``self:path@4:0``)."""
+    if not origin.startswith(ATTRIBUTE_PREFIX):
+        return None
+    return origin[len(ATTRIBUTE_PREFIX) : origin.rindex("@")]
+
+
+def _attributes_read(
+    function: IRFunction, receiver: str, lookup: SummaryLookup | None
+) -> list[str]:
+    """The attributes of ``receiver`` the function or a method it calls on it reads, sorted."""
+    found: set[str] = set()
+    for block in function.blocks:
+        for stmt in block.stmts:
+            for place in reads_of(stmt):
+                if place.base == receiver and place.steps and place.steps[0].startswith("."):
+                    found.add(place.steps[0][1:])
+            callee = lookup(stmt, function) if lookup and isinstance(stmt, Call) else None
+            if callee is None or callee.receiver is None or callee.receiver.base != receiver:
+                continue
+            if not callee.receiver.steps:  # self.other(): it reads attributes of the same object
+                summary = callee.summary
+                found.update(reach.attribute for reach in summary.param_to_sink if reach.attribute)
+                found.update(flow.attribute for flow in summary.attribute_flows if flow.attribute)
+    return sorted(found)
+
+
+def _attribute_flows(analysis: Analysis, receiver: str) -> tuple[AttributeFlow, ...]:
+    """What the function leaves in the attributes of ``receiver`` and returns from them."""
+    found: set[AttributeFlow] = set()
+    for origin, fact in analysis.returns.items():
+        attribute = _attribute_of(origin)
+        if attribute is not None:
+            found.add(
+                AttributeFlow(
+                    attribute=attribute,
+                    cleared=tuple(sorted(fact.cleared)),
+                    uncertain=fact.uncertain,
+                )
+            )
+    for place, facts in analysis.exit_state.entries.values():
+        if place.base != receiver or not place.steps or not place.steps[0].startswith("."):
+            continue
+        target = place.steps[0][1:]
+        for origin, fact in facts.items():
+            attribute, param = _attribute_of(origin), _param_of(origin)
+            if attribute == target:
+                continue
+            seeded = attribute is not None or param is not None
+            for label in ("",) if seeded else sorted(fact.labels):
+                found.add(
+                    AttributeFlow(
+                        param=RECEIVER if param is None else param,
+                        attribute=attribute or "",
+                        label=label,
+                        target=target,
+                        cleared=tuple(sorted(fact.cleared)),
+                        uncertain=fact.uncertain,
+                    )
+                )
+    return tuple(sorted(found))[:MAX_REACHES]
+
+
 def _restamp(steps: tuple[Step, ...], symbol: str) -> tuple[Step, ...]:
     return tuple(replace(step, symbol=step.symbol or symbol) for step in steps)
 
 
 def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
-    index = flow.origin[len(PARAM_PREFIX) : flow.origin.index("@")]
-    if not index.isdigit():
+    param = _param_of(flow.origin)
+    attribute = _attribute_of(flow.origin)
+    if param is None and attribute is None:
         return None
     return SinkReach(
-        param=int(index),
+        param=RECEIVER if param is None else param,
+        attribute=attribute,
         sink=flow.sink,
         location=flow.sink_location,
         callee=flow.sink_callee,
@@ -107,7 +213,7 @@ def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
     )
 
 
-def compute_summary(  # noqa: PLR0912
+def compute_summary(
     function: IRFunction,
     binding: Binding,
     *,
@@ -115,66 +221,64 @@ def compute_summary(  # noqa: PLR0912
     lookup: SummaryLookup | None,
     block_unknown: bool = False,
     key: str | None = None,
+    receiver: str | None = None,
 ) -> FunctionSummary:
-    """The summary of ``function``, from one propagation with every parameter seeded."""
+    """The summary of ``function``, from one propagation with every parameter seeded.
+
+    ``receiver`` is the name a method uses for its object (``self``, ``this``).
+    """
     symbol = key or function.qualname
     if not function.is_analysed:
         return FunctionSummary(symbol, function.params, degraded=True, reason="function skipped")
     seeds: dict[str, Seed] = {
-        name: (f"{PARAM_PREFIX}{index}", "param", f"parameter {name}")
+        name: Seed(f"{PARAM_PREFIX}{index}", "param", f"parameter {name}")
         for index, name in enumerate(function.params)
-        if name not in SKIPPED_PARAMS
+        if name != receiver
     }
-    if not seeds:
-        analysis = analyse(
-            function,
-            binding,
-            budget=Budget.of(settings.timeout_seconds),
-            settings=settings,
-            lookup=lookup,
-            block_unknown=block_unknown,
-        )
-    else:
-        analysis = analyse(
-            function,
-            binding,
-            budget=Budget.of(settings.timeout_seconds),
-            settings=settings,
-            seeds=seeds,
-            lookup=lookup,
-            block_unknown=block_unknown,
-        )
-    best: dict[tuple[int, str], SinkReach] = {}
+    if receiver is not None:
+        seeds |= {
+            f"{receiver}.{name}": Seed(f"{ATTRIBUTE_PREFIX}{name}", "param", "attribute")
+            for name in _attributes_read(function, receiver, lookup)
+        }
+    analysis = analyse(
+        function,
+        binding,
+        budget=Budget.of(settings.timeout_seconds),
+        settings=settings,
+        seeds=seeds,
+        lookup=lookup,
+        block_unknown=block_unknown,
+    )
+    best: dict[tuple[int, str, str], SinkReach] = {}
     for flow in analysis.flows:
-        if not flow.origin.startswith(PARAM_PREFIX):
-            continue
         reach = _reach_of(flow, function)
         if reach is None:
             continue
-        slot = (reach.param, reach.key)
+        slot = (reach.param, reach.attribute or "", reach.key)
         if slot not in best or len(reach.steps) < len(best[slot].steps):
             best[slot] = reach
     to_return: set[int] = set()
     sources: set[str] = set()
     sanitises: set[tuple[int, str]] = set()
     for origin, fact in analysis.returns.items():
-        if origin.startswith(PARAM_PREFIX):
-            index = int(origin[len(PARAM_PREFIX) : origin.index("@")])
+        index = _param_of(origin)
+        if index is not None:
             to_return.add(index)
             sanitises.update((index, ctx) for ctx in fact.cleared)
-        else:
+        elif _attribute_of(origin) is None:
             sources.update(label for label in fact.labels if label != "param")
-    reaches = tuple(sorted(best.values(), key=lambda r: (r.param, r.key)))[:MAX_REACHES]
+    reaches = tuple(sorted(best.values(), key=lambda r: (r.param, r.attribute or "", r.key)))[
+        :MAX_REACHES
+    ]
     stores: set[tuple[int, int]] = set()
     for stored, facts in analysis.exit_state.entries.values():
         target = function.params.index(stored.base) if stored.base in function.params else -1
-        if target < 0 or not stored.steps or stored.base in SKIPPED_PARAMS:
+        if target < 0 or not stored.steps or stored.base == receiver:
             continue  # only a write below a parameter is visible to the caller
         for origin in facts:
-            if origin.startswith(PARAM_PREFIX):
-                source = int(origin[len(PARAM_PREFIX) : origin.index("@")])
-                if source != target:
-                    stores.add((source, target))
+            source = _param_of(origin)
+            if source is not None and source != target:
+                stores.add((source, target))
     return FunctionSummary(
         symbol=symbol,
         params=function.params,
@@ -183,4 +287,6 @@ def compute_summary(  # noqa: PLR0912
         source_to_return=frozenset(sources),
         param_to_param=frozenset(stores),
         sanitises=tuple(sorted(sanitises)),
+        attribute_flows=() if receiver is None else _attribute_flows(analysis, receiver),
+        rest=next((i for i, p in enumerate(function.signature) if p.rest), None),
     )

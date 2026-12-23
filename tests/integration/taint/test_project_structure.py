@@ -1,0 +1,395 @@
+"""Flows through the ways Python and Node projects split code over files (E17-03).
+
+Every case passes request data in one file to a command in another, through ``AnalyseTaintStage``,
+and expects exactly one cross-file candidate at the command.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from codekavach.core.models import Candidate
+from tests.support.taint_project import found, scan
+
+HANDLER = "from flask import request\n"
+RUN = "import os\n\ndef run(value):\n    os.system('ls ' + value)\n"
+SERVICE = (
+    "import os\n\nclass Service:\n    def run(self, value):\n        os.system('ls ' + value)\n"
+)
+STORED = (
+    "import os\n\nclass Job:\n    def __init__(self, name, value):\n        self.name = name\n"
+    "        self.value = value\n\n    def run(self):\n        os.system('ls ' + self.value)\n"
+)
+
+
+def handler(imports: str, body: str, signature: str = "def handler():") -> str:
+    lines = "".join(f"    {line}\n" for line in body.split("\n"))
+    return f"{HANDLER}{imports}\n\n{signature}\n{lines}"
+
+
+PYTHON: dict[str, dict[str, str]] = {
+    "from_package_import_module": {
+        "app/routes.py": handler("from . import svc", "svc.run(request.args['q'])"),
+        "app/svc.py": RUN,
+    },
+    "parent_relative": {
+        "app/api/routes.py": handler("from ..core.svc import run", "run(request.args['q'])"),
+        "app/core/svc.py": RUN,
+    },
+    "re_exported_by_the_package": {
+        "routes.py": handler("from core import run", "run(request.args['q'])"),
+        "core/__init__.py": "from .svc import run\n",
+        "core/svc.py": RUN,
+    },
+    "re_exported_under_another_name": {
+        "routes.py": handler("import core", "core.launch(request.args['q'])"),
+        "core/__init__.py": "from core.svc import run as launch\n",
+        "core/svc.py": RUN,
+    },
+    "re_exported_by_a_wildcard": {
+        "routes.py": handler("from core import run", "run(request.args['q'])"),
+        "core/__init__.py": "from .svc import *\n",
+        "core/svc.py": RUN,
+    },
+    "dotted_import": {
+        "routes.py": handler("import core.svc", "core.svc.run(request.args['q'])"),
+        "core/svc.py": RUN,
+    },
+    "inherited_method": {
+        "app/routes.py": handler("from .child import Child", "Child().go(request.args['q'])"),
+        "app/child.py": (
+            "from .svc import Service\n\nclass Child(Service):\n    def go(self, value):\n"
+            "        self.run(value)\n"
+        ),
+        "app/svc.py": SERVICE,
+    },
+    "inherited_method_through_super": {
+        "app/routes.py": handler("from .child import Child", "Child().run(request.args['q'])"),
+        "app/child.py": (
+            "from .svc import Service\n\nclass Child(Service):\n    def run(self, value):\n"
+            "        super().run(value)\n"
+        ),
+        "app/svc.py": SERVICE,
+    },
+    "annotated_parameter": {
+        "app/routes.py": handler(
+            "from .svc import Service", "svc.run(request.args['q'])", "def handler(svc: Service):"
+        ),
+        "app/svc.py": SERVICE,
+    },
+    "optional_string_annotation": {
+        "app/routes.py": handler(
+            "from app import svc",
+            "job.run(request.args['q'])",
+            "def handler(job: 'svc.Service | None' = None):",
+        ),
+        "app/__init__.py": "",
+        "app/svc.py": SERVICE,
+    },
+    "module_level_instance": {
+        "routes.py": handler("from core import service", "service.run(request.args['q'])"),
+        "core.py": SERVICE + "\nservice = Service()\n",
+    },
+    "injected_field": {
+        "routes.py": (
+            "from flask import request\nfrom svc import Service\n\nclass Views:\n"
+            "    def __init__(self, svc: Service):\n        self.svc = svc\n\n"
+            "    def show(self):\n        self.svc.run(request.args['q'])\n"
+        ),
+        "svc.py": SERVICE,
+    },
+    "return_annotation": {
+        "routes.py": handler("from svc import get", "svc = get()\nsvc.run(request.args['q'])"),
+        "svc.py": SERVICE + "\ndef get() -> Service:\n    return Service()\n",
+    },
+    "constructor_state": {
+        "routes.py": handler("from job import Job", "Job('x', request.args['q']).run()"),
+        "job.py": STORED,
+    },
+    "constructor_state_by_keyword": {
+        "routes.py": handler(
+            "from job import Job", "job = Job(value=request.args['q'], name='x')\njob.run()"
+        ),
+        "job.py": STORED,
+    },
+    "constructor_state_through_super": {
+        "routes.py": handler("from sub import Sub", "Sub(request.args['q']).run()"),
+        "sub.py": (
+            "from job import Job\n\nclass Sub(Job):\n    def __init__(self, value):\n"
+            "        super().__init__('sub', value)\n"
+        ),
+        "job.py": STORED,
+    },
+    "state_read_by_a_helper_method": {
+        "routes.py": handler("from job import Job", "Job(request.args['q']).run()"),
+        "job.py": (
+            "import os\n\nclass Job:\n"
+            "    def __init__(self, value):\n        self.value = value\n\n"
+            "    def run(self):\n        self.launch()\n\n"
+            "    def launch(self):\n        os.system('ls ' + self.value)\n"
+        ),
+    },
+    "class_method": {
+        "routes.py": handler("from svc import Tool", "Tool.run(request.args['q'])"),
+        "svc.py": (
+            "import os\n\nclass Tool:\n    @classmethod\n    def run(cls, value):\n"
+            "        os.system('ls ' + value)\n"
+        ),
+    },
+}
+
+EXEC = "const { exec } = require('child_process');\n"
+ROUTE = "function handler(req, res) {\n  %s\n}\n"
+CALL = "svc.run(req.query.q);"
+
+
+def route(imports: str, body: str = CALL) -> str:
+    return f"{imports}\n{ROUTE % body}"
+
+
+REQUIRE = "const svc = require('./svc');"
+ES_EXEC = "import { exec } from 'child_process';\n"
+TS_SERVICE = ES_EXEC + "export class Svc {\n  run(x: string) { exec('ls ' + x); }\n}\n"
+
+NODE: dict[str, dict[str, str]] = {
+    "object_of_methods": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "module.exports = { run(x) { exec('ls ' + x); } };\n",
+    },
+    "object_of_functions": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "module.exports = { run: (x) => { exec('ls ' + x); } };\n",
+    },
+    "object_renaming_a_function": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "const go = (x) => { exec('ls ' + x); };\nmodule.exports = { run: go };\n",
+    },
+    "named_object": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "const api = { run(x) { exec('ls ' + x); } };\nmodule.exports = api;\n",
+    },
+    "exports_member_function": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "exports.run = function (x) { exec('ls ' + x); };\n",
+    },
+    "module_exports_member_arrow": {
+        "routes.js": route("const { run } = require('./svc');", "run(req.query.q);"),
+        "svc.js": EXEC + "module.exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "module_exports_function": {
+        "routes.js": route("const run = require('./svc');", "run(req.query.q);"),
+        "svc.js": EXEC + "module.exports = function (x) { exec('ls ' + x); };\n",
+    },
+    "inline_require": {
+        "routes.js": route("", "require('./svc').run(req.query.q);"),
+        "svc.js": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "exported_class": {
+        "routes.js": route("const Svc = require('./svc');", "new Svc().run(req.query.q);"),
+        "svc.js": EXEC + "class Svc { run(x) { exec('ls ' + x); } }\nmodule.exports = Svc;\n",
+    },
+    "exported_instance": {
+        "routes.js": route(REQUIRE),
+        "svc.js": EXEC + "class Svc { run(x) { exec('ls ' + x); } }\nmodule.exports = new Svc();\n",
+    },
+    "exported_class_in_an_object": {
+        "routes.js": route("const { Svc } = require('./svc');", "new Svc().run(req.query.q);"),
+        "svc.js": EXEC + "class Svc { run(x) { exec('ls ' + x); } }\nmodule.exports = { Svc };\n",
+    },
+    "constructor_state": {
+        "routes.js": route("const Job = require('./job');", "new Job(req.query.q).run();"),
+        "job.js": (
+            EXEC + "class Job {\n  constructor(x) { this.x = x; }\n"
+            "  run() { exec('ls ' + this.x); }\n}\nmodule.exports = Job;\n"
+        ),
+    },
+    "prototype_method": {
+        "routes.js": route("const Job = require('./job');", "new Job(req.query.q).run();"),
+        "job.js": (
+            EXEC + "function Job(x) { this.x = x; }\n"
+            "Job.prototype.run = function () { exec('ls ' + this.x); };\nmodule.exports = Job;\n"
+        ),
+    },
+    "inherited_method": {
+        "routes.js": route("const Child = require('./child');", "new Child().run(req.query.q);"),
+        "child.js": "const Svc = require('./svc');\nmodule.exports = class extends Svc {};\n",
+        "svc.js": EXEC + "module.exports = class Svc { run(x) { exec('ls ' + x); } };\n",
+    },
+    "default_exported_function": {
+        "routes.mjs": route("import run from './svc.mjs';", "run(req.query.q);"),
+        "svc.mjs": ES_EXEC + "export default function (x) { exec('ls ' + x); }\n",
+    },
+    "default_exported_class": {
+        "routes.mjs": route("import Svc from './svc.mjs';", "new Svc().run(req.query.q);"),
+        "svc.mjs": ES_EXEC + "export default class Svc { run(x) { exec('ls ' + x); } }\n",
+    },
+    "default_exported_name": {
+        "routes.mjs": route("import go from './svc.mjs';", "go(req.query.q);"),
+        "svc.mjs": ES_EXEC + "const run = (x) => { exec('ls ' + x); };\nexport default run;\n",
+    },
+    "exported_constant_arrow": {
+        "routes.mjs": route("import { run } from './svc.mjs';", "run(req.query.q);"),
+        "svc.mjs": ES_EXEC + "export const run = (x) => { exec('ls ' + x); };\n",
+    },
+    "export_list_with_alias": {
+        "routes.mjs": route("import * as svc from './svc.mjs';"),
+        "svc.mjs": ES_EXEC + "function go(x) { exec('ls ' + x); }\nexport { go as run };\n",
+    },
+    "barrel_file": {
+        "routes.ts": route("import { run, other } from './lib';", "run(req.query.q);"),
+        "lib/index.ts": "export * from './svc';\nexport { other } from './other';\n",
+        "lib/svc.ts": ES_EXEC + "export function run(x: string) { exec('ls ' + x); }\n",
+        "lib/other.ts": "export const other = 1;\n",
+    },
+    "typescript_injected_service": {
+        "ctl.ts": (
+            "import { Svc } from './svc';\nexport class Ctl {\n"
+            "  constructor(private readonly svc: Svc) {}\n"
+            "  show(req, res) { this.svc.run(req.query.q); }\n}\n"
+        ),
+        "svc.ts": TS_SERVICE,
+    },
+    "typescript_path_alias": {
+        "tsconfig.json": json.dumps(
+            {"compilerOptions": {"baseUrl": ".", "paths": {"@app/*": ["src/*"]}}}
+        ),
+        "src/routes.ts": route(
+            "import { Svc } from '@app/core/svc';", "new Svc().run(req.query.q);"
+        ),
+        "src/core/svc.ts": TS_SERVICE,
+    },
+    "nested_configuration_extending_another": {
+        "tsconfig.base.json": '{"compilerOptions": {"paths": {"~/*": ["./web/src/*"]}}} // base\n',
+        "web/tsconfig.json": '{"extends": "../tsconfig.base.json"}',
+        "web/src/api/routes.ts": route(
+            "import { Svc } from '~/svc';", "new Svc().run(req.query.q);"
+        ),
+        "web/src/svc.ts": TS_SERVICE,
+    },
+    "package_imports_map": {
+        "package.json": json.dumps({"imports": {"#lib/*": "./lib/*.js"}}),
+        "web/routes.js": route("const svc = require('#lib/svc');"),
+        "lib/svc.js": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "compiled_extension": {
+        "routes.ts": route("import { Svc } from './svc.js';", "new Svc().run(req.query.q);"),
+        "svc.ts": TS_SERVICE,
+    },
+    "jsx_file": {
+        "routes.js": route(REQUIRE),
+        "svc.jsx": EXEC + "exports.run = (x) => { exec('ls ' + x); };\n",
+    },
+    "mts_file": {
+        "routes.ts": route("import { Svc } from './svc';", "new Svc().run(req.query.q);"),
+        "svc.mts": TS_SERVICE,
+    },
+    "tsx_index": {
+        "routes.ts": route("import { Svc } from './svc';", "new Svc().run(req.query.q);"),
+        "svc/index.tsx": TS_SERVICE,
+    },
+}
+
+
+def assert_one_cross_file(candidates: list[Candidate], sink: str) -> None:
+    (candidate,) = candidates
+    assert candidate.rule_id.endswith(".shell")
+    assert candidate.primary_location.path == sink
+    assert candidate.taint_path is not None and candidate.taint_path.is_cross_file
+    assert dict(candidate.properties).get("taint.uncertain") is None
+
+
+def sink_file(files: dict[str, str]) -> str:
+    (path,) = (p for p, code in files.items() if "os.system(" in code or "exec(" in code)
+    return path
+
+
+@pytest.mark.parametrize("name", sorted(PYTHON))
+def test_a_python_project_form_is_followed(tmp_path: Path, name: str) -> None:
+    assert_one_cross_file(scan(tmp_path, PYTHON[name]), sink_file(PYTHON[name]))
+
+
+@pytest.mark.parametrize("name", sorted(NODE))
+def test_a_node_project_form_is_followed(tmp_path: Path, name: str) -> None:
+    assert_one_cross_file(scan(tmp_path, NODE[name]), sink_file(NODE[name]))
+
+
+CLEAN: dict[str, dict[str, str]] = {
+    "module_whose_name_only_ends_the_same": {
+        "routes.py": handler("from app.svc import run", "run(request.args['q'])"),
+        "myapp/svc.py": RUN,
+    },
+    "installed_package_with_the_name_of_a_package_member": {
+        "routes.py": handler("from svc import run", "run(request.args['q'])"),
+        "app/__init__.py": "",
+        "app/svc.py": RUN,
+    },
+    "attribute_that_was_not_tainted": {
+        "routes.py": handler("from job import Job", "Job(request.args['q'], 'x').run()"),
+        "job.py": STORED,
+    },
+    "attribute_stored_as_a_number": {
+        "routes.py": handler("from job import Job", "Job(request.args['q']).run()"),
+        "job.py": (
+            "import os\n\nclass Job:\n    def __init__(self, value):\n"
+            "        self.value = int(value)\n\n    def run(self):\n"
+            "        os.system('ls %s' % self.value)\n"
+        ),
+    },
+    "parameter_hiding_an_import": {
+        "routes.py": handler("from svc import run", "run(request.args['q'])", "def handler(run):"),
+        "svc.py": RUN,
+    },
+    "sibling_member_of_an_exported_object": {
+        "routes.js": route("const svc = require('./svc');", "svc.safe(req.query.q);"),
+        "svc.js": (
+            EXEC + "module.exports = { run(x) { exec('ls ' + x); }, safe(x) { exec('ls'); } };\n"
+        ),
+    },
+    "alias_leaving_the_project": {
+        "tsconfig.json": '{"compilerOptions": {"paths": {"@app/*": ["../../svc/*"]}}}',
+        "routes.ts": route("import { Svc } from '@app/svc';", "new Svc().run(req.query.q);"),
+        "svc.ts": TS_SERVICE,
+    },
+}
+
+
+@pytest.mark.parametrize("name", sorted(CLEAN))
+def test_a_call_that_does_not_reach_the_command_gives_no_flow(tmp_path: Path, name: str) -> None:
+    assert found(scan(tmp_path, CLEAN[name])) == []
+
+
+def test_the_closest_module_of_the_same_name_wins(tmp_path: Path) -> None:
+    files = {
+        "one/routes.py": handler("from util import run", "run(request.args['q'])"),
+        "one/util.py": "def run(value):\n    return None\n",
+        "two/util.py": RUN,
+    }
+    assert found(scan(tmp_path, files)) == []
+
+
+def test_swapping_a_re_export_is_not_answered_from_the_cache(tmp_path: Path) -> None:
+    files = {
+        "routes.py": handler(
+            "from core import first, second", "first(request.args['q'])\nsecond('x')"
+        ),
+        "core/__init__.py": "from .svc import run as first, safe as second\n",
+        "core/svc.py": RUN + "\ndef safe(value):\n    return None\n",
+    }
+    state = tmp_path / "state"
+    assert len(scan(tmp_path / "project", files, state)) == 1
+    files["core/__init__.py"] = "from .svc import run as second, safe as first\n"
+    assert scan(tmp_path / "project", files, state) == []
+
+
+def test_a_cycle_of_re_exports_ends(tmp_path: Path) -> None:
+    files = {
+        "routes.py": handler("from a import run", "run(request.args['q'])"),
+        "a.py": "from b import run\nfrom b import *\n",
+        "b.py": "from a import run\nfrom a import *\n",
+        "x.js": "export * from './y';\nexport { run } from './y';\n",
+        "y.js": "export * from './x';\nexport { run } from './x';\n",
+        "z.js": route("import { run } from './x';", "run(req.query.q);"),
+        "loop.py": "class A(B):\n    pass\n\nclass B(A):\n    pass\n\ndef f(a: A):\n    a.go(1)\n",
+    }
+    assert found(scan(tmp_path, files)) == []

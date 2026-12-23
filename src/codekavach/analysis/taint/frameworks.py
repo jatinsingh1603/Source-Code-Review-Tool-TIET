@@ -80,7 +80,7 @@ def entry_seeds(function: IRFunction) -> dict[str, Seed]:  # noqa: PLR0912 - one
     """Parameters of ``function`` that the framework fills with outside data, as seeds."""
     seeds: dict[str, Seed] = {}
     if is_request_handler(function):
-        seeds[function.params[0]] = (
+        seeds[function.params[0]] = Seed(
             "framework.request",
             "http_param",
             f"request parameter {function.params[0]}",
@@ -98,7 +98,7 @@ def entry_seeds(function: IRFunction) -> dict[str, Seed]:  # noqa: PLR0912 - one
                 wanted = set(function.params) - FRAMEWORK_PARAMS  # FastAPI style
             for name in function.params:
                 if name in wanted and name not in FRAMEWORK_PARAMS:
-                    seeds[name] = (
+                    seeds[name] = Seed(
                         "framework.http_handler",
                         "http_param",
                         f"route parameter {name}",
@@ -106,9 +106,11 @@ def entry_seeds(function: IRFunction) -> dict[str, Seed]:  # noqa: PLR0912 - one
         elif _CLICK.search(decorator):
             for name in function.params:
                 if name not in FRAMEWORK_PARAMS:
-                    seeds[name] = ("framework.cli_entry", "cli", f"command argument {name}")
+                    seeds[name] = Seed("framework.cli_entry", "cli", f"command argument {name}")
         elif _TASK.search(decorator):
             for name in function.params:
                 if name not in FRAMEWORK_PARAMS:
-                    seeds[name] = ("framework.message_consumer", "message", f"message field {name}")
+                    seeds[name] = Seed(
+                        "framework.message_consumer", "message", f"message field {name}"
+                    )
     return seeds

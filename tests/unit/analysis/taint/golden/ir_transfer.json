@@ -1,13 +1,18 @@
 {
   "path": "services/api/transfer.py",
   "language": "python",
-  "lowering_version": "2",
+  "lowering_version": "3",
   "functions": [
     {
       "name": "<module>",
       "qualname": "<module>",
       "params": [],
       "decorators": [],
+      "signature": [],
+      "annotations": [],
+      "destructured": [],
+      "returns": null,
+      "method_of": null,
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 1,
@@ -49,6 +54,19 @@
       "decorators": [
         "app.route('/transfer', methods=['POST'])"
       ],
+      "signature": [
+        {
+          "name": "account",
+          "annotation": null,
+          "default": null,
+          "decorators": [],
+          "rest": false
+        }
+      ],
+      "annotations": [],
+      "destructured": [],
+      "returns": null,
+      "method_of": null,
       "location": {
         "path": "services/api/transfer.py",
         "start_line": 5,
@@ -71,7 +89,8 @@
                 {
                   "op": "const",
                   "kind": "str",
-                  "shape": "to"
+                  "shape": "to",
+                  "name": null
                 }
               ],
               "kwargs": [],
@@ -109,7 +128,8 @@
                 {
                   "op": "const",
                   "kind": "str",
-                  "shape": "note"
+                  "shape": "note",
+                  "name": null
                 }
               ],
               "kwargs": [],
@@ -153,7 +173,8 @@
                   {
                     "op": "const",
                     "kind": "str",
-                    "shape": "UPDATE t SET n='"
+                    "shape": "UPDATE t SET n='",
+                    "name": null
                   },
                   {
                     "op": "place",
@@ -164,7 +185,8 @@
                   {
                     "op": "const",
                     "kind": "str",
-                    "shape": "' WHERE a="
+                    "shape": "' WHERE a=",
+                    "name": null
                   },
                   {
                     "op": "place",
@@ -314,7 +336,8 @@
                     {
                       "op": "const",
                       "kind": "str",
-                      "shape": "notify "
+                      "shape": "notify ",
+                      "name": null
                     },
                     {
                       "op": "place",
@@ -426,7 +449,8 @@
               "value": {
                 "op": "const",
                 "kind": "none",
-                "shape": null
+                "shape": null,
+                "name": null
               },
               "implicit": false,
               "location": {
@@ -479,5 +503,19 @@
       "flask.request"
     ]
   ],
+  "classes": [],
+  "imports": [
+    {
+      "bound": "os",
+      "module": "os",
+      "member": null
+    },
+    {
+      "bound": "request",
+      "module": "flask",
+      "member": "request"
+    }
+  ],
+  "bindings": [],
   "degraded_reason": null
 }

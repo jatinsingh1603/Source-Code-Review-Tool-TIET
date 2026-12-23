@@ -61,7 +61,7 @@ from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactMissingError
 from codekavach.ingest.models import SourceFile
-from codekavach.parsing.imports import DefaultImportResolver, attach_imports
+from codekavach.parsing.imports import DefaultImportResolver, attach_imports, load_path_aliases
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.parser import parse
 from codekavach.parsing.spec import REGISTRY
@@ -315,7 +315,12 @@ class AnalyseTaintStage:
         """Summaries over the whole project first, then every function with them."""
         settings = ctx.config.taint
         block = getattr(settings, "unknown_callee", "propagate") == "block"
-        index = ProjectIndex()
+        index = ProjectIndex(
+            path_aliases=load_path_aliases(
+                ctx.source_root,
+                [i.module.path for i in loaded if i.file.language is not Language.PYTHON],
+            )
+        )
         by_path = {item.module.path: item for item in loaded}
         for item in loaded:
             index.add(item.module)

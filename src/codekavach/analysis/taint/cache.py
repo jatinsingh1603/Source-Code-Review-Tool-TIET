@@ -55,7 +55,10 @@ def summary_key(
     *,
     block_unknown: bool,
 ) -> str:
-    """The memo key of one component: ``members`` and ``callees`` identify code by content."""
+    """The memo key of one component: ``members`` and ``callees`` identify code by content.
+
+    ``callees`` says for each call, in order, which function it runs and that function's own key.
+    """
     return memo_key(
         SUMMARY_VERSION,
         catalogues,
@@ -67,7 +70,7 @@ def summary_key(
         str(block_unknown),
         *members,
         "calls",
-        *sorted(set(callees)),
+        *callees,
     )
 
 

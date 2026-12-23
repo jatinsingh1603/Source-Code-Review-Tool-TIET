@@ -24,10 +24,11 @@ from codekavach.core.models import DataClassification, KavachModel, Location
 
 ANY_INDEX: Final = "[*]"
 MAX_SHAPE: Final = 200
+MAX_SIGNATURE: Final = 300
 UNKNOWN_FUNCTION: Final = "<unknown>"
 MODULE_FUNCTION: Final = "<module>"
 
-ConstKind = Literal["str", "int", "bool", "none", "regex", "other"]
+ConstKind = Literal["str", "int", "bool", "none", "regex", "function", "other"]
 OpStyle = Literal[
     "concat", "fstring", "format", "template", "binary", "unary", "compare", "bool", "collection"
 ]
@@ -78,11 +79,15 @@ class Place(_IRModel):
 
 
 class Const(_IRModel):
-    """A literal. ``shape`` is the skeleton of a string (its text with values blanked)."""
+    """A literal. ``shape`` is the skeleton of a string (its text with values blanked).
+
+    ``name`` is the qualified name a ``function`` (a callback or a lambda) was lowered under.
+    """
 
     op: Literal["const"] = "const"
     kind: ConstKind
     shape: str | None = Field(default=None, max_length=MAX_SHAPE)
+    name: str | None = Field(default=None, max_length=1024)
 
 
 class Op(_IRModel):
@@ -206,13 +211,54 @@ class IRBlock(_IRModel):
     stmts: tuple[Stmt, ...] = ()
 
 
+class IRParam(_IRModel):
+    """What the signature says about one parameter: its annotation, default and decorators."""
+
+    name: str = Field(max_length=512)
+    annotation: str | None = Field(default=None, max_length=MAX_SIGNATURE)
+    default: str | None = Field(default=None, max_length=MAX_SIGNATURE)
+    decorators: tuple[str, ...] = ()
+    rest: bool = False
+
+
+class IRClass(_IRModel):
+    """One class: its qualified name, the bases as written and the types its fields declare."""
+
+    name: str = Field(max_length=1024)
+    bases: tuple[str, ...] = ()
+    fields: tuple[tuple[str, str], ...] = ()
+
+
+class IRImport(_IRModel):
+    """One import as the file states it: ``bound`` names ``member`` of ``module``.
+
+    ``member`` is ``None`` for the module itself and ``*`` for a namespace or wildcard import; a
+    wildcard binds no name. A JavaScript re-export binds a path below ``module.exports``.
+    """
+
+    bound: str | None = None
+    module: str
+    member: str | None = None
+
+
 class IRFunction(_IRModel):
-    """One lowered function, method, lambda or the module body."""
+    """One lowered function, method, lambda or the module body.
+
+    ``signature`` describes the parameters in the order of ``params``; ``annotations`` holds the
+    declared types of local places; ``destructured`` maps a name bound by ``const { a: b } = value``
+    to the member it takes (empty when it is not a direct one); ``method_of`` is the class a method
+    belongs to.
+    """
 
     name: str = Field(max_length=512)
     qualname: str = Field(max_length=1024)
     params: tuple[str, ...] = ()
     decorators: tuple[str, ...] = ()
+    signature: tuple[IRParam, ...] = ()
+    annotations: tuple[tuple[str, str], ...] = ()
+    destructured: tuple[tuple[str, str], ...] = ()
+    returns: str | None = Field(default=None, max_length=MAX_SIGNATURE)
+    method_of: str | None = Field(default=None, max_length=1024)
     location: Location
     blocks: tuple[IRBlock, ...] = ()
     node_count: int = 0
@@ -226,13 +272,21 @@ class IRFunction(_IRModel):
 
 
 class IRModule(_IRModel):
-    """The lowered functions of one file, in source order, the module body first."""
+    """The lowered functions of one file, in source order, the module body first.
+
+    ``classes``, ``imports`` and ``bindings`` are what a caller in another file needs to find a
+    function through this one. A binding says that one dotted name of the file stands for another
+    (``module.exports.run`` for ``run``).
+    """
 
     path: str
     language: str
     lowering_version: str
     functions: tuple[IRFunction, ...] = ()
     aliases: tuple[tuple[str, str], ...] = ()
+    classes: tuple[IRClass, ...] = ()
+    imports: tuple[IRImport, ...] = ()
+    bindings: tuple[tuple[str, str], ...] = ()
     degraded_reason: str | None = None
 
     def function(self, qualname: str) -> IRFunction | None:

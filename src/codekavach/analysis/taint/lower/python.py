@@ -23,8 +23,10 @@ from codekavach.analysis.taint.ir import (
     Call,
     Const,
     Expr,
+    IRClass,
     IRFunction,
     IRModule,
+    IRParam,
     Loop,
     Op,
     OpStyle,
@@ -39,6 +41,7 @@ from codekavach.analysis.taint.lower.common import (
     Skip,
     any_index,
     const_of,
+    function_const,
     mentions_of,
     unknown,
     with_step,
@@ -48,7 +51,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "2"
+VERSION: Final = "3"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -109,6 +112,8 @@ class PythonLowering:
             lowering_version=VERSION,
             functions=tuple(functions),
             aliases=tuple(sorted(ctx.aliases.items())),
+            classes=tuple(ctx.classes.values()),
+            imports=tuple(ctx.imports),
             degraded_reason="syntax errors in the file" if root.has_error else None,
         )
 
@@ -137,6 +142,7 @@ class _Lowerer:
         return IRFunction(
             name="<module>",
             qualname="<module>",
+            annotations=tuple(self.b.annotations.items()),
             location=self.ctx.loc(root),
             blocks=blocks,
             node_count=self.b.nodes,
@@ -149,7 +155,9 @@ class _Lowerer:
         node = pending.node
         self.scope = pending.qualname
         name = self.ctx.text(node.child_by_field_name("name")) or "<lambda>"
-        params = self.parameters(node.child_by_field_name("parameters"))
+        signature = self.signature(node.child_by_field_name("parameters"))
+        params = tuple(param.name for param in signature)
+        owner = pending.qualname.rpartition(".")[0]
         blocks: tuple = ()  # type: ignore[type-arg]
         skipped = None
         try:
@@ -167,6 +175,10 @@ class _Lowerer:
             qualname=pending.qualname,
             params=params,
             decorators=pending.decorators,
+            signature=signature,
+            annotations=tuple(self.b.annotations.items()),
+            returns=self.ctx.clip(node.child_by_field_name("return_type")),
+            method_of=owner if owner in self.ctx.classes else None,
             location=self.ctx.loc(node),
             blocks=blocks,
             node_count=self.b.nodes,
@@ -174,19 +186,27 @@ class _Lowerer:
             skipped_reason=skipped,
         )
 
-    def parameters(self, node: Node | None) -> tuple[str, ...]:
-        """The parameter names, in order."""
+    def signature(self, node: Node | None) -> tuple[IRParam, ...]:
+        """The parameters in order, each with its annotation and default as written."""
         if node is None:
             return ()
-        names: list[str] = []
+        found: list[IRParam] = []
         for child in node.named_children:
             target = child
             while target.type not in {"identifier"} and target.named_children:
                 field = target.child_by_field_name("name")
                 target = field if field is not None else target.named_children[0]
             if target.type == "identifier":
-                names.append(self.ctx.text(target))
-        return tuple(names)
+                splat = child.named_children[0] if child.type == "typed_parameter" else child
+                found.append(
+                    IRParam(
+                        name=self.ctx.text(target),
+                        annotation=self.ctx.clip(child.child_by_field_name("type")),
+                        default=self.ctx.clip(child.child_by_field_name("value")),
+                        rest=splat.type == "list_splat_pattern",
+                    )
+                )
+        return tuple(found)
 
     # --- statements --------------------------------------------------------------------------
 
@@ -234,6 +254,10 @@ class _Lowerer:
         if left is None:
             self.b.emit(unknown(node, self.ctx, IDENTIFIERS, "assignment"))
             return None
+        declared = self.ctx.clip(node.child_by_field_name("type"))
+        in_class = self.scope in self.ctx.classes  # a field: see class_fields
+        if declared is not None and not in_class and left.type in {"identifier", "attribute"}:
+            self.b.annotations.setdefault(self.target_place(left).text, declared)
         if right is None:  # an annotation without a value defines nothing
             return None
         if right.type == "assignment":  # a = b = value
@@ -563,9 +587,36 @@ class _Lowerer:
         previous = self.scope
         self.scope = f"{previous}.{name}" if previous else name
         body = node.child_by_field_name("body")
+        bases = node.child_by_field_name("superclasses")
+        self.ctx.classes[self.scope] = IRClass(
+            name=self.scope,
+            bases=tuple(
+                self.ctx.text(base)
+                for base in (bases.named_children if bases is not None else [])
+                if base.type in {"identifier", "attribute", "subscript"}
+            ),
+            fields=self.class_fields(body),
+        )
         if body is not None:
             self.statements(body.named_children)
         self.scope = previous
+
+    def class_fields(self, body: Node | None) -> tuple[tuple[str, str], ...]:
+        """Fields of the class body with a declared type or a constructor call as their value."""
+        found: list[tuple[str, str]] = []
+        for statement in body.named_children if body is not None else []:
+            for child in (
+                statement.named_children if statement.type == "expression_statement" else ()
+            ):
+                left, right = child.child_by_field_name("left"), child.child_by_field_name("right")
+                if child.type != "assignment" or left is None or left.type != "identifier":
+                    continue
+                declared = self.ctx.clip(child.child_by_field_name("type"))
+                if declared is None and right is not None and right.type == "call":
+                    declared = self.ctx.clip(right.child_by_field_name("function"))
+                if declared is not None:
+                    found.append((self.ctx.text(left), declared))
+        return tuple(found)
 
     # --- expressions -------------------------------------------------------------------------
 
@@ -651,8 +702,9 @@ class _Lowerer:
         if kind in COMPREHENSIONS:
             return self.comprehension(node)
         if kind == "lambda":
-            self.queue.append(_Function(node, f"{self.scope}.<lambda>".lstrip("."), ()))
-            return const_of("other", "lambda")
+            qualname = f"{self.scope}.<lambda>".lstrip(".")
+            self.queue.append(_Function(node, qualname, ()))
+            return function_const(qualname)
         if kind == "yield":
             inner = node.named_children
             self.b.emit(

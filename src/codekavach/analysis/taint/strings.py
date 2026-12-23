@@ -123,6 +123,33 @@ NARROWING: Final[dict[str, Narrowing]] = {
 }
 """Callee name (last segment, unqualified or ``builtins``/``globalThis``) to its narrowing."""
 
+NARROWING_TYPES: Final[dict[str, Narrowing]] = dict.fromkeys(
+    (
+        "int",
+        "float",
+        "bool",
+        "complex",
+        "Decimal",
+        "UUID",
+        "UUID1",
+        "UUID3",
+        "UUID4",
+        "UUID5",
+        "date",
+        "datetime",
+        "time",
+        "timedelta",
+        "PositiveInt",
+        "NonNegativeInt",
+        "NegativeInt",
+        "PositiveFloat",
+        "NonNegativeFloat",
+    ),
+    _NUMERIC,
+)
+"""Parameter types a framework converts to before it calls the handler. A declared type counts only
+where the framework enforces it (FastAPI, Typer); a plain TypeScript annotation does not."""
+
 
 def operation_of(op: Op) -> str | None:
     """The step note for an operator node, or ``None`` when it carries no taint (a comparison)."""

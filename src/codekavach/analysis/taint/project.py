@@ -1,0 +1,637 @@
+"""Finding the function a call invokes, across the files of the project (E17-03).
+
+Owning epic: E17. ``ProjectIndex`` answers one question: which lowered function does this call
+run, and what is its receiver? It reads only what the code states, because the symbol table has
+no types:
+
+* *names*: definitions of the file, local bindings, imports of every form (a relative import is
+  resolved against the package of the importing file) and names a package ``__init__`` or a
+  JavaScript module re-exports, followed until a definition is found;
+* *receivers*: a local variable, parameter, field or module variable whose type is visible as a
+  constructor call, an annotation or the return annotation of a project function; ``self`` and
+  ``this`` in a method; ``super``;
+* *methods*: looked up in the class, then in its project base classes.
+
+A call that none of this settles has no target and is an unknown callee for the propagation. Not
+followed: values stored in containers, an override in a subclass of the declared type, and names
+computed at run time.
+
+A module name matches a file on whole path segments only: ``app.svc`` is ``app/svc.py`` or
+``src/app/svc.py`` but not ``myapp/svc.py``. When several files match, the one closest to the
+importing file wins.
+"""
+
+import posixpath
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Final, Literal
+
+from codekavach.analysis.taint.annotations import type_names
+from codekavach.analysis.taint.ir import (
+    ANY_INDEX,
+    MODULE_FUNCTION,
+    Assign,
+    Call,
+    Const,
+    IRClass,
+    IRFunction,
+    IRImport,
+    IRModule,
+    Op,
+    Place,
+)
+from codekavach.parsing.imports import PathAliases
+
+FunctionKey = tuple[str, str]
+Parts = tuple[str, ...]
+# The names one query has visited, shared by all its branches: a name that led nowhere the first
+# time leads nowhere the second, which keeps a web of re-exports linear and ends every cycle.
+_Seen = set[tuple[str, Parts]]
+MAX_LINEAGE: Final = 32
+MAX_NAMES: Final = 256  # most names followed to settle one call
+EXPORTS: Final[Parts] = ("module", "exports")
+CONSTRUCTORS: Final = {"python": "__init__"}
+_JS_EXTENSIONS: Final = (".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts")
+_JS_SUFFIXES: Final = (*_JS_EXTENSIONS, *(f"/index{ext}" for ext in _JS_EXTENSIONS))
+_COMPILED: Final = {
+    ".js": (".ts", ".tsx"),
+    ".jsx": (".tsx",),
+    ".mjs": (".mts",),
+    ".cjs": (".cts",),
+}
+_NAME: Final = re.compile(r"[^\W\d][\w$]*|\$[\w$]*|#[\w$]+")
+_REQUIRE: Final = re.compile(r"""require\(\s*(['"])([^'"]+)\1\s*\)""")
+
+
+@dataclass(frozen=True, slots=True)
+class Entity:
+    """What a dotted name stands for: a definition of the project, or an instance of a class."""
+
+    kind: Literal["module", "function", "class", "instance"]
+    path: str
+    name: str = ""
+    via: Literal["", "class", "instance"] = ""  # how a method was reached
+
+
+@dataclass(frozen=True, slots=True)
+class CallTarget:
+    """The project function a call runs.
+
+    ``offset`` is the index of the parameter the first argument binds (1 when the receiver is
+    passed as ``self``) and ``receiver`` the caller's place for the object whose attributes the
+    callee reads and writes, which for a constructor is the variable that gets the new object.
+    """
+
+    key: FunctionKey
+    offset: int = 0
+    receiver: Place | None = None
+
+
+@dataclass(slots=True)
+class _Types:
+    """Local places of one function: what they hold, or which other name they copy."""
+
+    entities: dict[str, Entity] = field(default_factory=dict)
+    copies: dict[str, tuple[Parts, ...]] = field(default_factory=dict)
+
+
+def calls_of(function: IRFunction) -> Iterable[Call]:
+    """Every call of ``function`` in block order."""
+    for block in function.blocks:
+        for stmt in block.stmts:
+            if isinstance(stmt, Call):
+                yield stmt
+
+
+def receiver_name(function: IRFunction, language: str) -> str | None:
+    """The name a method uses for its object: ``this``, or the first Python parameter."""
+    if function.method_of is None:
+        return None
+    if language != "python":
+        return "this"
+    if "staticmethod" in function.decorators or not function.params:
+        return None
+    return function.params[0]
+
+
+def parts_of(place: Place) -> Parts | None:
+    """``a.b.c`` as names, or ``None`` for a place with an index or a cut path."""
+    if place.truncated or ANY_INDEX in place.steps:
+        return None
+    return (place.base, *(step.removeprefix(".") for step in place.steps))
+
+
+def names_in(text: str) -> Parts | None:
+    """The names of a dotted expression (``a?.b!.c``), or ``None`` for any other expression."""
+    names = tuple(re.sub(r"\s|!", "", text).replace("?.", ".").split("."))
+    return names if all(_NAME.fullmatch(name) for name in names) else None
+
+
+def dotted_module(path: str) -> str:
+    """The dotted module name of a Python file path."""
+    stem = posixpath.splitext(path)[0]
+    return stem.replace("/", ".").removesuffix(".__init__")
+
+
+@dataclass(slots=True)
+class ProjectIndex:
+    """Every lowered function of the project, addressable by (path, qualified name)."""
+
+    modules: dict[str, IRModule] = field(default_factory=dict)
+    functions: dict[FunctionKey, IRFunction] = field(default_factory=dict)
+    path_aliases: tuple[PathAliases, ...] = ()
+    _python: dict[str, list[str]] = field(default_factory=dict)
+    _classes: dict[str, dict[str, IRClass]] = field(default_factory=dict)
+    _imports: dict[str, dict[str, IRImport]] = field(default_factory=dict)
+    _stars: dict[str, list[IRImport]] = field(default_factory=dict)
+    _bindings: dict[str, dict[str, str]] = field(default_factory=dict)
+    _targets: dict[str, dict[tuple[str, int, int, str], CallTarget]] = field(default_factory=dict)
+    _types: dict[FunctionKey, _Types] = field(default_factory=dict)
+    _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
+    _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
+
+    def add(self, module: IRModule) -> None:
+        """Register ``module`` and its functions."""
+        path = module.path
+        self.modules[path] = module
+        for function in module.functions:
+            self.functions.setdefault((path, function.qualname), function)
+            if function.method_of is not None:
+                self._members.setdefault((path, function.method_of), []).append(function.qualname)
+        self._classes[path] = {item.name: item for item in module.classes}
+        self._imports[path] = {
+            item.bound: item for item in module.imports if item.bound and item.bound[-1] != "*"
+        }
+        self._stars[path] = [
+            item for item in module.imports if item.bound is None or item.bound.endswith(".*")
+        ]
+        self._bindings[path] = dict(module.bindings)
+        if module.language == "python":
+            tail = dotted_module(path).rsplit(".", 1)[-1]
+            self._python.setdefault(tail, []).append(path)
+
+    # --- calls -------------------------------------------------------------------------------
+
+    def target(self, call: Call, path: str, function: IRFunction) -> CallTarget | None:
+        """The project function ``call`` runs in ``function`` of ``path``, if it can be told."""
+        known = self._targets.get(path)
+        if known is None:
+            known = self._targets[path] = {}
+            for caller in self.modules[path].functions:
+                for item in calls_of(caller):
+                    found = self._target(item, path, caller)
+                    if found is not None:
+                        known[_site(item, caller)] = found
+        return known.get(_site(call, function))
+
+    def _target(  # noqa: PLR0911 - one return per kind of callee
+        self, call: Call, path: str, function: IRFunction
+    ) -> CallTarget | None:
+        written = call.callee.text  # ``new Job(x).run()`` also starts with ``new``
+        constructs = written.startswith("new ") and names_in(written[4:]) is not None
+        entity = self.callee(call, path, function)
+        if entity is None:
+            return None
+        python = self.modules[path].language == "python"
+        if entity.kind == "class":
+            name = CONSTRUCTORS.get("python" if python else "", "constructor")
+            method = self.method(entity.path, entity.name, name)
+            if method is None and (entity.path, entity.name) in self.functions:
+                method = entity  # ``function Job() {}`` with methods on its prototype
+            if method is None or not (python or constructs or _calls_super(call)):
+                return None
+            receiver = Place(base="this") if _calls_super(call) else call.result
+            return CallTarget((method.path, method.name), 1 if python else 0, receiver)
+        if entity.kind != "function":
+            return None
+        key = (entity.path, entity.name)
+        if constructs:  # a constructor function: ``this`` is the new object
+            return CallTarget(key, 0, call.result)
+        callee = self.functions[key]
+        receiver = call.receiver if entity.via == "instance" else None
+        if receiver is not None and self._is_super(receiver, path, function):
+            own = receiver_name(function, self.modules[path].language)
+            receiver = Place(base=own) if own else None
+        if not python:
+            return CallTarget(key, 0, receiver)
+        if callee.method_of is None or "staticmethod" in callee.decorators:
+            return CallTarget(key)
+        bound = entity.via == "instance" or "classmethod" in callee.decorators
+        return CallTarget(key, 1 if bound else 0, receiver)
+
+    def _is_super(self, receiver: Place, path: str, function: IRFunction) -> bool:
+        if receiver.base == "super":
+            return True
+        return any(
+            call.result == receiver and call.callee.text == "super" for call in calls_of(function)
+        )
+
+    def callee(self, call: Call, path: str, function: IRFunction) -> Entity | None:
+        """The definition the callee expression of ``call`` names."""
+        text = call.callee.text.removeprefix("new ")
+        if call.receiver is not None:
+            owner = parts_of(call.receiver)
+            method = names_in(text.rpartition(".")[2])
+            if owner is None or method is None:
+                return None
+            return self.resolve((*owner, *method), path, function)
+        if text == "super" and function.method_of is not None:
+            return self._base(path, function.method_of)
+        names = names_in(text)
+        if names is not None:
+            return self.resolve(names, path, function)
+        inline = _REQUIRE.fullmatch(text)  # require('./job')(value)
+        if inline is not None:
+            return self._imported(IRImport(module=inline[2]), (), path, set())
+        return None
+
+    # --- names -------------------------------------------------------------------------------
+
+    def resolve(  # noqa: PLR0911 - one return per scope a name can come from
+        self,
+        parts: Parts,
+        path: str,
+        function: IRFunction | None = None,
+        seen: _Seen | None = None,
+    ) -> Entity | None:
+        """What the dotted name ``parts`` stands for inside ``function`` of ``path``."""
+        seen = set() if seen is None else seen
+        if function is None or function.qualname == MODULE_FUNCTION:
+            return self._in_module(parts, path, seen)
+        state = (f"{path}:{function.qualname}", parts)
+        if state in seen or len(seen) > MAX_NAMES:
+            return None
+        seen.add(state)
+        found = self._in_types(parts, path, function, seen)
+        if found is not None:
+            return found
+        head, rest = parts[0], parts[1:]
+        language = self.modules[path].language
+        if function.method_of is not None and head == receiver_name(function, language):
+            return self._walk(Entity("instance", path, function.method_of), rest, seen)
+        if head in function.params:
+            return None  # a parameter hides a definition of the same name
+        nested = f"{function.qualname}.{head}"
+        if (path, nested) in self.functions and not rest:
+            return Entity("function", path, nested)
+        if nested in self._classes[path]:
+            return self._walk(Entity("class", path, nested), rest, seen)
+        owner = function.qualname.rpartition(".")[0]
+        while owner:  # a closure sees the names of the functions around it, not of a class
+            outer = self.functions.get((path, owner))
+            if outer is not None:
+                return self.resolve(parts, path, outer, seen)
+            owner = owner.rpartition(".")[0]
+        return self._in_module(parts, path, seen)
+
+    def _in_types(
+        self, parts: Parts, path: str, function: IRFunction, seen: _Seen
+    ) -> Entity | None:
+        """``parts`` read through the local variables of ``function``."""
+        types = self._local_types(path, function)
+        for split in range(len(parts), 0, -1):
+            prefix, rest = ".".join(parts[:split]), parts[split:]
+            entity = types.entities.get(prefix)
+            if entity is not None:
+                return self._walk(entity, rest, seen)
+            for copied in types.copies.get(prefix, ()):
+                found = self.resolve((*copied, *rest), path, function, seen)
+                if found is not None:
+                    return found
+        return None
+
+    def _in_module(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
+        """What ``parts`` stands for at the top level of ``path``."""
+        if (path, parts) in seen or len(seen) > MAX_NAMES or path not in self.modules:
+            return None
+        seen.add((path, parts))
+        defined = self._defined(parts, path, seen)
+        if defined is not None:
+            return defined
+        body = self.functions.get((path, MODULE_FUNCTION))
+        if body is not None:
+            found = self._in_types(parts, path, body, seen)
+            if found is not None:
+                return found
+        for split in range(len(parts), 0, -1):
+            prefix, rest = ".".join(parts[:split]), parts[split:]
+            bound = names_in(self._bindings[path].get(prefix, ""))
+            if bound is not None:
+                return self._in_module((*bound, *rest), path, seen)
+            imported = self._imports[path].get(prefix)
+            if imported is not None:
+                return self._imported(imported, rest, path, seen)
+        return self._through_stars(parts, path, seen)
+
+    def _defined(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
+        """A function or class of the file itself, by its longest matching qualified name."""
+        for split in range(len(parts), 0, -1):
+            prefix, rest = ".".join(parts[:split]), parts[split:]
+            if prefix in self._classes[path]:
+                return self._walk(Entity("class", path, prefix), rest, seen)
+            if not rest and (path, prefix) in self.functions:
+                return Entity("function", path, prefix)
+        return None
+
+    def _through_stars(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
+        """``from x import *``, ``export * from`` and ``module.exports = {...other}``."""
+        for star in self._stars[path]:
+            prefix = names_in((star.bound or "").removesuffix(".*")) or ()
+            if parts[: len(prefix)] != prefix or len(parts) == len(prefix):
+                continue
+            found = self._imported(star, parts[len(prefix) :], path, seen)
+            if found is not None:
+                return found
+        for split in range(len(parts) - 1, 0, -1):
+            spread = names_in(self._bindings[path].get(".".join((*parts[:split], "*")), ""))
+            if spread is not None:
+                return self._in_module((*spread, *parts[split:]), path, seen)
+        return None
+
+    def _walk(self, entity: Entity, rest: Parts, seen: _Seen) -> Entity | None:
+        """The member ``rest`` of ``entity``."""
+        if not rest:
+            return entity
+        if entity.kind == "module":
+            if self.modules[entity.path].language == "python":
+                return self._in_module(rest, entity.path, seen)
+            return self._exported(None, rest, entity.path, seen)
+        if entity.kind == "function":
+            return None
+        if len(rest) == 1:
+            method = self.method(entity.path, entity.name, rest[0])
+            if method is not None:
+                return Entity(
+                    "function",
+                    method.path,
+                    method.name,
+                    "instance" if entity.kind == "instance" else "class",
+                )
+        attribute = self._attribute(entity, rest[0], seen)
+        return None if attribute is None else self._walk(attribute, rest[1:], seen)
+
+    # --- classes -----------------------------------------------------------------------------
+
+    def lineage(self, path: str, name: str) -> list[tuple[str, IRClass]]:
+        """The class and its project base classes, nearest first."""
+        cached = self._lineages.get((path, name))
+        if cached is not None:
+            return cached
+        found = self._lineages[(path, name)] = []  # also what a class naming itself a base sees
+        pending = [(path, name)]
+        while pending and len(found) < MAX_LINEAGE:
+            where, current = pending.pop(0)
+            item = self._classes.get(where, {}).get(current)
+            if item is None or any(entry == (where, item) for entry in found):
+                continue
+            found.append((where, item))
+            pending.extend((base.path, base.name) for base in self._bases(where, item))
+        return found
+
+    def _bases(self, path: str, item: IRClass) -> list[Entity]:
+        found = []
+        for text in item.bases:
+            names = names_in(text.partition("[")[0].partition("<")[0])
+            entity = None if names is None else self._in_module(names, path, set())
+            if entity is not None and entity.kind == "class":
+                found.append(entity)
+        return found
+
+    def _base(self, path: str, name: str) -> Entity | None:
+        item = self._classes[path].get(name)
+        return next(iter(self._bases(path, item)), None) if item is not None else None
+
+    def base_names(self, path: str, name: str) -> frozenset[str]:
+        """The last segment of every base class name, through the project's own classes."""
+        return frozenset(
+            base.partition("[")[0].partition("<")[0].rsplit(".", 1)[-1]
+            for _, item in self.lineage(path, name)
+            for base in item.bases
+        )
+
+    def method(self, path: str, name: str, method: str) -> Entity | None:
+        """The definition of ``method`` for class ``name``, inherited ones included."""
+        for where, item in self.lineage(path, name):
+            if (where, f"{item.name}.{method}") in self.functions:
+                return Entity("function", where, f"{item.name}.{method}")
+        return None
+
+    def _attribute(self, owner: Entity, name: str, seen: _Seen) -> Entity | None:
+        """What the attribute ``name`` of an object of class ``owner`` holds."""
+        state = (f"{owner.path}:{owner.name}", ("attribute", name))
+        if state in seen or len(seen) > MAX_NAMES:
+            return None
+        seen.add(state)
+        for where, item in self.lineage(owner.path, owner.name):
+            for field_name, declared in item.fields:
+                if field_name == name:
+                    entity = self._typed(declared, where, seen)
+                    if entity is not None:
+                        return entity
+            for qualname in self._members.get((where, item.name), ()):
+                function = self.functions[(where, qualname)]
+                own = receiver_name(function, self.modules[where].language)
+                if own is None:
+                    continue
+                found = self._in_types((own, name), where, function, seen)
+                if found is not None:
+                    return found
+        return None
+
+    def _typed(self, annotation: str, path: str, seen: _Seen | None = None) -> Entity | None:
+        """An instance of the project class an annotation names."""
+        seen = set() if seen is None else seen
+        for text in type_names(annotation):
+            names = names_in(text)
+            entity = None if names is None else self._in_module(names, path, seen)
+            if entity is not None and entity.kind == "class":
+                return Entity("instance", entity.path, entity.name)
+        return None
+
+    def _local_types(self, path: str, function: IRFunction) -> _Types:
+        """The visible types of the places ``function`` assigns or declares."""
+        key = (path, function.qualname)
+        cached = self._types.get(key)
+        if cached is not None:
+            return cached
+        types = self._types[key] = _Types()
+        declared = [(p.name, p.annotation) for p in function.signature if p.annotation]
+        for place, annotation in (*declared, *function.annotations):
+            entity = self._typed(annotation, path)
+            if entity is not None:
+                types.entities[place] = entity
+        taken = dict(function.destructured)
+        for block in function.blocks:
+            for stmt in block.stmts:
+                if isinstance(stmt, Assign):
+                    copied = _copied(stmt, taken.get(stmt.target.text))
+                    if copied and stmt.target.text not in types.entities:
+                        types.copies.setdefault(stmt.target.text, copied)
+                elif isinstance(stmt, Call) and stmt.result is not None:
+                    made = self._made(stmt, path, function)
+                    if made is not None:
+                        types.entities.setdefault(stmt.result.text, made)
+        return types
+
+    def _made(self, call: Call, path: str, function: IRFunction) -> Entity | None:
+        """What ``call`` returns: a new object, a module or a value of an annotated type."""
+        text = call.callee.text
+        if text == "require" and call.args and isinstance(call.args[0], Const):
+            return self._imported(IRImport(module=call.args[0].shape or ""), (), path, set())
+        if text == "super" and function.method_of is not None:
+            base = self._base(path, function.method_of)
+            return None if base is None else Entity("instance", base.path, base.name)
+        entity = self.callee(call, path, function)
+        if entity is None:
+            return None
+        if entity.kind == "class":
+            return Entity("instance", entity.path, entity.name)
+        returns = self.functions[(entity.path, entity.name)].returns if entity.name else None
+        return None if returns is None else self._typed(returns, entity.path)
+
+    # --- modules -----------------------------------------------------------------------------
+
+    def _imported(self, item: IRImport, rest: Parts, path: str, seen: _Seen) -> Entity | None:
+        """What ``item``, imported by ``path``, and its member ``rest`` stand for."""
+        if self.modules[path].language != "python":
+            target = self.js_module(item.module, path)
+            return None if target is None else self._exported(item.member, rest, target, seen)
+        member = () if item.member in (None, "*") else (str(item.member),)
+        level = len(item.module) - len(item.module.lstrip("."))
+        names = tuple(name for name in item.module[level:].split(".") if name)
+        wanted = (*names, *member, *rest)
+        for split in range(len(wanted), len(names) - 1, -1):
+            for found in self._python_files(wanted[:split], level, path):
+                if split == len(wanted):
+                    return Entity("module", found)
+                entity = self._in_module(wanted[split:], found, seen)
+                if entity is not None:
+                    return entity
+        return None
+
+    def _python_files(self, names: Parts, level: int, caller: str) -> list[str]:
+        """The files a module name can mean, the likeliest first."""
+        if level:
+            base = posixpath.dirname(caller).split("/") if posixpath.dirname(caller) else []
+            if level - 1 > len(base):
+                return []
+            stem = "/".join((*base[: len(base) - level + 1], *names))
+            options = [f"{stem}.py", f"{stem}/__init__.py"] if stem else ["__init__.py"]
+            return [option for option in options if option in self.modules]
+        if not names:
+            return []
+        dotted = ".".join(names)
+        home = posixpath.dirname(caller).split("/")
+        found: list[tuple[int, int, str]] = []
+        for path in self._python.get(names[-1], ()):
+            module = dotted_module(path)
+            if module != dotted and not module.endswith(f".{dotted}"):
+                continue
+            root = module.removesuffix(dotted).rstrip(".").replace(".", "/")
+            inside = f"{root}/__init__.py" if root else "__init__.py"
+            if inside in self.modules and root != posixpath.dirname(caller):
+                continue  # a package member needs the package name, unless run as a script
+            shared = len(posixpath.commonprefix([path.split("/"), home]))
+            found.append((-shared, len(path), path))
+        return [path for _, _, path in sorted(found)]
+
+    def js_module(self, name: str, caller: str) -> str | None:
+        """The project file a JavaScript or TypeScript module specifier names."""
+        folder = posixpath.dirname(caller)
+        if name.startswith("."):
+            return self._js_file(posixpath.normpath(posixpath.join(folder, name)))
+        for aliases in self.path_aliases:  # the closest configuration comes first
+            if aliases.folder and not f"{folder}/".startswith(f"{aliases.folder}/"):
+                continue
+            for option in aliases.candidates(name):
+                found = self._js_file(option)
+                if found is not None:
+                    return found
+        return None
+
+    def _js_file(self, base: str) -> str | None:
+        base = "" if base == "." else base
+        stem, extension = posixpath.splitext(base)
+        options = [base, *(f"{base}{suffix}" for suffix in _JS_SUFFIXES)]
+        options += [f"{stem}{source}" for source in _COMPILED.get(extension, ())]
+        names = (option.lstrip("/") for option in options)
+        return next((name for name in names if name in self.modules), None)
+
+    def _exported(self, member: str | None, rest: Parts, path: str, seen: _Seen) -> Entity | None:
+        """A member of what a JavaScript module exports; ``None`` is the module itself."""
+        default = (*EXPORTS, "default")
+        options: list[Parts]
+        if member in (None, "*"):
+            if not rest:
+                whole = self._in_module(EXPORTS, path, seen)
+                return whole if whole is not None else Entity("module", path)
+            options = [(*EXPORTS, *rest)]
+        elif member == "default":
+            options = [(*default, *rest), (*EXPORTS, *rest)]
+        else:
+            options = [(*EXPORTS, str(member), *rest), (*default, str(member), *rest)]
+        for option in options:
+            found = self._in_module(option, path, seen)
+            if found is not None:
+                return found
+        names = rest if member in (None, "*", "default") else (str(member), *rest)
+        return self._defined(names, path, seen) if names else None
+
+    def is_internal(self, item: IRImport, path: str) -> bool:
+        """Whether an import of ``path`` names a file of the project."""
+        if self.modules[path].language != "python":
+            return self.js_module(item.module, path) is not None
+        if item.module.startswith("."):
+            return True
+        names = tuple(item.module.split("."))
+        return bool(self._python_files(names, 0, path)) or any(
+            f"{prefix}{names[0]}/__init__.py" in self.modules for prefix in ("", "src/")
+        )
+
+    def internal_names(self, path: str) -> frozenset[str]:
+        """The local names of ``path`` that an import binds to something of the project."""
+        return frozenset(
+            name for name, item in self._imports[path].items() if self.is_internal(item, path)
+        )
+
+    def packages(self) -> frozenset[str]:
+        """The packages the project imports by name: ``koa``, ``@koa/router``, ``mysql2``."""
+        found: set[str] = set()
+        for module in self.modules.values():
+            for item in module.imports:
+                name = item.module
+                if not name or name.startswith("."):
+                    continue
+                if module.language == "python":
+                    found.add(name.partition(".")[0])
+                else:
+                    found.add("/".join(name.split("/")[: 2 if name.startswith("@") else 1]))
+        return frozenset(found)
+
+
+def _calls_super(call: Call) -> bool:
+    return call.callee.text == "super"
+
+
+def _site(call: Call, function: IRFunction) -> tuple[str, int, int, str]:
+    loc = call.location
+    return (function.qualname, loc.start_line, loc.start_col or 0, call.callee.text)
+
+
+def _copied(stmt: Assign, member: str | None) -> tuple[Parts, ...]:
+    """The names whose value ``stmt`` copies: ``a = b``, and ``a = b or c`` for each side.
+
+    ``member`` is the member a destructured name takes, empty when that is not known.
+    """
+    value = stmt.value
+    options: Sequence[object] = (value,)
+    if isinstance(value, Op) and value.style in {"bool", "binary"}:
+        options = value.operands
+    if member == "":
+        return ()
+    taken = () if member is None else (member,)
+    found = [parts_of(option) for option in options if isinstance(option, Place)]
+    return tuple(
+        (*parts, *taken) for parts in found if parts is not None and parts != parts_of(stmt.target)
+    )

@@ -186,10 +186,13 @@ class TaintState:
             if facts:
                 self.entries[key] = (place, facts)
             return
-        if not facts:
-            return
-        existing = self.entries.get(key)
-        self.entries[key] = (place, merge(existing[1], facts) if existing else facts)
+        self.add(place, facts)
+
+    def add(self, place: Place, facts: Facts) -> None:
+        """Add ``facts`` to what ``place`` holds, for a write that may not have happened."""
+        if facts:
+            existing = self.entries.get(place.text)
+            self.entries[place.text] = (place, merge(existing[1], facts) if existing else facts)
 
     def guard(self, origins: set[str], line: int) -> None:
         """Note on every fact of these origins that the branch on ``line`` tested them."""

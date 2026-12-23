@@ -16,6 +16,7 @@ from tree_sitter import Node
 from codekavach.analysis.taint.ir import (
     ANY_INDEX,
     MAX_SHAPE,
+    MAX_SIGNATURE,
     TERMINATORS,
     Branch,
     Call,
@@ -24,6 +25,8 @@ from codekavach.analysis.taint.ir import (
     Expr,
     Goto,
     IRBlock,
+    IRClass,
+    IRImport,
     Place,
     Raise,
     Return,
@@ -32,6 +35,7 @@ from codekavach.analysis.taint.ir import (
 )
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language, Location
+from codekavach.parsing.imports import ImportRef
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
@@ -48,14 +52,37 @@ class Skip(Exception):  # noqa: N818 - control flow, not an error condition
 
 
 def aliases_of(symbols: SymbolTable) -> dict[str, str]:
-    """Local name to qualified dotted name, from the symbol table's imports."""
+    """Local name to qualified dotted name, from the symbol table's imports.
+
+    ``import a.b`` binds ``a``, which stands for ``a`` and not for ``a.b``.
+    """
     found: dict[str, str] = {}
     for ref in symbols.imports:
         if not ref.bound:
             continue
         module = ref.module.removeprefix("node:")
         member = ref.imported
+        if binds_first_segment(ref):
+            module = ref.bound
         found[ref.bound] = module if member in (None, "*") else f"{module}.{member}"
+    return found
+
+
+def binds_first_segment(ref: ImportRef) -> bool:
+    """Whether ``ref`` is Python's ``import a.b``, which binds only ``a``."""
+    return ref.imported is None and ref.alias is None and ref.module.startswith(f"{ref.bound}.")
+
+
+def imports_of(symbols: SymbolTable) -> list[IRImport]:
+    """The imports of the file with module and member apart, for resolution across files."""
+    found: list[IRImport] = []
+    for ref in symbols.imports:
+        if ref.bound is None and ref.imported != "*":
+            continue
+        module = ref.bound if ref.bound and binds_first_segment(ref) else ref.module
+        found.append(
+            IRImport(bound=ref.bound, module=module.removeprefix("node:"), member=ref.imported)
+        )
     return found
 
 
@@ -68,11 +95,15 @@ class Context:
     settings: TaintSettings
     language: Language
     aliases: dict[str, str] = field(default_factory=dict)
+    imports: list[IRImport] = field(default_factory=list)
+    classes: dict[str, IRClass] = field(default_factory=dict)
+    bindings: dict[str, str] = field(default_factory=dict)
     deadline: float = 0.0
     _locations: dict[tuple[int, int], Location] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.aliases = aliases_of(self.symbols)
+        self.imports = imports_of(self.symbols)
         self.deadline = time.monotonic() + self.settings.timeout_seconds
 
     def loc(self, node: Node) -> Location:
@@ -90,6 +121,11 @@ class Context:
     def text(node: Node | None) -> str:
         """The source text of ``node``."""
         return "" if node is None or node.text is None else node.text.decode("utf-8", "replace")
+
+    def clip(self, node: Node | None) -> str | None:
+        """The text of an annotation or default, or ``None`` when absent or too long to matter."""
+        text = self.text(node).strip()
+        return text if 0 < len(text) <= MAX_SIGNATURE else None
 
     def callee(self, node: Node | None, text: str | None = None) -> CalleeRef:
         """A callee reference: its text and, when its head is imported, the dotted symbol."""
@@ -130,6 +166,8 @@ class FunctionBuilder:
         self.handlers: list[int] = []
         self.loops: list[tuple[int, int]] = []
         self.nodes = 0
+        self.annotations: dict[str, str] = {}
+        self.destructured: dict[str, str] = {}
         self._temps = 0
 
     # --- budget ------------------------------------------------------------------------------
@@ -241,6 +279,11 @@ def has_error(node: Node) -> bool:
 def const_of(kind: str, shape: str | None = None) -> Const:
     """A literal of ``kind`` (``str``, ``int``, ``bool``, ``none``, ``regex`` or ``other``)."""
     return Const(kind=kind, shape=shape)  # type: ignore[arg-type]
+
+
+def function_const(qualname: str) -> Const:
+    """A function used as a value, lowered under ``qualname``."""
+    return Const(kind="function", name=qualname[:1024])
 
 
 def unknown(node: Node, ctx: Context, identifier_types: frozenset[str], reason: str) -> Unknown:

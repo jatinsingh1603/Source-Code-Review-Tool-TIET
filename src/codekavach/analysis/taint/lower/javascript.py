@@ -4,7 +4,13 @@ Owning epic: E17. Functions, arrow functions, methods, ``var``/``let``/``const``
 destructuring, assignment, member and index access, calls and ``new``, template strings,
 concatenation, ``return``, ``throw``, ``if``, ``while``, ``do``, ``for``, ``for..of``/``in``,
 ``switch`` and ``try``. Callback arguments that are functions are queued as functions of their own,
-named ``<outer>.<callback>`` in source order. Anything else is ``Unknown``.
+named ``<outer>.<callback>`` in source order. A function assigned to a name, a property of an
+object literal, ``module.exports``, a prototype or a class field takes the name of that place, so a
+caller can find it. Anything else is ``Unknown``.
+
+What a file exports is lowered to names below ``module.exports`` for CommonJS and ES modules alike:
+``export function run`` binds ``module.exports.run`` to ``run``, ``export default`` binds
+``module.exports.default`` and ``exports.x`` is ``module.exports.x``.
 
 As in the Python lowering, an index read is a call to ``<base>.__getitem__``.
 """
@@ -15,12 +21,16 @@ from typing import ClassVar, Final
 from tree_sitter import Node
 
 from codekavach.analysis.taint.ir import (
+    ANY_INDEX,
     Assign,
     Branch,
     Call,
     Expr,
+    IRClass,
     IRFunction,
+    IRImport,
     IRModule,
+    IRParam,
     Loop,
     Op,
     OpStyle,
@@ -35,6 +45,7 @@ from codekavach.analysis.taint.lower.common import (
     Skip,
     any_index,
     const_of,
+    function_const,
     unknown,
     with_step,
 )
@@ -43,7 +54,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "2"
+VERSION: Final = "3"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -67,12 +78,34 @@ TRIVIA: Final = frozenset(
     }
 )
 PATTERNS: Final = frozenset({"object_pattern", "array_pattern"})
+WRAPPERS: Final = frozenset(
+    {
+        "parenthesized_expression",
+        "non_null_expression",
+        "as_expression",
+        "satisfies_expression",
+        "instantiation_expression",
+    }
+)
+CLASS_TYPES: Final = frozenset({"class_declaration", "abstract_class_declaration", "class"})
+FIELD_TYPES: Final = frozenset({"public_field_definition", "field_definition"})
+PARAMETER_PROPERTY: Final = frozenset({"accessibility_modifier", "readonly", "override_modifier"})
+EXPORTS: Final = "module.exports"
+MAX_NAME: Final = 1024
+
+
+def unwrap(node: Node) -> Node:
+    """``node`` without the parentheses, assertions and type arguments around it."""
+    while node.type in WRAPPERS and node.named_children:
+        node = node.named_children[0]
+    return node
 
 
 class _Pending:
-    def __init__(self, node: Node, qualname: str) -> None:
+    def __init__(self, node: Node, qualname: str, decorators: tuple[str, ...] = ()) -> None:
         self.node = node
-        self.qualname = qualname
+        self.qualname = qualname[:MAX_NAME]  # an object key may be any string
+        self.decorators = decorators
 
 
 class JavaScriptLowering:
@@ -112,6 +145,9 @@ class JavaScriptLowering:
             lowering_version=VERSION,
             functions=tuple(functions),
             aliases=tuple(sorted(ctx.aliases.items())),
+            classes=tuple(ctx.classes.values()),
+            imports=tuple(ctx.imports),
+            bindings=tuple(ctx.bindings.items()),
             degraded_reason="syntax errors in the file" if root.has_error else None,
         )
 
@@ -134,6 +170,8 @@ class _Lowerer:
         return IRFunction(
             name="<module>",
             qualname="<module>",
+            annotations=tuple(self.b.annotations.items()),
+            destructured=tuple(self.b.destructured.items()),
             location=self.ctx.loc(root),
             blocks=blocks,
             node_count=self.b.nodes,
@@ -147,10 +185,12 @@ class _Lowerer:
         name = (
             self.ctx.text(node.child_by_field_name("name")) or pending.qualname.rsplit(".", 1)[-1]
         )
-        params = self.parameters(node)
+        signature = self.signature(node)
+        owner = pending.qualname.rpartition(".")[0]
         blocks: tuple = ()  # type: ignore[type-arg]
         skipped = None
         try:
+            self.parameter_properties(node)
             body = node.child_by_field_name("body")
             if body is not None and body.type == "statement_block":
                 self.statements(body.named_children)
@@ -162,7 +202,13 @@ class _Lowerer:
         return IRFunction(
             name=name,
             qualname=pending.qualname,
-            params=params,
+            params=tuple(param.name for param in signature),
+            decorators=pending.decorators,
+            signature=signature,
+            annotations=tuple(self.b.annotations.items()),
+            destructured=tuple(self.b.destructured.items()),
+            returns=self.annotation(node.child_by_field_name("return_type")),
+            method_of=owner if owner in self.ctx.classes else self.constructor_of(pending),
             location=self.ctx.loc(node),
             blocks=blocks,
             node_count=self.b.nodes,
@@ -170,24 +216,85 @@ class _Lowerer:
             degraded_reason="syntax error in the function" if node.has_error else None,
         )
 
-    def parameters(self, node: Node) -> tuple[str, ...]:
+    def constructor_of(self, pending: _Pending) -> str | None:
+        """The class a plain function constructs when methods were added to its prototype."""
+        return pending.qualname if pending.qualname in self.ctx.classes else None
+
+    def annotation(self, node: Node | None) -> str | None:
+        """A type annotation without its colon."""
+        text = self.ctx.clip(node)
+        return None if text is None else text.removeprefix(":").strip() or None
+
+    def parameter_nodes(self, node: Node) -> list[Node]:
+        """The formal parameters of a function; ``x => ...`` has one without a list."""
         holder = node.child_by_field_name("parameters")
         single = node.child_by_field_name("parameter")
-        names: list[str] = []
-        for param in (holder.named_children if holder is not None else []) + (
-            [single] if single else []
-        ):
-            names.extend(self.pattern_names(param))
-        return tuple(names)
+        found = list(holder.named_children) if holder is not None else []
+        return [n for n in [*found, *([single] if single else [])] if n.type != "comment"]
+
+    def signature(self, node: Node) -> tuple[IRParam, ...]:
+        """The names the parameters bind, in order, with annotation, default and decorators."""
+        found: list[IRParam] = []
+        for param in self.parameter_nodes(node):
+            pattern = param.child_by_field_name("pattern") or param
+            default = param.child_by_field_name("value")
+            if pattern.type == "assignment_pattern":
+                default = pattern.child_by_field_name("right")
+            decorators = tuple(
+                self.ctx.text(child).lstrip("@")
+                for child in param.named_children
+                if child.type == "decorator"
+            )
+            found.extend(
+                IRParam(
+                    name=name,
+                    annotation=self.annotation(param.child_by_field_name("type")),
+                    default=self.ctx.clip(default),
+                    decorators=decorators,
+                    rest=pattern.type == "rest_pattern",
+                )
+                for name in self.pattern_names(pattern)
+            )
+        return tuple(found)
+
+    def parameter_properties(self, node: Node) -> None:
+        """TypeScript's ``constructor(private svc: Svc)`` declares and assigns ``this.svc``."""
+        for param in self.parameter_nodes(node):
+            pattern = param.child_by_field_name("pattern")
+            if pattern is None or pattern.type != "identifier":
+                continue
+            if not any(child.type in PARAMETER_PROPERTY for child in param.children):
+                continue
+            name = self.ctx.text(pattern)
+            field = Place(base="this", steps=(f".{name}",))
+            declared = self.annotation(param.child_by_field_name("type"))
+            if declared is not None:
+                self.b.annotations[field.text] = declared
+            self.b.emit(Assign(target=field, value=Place(base=name), location=self.ctx.loc(param)))
 
     def pattern_names(self, node: Node) -> list[str]:
         if node.type in {"identifier", "shorthand_property_identifier_pattern"}:
             return [self.ctx.text(node)]
+        if node.type in {"assignment_pattern", "object_assignment_pattern"}:
+            left = node.child_by_field_name("left")  # the default is an expression, not a name
+            return self.pattern_names(left) if left is not None else []
         found: list[str] = []
         for child in node.named_children:
             if child.type in {"type_annotation", "comment"}:
                 continue
             found.extend(self.pattern_names(child))
+        return found
+
+    def members_taken(self, pattern: Node) -> dict[str, str]:
+        """The names an object pattern binds to a direct member: ``{ a, b: c, d = 1 }``."""
+        found: dict[str, str] = {}
+        for child in pattern.named_children if pattern.type == "object_pattern" else ():
+            target = child.child_by_field_name("value") if child.type == "pair_pattern" else child
+            names = self.pattern_names(target) if target is not None else []
+            direct = target is not None and target.type not in {*PATTERNS, "rest_pattern"}
+            if direct and len(names) == 1:
+                renamed = child.type == "pair_pattern"
+                found[names[0]] = self.key_of(child) if renamed else names[0]
         return found
 
     # --- statements --------------------------------------------------------------------------
@@ -221,7 +328,8 @@ class _Lowerer:
             "function_declaration": self.defer_function,
             "generator_function_declaration": self.defer_function,
             "class_declaration": self.class_declaration,
-            "export_statement": lambda n: self.statements(n.named_children),
+            "abstract_class_declaration": self.class_declaration,
+            "export_statement": self.export_statement,
             "labeled_statement": lambda n: self.statements(n.named_children[1:]),
         }.get(kind)
         if handler is None:
@@ -239,14 +347,219 @@ class _Lowerer:
 
     def class_declaration(self, node: Node) -> None:
         name = self.ctx.text(node.child_by_field_name("name"))
-        previous = self.scope
-        self.scope = f"{previous}.{name}" if previous else name
+        self.class_body(node, f"{self.scope}.{name}" if self.scope else name)
+
+    def class_body(self, node: Node, qualname: str) -> None:
+        """Register the class ``qualname`` and queue its methods and function-valued fields."""
+        qualname = qualname[:MAX_NAME]
         body = node.child_by_field_name("body")
-        for member in body.named_children if body is not None else []:
+        members = list(body.named_children) if body is not None else []
+        fields: list[tuple[str, str]] = []
+        decorators: list[str] = []
+        for member in members:
+            if member.type == "decorator":
+                decorators.append(self.ctx.text(member).lstrip("@"))
+                continue
+            name = self.ctx.text(
+                member.child_by_field_name("name") or member.child_by_field_name("property")
+            )
             if member.type == "method_definition":
-                method = self.ctx.text(member.child_by_field_name("name"))
-                self.queue.append(_Pending(member, f"{self.scope}.{method}"))
-        self.scope = previous
+                self.queue.append(_Pending(member, f"{qualname}.{name}", tuple(decorators)))
+            elif member.type in FIELD_TYPES:
+                value = member.child_by_field_name("value")
+                value = unwrap(value) if value is not None else None
+                declared = self.annotation(member.child_by_field_name("type"))
+                if value is not None and value.type in FUNCTION_TYPES:
+                    self.queue.append(_Pending(value, f"{qualname}.{name}", tuple(decorators)))
+                elif declared is None and value is not None and value.type == "new_expression":
+                    declared = self.ctx.clip(value.child_by_field_name("constructor"))
+                if declared is not None:
+                    fields.append((name, declared))
+            decorators.clear()
+        self.ctx.classes[qualname] = IRClass(
+            name=qualname, bases=self.class_bases(node), fields=tuple(fields)
+        )
+
+    def class_bases(self, node: Node) -> tuple[str, ...]:
+        """What the class extends, as written; interfaces have no code to inherit."""
+        heritage = next((c for c in node.named_children if c.type == "class_heritage"), None)
+        if heritage is None:
+            return ()
+        clause = next((c for c in heritage.named_children if c.type == "extends_clause"), None)
+        if clause is not None:
+            return tuple(self.ctx.text(n) for n in clause.children_by_field_name("value"))
+        return tuple(
+            self.ctx.text(n) for n in heritage.named_children if n.type != "implements_clause"
+        )
+
+    def export_statement(self, node: Node) -> None:
+        """An ES module export, recorded as a binding or import below ``module.exports``."""
+        source = node.child_by_field_name("source")
+        if source is not None:
+            self.re_export(node, self.string_value(source))
+            return
+        clause = next((c for c in node.named_children if c.type == "export_clause"), None)
+        if clause is not None:
+            for spec in clause.named_children:
+                name = self.ctx.text(spec.child_by_field_name("name"))
+                alias = self.ctx.text(spec.child_by_field_name("alias"))
+                self.ctx.bindings[f"{EXPORTS}.{alias or name}"] = name
+            return
+        value = node.child_by_field_name("value")
+        if value is not None:
+            self.named_value(value, Place(base="module", steps=(".exports", ".default")), node)
+            return
+        declaration = node.child_by_field_name("declaration")
+        if declaration is None:
+            self.statements([c for c in node.named_children if c.type != "decorator"])
+            return
+        default = any(child.type == "default" for child in node.children)
+        for name in self.declared_names(declaration):
+            self.ctx.bindings[f"{EXPORTS}.{'default' if default else name}"] = name
+        self.statement(declaration)
+
+    def re_export(self, node: Node, module: str) -> None:
+        """``export { a as b } from``, ``export * from`` and ``export * as ns from``."""
+        for child in node.named_children:
+            if child.type == "export_clause":
+                for spec in child.named_children:
+                    name = self.ctx.text(spec.child_by_field_name("name"))
+                    alias = self.ctx.text(spec.child_by_field_name("alias"))
+                    self.exported_import(alias or name, module, name)
+            elif child.type == "namespace_export":
+                self.exported_import(self.ctx.text(child.named_children[0]), module, "*")
+        if any(child.type == "*" for child in node.children):
+            self.exported_import("*", module, "*")
+
+    def exported_import(self, name: str, module: str, member: str) -> None:
+        self.ctx.imports.append(IRImport(bound=f"{EXPORTS}.{name}", module=module, member=member))
+
+    def declared_names(self, node: Node) -> list[str]:
+        """The names a declaration introduces."""
+        if node.type in {"lexical_declaration", "variable_declaration"}:
+            return [
+                name
+                for declarator in node.named_children
+                if declarator.type == "variable_declarator"
+                and (target := declarator.child_by_field_name("name")) is not None
+                for name in self.pattern_names(target)
+            ]
+        name = self.ctx.text(node.child_by_field_name("name"))
+        return [name] if name else []
+
+    def string_value(self, node: Node) -> str:
+        return "".join(self.ctx.text(c) for c in node.named_children if c.type == "string_fragment")
+
+    def named_value(self, value: Node, dest: Place, anchor: Node) -> bool:
+        """Lower a function, class or object literal under the name of the place it is stored in.
+
+        False when ``value`` is none of these and is an ordinary expression to assign.
+        """
+        if ANY_INDEX in dest.steps or dest.truncated or dest.base.startswith("$"):
+            return False
+        value = unwrap(value)
+        qualname = self.stored_name(dest)
+        if value.type in FUNCTION_TYPES:
+            self.queue.append(_Pending(value, qualname))
+            self.b.emit(
+                Assign(
+                    target=dest,
+                    value=function_const(qualname),
+                    location=self.ctx.loc(anchor),
+                )
+            )
+            return True
+        if value.type == "class":
+            self.class_body(value, qualname)
+            return True
+        if value.type == "object":
+            self._used_dest = True
+            self.b.emit(
+                Assign(
+                    target=dest,
+                    value=self.object_literal(value, qualname),
+                    location=self.ctx.loc(anchor),
+                )
+            )
+            return True
+        if dest.base == "module" and value.type == "identifier":
+            self.ctx.bindings[qualname] = self.ctx.text(value)
+        return False
+
+    def stored_name(self, dest: Place) -> str:
+        """The qualified name of a function stored in ``dest``."""
+        text = dest.text
+        owner, dot, method = text.rpartition(".")
+        if owner.endswith(".prototype"):
+            owner = owner.removesuffix(".prototype")
+            self.ctx.classes.setdefault(owner, IRClass(name=owner))
+            return f"{owner}.{method}"
+        if owner == "this" and dot:
+            holder = self.scope.rpartition(".")[0]
+            if holder in self.ctx.classes:
+                return f"{holder}.{method}"
+        if dest.base == "module" or not self.scope:
+            return text
+        return f"{self.scope}.{text}"
+
+    def object_literal(self, node: Node, prefix: str) -> Expr:
+        """An object literal; with a ``prefix`` its functions and members get names below it."""
+        operands: list[Expr] = []
+        for child in node.named_children:
+            if child.type == "method_definition":
+                name = self.ctx.text(child.child_by_field_name("name"))
+                self.queue.append(_Pending(child, f"{prefix}.{name}"))
+                operands.append(self.member(name, function_const(f"{prefix}.{name}")))
+                continue
+            if child.type == "spread_element" and child.named_children:
+                self.spread(child.named_children[0], prefix)
+            value = child.child_by_field_name("value") if child.type == "pair" else None
+            if child.type == "shorthand_property_identifier":
+                name = self.ctx.text(child)
+                self.ctx.bindings.setdefault(f"{prefix}.{name}", name)
+                operands.append(self.member(name, Place(base=name)))
+            elif value is not None:
+                name = self.key_of(child)
+                operands.append(self.member(name, self.property_value(value, f"{prefix}.{name}")))
+            else:
+                operands.append(self.expr(child))
+        return Op(operator="object", style="collection", operands=tuple(operands))
+
+    def property_value(self, value: Node, qualname: str) -> Expr:
+        value = unwrap(value)
+        if value.type in FUNCTION_TYPES:
+            self.queue.append(_Pending(value, qualname))
+            return function_const(qualname)
+        if value.type == "class":
+            self.class_body(value, qualname)
+            return const_of("other", "class")
+        if value.type == "object":
+            return self.object_literal(value, qualname)
+        if value.type in {"identifier", "member_expression"}:
+            self.ctx.bindings.setdefault(qualname, self.ctx.text(value))
+        return self.expr(value)
+
+    def spread(self, value: Node, prefix: str) -> None:
+        """``...require('./x')`` and ``...other`` make the members of another object ours."""
+        if value.type == "identifier":
+            self.ctx.bindings.setdefault(f"{prefix}.*", self.ctx.text(value))
+            return
+        arguments = value.child_by_field_name("arguments")
+        callee = self.ctx.text(value.child_by_field_name("function"))
+        first = arguments.named_children[:1] if arguments is not None else []
+        if callee == "require" and first and first[0].type == "string" and prefix == EXPORTS:
+            self.exported_import("*", self.string_value(first[0]), "*")
+
+    @staticmethod
+    def member(name: str, value: Expr) -> Op:
+        return Op(operator="pair", style="collection", operands=(const_of("str", name), value))
+
+    def key_of(self, pair: Node) -> str:
+        """The key of an object-literal pair; a computed key is empty."""
+        key = pair.child_by_field_name("key")
+        if key is None or key.type == "computed_property_name":
+            return ""
+        return self.string_value(key) if key.type == "string" else self.ctx.text(key)
 
     def declaration(self, node: Node) -> None:
         for declarator in node.named_children:
@@ -256,6 +569,9 @@ class _Lowerer:
                 declarator.child_by_field_name("name"),
                 declarator.child_by_field_name("value"),
             )
+            declared = self.annotation(declarator.child_by_field_name("type"))
+            if name is not None and name.type == "identifier" and declared is not None:
+                self.b.annotations.setdefault(self.ctx.text(name), declared)
             if name is None or value is None:
                 continue
             self.assign_into(name, value, declarator)
@@ -263,12 +579,16 @@ class _Lowerer:
     def assign_into(self, target: Node, value: Node, anchor: Node) -> None:
         if target.type in PATTERNS:
             result = self.expr(value)
+            self.b.destructured |= dict.fromkeys(self.pattern_names(target), "")
+            self.b.destructured |= self.members_taken(target)
             for pname in self.pattern_names(target):
                 self.b.emit(
                     Assign(target=Place(base=pname), value=result, location=self.ctx.loc(anchor))
                 )
             return
         dest = self.target_place(target)
+        if self.named_value(value, dest, anchor):
+            return
         self._used_dest = False
         result = self.expr(value, dest=dest)
         if not self._used_dest:
@@ -279,9 +599,10 @@ class _Lowerer:
             return Place(base=self.ctx.text(node))
         if node.type == "member_expression":
             prop = self.ctx.text(node.child_by_field_name("property"))
-            return with_step(
-                self.place_of(node.child_by_field_name("object")), "." + prop, self.ctx
-            )
+            owner = self.place_of(node.child_by_field_name("object"))
+            if owner == Place(base="exports"):
+                owner = Place(base="module", steps=(".exports",))
+            return with_step(owner, "." + prop, self.ctx)
         if node.type == "subscript_expression":
             index = node.child_by_field_name("index")
             if index is not None:
@@ -486,7 +807,7 @@ class _Lowerer:
     def place_of(self, node: Node | None) -> Place:
         if node is None:
             return self.b.temp()
-        if node.type in {"identifier", "this"}:
+        if node.type in {"identifier", "this", "super"}:
             return Place(base=self.ctx.text(node))
         if node.type == "member_expression":
             prop = self.ctx.text(node.child_by_field_name("property"))
@@ -508,7 +829,7 @@ class _Lowerer:
     def expr(self, node: Node, dest: Place | None = None, discard: bool = False) -> Expr:  # noqa: PLR0911, PLR0912
         self.b.tick()
         kind = node.type
-        if kind in {"identifier", "this", "member_expression"}:
+        if kind in {"identifier", "this", "super", "member_expression"}:
             return self.place_of(node)
         if kind in {"call_expression", "new_expression"}:
             return self.call(node, dest, discard)
@@ -555,7 +876,9 @@ class _Lowerer:
                 style="bool" if kind == "ternary_expression" else "unary",
                 operands=tuple(self.expr(c) for c in node.named_children),
             )
-        if kind in {"array", "object", "pair"}:
+        if kind == "object":
+            return self.plain_object(node)
+        if kind == "array":
             return Op(
                 operator=kind,
                 style="collection",
@@ -565,10 +888,9 @@ class _Lowerer:
             return Place(base=self.ctx.text(node))
         if kind in FUNCTION_TYPES:
             self._callbacks += 1
-            self.queue.append(
-                _Pending(node, f"{self.scope}.<callback{self._callbacks}>".lstrip("."))
-            )
-            return const_of("other", "function")
+            qualname = f"{self.scope}.<callback{self._callbacks}>".lstrip(".")
+            self.queue.append(_Pending(node, qualname))
+            return function_const(qualname)
         if kind == "sequence_expression":
             last: Expr = const_of("other")
             for child in node.named_children:
@@ -577,6 +899,29 @@ class _Lowerer:
         if kind in {"comment", "type_annotation"}:
             return const_of("other")
         return unknown(node, self.ctx, IDENTIFIERS, kind)
+
+    def plain_object(self, node: Node) -> Expr:
+        """An object literal that is not stored under a name: ``{ text: sql, values }``."""
+        operands: list[Expr] = []
+        for child in node.named_children:
+            if child.type == "pair":
+                value = child.child_by_field_name("value")
+                operands.append(
+                    self.member(
+                        self.key_of(child),
+                        self.expr(value) if value is not None else const_of("other"),
+                    )
+                )
+            elif child.type == "shorthand_property_identifier":
+                name = self.ctx.text(child)
+                operands.append(self.member(name, Place(base=name)))
+            elif child.type == "method_definition":
+                self._callbacks += 1
+                qualname = f"{self.scope}.<callback{self._callbacks}>".lstrip(".")
+                self.queue.append(_Pending(child, qualname))
+            else:
+                operands.append(self.expr(child))
+        return Op(operator="object", style="collection", operands=tuple(operands))
 
     def assignment(self, node: Node) -> Expr:
         left, right = node.child_by_field_name("left"), node.child_by_field_name("right")
@@ -607,16 +952,22 @@ class _Lowerer:
     def call(self, node: Node, dest: Place | None, discard: bool) -> Expr:
         function = node.child_by_field_name("function") or node.child_by_field_name("constructor")
         arguments = node.child_by_field_name("arguments")
+        function = unwrap(function) if function is not None else None
         receiver = (
             self.place_of(function.child_by_field_name("object"))
             if function is not None and function.type == "member_expression"
             else None
         )
-        args = tuple(
-            self.expr(a)
-            for a in (arguments.named_children if arguments is not None else [])
-            if a.type != "comment"
-        )
+        if function is not None and function.type in FUNCTION_TYPES:
+            self.expr(function)  # an immediately invoked function: its body runs here
+        if arguments is not None and arguments.type == "template_string":
+            args = self.tagged_arguments(arguments)
+        else:
+            args = tuple(
+                self.expr(a)
+                for a in (arguments.named_children if arguments is not None else [])
+                if a.type != "comment"
+            )
         result = None if discard else (dest if dest is not None else self.b.temp())
         if dest is not None and not discard:
             self._used_dest = True
@@ -637,6 +988,16 @@ class _Lowerer:
             )
         )
         return result if result is not None else const_of("none")
+
+    def tagged_arguments(self, node: Node) -> tuple[Expr, ...]:
+        """The arguments a tagged template passes: the literal parts, then each substitution."""
+        shape = self.ctx.shape(self.string_value(node))
+        values = [
+            self.expr(child.named_children[0])
+            for child in node.named_children
+            if child.type == "template_substitution" and child.named_children
+        ]
+        return (const_of("str", shape), *values)
 
     def subscript(self, node: Node, dest: Place | None) -> Expr:
         base = self.place_of(node.child_by_field_name("object"))

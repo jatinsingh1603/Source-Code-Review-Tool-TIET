@@ -132,7 +132,13 @@ def _summary_row(
         "function": f"{key[0]}:{key[1]}",
         "calls": sorted(f"{path}:{name}" for path, name in calls),
         "param_to_return": sorted(summary.param_to_return),
-        "param_to_sink": sorted(f"{reach.param}->{reach.key}" for reach in summary.param_to_sink),
+        "param_to_sink": sorted(
+            f"{reach.attribute or reach.param}->{reach.key}" for reach in summary.param_to_sink
+        ),
+        "attribute_flows": [
+            f"{flow.attribute or flow.label or flow.param}->{flow.target or 'return'}"
+            for flow in summary.attribute_flows
+        ],
         "param_to_param": sorted(map(list, summary.param_to_param)),
         "source_to_return": sorted(summary.source_to_return),
         "widened": summary.reason,

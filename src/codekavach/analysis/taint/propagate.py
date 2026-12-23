@@ -25,7 +25,7 @@ The flows are raw client data (invariant I2): they hold locations and symbols an
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, NamedTuple
 
 from codekavach.analysis.rules.pack import Catalogue, CatalogueEntry
 from codekavach.analysis.taint.catalogue import UNKNOWN_SOURCE, Binding, SinkMatch
@@ -67,21 +67,40 @@ from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location, TaintRole
 
 if TYPE_CHECKING:
-    from codekavach.analysis.taint.summary import FunctionSummary
+    from codekavach.analysis.taint.summary import FunctionSummary, SinkReach
 
 CLOCK_EVERY: Final = 64
 MAX_DEPTH: Final = 5  # the default of taint.max_depth
 ANY_CONTEXT: Final = "*"
 VALIDATORS: Final = frozenset({"includes", "has", "contains", "__contains__"})
 PARAM_PREFIX: Final = "param:"
+ATTRIBUTE_PREFIX: Final = "self:"
 REQUEST_SEED: Final = "framework.request@"
 MUTATORS: Final = frozenset(
     {"append", "add", "extend", "update", "insert", "push", "unshift", "setdefault", "appendleft",
      "put", "set"}
 )  # fmt: skip
-SummaryLookup = Callable[[Call], "FunctionSummary | None"]
-# A seeded parameter: (origin key, label, note). The origin key is completed with the location.
-Seed = tuple[str, str, str]
+
+
+class Seed(NamedTuple):
+    """Taint a parameter holds at entry. The origin ``key`` is completed with the location."""
+
+    key: str
+    label: str
+    note: str
+    clears: frozenset[str] = frozenset()  # contexts the framework's conversion makes harmless
+
+
+@dataclass(frozen=True, slots=True)
+class CalleeSummary:
+    """The summary of the function a call runs and how the call's arguments map to it."""
+
+    summary: "FunctionSummary"
+    offset: int = 0  # the parameter the first positional argument binds
+    receiver: Place | None = None  # the caller's place for the object the callee works on
+
+
+SummaryLookup = Callable[[Call, IRFunction], CalleeSummary | None]
 
 
 class BudgetExceededError(Exception):
@@ -232,19 +251,24 @@ def analyse(
 
 
 def _initial_state(run: _Run) -> TaintState:
-    """The entry state: every seeded parameter holds one fact with its own origin."""
+    """The entry state: every seeded place holds one fact with its own origin.
+
+    A seed is named by a parameter or by one attribute of it (``self.path``).
+    """
     state = TaintState()
     location = run.function.location
-    for name, (key, label, note) in run.seeds.items():
-        origin = f"{key}@{location.start_line}:{location.start_col}"
+    for name, seed in run.seeds.items():
+        origin = f"{seed.key}@{location.start_line}:{location.start_col}"
         step = Step(
             TaintRole.SOURCE,
             location.model_copy(update={"symbol": run.function.qualname}),
-            note[:120],
+            seed.note[:120],
             symbol=run.function.qualname,
         )
-        fact = Fact(value=Tainted(frozenset({label})), chain=(step,))
-        state.write(Place(base=name), {origin: fact})
+        fact = Fact(value=Tainted(frozenset({seed.label})), chain=(step,), cleared=seed.clears)
+        base, dot, attribute = name.partition(".")
+        place = Place(base=base, steps=(f".{attribute}",) if dot else ())
+        state.write(place, {origin: fact})
     return state
 
 
@@ -428,14 +452,19 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
         tested = frozenset().union(*(facts.keys() for facts in args))
         if tested:
             run.validators[call.result.text] = tested
+    summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
     if record:
-        _record(run, call, args, kwargs)
+        _record(run, call, args, kwargs, resolved=summary is not None)
     result: Facts
-    summary = run.lookup(call) if run.lookup is not None and source is None else None
     if source is not None:
         result = _source_fact(source, call.location, name)
     elif summary is not None:
+        if call.result is not None and summary.receiver == call.result:
+            state.write(call.result, {})  # a new object holds only what the constructor stores
         result = _apply_summary(run, call, summary, args, kwargs, state, record=record)
+        if call.result is not None and summary.receiver == call.result:
+            state.add(call.result, result)
+            return
     else:
         _mutate_receiver(run, call, method, args, kwargs, state)
         inputs = merge(receiver, *args, *(facts for _, facts in kwargs))
@@ -491,10 +520,25 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     )
 
 
+def _bind_arguments(
+    callee: CalleeSummary, args: list[Facts], kwargs: list[tuple[str, Facts]]
+) -> dict[int, Facts]:
+    """The facts each parameter of the callee receives, by index."""
+    params, rest = callee.summary.params, callee.summary.rest
+    bound: dict[int, Facts] = {}
+    for position, facts in enumerate(args, start=callee.offset):
+        index = position if rest is None else min(position, rest)
+        bound[index] = merge(bound[index], facts) if index in bound else facts
+    for key, facts in kwargs:
+        if key in params:
+            bound[params.index(key)] = facts
+    return bound
+
+
 def _apply_summary(  # noqa: PLR0917
     run: _Run,
     call: Call,
-    summary: "FunctionSummary",
+    callee: CalleeSummary,
     args: list[Facts],
     kwargs: list[tuple[str, Facts]],
     state: TaintState,
@@ -502,57 +546,19 @@ def _apply_summary(  # noqa: PLR0917
     record: bool,
 ) -> Facts:
     """The result facts of a call to a function with a summary, and the flows it reaches."""
+    summary = callee.summary
     method = last_segment(call.callee.text.removeprefix("new "))
-    # a bound method call does not pass the receiver as an argument: its parameter 0 is the receiver
-    bound = (
-        bool(summary.params)
-        and summary.params[0] in {"self", "cls", "this"}
-        and "." in (call.callee.text)
-    )
-    offset = 1 if bound else 0
-    by_index: dict[int, Facts] = {i + offset: facts for i, facts in enumerate(args)}
-    for key, facts in kwargs:
-        if key in summary.params:
-            by_index[summary.params.index(key)] = facts
-    caller = run.function.qualname
+    by_index = _bind_arguments(callee, args, kwargs)
     note = f"call {method}"[:120]
+    held = _attribute_facts(run, callee, state)
     if record:
         for reach in summary.param_to_sink:
-            facts = by_index.get(reach.param, {})
-            if not facts or reach.depth + 1 > run.max_depth:
-                continue
-            for origin, fact in sorted(facts.items()):
-                if reach.sink.context is not None and (
-                    reach.sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
-                ):
-                    continue
-                seen_key = (
-                    origin,
-                    f"{call.location.start_line}:{call.location.start_col}",
-                    reach.key,
-                )
-                if seen_key in run.seen:
-                    continue
-                run.seen.add(seen_key)
-                crossing = Step(TaintRole.PROPAGATOR, call.location, f"{note} arg {reach.param}")
-                steps = (*fact.chain, crossing, *reach.steps)
-                run.flows.append(
-                    FlowWitness(
-                        origin=origin,
-                        label=sorted(fact.labels)[0] if fact.labels else UNKNOWN_SOURCE,
-                        source_id=origin.split("@", 1)[0],
-                        steps=steps,
-                        sink=reach.sink,
-                        sink_location=reach.location,
-                        sink_callee=reach.callee,
-                        arg_index=reach.arg_index,
-                        uncertain=fact.uncertain or reach.uncertain,
-                        guards=fact.guards,
-                        covered=frozenset().union(*(st.covers for st in steps)),
-                        depth=reach.depth + 1,
-                        sink_symbol=reach.symbol,
-                    )
-                )
+            if reach.attribute is None:
+                facts, entered = by_index.get(reach.param, {}), f"{note} arg {reach.param}"
+            else:
+                facts, entered = held.get(reach.attribute, {}), f"{note} via its object"
+            if facts and reach.depth + 1 <= run.max_depth:
+                _record_reach(run, call, facts, reach, entered)
     result: Facts = {}
     for index in sorted(summary.param_to_return):
         facts = by_index.get(index, {})
@@ -566,12 +572,96 @@ def _apply_summary(  # noqa: PLR0917
         cleared = frozenset(ctx for i, ctx in summary.sanitises if i == index)
         result = merge(result, with_cleared(stepped, cleared) if cleared else stepped)
     for label in sorted(summary.source_to_return):
-        origin = f"summary.{label}@{call.location.start_line}:{call.location.start_col}"
-        step = Step(TaintRole.SOURCE, call.location, f"source via {method}"[:120])
-        result = merge(result, {origin: Fact(Tainted(frozenset({label})), (step,))})
-    del caller
-    _apply_param_to_param(run, call, summary, by_index, offset, state, note)
-    return result
+        result = merge(result, _summary_source(call, label, method))
+    _apply_param_to_param(run, call, summary, by_index, callee.offset, state, note)
+    return merge(result, _apply_attributes(run, call, callee, by_index, held, state, note))
+
+
+def _summary_source(call: Call, label: str, method: str) -> Facts:
+    """Taint a callee reads from a source of its own."""
+    origin = f"summary.{label}@{call.location.start_line}:{call.location.start_col}"
+    step = Step(TaintRole.SOURCE, call.location, f"source via {method}"[:120])
+    return {origin: Fact(Tainted(frozenset({label})), (step,))}
+
+
+def _record_reach(run: _Run, call: Call, facts: Facts, reach: "SinkReach", entered: str) -> None:
+    """Record a flow for every tainted origin that reaches a sink inside the callee."""
+    for origin, fact in sorted(facts.items()):
+        if reach.sink.context is not None and (
+            reach.sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
+        ):
+            continue
+        seen_key = (origin, f"{call.location.start_line}:{call.location.start_col}", reach.key)
+        if seen_key in run.seen:
+            continue
+        run.seen.add(seen_key)
+        crossing = Step(TaintRole.PROPAGATOR, call.location, entered)
+        steps = (*fact.chain, crossing, *reach.steps)
+        run.flows.append(
+            FlowWitness(
+                origin=origin,
+                label=sorted(fact.labels)[0] if fact.labels else UNKNOWN_SOURCE,
+                source_id=origin.split("@", 1)[0],
+                steps=steps,
+                sink=reach.sink,
+                sink_location=reach.location,
+                sink_callee=reach.callee,
+                arg_index=reach.arg_index,
+                uncertain=fact.uncertain or reach.uncertain,
+                guards=fact.guards,
+                covered=frozenset().union(*(st.covers for st in steps)),
+                depth=reach.depth + 1,
+                sink_symbol=reach.symbol,
+            )
+        )
+
+
+def _attribute_facts(run: _Run, callee: CalleeSummary, state: TaintState) -> dict[str, Facts]:
+    """The facts the receiver holds in each attribute the callee reads, before the call."""
+    if callee.receiver is None:
+        return {}
+    summary = callee.summary
+    names = {reach.attribute for reach in summary.param_to_sink}
+    names |= {flow.attribute for flow in summary.attribute_flows}
+    limit = run.settings.max_access_path
+    return {name: state.read(callee.receiver.extend(f".{name}", limit)) for name in names if name}
+
+
+def _apply_attributes(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run,
+    call: Call,
+    callee: CalleeSummary,
+    by_index: dict[int, Facts],
+    held: dict[str, Facts],
+    state: TaintState,
+    note: str,
+) -> Facts:
+    """Store what the callee writes to its object; the facts it returns from the object."""
+    returned: Facts = {}
+    if callee.receiver is None:
+        return returned
+    for flow in callee.summary.attribute_flows:
+        if flow.label:
+            facts = _summary_source(call, flow.label, last_segment(call.callee.text))
+        else:
+            facts = held.get(flow.attribute, {}) if flow.attribute else by_index.get(flow.param, {})
+        if not facts:
+            continue
+        action = f"{note} stores in its object" if flow.target else f"{note} via its object"
+        facts = with_cleared(
+            with_step(
+                facts,
+                Step(TaintRole.PROPAGATOR, call.location, action),
+                uncertain=flow.uncertain or callee.summary.degraded,
+            ),
+            frozenset(flow.cleared),
+        )
+        if flow.target:
+            place = callee.receiver.extend(f".{flow.target}", run.settings.max_access_path)
+            state.add(place, facts)
+        else:
+            returned = merge(returned, facts)
+    return returned
 
 
 def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
@@ -599,10 +689,17 @@ def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
             state.write(target.extend(ANY_INDEX, run.settings.max_access_path), stepped)
 
 
-def _record(run: _Run, call: Call, args: list[Facts], kwargs: list[tuple[str, Facts]]) -> None:
+def _record(
+    run: _Run,
+    call: Call,
+    args: list[Facts],
+    kwargs: list[tuple[str, Facts]],
+    *,
+    resolved: bool,
+) -> None:
     sink = run.binding.sink_for(call)
-    if sink is None:
-        return
+    if sink is None or (resolved and not sink.exact):
+        return  # a function of the project is judged by its own body, not by its method name
     if sink.arg is not None:
         wanted = [(sink.arg, args[sink.arg])] if sink.arg < len(args) else []
     else:
