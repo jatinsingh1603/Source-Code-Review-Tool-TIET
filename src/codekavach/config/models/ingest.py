@@ -24,7 +24,16 @@ from codekavach.config.models.base import (
 )
 
 MAX_GLOB_LENGTH = 256
-DEFAULT_EXCLUDES = ["node_modules", "vendor", "build", "dist", ".git", "**/*.min.js"]
+DEFAULT_EXCLUDES = [
+    "node_modules",
+    "vendor",
+    "build",
+    "dist",
+    ".git",
+    ".codekavach",
+    "codekavach-report",
+    "**/*.min.js",
+]
 
 
 def _check_globs(key: str, values: list[str]) -> list[str]:

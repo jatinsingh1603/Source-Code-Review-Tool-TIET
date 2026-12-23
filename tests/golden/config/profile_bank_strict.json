@@ -45,6 +45,8 @@
       "build",
       "dist",
       ".git",
+      ".codekavach",
+      "codekavach-report",
       "**/*.min.js"
     ],
     "follow_symlinks": false,

@@ -32,6 +32,7 @@ import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Final
 
@@ -219,13 +220,20 @@ class IngestStage:
                 ctx.emit_progress(done, total, "files")
 
         report = DiscoveryReport()
+        find = partial(
+            discover,
+            settings=ctx.config,
+            on_candidate=checkpoint,
+            report=report,
+            own_output=ctx.own_output,
+        )
         if source.owns_root:
             root = _materialise(ctx, source, target, limits)
-            files = discover(root, ctx.config, on_candidate=checkpoint, report=report)
+            files = find(root)
         else:
             with _scratch(ctx) as into:
                 root = source.materialise(target, limits=limits, into=into)
-                files = discover(root, ctx.config, on_candidate=checkpoint, report=report)
+                files = find(root)
             _read_from_target(ctx, target)
         report.submodules_not_scanned = unfetched_submodules(root)
         if report.submodules_not_scanned:

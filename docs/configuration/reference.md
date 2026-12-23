@@ -89,8 +89,12 @@ Resource guards for repository discovery.
 | `ingest.max_depth` | int | `25` | `CODEKAVACH_INGEST__MAX_DEPTH` |  | Deepest directory, in path segments below the root, that is walked. |
 | `ingest.follow_symlinks` | bool | `false` | `CODEKAVACH_INGEST__FOLLOW_SYMLINKS` | restricted | Follow symbolic links while discovering files. |
 | `ingest.respect_gitignore` | bool | `true` | `CODEKAVACH_INGEST__RESPECT_GITIGNORE` |  | Skip files that a .gitignore in the tree ignores. |
-| `ingest.excludes` | list[str] | `["node_modules", "vendor", "build", "dist", ".git", "**/*.min.js"]` | `CODEKAVACH_INGEST__EXCLUDES` | union | Glob patterns excluded from discovery in addition to .gitignore. |
+| `ingest.excludes` | list[str] | see note 1 | `CODEKAVACH_INGEST__EXCLUDES` | union | Glob patterns excluded from discovery in addition to .gitignore. |
 | `ingest.legacy_encoding` | str | `"cp1252"` | `CODEKAVACH_INGEST__LEGACY_ENCODING` |  | Fallback text encoding tried after UTF-8 and UTF-16 fail to decode a file. |
+
+Defaults too long for the table:
+
+1. `ingest.excludes`: `["node_modules", "vendor", "build", "dist", ".git", ".codekavach", "codekavach-report", "**/*.min.js"]`
 
 ## `[parsing]`
 

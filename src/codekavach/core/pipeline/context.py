@@ -106,6 +106,15 @@ class RunContext:
         """The directory source files are read from: the materialised root, else the project."""
         return self.scan_root.path or self.project_root
 
+    @property
+    def own_output(self) -> tuple[Path, ...]:
+        """The directories CodeKavach writes: the reports and the state of this and older scans.
+
+        They may lie inside the project. No stage may read them as source code.
+        """
+        reports = self.project_root / self.config.reporting.output_dir
+        return (reports,) if self.state_dir is None else (reports, self.state_dir)
+
     def for_stage(
         self,
         stage: str,

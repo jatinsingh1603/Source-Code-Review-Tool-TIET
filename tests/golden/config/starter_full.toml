@@ -88,7 +88,7 @@ name = "payments-api"
 #~ Skip files that a .gitignore in the tree ignores.
 # respect_gitignore = true
 #~ Glob patterns excluded from discovery in addition to .gitignore.
-# excludes = ["node_modules", "vendor", "build", "dist", ".git", "**/*.min.js"]
+# excludes = ["node_modules", "vendor", "build", "dist", ".git", ".codekavach", "codekavach-report", "**/*.min.js"]
 #~ Fallback text encoding tried after UTF-8 and UTF-16 fail to decode a file.
 # legacy_encoding = "cp1252"
 

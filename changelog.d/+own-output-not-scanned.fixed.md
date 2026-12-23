@@ -1,0 +1,1 @@
+A rescan of an unchanged project finds the same as the scan before it. The report directory and the state directory are never read as source code, whatever `ingest.excludes` says; the hashes in the last report used to be reported as hard-coded credentials.

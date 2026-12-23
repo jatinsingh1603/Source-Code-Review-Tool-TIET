@@ -115,7 +115,7 @@ class AnalyseEnginesStage:
             else scratch / "run"
         )
         try:
-            view = materialise_readonly(ctx.source_root, into=scratch)
+            view = materialise_readonly(ctx.source_root, into=scratch, leave_out=ctx.own_output)
             for adapter in adapters:
                 hidden = neutralise_repo_config(view, adapter.spec)
                 if hidden:

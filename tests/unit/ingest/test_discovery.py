@@ -214,3 +214,27 @@ def test_a_directory_past_the_depth_limit_is_skipped_and_counted() -> None:
     files = discover(root, _settings(max_depth=2), report=report)
     assert [f.path for f in files] == ["a.py"]
     assert report.skipped == {SkipReason.TOO_DEEP: 1}
+
+
+def test_own_output_is_skipped_whatever_the_excludes_say(tmp_path: Path) -> None:
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    for name in ("state", "out/reports", "out/src"):
+        (tmp_path / name).mkdir(parents=True)
+        (tmp_path / name / "f.json").write_text("{}\n", encoding="utf-8")
+    settings = Settings.model_validate({"ingest": {"excludes": []}})
+    report = DiscoveryReport()
+    found = discover(
+        tmp_path,
+        settings,
+        report=report,
+        own_output=[tmp_path / "state", tmp_path / "out" / "reports"],
+    )
+    assert [str(item.path) for item in found] == ["app.py", "out/src/f.json"]
+    assert report.as_record()["skipped"] == {"excluded": 2}
+
+
+def test_an_output_directory_above_the_scan_root_hides_nothing(tmp_path: Path) -> None:
+    root = tmp_path / "out" / "project"
+    root.mkdir(parents=True)
+    (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+    assert len(discover(root, Settings(), own_output=[tmp_path / "out", root])) == 1

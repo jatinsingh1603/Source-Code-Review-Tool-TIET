@@ -45,6 +45,20 @@ def test_the_view_holds_the_regular_files_and_not_git(tmp_path: Path) -> None:
     assert found == [".fakerc", "src/.fakerc.json", "src/app.py", "src/pkg/util.py"]
 
 
+def test_the_directories_codekavach_writes_are_left_out_of_the_view(tmp_path: Path) -> None:
+    root, into = make_tree(tmp_path), tmp_path / "scratch"
+    into.mkdir()
+    for name in (".codekavach", "out/reports"):
+        (root / name).mkdir(parents=True)
+        (root / name / "kept.json").write_text("{}", encoding="utf-8")
+    view = materialise_readonly(
+        root, into=into, leave_out=[root / ".codekavach", root / "out/reports"]
+    )
+    assert not (view / ".codekavach").exists()
+    assert (view / "out").is_dir() and not (view / "out" / "reports").exists()
+    assert (view / "src" / "app.py").is_file()
+
+
 def test_the_view_is_read_only_and_the_original_is_untouched(tmp_path: Path) -> None:
     root, _, view = view_of(tmp_path)
     with pytest.raises(PermissionError):

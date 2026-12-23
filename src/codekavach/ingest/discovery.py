@@ -87,8 +87,19 @@ def _within_root(path: Path, root: Path) -> bool:
     return True
 
 
+def _below(root: Path, directories: Sequence[Path]) -> frozenset[Path]:
+    """The resolved ``directories`` strictly below ``root``: only those can be met by the walk."""
+    base = root.resolve()
+    resolved = (path.resolve() for path in directories)
+    return frozenset(path for path in resolved if path != base and path.is_relative_to(base))
+
+
 def _walk(
-    root: Path, limits: IngestLimits, ignores: IgnoreSet, report: DiscoveryReport
+    root: Path,
+    limits: IngestLimits,
+    ignores: IgnoreSet,
+    report: DiscoveryReport,
+    own_output: frozenset[Path] = frozenset(),
 ) -> list[tuple[Path, str]]:
     """Every readable, non-excluded file path, as ``(absolute_path, posix_rel_path)`` pairs."""
     accepted: list[tuple[Path, str]] = []
@@ -112,6 +123,9 @@ def _walk(
                     report.record(SkipReason.SYMLINK)
                     continue
             is_dir = entry.is_dir(follow_symlinks=limits.follow_symlinks)
+            if is_dir and own_output and Path(entry.path).resolve() in own_output:
+                report.record(SkipReason.EXCLUDED)
+                continue
             if ignores.matches(rel_path, is_dir=is_dir):
                 report.record(SkipReason.IGNORED)
                 continue
@@ -171,13 +185,16 @@ def discover(
     *,
     on_candidate: Callable[[int, int], None] | None = None,
     report: DiscoveryReport | None = None,
+    own_output: Sequence[Path] = (),
 ) -> list[SourceFile]:
     """Discover every readable, non-excluded text file under ``root``, sorted by path.
 
     ``on_candidate(done, total)`` is called before each candidate file is read, with the number
     of candidates handled so far and the number found by the walk. It carries counts only, and an
     exception it raises (cancellation) propagates and stops the run. ``report`` receives the
-    skip counts when given.
+    skip counts when given. ``own_output`` names the directories CodeKavach itself writes (reports
+    and state): no setting brings them back, because a report of the last scan holds hashes and
+    evidence that would be reported as new findings.
 
     Raises:
         LimitExceededError: ``ingest.max_files`` or ``ingest.max_total_bytes`` was exceeded.
@@ -185,7 +202,7 @@ def discover(
     limits = IngestLimits.from_settings(settings.ingest)
     ignores = IgnoreSet.from_root(root, settings.ingest)
     report = report if report is not None else DiscoveryReport()
-    candidates = _walk(root, limits, ignores, report)
+    candidates = _walk(root, limits, ignores, report, _below(root, own_output))
 
     files: list[SourceFile] = []
     total_bytes = 0

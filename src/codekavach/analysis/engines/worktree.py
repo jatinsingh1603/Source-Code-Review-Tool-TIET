@@ -20,6 +20,7 @@ import fnmatch
 import os
 import shutil
 import stat
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Final
 
@@ -43,10 +44,11 @@ def _inside(path: Path, root: Path) -> bool:
     return True
 
 
-def materialise_readonly(root: Path, *, into: Path) -> Path:
+def materialise_readonly(root: Path, *, into: Path, leave_out: Sequence[Path] = ()) -> Path:
     """Copy the regular files of ``root`` below ``into / "src"`` and make the copy read-only.
 
-    Returns the view. ``into`` must exist and be outside ``root``.
+    Returns the view. ``into`` must exist and be outside ``root``. ``leave_out`` names directories
+    an engine must not see: the vault and the reports of earlier scans are not the client's code.
 
     Raises:
         ValueError: ``into`` is inside ``root``.
@@ -57,9 +59,11 @@ def materialise_readonly(root: Path, *, into: Path) -> Path:
     view = into / "src"
     view.mkdir(parents=True, exist_ok=True)
     skipped_links = 0
+    hidden = {path.resolve() for path in leave_out}
     for current, directories, names in os.walk(root, followlinks=False):
         directories[:] = sorted(d for d in directories if d not in SKIPPED_DIRECTORIES)
         base = Path(current)
+        directories[:] = [d for d in directories if base / d not in hidden]
         relative = base.relative_to(root)
         for directory in list(directories):
             if (base / directory).is_symlink():

@@ -59,6 +59,8 @@ excludes = [
     "build",
     "dist",
     ".git",
+    ".codekavach",
+    "codekavach-report",
     "**/*.min.js",
 ]
 legacy_encoding = "cp1252"
