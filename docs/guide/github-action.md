@@ -1,0 +1,121 @@
+# GitHub Action guide
+
+Goal: every pull request in your repository gets a CodeKavach review in your own CI, with your own
+key or with no model at all. The action lives in [`action/`](../../action/README.md) of the
+CodeKavach repository; its README lists every input, output and permission.
+
+The action installs the CodeKavach command line on the runner and scans the checkout there. Your
+code is not sent to us. When you name a hosted model provider, only the sanitised payload of the
+chosen [privacy level](../reference/privacy-levels.md) goes to that provider, and the egress ledger
+records it.
+
+## Step 1: review without a model
+
+Copy this into `.github/workflows/codekavach.yml` of your repository. It runs the deterministic
+engines only, so it needs no key.
+
+```yaml
+name: CodeKavach
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write   # upload to code scanning
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@283b6d7f0f552713a0622e2ac0426eae7290451a # main, 2026-11-13
+        with:
+          target: .
+          provider: none
+          fail-on: high        # the job fails at or above this severity
+          # A pull request from a fork gets a read-only token, which cannot upload.
+          upload-sarif: ${{ !github.event.pull_request.head.repo.fork }}
+```
+
+What you get:
+
+| Where | What |
+|-------|------|
+| Run page | The job fails when an open finding is at or above `fail-on` |
+| Job summary | The number of findings, the highest severity and the fifty most severe findings with their location |
+| Security tab, Code scanning | One alert per finding on its file and line, tool *CodeKavach* |
+
+Code scanning is free for public repositories; a private repository needs GitHub's code security
+product. Without it, leave `upload-sarif` out and keep the SARIF file as an artifact, as in
+[`action/examples/codekavach-pr.yml`](../../action/examples/codekavach-pr.yml).
+
+The action is pinned to a commit, not to `@main`: the job runs whatever the reference points to with
+your token and key in its environment. Move the pin only after reviewing the new commit.
+
+## Step 2: review with a model and your own key
+
+1. Add the key as a repository secret: **Settings**, **Secrets and variables**, **Actions**,
+   **New repository secret**; or run `gh secret set CODEKAVACH_AGENTROUTER_API_KEY` and paste the
+   key at the prompt. Keep keys out of files and out of workflow inputs, which are printed in the
+   log.
+2. Replace the scan step:
+
+```yaml
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@283b6d7f0f552713a0622e2ac0426eae7290451a # main, 2026-11-13
+        with:
+          target: .
+          # A fork gets no secrets: its pull requests use the deterministic engines only.
+          provider: ${{ github.event.pull_request.head.repo.fork && 'none' || 'agentrouter' }}
+          privacy-level: L3
+          fail-on: high
+        env:
+          CODEKAVACH_AGENTROUTER_API_KEY: ${{ secrets.CODEKAVACH_AGENTROUTER_API_KEY }}
+          CODEKAVACH_ACCEPT_EGRESS: "1"   # your recorded consent to send sanitised payloads
+```
+
+The key variable of every other provider is in the [provider guide](providers.md). Set the `model`
+input to use another model than the provider's preset. Endpoints and credentials come from
+environment variables because a project's own `codekavach.toml` may not set them unless the project
+is trusted (error `CK-CFG-040`): a pull request must not be able to redirect your payloads.
+
+What leaves the runner at L3 is a minimal slice of code with your identifiers, literals and secrets
+replaced. Its control flow and the public library calls in it remain readable. The
+[whitepaper](whitepaper.md) says what was measured.
+
+## Step 3: a weekly scan that opens issues
+
+[`action/examples/codekavach-weekly.yml`](../../action/examples/codekavach-weekly.yml) scans the
+default branch every Monday, uploads the findings and opens one issue per finding with
+`sync-issues: "true"`. That input needs the `issues: write` permission.
+
+## The vault key
+
+Pseudonyms are kept in an encrypted vault on the runner. A hosted runner has no system keyring, so
+the action creates a random passphrase for the job, masks it in the log and forgets it with the
+runner. To read the vault or verify the ledger in a later step of the same job, set the key source
+yourself at job level; every step then uses the same one:
+
+```yaml
+    env:
+      CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE: passphrase
+      CODEKAVACH_PRIVACY__VAULT__PASSPHRASE: env:CK_VAULT_PASSPHRASE
+      CK_VAULT_PASSPHRASE: ${{ secrets.CK_VAULT_PASSPHRASE }}
+```
+
+## If something fails
+
+| Symptom | Likely cause | What to do |
+|---------|--------------|------------|
+| The gate fails | An open finding is at or above `fail-on` | Read the job summary, fix the code or record a suppression with a reason ([user guide](user-guide.md)) |
+| "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets | Use `pull_request`, as above |
+| No alerts in the Security tab | The token lacks `security-events: write`, code scanning is off, or the pull request comes from a fork | Check the permission block and the repository's code security settings |
+| "consent" error with a hosted provider | `CODEKAVACH_ACCEPT_EGRESS` is not set | Set it in the workflow once you accept that sanitised payloads are sent to that provider |

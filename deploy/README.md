@@ -45,7 +45,7 @@ Every component in an image has an entry in `docker/licences.toml`: its SPDX id,
 
 ### Publishing
 
-`.github/workflows/images.yml` builds `cli` (standard) and `full` (standard and hosted) for linux/amd64 and linux/arm64 with an SBOM (BuildKit's Syft scanner) and provenance, attests them, and pushes only on a `v*` tag; a manual run builds without pushing. `.github/workflows/container.yml` still publishes the server image.
+`.github/workflows/images.yml` builds `server` and `cli` (standard) and `full` (standard and hosted) for linux/amd64 and linux/arm64 with an SBOM (BuildKit's Syft scanner) and provenance, attests them, and pushes on a `v*` tag; a manual run builds, and pushes only when its `push` input is set. The server image is `ghcr.io/jatinsingh1603/codekavach`; the others end in `-cli` and `-full`.
 
 ## Air-gapped bundle
 

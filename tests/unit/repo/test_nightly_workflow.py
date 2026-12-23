@@ -1,4 +1,4 @@
-"""The nightly workflow runs the deep tier of E28-02: the deep profile, real code, long fuzzing."""
+"""The manual deep-test workflow (E28-02): the deep profile, real-world code, long fuzzing."""
 
 from pathlib import Path
 
@@ -7,12 +7,9 @@ from tests.support.workflows import assert_hardened, load_workflow
 NIGHTLY = Path(__file__).resolve().parents[3] / ".github" / "workflows" / "nightly.yml"
 
 
-def test_nightly_is_hardened_and_scheduled() -> None:
+def test_nightly_is_hardened_and_runs_only_by_hand() -> None:
     assert_hardened(NIGHTLY)
-    triggers = load_workflow(NIGHTLY)["on"]
-    assert triggers["schedule"]
-    assert "workflow_dispatch" in triggers
-    assert "pull_request" not in triggers
+    assert set(load_workflow(NIGHTLY)["on"]) == {"workflow_dispatch"}
 
 
 def test_nightly_fetches_the_corpus_and_runs_the_deep_profile() -> None:

@@ -12,6 +12,7 @@
 | Deploy for a team, manage users and policy | [Admin guide](admin-guide.md) |
 | Connect AgentRouter, OpenAI, Anthropic or a local model | [Provider guide](providers.md) |
 | Understand the privacy approach and its limits | [Whitepaper](whitepaper.md) |
+| Review every pull request with the GitHub Action | [GitHub Action guide](github-action.md) |
 | Measure detection and leakage | [Evaluation guide](evaluation.md) |
 | Look up a command | [Command-line reference](../reference/cli.md) |
 | Call the API | [REST API](../reference/rest-api.md) |

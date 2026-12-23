@@ -26,7 +26,7 @@ The repository's own continuous integration is part of the demo: a green badge o
 | `demo` | `codekavach demo --out demo-out` (budget 3 minutes) | Demo 1 end to end on the mock provider: the scan, the ledger verification, the zero-leak check and the PDF report. The run fails if a listed KavachBank term occurs in any ledger payload. The pages are kept as the `demo-output` artefact. |
 | `detector-eval` | `tools/detector_eval.py --check` | Recall of every HIGH-confidence secret/PII detector subtype on the labelled corpus is 1.0; the table is in the job summary. |
 | `ui` | `npm ci && npm run build && npm test` in `ui/` | The web dashboard type-checks, builds and passes its unit tests. Green and skipped when `ui/package.json` is absent. |
-| `docker` | `docker buildx build -f deploy/docker/Dockerfile.server` (no push) | The server image (API, dashboard and CLI) builds from a clean checkout. Publishing is the separate Container workflow. |
+| `docker` | `docker buildx build -f deploy/docker/Dockerfile.server` (no push) | The server image (API, dashboard and CLI) builds from a clean checkout. Publishing is the separate Images workflow. |
 | `provider-conformance` | `pytest tests/conformance -m conformance` | Every registered LLM provider adapter (AgentRouter, OpenAI, Anthropic, Gemini and the others) meets the same request and response contract, in offline and recorded-cassette modes; no key and no connection. |
 | `ci-ok` | | The single required check: green only when every job above is green. |
 
@@ -80,7 +80,7 @@ Measured on `main` over the twelve completed runs from 12 November 2026 22:12 UT
 
 CI never uses a real model and never needs a key: the demo job and every test use the offline `mock` or `replay` provider, and sockets are refused in tests. No repository secret is configured for CodeKavach.
 
-A client who wants their own workflow to call a real provider adds the key as a repository secret named `CODEKAVACH_LLM_API_KEY` (Settings, Secrets and variables, Actions, New repository secret) and passes it to the step as an environment variable; see [`action/README.md`](../../action/README.md) and the [GitHub Actions runbook](github-actions.md). Never put a key in a workflow file or in the repository.
+A client who wants their own workflow to call a real provider adds the provider's key as a repository secret, for example `CODEKAVACH_AGENTROUTER_API_KEY` (Settings, Secrets and variables, Actions, New repository secret) and passes it to the step as an environment variable; see [`action/README.md`](../../action/README.md) and the [GitHub Action guide](../guide/github-action.md). Never put a key in a workflow file or in the repository.
 
 ## If something is red on the day
 

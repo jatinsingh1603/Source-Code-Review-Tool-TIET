@@ -28,7 +28,7 @@ For the session itself use the Docker or local install: the hosted demo shows th
 | Install every way | [`install.md`](install.md) | infra |
 | Docker, compose, Helm; the dashboard in a container | [`docker.md`](docker.md), [`DEMO2.md`](DEMO2.md) | deploy |
 | Command line | [`cli.md`](cli.md) | cli |
-| CI and GitHub Action | [`ci.md`](ci.md), [`github-actions.md`](github-actions.md) | integrations |
+| CI and GitHub Action | [`ci.md`](ci.md), [GitHub Action guide](../guide/github-action.md) | integrations |
 | VS Code | [`vscode.md`](vscode.md) | integrations |
 | Hand-over | [`handover.md`](handover.md) | hub |
 | Seed data for the dashboard | [Seeding the dashboard](#seeding-the-dashboard) | hub |
@@ -44,7 +44,7 @@ Install guides: [`docs/guide/install.md`](../guide/install.md) and [`docs/guide/
 | 7-15 | Live dashboard scan, real model, then the full real-model scan made before the session (the live review of 3 candidates took 2 min 4 s on 13 Nov; see [Real-model timings](#real-model-timings)) ([`DEMO2.md`](DEMO2.md) sections 3 to 5) | Dashboard: start a scan of the KavachBank project at L3 with the `agentrouter` provider, Model review "Live demo · the 3 most severe candidates"; the three verdicts (command injection, unsafe deserialisation, SQL injection) appear in the log one by one. Then open the pre-run scan (every candidate reviewed) from **Scans** for the findings walk-through | The findings carry the real file, line and name, although the model only saw pseudonyms; the mapping is restored locally from the vault. |
 | 15-20 | Privacy Centre ([`DEMO2.md`](DEMO2.md) section 6) | Side by side (original vs payload), the egress ledger, the zero-leak check | The ledger is hash-chained: every payload that was sent, or blocked, is recorded. The check shows listed terms do not occur verbatim in any payload. Then state what it does not show (see questions). |
 | 20-23 | Report ([`DEMO2.md`](DEMO2.md) section 7) | Open the PDF from the dashboard or `codekavach report` | Audit-style: executive summary, risk matrix, evidence, remediation, privacy attestation. Also SARIF, JSON, CSV, XLSX, Markdown, DOCX. |
-| 23-26 | CI and VS Code ([`github-actions.md`](github-actions.md), [`vscode.md`](vscode.md)) | A finished GitHub Actions run with its Security-tab alerts; the extension showing the same findings in the editor | Same core everywhere. GitHub-hosted runs use the mock provider: no key, nothing leaves the runner. |
+| 23-26 | CI and VS Code ([GitHub Action guide](../guide/github-action.md), [`vscode.md`](vscode.md)) | The workflow a client adds to their own repository; the extension showing the same findings in the editor | Same core everywhere. The Action runs in the client's own CI, with the client's own key or with no model at all. |
 | 26-28 | Docker hand-over ([`docker.md`](docker.md)) | `docker compose up -d`, dashboard on port 8080 | This is what you receive. See [`handover.md`](handover.md). |
 | 28-30 | Q&A | The questions below | Answer plainly; "not measured yet" is an acceptable answer. |
 
@@ -73,7 +73,6 @@ Do this the day before and again 30 minutes before. Tick each item; if one fails
 - [ ] Real model reachable: **Providers** in the sidebar, **Run health checks**; the `agentrouter` card turns **Healthy** with its latency (hover it for the message). It shows **Key missing** when the key is not in the environment, and is then not called. The key lives in `.env` (`CODEKAVACH_AGENTROUTER_API_KEY`), never in a file that is committed; do not show it on screen.
 - [ ] Pre-run real-model scan in place: a completed KavachBank scan at L3 with `agentrouter` and Model review "Every candidate" (about 15 minutes; see [Making the pre-run real-model scan](#making-the-pre-run-real-model-scan)), its ledger verified and its PDF downloaded once. Settings, Default provider: `agentrouter`.
 - [ ] `report.pdf` opens (needs the Pango libraries; see `DEMO1.md`).
-- [ ] The latest GitHub Actions run of the demo workflow is green; the Security tab has alerts. Check in the browser; do not rely on memory.
 - [ ] VS Code with the extension installed and the KavachBank folder open.
 - [ ] Network: wired or hotspot as backup; the offline demo is the safety net.
 - [ ] Terminal font large; notifications off; browser zoom 125 percent; secrets (`.env`, key files) not visible in any open tab or file tree.

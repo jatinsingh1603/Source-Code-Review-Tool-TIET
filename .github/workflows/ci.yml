@@ -276,7 +276,7 @@ jobs:
           UV_NO_SYNC: "1"
 
   fuzz:
-    # A short run of every fuzz target and the crash corpus replay; the nightly run is longer.
+    # A short run of every fuzz target and the crash corpus replay; the deep run (nightly.yml) is longer.
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -354,7 +354,7 @@ jobs:
         run: npm run e2e
 
   docker:
-    # Smoke build of the server image (never pushed; the Container workflow publishes), then the
+    # Smoke build of the server image (never pushed; the Images workflow publishes), then the
     # compose profiles started on it: both dashboards healthy, the model server reachable, no way
     # out of the airgapped network.
     # Skipped (and green) while no Dockerfile exists.

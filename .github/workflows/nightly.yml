@@ -1,11 +1,10 @@
-name: Nightly
+name: Deep tests
 
 # The deep tier of the privacy and fuzz suites (E28-02): the nightly hypothesis profile, the
-# renamer run over the pinned real-world corpus and a long fuzz budget. Pull requests run the
-# short subset in the privacy-suite and fuzz jobs of ci.yml.
+# renamer run over the pinned real-world corpus and a long fuzz budget. Started by hand, before a
+# release for example; it has no schedule. The privacy-suite and fuzz jobs of ci.yml run the short
+# subset on every push.
 on:
-  schedule:
-    - cron: "17 21 * * *"
   workflow_dispatch:
 
 permissions:

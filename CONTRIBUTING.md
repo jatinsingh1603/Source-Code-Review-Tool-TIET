@@ -45,7 +45,7 @@ On Windows the supported route is the devcontainer or WSL2 ([ADR-0001](docs/adr/
 - the WeasyPrint system libraries;
 - `make setup`, run automatically on creation.
 
-The virtual environment lives at `/home/vscode/.venvs/codekavach`, outside the workspace, so the host and the container do not share a `.venv`. The container mounts no host credentials and runs nothing privileged, and editor and tool telemetry are off. Set provider keys inside the container session when you need them. The `Devcontainer` workflow rebuilds the container and runs `make check` in it whenever `.devcontainer/` changes.
+The virtual environment lives at `/home/vscode/.venvs/codekavach`, outside the workspace, so the host and the container do not share a `.venv`. The container mounts no host credentials and runs nothing privileged, and editor and tool telemetry are off. Set provider keys inside the container session when you need them. After a change to `.devcontainer/`, rebuild the container and run `make check` in it before you push.
 
 ## 4. Workflow
 

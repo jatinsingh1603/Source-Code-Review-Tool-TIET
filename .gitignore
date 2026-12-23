@@ -27,6 +27,8 @@ dist/
 .coverage
 coverage.xml
 htmlcov/
+prof.out
+*.prof
 
 # Node / UI
 node_modules/

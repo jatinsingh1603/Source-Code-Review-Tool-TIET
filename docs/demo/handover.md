@@ -6,7 +6,7 @@ What the Thapar team receives at the end of the demo, how to run it, what to cha
 
 - [ ] The repository: `https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET` (public). Admin rights on it are transferred or shared by the owner during the call; confirm who has them.
 - [ ] A tagged release with the wheel, the sdist, the `.vsix`, a sample report and `SHA256SUMS` (Releases page). Verify with `sha256sum -c SHA256SUMS --ignore-missing`.
-- [ ] The server image on GHCR (published by the release workflow), plus `docker-compose.yml` and the Helm chart in `deploy/`.
+- [ ] The server image on GHCR (published by the Images workflow on a release tag), plus `docker-compose.yml` and the Helm chart in `deploy/`.
 - [ ] Runbooks: this directory. Start with [`README.md`](README.md); install paths are in [`install.md`](install.md).
 - [ ] The sample projects and their ground truth: `fixtures/kavachbank`, `fixtures/demo-ledgerly`, `fixtures/demo-shopfront`. Synthetic and deliberately vulnerable; never deploy them.
 - [ ] Documentation: `README.md` (including "Known limits"), `docs/ARCHITECTURE.md`, `docs/PLAN.md`, the ADRs in `docs/adr/`, `AGENTS.md` for contributors.
@@ -31,13 +31,13 @@ Without Docker: `uv sync --all-extras` and `uv run codekavach serve` (dashboard 
 | Dashboard admin password | `CODEKAVACH_ADMIN_PASSWORD` in `.env` | `kavach-admin` (a published default) | Change it before the port is reachable by anyone else; then recreate the container. Do not expose the port on a LAN with the default. |
 | Vault passphrase | `CODEKAVACH_VAULT_PASSPHRASE` in `.env` | `change-me-vault-passphrase` | Set a long random value. It derives the key of the pseudonym vault. See rotation. |
 | Model API key | `CODEKAVACH_AGENTROUTER_API_KEY` (or the key of whichever provider you configure) in `.env` | empty | Use your own key. Never commit `.env`. |
-| GitHub Action key | Repository secret `CODEKAVACH_LLM_API_KEY` | not set | Add it under Settings, Secrets and variables, Actions, if you want a real model in CI. Without it the Action uses the mock provider. |
+| GitHub Action key | Repository secret `CODEKAVACH_AGENTROUTER_API_KEY` | not set | Add it under Settings, Secrets and variables, Actions, if you want a real model in CI. Without it the Action uses the mock provider. |
 | Bind address | `CODEKAVACH_BIND` | `127.0.0.1` | Leave it for single-user use. Put a reverse proxy with TLS in front before using `0.0.0.0`. |
 
 ## Rotating keys
 
 - **Model key.** Create a new key at the provider, put it in `.env`, run `docker compose up -d` to recreate the container, run a one-file scan with the real provider, then revoke the old key at the provider. If a key was ever pasted into a chat, a log or a commit, treat it as leaked: revoke first, then replace.
-- **GitHub secret.** Settings, Secrets and variables, Actions: update `CODEKAVACH_LLM_API_KEY`. Secrets are write-only, so re-enter the value; re-run the workflow to confirm.
+- **GitHub secret.** Settings, Secrets and variables, Actions: update `CODEKAVACH_AGENTROUTER_API_KEY`. Secrets are write-only, so re-enter the value; re-run the workflow to confirm.
 - **Admin password.** Edit `.env`, recreate the container. Whether an existing account's stored password is replaced or only the first-start default changes depends on the server build: after the change, log in with the new password and, if the old one still works, change it from the dashboard's account page or delete the data volume (`docker compose down -v`, which deletes all scans).
 - **Vault passphrase.** Changing it makes existing vaults unreadable, which means old scans can no longer restore real names into findings. Plan it: finish and export the reports you need (they contain the restored names), then change the passphrase, and treat earlier scans as archived. There is no recovery without the old passphrase.
 - **GitHub token used by the integrations.** Use a fine-grained token with only the permissions the integration needs, and replace it by creating the new one, updating where it is used, then deleting the old one.

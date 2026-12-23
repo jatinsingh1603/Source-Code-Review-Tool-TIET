@@ -47,7 +47,7 @@ Or in VS Code: Extensions view, "..." menu, "Install from VSIX...". The extensio
 
 ## 5. GitHub Action
 
-In the repository to be scanned, add a workflow such as the one in [`action/README.md`](../../action/README.md). GitHub-hosted runs use the `mock` provider (no key, nothing leaves the runner) and upload SARIF to the Security tab. To let a client use a real model, they add their own key as a repository secret named `CODEKAVACH_LLM_API_KEY` (Settings, Secrets and variables, Actions) and pass it to the action as an environment variable. We never add our key to any repository.
+In the repository to be scanned, add the workflow of the [GitHub Action guide](../guide/github-action.md). It starts without a model (no key, nothing leaves the runner) and uploads SARIF to the Security tab. To use a real model, the client adds their own provider key as a repository secret, as the guide describes. We never add our key to any repository.
 
 ## Using a real model
 

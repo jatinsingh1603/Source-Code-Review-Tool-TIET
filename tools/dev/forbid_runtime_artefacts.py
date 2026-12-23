@@ -18,7 +18,9 @@ _FORBIDDEN = [
     re.compile(r"\.ledger\.jsonl$", re.IGNORECASE),
     re.compile(r"^scan-output/", re.IGNORECASE),
     re.compile(r"^reports-out/", re.IGNORECASE),
+    re.compile(r"(^|/)codekavach-report/", re.IGNORECASE),
     re.compile(r"(^|/)codekavach\.local\.toml$", re.IGNORECASE),
+    re.compile(r"(^|/)prof\.out$|\.prof$", re.IGNORECASE),
 ]
 _ENV = re.compile(r"(^|/)\.env($|\.)", re.IGNORECASE)
 _ENV_EXAMPLE = re.compile(r"(^|/)\.env\.example$")

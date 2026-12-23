@@ -1,11 +1,13 @@
 name: Images
 
-# Builds the slim CLI and full images (E39-02) for linux/amd64 and linux/arm64 with a cross-platform
-# builder, and publishes them on version tags only:
-#   ghcr.io/jatinsingh1603/codekavach-cli        slim CLI (what CI and the GitHub Action wrap)
+# Builds the server, slim CLI and full images (E39-02) for linux/amd64 and linux/arm64 with a
+# cross-platform builder. A v* tag publishes them; a manual run publishes only when asked to:
+#   ghcr.io/jatinsingh1603/codekavach            API server, web dashboard and CLI
+#   ghcr.io/jatinsingh1603/codekavach-cli        slim CLI (for CI runners)
 #   ghcr.io/jatinsingh1603/codekavach-full       CLI + report libraries + bundleable engines
 #   ghcr.io/jatinsingh1603/codekavach-full:<v>-hosted   the hosted variant (licence gate: hosted)
-# The server image (deploy/docker/Dockerfile.server) is published by container.yml.
+# Tags: <version>, <major>.<minor> and latest on a v* tag; sha-<short> always; main on a manual run
+# from the main branch.
 #
 # Every image gets a bill of materials (BuildKit's Syft-based SBOM scanner) and SLSA provenance,
 # and a signed build attestation. The licence gate is a build stage, so a component that may not
@@ -42,17 +44,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - image: server
+            package: codekavach
+            variant: standard
+            suffix: ""
           - image: cli
+            package: codekavach-cli
             variant: standard
             suffix: ""
           - image: full
+            package: codekavach-full
             variant: standard
             suffix: ""
           - image: full
+            package: codekavach-full
             variant: hosted
             suffix: "-hosted"
     env:
-      IMAGE: ghcr.io/jatinsingh1603/codekavach-${{ matrix.image }}
+      IMAGE: ghcr.io/jatinsingh1603/${{ matrix.package }}
       PUSH: ${{ github.event_name == 'push' || inputs.push }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,6 +91,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+            type=raw,value=main,enable=${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-,format=short
 
       - name: Build and push

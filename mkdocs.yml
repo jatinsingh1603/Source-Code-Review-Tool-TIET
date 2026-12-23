@@ -139,7 +139,6 @@ nav:
       - Command-line transcript: demo/cli-transcript.md
       - Docker runbook: demo/docker.md
       - CI demo: demo/ci.md
-      - GitHub Actions demo: demo/github-actions.md
       - VS Code demo: demo/vscode.md
       - Hand-over checklist: demo/handover.md
       - Sample report: samples/README.md
@@ -158,6 +157,7 @@ nav:
       - Deployment: guide/deploy.md
       - Hosted mode: deployment/hosted-mode.md
       - Command-line guide: guide/cli.md
+      - GitHub Action: guide/github-action.md
       - Dependency scanning: guide/sca.md
       - Levels, policy and score: privacy/policy-levels-score.md
       - Organisation policy: configuration/organisation-policy.md

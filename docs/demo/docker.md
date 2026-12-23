@@ -4,7 +4,7 @@ Owning epic: E39 (issue E39-02). The full deployment guide is [`docs/guide/deplo
 
 One image, one command. The container holds the API server, the web dashboard and the CLI. State lives in the `codekavach-data` volume. Nothing leaves the machine unless you give it an LLM key.
 
-Image: `ghcr.io/jatinsingh1603/codekavach` (tags `main`, `sha-<short>`, and `latest` plus `<version>` on release tags; amd64 and arm64). Each push carries an SBOM and a provenance attestation.
+Image: `ghcr.io/jatinsingh1603/codekavach` (tags `<version>` and `latest` for a release; `sha-<short>` for every published build; `main` for the last build published by hand from the main branch; amd64 and arm64). Each published image carries an SBOM and a provenance attestation.
 
 ## What to say
 
@@ -86,7 +86,7 @@ CODEKAVACH_AGENTROUTER_API_KEY=<your key>
 
 Then `docker compose up -d` again. Pick the provider and privacy level in the dashboard (Settings) or per scan. With the key empty, the dashboard offers only the offline mock provider (replay is for the CLI demo), which is enough for the demo.
 
-For GitHub-hosted runs (Action, CI) the client adds their own key as a repository secret named `CODEKAVACH_LLM_API_KEY`. The demo repository has no such secret and uses the mock or replay provider.
+For GitHub-hosted runs (Action, CI) the client adds their own key as a repository secret named `CODEKAVACH_AGENTROUTER_API_KEY`. The demo repository has no such secret and uses the mock or replay provider.
 
 ## Air-gapped mode with Ollama
 

@@ -35,6 +35,9 @@ REJECTED = [
     "reports-out/a.pdf",
     "certs/client.p12",
     "src\\app\\.env",
+    "prof.out",
+    "tests/perf/scan.prof",
+    "codekavach-report/report.json",
 ]
 ACCEPTED = [
     ".env.example",
@@ -43,6 +46,7 @@ ACCEPTED = [
     "tests/fixtures/keys/fake.pem",
     "fixtures/kavachbank/certs/fake.key",
     "ledger.py",
+    "src/codekavach/profiles.py",
     "config/.environment.md",
 ]
 

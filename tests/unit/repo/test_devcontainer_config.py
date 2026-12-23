@@ -1,4 +1,4 @@
-"""The devcontainer definition and its workflow (E01-29)."""
+"""The devcontainer definition (E01-29)."""
 
 import json
 import re
@@ -7,11 +7,8 @@ from typing import Any
 
 import pytest
 
-from tests.support.workflows import assert_hardened, load_workflow
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEVCONTAINER = REPO_ROOT / ".devcontainer"
-WORKFLOW = REPO_ROOT / ".github" / "workflows" / "devcontainer.yml"
 FORBIDDEN_NAME_PARTS = ("KEY", "TOKEN", "SECRET")
 _COMMENT = re.compile(r'^\s*//.*$|("(?:\\.|[^"\\])*")|\s//.*$', re.MULTILINE)
 
@@ -80,17 +77,3 @@ def test_dockerfile_pins_and_installs() -> None:
     for package in ("make", "git", "libpango-1.0-0", "libpangoft2-1.0-0"):
         assert package in text
     assert text.rstrip().splitlines()[-1] == "USER vscode"
-
-
-def test_workflow_is_hardened_and_path_triggered() -> None:
-    assert_hardened(WORKFLOW)
-    workflow = load_workflow(WORKFLOW)
-    triggers = workflow["on"]
-    assert set(triggers) == {"push", "pull_request", "workflow_dispatch"}
-    expected = [".devcontainer/**", ".github/workflows/devcontainer.yml"]
-    assert triggers["push"]["paths"] == expected
-    assert triggers["pull_request"]["paths"] == expected
-    step = workflow["jobs"]["build-and-check"]["steps"][-1]
-    assert step["uses"].startswith("devcontainers/ci@")
-    assert step["with"]["push"] == "never"
-    assert "make check" in step["with"]["runCmd"]

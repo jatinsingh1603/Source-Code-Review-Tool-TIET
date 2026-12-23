@@ -189,8 +189,15 @@ def test_the_images_workflow_pins_every_action_and_pushes_on_tags_only() -> None
     assert set(triggers) == {"push", "workflow_dispatch"}
     assert triggers["push"] == {"tags": ["v*"]}
     job = workflow["jobs"]["image"]
-    built = {(entry["image"], entry["variant"]) for entry in job["strategy"]["matrix"]["include"]}
-    assert built == {("cli", "standard"), ("full", "standard"), ("full", "hosted")}
+    entries = job["strategy"]["matrix"]["include"]
+    built = {(entry["image"], entry["package"], entry["variant"]) for entry in entries}
+    assert built == {
+        ("server", "codekavach", "standard"),
+        ("cli", "codekavach-cli", "standard"),
+        ("full", "codekavach-full", "standard"),
+        ("full", "codekavach-full", "hosted"),
+    }
+    assert all((DOCKER / f"Dockerfile.{entry['image']}").is_file() for entry in entries)
     build = next(step for step in job["steps"] if step.get("id") == "build")["with"]
     assert build["platforms"] == "linux/amd64,linux/arm64"
     assert build["sbom"] is True

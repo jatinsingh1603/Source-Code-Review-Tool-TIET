@@ -39,6 +39,7 @@ demo-out
 htmlcov
 coverage.xml
 prof.out
+*.prof
 dist
 build
 *.egg-info
