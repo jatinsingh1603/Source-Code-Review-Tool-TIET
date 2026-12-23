@@ -63,6 +63,14 @@ def test_only_names_in_the_code_that_was_sent_count() -> None:
     assert (result["defined"], result["sent"], result["exact_recovered"]) == (2, 1, 1)
 
 
+def test_the_words_of_a_stub_comment_recover_no_name() -> None:
+    known = facts("m.py", Language.PYTHON, "def read_file(argument):\n    return argument\n")
+    sent = "# cross_file may_raise argument_0_flows_to_return\ndef fn_1(param_1): ..."
+    result = identifier_recovery(AttackInput("L3", [view(sent, ("m.py", 1, 2))], known))
+    assert result["sent"] == 2
+    assert result["exact_recovered"] == result["subword_recovered"] == 0
+
+
 def test_abstract_facts_give_no_rate_rather_than_zero() -> None:
     known = facts("m.py", Language.PYTHON, SOURCES[Language.PYTHON][1])
     result = identifier_recovery(AttackInput("L4", [view("cwe: 89\nsource: http")], known))

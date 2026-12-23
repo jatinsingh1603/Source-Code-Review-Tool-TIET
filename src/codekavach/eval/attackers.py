@@ -36,11 +36,14 @@ from codekavach.parsing.symbols import SymbolTable
 from codekavach.privacy.levels import LEVEL_PLANS
 from codekavach.privacy.pseudonymise.allowlist import NoAllowlistError, PublicAllowlist
 from codekavach.privacy.pseudonymise.linkage import linkability_of_token_sets, pseudonyms_in
+from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 
 _IDENT: Final = re.compile(r"[^\W\d]\w{2,}")
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 _HEADER: Final = re.compile(r"^.*\bcodekavach[ _]payload L[0-4]\b.*$", re.M)
 _FILE_LABEL: Final = re.compile(r"^\s*(?:#|//|--|/\*|<!--)\s*file_\d+\b.*$", re.M)
+# The compound words a stub comment is written in (``cross_file``): the tool's, not the project's.
+_STUB_WORDS: Final = frozenset(word for word in PAYLOAD_VOCABULARY if "_" in word)
 MIN_NAME: Final = 4
 _DEFINED_KINDS: Final = frozenset(
     {"function", "method", "class", "variable", "parameter", "field", "constant"}
@@ -115,13 +118,13 @@ def payload_body(text: str) -> str:
 
 
 def _visible(payloads: Sequence[PayloadView]) -> set[str]:
-    """Every name-like token of the payloads, without pseudonyms and placeholders."""
+    """Every name-like token of the payloads, without pseudonyms, placeholders and stub words."""
     seen: set[str] = set()
     for payload in payloads:
         body = _PLACEHOLDER.sub(" ", payload_body(payload.text))
         seen.update(_IDENT.findall(body))
         seen -= pseudonyms_in(body)
-    return seen
+    return seen - _STUB_WORDS
 
 
 def _project_names(tables: Mapping[str, SymbolTable]) -> dict[str, str]:
