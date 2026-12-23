@@ -42,6 +42,7 @@ import posixpath
 import re
 from collections.abc import Callable, Iterable, Mapping
 from functools import cache
+from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar, Final, Literal, NamedTuple, Protocol
 
@@ -58,6 +59,8 @@ Origin = Literal["internal", "third_party", "stdlib"]
 MAX_CONFIG_BYTES: Final = 256 * 1024
 MAX_MODULE_LENGTH: Final = 512
 MAX_EXTENDS: Final = 5
+MAX_REFERENCES: Final = 16  # most ``references`` followed from one tsconfig.json
+MAX_ALIASES: Final = 512  # most alias patterns kept of one configuration
 DATA_PACKAGE: Final = "codekavach.parsing.data"
 _PYTHON_ROOTS: Final = ("", "src")
 _JS_SUFFIXES: Final = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts")
@@ -769,8 +772,8 @@ def _read_json(path: Path) -> dict[str, object]:
     try:
         if path.stat().st_size > MAX_CONFIG_BYTES:
             return {}
-        data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8")))
-    except (OSError, ValueError):
+        data = json.loads(_strip_jsonc(path.read_text(encoding="utf-8-sig")))
+    except (OSError, ValueError, RecursionError):  # nested too deeply to be a configuration
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -854,31 +857,72 @@ def _inside(folder: str, relative: str) -> str | None:
     return "" if joined == "." else joined
 
 
-def _compiler_options(root: Path, config: str, depth: int = 0) -> tuple[dict[str, object], str]:
-    """The ``baseUrl`` and ``paths`` of ``config`` or of the project file it extends.
+class _CompilerOptions(NamedTuple):
+    """The two module options of a configuration, each with the folder it is relative to."""
 
-    The second value is the folder the paths are relative to.
-    """
+    base: tuple[str, str] | None = None
+    paths: tuple[Mapping[object, object], str] | None = None
+
+    def aliases(self) -> tuple[str | None, tuple[tuple[str, tuple[str, ...]], ...]]:
+        """The ``baseUrl`` and the targets of ``paths`` as paths of the project."""
+        base = _inside(self.base[1], self.base[0]) if self.base is not None else None
+        if self.paths is None:
+            return base, ()
+        mapping, folder = self.paths
+        return base, _alias_targets(mapping, folder if base is None else base)
+
+
+def _strings(value: object) -> list[str]:
+    options = value if isinstance(value, list) else [value]
+    return [item for item in options if isinstance(item, str)]
+
+
+def _compiler_options(root: Path, config: str, depth: int = 0) -> _CompilerOptions:
+    """The ``baseUrl`` and ``paths`` of ``config``, each inherited from ``extends`` when absent."""
     folder = posixpath.dirname(config)
     target = _contained(root, config)
     document = _read_json(target) if target is not None else {}
     options = document.get("compilerOptions")
-    if isinstance(options, dict) and ("paths" in options or "baseUrl" in options):
-        return options, folder
-    extends = document.get("extends")
-    if isinstance(extends, str) and extends.startswith(".") and depth < MAX_EXTENDS:
+    declared = options if isinstance(options, dict) else {}
+    base, paths = declared.get("baseUrl"), declared.get("paths")
+    found = _CompilerOptions(
+        (base, folder) if isinstance(base, str) else None,
+        (paths, folder) if isinstance(paths, dict) else None,
+    )
+    if depth >= MAX_EXTENDS:
+        return found
+    for extends in reversed(_strings(document.get("extends"))[:MAX_EXTENDS]):  # the last one wins
+        if found.base is not None and found.paths is not None:
+            break
+        if not extends.startswith("."):
+            continue
         parent = _inside(folder, extends if extends.endswith(".json") else f"{extends}.json")
         if parent is not None:
-            return _compiler_options(root, parent, depth + 1)
-    return {}, folder
+            inherited = _compiler_options(root, parent, depth + 1)
+            found = _CompilerOptions(found.base or inherited.base, found.paths or inherited.paths)
+    return found
+
+
+def _referenced(root: Path, config: str) -> list[str]:
+    """The configurations a ``tsconfig.json`` splits itself into with ``references``."""
+    target = _contained(root, config)
+    listed = _read_json(target).get("references") if target is not None else None
+    found: list[str] = []
+    for item in listed[:MAX_REFERENCES] if isinstance(listed, list) else []:
+        path = item.get("path") if isinstance(item, dict) else None
+        inside = _inside(posixpath.dirname(config), path) if isinstance(path, str) else None
+        if inside and inside.endswith(".json"):  # a folder is a project of its own
+            found.append(inside)
+    return found
 
 
 def load_path_aliases(root: Path, paths: Iterable[str]) -> tuple[PathAliases, ...]:
     """The aliases that apply to the project files ``paths``, the deepest folder first.
 
     ``tsconfig.json`` and ``jsconfig.json`` give ``baseUrl`` and ``paths``, ``package.json`` its
-    ``imports`` map. The files are untrusted data: read with the size cap, parsed as JSON and never
-    followed outside the project.
+    ``imports`` map. The configurations a ``tsconfig.json`` lists in ``references`` count for its
+    folder, and a package of the same repository is found by its ``name``. The files are untrusted
+    data: read with the size cap, parsed as JSON and never followed outside the project.
     """
     folders = {""}
     for path in paths:
@@ -887,24 +931,47 @@ def load_path_aliases(root: Path, paths: Iterable[str]) -> tuple[PathAliases, ..
             folders.add(folder)
             folder = posixpath.dirname(folder)
     found: list[PathAliases] = []
+    packages: list[tuple[str, tuple[str, ...]]] = []
     for folder in sorted(folders, key=lambda item: (-item.count("/") - bool(item), item)):
         prefix = f"{folder}/" if folder else ""
         for name in ("tsconfig.json", "jsconfig.json"):
-            options, origin = _compiler_options(root, f"{prefix}{name}")
-            declared = options.get("baseUrl")
-            base = _inside(origin, declared) if isinstance(declared, str) else None
-            relative_to = origin if base is None else base
-            mapping = options.get("paths")
-            entries = _alias_targets(mapping if isinstance(mapping, dict) else {}, relative_to)
-            if entries or base is not None:
-                found.append(PathAliases(folder, base, entries))
+            for config in (f"{prefix}{name}", *_referenced(root, f"{prefix}{name}")):
+                base, entries = _compiler_options(root, config).aliases()
+                if entries or base is not None:
+                    found.append(PathAliases(folder, base, entries))
         package = _contained(root, f"{prefix}package.json")
-        imports = _read_json(package).get("imports") if package is not None else None
+        manifest = _read_json(package) if package is not None else {}
+        imports = manifest.get("imports")
         if isinstance(imports, dict):
             entries = _alias_targets(imports, folder)
             if entries:
                 found.append(PathAliases(folder, None, entries))
+        if folder:
+            packages.extend(_package_targets(manifest, folder))
+    if packages:
+        found.append(PathAliases("", None, tuple(packages)))
     return tuple(found)
+
+
+def _package_targets(
+    manifest: Mapping[str, object], folder: str
+) -> list[tuple[str, tuple[str, ...]]]:
+    """What a workspace package is imported as: its name for its entry file, and files below it.
+
+    The entry file of a TypeScript package is usually compiled, so ``src/index`` and ``index`` are
+    tried after the files the manifest names.
+    """
+    name = manifest.get("name")
+    if not isinstance(name, str) or not name or "*" in name:
+        return []
+    exports = manifest.get("exports")
+    whole = exports.get(".") if isinstance(exports, dict) and "." in exports else exports
+    entry = list(whole.values()) if isinstance(whole, dict) else [whole]
+    named = [*entry, *(manifest.get(field) for field in ("source", "main", "module", "types"))]
+    files = [_inside(folder, item) for item in named if isinstance(item, str)]
+    files += [f"{folder}/src/index", f"{folder}/index"]
+    targets = tuple(dict.fromkeys(item for item in files if item))
+    return [(name, targets), (f"{name}/*", (f"{folder}/*", f"{folder}/src/*"))]
 
 
 def _alias_targets(
@@ -912,7 +979,7 @@ def _alias_targets(
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """Each pattern with its targets as project paths; targets outside the project are dropped."""
     entries: list[tuple[str, tuple[str, ...]]] = []
-    for pattern, value in mapping.items():
+    for pattern, value in islice(mapping.items(), MAX_ALIASES):
         options = value if isinstance(value, list) else [value]
         if isinstance(value, dict):  # conditional imports: { "default": "./src/x.js" }
             options = list(value.values())

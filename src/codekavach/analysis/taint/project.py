@@ -166,12 +166,14 @@ class ProjectIndex:
     _types: dict[FunctionKey, _Types] = field(default_factory=dict)
     _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
     _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
+    _js_modules: dict[tuple[str, str], str | None] = field(default_factory=dict)
     _nesting: int = 0
 
     def add(self, module: IRModule) -> None:
         """Register ``module`` and its functions."""
         path = module.path
         self.modules[path] = module
+        self._js_modules.clear()
         for function in module.functions:
             self.functions.setdefault((path, function.qualname), function)
             if function.method_of is not None:
@@ -364,6 +366,8 @@ class ProjectIndex:
     def _through_stars(self, parts: Parts, path: str, seen: _Seen) -> Entity | None:
         """``from x import *``, ``export * from`` and ``module.exports = {...other}``."""
         for star in self._stars[path]:
+            if len(seen) > MAX_NAMES:
+                return None
             prefix = names_in((star.bound or "").removesuffix(".*")) or ()
             if parts[: len(prefix)] != prefix or len(parts) == len(prefix):
                 continue
@@ -606,6 +610,11 @@ class ProjectIndex:
     def js_module(self, name: str, caller: str) -> str | None:
         """The project file a JavaScript or TypeScript module specifier names."""
         folder = posixpath.dirname(caller)
+        if (name, folder) not in self._js_modules:
+            self._js_modules[(name, folder)] = self._js_module(name, folder)
+        return self._js_modules[(name, folder)]
+
+    def _js_module(self, name: str, folder: str) -> str | None:
         if name.startswith("."):
             return self._js_file(posixpath.normpath(posixpath.join(folder, name)))
         for aliases in self.path_aliases:  # the closest configuration comes first

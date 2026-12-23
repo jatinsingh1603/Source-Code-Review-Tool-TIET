@@ -60,6 +60,7 @@ INJECTED_NAMES: Final = frozenset(
 )
 """Parameters that by convention hold a framework object when nothing else is said about them."""
 MAX_UNWRAP: Final = 4
+MAX_ROUTE: Final = 2048  # a longer route text is not read for its parameters
 _LOG = get_logger("codekavach.analysis.taint.frameworks")
 
 _DECORATED: Final = re.compile(
@@ -74,8 +75,12 @@ _DECORATED_PARAMETER: Final = re.compile(r"@(?P<name>\w+)\(\.\.\.\) \$\w+")
 _DECORATOR_ROUTE: Final = re.compile(
     r"""^[^(]*\(\s*(?:\w+\s*=\s*)?[rbuRBU]{0,2}(['"`])(?P<route>.*?)\1""", re.DOTALL
 )
-_ANGLE: Final = re.compile(r"<(?:(?P<type>[A-Za-z_]\w*)(?:\([^)]*\))?:)?(?P<name>[A-Za-z_]\w*)>")
-_BRACE: Final = re.compile(r"\{(?P<name>[A-Za-z_]\w*)(?::(?P<type>[^}]*))?\}")
+_ANGLE: Final = re.compile(
+    r"<(?:(?P<type>[A-Za-z_]\w*)(?:\([^()<>]{0,200}\))?:)?(?P<name>[A-Za-z_]\w*)>"
+)
+_BRACE: Final = re.compile(
+    r"\{(?P<name>[A-Za-z_]\w*)(?::(?P<type>(?:[^{}]|\{[^{}]{0,50}\}){0,200}))?\}"
+)
 _GROUP: Final = re.compile(r"\(\?P<(?P<name>[A-Za-z_]\w*)>")
 _CALL_NAME: Final = re.compile(r"([A-Za-z_]\w*)\s*\(")
 
@@ -463,7 +468,7 @@ def _route_parameters(routes: Sequence[str | None]) -> dict[str, frozenset[str]]
     """
     found: dict[str, frozenset[str]] = {}
     for route in routes:
-        if route is None:
+        if route is None or len(route) > MAX_ROUTE:
             return None
         named = {m["name"]: m["type"] for m in _ANGLE.finditer(route)}
         named |= {m["name"]: m["type"] for m in _BRACE.finditer(route)}

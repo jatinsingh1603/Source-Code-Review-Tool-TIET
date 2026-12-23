@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from codekavach.parsing.imports import load_path_aliases
 
 
@@ -52,3 +54,49 @@ def test_a_target_outside_the_project_and_a_broken_file_are_ignored(tmp_path: Pa
     write(tmp_path, "loop/tsconfig.json", {"extends": "./tsconfig.json"})
     names = ["web/a.ts", "api/a.ts", "loop/a.ts"]
     assert load_path_aliases(tmp_path, names) == ()
+
+
+def test_a_configuration_inherits_each_option_on_its_own(tmp_path: Path) -> None:
+    write(tmp_path, "base.json", {"compilerOptions": {"paths": {"@/*": ["./lib/*"]}}})
+    write(tmp_path, "tsconfig.json", {"extends": "./base", "compilerOptions": {"baseUrl": "src"}})
+    (aliases,) = load_path_aliases(tmp_path, ["a.ts"])
+    assert aliases.candidates("@/x") == ["src/lib/x", "src/@/x"]
+
+
+def test_the_last_of_several_extended_configurations_wins(tmp_path: Path) -> None:
+    for name in ("one", "two"):
+        write(tmp_path, f"{name}.json", {"compilerOptions": {"paths": {"@/*": [f"{name}/*"]}}})
+    write(tmp_path, "tsconfig.json", {"extends": ["./one.json", "./two.json", 3]})
+    (aliases,) = load_path_aliases(tmp_path, ["a.ts"])
+    assert aliases.candidates("@/x") == ["two/x"]
+
+
+def test_a_configuration_split_into_references(tmp_path: Path) -> None:
+    listed = [{"path": "./tsconfig.app.json"}, {"path": "./packages/core"}, {"path": 1}, 2]
+    write(tmp_path, "tsconfig.json", {"files": [], "references": listed})
+    write(tmp_path, "tsconfig.app.json", {"compilerOptions": {"paths": {"@/*": ["./src/*"]}}})
+    (aliases,) = load_path_aliases(tmp_path, ["src/a.ts"])
+    assert aliases.candidates("@/x") == ["src/x"]
+
+
+def test_a_workspace_package_is_found_by_its_name(tmp_path: Path) -> None:
+    manifest = {"name": "@acme/core", "main": "dist/main.js", "exports": {".": {"a": "./a.js"}}}
+    write(tmp_path, "packages/core/package.json", manifest)
+    write(tmp_path, "package.json", {"name": "acme"})
+    (aliases,) = load_path_aliases(tmp_path, ["packages/core/src/index.ts", "web/a.ts"])
+    assert aliases.folder == ""
+    assert aliases.candidates("@acme/core") == [
+        "packages/core/a.js",
+        "packages/core/dist/main.js",
+        "packages/core/src/index",
+        "packages/core/index",
+    ]
+    assert aliases.candidates("@acme/core/x") == ["packages/core/x", "packages/core/src/x"]
+    assert aliases.candidates("acme") == []
+
+
+@pytest.mark.parametrize("text", ["[" * 100_000, '{"a":' * 40_000])
+def test_a_deeply_nested_configuration_does_not_stop_the_scan(tmp_path: Path, text: str) -> None:
+    write(tmp_path, "tsconfig.json", text)
+    write(tmp_path, "package.json", text)
+    assert load_path_aliases(tmp_path, ["a.ts"]) == ()
