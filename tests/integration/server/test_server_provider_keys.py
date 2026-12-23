@@ -198,7 +198,7 @@ def test_scans_reviews_and_tests_carry_the_key_of_their_own_organisation(
     assert _files_with(tmp_path / "data", *kept) == []
     out, err = capfd.readouterr()
     assert not any(key in out + err for key in kept)
-    assert keys._held == {}
+    assert keys._held == {"withheld": None}  # nothing but the reference that never resolves
 
 
 def test_a_saved_key_makes_a_provider_usable_and_deleting_it_ends_that(

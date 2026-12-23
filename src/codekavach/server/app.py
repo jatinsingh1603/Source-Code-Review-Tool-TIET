@@ -138,6 +138,8 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
                 "Content-Type",
                 "Last-Event-ID",
                 "X-Request-ID",
+                "X-CodeKavach-Tenant",
+                "X-CSRF-Token",
                 VAULT_PASSPHRASE_HEADER,
             ],
         )

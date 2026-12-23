@@ -131,7 +131,7 @@ class UserCreate(_Body):
     """``POST /users``."""
 
     username: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9_.@-]+$")
-    password: str = Field(min_length=8, max_length=256)
+    password: str = Field(min_length=10, max_length=256)
     role: RoleName = "viewer"
     full_name: str = Field(default="", max_length=128)
     display_name: str | None = Field(default=None, max_length=128)
@@ -143,7 +143,7 @@ class UserCreate(_Body):
 class UserUpdate(_Body):
     """``PATCH /users/{id}``."""
 
-    password: str | None = Field(default=None, min_length=8, max_length=256)
+    password: str | None = Field(default=None, min_length=10, max_length=256)
     role: RoleName | None = None
     full_name: str | None = Field(default=None, max_length=128)
     display_name: str | None = Field(default=None, max_length=128)

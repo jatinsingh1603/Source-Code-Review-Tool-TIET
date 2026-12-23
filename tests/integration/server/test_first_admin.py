@@ -208,10 +208,13 @@ def test_a_password_an_admin_sets_for_someone_is_temporary(tmp_path: Path) -> No
         user = {"username": "meera", "password": given, "role": "developer"}
         public = {**user, "password": FORMER_DEFAULT_PASSWORD}
         assert client.post(f"{API}/users", json=public, headers=admin).status_code == 400
+        short = {"password": "nine-char"}  # pragma: allowlist secret
+        assert client.post(f"{API}/users", json=user | short, headers=admin).status_code == 422
         created = client.post(f"{API}/users", json=user, headers=admin)
         assert created.status_code == 201, created.text
         assert created.json()["must_change_password"] is True
         path = f"{API}/users/{created.json()['id']}"
+        assert client.patch(path, json=short, headers=admin).status_code == 422
         meera = _login(client, given, "meera")
         assert client.get(f"{API}/findings", headers=_bearer(meera)).status_code == 403
         assert _change(client, _bearer(meera), given, "meera-own-password").status_code == 200
@@ -322,3 +325,17 @@ def test_sign_in_takes_the_email_address_in_any_case(tmp_path: Path) -> None:
         for password in ("eve-password", "mallory-password"):
             assert _login(client, password, "eve@x.org").status_code == 401
         assert _login(client, "eve-password", "eve").status_code == 200
+
+
+def test_the_development_dashboard_may_send_every_header_it_uses(tmp_path: Path) -> None:
+    """The dashboard's API client sends these; a browser asks first when it runs on another port."""
+    used = "authorization,x-csrf-token,x-codekavach-tenant,x-codekavach-vault-passphrase"
+    ask = {
+        "Origin": "http://localhost:5173",
+        "Access-Control-Request-Method": "POST",
+        "Access-Control-Request-Headers": used,
+    }
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD, dev=True) as (client, _):
+        assert client.options(f"{API}/projects", headers=ask).status_code == 200
+        ask["Access-Control-Request-Headers"] = "x-something-else"
+        assert client.options(f"{API}/projects", headers=ask).status_code == 400
