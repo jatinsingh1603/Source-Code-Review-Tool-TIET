@@ -57,11 +57,25 @@ TimeoutSeconds = Annotated[
 class NativeEngines(SectionModel):
     """Built-in analysers (ARCHITECTURE ``analysis/``); all on by default."""
 
-    rules: bool = Field(default=True, description="Native pattern rules.")
-    taint: bool = Field(default=True, description="Native taint analysis.")
-    secrets: bool = Field(default=True, description="Native secret detection.")
-    sca: bool = Field(default=True, description="Native software composition analysis.")
-    iac: bool = Field(default=True, description="Native infrastructure-as-code checks.")
+    rules: bool = Field(
+        default=True, description="Native pattern rules.", json_schema_extra=restricted()
+    )
+    taint: bool = Field(
+        default=True, description="Native taint analysis.", json_schema_extra=restricted()
+    )
+    secrets: bool = Field(
+        default=True, description="Native secret detection.", json_schema_extra=restricted()
+    )
+    sca: bool = Field(
+        default=True,
+        description="Native software composition analysis.",
+        json_schema_extra=restricted(),
+    )
+    iac: bool = Field(
+        default=True,
+        description="Native infrastructure-as-code checks.",
+        json_schema_extra=restricted(),
+    )
 
 
 class EngineOptions(SectionModel):

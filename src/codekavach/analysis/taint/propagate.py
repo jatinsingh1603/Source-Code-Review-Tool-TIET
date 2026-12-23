@@ -64,7 +64,9 @@ from codekavach.analysis.taint.strings import (
     TEXT_CLEARS,
     TEXT_OPERATIONS,
     TEXT_STYLES,
+    callee_label,
     last_segment,
+    method_label,
     operation_of,
 )
 from codekavach.config.models.taint import TaintSettings
@@ -167,6 +169,7 @@ class _Run:
     lookup: SummaryLookup | None = None
     returns: Facts = field(default_factory=dict)
     block_unknown: bool = False
+    blocked: set[tuple[int, int]] = field(default_factory=set)
     max_depth: int = MAX_DEPTH
     validators: dict[str, frozenset[str]] = field(default_factory=dict)
     whole_requests: set[str] = field(default_factory=set)
@@ -200,13 +203,15 @@ def propagate_bound(
     seeds: Mapping[str, Seed] | None = None,
     lookup: SummaryLookup | None = None,
     block_unknown: bool = False,
+    blocked: set[tuple[int, int]] | None = None,
 ) -> list[FlowWitness]:
     """``propagate`` with the catalogues already bound (the stage binds once per file).
 
     ``observe`` receives the settled state after each block (the explain dump uses it).
     ``seeds`` taints the named parameters at entry, ``lookup`` supplies callee summaries.
+    ``blocked`` collects the call sites where ``block_unknown`` dropped a tainted value.
     """
-    return analyse(
+    analysis = analyse(
         function,
         binding,
         budget=budget,
@@ -215,7 +220,10 @@ def propagate_bound(
         seeds=seeds,
         lookup=lookup,
         block_unknown=block_unknown,
-    ).flows
+    )
+    if blocked is not None:
+        blocked.update(analysis.blocked)
+    return analysis.flows
 
 
 @dataclass(slots=True)
@@ -225,6 +233,8 @@ class Analysis:
     flows: list[FlowWitness]
     returns: Facts
     exit_state: TaintState = field(default_factory=TaintState)
+    blocked: frozenset[tuple[int, int]] = frozenset()
+    """Where a tainted value was dropped because ``taint.unknown_callee`` is ``block``."""
 
 
 def analyse(
@@ -253,7 +263,7 @@ def analyse(
     exit_state = TaintState()
     for settled in states.values():
         exit_state = exit_state.join(settled)
-    return Analysis(flows, run.returns, exit_state)
+    return Analysis(flows, run.returns, exit_state, frozenset(run.blocked))
 
 
 def _initial_state(run: _Run) -> TaintState:
@@ -577,9 +587,12 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
     if operation is not None:
         return with_step(inputs, Step(TaintRole.PROPAGATOR, where, f"{operation} {method}"[:120]))
     if run.block_unknown:  # taint.unknown_callee = block: an unmodelled callee returns clean data
+        run.blocked.add((where.start_line, where.start_col or 0))
         return {}
     return with_step(
-        inputs, Step(TaintRole.PROPAGATOR, where, f"call {method}"[:120]), uncertain=True
+        inputs,
+        Step(TaintRole.PROPAGATOR, where, f"call {method_label(call.callee.text)}"[:120]),
+        uncertain=True,
     )
 
 
@@ -610,9 +623,8 @@ def _apply_summary(  # noqa: PLR0917
 ) -> Facts:
     """The result facts of a call to a function with a summary, and the flows it reaches."""
     summary = callee.summary
-    method = last_segment(call.callee.text.removeprefix("new "))
     by_index = _bind_arguments(callee, args, kwargs)
-    note = f"call {method}"[:120]
+    note = f"call {method_label(call.callee.text)}"[:120]
     held = _attribute_facts(run, callee, state)
     if record:
         for reach in summary.param_to_sink:
@@ -635,15 +647,16 @@ def _apply_summary(  # noqa: PLR0917
         cleared = frozenset(ctx for i, ctx in summary.sanitises if i == index)
         result = merge(result, with_cleared(stepped, cleared) if cleared else stepped)
     for label in sorted(summary.source_to_return):
-        result = merge(result, _summary_source(call, label, method))
+        result = merge(result, _summary_source(call, label))
     _apply_param_to_param(run, call, summary, by_index, callee.offset, state, note)
     return merge(result, _apply_attributes(run, call, callee, by_index, held, state, note))
 
 
-def _summary_source(call: Call, label: str, method: str) -> Facts:
+def _summary_source(call: Call, label: str) -> Facts:
     """Taint a callee reads from a source of its own."""
     origin = f"summary.{label}@{call.location.start_line}:{call.location.start_col}"
-    step = Step(TaintRole.SOURCE, call.location, f"source via {method}"[:120])
+    note = f"source via {method_label(call.callee.text)}"[:120]
+    step = Step(TaintRole.SOURCE, call.location, note)
     return {origin: Fact(Tainted(frozenset({label})), (step,))}
 
 
@@ -705,7 +718,7 @@ def _apply_attributes(  # noqa: PLR0917 - the pieces of one call site
         return returned
     for flow in callee.summary.attribute_flows:
         if flow.label:
-            facts = _summary_source(call, flow.label, last_segment(call.callee.text))
+            facts = _summary_source(call, flow.label)
         else:
             facts = held.get(flow.attribute, {}) if flow.attribute else by_index.get(flow.param, {})
         if not facts:
@@ -836,7 +849,7 @@ def _flow(origin: str, fact: Fact, sink: SinkMatch, call: Call, index: int) -> F
         steps=fact.chain,
         sink=sink,
         sink_location=call.location,
-        sink_callee=call.callee.text[:200],
+        sink_callee=callee_label(call.callee.text)[:200],
         arg_index=None if index < 0 else index,
         uncertain=fact.uncertain,
         guards=fact.guards,

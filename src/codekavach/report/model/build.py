@@ -383,6 +383,27 @@ def _taint_gaps(ledger: LedgerSummary | None, settings: Settings | None) -> tupl
     return tuple(notes)
 
 
+def _taint_limits(summary: ScanSummary | None) -> tuple[str, ...]:
+    """Where the settings or the size of the project cut data-flow analysis short."""
+    if summary is None:
+        return ()
+    notes = []
+    if summary.taint_calls_blocked is not None:
+        notes.append(
+            "Data-flow analysis ran with taint.unknown_callee = block: the result of a call to a "
+            "function it has no model of was treated as clean. This applied to "
+            f"{summary.taint_calls_blocked} call(s) that could carry untrusted data, and a flow "
+            "through one of them is not reported."
+        )
+    if summary.taint_functions_unsummarised:
+        notes.append(
+            f"Data flow across function calls left out {summary.taint_functions_unsummarised} "
+            "function(s), because the scan reached the limit taint.max_summarised_functions or "
+            "their analysis failed. A call to one of them was treated as a call to unknown code."
+        )
+    return tuple(notes)
+
+
 def _limitations(
     scan: Scan,
     settings: Settings | None,
@@ -448,7 +469,7 @@ def _limitations(
                 "deterministic rating and are worth a manual review.",
             )
         )
-    for note in _taint_gaps(ledger, settings):
+    for note in (*_taint_gaps(ledger, settings), *_taint_limits(summary)):
         items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=note))
     return tuple(items)
 

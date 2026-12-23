@@ -35,9 +35,10 @@ def test_default_order_matches_architecture() -> None:
 
 def test_constants_are_valid_and_distinct() -> None:
     assert (
-        len(CONSTANTS) == 28
+        len(CONSTANTS) == 29
     )  # ingest.coverage (E06-03), scan.item_failures (E04-20), slices (E13-02), disclosure,
-    # privacy.facts (E27-02), the four keys of the context rounds (E23-03)
+    # privacy.facts (E27-02), the four keys of the context rounds (E23-03),
+    # taint.coverage (E17-03)
     assert all(is_valid_key(value) for value in CONSTANTS.values())
     assert len(set(CONSTANTS.values())) == len(CONSTANTS)
     assert RAW_CODE_KEYS.isdisjoint(SANITISED_KEYS)

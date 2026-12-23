@@ -81,6 +81,7 @@ max_paths_per_sink = 10   # default
 loop_iterations = 3       # default
 max_depth = 5             # default
 recursion_iterations = 3  # default
+max_summarised_functions = 50000  # default
 unknown_callee = "propagate"  # default
 explain = false           # default
 

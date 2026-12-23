@@ -12,6 +12,7 @@ number still selects which resource a URL fetches. The rule is per context, whic
 value flows on and is only dropped at a sink of a cleared context.
 """
 
+import re
 from dataclasses import dataclass
 from typing import Final
 
@@ -188,3 +189,57 @@ def operation_of(op: Op) -> str | None:
 def last_segment(callee_text: str) -> str:
     """The method or function name of a callee: ``a.b.format`` is ``format``."""
     return callee_text.rsplit(".", 1)[-1].removeprefix("new ")
+
+
+_LABEL: Final = re.compile(
+    r"(?:new )?(?:[\w$@]|\?\.|\.#?|!|\(\)|\[\*?\]|\(\.{3}\)|\[\.{3}\]|'\.{3}')+"
+)
+_NAME: Final = re.compile(r"[^\W\d][\w$]*|\$[\w$]*")
+_CLOSING: Final = {"(": ")", "[": "]", "{": "}"}
+_NOT_CODE: Final = re.compile(
+    r"/\*.*?(?:\*/|\Z)|//[^\n]*|(?<!\.)#[^\n]*"
+    r"|(?:\b[A-Za-z]{1,2})?(?:\"{3}.*?(?:\"{3}|\Z)|'{3}.*?(?:'{3}|\Z))"
+    r"|(?:\b[A-Za-z]{1,2})?(?:\"(?:\\.|[^\"\\])*(?:\"|\Z)|'(?:\\.|[^'\\])*(?:'|\Z)|`(?:\\.|[^`\\])*(?:`|\Z))",
+    re.DOTALL,
+)
+
+
+def callee_label(callee_text: str) -> str:
+    """A callee as summaries and step notes name it: names only, no literal and no comment.
+
+    A callee is kept as source text for matching, and that text can hold a whole expression:
+    ``connect("db.example.test").execute`` becomes ``connect(...).execute``. A text that is still
+    not a chain of names is reduced to its last name, or to ``function`` when it has none.
+    """
+    if _LABEL.fullmatch(callee_text):
+        return callee_text
+    code = _NOT_CODE.sub(lambda m: "" if m[0][0] in "/#" else "'...'", callee_text)
+    kept: list[str] = []
+    open_brackets: list[str] = []
+    for char in code:
+        if open_brackets:
+            if char == open_brackets[-1]:
+                open_brackets.pop()
+                if not open_brackets:
+                    kept.append(f"...{char}")
+            elif char in _CLOSING:
+                open_brackets.append(_CLOSING[char])
+            continue
+        if char in "([":
+            open_brackets.append(_CLOSING[char])
+        if not char.isspace() or "".join(kept) == "new":
+            kept.append(char)
+    label = "".join(kept)
+    if _LABEL.fullmatch(label):
+        return label
+    return _last_name(label)
+
+
+def _last_name(label: str) -> str:
+    found = _NAME.findall(label)
+    return found[-1] if found else "function"
+
+
+def method_label(callee_text: str) -> str:
+    """The method name step notes use: the last name of ``callee_label``."""
+    return _last_name(callee_label(callee_text))

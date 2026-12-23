@@ -108,17 +108,18 @@ Limits of the taint engine's lowering.
 
 | Key | Type | Default | Environment variable | Markers | Description |
 |-----|------|---------|----------------------|---------|-------------|
-| `taint.max_access_path` | int | `3` | `CODEKAVACH_TAINT__MAX_ACCESS_PATH` |  | Longest attribute or index path tracked as one place; longer paths are cut. |
-| `taint.max_function_nodes` | int | `20000` | `CODEKAVACH_TAINT__MAX_FUNCTION_NODES` |  | Most intermediate nodes in one function; larger functions are skipped. |
-| `taint.max_blocks` | int | `5000` | `CODEKAVACH_TAINT__MAX_BLOCKS` |  | Largest number of basic blocks in one function; larger ones are skipped. |
-| `taint.timeout_seconds` | float | `10.0` | `CODEKAVACH_TAINT__TIMEOUT_SECONDS` | volatile | Time limit for lowering one file, in seconds. |
-| `taint.max_path_steps` | int | `64` | `CODEKAVACH_TAINT__MAX_PATH_STEPS` |  | Most steps in one reported taint path; longer paths are trimmed. |
-| `taint.max_paths_per_sink` | int | `10` | `CODEKAVACH_TAINT__MAX_PATHS_PER_SINK` |  | Most paths reported for one sink; the shortest are kept. |
-| `taint.loop_iterations` | int | `3` | `CODEKAVACH_TAINT__LOOP_ITERATIONS` |  | Extra passes over a function with a loop before taint propagation stops. |
-| `taint.max_depth` | int | `5` | `CODEKAVACH_TAINT__MAX_DEPTH` |  | Longest chain of calls a taint path may cross between source and sink. |
-| `taint.recursion_iterations` | int | `3` | `CODEKAVACH_TAINT__RECURSION_ITERATIONS` |  | Passes over a recursive group of functions before its summaries are widened and marked degraded. |
-| `taint.unknown_callee` | propagate \| block | `"propagate"` | `CODEKAVACH_TAINT__UNKNOWN_CALLEE` |  | What a call to an unresolved function does with tainted arguments: 'propagate' (the result is tainted, the path is marked uncertain) or 'block' (it is clean). |
-| `taint.explain` | bool | `false` | `CODEKAVACH_TAINT__EXPLAIN` |  | Record why each taint step was taken, for debugging a missed finding. |
+| `taint.max_access_path` | int | `3` | `CODEKAVACH_TAINT__MAX_ACCESS_PATH` | restricted | Longest attribute or index path tracked as one place; longer paths are cut. |
+| `taint.max_function_nodes` | int | `20000` | `CODEKAVACH_TAINT__MAX_FUNCTION_NODES` | restricted | Most intermediate nodes in one function; larger functions are skipped. |
+| `taint.max_blocks` | int | `5000` | `CODEKAVACH_TAINT__MAX_BLOCKS` | restricted | Largest number of basic blocks in one function; larger ones are skipped. |
+| `taint.timeout_seconds` | float | `10.0` | `CODEKAVACH_TAINT__TIMEOUT_SECONDS` | restricted, volatile | Time limit for lowering one file, in seconds. |
+| `taint.max_path_steps` | int | `64` | `CODEKAVACH_TAINT__MAX_PATH_STEPS` | restricted | Most steps in one reported taint path; longer paths are trimmed. |
+| `taint.max_paths_per_sink` | int | `10` | `CODEKAVACH_TAINT__MAX_PATHS_PER_SINK` | restricted | Most paths reported for one sink; the shortest are kept. |
+| `taint.loop_iterations` | int | `3` | `CODEKAVACH_TAINT__LOOP_ITERATIONS` | restricted | Extra passes over a function with a loop before taint propagation stops. |
+| `taint.max_depth` | int | `5` | `CODEKAVACH_TAINT__MAX_DEPTH` | restricted | Longest chain of calls a taint path may cross between source and sink. |
+| `taint.recursion_iterations` | int | `3` | `CODEKAVACH_TAINT__RECURSION_ITERATIONS` | restricted | Passes over a recursive group of functions before its summaries are widened and marked degraded. |
+| `taint.max_summarised_functions` | int | `50000` | `CODEKAVACH_TAINT__MAX_SUMMARISED_FUNCTIONS` | restricted | Most functions summarised per scan for data flow across calls; a call to a function beyond it follows unknown_callee, and the report says how many were left out. |
+| `taint.unknown_callee` | propagate \| block | `"propagate"` | `CODEKAVACH_TAINT__UNKNOWN_CALLEE` | restricted | What a call to an unresolved function does with tainted arguments: 'propagate' (the result is tainted, the path is marked uncertain) or 'block' (it is clean). |
+| `taint.explain` | bool | `false` | `CODEKAVACH_TAINT__EXPLAIN` | restricted | Record why each taint step was taken, for debugging a missed finding. |
 
 ## `[sca]`
 
@@ -351,11 +352,11 @@ Which analysers run and how.
 | `engines.rule_packs` | list[str] | `["default"]` | `CODEKAVACH_ENGINES__RULE_PACKS` |  | Native rule packs from rules/. |
 | `engines.rule_paths` | list[path] | `[]` | `CODEKAVACH_ENGINES__RULE_PATHS` |  | Extra directories of native YAML rules. |
 | `engines.allow_build` | bool | `false` | `CODEKAVACH_ENGINES__ALLOW_BUILD` | restricted | Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs. |
-| `engines.native.rules` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__RULES` |  | Native pattern rules. |
-| `engines.native.taint` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__TAINT` |  | Native taint analysis. |
-| `engines.native.secrets` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SECRETS` |  | Native secret detection. |
-| `engines.native.sca` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SCA` |  | Native software composition analysis. |
-| `engines.native.iac` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__IAC` |  | Native infrastructure-as-code checks. |
+| `engines.native.rules` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__RULES` | restricted | Native pattern rules. |
+| `engines.native.taint` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__TAINT` | restricted | Native taint analysis. |
+| `engines.native.secrets` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SECRETS` | restricted | Native secret detection. |
+| `engines.native.sca` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SCA` | restricted | Native software composition analysis. |
+| `engines.native.iac` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__IAC` | restricted | Native infrastructure-as-code checks. |
 | `engines.options.*.enabled` | bool \| unset | unset |  |  | Force the engine on or off; beats the section lists. |
 | `engines.options.*.executable` | path \| unset | unset |  | restricted | Path of the engine executable instead of the one found on PATH. |
 | `engines.options.*.args` | list[str] | `[]` |  | restricted | Extra command-line arguments passed to the engine. |

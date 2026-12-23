@@ -82,6 +82,7 @@
       "loop_iterations": 3,
       "max_depth": 5,
       "recursion_iterations": 3,
+      "max_summarised_functions": 50000,
       "unknown_callee": "propagate",
       "explain": false
     },
@@ -2101,6 +2102,12 @@
       "contributors": []
     },
     "taint.max_paths_per_sink": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "taint.max_summarised_functions": {
       "layer": "default",
       "source": null,
       "line": null,

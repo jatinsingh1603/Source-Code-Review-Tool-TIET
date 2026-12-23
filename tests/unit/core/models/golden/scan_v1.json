@@ -88,6 +88,8 @@
     "discovered_by_model": 0,
     "context_rounds": 0,
     "context_expansions": 0,
+    "taint_calls_blocked": null,
+    "taint_functions_unsummarised": 0,
     "egress": {
       "requests_sent": 0,
       "requests_blocked": 0,

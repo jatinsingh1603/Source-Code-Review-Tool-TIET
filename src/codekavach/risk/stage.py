@@ -46,7 +46,7 @@ from codekavach.core.models.finding import (
 )
 from codekavach.core.models.ids import ScanId, new_finding_id
 from codekavach.core.models.location import Location
-from codekavach.core.models.summary import EgressTotals, ScanSummary
+from codekavach.core.models.summary import EgressTotals, ScanSummary, TaintCoverage
 from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline import keys
@@ -126,6 +126,14 @@ def _context_figures(ctx: RunContext) -> tuple[int, int]:
         return 0, 0
     rows = ctx.artefacts.get(keys.DISCLOSED, DisclosureRows)
     return int(rows.get("context_rounds")), int(rows.get("context_expansions"))
+
+
+def _taint_coverage(ctx: RunContext) -> tuple[int | None, int]:
+    """The calls taint analysis blocked and the functions it left out, as the stage recorded."""
+    if not ctx.artefacts.has(keys.TAINT_COVERAGE):
+        return None, 0
+    record = ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
+    return record.calls_blocked, record.functions_unsummarised
 
 
 def _totals(ctx: RunContext) -> EgressTotals:
@@ -352,7 +360,9 @@ class RateStage:
     name = "rate"
     version = "1"
     requires = frozenset({keys.CANDIDATES})
-    optional_requires = frozenset({keys.VERDICTS_RESTORED, keys.FILES, keys.DISCLOSED})
+    optional_requires = frozenset(
+        {keys.VERDICTS_RESTORED, keys.FILES, keys.DISCLOSED, keys.TAINT_COVERAGE}
+    )
     provides = frozenset({keys.FINDINGS, keys.SCAN_SUMMARY})
     category = StageCategory.RATE
 
@@ -380,6 +390,7 @@ class RateStage:
             ctx.artefacts.get_list(keys.FILES, SourceFile) if ctx.artefacts.has(keys.FILES) else []
         )
         rounds, expansions = _context_figures(ctx)
+        blocked, unsummarised = _taint_coverage(ctx)
         summary = ScanSummary.from_findings(
             findings,
             files_scanned=len(files),
@@ -390,6 +401,8 @@ class RateStage:
             duration_seconds=0.0,
             context_rounds=rounds,
             context_expansions=expansions,
+            taint_calls_blocked=blocked,
+            taint_functions_unsummarised=unsummarised,
         )
         _log.info("findings_rated", findings=len(findings), candidates=len(candidates))
         ctx.artefacts.put(keys.FINDINGS, findings)

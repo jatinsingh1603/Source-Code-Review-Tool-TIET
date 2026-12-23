@@ -1673,31 +1673,36 @@
           "default": true,
           "description": "Native infrastructure-as-code checks.",
           "title": "Iac",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "rules": {
           "default": true,
           "description": "Native pattern rules.",
           "title": "Rules",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "sca": {
           "default": true,
           "description": "Native software composition analysis.",
           "title": "Sca",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "secrets": {
           "default": true,
           "description": "Native secret detection.",
           "title": "Secrets",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "taint": {
           "default": true,
           "description": "Native taint analysis.",
           "title": "Taint",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         }
       },
       "title": "NativeEngines",
@@ -3225,7 +3230,8 @@
           "default": false,
           "description": "Record why each taint step was taken, for debugging a missed finding.",
           "title": "Explain",
-          "type": "boolean"
+          "type": "boolean",
+          "x-ck-restricted": true
         },
         "loop_iterations": {
           "default": 3,
@@ -3233,7 +3239,8 @@
           "maximum": 20,
           "minimum": 1,
           "title": "Loop Iterations",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_access_path": {
           "default": 3,
@@ -3241,7 +3248,8 @@
           "maximum": 16,
           "minimum": 1,
           "title": "Max Access Path",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_blocks": {
           "default": 5000,
@@ -3249,7 +3257,8 @@
           "maximum": 1000000,
           "minimum": 10,
           "title": "Max Blocks",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_depth": {
           "default": 5,
@@ -3257,7 +3266,8 @@
           "maximum": 16,
           "minimum": 1,
           "title": "Max Depth",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_function_nodes": {
           "default": 20000,
@@ -3265,7 +3275,8 @@
           "maximum": 5000000,
           "minimum": 100,
           "title": "Max Function Nodes",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_path_steps": {
           "default": 64,
@@ -3273,7 +3284,8 @@
           "maximum": 1000,
           "minimum": 4,
           "title": "Max Path Steps",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "max_paths_per_sink": {
           "default": 10,
@@ -3281,7 +3293,17 @@
           "maximum": 1000,
           "minimum": 1,
           "title": "Max Paths Per Sink",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
+        },
+        "max_summarised_functions": {
+          "default": 50000,
+          "description": "Most functions summarised per scan for data flow across calls; a call to a function beyond it follows unknown_callee, and the report says how many were left out.",
+          "maximum": 10000000,
+          "minimum": 1,
+          "title": "Max Summarised Functions",
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "recursion_iterations": {
           "default": 3,
@@ -3289,7 +3311,8 @@
           "maximum": 20,
           "minimum": 1,
           "title": "Recursion Iterations",
-          "type": "integer"
+          "type": "integer",
+          "x-ck-restricted": true
         },
         "timeout_seconds": {
           "default": 10.0,
@@ -3298,6 +3321,7 @@
           "minimum": 0,
           "title": "Timeout Seconds",
           "type": "number",
+          "x-ck-restricted": true,
           "x-ck-volatile": true
         },
         "unknown_callee": {
@@ -3308,7 +3332,8 @@
             "block"
           ],
           "title": "Unknown Callee",
-          "type": "string"
+          "type": "string",
+          "x-ck-restricted": true
         }
       },
       "title": "TaintSettings",

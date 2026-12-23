@@ -286,6 +286,27 @@
           "title": "Risk Matrix",
           "type": "array"
         },
+        "taint_calls_blocked": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Calls to unknown functions that taint.unknown_callee = block treated as returning clean data; null when tainted data was followed through them (E17-03).",
+          "title": "Taint Calls Blocked"
+        },
+        "taint_functions_unsummarised": {
+          "default": 0,
+          "description": "Functions left out of the data-flow analysis across calls (E17-03).",
+          "minimum": 0,
+          "title": "Taint Functions Unsummarised",
+          "type": "integer"
+        },
         "top_cwes": {
           "default": [],
           "items": {

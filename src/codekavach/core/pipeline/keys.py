@@ -15,6 +15,7 @@ Key                    Constant                Produced by                 Notes
 ``ast``                ``AST``                 parse (E07)                 transient, raw code
 ``symbols``            ``SYMBOLS``             parse (E07)                 raw code
 ``callgraph``          ``CALL_GRAPH``          parse (E07)                 raw code
+``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
 ``slices``             ``SLICES``              privacy-prepare (E13-02)    raw code
@@ -56,6 +57,7 @@ INGEST_COVERAGE: Final = "ingest.coverage"
 AST: Final = "ast"
 SYMBOLS: Final = "symbols"
 CALL_GRAPH: Final = "callgraph"
+TAINT_COVERAGE: Final = "taint.coverage"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"

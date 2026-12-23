@@ -12,6 +12,7 @@ from codekavach.analysis.taint import stage as taint_stage
 from codekavach.analysis.taint.stage import TAINT_ENGINE, AnalyseTaintStage
 from codekavach.config import Settings
 from codekavach.core.models import Candidate, Language
+from codekavach.core.models.summary import TaintCoverage
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.memo import DiskItemMemo
@@ -58,7 +59,7 @@ def run(ctx: RunContext) -> list[Candidate]:
 def test_the_stage_contract() -> None:
     assert AnalyseTaintStage.name == "analyse-taint"
     assert AnalyseTaintStage.requires == frozenset({keys.FILES, keys.SYMBOLS})
-    assert AnalyseTaintStage.provides == frozenset({keys.CANDIDATES_RAW})
+    assert AnalyseTaintStage.provides == frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE})
     assert AnalyseTaintStage.optional_requires == frozenset({keys.AST, keys.CALL_GRAPH})
 
 
@@ -186,3 +187,41 @@ def test_a_flow_across_three_files_is_one_cross_file_candidate(tmp_path: Path) -
         "repo.py",
     }
     assert "repo.py" in {location.path for location in candidate.locations}
+
+
+def test_blocked_calls_are_counted_for_the_report(tmp_path: Path) -> None:
+    code = (
+        "import vendor\nimport os\nfrom flask import request\n\n"
+        "def view():\n    os.system(vendor.render(request.args.get('q')))\n\n"
+        "def helper(value):\n    return vendor.polish(value)\n"
+    )
+    followed = context(tmp_path, code=code)
+    assert len(run(followed)) == 1
+    coverage = followed.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
+    assert (coverage.calls_blocked, coverage.functions_unsummarised) == (None, 0)
+    settings = Settings.model_validate({"taint": {"unknown_callee": "block"}})
+    for _ in range(2):  # computed, then read back from the memo
+        blocked = context(tmp_path, settings, code)
+        assert run(blocked) == []
+        assert blocked.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage).calls_blocked == 2
+
+
+def test_the_summary_cap_loses_no_function_and_is_counted(tmp_path: Path) -> None:
+    code = CODE + "\ndef third(value):\n    return value\n"
+    settings = Settings.model_validate({"taint": {"max_summarised_functions": 1}})
+    ctx = context(tmp_path, settings, code)
+    assert len(run(ctx)) == 1, "the flow inside one function is still found"
+    coverage = ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage)
+    assert coverage.functions_unsummarised >= 2
+
+
+def test_summaries_that_fail_altogether_are_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(taint_stage, "compute_summaries", broken)
+    ctx = context(tmp_path)
+    assert len(run(ctx)) == 1
+    assert ctx.artefacts.get(keys.TAINT_COVERAGE, TaintCoverage).functions_unsummarised >= 2

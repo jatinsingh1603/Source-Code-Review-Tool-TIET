@@ -28,6 +28,7 @@ DOCUMENTED = (
     "engines.options.*.options.tools_dir",
     "engines.sandbox.**",
     "engines.allow_build",
+    "engines.native.**",
     "reporting.template_dir",
     "reporting.docx.template",
     "reporting.integrity.sign_pdf",
@@ -42,6 +43,7 @@ DOCUMENTED = (
     "privacy.literals.security_vocabulary_keeplist",
     "privacy.slice.**",
     "privacy.ir.**",
+    "taint.**",
     "plugins.**",
     "ingest.follow_symlinks",
     "sca.offline",
@@ -91,6 +93,17 @@ def test_documented_list_is_the_union_of_patterns_and_markers() -> None:
         "privacy.pseudonym.role_hints",
         "privacy.slice.max_tokens",
         "privacy.slice.default_strategy",
+        "engines.native.taint",
+        "engines.native.secrets",
+        "taint.unknown_callee",
+        "taint.max_depth",
+        "taint.recursion_iterations",
+        "taint.loop_iterations",
+        "taint.timeout_seconds",
+        "taint.max_function_nodes",
+        "taint.max_blocks",
+        "taint.max_paths_per_sink",
+        "taint.max_summarised_functions",
         "plugins.disable",
         "plugins.allow_distributions",
     ],
@@ -291,3 +304,27 @@ def test_empty_restricted_tables_set_nothing(tmp_path: Path) -> None:
         "plugins": {},
     }
     assert keys_of(data, tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "key"),
+    [
+        ('[taint]\nunknown_callee = "block"\n', "taint.unknown_callee"),
+        ("[taint]\nmax_depth = 1\n", "taint.max_depth"),
+        ("[taint]\nmax_summarised_functions = 1\n", "taint.max_summarised_functions"),
+        ("[engines.native]\ntaint = false\n", "engines.native.taint"),
+    ],
+)
+def test_a_project_cannot_hide_its_flaws_from_the_analysis(
+    config_sandbox: ConfigSandbox, text: str, key: str
+) -> None:
+    config_sandbox.write_project(text)
+    with pytest.raises(ProjectTrustError) as info:
+        config_sandbox.load(use_user_config=False)
+    assert [(i.code.value, i.key) for i in info.value.issues] == [("CK-CFG-040", key)]
+    assert config_sandbox.load(trust_project_config=True).project_trust == "flag"
+
+
+def test_the_operator_may_block_unknown_callees(config_sandbox: ConfigSandbox) -> None:
+    config_sandbox.write_user('[taint]\nunknown_callee = "block"\n')
+    assert config_sandbox.load().settings.taint.unknown_callee == "block"

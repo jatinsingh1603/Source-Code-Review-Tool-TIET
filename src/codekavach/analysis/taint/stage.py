@@ -14,6 +14,11 @@ Candidates carry ``engine="codekavach-taint"`` and ``rule_id="taint.<source kind
 the step cap carries ``taint.path_trimmed=true``; a sink recognised only by method name carries
 ``taint.sink_match=method`` and a lower confidence.
 
+The stage also publishes ``taint.coverage``: how many calls ``taint.unknown_callee = block`` made
+clean and how many functions got no summary because ``taint.max_summarised_functions`` was
+reached. The counts go through the scan summary to the limitations of the report, because a
+blocked call or a function left out produces no candidate that could say so.
+
 ``engines.native.taint = false`` makes the stage publish an empty part and analyse nothing.
 ``taint.explain`` writes the explain dump under the scan state directory only (``explain.py``).
 """
@@ -55,6 +60,7 @@ from codekavach.core.models import (
 )
 from codekavach.core.models.enums import CandidateKind
 from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.summary import TaintCoverage
 from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
@@ -242,10 +248,10 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
-    provides = frozenset({keys.CANDIDATES_RAW})
+    provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE})
     category = StageCategory.ANALYSE
 
     def __init__(self, packs: tuple[RulePack, ...] | list[RulePack] | None = None) -> None:
@@ -256,6 +262,7 @@ class AnalyseTaintStage:
         if not ctx.config.engines.native.taint:
             _log.info("native_taint_disabled")
             ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, [])
+            ctx.artefacts.put(keys.TAINT_COVERAGE, TaintCoverage())
             return
         catalogues = self._catalogues(ctx)
         files = sorted(
@@ -281,9 +288,10 @@ class AnalyseTaintStage:
                 ctx.emit_progress(done, len(files), "files")
         for language in sorted(unavailable, key=lambda item: item.value):
             _log.info("taint_language_unavailable", language=language.value)
-        candidates = self._analyse(ctx, loaded, catalogues)
+        candidates, coverage = self._analyse(ctx, loaded, catalogues)
         ctx.emit_progress(len(files), len(files), "files")
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, candidates)
+        ctx.artefacts.put(keys.TAINT_COVERAGE, coverage)
 
     def _catalogues(self, ctx: RunContext) -> tuple[Catalogue, ...]:
         packs = self._packs if self._packs is not None else load_packs(ctx.config)
@@ -313,10 +321,10 @@ class AnalyseTaintStage:
 
     def _analyse(
         self, ctx: RunContext, loaded: list["_Loaded"], catalogues: tuple[Catalogue, ...]
-    ) -> list[Candidate]:
+    ) -> tuple[list[Candidate], TaintCoverage]:
         """Summaries over the whole project first, then every function with them."""
         settings = ctx.config.taint
-        block = getattr(settings, "unknown_callee", "propagate") == "block"
+        block = settings.unknown_callee == "block"
         index = ProjectIndex(
             path_aliases=load_path_aliases(
                 ctx.source_root,
@@ -357,19 +365,29 @@ class AnalyseTaintStage:
         except Exception:  # noqa: BLE001 - fall back to intraprocedural analysis
             _log.warning("taint_summaries_failed")
             summaries = {}
+        unsummarised = len(index.functions) - len(summaries)
+        if unsummarised:
+            _log.warning("taint_functions_unsummarised", functions=unsummarised)
         if settings.explain and ctx.state_dir is not None:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
         entries = EntryPoints(catalogues, index, packages)
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
+        calls_blocked = 0
         for item in loaded:
             ctx.check_cancelled()
             lookup = make_lookup(index, summaries, item.module.path)
             for position, function in enumerate(item.module.functions):
                 binding = bindings[item.module.path]
+                dropped: set[tuple[int, int]] | None = set() if block else None
                 flows = self._function(
-                    ctx, item, function, position, binding, lookup, entries, block
+                    ctx, item, function, position, binding, lookup, entries, dropped
                 )
+                if dropped is not None:
+                    # the summary seeds every parameter, so it sees calls this pass does not
+                    summary = summaries.get((item.module.path, function.qualname))
+                    seen = 0 if summary is None else summary.blocked_calls
+                    calls_blocked += max(len(dropped), seen)
                 found.extend((item, function, position, flow) for flow in flows)
         kept = self._cap(found, settings.max_paths_per_sink)
         candidates: list[Candidate] = []
@@ -392,7 +410,9 @@ class AnalyseTaintStage:
                     lines_by_path,
                 )
             )
-        return candidates
+        return candidates, TaintCoverage(
+            calls_blocked=calls_blocked if block else None, functions_unsummarised=unsummarised
+        )
 
     @staticmethod
     def _cap(
@@ -422,7 +442,7 @@ class AnalyseTaintStage:
         binding: Binding,
         lookup: SummaryLookup,
         entries: EntryPoints,
-        block: bool,
+        dropped: set[tuple[int, int]] | None,
     ) -> list[FlowWitness]:
         settings = ctx.config.taint
         file = item.file
@@ -441,7 +461,8 @@ class AnalyseTaintStage:
                 observe=trace.record if settings.explain else None,
                 seeds=entry.seeds if entry is not None else None,
                 lookup=lookup,
-                block_unknown=block,
+                block_unknown=dropped is not None,
+                blocked=dropped,
             )
             around = entries.around(item.module.path, function) if flows else None
             if around is not None:

@@ -121,6 +121,8 @@ name = "payments-api"
 # max_depth = 5
 #~ Passes over a recursive group of functions before its summaries are widened and marked degraded.
 # recursion_iterations = 3
+#~ Most functions summarised per scan for data flow across calls; a call to a function beyond it follows unknown_callee, and the report says how many were left out.
+# max_summarised_functions = 50000
 #~ What a call to an unresolved function does with tainted arguments: 'propagate' (the result is tainted, the path is marked uncertain) or 'block' (it is clean).
 # unknown_callee = "propagate"
 #~ Record why each taint step was taken, for debugging a missed finding.

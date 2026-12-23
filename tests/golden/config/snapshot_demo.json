@@ -1598,6 +1598,12 @@
       "line": null,
       "source": null
     },
+    "taint.max_summarised_functions": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "taint.recursion_iterations": {
       "contributors": [],
       "layer": "default",
@@ -2089,6 +2095,7 @@
       "max_function_nodes": 20000,
       "max_path_steps": 64,
       "max_paths_per_sink": 10,
+      "max_summarised_functions": 50000,
       "recursion_iterations": 3,
       "timeout_seconds": 10.0,
       "unknown_callee": "propagate"

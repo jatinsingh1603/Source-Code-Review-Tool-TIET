@@ -104,6 +104,15 @@ class EgressTotals(KavachModel):
         )
 
 
+class TaintCoverage(KavachModel):
+    """What data-flow analysis did not follow, as counts (artefact ``taint.coverage``)."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    calls_blocked: int | None = Field(default=None, ge=0)
+    functions_unsummarised: int = Field(default=0, ge=0)
+
+
 class ScanSummary(KavachModel):
     """The single aggregate of one scan's findings, scope and egress."""
 
@@ -137,6 +146,17 @@ class ScanSummary(KavachModel):
     )
     context_expansions: int = Field(
         default=0, ge=0, description="Pieces of code those rounds added to a payload."
+    )
+    taint_calls_blocked: int | None = Field(
+        default=None,
+        ge=0,
+        description="Calls to unknown functions that taint.unknown_callee = block treated as "
+        "returning clean data; null when tainted data was followed through them (E17-03).",
+    )
+    taint_functions_unsummarised: int = Field(
+        default=0,
+        ge=0,
+        description="Functions left out of the data-flow analysis across calls (E17-03).",
     )
     egress: EgressTotals
     duration_seconds: float = Field(ge=0.0, allow_inf_nan=False)
@@ -178,6 +198,8 @@ class ScanSummary(KavachModel):
         duration_seconds: float,
         context_rounds: int = 0,
         context_expansions: int = 0,
+        taint_calls_blocked: int | None = None,
+        taint_functions_unsummarised: int = 0,
     ) -> Self:
         """Aggregate findings; the result does not depend on the order of ``findings``."""
         items = list(findings)
@@ -215,6 +237,8 @@ class ScanSummary(KavachModel):
             ),
             context_rounds=context_rounds,
             context_expansions=context_expansions,
+            taint_calls_blocked=taint_calls_blocked,
+            taint_functions_unsummarised=taint_functions_unsummarised,
             egress=egress,
             duration_seconds=duration_seconds,
         )

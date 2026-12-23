@@ -161,7 +161,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-040
 
 **Meaning.** The project's `codekavach.toml` sets a restricted key, and the project is not trusted.
-**Typical cause.** A repository file sets a provider, an endpoint, an executable path or an integration target. Such keys decide what runs or where data goes, so an untrusted repository may not set them.
+**Typical cause.** A repository file sets a provider, an endpoint, an executable path or an integration target. Such keys decide what runs or where data goes. It is also refused for `engines.native.*` and `[taint]`, which decide what the analysis can find. An untrusted repository may not set any of them.
 **Fix.** Move the key to your user configuration file, or review the file and trust the project with `codekavach config trust`.
 
 ### CK-CFG-041

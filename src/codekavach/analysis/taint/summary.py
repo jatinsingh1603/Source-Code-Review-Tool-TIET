@@ -7,8 +7,11 @@ inside it or below it (``param_to_sink``), which source kinds it returns on its 
 answer is a widened guess (``degraded``). ``compute_summary`` seeds every parameter with its own
 origin (``param:<index>``) and runs the ordinary propagation of ``propagate.py`` once, so a
 summary is exactly as precise as the intraprocedural engine and inherits its sanitiser and
-narrowing model. ``param_to_param`` (a callee storing one argument into another, by writing
-below the parameter or through a container mutator) is read from the exit state of the same run.
+narrowing model. A widened summary (``widened``) says instead that every parameter reaches the
+return value and every sink of its component. ``param_to_param`` (a callee storing one argument
+into another, by writing below the parameter or through a container mutator) is read from the exit
+state of the same run. A summary holds names, positions and catalogue entries, no literal and no
+comment.
 
 A method also reads and writes the object it is called on. Each attribute the method reads is
 seeded with an origin of its own (``self:<attribute>``), and ``attribute_flows`` records what the
@@ -16,11 +19,13 @@ method leaves in the attributes, so a value a constructor stores is still tainte
 method of the same object uses it.
 """
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
+from itertools import islice
 from typing import Final
 
 from codekavach.analysis.taint.catalogue import Binding, SinkMatch
-from codekavach.analysis.taint.defuse import reads_of
+from codekavach.analysis.taint.defuse import places_in, reads_of
 from codekavach.analysis.taint.ir import Call, IRFunction
 from codekavach.analysis.taint.propagate import (
     ATTRIBUTE_PREFIX,
@@ -33,11 +38,14 @@ from codekavach.analysis.taint.propagate import (
     analyse,
 )
 from codekavach.analysis.taint.state import Step
+from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "3"
+SUMMARY_VERSION: Final = "4"
 MAX_REACHES: Final = 32
+MAX_WIDENED_REACHES: Final = 256
+"""Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
 RECEIVER: Final = -1
 
 
@@ -100,6 +108,7 @@ class FunctionSummary:
     rest: int | None = None  # the index of a ``*args`` parameter
     degraded: bool = False
     reason: str | None = None
+    blocked_calls: int = 0  # calls whose result ``taint.unknown_callee = block`` made clean
 
     def signature(self) -> tuple[object, ...]:
         """The parts a fixed-point iteration compares: relations, not the chains inside them."""
@@ -113,10 +122,31 @@ class FunctionSummary:
             self.degraded,
         )
 
-    def widened(self, reason: str) -> "FunctionSummary":
-        """Any tainted parameter taints the return value; marked degraded with its reason."""
+    def widened(
+        self, reason: str, sinks: Sequence[SinkReach] = (), receiver: str | None = None
+    ) -> "FunctionSummary":
+        """Any tainted parameter taints the return value and reaches every one of ``sinks``.
+
+        ``sinks`` are the sinks of the component (``component_sinks``). A relation the propagation
+        measured is kept as it is; an added one is uncertain. The object a method is called on
+        (``receiver``) is not an argument, so it is not one of the parameters.
+        """
         every = frozenset(range(len(self.params)))
-        return replace(self, param_to_return=every, degraded=True, reason=reason)
+        kept = {(r.param, r.key) for r in self.param_to_sink if r.attribute is None}
+        added = (
+            replace(sink, param=index, attribute=None, uncertain=True)
+            for sink in sinks
+            for index, name in enumerate(self.params)
+            if name != receiver and (index, sink.key) not in kept
+        )
+        room = max(0, MAX_WIDENED_REACHES - len(self.param_to_sink))
+        return replace(
+            self,
+            param_to_return=every,
+            param_to_sink=(*self.param_to_sink, *islice(added, room)),
+            degraded=True,
+            reason=reason,
+        )
 
 
 def _param_of(origin: str) -> int | None:
@@ -192,6 +222,43 @@ def _attribute_flows(analysis: Analysis, receiver: str) -> tuple[AttributeFlow, 
 
 def _restamp(steps: tuple[Step, ...], symbol: str) -> tuple[Step, ...]:
     return tuple(replace(step, symbol=step.symbol or symbol) for step in steps)
+
+
+def component_sinks(
+    members: Iterable[tuple[IRFunction, Binding, SummaryLookup | None]],
+    summaries: Iterable[FunctionSummary] = (),
+) -> tuple[SinkReach, ...]:
+    """Every sink the functions of one component contain, once each, in source order.
+
+    The sinks are read from the calls themselves, so one that no propagation reached is included.
+    ``summaries`` are what is known of the members: they add the sinks of the functions called
+    below the component. A call that passes only literals cannot carry taint and is left out, and
+    so is a method name that merely looks like a sink when the call runs a project function.
+    """
+    found: dict[str, SinkReach] = {}
+    for function, binding, lookup in members:
+        for call in (s for block in function.blocks for s in block.stmts if isinstance(s, Call)):
+            if not any(places_in(value) for value in (*call.args, *(v for _, v in call.kwargs))):
+                continue
+            sinks = binding.sinks_for(call)
+            if any(not s.exact for s in sinks) and lookup and lookup(call, function) is not None:
+                sinks = [s for s in sinks if s.exact]
+            for sink in sinks:
+                reach = SinkReach(
+                    param=RECEIVER,
+                    sink=sink,
+                    location=call.location,
+                    callee=callee_label(call.callee.text)[:200],
+                    arg_index=sink.arg,
+                    steps=(),
+                    uncertain=True,
+                    symbol=function.qualname,
+                )
+                found.setdefault(reach.key, reach)
+    for summary in summaries:
+        for reach in summary.param_to_sink:
+            found.setdefault(reach.key, reach)
+    return tuple(found[key] for key in sorted(found))
 
 
 def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
@@ -289,4 +356,5 @@ def compute_summary(
         sanitises=tuple(sorted(sanitises)),
         attribute_flows=() if receiver is None else _attribute_flows(analysis, receiver),
         rest=next((i for i, p in enumerate(function.signature) if p.rest), None),
+        blocked_calls=len(analysis.blocked),
     )

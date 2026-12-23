@@ -3,9 +3,12 @@
 Owning epic: E17. The call graph is condensed into strongly connected components (iterative
 Tarjan) and summaries are computed in reverse topological order, callees first. A component with a
 cycle is iterated to a fixed point, at most ``taint.recursion_iterations`` times; when it does not
-settle its summaries are widened (any tainted parameter taints the return value) and marked
-``degraded`` with the reason, so recursion always terminates and the auditor can see where the
-answer is a guess.
+settle its summaries are widened (any tainted parameter taints the return value and reaches every
+sink the component contains) and marked ``degraded`` with the reason, so recursion always
+terminates and the auditor can see where the answer is a guess.
+
+At most ``taint.max_summarised_functions`` functions get a summary, callees first in a fixed order.
+A component that does not fit is left out whole and a call to it is an unknown callee.
 
 Which function a call runs, methods and their receivers included, is decided by ``project.py``; a
 call it cannot settle is an unknown callee and follows ``taint.unknown_callee``.
@@ -27,7 +30,12 @@ from codekavach.analysis.taint.project import (
     receiver_name,
 )
 from codekavach.analysis.taint.propagate import CalleeSummary, SummaryLookup
-from codekavach.analysis.taint.summary import FunctionSummary, compute_summary
+from codekavach.analysis.taint.summary import (
+    FunctionSummary,
+    SinkReach,
+    component_sinks,
+    compute_summary,
+)
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.log import get_logger
 from codekavach.core.pipeline.memo import ItemMemo
@@ -158,6 +166,8 @@ def compute_summaries(
     summaries: dict[FunctionKey, FunctionSummary] = {}
     keys: dict[FunctionKey, str] = {}
     for component in sccs(graph):
+        if len(summaries) + len(component) > settings.max_summarised_functions:
+            continue
         recursive = len(component) > 1 or component[0] in graph[component[0]]
 
         def compute(
@@ -205,6 +215,19 @@ def _component(  # noqa: PLR0917 - one call site
     summaries = dict(known)
     failed = False
     settled = False
+
+    def receiver_of(key: FunctionKey) -> str | None:
+        return receiver_name(index.functions[key], index.modules[key[0]].language)
+
+    def sinks_of(members: list[FunctionKey]) -> tuple[SinkReach, ...]:
+        return component_sinks(
+            (
+                (index.functions[key], binder(key[0]), make_lookup(index, summaries, key[0]))
+                for key in members
+            ),
+            [summaries[key] for key in members if key in summaries],
+        )
+
     for _ in range(settings.recursion_iterations if recursive else 1):
         changed = False
         for key in component:
@@ -218,12 +241,14 @@ def _component(  # noqa: PLR0917 - one call site
                     lookup=make_lookup(index, summaries, path),
                     block_unknown=block_unknown,
                     key=f"{path}:{qual}",
-                    receiver=receiver_name(function, index.modules[path].language),
+                    receiver=receiver_of(key),
                 )
             except Exception:  # noqa: BLE001 - one function must not lose the summaries
                 _LOG.warning("taint_summary_failed")
                 failed = True
-                new = FunctionSummary(f"{path}:{qual}", function.params).widened("error")
+                new = FunctionSummary(f"{path}:{qual}", function.params).widened(
+                    "error", sinks_of([key]), receiver_of(key)
+                )
             old = summaries.get(key)
             if old is None or old.signature() != new.signature():
                 changed = True
@@ -232,8 +257,11 @@ def _component(  # noqa: PLR0917 - one call site
             settled = True
             break
     if recursive and not settled:
+        sinks = sinks_of(component)
         for key in component:
-            summaries[key] = summaries[key].widened("recursion bound reached")
+            summaries[key] = summaries[key].widened(
+                "recursion bound reached", sinks, receiver_of(key)
+            )
     return SummaryBundle(summaries=tuple(summaries[key] for key in component)), failed
 
 

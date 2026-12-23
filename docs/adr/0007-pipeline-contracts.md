@@ -155,12 +155,12 @@ Reference contract for the default pipeline. Keys are the constants of E04-03. O
 |---|---|---|---|---|
 | `ingest` | INGEST | `scan.target` | | `files`, `languages` |
 | `parse` | PARSE | `files`, `languages` | | `ast` (transient), `symbols`, `callgraph` |
-| `analyse-*` | ANALYSE | `files` plus what the analysis needs | | `candidates.raw` (one part per stage) |
+| `analyse-*` | ANALYSE | `files` plus what the analysis needs | | `candidates.raw` (one part per stage); `analyse-taint` also `taint.coverage` |
 | `aggregate` | AGGREGATE | `candidates.raw` | | `candidates` |
 | `privacy-prepare` | PRIVACY | `candidates`, `files` | `ast`, `symbols`, `callgraph` | `payloads.sanitised`, `privacy.context` (both transient) |
 | `llm-review` | LLM | `payloads.sanitised` | | `verdicts.raw` |
 | `restore` | RESTORE | `verdicts.raw` | `privacy.context` | `verdicts.restored`, `slices.expanded`, `payloads.expanded`, `privacy.disclosed` |
-| `rate` | RATE | `candidates` | `verdicts.restored`, `privacy.disclosed` | `findings`, `scan.summary` |
+| `rate` | RATE | `candidates` | `verdicts.restored`, `privacy.disclosed`, `taint.coverage` | `findings`, `scan.summary` |
 | `report` | REPORT | `findings` | `scan.summary` | `report.outputs` |
 | `sync` | SYNC | `findings` | | `sync.result` |
 
