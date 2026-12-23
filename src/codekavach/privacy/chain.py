@@ -4,7 +4,7 @@ An empty hash chain has no broken link, so "every entry verifies" is true of a l
 deleted. This module keeps the three cases apart (``ChainCheck.status``):
 
 - ``verified``: the ledger has entries, each links to the one before it, and the ledger holds at
-  least the requests the scan's own records say were made;
+  least the requests, and the response tokens, that the scan's own records count;
 - ``broken``: an entry does not verify, or the scan's records name requests or stored payloads
   that no entry accounts for (entries, or the whole chain file, were removed);
 - ``not_checked``: there is no ledger entry, and nothing in the scan's records says there should
@@ -38,10 +38,12 @@ _log = get_logger(__name__)
 type ChainStatus = Literal["verified", "broken", "not_checked"]
 
 ENTRIES_MISSING: Final = "entries_missing"
+RESPONSES_MISSING: Final = "responses_missing"
 PAYLOAD_UNRECORDED: Final = "payload_unrecorded"
 UNREADABLE: Final = "unreadable"
 REASON_TEXT: Final[dict[str, str]] = {
     ENTRIES_MISSING: "the scan's own record counts more requests than the ledger holds",
+    RESPONSES_MISSING: "the scan's own record counts more response tokens than the ledger holds",
     PAYLOAD_UNRECORDED: "a stored payload is named by no ledger entry",
     UNREADABLE: "the chain could not be read",
 }
@@ -113,8 +115,11 @@ def missing_evidence(
     scan did not finish; ``privacy ledger verify`` still warns of it.
     """
     held: dict[str, Counter[EgressOutcome]] = {}
+    answered: Counter[str] = Counter()  # completion tokens, as EgressTotals counts them
     for record in records:
         held.setdefault(str(record.scan_id), Counter())[record.outcome] += 1
+        if record.outcome is EgressOutcome.COMPLETED:
+            answered[str(record.scan_id)] += record.token_counts.completion or 0
     unnamed = set(orphans)
     for scan_id in scan_ids:
         if not layout.scan_dir(scan_id).is_dir():
@@ -130,6 +135,8 @@ def missing_evidence(
             )
             if any(found[outcome] < count for outcome, count in said):
                 return ENTRIES_MISSING
+            if answered[scan_id] < summary.egress.completion_tokens:
+                return RESPONSES_MISSING
         if unnamed and len(unnamed & _stub_hashes(store)) > (1 if summary is None else 0):
             return PAYLOAD_UNRECORDED
     return PAYLOAD_UNRECORDED if not held and len(unnamed) > 1 else None

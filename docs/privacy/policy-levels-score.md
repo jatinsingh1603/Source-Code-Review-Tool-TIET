@@ -64,8 +64,8 @@ The attestation keeps three answers about the ledger chain apart (`chain_status`
 
 | `chain_status` | Meaning |
 |----------------|---------|
-| `verified` | The ledger has entries, every entry links to the one before it, and it holds at least the requests the scan's own summary counts. |
-| `broken` | An entry does not verify, or the scan's records count requests, or hold stored payloads, that no entry accounts for: entries or the whole chain were removed. `chain_reason` says which. |
+| `verified` | The ledger has entries, every entry links to the one before it, and it holds at least the requests and the response tokens the scan's own summary counts. |
+| `broken` | An entry does not verify, or the scan's records count requests or response tokens, or hold stored payloads, that no entry accounts for: entries or the whole chain were removed. `chain_reason` says which. |
 | `not_checked` | The ledger has no entry and nothing in the scan's records says it should, for example a scan at L0 or without a model. An empty chain proves nothing, so it is never called verified. |
 
 The score has no hidden inputs. Components are points from 0 to 100 and each is labelled **measured**, **indicative** or **not computed**:

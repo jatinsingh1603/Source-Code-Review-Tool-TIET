@@ -112,8 +112,8 @@ contains an entry with that hash.
 
 Fixed since (2026-12-24): the attestation, the report, the dashboard and `privacy ledger verify`
 compare the ledger with the scan's own stored records. A chain that was deleted, or cut below the
-number of requests the scan counted, is reported as broken, and a ledger with no entry at all is
-reported as not checked and given no privacy score.
+number of requests or response tokens the scan counted, is reported as broken, and a ledger with no
+entry at all is reported as not checked and given no privacy score.
 
 Not fixed:
 
@@ -121,11 +121,11 @@ Not fixed:
   (medium).** Entry hashes are plain SHA-256. Someone who can write the whole state directory can
   rewrite the chain and recompute every hash, or cut or delete it and also alter the scan's own
   records (its summary, payload stubs and stored payloads), and every check then passes. Changing
-  the ledger alone is found when it removes a request the scan counted or leaves a stored payload
-  unnamed; an entry whose contents are changed and the chain resealed is not. What detects
-  the rest: the head hash kept outside the directory (the report, its `report.manifest.json` and
-  the verification file print it) checked with `--expect-head`. The dashboard has no
-  expected-head field. A keyed chain (HMAC under the
+  the ledger alone is found when it removes a request the scan counted, removes a response with a
+  token count, or leaves a stored payload unnamed; an entry whose contents are changed and the
+  chain resealed is not. What detects the rest: the head hash kept outside the directory (the
+  report, its `report.manifest.json` and the verification file print it) checked with
+  `--expect-head`. The dashboard has no expected-head field. A keyed chain (HMAC under the
   ledger data key) or a signed, externally stored head is the real fix.
 - **A writer appends to a cut chain without complaint (low).** After whole entries are removed
   from the end, the next append continues from the new last entry. Only a partial last line stops

@@ -23,7 +23,12 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.attestation import Attestation, UnknownScanError, build_attestation
-from codekavach.privacy.chain import ENTRIES_MISSING, PAYLOAD_UNRECORDED, check_chain
+from codekavach.privacy.chain import (
+    ENTRIES_MISSING,
+    PAYLOAD_UNRECORDED,
+    RESPONSES_MISSING,
+    check_chain,
+)
 from codekavach.privacy.egress.ledger import EgressDraft, open_reader, open_writer
 from codekavach.report.model.build import summarise_ledger
 from tests.support.cli import run_cli
@@ -44,13 +49,14 @@ def _stored(
     sent: int,
     outcome: EgressOutcome = EgressOutcome.SENT,
     finished: bool = True,
+    answered: bool = False,
 ) -> Scan:
     """A stored scan with ``sent`` ledger entries, its payload stubs and its own summary."""
     scan = make_scan(id=new_scan_id(), privacy_level=PrivacyLevel.L3)
     if sent:
         writer = open_writer(layout.root, encrypt_at_rest=False)
         for index in range(sent):
-            writer.append(
+            request = writer.append(
                 EgressDraft(
                     timestamp=FIXED_NOW + timedelta(seconds=index),
                     scan_id=scan.id,
@@ -65,6 +71,22 @@ def _stored(
                 ),
                 SanitisedText(_text(index)),
             )
+            if answered:
+                writer.append(
+                    EgressDraft(
+                        timestamp=FIXED_NOW + timedelta(seconds=index),
+                        scan_id=scan.id,
+                        candidate_id=None,
+                        provider="mock",
+                        model="mock-1",
+                        task="triage",
+                        level=PrivacyLevel.L3,
+                        payload_hash=sha256_hex(_text(index)),
+                        token_counts=TokenCounts(prompt=10, completion=5),
+                        outcome=EgressOutcome.COMPLETED,
+                        ref_seq=request.seq,
+                    )
+                )
     if finished:
         assert scan.summary is not None
         totals = EgressTotals.from_records(open_reader(layout).records(scan.id))
@@ -140,6 +162,15 @@ def test_entries_cut_off_the_end_are_missed_by_the_walk_and_found_here(layout: S
     assert open_reader(layout).verify_chain().ok
     check = check_chain(layout, (scan.id,), SETTINGS)
     assert (check.ok, check.reason, check.entries) == (False, ENTRIES_MISSING, 2)
+
+
+def test_a_response_cut_off_the_end_is_found(layout: StateLayout) -> None:
+    # Every request is still there, so neither the request counts nor the stored payloads tell.
+    scan = _stored(layout, sent=2, answered=True)
+    assert check_chain(layout, (scan.id,), SETTINGS).ok
+    _cut(layout, keep=3)
+    check = check_chain(layout, (scan.id,), SETTINGS)
+    assert (check.ok, check.reason, check.entries) == (False, RESPONSES_MISSING, 3)
 
 
 def test_a_dry_run_whose_chain_is_deleted_is_found_by_its_stored_payloads(
