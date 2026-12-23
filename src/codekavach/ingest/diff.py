@@ -16,7 +16,9 @@ relative to the scanned directory (``--relative``), so a sub-directory of a repo
 Files that are not yet tracked count as added. Renames are reported as a delete and an add
 (``--no-renames``), and a deleted path is excluded from the scan because there is nothing to
 analyse; ``include_deleted`` only changes whether the report counts them. The same hardened
-switches as the clone apply, and no external diff or text-conversion program is run.
+switches as the clone apply, no external diff or text-conversion program is run, nothing is fetched
+and submodules are not opened. Comparing the working tree would run the content filters of the
+repository, so a repository whose own configuration names one gives no base (and a full scan).
 """
 
 import os
@@ -32,6 +34,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout, StateLayoutError
+from codekavach.ingest.gitmeta import NO_FETCH, has_own_filters
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.sources.git import (
     HARDENING,
@@ -66,7 +69,7 @@ def is_scan_id(value: str) -> bool:
 
 
 def _git(runner: GitRunner, git: str, root: Path, *arguments: str) -> tuple[int, bytes]:
-    env = hardened_environment(os.environ)
+    env = {**hardened_environment(os.environ), **NO_FETCH}
     result = runner([git, *HARDENING, *arguments], env, root, GIT_TIMEOUT_SECONDS)
     return result.returncode, result.stdout
 
@@ -98,7 +101,7 @@ def diff_against_ref(
     except ValueError:
         return None
     code, _ = _git(runner, git, root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
-    if code != 0:
+    if code != 0 or has_own_filters(root):
         return None
     code, listing = _git(
         runner,
@@ -109,6 +112,7 @@ def diff_against_ref(
         "--no-renames",
         "--no-ext-diff",
         "--no-textconv",
+        "--ignore-submodules=dirty",
         "--relative",
         "-z",
         base,

@@ -15,6 +15,9 @@ the ``GIT_*`` variables of the caller and never above the repository it was give
 inside submodules, whose configuration is another repository's. A content filter is a command that
 ``git status`` would run, so a repository whose own configuration names one is not asked: its dirty
 flag stays "not known". (A filter of the user's own configuration, such as Git LFS, is trusted.)
+A repository can also say that its missing objects are fetched on demand, and name the program that
+serves them: git is told to fetch nothing, over no transport, so an object that is missing is an
+error. ``run_read_only`` is how every other module asks git about a local repository.
 Everything in ``.git`` is attacker-controlled: names are validated, reads are size-bounded and a
 ref that resolves outside the git directory is ignored.
 """
@@ -45,6 +48,11 @@ _REF_NAME = re.compile(r"^refs/[^\x00-\x20\x7f~^:?*\[\\]{1,500}$")
 _FILTER_COMMANDS: Final = r"^filter\..*\.(clean|process)$"
 _REPOSITORY_SCOPES: Final = ("local", "worktree")
 _HEADS = "refs/heads/"
+NO_FETCH: Final = {
+    "GIT_NO_LAZY_FETCH": "1",  # git 2.45 and the security releases of older versions
+    "GIT_ALLOW_PROTOCOL": "none",  # every other version: no transport has this name
+}
+"""Environment of a git call on a repository that is not ours: it must not fetch an object."""
 _SUBMODULE_PATH = re.compile(r"^[ \t]*path[ \t]*=[ \t]*(\S[^\r\n]*?)[ \t]*$", re.MULTILINE)
 
 
@@ -175,7 +183,7 @@ def _commit_and_branch(git_dir: Path) -> tuple[str | None, str | None]:
     return _resolve_ref(_common_dir(git_dir), ref), branch
 
 
-def _git(
+def run_read_only(
     root: Path, *arguments: str, timeout: float
 ) -> "subprocess.CompletedProcess[bytes] | None":
     """Run a read-only ``git`` command at ``root``; ``None`` when it cannot run."""
@@ -199,6 +207,7 @@ def _git(
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_CEILING_DIRECTORIES": str(root.resolve().parent),
+        **NO_FETCH,
     }
     try:
         return subprocess.run(
@@ -214,12 +223,12 @@ def _git(
         return None
 
 
-def _has_own_filters(root: Path, timeout: float) -> bool:
+def has_own_filters(root: Path, timeout: float = STATUS_TIMEOUT_SECONDS) -> bool:
     """Whether the repository's own configuration names a filter command, or could not be asked.
 
     Only the names of the settings are printed, never a value, so no remote URL is read.
     """
-    asked = _git(
+    asked = run_read_only(
         root, "config", "--show-scope", "--includes", "--name-only", "-z",
         "--get-regexp", _FILTER_COMMANDS, timeout=timeout,
     )  # fmt: skip
@@ -230,7 +239,7 @@ def _has_own_filters(root: Path, timeout: float) -> bool:
 
 
 def _is_dirty(root: Path, timeout: float, exclude: Sequence[Path]) -> bool | None:
-    if _has_own_filters(root, timeout):
+    if has_own_filters(root, timeout):
         _log.debug("git_status_not_asked")
         return None
     top = root.resolve()
@@ -238,7 +247,7 @@ def _is_dirty(root: Path, timeout: float, exclude: Sequence[Path]) -> bool | Non
     left_out = [
         f":(exclude,literal){path.relative_to(top).as_posix()}" for path in inside if path != top
     ]
-    completed = _git(
+    completed = run_read_only(
         root, "status", "--porcelain", "--ignore-submodules=dirty", "--", ".", *left_out,
         timeout=timeout,
     )  # fmt: skip
