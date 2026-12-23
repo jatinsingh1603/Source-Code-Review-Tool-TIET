@@ -222,6 +222,10 @@ def test_a_scan_that_stayed_here_names_no_recipient() -> None:
     assert recipient_of("mock", Settings()) is None
     assert "gone is not in the configuration any more" in str(recipient_of("gone", Settings()))
     assert "additional data processor" in str(recipient_of("agentrouter", Settings()))
+    own = {"kind": "ollama", "model": "m", "base_url": "https://gpu.internal",
+           "trust_tier": "private"}  # fmt: skip
+    settings = Settings.model_validate({"llm": {"providers": {"own": own}}})
+    assert "Your own server at gpu.internal" in str(recipient_of("own", settings))
 
 
 @pytest.mark.parametrize(

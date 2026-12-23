@@ -29,8 +29,9 @@ from codekavach.llm.providers.mock import MockProvider
 from codekavach.privacy.egress.ledger import LedgerReader, open_reader
 from codekavach.privacy.restore.models import RestoredVerdict
 from tests.support.ingest import SALT_HEX, stages_registry
+from tests.support.synthetic import AWS_EXAMPLE_ACCESS_KEY_ID
 
-CANARY_KEY = "AKIAIOSFODNN7EXAMPLE"  # the documented example key, not a credential
+CANARY_KEY = AWS_EXAMPLE_ACCESS_KEY_ID
 PASSPHRASE_VARIABLE = "CK_TEST_VAULT_PASSPHRASE"
 STAGES = (
     "ingest",

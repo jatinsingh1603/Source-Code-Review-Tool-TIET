@@ -514,6 +514,7 @@
   "privacyPage.with_the_mock_provider_nothing": "With the Mock provider, nothing was transmitted; the ledger records what would have been sent.",
   "providersPage.auto_selection_rules": "Auto-selection rules",
   "providersPage.bring_your_own_keys_keys": "Bring your own keys. Keys are stored as references, never as plaintext.",
+  "providersPage.check_failed": "The check failed: {hint}.",
   "providersPage.codekavach_providers_help": "codekavach providers --help",
   "providersPage.conformance_tests": "Conformance tests",
   "providersPage.cost": "Cost",

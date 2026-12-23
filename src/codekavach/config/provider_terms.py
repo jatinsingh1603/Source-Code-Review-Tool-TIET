@@ -282,6 +282,10 @@ def _describe(provider: ProviderSettings, terms: ProviderTerms | None) -> list[s
     return sentences
 
 
+def _third_party(terms: ProviderTerms | None) -> bool:
+    return terms is not None and terms.hosting in {"aggregator", "vendor"}
+
+
 def overrides_of(settings: Settings) -> TermsDocument | None:
     """The operator's entries of ``settings``, when a file is named."""
     path = settings.llm.provider_terms_file
@@ -298,9 +302,7 @@ def describe_provider(
     """
     terms = terms_of(provider_id, provider, overrides_of(settings))
     # a third party receives payloads, whatever trust tier the operator wrote
-    applies = provider.is_remote or (
-        terms is not None and terms.hosting in {"aggregator", "vendor"}
-    )
+    applies = provider.effective_trust_tier is TrustTier.PUBLIC or _third_party(terms)
     known = terms if applies else None
     facts = {
         "operator": terms.operator if terms is not None else None,
@@ -352,7 +354,7 @@ def recipient_of(provider_id: str, settings: Settings) -> str | None:
         text, facts = describe_provider(provider_id, provider, settings)
     except ConfigError:  # the file was valid when the settings were loaded
         return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
-    return text if facts["verified"] is not None else None
+    return text if provider.is_remote or facts["verified"] is not None else None
 
 
 def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:
@@ -364,7 +366,7 @@ def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:
         terms = terms_of(provider_id, provider, overrides_of(settings))
     except ConfigError:  # the file was valid when the settings were loaded
         return "unverified"
-    if terms is None or terms.hosting not in {"aggregator", "vendor"}:
+    if not _third_party(terms):
         if not provider.is_remote:
             return "local"
         if provider.effective_trust_tier is TrustTier.PRIVATE:

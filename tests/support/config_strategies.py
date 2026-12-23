@@ -11,7 +11,8 @@ from typing import Any
 from hypothesis import strategies as st
 from hypothesis.strategies import SearchStrategy
 
-from codekavach.config.models.llm import ProviderKind, TaskName
+from codekavach.config.endpoints import endpoint_problem
+from codekavach.config.models.llm import ProviderKind, ProviderSettings, TaskName
 from codekavach.config.models.reporting import ComplianceFramework, ReportFormat
 from codekavach.core.models import Language, PrivacyLevel, Severity, TrustTier
 
@@ -216,7 +217,22 @@ def settings_dicts(draw: st.DrawFn) -> dict[str, Any]:
     # Semantic rule 032 (E03-23): L0 with a named default provider could point at a remote one.
     if data.get("privacy", {}).get("level") == "L0" and "llm" in data:
         data["llm"]["default_provider"] = "auto"
+    _reachable(data)
     return data
+
+
+def _reachable(data: dict[str, Any]) -> None:
+    """Rule 034: a named default provider has an endpoint that requests may be sent to."""
+    name = data.get("llm", {}).get("default_provider", "auto")
+    if name == "auto":
+        return
+    provider = ProviderSettings.model_validate(data["llm"]["providers"][name])
+    hosts = [provider.host] if provider.host else []
+    if endpoint_problem(provider, hosts) is not None:
+        data["llm"]["default_provider"] = "auto"
+    elif endpoint_problem(provider, []) is not None:
+        privacy = data.setdefault("privacy", {})
+        privacy["egress"] = {"provider_host_allowlist": hosts}
 
 
 # Sections a project file may set without hitting restricted keys (E03-25).

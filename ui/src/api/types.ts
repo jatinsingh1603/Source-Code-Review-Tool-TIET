@@ -578,7 +578,7 @@ export interface ProviderInfo {
   wire?: string | null;
   endpoint?: string | null;
   preset?: string | null;
-  /** Built-in providers that are not enabled yet: which variables to set. */
+  /** What to set before this provider can be used: its variables, or an egress setting. */
   hint?: string | null;
   /** Who receives the payloads and what they keep, in the server's words. */
   retention_note?: string;
@@ -592,7 +592,10 @@ export interface ProviderTestResult {
   ok: boolean;
   latency_ms: number;
   model: string;
+  /** A reason code such as `model_not_found`. */
   message: string;
+  /** What to change, when the check failed for a reason the server knows. */
+  hint?: string | null;
 }
 
 export interface Settings {

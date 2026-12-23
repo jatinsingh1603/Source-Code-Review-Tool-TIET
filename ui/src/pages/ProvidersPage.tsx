@@ -136,6 +136,9 @@ export default function ProvidersPage() {
                     {settings?.default_provider === p.id && <span className="chip fixed">{t("providersPage.default")}</span>}
                   </div>
                   {p.hint && <p className="sub">To use this provider, {p.hint}.</p>}
+                  {!p.hint && h && h !== "running" && !h.ok && h.hint && (
+                    <p className="sub">{t("providersPage.check_failed", { hint: h.hint })}</p>
+                  )}
                   <dl className="dl sm">
                     <dt>{t("providersPage.key")}</dt>
                     <dd>

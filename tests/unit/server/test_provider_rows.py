@@ -6,8 +6,10 @@ import pytest
 
 from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
+from codekavach.llm.providers.probe import ProbeOutcome
 from codekavach.llm.providers.registry import REGISTRY, load_provider_metadata, wire_format
 from codekavach.server.providers import WIRE, list_providers, offered_models, wire_label
+from codekavach.server.providers import test_provider as probe
 
 pytestmark = pytest.mark.unit
 
@@ -97,6 +99,34 @@ def test_built_in_providers_are_shown_before_they_are_enabled(
     assert "CODEKAVACH_AGENTROUTER_API_KEY" in rows()["agentrouter"]["hint"]
     monkeypatch.setenv("CODEKAVACH_OLLAMA_MODEL", "qwen2.5-coder:7b")
     ready = rows()["ollama"]
-    assert (ready["configured"], ready["hint"]) == (True, None)
+    assert ready["configured"] is True
+    assert 'add "ollama" to privacy.egress.provider_host_allowlist' in ready["hint"]
+    settings = Settings.model_validate(
+        {"privacy": {"egress": {"provider_host_allowlist": ["ollama"]}}}
+    )
+    listed = {row["id"]: row for row in list_providers(settings, None)}
+    assert listed["ollama"]["hint"] is None
     assert ready["models"] == ["qwen2.5-coder:7b"]
     assert ready["trust_tier"] == "private"
+
+
+def test_a_refused_endpoint_says_which_setting_to_change() -> None:
+    lab = {"kind": "ollama", "model": "m", "base_url": "https://ollama:11434",
+           "trust_tier": "private"}  # fmt: skip
+    row = rows(lab=lab, own={"kind": "openai", "model": "m", "preset": "openai"})
+    assert 'add "ollama" to privacy.egress.provider_host_allowlist' in row["lab"]["hint"]
+    assert row["own"]["hint"] is None
+    # an own server has no vendor terms that somebody could check
+    assert row["lab"]["terms"]["verified"] is None
+
+
+def test_a_failed_probe_names_the_setting(monkeypatch: pytest.MonkeyPatch) -> None:
+    def failed(provider_id: str, settings: Settings, **_: Any) -> ProbeOutcome:
+        return ProbeOutcome(False, provider_id, "openai", "m", 3, reason_code="model_not_found")
+
+    monkeypatch.setattr("codekavach.llm.providers.probe_provider", failed)
+    settings = Settings.model_validate(
+        {"llm": {"providers": {"own": {"kind": "openai", "model": "m"}}}}
+    )
+    answer = probe("own", settings, None)
+    assert answer["message"] == "model_not_found" and "llm.providers.own.model" in answer["hint"]

@@ -98,12 +98,29 @@ def _capabilities(adapter: Any) -> dict[str, Any]:
     return result
 
 
+def _endpoint_hint(
+    provider_id: str, provider: "ProviderSettings", settings: "Settings"
+) -> str | None:
+    from codekavach.config.endpoints import endpoint_hint, endpoint_problem  # noqa: PLC0415
+
+    problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+    return endpoint_hint(problem, provider_id, provider) if problem is not None else None
+
+
+def _probe_hint(code: str, provider_id: str, settings: "Settings") -> str | None:
+    """What to do about a failed probe, in the words of ``codekavach providers test``."""
+    from codekavach.cli.providers import REASON_HINTS, probe_hint  # noqa: PLC0415
+
+    return probe_hint(code, provider_id, settings) if code in REASON_HINTS else None
+
+
 def list_providers(
     settings: "Settings", default: str | None, sealed: Mapping[str, str] | None = None
 ) -> list[dict[str, Any]]:
     """One row per configured provider, then each built-in one that is not enabled yet.
 
-    Such a row has ``configured`` false and a ``hint`` naming the variables to set. ``sealed``
+    Such a row has ``configured`` false and a ``hint`` naming the variables to set; the ``hint`` of
+    a provider whose endpoint the egress settings refuse names what to change there. ``sealed``
     tells for which providers the organisation saved a key of its own: ``set``, or ``error`` when
     it does not open. Such a provider uses that key only, so no reference is listed for it.
     """
@@ -149,7 +166,9 @@ def list_providers(
                 "sealed_key": own_key,
                 "wire": wire_label(provider),
                 "endpoint": provider.endpoint,
-                "hint": builtin_hint(provider_id) if provider_id in missing else None,
+                "hint": builtin_hint(provider_id)
+                if provider_id in missing
+                else _endpoint_hint(provider_id, provider, settings),
                 "preset": provider.preset,
                 "adapter": adapter is not None or kind in {"mock", "replay"},
                 "default": provider_id == default,
@@ -167,7 +186,7 @@ def list_providers(
 def test_provider(
     provider_id: str, settings: "Settings", model: str | None, state_dir: Path | None = None
 ) -> dict[str, Any]:
-    """Probe ``provider_id``: ``{ok, latency_ms, model, message}``."""
+    """Probe ``provider_id``: ``{ok, latency_ms, model, message, hint}``."""
     provider = settings.llm.providers.get(provider_id)
     if provider is None:
         return {"ok": False, "latency_ms": 0, "model": model, "message": "provider_not_configured"}
@@ -217,11 +236,13 @@ def test_provider(
         for name in ("prompt_tokens", "completion_tokens", "structured_output", "ledger_seq")
         if getattr(result, name, None) is not None
     }
+    ok = getattr(result, "ok", False) is True
     return {
         **extra,
-        "ok": getattr(result, "ok", False) is True,
+        "ok": ok,
         "latency_ms": int(latency),
         "model": getattr(result, "model", None) or chosen,
         "message": str(message),
+        "hint": None if ok else _probe_hint(str(message), provider_id, settings),
         "network": network,
     }

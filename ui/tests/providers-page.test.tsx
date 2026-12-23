@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import ProvidersPage from "@/pages/ProvidersPage";
 import { renderPage, serveApi } from "./support/page";
 
@@ -51,5 +51,17 @@ describe("Providers page", () => {
     renderPage(<ProvidersPage />);
     expect(await screen.findByText("Saved for this organisation")).toBeTruthy();
     expect(screen.getByText("Key unreadable")).toBeTruthy();
+  });
+
+  it("shows what to change after a failed check, not only that it failed", async () => {
+    const hint = "use a model it offers (llm.providers.own.model, or --model)";
+    const answer = { ok: false, latency_ms: 5, model: "a-1", message: "model_not_found", hint };
+    await serveApi({ "GET /providers": [ROW], "POST /providers/own/test": answer });
+    renderPage(<ProvidersPage />);
+    await screen.findByText("wire: OpenAI Responses API");
+    const button = screen.getByRole("button", { name: "Run health checks" }) as HTMLButtonElement;
+    await waitFor(() => expect(button.disabled).toBe(false)); // the session is loaded
+    fireEvent.click(button);
+    expect(await screen.findByText(`The check failed: ${hint}.`)).toBeTruthy();
   });
 });
