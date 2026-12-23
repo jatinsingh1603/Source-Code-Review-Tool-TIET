@@ -239,10 +239,10 @@ class _Loaded:
 
 
 class AnalyseTaintStage:
-    """Intraprocedural taint analysis of Python, JavaScript and TypeScript (E17-02)."""
+    """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW})
