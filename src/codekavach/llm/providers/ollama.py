@@ -32,7 +32,7 @@ from pydantic import SecretStr
 
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
-from codekavach.llm.providers.http import HttpProvider, schema_text
+from codekavach.llm.providers.http import HttpProvider, canonical_json, schema_text
 from codekavach.llm.providers.request import RequestSettings, estimate_tokens
 from codekavach.llm.tasks.base import ReviewTask
 
@@ -100,9 +100,6 @@ class OllamaProvider(HttpProvider):
     ) -> dict[str, Any]:
         """A system and a user message, the schema as ``format`` and a sized context."""
         rubric = self.system_text(task, system, request)
-        size = len(rubric.encode()) + len(prompt.encode()) + len(schema_text(task))
-        wanted = estimate_tokens(size) + request.max_output_tokens
-        rounded = -(-wanted // CONTEXT_STEP) * CONTEXT_STEP
         window = request.context_window or self.capabilities.context_window
         document: dict[str, Any] = {
             "model": self._model,
@@ -112,7 +109,7 @@ class OllamaProvider(HttpProvider):
             ],
             "stream": False,
             "options": {
-                "num_ctx": min(rounded, window),
+                "num_ctx": window,
                 "num_predict": request.max_output_tokens,
                 "temperature": 0 if request.temperature is None else request.temperature,
             },
@@ -124,4 +121,10 @@ class OllamaProvider(HttpProvider):
         if request.reasoning_effort is not None:
             effort = request.reasoning_effort
             document["think"] = False if effort == "none" else effort
+        # Sized from the whole body, as the reported input is, so the two cannot disagree.
+        in_body = request.structured_mode == StructuredMode.JSON_SCHEMA
+        size = len(canonical_json(document)) + (0 if in_body else len(schema_text(task)))
+        wanted = estimate_tokens(size) + request.max_output_tokens
+        rounded = -(-wanted // CONTEXT_STEP) * CONTEXT_STEP
+        document["options"]["num_ctx"] = min(rounded, window)
         return document
