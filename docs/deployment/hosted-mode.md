@@ -70,6 +70,14 @@ it keeps tenants apart from each other and keeps secrets sealed.
   `CODEKAVACH_SERVER_KEY` (64 hex characters) or from `server.key` in the data directory (created
   on first start, mode 0600). No route ever returns a stored key; `GET /api/v1/providers/keys`
   says only whether one is stored. An operator who holds the server key can open them.
+
+  A saved key is what that tenant's scans, finding reviews and provider tests send, and it wins
+  over any key of the server (`provider_key_refs`, `OPENAI_API_KEY` and the like). It is opened for
+  one request or scan, held in the memory of the process that runs it (the API, or the worker in
+  queue mode), and sent only to the provider it was saved for, at the address the server knows.
+  It is never written to the scan's files, a log or an environment variable. After the key is
+  deleted, or when the server key changed and it no longer opens, the provider counts as having
+  no key for this tenant; in the second case the server's own key is not used instead.
 - **Pseudonym mappings** (the vault of each scan), when the tenant's key custody keeps the key
   away from the operator. See below.
 

@@ -42,6 +42,7 @@ import type {
   ProviderUsage,
   Retention,
   RetentionSweep,
+  KeyTarget,
   SealedKey,
   Tenant,
   Trends,
@@ -107,8 +108,9 @@ export const endpoints = {
   orgs: () => optional(api.get<Tenant[]>("/orgs")),
   createOrg: (body: { name: string; slug: string }) => api.post<Tenant>("/orgs", body),
   sealedKeys: () => optional(api.get<SealedKey[]>("/providers/keys")),
-  putSealedKey: (providerId: string, apiKey: string) =>
-    api.put<SealedKey>(`/providers/${enc(providerId)}/key`, { api_key: apiKey }),
+  sealedKeyTargets: () => optional(api.get<KeyTarget[]>("/providers/keys/targets")),
+  putSealedKey: (providerId: string, apiKey: string, model?: string) =>
+    api.put<SealedKey>(`/providers/${enc(providerId)}/key`, { api_key: apiKey, ...(model ? { model } : {}) }),
   deleteSealedKey: (providerId: string) => api.delete<void>(`/providers/${enc(providerId)}/key`),
   setRole: (id: string, role: string) => api.put<User>(`/users/${enc(id)}/role`, { role }),
   revokeUser: (id: string) => api.post<unknown>(`/users/${enc(id)}/revoke?disable=true`),

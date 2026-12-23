@@ -102,9 +102,12 @@ def store_provider_key(
     provider_id: str,
     api_key: str,
     server_key: bytes,
-    options: dict[str, object] | None = None,
+    model: str | None = None,
 ) -> ProviderConfig:
-    """Seal ``api_key`` for ``provider_id`` in ``tenant``, replacing an earlier one."""
+    """Seal ``api_key`` for ``provider_id`` in ``tenant``, replacing an earlier one.
+
+    ``model`` is the model its requests ask for unless a scan names another.
+    """
     if not api_key.strip():
         raise ValueError("the API key is empty")
     data_key = tenant_data_key(session, tenant, server_key)
@@ -121,13 +124,13 @@ def store_provider_key(
             provider_id=provider_id,
             sealed_key=sealed,
             key_fingerprint=fingerprint(api_key),
-            options=dict(options or {}),
+            options={"model": model} if model else {},
         )
         session.add(row)
     else:
         row.sealed_key = sealed
         row.key_fingerprint = fingerprint(api_key)
-        row.options = dict(options or row.options or {})
+        row.options = {"model": model} if model else {}
         row.updated_at = utcnow()
     session.flush()
     return row
@@ -159,6 +162,6 @@ def describe(row: ProviderConfig) -> dict[str, object]:
         "provider_id": row.provider_id,
         "key_stored": row.sealed_key is not None,
         "key_fingerprint": row.key_fingerprint,
-        "options": dict(row.options or {}),
+        "model": (row.options or {}).get("model"),
         "updated_at": row.updated_at.isoformat(),
     }

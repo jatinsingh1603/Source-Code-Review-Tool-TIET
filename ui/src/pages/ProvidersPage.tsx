@@ -107,7 +107,7 @@ export default function ProvidersPage() {
                       ? { tone: "ok" as const, label: `Healthy · ${h.latency_ms} ms` }
                       : { tone: "warn" as const, label: "Unreachable" }
                     : !p.configured
-                      ? { tone: "bad" as const, label: p.key_refs?.length ? "Key missing" : "Not configured" }
+                      ? { tone: "bad" as const, label: p.sealed_key === "error" ? "Key unreadable" : p.key_refs?.length ? "Key missing" : "Not configured" }
                       : { tone: "neutral" as const, label: "Not checked" };
               return (
                 <div key={p.id} className="card stack">
@@ -139,7 +139,11 @@ export default function ProvidersPage() {
                   <dl className="dl sm">
                     <dt>{t("providersPage.key")}</dt>
                     <dd>
-                      {p.key_ref_status?.length
+                      {p.sealed_key
+                        ? p.sealed_key === "set"
+                          ? t("providersPage.saved_for_this_organisation")
+                          : t("providersPage.the_saved_key_does_not")
+                        : p.key_ref_status?.length
                         ? p.key_ref_status.map((k) => (
                             <div key={k.ref}>
                               <span className="mono xs">{k.ref}</span> · {k.present ? "present" : k.state === "not-set" ? "missing" : k.state}

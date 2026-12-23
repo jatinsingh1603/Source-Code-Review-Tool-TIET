@@ -11,6 +11,7 @@ whether a request leaves the machine, and it does so through the egress transpor
 
 import inspect
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -97,10 +98,14 @@ def _capabilities(adapter: Any) -> dict[str, Any]:
     return result
 
 
-def list_providers(settings: "Settings", default: str | None) -> list[dict[str, Any]]:
+def list_providers(
+    settings: "Settings", default: str | None, sealed: Mapping[str, str] | None = None
+) -> list[dict[str, Any]]:
     """One row per configured provider, then each built-in one that is not enabled yet.
 
-    Such a row has ``configured`` false and a ``hint`` naming the variables to set.
+    Such a row has ``configured`` false and a ``hint`` naming the variables to set. ``sealed``
+    tells for which providers the organisation saved a key of its own: ``set``, or ``error`` when
+    it does not open. Such a provider uses that key only, so no reference is listed for it.
     """
     from codekavach.config import keys  # noqa: PLC0415
     from codekavach.config.models.llm import (  # noqa: PLC0415
@@ -116,13 +121,14 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
     missing = {name: builtin_provider(name) for name in BUILTIN_PROVIDERS if name not in enabled}
     for provider_id, provider in {**enabled, **missing}.items():
         kind = str(getattr(provider.kind, "value", provider.kind))
-        refs = list(keys.effective_key_refs(kind, provider.api_key))
+        own_key = (sealed or {}).get(provider_id)
+        refs = [] if own_key else list(keys.effective_key_refs(kind, provider.api_key))
         states: list[dict[str, Any]] = []
         for ref in refs:
             found = key_state(ref)
             states.append({"ref": ref, "state": found, "present": found == "set"})
         configured = provider_id in enabled and (
-            not refs or any(item["present"] for item in states)
+            own_key == "set" if own_key else not refs or any(item["present"] for item in states)
         )
         model = provider.model or settings.llm.model
         adapter = adapters.get(kind)
@@ -140,6 +146,7 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
                 "host": provider.host,
                 "key_refs": refs,
                 "key_ref_status": states,
+                "sealed_key": own_key,
                 "wire": wire_label(provider),
                 "endpoint": provider.endpoint,
                 "hint": builtin_hint(provider_id) if provider_id in missing else None,

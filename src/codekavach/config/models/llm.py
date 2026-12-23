@@ -32,7 +32,12 @@ from urllib.parse import urlsplit
 from pydantic import AfterValidator, AnyHttpUrl, Field, field_validator, model_validator
 
 from codekavach.config.aws import aws_credentials
-from codekavach.config.keys import KEY_REQUIRED_KINDS, SecretRef, effective_key_refs
+from codekavach.config.keys import (
+    KEY_REQUIRED_KINDS,
+    SecretRef,
+    effective_key_refs,
+    secret_status,
+)
 from codekavach.config.models.base import (
     INVALID,
     SectionModel,
@@ -1124,15 +1129,18 @@ def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = No
         refs = effective_key_refs(provider.kind.value, None)
         if not refs:
             return provider.kind.value not in KEY_REQUIRED_KINDS
-    for ref in refs:
-        scheme, _, locator = ref.partition(":")
-        if scheme == "env" and environ.get(locator, "").strip():
-            return True
-        if scheme == "file" and Path(locator).expanduser().is_file():
-            return True
-        if scheme == "keyring":
-            return True
-    return False
+    return any(_looks_set(ref, environ) for ref in refs)
+
+
+def _looks_set(ref: str, environ: Mapping[str, str]) -> bool:
+    scheme, _, locator = ref.partition(":")
+    if scheme == "env":
+        return bool(environ.get(locator, "").strip())
+    if scheme == "file":
+        return Path(locator).expanduser().is_file()
+    if scheme == "memory":
+        return secret_status(ref).state == "set"
+    return scheme == "keyring"
 
 
 def preset_hosts(llm: LLMSettings) -> tuple[str, ...]:

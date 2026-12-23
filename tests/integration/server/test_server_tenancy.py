@@ -86,7 +86,9 @@ def test_tenants_isolate_projects_and_provider_keys(client: TestClient) -> None:
 
     # Provider keys are sealed per tenant and never returned.
     stored = client.put(
-        f"{API}/providers/anthropic/key", json={"api_key": "sk-ant-secret-1"}, headers=acme
+        f"{API}/providers/anthropic/key",
+        json={"api_key": "sk-ant-secret-1", "model": "claude-synthetic"},
+        headers=acme,
     )
     assert stored.status_code == 200, stored.text
     assert "sk-ant" not in stored.text and stored.json()["key_stored"] is True

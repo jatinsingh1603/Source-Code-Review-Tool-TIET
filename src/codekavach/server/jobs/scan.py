@@ -40,6 +40,7 @@ from codekavach.server.jobs.workspace import (
     extract_archive,
     mark_revision,
 )
+from codekavach.server.provider_keys import described, opened
 from codekavach.server.results import (
     SEVERITY_ORDER,
     ScanPaths,
@@ -472,11 +473,12 @@ def execute_scan(job: ScanJob) -> None:
                 return
             row.status, row.started_at, row.stage, row.progress = "running", utcnow(), "intake", 1
             session.expunge(project)
-            scan = {
+            scan: dict[str, Any] = {
                 "level": row.privacy_level,
                 "provider": row.provider,
                 "model": row.model,
                 "send": row.send,
+                "tenant_id": row.tenant_id,
                 "overrides": _overrides(row, state.provider_overrides()),
                 "workspace": row.workspace,
             }
@@ -495,13 +497,7 @@ def execute_scan(job: ScanJob) -> None:
         log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
         if job.token.is_cancelled:
             raise ScanCancelled
-        outcome, settings = _run_pipeline(job, scan, paths, progress, revision.dirty)
-        if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
-            raise ScanCancelled
-        if outcome.result.status.value == "failed":
-            failed = ", ".join(outcome.result.failed_stages()) or "unknown"
-            raise RuntimeError(f"the pipeline failed in stage {failed}")
-        _store(job, outcome, settings, project, paths, log)
+        _run_and_store(job, scan, project, paths, progress, revision.dirty)
         _finish(job, "completed")
         _log.info("server_scan_completed", scan_id=job.scan_id)
     except ScanCancelled:
@@ -624,9 +620,36 @@ def _low_confidence(confidence: object) -> bool:
     return str(confidence).lower() in {"low", "medium", "very low"}
 
 
-def _run_pipeline(
+def _run_and_store(  # noqa: PLR0917 - the parts of one run
     job: ScanJob,
     scan: dict[str, Any],
+    project: Project,
+    paths: ScanPaths,
+    progress: _Progress,
+    dirty: bool | None,
+) -> None:
+    """Run the pipeline and store its result, with the organisation's own secrets at hand.
+
+    ``settings.json`` gets the overrides without any secret. Its provider keys exist in memory
+    only, until this function returns.
+    """
+    overrides = described(job.state, scan["tenant_id"], scan["overrides"])
+    paths.workspace.mkdir(parents=True, exist_ok=True)
+    paths.settings_json.write_text(json.dumps(overrides), encoding="utf-8")
+    with opened(job.state, scan["tenant_id"], overrides) as live:
+        outcome, settings = _run_pipeline(job, scan, live, paths, progress, dirty)
+        if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
+            raise ScanCancelled
+        if outcome.result.status.value == "failed":
+            failed = ", ".join(outcome.result.failed_stages()) or "unknown"
+            raise RuntimeError(f"the pipeline failed in stage {failed}")
+        _store(job, outcome, settings, project, paths, progress.log)
+
+
+def _run_pipeline(  # noqa: PLR0917 - the parts of one run
+    job: ScanJob,
+    scan: dict[str, Any],
+    overrides: dict[str, Any],
     paths: ScanPaths,
     progress: _Progress,
     dirty: bool | None,
@@ -638,9 +661,6 @@ def _run_pipeline(
     from codekavach.core.pipeline.salt import ScanSalt  # noqa: PLC0415
 
     state = job.state
-    overrides = scan["overrides"]
-    paths.workspace.mkdir(parents=True, exist_ok=True)
-    paths.settings_json.write_text(json.dumps(overrides), encoding="utf-8")
     env = scan_env(state.config.home_dir, state.passphrase_env)
     loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
     llm = loaded.settings.llm

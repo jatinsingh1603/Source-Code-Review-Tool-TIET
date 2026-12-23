@@ -8,6 +8,12 @@ A reference names where a secret lives, never the secret itself:
 - ``keyring:SERVICE/USERNAME`` or ``keyring:USERNAME`` (service ``codekavach``): the OS keyring;
 - ``file:PATH``: a file with an absolute POSIX or Windows path, or a path starting with ``~/``.
 
+A fourth form exists only inside a running process: ``memory:TOKEN`` stands for a value that
+``held_secret`` keeps for the length of a ``with`` block (a provider key the server has just
+unsealed, a vault passphrase typed for one scan). The token is random, so nobody can name another
+caller's value, and it is refused as malformed once the block has ended, so no configuration file
+can hold one that works.
+
 The most likely invalid value is a real key pasted into an ``api_key`` field, so validation
 errors state only the length of the rejected text, never the text (CWE-532). The JSON Schema
 carries ``SECRET_REF_PATTERN``; no runtime ``pattern=`` constraint is used, because Pydantic's
@@ -19,9 +25,11 @@ rejected value as ``input_value``.
 import importlib
 import os
 import re
+import secrets
 import stat
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -46,7 +54,26 @@ _ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,127}$")
 _KEYRING_PART = re.compile(r"^[A-Za-z0-9._@-]{1,128}$")
 _ABSOLUTE_FILE = re.compile(r"^(/|~/|[A-Za-z]:[\\/]).+$")
 
-Scheme = Literal["env", "keyring", "file"]
+Scheme = Literal["env", "keyring", "file", "memory"]
+
+# The values of ``held_secret`` by token. Never copied to a file, a log or a child process; a
+# ``None`` marks a secret that exists but could not be opened, which reads as "not set".
+_held: dict[str, SecretStr | None] = {}
+
+
+@contextmanager
+def held_secret(value: str | None) -> Iterator[str]:
+    """A ``memory:`` reference to ``value`` that resolves in this process until the block ends.
+
+    With ``None`` the reference is valid but not set, so whoever needs it fails closed and does
+    not fall back to another source.
+    """
+    token = secrets.token_hex(16)
+    _held[token] = None if value is None else SecretStr(value)
+    try:
+        yield f"memory:{token}"
+    finally:
+        _held.pop(token, None)
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +116,8 @@ def parse_secret_ref(text: str) -> ParsedSecretRef:
         and "\x00" not in rest
     ):
         return ParsedSecretRef("file", None, rest)
+    if scheme == "memory" and rest in _held:
+        return ParsedSecretRef("memory", None, rest)
     raise _invalid(text)
 
 
@@ -261,6 +290,9 @@ def _lookup(
         raise _error(ref, "malformed secret reference", code=ConfigErrorCode.CK_CFG_011) from None
     if parsed.scheme == "env":
         return _from_env(parsed.locator, os.environ if env is None else env)
+    if parsed.scheme == "memory":
+        held = _held.get(parsed.locator)
+        return None if held is None else held.get_secret_value() or None
     if parsed.scheme == "keyring":
         return _from_keyring(ref, parsed.service or KEYRING_SERVICE, parsed.locator)
     return _from_file(ref, parsed.locator, project_root, warnings)

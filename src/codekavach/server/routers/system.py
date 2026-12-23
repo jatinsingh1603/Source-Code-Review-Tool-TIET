@@ -5,7 +5,8 @@ Owning epic: E32.
 ``/health`` and ``/version`` are public; everything else needs a token. ``/stats`` aggregates the
 dashboard's home page from the server database. ``/policy`` stores the privacy policy document
 (``codekavach.policy.toml``) that every server scan applies; it is validated by the E25 policy
-engine before it is saved. Provider keys are never accepted or returned here, only references.
+engine before it is saved. Provider keys are never accepted or returned here, only references;
+``/providers`` and the provider test use the keys the caller's organisation sealed on the server.
 """
 
 import contextlib
@@ -36,9 +37,10 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends
 from codekavach.server.key_refs import KeyRefNotAllowedError
+from codekavach.server.provider_keys import described, load_server_settings, opened, states
 from codekavach.server.providers import list_providers, test_provider
 from codekavach.server.rbac import Permission
-from codekavach.server.results import SEVERITY_ORDER, scan_env
+from codekavach.server.results import SEVERITY_ORDER
 from codekavach.server.schemas import PolicyBody, ProviderTestBody, SettingsBody
 from codekavach.server.state import ServerState
 
@@ -311,14 +313,12 @@ def _top_cwes(rows: list[FindingRow], limit: int = 10) -> list[dict[str, Any]]:
     ]
 
 
-def _server_settings(state: ServerState) -> Any:
-    from codekavach.config import load_settings  # noqa: PLC0415
+def _server_settings(state: ServerState, tenant_id: str | None = None) -> Any:
+    """The settings of a scan without a project, with the providers ``tenant_id`` has keys for.
 
-    return load_settings(
-        target=None,
-        env=scan_env(state.config.home_dir, state.passphrase_env),
-        cli_overrides=state.provider_overrides() or None,
-    ).settings
+    Without a tenant, those of every organisation: what this server may send anywhere.
+    """
+    return load_server_settings(state, described(state, tenant_id))
 
 
 @router.get("/trends", dependencies=[ReadDep])
@@ -426,16 +426,17 @@ def put_policy(
     return {"toml": body.toml, "parsed": parsed, "active": True}
 
 
-@router.get("/providers", dependencies=[ReadDep])
-def providers(state: StateDep) -> list[dict[str, Any]]:
-    """The LLM providers this server can use."""
+@router.get("/providers")
+def providers(state: StateDep, principal: Principal = ReadDep) -> list[dict[str, Any]]:
+    """The LLM providers the caller's organisation can use, its own sealed keys included."""
     try:
-        settings = _server_settings(state)
+        settings = _server_settings(state, principal.tenant_id)
     except Exception as error:  # noqa: BLE001 - an invalid configuration is reported
         raise ApiError(500, "config_invalid", f"the configuration is invalid: "
                        f"{type(error).__name__}") from None  # fmt: skip
     default = state.get_settings().get("default_provider")
-    return list_providers(settings, str(default) if default else None)
+    sealed = states(state, principal.tenant_id)
+    return list_providers(settings, str(default) if default else None, sealed)
 
 
 USAGE_FILE: Final = "usage.json"
@@ -524,9 +525,10 @@ def provider_test(
     principal: Any = Depends(require(Permission.provider_test)),
 ) -> dict[str, Any]:
     """Probe a provider with a constant synthetic payload: reachability, latency and model."""
-    settings = _server_settings(state)
     chosen = (body.model if body is not None else None) or model
-    result = test_provider(provider_id, settings, chosen, state.config.home_dir / "probes")
+    with opened(state, principal.tenant_id, state.provider_overrides()) as live:
+        settings = load_server_settings(state, live)
+        result = test_provider(provider_id, settings, chosen, state.config.home_dir / "probes")
     audit.record(state.db, actor=principal.username, action="provider.test",
                  resource=provider_id, client=client_of(request),
                  outcome="allowed" if result["ok"] else "failed")  # fmt: skip

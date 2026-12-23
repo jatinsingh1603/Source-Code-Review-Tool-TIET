@@ -243,7 +243,8 @@ class ProviderKeyBody(_Body):
     """``PUT /providers/{id}/key``: the key is sealed at once and never returned."""
 
     api_key: str = Field(min_length=8, max_length=512)
-    options: dict[str, str] = Field(default_factory=dict)
+    # The model to ask for when a scan names none; needed for a provider without a default model.
+    model: str | None = Field(default=None, max_length=128, pattern=r"^[A-Za-z0-9][\w.:/@-]*$")
 
 
 class EvaluationRunBody(_Body):

@@ -44,4 +44,12 @@ describe("Providers page", () => {
     expect(screen.getByText("Not configured")).toBeTruthy();
     expect(screen.queryByText("Key missing")).toBeNull();
   });
+
+  it("says when the organisation's own key is used, and when it cannot be opened", async () => {
+    const own = { ...ROW, key_refs: [], sealed_key: "set" };
+    await serveApi({ "GET /providers": [own, { ...own, id: "lost", name: "lost", configured: false, sealed_key: "error" }] });
+    renderPage(<ProvidersPage />);
+    expect(await screen.findByText("Saved for this organisation")).toBeTruthy();
+    expect(screen.getByText("Key unreadable")).toBeTruthy();
+  });
 });

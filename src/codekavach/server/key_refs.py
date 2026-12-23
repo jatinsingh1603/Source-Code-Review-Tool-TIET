@@ -73,6 +73,8 @@ def _server_secret(parsed: ParsedSecretRef, config: "ServerConfig") -> bool:
         name = parsed.locator.upper()  # Windows variable names have no case
         base = name.removesuffix("_FILE")
         return name.startswith(SERVER_SECRET_PREFIX) or base in SERVER_SECRET_VARIABLES
+    if parsed.scheme == "memory":  # a value held for one running scan is nobody's to name
+        return True
     if parsed.scheme == "keyring":
         return parsed.service == VAULT_KEYRING_SERVICE
     path = _file(parsed)

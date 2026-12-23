@@ -580,6 +580,8 @@ export interface ProviderInfo {
   retention_note?: string;
   terms?: { operator: string | null; aggregator: boolean; verified: boolean | null; docs_url: string | null; checked: string | null };
   key_ref_status?: { ref: string; state: string; present: boolean }[];
+  /** The organisation saved a key of its own for this provider; `error` when it does not open. */
+  sealed_key?: "set" | "error" | null;
 }
 
 export interface ProviderTestResult {
@@ -827,8 +829,17 @@ export interface SealedKey {
   provider_id: string;
   key_stored: boolean;
   key_fingerprint?: string | null;
-  options?: Record<string, string>;
+  /** The model a scan with this provider asks for unless it names one. */
+  model?: string | null;
   updated_at?: string | null;
+}
+
+/** A provider that a key can be saved for. */
+export interface KeyTarget {
+  id: string;
+  name: string;
+  host?: string | null;
+  default_model?: string | null;
 }
 
 export interface RetentionSweep {

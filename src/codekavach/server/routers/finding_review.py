@@ -32,6 +32,7 @@ from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of,
 from codekavach.server.db.models import FindingEvent, FindingRow, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible
 from codekavach.server.errors import ApiError, not_found
+from codekavach.server.provider_keys import opened
 from codekavach.server.rbac import Permission
 from codekavach.server.results import (
     ScanPaths,
@@ -142,9 +143,9 @@ def review_finding(
             raise ApiError(409, "review_in_progress", "a review of this scan is already running")
         _busy.add(scan.id)
     try:
-        findings, failures = _run_review(
-            state, paths, _overrides(paths, provider, model, row.fingerprint), provider
-        )
+        chosen = _overrides(paths, provider, model, row.fingerprint)
+        with opened(state, scan.tenant_id, chosen) as live:
+            findings, failures = _run_review(state, paths, live, provider)
     finally:
         with _busy_lock:
             _busy.discard(scan.id)

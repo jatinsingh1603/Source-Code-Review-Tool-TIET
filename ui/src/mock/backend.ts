@@ -11,6 +11,7 @@ import type {
   Finding,
   FindingHistoryEntry,
   FindingStatus,
+  KeyTarget,
   LedgerEntry,
   PrivacyLevel,
   Project,
@@ -18,6 +19,7 @@ import type {
   Scan,
   ScanCreate,
   ScanEvent,
+  SealedKey,
   Settings,
   Severity,
   User,
@@ -45,6 +47,8 @@ interface State {
   history: Map<string, FindingHistoryEntry[]>;
   ledgers: Map<string, LedgerEntry[]>;
   settings: Settings;
+  /** Saved provider keys of the preview: which provider, never the key. */
+  sealedKeys: SealedKey[];
   policy: string;
   live: Map<string, { events: ScanEvent[]; listeners: Set<(e: ScanEvent) => void> }>;
   /** Newest first, like GET /audit. */
@@ -96,6 +100,8 @@ const PROVIDERS: ProviderInfo[] = [
     capabilities: ["deterministic"],
   },
 ];
+
+const KEY_TARGETS: KeyTarget[] = PROVIDERS.filter((p) => !p.local).map((p) => ({ id: p.id, name: p.name, host: p.host, default_model: p.default_model }));
 
 function makeLedger(scan: Scan): LedgerEntry[] {
   if (scan.privacy_level === "L0" || scan.send === false) return [];
@@ -153,6 +159,7 @@ function seed(): State {
     history: new Map(),
     ledgers: new Map(),
     settings: { default_provider: "agentrouter", default_model: "gpt-5.6-sol", default_privacy_level: "L3", org_name: "Thapar Institute of Engineering & Technology" },
+    sealedKeys: [],
     policy: DEFAULT_POLICY,
     live: new Map(),
     audit: [],
@@ -693,7 +700,26 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   }
 
   if (a === "providers") {
-    if (!b) return delay(PROVIDERS);
+    if (!b) return delay(PROVIDERS.map((p) => (state.sealedKeys.some((k) => k.provider_id === p.id) ? { ...p, sealed_key: "set" as const } : p)));
+    if (b === "keys") {
+      requireRole("admin");
+      return delay(c === "targets" ? KEY_TARGETS : state.sealedKeys);
+    }
+    if (c === "key") {
+      requireRole("admin");
+      const kept = state.sealedKeys.filter((k) => k.provider_id !== b);
+      if (method === "DELETE") {
+        if (kept.length === state.sealedKeys.length) err(404, "not_found", "Provider key not found.");
+        state.sealedKeys = kept;
+        audit(user.username, "provider.key_delete", b);
+        return delay({ ok: true });
+      }
+      if (!KEY_TARGETS.some((x) => x.id === b)) err(400, "invalid_provider", "This server knows no provider with that id that takes an API key.");
+      const saved: SealedKey = { provider_id: b, key_stored: true, key_fingerprint: hashish(String(body.api_key), 16), model: (body.model as string) || null, updated_at: iso(now()) };
+      state.sealedKeys = [...kept, saved];
+      audit(user.username, "provider.key_store", b);
+      return delay(saved);
+    }
     if (c === "test") {
       const p = PROVIDERS.find((x) => x.id === b) ?? err(404, "not_found", "Provider not found.");
       if (!p.configured) return delay({ ok: false, latency_ms: 0, model: p.default_model, message: `Provider is not configured: no ${p.name} endpoint answered.` }, 600);

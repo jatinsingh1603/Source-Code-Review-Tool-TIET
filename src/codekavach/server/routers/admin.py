@@ -15,7 +15,6 @@ returned). SAML is not part of this server: its route answers 501 saying so.
 """
 
 import importlib
-import re
 from pathlib import Path
 from typing import Any
 
@@ -64,6 +63,8 @@ from codekavach.server.db.tenancy import (
 )
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.key_refs import KeyRefNotAllowedError, check_vault_key_ref
+from codekavach.server.provider_keys import key_targets, load_server_settings
+from codekavach.server.providers import NAMES as PROVIDER_NAMES
 from codekavach.server.rbac import Permission
 from codekavach.server.results import ScanPaths
 from codekavach.server.routers.platform import server_settings
@@ -74,8 +75,6 @@ from codekavach.server.schemas import (
     TenantCreate,
     VaultDestroyBody,
 )
-
-PROVIDER_ID = re.compile(r"[A-Za-z0-9_.:-]{1,64}")
 
 _log = get_logger("codekavach.server.admin")
 
@@ -464,6 +463,24 @@ def provider_keys(session: SessionDep, principal: Principal = AdminDep) -> list[
     return [describe(row) for row in rows]
 
 
+def _key_settings(state: StateDep) -> Any:
+    return load_server_settings(state, state.provider_overrides())
+
+
+@router.get("/providers/keys/targets", dependencies=[AdminDep])
+def provider_key_targets(state: StateDep) -> list[dict[str, Any]]:
+    """The providers a key can be saved for, and the model each asks for by default."""
+    return [
+        {
+            "id": name,
+            "name": PROVIDER_NAMES.get(name, name),
+            "host": provider.host,
+            "default_model": provider.model,
+        }
+        for name, provider in key_targets(_key_settings(state)).items()
+    ]
+
+
 @router.put("/providers/{provider_id}/key")
 def put_provider_key(
     provider_id: str,
@@ -474,12 +491,17 @@ def put_provider_key(
     principal: Principal = AdminDep,
 ) -> dict[str, Any]:
     """Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key)."""
-    if not PROVIDER_ID.fullmatch(provider_id):
-        raise ApiError(400, "invalid_provider", "the provider id is not valid")
+    target = key_targets(_key_settings(state)).get(provider_id)
+    if target is None:
+        raise ApiError(400, "invalid_provider", "this server knows no provider with that id that "
+                       "takes an API key", hint="GET /providers/keys/targets")  # fmt: skip
+    if not (body.model or target.model):
+        raise ApiError(400, "model_required", "this provider has no default model: name the model "
+                       "its scans should ask for")  # fmt: skip
     tenant = session.get(Tenant, principal.tenant_id) or ensure_default_tenant(session)
     row = store_provider_key(session, tenant=tenant, provider_id=provider_id,
                              api_key=body.api_key, server_key=state.server_key(),
-                             options=dict(body.options))  # fmt: skip
+                             model=body.model)  # fmt: skip
     audit.record(state.db, actor=principal.username, action="provider.key_store",
                  resource=provider_id, client=client_of(request),
                  tenant_id=tenant.id)  # fmt: skip

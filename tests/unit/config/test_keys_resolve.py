@@ -15,11 +15,13 @@ from codekavach.config.keys import (
     DEFAULT_KEY_ENV,
     KEYRING_UNAVAILABLE_HINT,
     effective_key_refs,
+    held_secret,
+    is_secret_ref,
     resolve_provider_key,
     resolve_secret,
     secret_status,
 )
-from codekavach.config.models.llm import ProviderSettings
+from codekavach.config.models.llm import ProviderSettings, key_available
 from tests.support.synthetic import example_secret
 
 POSIX = sys.platform != "win32"
@@ -290,3 +292,29 @@ def test_value_never_leaks(
     assume(not any(value in text for text in observe(_CONTROL_SECRET)))
     for text in observe(value)[2:]:
         assert value not in text
+
+
+def test_a_held_secret_resolves_only_inside_its_block_and_under_its_own_name() -> None:
+    with held_secret("synthetic-held-value") as ref, held_secret("another-value-0001") as other:
+        assert "held-value" not in ref and ref != other
+        assert is_secret_ref(ref)
+        assert resolve_secret(ref, env={}).get_secret_value() == "synthetic-held-value"
+        assert secret_status(ref).state == "set"
+        with pytest.raises(SecretResolutionError):
+            resolve_secret(f"memory:{'0' * 32}")
+    assert not is_secret_ref(ref)  # so no configuration file can carry one that works
+    with pytest.raises(SecretResolutionError) as caught:
+        resolve_secret(ref)
+    assert "held-value" not in str(caught.value)
+
+
+def test_a_held_secret_that_could_not_be_opened_is_not_set() -> None:
+    provider = ProviderSettings.model_validate({"kind": "openai"})
+    with held_secret(None) as ref:
+        assert secret_status(ref).state == "not-set"
+        chosen = provider.model_copy(update={"api_key": ref})
+        assert key_available(chosen, {"OPENAI_API_KEY": "synthetic-server-key"}) is False
+        with pytest.raises(SecretResolutionError):
+            resolve_provider_key("own", chosen, env={"OPENAI_API_KEY": "synthetic-server-key"})
+    with held_secret("synthetic-held-value") as ref:
+        assert key_available(provider.model_copy(update={"api_key": ref}), {}) is True

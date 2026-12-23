@@ -6,6 +6,7 @@ import pytest
 
 pytest.importorskip("fastapi")
 
+from codekavach.config.keys import held_secret
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import SettingRow
 from codekavach.server.key_refs import (
@@ -36,6 +37,14 @@ def test_the_documented_variable_of_a_provider_is_allowed(
     config: ServerConfig, provider: str, reference: str
 ) -> None:
     check_provider_key_ref(reference, provider, config)
+
+
+def test_a_value_held_for_a_running_scan_cannot_be_named(config: ServerConfig) -> None:
+    with held_secret("synthetic-held-value") as reference:
+        with pytest.raises(KeyRefNotAllowedError):
+            check_provider_key_ref(reference, "openai", config)
+        with pytest.raises(KeyRefNotAllowedError):
+            check_vault_key_ref(reference, config)
 
 
 @pytest.mark.parametrize(

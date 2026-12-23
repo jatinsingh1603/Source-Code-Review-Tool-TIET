@@ -76,7 +76,8 @@ Open **Providers** in the sidebar to see every provider, whether it is configure
 
 Rules of thumb:
 
-- A hosted provider needs a key and consent to send. The key is read from an environment variable or file reference; the server stores references, not keys.
+- A hosted provider needs a key and consent to send. Save the key under **Admin**, **Provider keys**: it is sealed at once, never shown again, and used for the scans, finding reviews and provider tests of your organisation only. Choose the provider from the list; one without a default model needs a model name too. Deleting a key asks first, because the key cannot be shown or restored.
+- Whoever runs the server can instead set the provider's environment variable, or name a file, for every organisation that saved no key of its own. The server stores such references, not the values.
 - A key reference set through the API may name only the variable documented for that provider, for example `env:OPENAI_API_KEY` for `openai`. To allow others, list them in `CODEKAVACH_SERVER_PROVIDER_KEY_REFS`, for example `env:TEAM_LLM_KEY,file:/run/secrets/` (a final slash allows every file in that directory). The server's own secrets (`CODEKAVACH_SERVER_*`, the admin password, sign-in client secrets, everything in the data directory) are refused even when listed, because a provider key is sent to that provider.
 - `mock` and `replay` answer on the machine and send nothing. Use them for demonstrations and for checking the pipeline.
 - A provider's trust tier sets the minimum privacy level it may receive.

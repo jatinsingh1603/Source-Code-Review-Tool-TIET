@@ -37,7 +37,7 @@ Environment:
 | `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Comma-separated references that `provider_key_refs` may name besides each provider's documented variable: `env:NAME`, `keyring:NAME`, `file:/path/key`, or `file:/run/secrets/` (with the final slash) for every file in that directory. |
 | `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Comma-separated references that a tenant's `vault_key_ref` may name; none by default. A reference listed here is never accepted as a provider key. |
 | `CODEKAVACH_<SECTION>__<KEY>` | Passed to every scan's configuration, as for the CLI (providers, vault key source). |
-| `CODEKAVACH_AGENTROUTER_API_KEY` and other provider key variables | Read by the provider adapters when a scan uses them; the server stores only references. |
+| `CODEKAVACH_AGENTROUTER_API_KEY` and other provider key variables | Read by the provider adapters when a scan uses them, unless its organisation saved a key of its own (`PUT /providers/{id}/key`); the server stores only references to them. |
 
 To scan with the AgentRouter gateway (OpenAI Responses API, model `gpt-5.6-sol`), either export
 `CODEKAVACH_AGENTROUTER_API_KEY` before starting the server or store a reference in the settings:

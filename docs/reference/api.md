@@ -216,9 +216,15 @@ exposure account), `max_payload_bytes`, `rate_per_minute`, `llm.budget.max_reque
 
 `GET /providers` (R) adds per provider: `wire` (request protocol, for example `OpenAI Responses
 API`), `endpoint` (base URL), `models` (the default model, then those of `options.models`), `preset`,
+<<<<<<< HEAD
 `hint` (for a built-in provider that is not enabled yet: the variables to set), `retention_note` (who receives payloads and what they keep, in
 words) and `terms` (the same as `{operator, aggregator, verified, retention_days, training, zero_retention,
 zero_retention_exclusions, docs_url, checked}`), and `key_ref_status: [{ref, state, present}]` where
+=======
+`hint` (for a built-in provider that is not enabled yet: the variables to set), `sealed_key` (`set`
+when the caller's tenant saved a key of its own, `error` when that key no longer opens, else null;
+such a provider lists no key reference, because none is used), and `key_ref_status: [{ref, state, present}]` where
+>>>>>>> 8eeb9c58 (api: send the provider key an organisation saved)
 `state` is `set`, `not-set`, `backend-unavailable` or `error`; only references and their state
 are returned, not key values.
 
@@ -297,8 +303,9 @@ is `429 rate_limited` with `Retry-After`. Health probes and event streams are no
 | `POST /orgs {name, slug, vault_key_custody?, vault_key_ref?}` | P | Create a tenant; the caller becomes its admin. `409 tenant_exists` for a taken slug, `400 key_ref_not_allowed` for a `vault_key_ref` the operator did not list in `CODEKAVACH_SERVER_VAULT_KEY_REFS`. |
 | `PUT /orgs/{id}/members/{user_id} {role}` | A | Give a member a role in a tenant the caller administers (`404` otherwise). An account that is not a member yet is added by a server operator only (`404` for anyone else). |
 | `DELETE /orgs/{id}/members/{user_id}` | A | Remove a member (never the caller). |
-| `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, key_fingerprint, options, updated_at}]`, never a key; the fingerprint is the first 16 hex characters of the key's SHA-256. |
-| `PUT /providers/{id}/key {api_key, options?}` | A | Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key). |
+| `GET /providers/keys` | A | Provider keys stored for the caller's tenant: `[{provider_id, key_stored, key_fingerprint, model, updated_at}]`, never a key; the fingerprint is the first 16 hex characters of the key's SHA-256. |
+| `GET /providers/keys/targets` | A | The providers a key can be saved for: `[{id, name, host, default_model}]`, the configured ones that take a key and the built-in presets of remote providers. |
+| `PUT /providers/{id}/key {api_key, model?}` | A | Seal a provider key for the caller's tenant (AES-256-GCM under the tenant's data key). The tenant's scans, finding reviews and provider tests use it from then on, before any key of the server. `400 invalid_provider` for an id that is not a target, `400 model_required` when the provider has no default model and none is given. |
 | `DELETE /providers/{id}/key` | A | Delete it. |
 
 `P` is a server operator. `PUT /settings`, `PUT /policy`, `POST /evaluation/run` and

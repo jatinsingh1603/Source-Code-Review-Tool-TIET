@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAudit, useCreateUser, useHealth, useOptional, useProviders, useSettings, useUsers, useVersion } from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
+import { qk } from "@/api/queries";
 import { ROLES, type AuditEvent, type PersonalToken, type Role, type User } from "@/api/types";
 import { roleLabel } from "@/lib/permissions";
 import { auditTarget, fmtBytesText, fmtDate, fmtInt, fmtShort, LEVEL_NAME } from "@/lib/display";
@@ -429,20 +430,30 @@ export function SealedKeys() {
   const q = useOptional("sealed-keys", endpoints.sealedKeys);
   const qc = useQueryClient();
   const toast = useToast();
+  const targets = useOptional("sealed-key-targets", endpoints.sealedKeyTargets).data ?? [];
   const [provider, setProvider] = useState("");
+  const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState<string | null>(null);
   const keys = q.data ?? [];
-  const refresh = () => void qc.invalidateQueries({ queryKey: ["optional", "sealed-keys"] });
+  const target = targets.find((x) => x.id === provider);
+  const nameOf = (id: string) => targets.find((x) => x.id === id)?.name ?? id;
+  // Which providers can be used follows from the keys, so the provider list is read again too.
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: ["optional", "sealed-keys"] });
+    void qc.invalidateQueries({ queryKey: qk.providers });
+  };
   const save = () => {
     setBusy(true);
     void endpoints
-      .putSealedKey(provider.trim(), apiKey)
+      .putSealedKey(provider, apiKey, model.trim())
       .then(
         (k) => {
-          toast.success("Key saved", `${k.provider_id} · fingerprint ${k.key_fingerprint ?? "—"}`);
+          toast.success("Key saved", `Scans of this organisation with ${nameOf(k.provider_id)} use it from now on. Fingerprint ${k.key_fingerprint ?? "—"}.`);
           setApiKey("");
           setProvider("");
+          setModel("");
           refresh();
         },
         (e: Error) => toast.error("Not saved", e.message),
@@ -452,7 +463,8 @@ export function SealedKeys() {
   const remove = (id: string) =>
     void endpoints.deleteSealedKey(id).then(
       () => {
-        toast.success("Key deleted", id);
+        toast.success("Key deleted", nameOf(id));
+        setLeaving(null);
         refresh();
       },
       (e: Error) => toast.error("Not deleted", e.message),
@@ -460,6 +472,7 @@ export function SealedKeys() {
   return (
     <div className="stack s8" style={{ marginTop: 12 }}>
       <h3 className="sm">{t("adminPage.sealed_keys")}</h3>
+      <p className="xs faint">{t("adminPage.sealed_keys_are_used_for")}</p>
       {keys.length === 0 ? (
         <p className="xs muted">{t("adminPage.no_key_is_stored_on")}</p>
       ) : (
@@ -467,30 +480,61 @@ export function SealedKeys() {
           <div className="guard" key={k.provider_id}>
             <span className="gt">
               <b className="sm" style={{ color: "var(--text)" }}>
-                {k.provider_id}
+                {nameOf(k.provider_id)}
               </b>
               <br />
-              <span className="mono xs">fingerprint {k.key_fingerprint ?? "—"}</span>
+              <span className="mono xs">
+                fingerprint {k.key_fingerprint ?? "—"}
+                {k.model ? ` · ${k.model}` : ""}
+              </span>
             </span>
-            <button className="btn sm ghost" type="button" onClick={() => remove(k.provider_id)}>
+            <button className="btn sm ghost" type="button" aria-label={`Delete the key for ${nameOf(k.provider_id)}`} onClick={() => setLeaving(k.provider_id)}>
               Delete
             </button>
           </div>
         ))
       )}
       <div className="g g-2">
-        <Field label={t("adminPage.provider_id")}>
-          {(id, d) => <Input id={id} aria-describedby={d} value={provider} onChange={(e) => setProvider(e.target.value)} autoComplete="off" mono />}
+        <Field label={t("adminPage.provider")}>
+          {(id, d) => (
+            <select id={id} aria-describedby={d} className="inp" value={provider} onChange={(e) => setProvider(e.target.value)}>
+              <option value="">{t("adminPage.choose_a_provider")}</option>
+              {targets.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label={t("adminPage.model")} required={!!target && !target.default_model} help={target?.default_model ? `Leave empty for ${target.default_model}.` : t("adminPage.the_model_scans_ask_for")}>
+          {(id, d) => <Input id={id} aria-describedby={d} value={model} onChange={(e) => setModel(e.target.value)} autoComplete="off" mono />}
         </Field>
         <Field label={t("adminPage.api_key")} help={t("adminPage.sealed_at_once_it_is")}>
           {(id, d) => <Input id={id} aria-describedby={d} type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off" />}
         </Field>
       </div>
       <div>
-        <Button loading={busy} disabled={!provider.trim() || apiKey.length < 8} onClick={save}>
+        <Button loading={busy} disabled={!target || apiKey.length < 8 || (!target.default_model && !model.trim())} onClick={save}>
           Save key
         </Button>
       </div>
+      <Dialog
+        open={leaving !== null}
+        onClose={() => setLeaving(null)}
+        title={t("adminPage.delete_this_key")}
+        description={`Scans of this organisation can no longer use ${nameOf(leaving ?? "")} with it. The key cannot be shown or restored; to undo this you save it again.`}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLeaving(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => leaving && remove(leaving)}>
+              Delete key
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }
