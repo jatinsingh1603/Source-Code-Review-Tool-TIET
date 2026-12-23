@@ -46,7 +46,7 @@
       "file": "llm_verdict.output.schema.json",
       "name": "LLMVerdictOutput",
       "schema_version": 1,
-      "sha256": "0da0e582ca7fa30815bb9004d253c27ef8aab304dd415d2f4db86992d58aa43c"
+      "sha256": "a0ce0cb3a59e919a0de337a1920494bb8872799e1f21f777c4768df3de9182e6"
     },
     {
       "file": "location.schema.json",

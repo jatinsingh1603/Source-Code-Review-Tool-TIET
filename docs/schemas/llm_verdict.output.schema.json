@@ -70,7 +70,6 @@
               "callee_body",
               "caller",
               "type_definition",
-              "config_value",
               "other"
             ],
             "title": "ContextKind",
