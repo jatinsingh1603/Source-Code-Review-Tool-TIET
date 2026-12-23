@@ -9,6 +9,9 @@ the mock provider only: it starts ``codekavach eval detection`` and then ``codek
 leakage`` as child processes (each with its own home directory and vault passphrase, so the
 server's environment is untouched) on a background thread, one run at a time. Nothing is sent to a
 model; the leakage harness attacks the payloads locally.
+
+A run whose canary gate fails is not a failed run: the step and the run end as ``gate_failed``, and
+the report that names the category and the ledger entries is served like any other.
 """
 
 import json
@@ -40,6 +43,9 @@ RunDep = Depends(require(Permission.settings_write))
 KINDS: Final = ("detection", "leakage")
 JOB_FILE: Final = "job.json"
 RUN_TIMEOUT_SECONDS: Final = 3600
+GATE_FAILED: Final = "gate_failed"
+"""The outcome of a run whose canary gate found something in a payload."""
+GATE_EXIT: Final = 3  # the privacy-block exit code of ``codekavach eval leakage``
 _lock = threading.Lock()
 _running: dict[str, threading.Thread] = {}
 
@@ -216,18 +222,23 @@ def run_job(state: ServerState, run_dir: Path, job: dict[str, Any], dataset: Pat
                 timeout=RUN_TIMEOUT_SECONDS,
                 check=False,
             )
-            ok = completed.returncode == 0 and (out / "results.json").is_file()
-            step["status"] = "completed" if ok else "failed"
+            written = (out / "results.json").is_file()
+            if completed.returncode == 0 and written:
+                step["status"] = "completed"
+            elif completed.returncode == GATE_EXIT and written and step["kind"] == "leakage":
+                # The evaluation worked and says that something leaked: its report is shown.
+                step["status"] = GATE_FAILED
+            else:
+                step["status"] = "failed"
             step["exit_code"] = completed.returncode
-            if not ok:
+            if step["status"] == "failed":
                 step["error"] = (completed.stderr or completed.stdout or "")[-500:]
         except (OSError, subprocess.SubprocessError) as error:
             step["status"], step["error"] = "failed", type(error).__name__
         step["finished_at"] = datetime.now(UTC)
         _write_job(job_file, job)
-    job["status"] = (
-        "completed" if all(step["status"] == "completed" for step in job["steps"]) else "failed"
-    )
+    statuses = {step["status"] for step in job["steps"]}
+    job["status"] = next((s for s in ("failed", GATE_FAILED) if s in statuses), "completed")
     job["finished_at"] = datetime.now(UTC)
     _write_job(job_file, job)
     _log.info("server_evaluation_finished", run_id=job["id"], status=job["status"])

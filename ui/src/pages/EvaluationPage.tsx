@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
-import { asEvaluation, Frontier, type EvaluationData } from "@/components/Frontier";
+import { asEvaluation, Frontier, type EvaluationData, type GateLevel } from "@/components/Frontier";
 import { sampleEvaluation } from "@/lib/sampleEval";
 import { Button, Content, Empty, PageHeader, Skeleton, useToast } from "@/components/ui";
 import { useSession } from "@/app/session";
@@ -13,7 +13,66 @@ interface EvalJob {
   steps?: { kind: string; status: string; error?: string }[];
 }
 
-const pct = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : `${(v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0)}%`);
+const pct = (v: number | null | undefined) => (v === null || v === undefined ? "not measured" : `${(v * 100).toFixed(v < 0.1 && v > 0 ? 1 : 0)}%`);
+
+const CATEGORIES: [string, string][] = [
+  ["secret", "Secrets"],
+  ["pii", "Personal data"],
+  ["term", "Business terms"],
+  ["identifier", "Original names"],
+];
+
+/** The zero-leak gate: occurrences of what must never leave, per level and category. */
+export function GateTable({ gate }: { gate: GateLevel[] }) {
+  const failed = gate.some((g) => g.passed === false);
+  return (
+    <section className="stack">
+      <div className="row between">
+        <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.zero_leak_gate")}</h2>
+        <span className="chip" role="status">
+          {failed ? t("evaluationPage.gate_failed") : t("evaluationPage.gate_passed")}
+        </span>
+      </div>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>{t("evaluationPage.level")}</th>
+              {CATEGORIES.map(([key, name]) => (
+                <th key={key} className="num">
+                  {name}
+                </th>
+              ))}
+              <th>{t("evaluationPage.gate")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {gate.map((g) => (
+              <tr key={g.level}>
+                <td className="mono">{g.level}</td>
+                {CATEGORIES.map(([key]) => (
+                  <td key={key} className="num mono">
+                    {g.found[key] ?? "not checked"}
+                  </td>
+                ))}
+                <td className="wrap sm">
+                  {g.passed === false
+                    ? `Failed: ledger entries ${g.seq.join(", ")}`
+                    : g.level === "L1" && (g.found.identifier ?? 0) > 0
+                      ? "Passed: names stay in clear at L1 by definition"
+                      : "Passed"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="xs faint">
+        {failed ? t("evaluationPage.gate_failed_explained") : t("evaluationPage.gate_explained")}
+      </p>
+    </section>
+  );
+}
 
 /** Evaluation (SCREENS.md §17): detection by arm, the frontier and attacker experiments. */
 export default function EvaluationPage() {
@@ -40,6 +99,8 @@ export default function EvaluationPage() {
     } else if (seen.current === job.id) {
       seen.current = null;
       if (job.status === "completed") toast.success("Evaluation finished", "Detection and leakage results updated from this server's run.");
+      else if (job.status === "gate_failed")
+        toast.error("Zero-leak gate failed", "A payload contained a value that must never leave. The gate table names the category and the ledger entries.");
       else toast.error("Evaluation failed", job.steps?.find((st) => st.status === "failed")?.kind ?? "see the server log");
     }
   }, [job, toast]);
@@ -48,7 +109,7 @@ export default function EvaluationPage() {
     try {
       const started = await endpoints.evaluationRun();
       seen.current = started.id;
-      toast.info("Evaluation started", "Detection, then leakage, on the KavachBank sample with the Mock provider. About a minute.");
+      toast.info("Evaluation started", "Detection, then leakage, on the KavachBank sample with the Mock provider. It takes a few minutes.");
       await qc.invalidateQueries({ queryKey: ["optional", "evaluation"] });
     } catch (e) {
       toast.error("Could not start the evaluation", e instanceof Error ? e.message : String(e));
@@ -63,6 +124,7 @@ export default function EvaluationPage() {
   const arms = bench.filter((b) => b.dataset === bench[0]?.dataset);
   const base = arms.find((a) => /sast only/i.test(a.arm));
   const levels = ["L2", "L3", "L4"];
+  const gate = data.gate ?? [];
   const f1s = (data.frontier ?? []).map((p) => p.f1.toFixed(2));
   const flatF1 = f1s.length > 1 && new Set(f1s).size === 1;
 
@@ -188,6 +250,8 @@ export default function EvaluationPage() {
               )}
             </div>
           </section>
+
+          {gate.length > 0 && <GateTable gate={gate} />}
 
           <section className="stack">
             <div className="row between">

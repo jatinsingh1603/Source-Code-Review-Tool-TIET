@@ -4,23 +4,31 @@ import { levelViews, type LevelLeak } from "@/lib/sampleEval";
 export interface FrontierPoint {
   arm: string;
   f1: number;
-  /** Identifier recovery rate, 0..1. */
-  recovery: number;
+  /** Identifier recovery rate, 0..1; null when it was not measured. */
+  recovery: number | null;
 }
+type Measured = FrontierPoint & { recovery: number };
+
+/** The ends the recovery axis may have, in percent: the smallest that holds the levels below half. */
+const AXIS_ENDS = [10, 20, 50];
 
 /**
- * Privacy-utility frontier (SCREENS.md §11). Scales: x = 48 + recovery% × 45.2
- * (0 to 10%), y = 200 − (F1 − 0.5) × 360 (0.5 to 1.0; the design's 0.9 top is
- * raised because measured F1 can exceed it). Points beyond 10% are noted as
- * off chart.
+ * Privacy-utility frontier (SCREENS.md §11). Scales: x from 0 to 10%, or to 20 or
+ * 50% when a point needs it, y = 200 − (F1 − 0.5) × 360 (0.5 to 1.0; the design's
+ * 0.9 top is raised because measured F1 can exceed it). Points beyond the axis are
+ * noted as off chart, and points without a recovery rate as not measured.
  */
 export function Frontier({ points }: { points: FrontierPoint[] }) {
-  const x = (r: number) => 48 + Math.min(10, r * 100) * 45.2;
+  const measured = points.filter((p): p is Measured => p.recovery !== null);
+  const unmeasured = points.filter((p) => p.recovery === null);
+  const widest = Math.max(0, ...measured.map((p) => p.recovery * 100).filter((r) => r <= 50));
+  const end = AXIS_ENDS.find((e) => widest <= e) ?? 50;
+  const x = (r: number) => 48 + (Math.min(end, r * 100) * 452) / end;
   const y = (f: number) => 200 - (Math.max(0.5, Math.min(1, f)) - 0.5) * 360;
-  const on = points.filter((p) => p.recovery * 100 <= 10);
-  const off = points.filter((p) => p.recovery * 100 > 10);
+  const on = measured.filter((p) => p.recovery * 100 <= end);
+  const off = measured.filter((p) => p.recovery * 100 > end);
   const sorted = [...on].sort((a, b) => a.recovery - b.recovery);
-  const label = sorted.map((p) => `${p.arm} F1 ${p.f1.toFixed(2)} at ${(p.recovery * 100).toFixed(1)}% recovery`).join("; ");
+  const label = sorted.map((p) => `${p.arm} F1 ${p.f1.toFixed(2)} at ${(p.recovery * 100).toFixed(1)}% recovery`).concat(unmeasured.map((p) => `${p.arm} F1 ${p.f1.toFixed(2)}, recovery not measured`)).join("; ");
   return (
     <svg viewBox="0 0 520 240" role="img" aria-label={label} style={{ width: "100%", height: "auto", fontFamily: "'IBM Plex Sans', sans-serif" }}>
       <line x1="48" y1="200" x2="500" y2="200" style={{ stroke: "var(--border-strong)" }} />
@@ -40,10 +48,10 @@ export function Frontier({ points }: { points: FrontierPoint[] }) {
         0%
       </text>
       <text x="274" y="222" textAnchor="middle" style={{ fontSize: 11, fill: "var(--faint)" }}>
-        5%
+        {end / 2}%
       </text>
       <text x="500" y="222" textAnchor="end" style={{ fontSize: 11, fill: "var(--faint)" }}>
-        10%
+        {end}%
       </text>
       <text x="274" y="238" textAnchor="middle" style={{ fontSize: 11, fill: "var(--muted)" }}>
         identifier recovery rate
@@ -86,6 +94,11 @@ export function Frontier({ points }: { points: FrontierPoint[] }) {
           {off.map((p) => p.arm).join(", ")} at {Math.round(off[0]!.recovery * 100)}% → off chart
         </text>
       )}
+      {unmeasured.length > 0 && (
+        <text x="496" y="104" textAnchor="end" style={{ fontSize: 11, fill: "var(--faint)" }}>
+          {unmeasured.map((p) => p.arm).join(", ")}: recovery not measured
+        </text>
+      )}
     </svg>
   );
 }
@@ -96,8 +109,16 @@ export interface EvaluationData {
   benchmarks?: { dataset: string; arm: string; precision: number; recall: number; f1: number; f1_ci?: [number, number] }[];
   frontier?: FrontierPoint[];
   attacks?: { experiment: string; description?: string; by_level?: Record<string, number | null>; reading?: string }[];
-  leakage?: { level: string; recovery: number; note?: string }[];
+  leakage?: { level: string; recovery: number | null; note?: string }[];
+  /** The zero-leak gate per level: occurrences by category, and the ledger entries that failed it. */
+  gate?: GateLevel[];
   note?: string;
+}
+export interface GateLevel {
+  level: string;
+  passed: boolean | null;
+  found: Record<string, number>;
+  seq: number[];
 }
 
 interface ServerEvaluation {

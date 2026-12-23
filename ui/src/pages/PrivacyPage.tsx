@@ -362,11 +362,13 @@ export default function PrivacyPage() {
                         <span>
                           {l.level} {LEVEL_NAME[l.level as PrivacyLevel] ?? ""}
                         </span>
-                        <span className="mono">{(l.recovery * 100).toFixed(1)}%</span>
+                        <span className="mono">{l.recovery === null ? t("privacyPage.not_measured") : `${(l.recovery * 100).toFixed(1)}%`}</span>
                       </div>
-                      <div className="bar" style={{ marginTop: 4 }}>
-                        <i style={{ width: `${l.recovery * 100}%`, ...(l.recovery >= 0.5 ? { background: "var(--high)" } : {}) }} />
-                      </div>
+                      {l.recovery !== null && (
+                        <div className="bar" style={{ marginTop: 4 }}>
+                          <i style={{ width: `${l.recovery * 100}%`, ...(l.recovery >= 0.5 ? { background: "var(--high)" } : {}) }} />
+                        </div>
+                      )}
                       {l.note && <div className="xs faint">{l.note}</div>}
                     </div>
                   ))}

@@ -765,6 +765,48 @@ def test_evaluation_run_starts_a_background_job(
     assert client.get(f"{API}/evaluation/runs/eval_none", headers=admin).status_code == 404
 
 
+def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
+    server: tuple[TestClient, Any],
+    admin: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from codekavach.server.routers import evaluation  # noqa: PLC0415
+
+    client = server[0]
+    leaked = {
+        "kind": "leakage",
+        "dataset": {"name": "kavachbank"},
+        "levels": {"L3": {"canary": {"passed": False, "seq": [4],
+                                     "by_category": {"term": {"checked": 9, "occurrences": 1}}},
+                          "identifier": {"exact_rate": None}, "leakage_score": None}},
+        "frontier": [{"level": "L3", "privacy_score": None, "leakage_score": None, "f1": 0.8}],
+        "zero_leak": False,
+    }  # fmt: skip
+
+    def fake_command(kind: str, dataset: Any, levels: list[str], out: Any, limit: Any) -> list[str]:
+        report = leaked if kind == "leakage" else {"kind": kind, "arms": []}
+        script = (
+            "import pathlib, sys; out = pathlib.Path(sys.argv[1]); "
+            "out.mkdir(parents=True, exist_ok=True); "
+            "(out / 'results.json').write_text(sys.argv[2]); sys.exit(int(sys.argv[3]))"
+        )
+        code = "3" if kind == "leakage" else "0"
+        return [sys.executable, "-c", script, str(out), json.dumps(report), code]
+
+    monkeypatch.setattr(evaluation, "_command", fake_command)
+    job = client.post(f"{API}/evaluation/run", json={"levels": ["L3"]}, headers=admin).json()
+    for thread in list(evaluation._running.values()):
+        thread.join(timeout=60)
+    done = client.get(f"{API}/evaluation/runs/{job['id']}", headers=admin).json()
+    assert done["status"] == "gate_failed", done
+    assert [step["status"] for step in done["steps"]] == ["completed", "gate_failed"]
+    body = client.get(f"{API}/evaluation", headers=admin).json()
+    assert body["zero_leak"] is False
+    canary = next(row for row in body["attacks"] if row["experiment"] == "canary")
+    assert canary["by_level"]["L3"] is False
+    assert body["leakage"]["results"]["levels"]["L3"]["canary"]["seq"] == [4]
+
+
 # --- administration -------------------------------------------------------------------------
 
 

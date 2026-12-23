@@ -240,7 +240,10 @@ ablations, detection, leakage, job}` from the newest `results.json` of each kind
 `codekavach eval leakage` on the bundled sample with the mock provider, as child processes with
 their own home directory, one run at a time (`409 evaluation_running`). Returns the job
 `{id, status, steps: [{kind, status, exit_code?, error?}], ...}`; `GET /evaluation/runs/{id}` (R)
-polls it. Nothing is sent to a model.
+polls it. Nothing is sent to a model. A step is `completed`, `failed` or `gate_failed`; the last
+means that the leakage evaluation ran and found a planted value in a payload (exit code 3). The job
+then ends as `gate_failed`, and `GET /evaluation` serves the report, which names the category and
+the ledger entries. A rate, `privacy_score` or `leakage_score` that was not measured is `null`.
 
 ## Browser sessions
 
