@@ -177,6 +177,16 @@ def test_an_accepted_risk_with_an_expiry_opens_again_after_it(
     assert ok.json()["risk_expires_on"] == later
     same = client.patch(url, json={"status": "accepted_risk"}, headers=admin)
     assert same.status_code == 200 and same.json()["risk_expires_on"] == later
+    longer = (datetime.now(UTC).date() + timedelta(days=60)).isoformat()
+    bulk = {"ids": [fid], "status": "accepted_risk", "risk_expires_on": longer}
+    moved = client.post(f"{API}/findings/bulk", json={**bulk, "comment": "vendor is late"},
+                        headers=admin)  # fmt: skip
+    assert moved.status_code == 200 and moved.json()["changed"] == 1
+    renewed = client.get(url, headers=admin).json()
+    assert renewed["risk_expires_on"] == longer
+    assert renewed["history"][-1]["comment"] == "vendor is late"
+    again = client.post(f"{API}/findings/bulk", json={**bulk, "comment": "again"}, headers=admin)
+    assert again.json()["changed"] == 0
     state = client.app.state.server  # type: ignore[attr-defined]
     with state.db.transaction() as session:
         row = session.get(FindingRow, fid)

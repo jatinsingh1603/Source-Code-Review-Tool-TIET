@@ -301,16 +301,19 @@ def bulk_triage(
     now = utcnow()
     for fid in ids:
         row = rows[fid]
-        if row.status == body.status:
+        # A finding that is accepted already takes the new end date with the new reason.
+        if row.status == body.status and row.risk_expires_on == body.risk_expires_on:
             continue
         previous = row.status
         row.status = body.status
-        row.risk_expires_on = body.risk_expires_on if body.status == "accepted_risk" else None
+        row.risk_expires_on = body.risk_expires_on
         row.updated_at = now
         session.add(FindingEvent(finding_id=fid, actor=principal.username, action="status",
                                  from_status=previous, to_status=body.status,
                                  assignee=row.assignee, comment=body.comment))  # fmt: skip
-        touched.add(row.scan_id)
+        if body.status != previous:
+            # Reports show the status only, so only a status change makes them stale.
+            touched.add(row.scan_id)
         changed += 1
     for scan_id in touched:
         scan = session.get(ScanRow, scan_id)

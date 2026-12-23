@@ -117,11 +117,33 @@ def baseline_states(
 CARRIED_STATUSES: Final = frozenset({"confirmed", "false_positive", "accepted_risk"})
 
 
+_REASON_MARK: Final = " Reason: "
+
+
+def _decision_reason(session: Session, row: FindingRow) -> str | None:
+    """Why ``row`` has its status, as its reviewer wrote it; found through carried decisions too."""
+    event = session.scalars(
+        select(FindingEvent)
+        .where(
+            FindingEvent.finding_id == row.id,
+            FindingEvent.to_status == row.status,
+            FindingEvent.action.in_(("status", "carried")),
+        )
+        .order_by(FindingEvent.id.desc())
+    ).first()
+    if event is None:
+        return None
+    text = event.comment or ""
+    return (text.partition(_REASON_MARK)[2] if event.action == "carried" else text).strip() or None
+
+
 def carry_triage(session: Session, scan: ScanRow) -> int:
     """Copy status and assignee from the previous scan to unchanged findings of ``scan``.
 
     A finding with the same fingerprint as one the reviewer already triaged keeps that decision,
-    with a history entry naming the scan it came from. Returns the number of findings carried.
+    with a history entry naming the scan it came from and the reviewer's reason. An accepted risk
+    keeps the day it ends, and one that has ended is not carried. Returns the number of findings
+    carried.
     """
     base = previous_scan(session, scan)
     if base is None:
@@ -139,8 +161,13 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
         old = before.get(str(row.fingerprint))
         if old is None or row.status != "open":
             continue
-        status = old.status if old.status in CARRIED_STATUSES else row.status
+        ended = old.risk_expires_on is not None and old.risk_expires_on < utcnow().date()
+        status = old.status if old.status in CARRIED_STATUSES and not ended else row.status
+        if status == row.status and not old.assignee:
+            continue
+        reason = _decision_reason(session, old) if status != row.status else None
         row.status = status
+        row.risk_expires_on = old.risk_expires_on if status == "accepted_risk" else None
         row.assignee = old.assignee
         session.add(
             FindingEvent(
@@ -150,7 +177,8 @@ def carry_triage(session: Session, scan: ScanRow) -> int:
                 from_status="open",
                 to_status=status,
                 assignee=old.assignee,
-                comment=f"Kept the reviewer's decision from {label}: the finding is unchanged.",
+                comment=f"Kept the reviewer's decision from {label}: the finding is unchanged."
+                + (f"{_REASON_MARK}{reason}" if reason else ""),
             )
         )
         carried += 1

@@ -60,6 +60,52 @@ def test_carry_triage_keeps_decisions_and_reopens_fixed(tmp_path: Path) -> None:
     db.dispose()
 
 
+def test_an_accepted_risk_is_carried_with_its_end_and_reason(tmp_path: Path) -> None:
+    db = Database(tmp_path / "server.db")
+    start = utcnow()
+    until = start.date() + timedelta(days=30)
+    scans = ["scn_aaaaaa1", "scn_bbbbbb2", "scn_cccccc3"]
+    with db.transaction() as session:
+        session.add(Project(id="prj_a", name="A", source_type="sample"))
+        for index, scan_id in enumerate(scans):
+            session.add(ScanRow(id=scan_id, project_id="prj_a", status="completed",
+                                started_at=start + timedelta(seconds=index),
+                                finished_at=start + timedelta(seconds=index)))  # fmt: skip
+        session.flush()
+        held = _finding(scans[0], "held", "accepted_risk")
+        held.risk_expires_on = until
+        ended = _finding(scans[0], "ended", "accepted_risk")
+        ended.risk_expires_on = start.date() - timedelta(days=1)
+        session.add_all([held, ended])
+        session.add_all(_finding(scan_id, fp) for scan_id in scans[1:] for fp in ("held", "ended"))
+        session.flush()
+        for comment, status in (("an older reason", "confirmed"), ("vendor fix due", held.status)):
+            session.add(FindingEvent(finding_id=held.id, actor="asha", action="status",
+                                     from_status="open", to_status=status,
+                                     comment=comment))  # fmt: skip
+        session.flush()
+        for scan_id in scans[1:]:  # carried from the scan before, twice
+            scan = session.get(ScanRow, scan_id)
+            assert scan is not None
+            assert carry_triage(session, scan) == 1
+            session.flush()
+    with db.transaction() as session:
+        for scan_id, before in zip(scans[1:], ("SCN-AAAAAA", "SCN-BBBBBB"), strict=True):
+            row = session.get(FindingRow, f"{scan_id}-held")
+            assert row is not None
+            assert (row.status, row.risk_expires_on) == ("accepted_risk", until)
+            event = session.scalars(
+                select(FindingEvent).where(FindingEvent.finding_id == row.id)
+            ).one()
+            assert event.comment is not None
+            assert before in event.comment
+            assert event.comment.endswith("unchanged. Reason: vendor fix due")
+            over = session.get(FindingRow, f"{scan_id}-ended")
+            assert over is not None
+            assert (over.status, over.risk_expires_on) == ("open", None)
+    db.dispose()
+
+
 def test_carry_triage_without_a_previous_scan(tmp_path: Path) -> None:
     db = Database(tmp_path / "server.db")
     with db.transaction() as session:
