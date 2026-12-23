@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from codekavach.core.models.base import KavachModel
 from codekavach.core.models.verdict import LLMVerdict, UntrustedText
+from codekavach.llm.schema.portable import strip_unsupported
 
 SCHEMA_NAME: Final = "triage_verdict"
 FIRST_FIELD: Final = "reasoning"
@@ -115,9 +116,14 @@ class TriageAnswer(LLMVerdict):
 
 @cache
 def _built_answer() -> dict[str, object]:
-    return _reordered(TriageAnswer.llm_output_schema())
+    schema = _reordered(TriageAnswer.llm_output_schema())
+    strip_unsupported(schema, state_limits=True)
+    return schema
 
 
 def triage_answer_schema() -> dict[str, object]:
-    """The JSON Schema of the triage wire answer (``TriageAnswer``), the analysis field first."""
+    """The JSON Schema of the triage wire answer (``TriageAnswer``), the analysis field first.
+
+    Only keywords that every vendor's structured-output mode accepts (``schema.portable``).
+    """
     return copy.deepcopy(_built_answer())

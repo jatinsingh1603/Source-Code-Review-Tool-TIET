@@ -7,6 +7,7 @@ slice, a candidate, raw file text and a payload built with ``model_construct`` (
 validators) with ``UnsanitisedInputError``, whose message names the type and never the value.
 """
 
+import json
 from collections.abc import Callable
 from typing import Any
 
@@ -17,7 +18,7 @@ from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.models import SanitisedPayload, UnsanitisedInputError, require_sanitised
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.text import SanitisedText
-from codekavach.llm.providers.base import LLMProvider
+from codekavach.llm.providers.base import ADJUSTABLE_FIELDS, Adjustment, LLMProvider
 from codekavach.llm.providers.registry import REGISTRY
 from codekavach.llm.tasks.base import CandidateFacts
 from codekavach.llm.tasks.registry import TASKS, build_task
@@ -107,6 +108,34 @@ def test_every_provider_still_accepts_a_validated_payload(kind: str) -> None:
     payload = make_payload()
     request = _adapter(kind).prepare(build_task("triage"), payload)
     assert request.payload_hash == payload.payload_hash
+
+
+CHANGES = [
+    Adjustment("truncated"),
+    Adjustment("rejected"),
+    *(Adjustment("rejected", frozenset({name})) for name in sorted(ADJUSTABLE_FIELDS)),
+]
+
+
+@pytest.mark.parametrize("kind", sorted(REGISTRY))
+def test_a_request_built_again_holds_the_same_payload_and_hides_none_of_it(kind: str) -> None:
+    """A provider that refuses a request gets another one: it may differ in settings only.
+
+    The text an adapter reports as fixed is not scanned for the client's names, so a line of the
+    payload among it would pass the guard unseen.
+    """
+    payload = make_payload()
+    lines = [line.strip() for line in payload.text.expose().splitlines() if line.strip()]
+    first = _adapter(kind).prepare(build_task("triage"), payload)
+    built = [first]
+    if first.adjust is not None:
+        built += [other for change in CHANGES if (other := first.adjust(change)) is not None]
+        assert len(built) > 1
+    for request in built:
+        assert (request.payload_hash, request.url) == (payload.payload_hash, first.url)
+        assert request.candidate_id == str(payload.candidate_id)
+        assert all(json.dumps(line)[1:-1] in request.body.decode("utf-8") for line in lines)
+        assert not any(line in text for line in lines for text in request.static_text)
 
 
 def test_the_check_names_the_type_and_the_entry_point() -> None:

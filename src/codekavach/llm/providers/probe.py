@@ -22,8 +22,10 @@ from typing import Final
 
 from codekavach.config import Settings
 from codekavach.config.endpoints import endpoint_problem
+from codekavach.config.models.llm import BudgetSettings
 from codekavach.config.paths import ensure_state_dir, user_config_dir
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import (
     LLMProvider,
     OfflineProvider,
@@ -181,17 +183,22 @@ def exchange_probe(
     if configured is None:
         raise ProviderError("provider_not_configured")
     chosen = model or settings.llm.model or configured.model
-    provider = build_provider(provider_id, configured, model=chosen)
+    provider = build_provider(provider_id, configured, model=chosen, llm=settings.llm)
     task = TriageTask()
     payload = probe_payload()
     request = provider.prepare(task, payload)
-    static = (*task.static_text(payload), *getattr(provider, "static_text", tuple)())
+    static = task.static_text(payload)
     effective = _with_timeout(settings, timeout)
     started = time.monotonic()
     respond = (lambda: provider.respond(request)) if isinstance(provider, OfflineProvider) else None
 
     def send(session: EgressSession) -> Dispatch:
-        return session.dispatch(
+        # the request lifecycle of a scan, without its cache, retries and budget: a provider that
+        # refuses a setting is asked again without it, so the probe agrees with what a scan does
+        managed = ManagedSession.for_settings(
+            session, configured, limits=BudgetSettings(), cache=None, max_retries=0
+        )
+        return managed.dispatch(
             request,
             provider=provider_id,
             model=request.model,

@@ -18,9 +18,9 @@ payload hash, task, prompt version and hash) and nothing from the client's code.
 
 import json
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import Any, Final, Literal, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
@@ -53,6 +53,14 @@ class ProviderRefused(ProviderParseError):  # noqa: N818 - the name is the issue
     """The model declined to answer (a content-policy refusal); never retried or repaired."""
 
 
+class ProviderTruncated(ProviderParseError):  # noqa: N818 - named like its siblings
+    """The answer was cut off: the output limit was reached, or the context window was full."""
+
+
+class PromptTooLarge(ProviderError):  # noqa: N818 - named like its siblings
+    """The prompt leaves no room for an answer in the model's context window; nothing is sent."""
+
+
 class ProviderUnavailable(ProviderParseError):  # noqa: N818 - the name is the issue's wording
     """The provider answered with an error status (unauthorised, rate limited, server error)."""
 
@@ -65,11 +73,34 @@ class StructuredMode:
     """How an adapter asks for a verdict-shaped answer, strongest first."""
 
     JSON_SCHEMA: Final = "json_schema"  # strict schema-constrained decoding
-    TOOL: Final = "tool"  # a forced tool call whose input is the verdict
-    JSON_OBJECT: Final = "json_object"  # any JSON object, validated afterwards
+    TOOL: Final = "tool"  # an offered tool with a strict input schema, asked for in the prompt
+    FORCED_TOOL: Final = "forced_tool"  # a forced tool call; current Claude models refuse it
+    JSON_OBJECT: Final = "json_object"  # any JSON object; the schema is stated in the prompt
     PROMPT: Final = "prompt"  # the schema is stated in the prompt only
 
-    ORDER: Final = (JSON_SCHEMA, TOOL, JSON_OBJECT, PROMPT)
+    ORDER: Final = (JSON_SCHEMA, TOOL, FORCED_TOOL, JSON_OBJECT, PROMPT)
+
+
+@dataclass(frozen=True, slots=True)
+class Adjustment:
+    """What the provider's answer said was wrong with a request, so one other can be built.
+
+    ``rejected`` is a 400 or 422: ``named`` holds the request fields its body mentions, out of
+    ``ADJUSTABLE_FIELDS``. ``truncated`` is an answer cut off at the output limit.
+    """
+
+    reason: Literal["rejected", "truncated"]
+    named: frozenset[str] = frozenset()
+
+
+ADJUSTABLE_FIELDS: Final = ("temperature", "effort", "max_tokens", "max_completion_tokens")
+_MAX_ERROR_BYTES: Final = 65_536
+
+
+def rejection_of(body: bytes) -> Adjustment:
+    """The adjustment a 400 or 422 answer asks for; only fixed field names are looked for."""
+    text = body[:_MAX_ERROR_BYTES].decode("utf-8", errors="replace").lower()
+    return Adjustment("rejected", frozenset(name for name in ADJUSTABLE_FIELDS if name in text))
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +142,17 @@ class PreparedRequest:
     # SHA-256 over the render options that change the prompt but not the payload (the review
     # perspective, the earlier answer, the context notice); part of the response cache key.
     variant_hash: str = field(default="")
+    # The adapter's own fixed text in the body (never the client's), for the egress guard.
+    static_text: tuple[str, ...] = ()
+    # The worst case this request can use: the estimated input and the output limit it carries.
+    input_tokens: int = 0
+    output_limit: int = 0
+    # The settings that shape the answer, in one line, for the response cache and the log.
+    settings_key: str = ""
+    # Builds the one other request an ``Adjustment`` allows, or ``None`` when there is none.
+    adjust: "Callable[[Adjustment], PreparedRequest | None] | None" = field(
+        default=None, compare=False
+    )
 
     def __repr__(self) -> str:
         return (
@@ -193,11 +235,77 @@ def _from_parts(parts: list[Any]) -> object:
     return "".join(texts) if texts else None
 
 
+# How each wire format says why the model stopped. The names differ enough between vendors that one
+# table per meaning is unambiguous.
+_REFUSED: Final = frozenset(
+    {
+        "refusal",  # Anthropic
+        "content_filter",  # OpenAI Chat, and the incomplete reason of the Responses API
+        "content_filtered",  # Bedrock
+        "guardrail_intervened",
+        "SAFETY",  # Gemini
+        "RECITATION",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+        "SPII",
+    }
+)
+_CUT_OFF: Final = frozenset(
+    {
+        "length",  # OpenAI Chat and Ollama
+        "max_tokens",  # Anthropic and Bedrock
+        "max_output_tokens",  # the incomplete reason of the Responses API
+        "MAX_TOKENS",  # Gemini
+        "CONTINUATION",
+    }
+)
+_WINDOW_FULL: Final = frozenset({"model_context_window_exceeded"})  # Anthropic and Bedrock
+# The vendor could not make the answer fit the schema: discard it; asking again can succeed.
+_NOT_ENFORCED: Final = frozenset(
+    {
+        "schema_enforcement_failed",  # Anthropic
+        "malformed_model_output",  # Bedrock
+        "malformed_tool_use",
+        "MALFORMED_FUNCTION_CALL",  # Gemini
+        "MALFORMED_RESPONSE",
+    }
+)
+OUTPUT_TRUNCATED: Final = "output_truncated"
+CONTEXT_WINDOW_FULL: Final = "context_window_full"
+
+
+def _finish_reason(document: dict[str, Any]) -> object:
+    """Why the model stopped, in the vendor's own word; ``None`` when the envelope says nothing."""
+    for name in ("stop_reason", "stopReason", "done_reason"):  # Anthropic, Bedrock, Ollama
+        if isinstance(document.get(name), str):
+            return document[name]
+    if document.get("status") == "incomplete":  # OpenAI Responses
+        return _dict(document.get("incomplete_details")).get("reason") or "max_output_tokens"
+    choices = _list(document.get("choices"))
+    if choices:
+        return _dict(choices[0]).get("finish_reason")
+    candidates = _list(document.get("candidates"))
+    return _dict(candidates[0]).get("finishReason") if candidates else None
+
+
+def _check_finish(document: dict[str, Any]) -> None:
+    reason = _finish_reason(document)
+    if not isinstance(reason, str):
+        return
+    if reason in _REFUSED:
+        raise ProviderRefused("model_refused")
+    if reason in _CUT_OFF:
+        raise ProviderTruncated(OUTPUT_TRUNCATED)
+    if reason in _WINDOW_FULL:
+        raise ProviderTruncated(CONTEXT_WINDOW_FULL)
+    if reason in _NOT_ENFORCED:
+        raise ProviderParseError("schema_not_enforced")
+
+
 def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
+    _check_finish(document)
     message = document.get("message")
     choices = document.get("choices")
-    if document.get("stop_reason") == "refusal":  # Anthropic
-        raise ProviderRefused("model_refused")
     if "content" in document:
         content = document["content"]
         return _from_parts(content) if isinstance(content, list) else content
@@ -208,7 +316,7 @@ def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
         return _from_parts(content) if isinstance(content, list) else content
     if isinstance(choices, list) and choices and isinstance(choices[0], dict):
         inner = _dict(choices[0].get("message"))
-        if inner.get("refusal") or choices[0].get("finish_reason") == "content_filter":
+        if inner.get("refusal"):
             raise ProviderRefused("model_refused")
         for call in _list(inner.get("tool_calls")):
             arguments = _dict(_dict(call).get("function")).get("arguments")
@@ -227,8 +335,6 @@ def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
         return document.get("output_text")
     if isinstance(document.get("output"), dict):  # Bedrock Converse
         content = _dict(_dict(document["output"]).get("message")).get("content")
-        if document.get("stopReason") == "content_filtered":
-            raise ProviderRefused("model_refused")
         return _from_parts(_list(content))
     if "candidates" in document or "promptFeedback" in document:  # Gemini
         if _dict(document.get("promptFeedback")).get("blockReason"):
@@ -236,10 +342,7 @@ def _content_of(document: dict[str, Any]) -> object:  # noqa: PLR0911, PLR0912
         candidates = _list(document.get("candidates"))
         if not candidates:
             raise ProviderRefused("model_refused")
-        first = _dict(candidates[0])
-        if first.get("finishReason") in {"SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST"}:
-            raise ProviderRefused("model_refused")
-        return _from_parts(_list(_dict(first.get("content")).get("parts")))
+        return _from_parts(_list(_dict(_dict(candidates[0]).get("content")).get("parts")))
     if "output_text" in document:
         return document["output_text"]
     return None
@@ -266,6 +369,7 @@ def extract_content(body: bytes) -> str:
 
     Raises:
         ProviderRefused: the envelope says the model refused or a safety filter blocked it.
+        ProviderTruncated: the envelope says the answer was cut off; it is never parsed.
         ProviderParseError: not JSON, not an envelope, or the content is missing.
     """
     document = _document(body)
@@ -277,6 +381,17 @@ def extract_content(body: bytes) -> str:
     if not isinstance(content, str) or not content.strip():
         raise ProviderParseError("response_without_content")
     return content
+
+
+def cut_off_at_output_limit(body: bytes) -> bool:
+    """Whether the answer in ``body`` ended at the output limit, so more room could finish it."""
+    try:
+        extract_content(body)
+    except ProviderTruncated as error:
+        return error.reason == OUTPUT_TRUNCATED
+    except ProviderParseError:
+        return False
+    return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,7 +426,8 @@ def usage_of(body: bytes) -> Usage:
         _int(usage.get("output_tokens"))
         or _int(usage.get("completion_tokens"))
         or _int(usage.get("outputTokens"))
-        or _int(usage.get("candidatesTokenCount"))
+        # Gemini counts the hidden reasoning apart from the answer; both are billed as output
+        or _int(usage.get("candidatesTokenCount")) + _int(usage.get("thoughtsTokenCount"))
         or _int(document.get("eval_count"))
     )
     return Usage(input_tokens, output_tokens)
@@ -369,6 +485,7 @@ def parse_response(raw: RawResponse) -> LLMVerdict:
     Raises:
         ProviderUnavailable: the status is not 2xx (the reason names the status only).
         ProviderRefused: the model refused.
+        ProviderTruncated: the answer was cut off.
         ProviderParseError: the answer is not a schema-valid verdict.
     """
     if not 200 <= raw.status < 300:
@@ -442,18 +559,22 @@ def chat_body(
     model: str,
     prompt: str,
     schema: dict[str, object],
-    temperature: float,
+    temperature: float | None,
     max_tokens: int,
+    reasoning_effort: str | None = None,
     extra: Mapping[str, object] | None = None,
 ) -> bytes:
-    """The JSON body of a one-turn request: the instruction text, the schema and the sampling."""
+    """The JSON body of a one-turn request: the instruction text, the schema and the settings."""
     document: dict[str, object] = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "response_format": {"type": "json_schema", "json_schema": schema},
-        "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if temperature is not None:
+        document["temperature"] = temperature
+    if reasoning_effort is not None:
+        document["reasoning_effort"] = reasoning_effort
     if extra:
         document.update(extra)
     return json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")

@@ -13,6 +13,11 @@ parts; a ``promptFeedback.blockReason`` or a safety ``finishReason`` raises ``Pr
   adapter). ``options.project`` and ``options.location`` are required; location ``global`` uses
   ``aiplatform.googleapis.com``.
 
+``options.structured_mode = "json_object"`` keeps the JSON MIME type without the schema, which is
+then stated in the prompt; ``prompt`` asks for JSON in words only. ``temperature`` is sent only
+when it is set: Google has deprecated it, and its newer models ignore it. The reasoning effort is
+``thinkingConfig.thinkingLevel``.
+
 Generation is not streamed: ``generateContent``, not ``streamGenerateContent``.
 """
 
@@ -21,6 +26,7 @@ from typing import Any, ClassVar
 from codekavach.config.models.llm import ProviderKind
 from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
 from codekavach.llm.providers.http import HttpProvider
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import ReviewTask
 
 
@@ -32,24 +38,35 @@ class GeminiProvider(HttpProvider):
         structured_output=True,
         context_window=1_000_000,
         tool_calling=True,
-        structured_modes=(StructuredMode.JSON_SCHEMA, StructuredMode.PROMPT),
+        structured_modes=(
+            StructuredMode.JSON_SCHEMA,
+            StructuredMode.JSON_OBJECT,
+            StructuredMode.PROMPT,
+        ),
     )
+    efforts: ClassVar[frozenset[str]] = frozenset({"minimal", "low", "medium", "high", "xhigh"})
 
     def url(self) -> str:
         """``<base>/models/<model>:generateContent``."""
         return f"{self._base}/models/{self._model}:generateContent"
 
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
         """System instruction, one user turn and a JSON-schema generation config."""
+        config: dict[str, Any] = {"maxOutputTokens": request.max_output_tokens}
+        if request.structured_mode != StructuredMode.PROMPT:
+            config["responseMimeType"] = "application/json"
+        if request.structured_mode == StructuredMode.JSON_SCHEMA:
+            config["responseJsonSchema"] = task.output_schema()
+        if request.temperature is not None:
+            config["temperature"] = request.temperature
+        if request.reasoning_effort is not None:
+            config["thinkingConfig"] = {"thinkingLevel": request.reasoning_effort.upper()}
         return {
-            "systemInstruction": {"parts": [{"text": system}]},
+            "systemInstruction": {"parts": [{"text": self.system_text(task, system, request)}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": task.output_schema(),
-                "temperature": 0.0 if self._temperature is None else self._temperature,
-                "maxOutputTokens": self._max_tokens,
-            },
+            "generationConfig": config,
         }
 
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:

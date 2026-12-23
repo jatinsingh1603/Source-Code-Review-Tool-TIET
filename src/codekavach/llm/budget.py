@@ -3,30 +3,35 @@
 Owning epic: E22 to E24. Normative layout: docs/ARCHITECTURE.md section 3.
 
 ``ScanBudget`` counts what a scan has used (requests, input and output tokens as the provider
-reports them, and the estimated cost) and says when a limit of ``llm.budget`` is reached. The
-stage asks it before every request; once it is exhausted no further request is sent, the
-candidates left are failed with ``llm_budget_exhausted`` and the deterministic findings stay as
-they are. Exhausting a budget is not a privacy block and does not use the privacy exit code.
+reports them, and the estimated cost) and says when a limit of ``llm.budget`` is reached.
 
-**Prices are not shipped.** Vendor prices change and differ per contract, so a table in the code
-would be wrong sooner or later and a wrong cost limit is worse than none. A provider's price is
-read from its options, ``price_input_per_mtok`` and ``price_output_per_mtok`` (US dollars per
-million tokens); without them the cost is reported as unknown and ``max_cost_usd`` cannot be
-enforced, which ``estimate_scan`` says explicitly.
+**The worst case is reserved first.** Before a request goes, ``reserve`` sets aside its estimated
+input and its whole output limit; a request whose worst case would pass a limit is not sent, so
+the total stays under the limit instead of being noticed after it was passed. ``settle`` replaces
+the reservation by what the provider reports. While other requests are still out, a reservation
+that only their unused room blocks waits for them, so the result does not depend on how many
+workers there are. After the first refusal the scan sends nothing more: the candidates left are
+failed with ``llm_budget_exhausted`` and the deterministic findings stay as they are. Exhausting a
+budget is not a privacy block and does not use the privacy exit code.
+
+**Prices are not shipped** (ADR-0012). Vendor prices change and differ per contract, so a table in
+the code would be wrong sooner or later. The operator states what they pay,
+``price_input_per_mtok`` and ``price_output_per_mtok`` of the provider (US dollars per million
+tokens); without them the cost is reported as unknown, a cost limit cannot be applied, and the
+configuration check says so (CK-CFG-080).
 """
 
-from dataclasses import dataclass
+import threading
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Final
 
 from codekavach.config.models.llm import BudgetSettings, ProviderSettings
 from codekavach.core.store.spend import DailySpend
 from codekavach.llm.providers.base import Usage
+from codekavach.llm.providers.request import estimate_tokens
 
-BUDGET_EXHAUSTED: Final = "llm_budget_exhausted"
 _PER_MILLION: Final = 1_000_000
-# A verdict is a few hundred tokens of JSON; reasoning models add their hidden reasoning.
-DEFAULT_OUTPUT_TOKENS_PER_REQUEST: Final = 800
-BYTES_PER_TOKEN: Final = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,23 +55,23 @@ class Prices:
         ) / _PER_MILLION
 
 
-def _price(value: object) -> float | None:
-    if isinstance(value, int | float) and not isinstance(value, bool) and value >= 0:
-        return float(value)
-    return None
-
-
 def prices_for(provider: ProviderSettings) -> Prices:
-    """The prices configured on ``provider`` (options ``price_input_per_mtok`` and output)."""
-    return Prices(
-        _price(provider.options.get("price_input_per_mtok")),
-        _price(provider.options.get("price_output_per_mtok")),
-    )
+    """The prices configured on ``provider``."""
+    found = provider.prices
+    return Prices() if found is None else Prices(*found)
+
+
+@dataclass(frozen=True, slots=True)
+class Reservation:
+    """What one request may use at most."""
+
+    input_tokens: int
+    output_tokens: int
 
 
 @dataclass(slots=True)
 class ScanBudget:
-    """What one scan has spent, against ``llm.budget``."""
+    """What one scan has spent, against ``llm.budget``; safe to use from several threads."""
 
     limits: BudgetSettings
     prices: Prices
@@ -74,51 +79,113 @@ class ScanBudget:
     input_tokens: int = 0
     output_tokens: int = 0
     cache_hits: int = 0
-    in_flight: int = 0  # requests reserved by ``ManagedSession`` and not answered yet
     daily: DailySpend | None = None  # needed for ``max_cost_usd_per_day``
+    stopped_by: str | None = None  # the limit that ended the scan's requests
+    _out: list[Reservation] = field(default_factory=list)
+    _changed: threading.Condition = field(default_factory=threading.Condition)
 
     @property
     def cost_usd(self) -> float | None:
         """The estimated cost so far, or ``None`` when the prices are unknown."""
         return self.prices.cost(self.input_tokens, self.output_tokens)
 
-    def exhausted(self) -> str | None:
-        """The name of the first limit reached, or ``None`` while another request may go."""
+    def _passes(self, need: Reservation, *, with_reserved: bool) -> str | None:
+        """The first limit that ``need`` on top of what is used would pass, else ``None``."""
+        held = [*(self._out if with_reserved else ()), need]
+        more_in = sum(each.input_tokens for each in held)
+        more_out = sum(each.output_tokens for each in held)
         limits = self.limits
-        used = self.requests + self.in_flight  # concurrent requests cannot overshoot the cap
-        if limits.max_requests is not None and used >= limits.max_requests:
-            return "max_requests"
-        if (
-            limits.max_total_input_tokens is not None
-            and self.input_tokens >= limits.max_total_input_tokens
-        ):
-            return "max_total_input_tokens"
-        if (
-            limits.max_total_output_tokens is not None
-            and self.output_tokens >= limits.max_total_output_tokens
-        ):
-            return "max_total_output_tokens"
-        cost = self.cost_usd
-        if limits.max_cost_usd is not None and cost is not None and cost >= limits.max_cost_usd:
-            return "max_cost_usd"
-        if (
-            limits.max_cost_usd_per_day is not None
-            and self.daily is not None
-            and self.prices.known
-            and self.daily.total() >= limits.max_cost_usd_per_day
-        ):
-            return "max_cost_usd_per_day"
+        totals: tuple[tuple[str, float | None, float | None], ...] = (
+            ("max_requests", limits.max_requests, self.requests + len(held)),
+            ("max_total_input_tokens", limits.max_total_input_tokens, self.input_tokens + more_in),
+            (
+                "max_total_output_tokens",
+                limits.max_total_output_tokens,
+                self.output_tokens + more_out,
+            ),
+            (
+                "max_cost_usd",
+                limits.max_cost_usd,
+                self.prices.cost(self.input_tokens + more_in, self.output_tokens + more_out),
+            ),
+        )
+        for name, limit, total in totals:
+            if limit is not None and total is not None and total > limit:
+                return name
+        day = limits.max_cost_usd_per_day
+        cost = self._cost(need)
+        if day is not None and self.daily is not None and cost is not None:
+            # the day's file already counts what this scan holds in reserve
+            held_cost = 0.0 if with_reserved else sum(self._cost(each) or 0.0 for each in self._out)
+            if self.daily.total() - held_cost + cost > day:
+                return "max_cost_usd_per_day"
         return None
 
-    def record(self, usage: Usage, *, request_bytes: int = 0) -> None:
-        """Count one sent request; without reported usage the input is estimated from its size."""
-        self.requests += 1
-        input_tokens = usage.input_tokens or max(1, request_bytes // BYTES_PER_TOKEN)
-        self.input_tokens += input_tokens
-        self.output_tokens += usage.output_tokens
-        cost = self.prices.cost(input_tokens, usage.output_tokens)
-        if self.daily is not None and cost:
-            self.daily.add(cost)
+    def _cost(self, need: Reservation) -> float | None:
+        return self.prices.cost(need.input_tokens, need.output_tokens)
+
+    def _hold(self, need: Reservation) -> bool:
+        """Keep ``need`` reserved; ``False`` when another scan took the day's last money first."""
+        cost = self._cost(need)
+        day = self.limits.max_cost_usd_per_day
+        if self.daily is not None and cost is not None and not self.daily.reserve(cost, day):
+            return False
+        self._out.append(need)
+        return True
+
+    def reserve(self, need: Reservation, *, final: bool = True) -> str | None:
+        """Set ``need`` aside, or name the limit it would pass.
+
+        A refusal ends the scan's requests (``stopped_by``) unless ``final`` is false, which is
+        for an optional second request with more room: the next candidate may still fit.
+        """
+        with self._changed:
+            while self.stopped_by is None:
+                limit = self._passes(need, with_reserved=True)
+                if limit is None:
+                    if self._hold(need):
+                        return None
+                    limit = "max_cost_usd_per_day"
+                elif self._out and self._passes(need, with_reserved=False) is None:
+                    self._changed.wait()  # only the room other requests may not use is missing
+                    continue
+                if final:
+                    self.stopped_by = limit
+                    self._changed.notify_all()
+                return limit
+            return self.stopped_by
+
+    def settle(self, need: Reservation, usage: Usage | None) -> None:
+        """Release ``need`` and count what the request used; ``None``: it was never sent."""
+        with self._changed:
+            self._out.remove(need)
+            used = usage or Usage()
+            if usage is not None:
+                self.requests += 1
+                self.input_tokens += used.input_tokens
+                self.output_tokens += used.output_tokens
+            cost = self.prices.cost(used.input_tokens, used.output_tokens)
+            held = self._cost(need)
+            if self.daily is not None and cost is not None and held is not None:
+                self.daily.add(cost - held)
+            self._changed.notify_all()
+
+    def resume(self, usage: Mapping[str, object]) -> None:
+        """Start from the ``summary`` an earlier part of the same scan wrote.
+
+        A review that a limit stopped stays stopped.
+        """
+        for name in ("requests", "input_tokens", "output_tokens", "cache_hits"):
+            value = usage.get(name)
+            if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                setattr(self, name, value)
+        stopped = usage.get("stopped_by")
+        self.stopped_by = stopped if isinstance(stopped, str) else None
+
+    def count_cache_hit(self) -> None:
+        """Count one answer served from the response cache."""
+        with self._changed:
+            self.cache_hits += 1
 
     def summary(self) -> dict[str, object]:
         """The figures for the scan summary and the log."""
@@ -128,12 +195,21 @@ class ScanBudget:
             "output_tokens": self.output_tokens,
             "cache_hits": self.cache_hits,
             "cost_usd": None if self.cost_usd is None else round(self.cost_usd, 6),
+            "stopped_by": self.stopped_by,
         }
 
 
 @dataclass(frozen=True, slots=True)
+class PlannedCalls:
+    """``count`` requests of one task: the size of each prompt and the room for each answer."""
+
+    prompt_bytes: tuple[int, ...]
+    output_tokens: int
+
+
+@dataclass(frozen=True, slots=True)
 class Estimate:
-    """A pre-flight estimate: what a scan of ``requests`` payloads would cost."""
+    """A pre-flight estimate: the most a scan is expected to ask for before retries."""
 
     requests: int
     input_tokens: int
@@ -144,22 +220,15 @@ class Estimate:
         """One line for the operator."""
         cost = "cost unknown" if self.cost_usd is None else f"about ${self.cost_usd:.4f}"
         return (
-            f"{self.requests} requests, about {self.input_tokens} input and "
+            f"up to {self.requests} requests, about {self.input_tokens} input and "
             f"{self.output_tokens} output tokens, {cost}"
         )
 
 
-def estimate_scan(
-    payload_sizes: list[int],
-    provider: ProviderSettings,
-    *,
-    prompt_overhead_bytes: int = 4000,
-    output_tokens_per_request: int = DEFAULT_OUTPUT_TOKENS_PER_REQUEST,
-) -> Estimate:
-    """Estimate a scan from the payload sizes in bytes; contacts nothing (no token-count API)."""
-    input_tokens = sum(
-        max(1, (size + prompt_overhead_bytes) // BYTES_PER_TOKEN) for size in payload_sizes
-    )
-    output_tokens = output_tokens_per_request * len(payload_sizes)
+def estimate_scan(calls: Sequence[PlannedCalls], provider: ProviderSettings) -> Estimate:
+    """Estimate the planned calls; contacts nothing (no token-count API)."""
+    requests = sum(len(each.prompt_bytes) for each in calls)
+    input_tokens = sum(estimate_tokens(size) for each in calls for size in each.prompt_bytes)
+    output_tokens = sum(len(each.prompt_bytes) * each.output_tokens for each in calls)
     cost = prices_for(provider).cost(input_tokens, output_tokens)
-    return Estimate(len(payload_sizes), input_tokens, output_tokens, cost)
+    return Estimate(requests, input_tokens, output_tokens, cost)

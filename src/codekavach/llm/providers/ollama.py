@@ -10,28 +10,34 @@ statement about where the bytes go and not about the product name
 (``docs/research/INSIGHTS.md`` insight 6 and section 7). The trust tier of the provider is derived
 from the kind and the host in the settings (E03), and the egress guard applies the tier's floor.
 
-The request goes to ``<base_url>/api/chat`` with the schema as ``format``, which Ollama uses for
-structured output. Sending is the transport's job.
+The request goes to ``<base_url>/api/chat`` with the rubric as the system message, the client
+material as the user message and the schema as ``format``, which Ollama uses for structured output.
+Sending is the transport's job.
+
+**The context is always sized.** Ollama loads a model with a context as small as 4096 tokens unless
+the request says otherwise, and cuts a longer prompt without an error: the model would then judge
+code it was not shown. Every request states ``num_ctx``, large enough for the prompt and the
+answer, up to ``options.context_window`` (32768 unless set; set it to what the model and the
+machine can hold). A prompt that does not fit is refused before anything is sent. The size is
+rounded up to a multiple of 4096 because Ollama reloads the model whenever it changes.
+
+``temperature`` is 0 unless it is set: every local model accepts it, and Ollama's own default
+would make two scans of the same code differ more than they need to.
 """
 
-import json
 import re
-from typing import Final
+from typing import Any, ClassVar, Final
 
-from codekavach.config.models.llm import ProviderSettings
-from codekavach.core.models.payload import SanitisedPayload, require_sanitised
-from codekavach.core.models.verdict import LLMVerdict
-from codekavach.llm.providers.base import (
-    PreparedRequest,
-    ProviderCapabilities,
-    ProviderError,
-    RawResponse,
-    StructuredMode,
-    parse_response,
-)
-from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
+from pydantic import SecretStr
+
+from codekavach.config.models.llm import ProviderKind, ProviderSettings
+from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
+from codekavach.llm.providers.http import HttpProvider, schema_text
+from codekavach.llm.providers.request import RequestSettings, estimate_tokens
+from codekavach.llm.tasks.base import ReviewTask
 
 CHAT_PATH: Final = "/api/chat"
+CONTEXT_STEP: Final = 4096
 _CLOUD_TAG: Final = re.compile(r"(?:^|[:/_-])cloud$", re.IGNORECASE)
 _CLOUD_HOSTS: Final = ("ollama.com", "ollama.ai")
 
@@ -53,50 +59,69 @@ def check_local(model: str, host: str | None) -> None:
         raise CloudModelRefused("cloud_endpoint_refused")
 
 
-class OllamaProvider:
+class OllamaProvider(HttpProvider):
     """Builds requests for a local inference server."""
 
+    kind: ClassVar[ProviderKind] = ProviderKind.OLLAMA
     capabilities = ProviderCapabilities(
         structured_output=True,
         context_window=32_768,
         tool_calling=False,
         local=True,
-        structured_modes=(StructuredMode.JSON_SCHEMA, StructuredMode.PROMPT),
+        structured_modes=(
+            StructuredMode.JSON_SCHEMA,
+            StructuredMode.JSON_OBJECT,
+            StructuredMode.PROMPT,
+        ),
     )
+    needs_key: ClassVar[bool] = False
 
-    def __init__(self, provider_id: str, settings: ProviderSettings) -> None:
-        if settings.model is None or settings.base_url is None:
+    def __init__(
+        self,
+        provider_id: str,
+        settings: ProviderSettings,
+        *,
+        api_key: SecretStr | None = None,
+        model: str | None = None,
+        request: RequestSettings | None = None,
+    ) -> None:
+        chosen = model or settings.model
+        if chosen is None or settings.base_url is None:
             raise ProviderError("ollama_needs_model_and_base_url")
-        check_local(settings.model, settings.host)
-        self.id = provider_id
-        self._model = settings.model
-        self._base = str(settings.base_url).rstrip("/")
+        check_local(chosen, settings.host)
+        super().__init__(provider_id, settings, api_key=api_key, model=chosen, request=request)
 
-    def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
-        """The ``/api/chat`` request for ``payload``."""
-        payload = require_sanitised(payload, entry=f"{self.id}.prepare")
-        facts = CandidateFacts.from_payload(payload)
-        document = {
+    def url(self) -> str:
+        """``<base>/api/chat``."""
+        return self._base + CHAT_PATH
+
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
+        """A system and a user message, the schema as ``format`` and a sized context."""
+        rubric = self.system_text(task, system, request)
+        size = len(rubric.encode()) + len(prompt.encode()) + len(schema_text(task))
+        wanted = estimate_tokens(size) + request.max_output_tokens
+        rounded = -(-wanted // CONTEXT_STEP) * CONTEXT_STEP
+        window = request.context_window or self.capabilities.context_window
+        document: dict[str, Any] = {
             "model": self._model,
-            "messages": [{"role": "user", "content": task.render(payload, facts)}],
+            "messages": [
+                {"role": "system", "content": rubric},
+                {"role": "user", "content": prompt},
+            ],
             "stream": False,
-            "format": task.output_schema(),
-            "options": {"temperature": 0},
+            "options": {
+                "num_ctx": min(rounded, window),
+                "num_predict": request.max_output_tokens,
+                "temperature": 0 if request.temperature is None else request.temperature,
+            },
         }
-        return PreparedRequest(
-            provider=self.id,
-            model=self._model,
-            method="POST",
-            url=self._base + CHAT_PATH,
-            headers={"content-type": "application/json"},
-            body=json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8"),
-            payload_hash=payload.payload_hash,
-            task=task.name,
-            prompt_version=task.prompt_version,
-            prompt_hash=task.prompt_hash,
-            candidate_id=str(payload.candidate_id),
-        )
-
-    def parse(self, raw: RawResponse) -> LLMVerdict:
-        """The verdict in an Ollama chat response."""
-        return parse_response(raw)
+        if request.structured_mode == StructuredMode.JSON_SCHEMA:
+            document["format"] = task.output_schema()
+        elif request.structured_mode == StructuredMode.JSON_OBJECT:
+            document["format"] = "json"
+        if request.reasoning_effort is not None:
+            effort = request.reasoning_effort
+            document["think"] = False if effort == "none" else effort
+        return document

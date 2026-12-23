@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import MAX_LINE, ContextRequest, UntrustedText
+from codekavach.llm.schema.portable import strip_unsupported
 
 Severity = Literal["critical", "high", "medium", "low", "info"]
 Token = Annotated[str, Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9_.:/{}<>@$-]+$")]
@@ -266,22 +267,8 @@ def schema_for(model: type[BaseModel]) -> dict[str, object]:
     schema: dict[str, Any] = _inline(raw, raw.get("$defs", {}))
     _close(schema)
     # JSON Schema keywords that strict modes reject: the length bounds stay in the prose.
-    _strip_unsupported(schema)
+    strip_unsupported(schema)
     return schema
-
-
-_UNSUPPORTED = frozenset({"maxLength", "minLength", "maxItems", "minItems", "minimum", "maximum"})
-
-
-def _strip_unsupported(node: Any) -> None:
-    if isinstance(node, dict):
-        for key in _UNSUPPORTED & node.keys():
-            del node[key]
-        for value in node.values():
-            _strip_unsupported(value)
-    elif isinstance(node, list):
-        for item in node:
-            _strip_unsupported(item)
 
 
 def parse_answer[A: BaseModel](model: type[A], text: str) -> A:

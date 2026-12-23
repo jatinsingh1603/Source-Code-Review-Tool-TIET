@@ -35,6 +35,7 @@ from codekavach.llm.providers.base import (
     chat_body,
     parse_response,
 )
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
 
 URL: Final = "replay://local/v1/chat"
@@ -76,8 +77,10 @@ class ReplayProvider:
         settings: ProviderSettings | None = None,
         *,
         cassette_dir: Path | None = None,
+        request: RequestSettings | None = None,
     ) -> None:
         self.id = provider_id
+        self._request = request or RequestSettings()
         configured = settings.cassette_dir if settings is not None else None
         self._dir = cassette_dir or (Path(configured) if configured else DEFAULT_CASSETTE_DIR)
         self._model = (settings.model if settings and settings.model else None) or "replay-1"
@@ -90,8 +93,9 @@ class ReplayProvider:
             model=self._model,
             prompt=task.render(payload, facts),
             schema=task.output_schema(),
-            temperature=0.0,
-            max_tokens=1024,
+            temperature=self._request.temperature,
+            max_tokens=self._request.max_output_tokens,
+            reasoning_effort=self._request.reasoning_effort,
         )
         return PreparedRequest(
             provider=self.id,

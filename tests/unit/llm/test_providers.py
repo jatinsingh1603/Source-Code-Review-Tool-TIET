@@ -232,7 +232,9 @@ def test_the_local_provider_declares_local_and_builds_a_chat_request() -> None:
     body = json.loads(request.body)
     assert body["stream"] is False and body["model"] == "llama3:8b"
     assert body["format"] == TASK.output_schema()
-    assert "SELECT * FROM tbl_7" in body["messages"][0]["content"]
+    assert [each["role"] for each in body["messages"]] == ["system", "user"]
+    assert "SELECT * FROM tbl_7" in body["messages"][1]["content"]
+    assert "SELECT * FROM tbl_7" not in body["messages"][0]["content"]
 
 
 @pytest.mark.parametrize(

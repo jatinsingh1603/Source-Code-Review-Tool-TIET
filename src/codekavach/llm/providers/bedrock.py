@@ -2,15 +2,19 @@
 
 Owning epic: E22.
 
-``POST https://bedrock-runtime.<region>.amazonaws.com/model/<model-id>/converse``. Structured
-output uses a forced tool (``toolConfig.toolChoice.tool``) whose ``inputSchema.json`` is the verdict
-schema; the answer is the ``toolUse.input`` of the reply, which ``extract_content`` reads.
+``POST https://bedrock-runtime.<region>.amazonaws.com/model/<model-id>/converse``. The verdict
+schema goes into ``outputConfig.textFormat`` (as a JSON string, which is what Converse takes) and
+the answer is the text of the reply. ``options.structured_mode`` can pin a tool route instead:
+``tool`` offers a strict ``record_verdict`` tool, ``forced_tool`` also names it in
+``toolChoice``, for models without structured output. When a model refuses one route the lifecycle
+tries the other once, as for the Anthropic API.
 
 **Signing.** No AWS SDK: it would bring its own HTTP client, and ADR-0003 allows one. The request
 is signed here with SigV4 (HMAC-SHA256 from the standard library) at prepare time; the transport
-sends the headers unchanged. Credentials come from ``AWS_ACCESS_KEY_ID``,
-``AWS_SECRET_ACCESS_KEY`` and, if set, ``AWS_SESSION_TOKEN`` (profiles, SSO and instance roles
-are not resolved: export the variables, for example with ``aws configure export-credentials``).
+sends the headers unchanged. Credentials come from the access keys of ``aws_profile`` when the
+provider names one, otherwise from ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` and, if set,
+``AWS_SESSION_TOKEN``. SSO, assumed roles and instance roles are not resolved: export the
+variables, for example with ``aws configure export-credentials``.
 A signature is valid for about five minutes, which is far longer than the guard and the
 transport take; a retry prepares, and therefore signs, again.
 
@@ -28,13 +32,22 @@ from urllib.parse import quote, urlsplit
 
 from pydantic import SecretStr
 
+from codekavach.config.aws import aws_credentials
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
+from codekavach.llm.providers.anthropic_api import (
+    CLAUDE_EFFORTS,
+    CLAUDE_MODES,
+    CLAUDE_WEAKER_MODES,
+)
 from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
 from codekavach.llm.providers.http import (
     TOOL_DESCRIPTION,
     TOOL_NAME,
     HttpProvider,
+    schema_name,
+    schema_text,
 )
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import ReviewTask
 
 SERVICE: Final = "bedrock"
@@ -119,15 +132,17 @@ def sign_v4(
 
 
 class BedrockProvider(HttpProvider):
-    """Bedrock Converse with a forced tool for the verdict."""
+    """Bedrock Converse with the verdict schema as the output format."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.BEDROCK
     capabilities = ProviderCapabilities(
         structured_output=True,
         context_window=200_000,
         tool_calling=True,
-        structured_modes=(StructuredMode.TOOL, StructuredMode.PROMPT),
+        structured_modes=CLAUDE_MODES,
     )
+    efforts: ClassVar[frozenset[str]] = CLAUDE_EFFORTS
+    weaker_modes: ClassVar[Mapping[str, str]] = CLAUDE_WEAKER_MODES
     needs_key: ClassVar[bool] = False
 
     def __init__(
@@ -137,50 +152,59 @@ class BedrockProvider(HttpProvider):
         *,
         api_key: SecretStr | None = None,
         model: str | None = None,
+        request: RequestSettings | None = None,
         env: Mapping[str, str] | None = None,
         clock: Callable[[], datetime.datetime] | None = None,
     ) -> None:
         if not settings.region:
             raise ProviderError("bedrock_needs_region")
         self._region = settings.region
-        super().__init__(provider_id, settings, api_key=api_key, model=model)
-        environ = os.environ if env is None else env
-        access = environ.get("AWS_ACCESS_KEY_ID", "")
-        secret = environ.get("AWS_SECRET_ACCESS_KEY", "")
-        if not access or not secret:
+        super().__init__(provider_id, settings, api_key=api_key, model=model, request=request)
+        found = aws_credentials(settings.aws_profile, os.environ if env is None else env)
+        if found is None:
             raise ProviderError("aws_credentials_not_available")
-        self._access = SecretStr(access)
-        self._secret = SecretStr(secret)
-        token = environ.get("AWS_SESSION_TOKEN")
-        self._token = SecretStr(token) if token else None
+        self._access, self._secret, self._token = found
         self._clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
 
     def url(self) -> str:
         """``<base>/model/<model-id>/converse``; the model id is percent-encoded."""
         return f"{self._base}/model/{quote(self._model, safe='')}/converse"
 
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
-        """One user message, the system text and a forced tool; ``converse`` does not stream."""
-        return {
-            "system": [{"text": system}],
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
+        """One user message, the system text and the schema; ``converse`` does not stream."""
+        mode = request.structured_mode
+        inference: dict[str, Any] = {"maxTokens": request.max_output_tokens}
+        if request.temperature is not None:
+            inference["temperature"] = request.temperature
+        document: dict[str, Any] = {
+            "system": [{"text": self.system_text(task, system, request)}],
             "messages": [{"role": "user", "content": [{"text": prompt}]}],
-            "inferenceConfig": {
-                "maxTokens": self._max_tokens,
-                "temperature": 0.0 if self._temperature is None else self._temperature,
-            },
-            "toolConfig": {
-                "tools": [
-                    {
-                        "toolSpec": {
-                            "name": TOOL_NAME,
-                            "description": TOOL_DESCRIPTION,
-                            "inputSchema": {"json": task.output_schema()},
-                        }
-                    }
-                ],
-                "toolChoice": {"tool": {"name": TOOL_NAME}},
-            },
+            "inferenceConfig": inference,
         }
+        output: dict[str, Any] = {}
+        if mode == StructuredMode.JSON_SCHEMA:
+            named = {"name": schema_name(task), "schema": schema_text(task)}
+            output["textFormat"] = {"type": "json_schema", "structure": {"jsonSchema": named}}
+        elif mode in {StructuredMode.TOOL, StructuredMode.FORCED_TOOL}:
+            forced = mode == StructuredMode.FORCED_TOOL
+            spec: dict[str, Any] = {
+                "name": TOOL_NAME,
+                "description": TOOL_DESCRIPTION,
+                "inputSchema": {"json": task.output_schema()},
+            }
+            if not forced:
+                spec["strict"] = True
+            document["toolConfig"] = {
+                "tools": [{"toolSpec": spec}],
+                "toolChoice": {"tool": {"name": TOOL_NAME}} if forced else {"auto": {}},
+            }
+        if request.reasoning_effort is not None:
+            output["effort"] = request.reasoning_effort
+        if output:
+            document["outputConfig"] = output
+        return document
 
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
         """SigV4 headers over the content type, the accept header and the body."""

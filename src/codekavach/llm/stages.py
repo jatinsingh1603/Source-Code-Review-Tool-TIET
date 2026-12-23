@@ -19,7 +19,6 @@ other candidates go on. ``llm.enabled = false`` publishes an empty list and open
 """
 
 import importlib
-import json
 import os
 import queue
 from collections.abc import Callable, Sequence
@@ -38,7 +37,7 @@ from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
-from codekavach.core.pipeline.events import ItemReviewed
+from codekavach.core.pipeline.events import ItemReviewed, LlmEstimated
 from codekavach.core.pipeline.items import (
     EGRESS_BLOCKED,
     ITEM_EXCEPTION,
@@ -47,13 +46,23 @@ from codekavach.core.pipeline.items import (
 )
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
-from codekavach.llm.budget import estimate_scan
+from codekavach.core.store.usage import read_usage, write_usage
 from codekavach.llm.cache import CACHE_DIR, ResponseCache
 from codekavach.llm.defence.output import OutputRejected, check_text, prompt_shingles
-from codekavach.llm.lifecycle import ManagedSession
-from codekavach.llm.providers.base import OfflineProvider, ProviderError, RawResponse
+from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession
+from codekavach.llm.preflight import preflight
+from codekavach.llm.providers.base import (
+    OfflineProvider,
+    PromptTooLarge,
+    ProviderError,
+    ProviderTruncated,
+    RawResponse,
+)
 from codekavach.llm.providers.factory import build_provider
 from codekavach.llm.review import (
+    OVER_BUDGET,
+    PROMPT_TOO_LARGE,
+    TRUNCATED,
     ContextExpander,
     Outcome,
     ReviewCounts,
@@ -132,8 +141,14 @@ LLM_REQUEST_FAILED = "llm_request_failed"
 LLM_REFUSED = "llm_refused"  # the model declined; recorded, never retried (E22-03)
 LLM_DEFENCE_HALTED = "llm_defence_halted"  # a canary leaked; no further calls (E24-01)
 LLM_PAYLOAD_TOO_LONG = "llm_payload_too_long"  # over llm.defence.max_payload_lines; not sent
+LLM_BUDGET_EXHAUSTED = "llm_budget_exhausted"  # a limit of llm.budget was reached; not sent
+LLM_OUTPUT_TRUNCATED = "llm_output_truncated"  # cut off at the output limit, also with more room
+LLM_PROMPT_TOO_LARGE = "llm_prompt_too_large"  # over the model's context window; not sent
 
 _FAILURE_CODES: Final = {
+    OVER_BUDGET: LLM_BUDGET_EXHAUSTED,
+    TRUNCATED: LLM_OUTPUT_TRUNCATED,
+    PROMPT_TOO_LARGE: LLM_PROMPT_TOO_LARGE,
     "halted": LLM_DEFENCE_HALTED,
     "too_long": LLM_PAYLOAD_TOO_LONG,
     "blocked": EGRESS_BLOCKED,
@@ -143,25 +158,43 @@ _FAILURE_CODES: Final = {
 }
 
 
-USAGE_FILE: Final = "llm-usage.json"
-
-
-def _write_usage(ctx: RunContext, provider_id: str, usage: dict[str, object], retries: int) -> None:
-    """Keep the scan's request, token and cache-hit counts for the summary (E22-03).
-
-    Metadata only: counts and the provider id, never a payload or a response.
-    """
-    if ctx.state_dir is None:
-        return
-    from codekavach.core.store.layout import StateLayout, atomic_write_bytes  # noqa: PLC0415
-
-    document = {"provider": provider_id, "retries": retries, **usage}
+def _write_usage(state_dir: Path, scan_id: str, usage: dict[str, object]) -> None:
+    """Keep the scan's request, token and cache-hit counts for the summary (E22-03)."""
     try:
-        target = StateLayout(ctx.state_dir).scan_dir(str(ctx.scan_id)) / USAGE_FILE
-        target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_bytes(target, json.dumps(document, sort_keys=True).encode("utf-8"))
+        write_usage(state_dir, scan_id, usage)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
         _log.info("llm_usage_not_written", error_type=type(error).__name__)
+
+
+def _announce_estimate(
+    ctx: RunContext, provider: ProviderSettings, payloads: Sequence[SanitisedPayload]
+) -> dict[str, object]:
+    """Log and publish what the review is expected to use, before anything is sent."""
+    planned = preflight(payloads, ctx.config, provider)
+    estimate = planned.estimate
+    cost = estimate.cost_usd
+    figures: dict[str, object] = {
+        "requests": estimate.requests,
+        "input_tokens": estimate.input_tokens,
+        "output_tokens": estimate.output_tokens,
+        "cost_usd": None if cost is None else round(cost, 6),
+        "limit": planned.limit,
+    }
+    _log.info("llm_preflight_estimate", summary=estimate.describe(), **figures)
+    if ctx.stage is not None:
+        ctx.events.publish(
+            LlmEstimated(
+                scan_id=ctx.scan_id,
+                stage=ctx.stage,
+                candidates=len(payloads),
+                requests=estimate.requests,
+                input_tokens=estimate.input_tokens,
+                output_tokens=estimate.output_tokens,
+                cost_microusd=None if cost is None else round(cost * 1_000_000),
+                limit=planned.limit,
+            )
+        )
+    return figures
 
 
 def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> list[Model]:
@@ -217,16 +250,6 @@ def concurrency(provider: ProviderSettings, *, offline: bool) -> int:
     return max(1, min(MAX_CONCURRENCY, value))
 
 
-def payload_sizes(payloads: Sequence[SanitisedPayload]) -> list[int]:
-    """Return the length of each payload's sanitised text, for the pre-flight estimate.
-
-    ``str()`` of a SanitisedText is a redacted placeholder of a few dozen characters, so the
-    size is taken from ``len()``, which counts the wrapped text without exposing it (I2). The
-    estimate counts characters as bytes, which is exact for ASCII code.
-    """
-    return [len(payload.text) for payload in payloads]
-
-
 class LlmReviewStage:
     """Asks the selected provider for a triage verdict on every payload."""
 
@@ -245,22 +268,14 @@ class LlmReviewStage:
         if ctx.state_dir is None:
             raise RuntimeError("llm-review needs the state directory of the ledger")
         provider_id, provider_settings = ctx.config.llm.selected_provider()
-        provider = build_provider(provider_id, provider_settings, model=ctx.config.llm.model)
-        if not isinstance(provider, OfflineProvider):
-            # E22-03: a pre-flight estimate from the payload sizes; contacts nothing.
-            estimate = estimate_scan(
-                payload_sizes(payloads),
-                provider_settings,
-            )
-            _log.info(
-                "llm_preflight_estimate",
-                provider=provider_id,
-                triage_requests=estimate.requests,
-                input_tokens=estimate.input_tokens,
-                output_tokens=estimate.output_tokens,
-                cost_usd=estimate.cost_usd,
-                summary=estimate.describe(),
-            )
+        provider = build_provider(
+            provider_id, provider_settings, model=ctx.config.llm.model, llm=ctx.config.llm
+        )
+        estimate = (
+            None
+            if isinstance(provider, OfflineProvider)
+            else _announce_estimate(ctx, provider_settings, payloads)
+        )
         verdicts: list[CandidateVerdict] = []
         with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
             egress, expand = opened
@@ -377,9 +392,22 @@ class LlmReviewStage:
             **counts.as_dict(),
             usage=managed.budget.summary(),
             retries=managed.retries,
+            adjusted=managed.adjusted,
             cache=_cache_state(llm.cache, no_send=ctx.no_send, fresh_names=fresh_names),
         )
-        _write_usage(ctx, provider.id, managed.budget.summary(), managed.retries)
+        _write_usage(
+            ctx.state_dir,
+            str(ctx.scan_id),
+            {
+                "provider": provider.id,
+                "retries": managed.retries,
+                "adjusted": managed.adjusted,
+                "over_budget": counts.over_budget,
+                "follow_ups_over_budget": counts.follow_ups_over_budget,
+                "estimate": estimate,
+                **managed.budget.summary(),
+            },
+        )
         ctx.artefacts.put(keys.VERDICTS_RAW, verdicts)
 
 
@@ -402,21 +430,7 @@ class SummaryOutcome:
     ledger_seq: int | None = None
 
 
-def summarise_scan(ctx: RunContext, facts: SummaryFacts) -> SummaryOutcome:
-    """``summarise_facts`` inside a scan: its settings, ledger, consent and dry-run flag."""
-    if ctx.state_dir is None:
-        raise RuntimeError("the summarise call needs the state directory of the ledger")
-    return summarise_facts(
-        facts,
-        settings=ctx.config,
-        state_dir=ctx.state_dir,
-        scan_id=ctx.scan_id,
-        consent=ctx.consent,
-        dry_run=ctx.no_send,
-    )
-
-
-def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
+def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the call
     facts: SummaryFacts,
     *,
     settings: Settings,
@@ -424,6 +438,7 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
     scan_id: str,
     consent: ConsentDecision | None,
     dry_run: bool = False,
+    within_scan: bool = False,
 ) -> SummaryOutcome:
     """Ask the selected provider for the executive summary of ``facts`` (E23-02, E30-03).
 
@@ -433,6 +448,9 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
     call. Used by the report stage of a scan and by ``codekavach report`` on a stored scan, whose
     caller passes the consent it obtained. Every failure is a reason code, never an exception:
     the caller falls back to the template summary.
+
+    ``within_scan`` says the call belongs to the scan that is running: it then counts against what
+    the review left of ``llm.budget`` and is added to the scan's usage.
     """
     llm = settings.llm
     if not llm.enabled:
@@ -442,7 +460,7 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
     except FactLineRejectedError as error:
         return SummaryOutcome(None, str(error))
     provider_id, provider_settings = llm.selected_provider()
-    provider = build_provider(provider_id, provider_settings, model=llm.model)
+    provider = build_provider(provider_id, provider_settings, model=llm.model, llm=llm)
     task = build_task("summarise", version=llm.prompt_version)
     shingles = prompt_shingles(task.rubric_text())
     module, attribute = SESSION_FACTORY
@@ -465,7 +483,12 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
             max_retries=llm.max_retries,
             state_dir=state_dir,
         )
-        request = provider.prepare(task, payload)
+        if within_scan:
+            managed.budget.resume(read_usage(state_dir, scan_id))
+        try:
+            request = provider.prepare(task, payload)
+        except PromptTooLarge:
+            return SummaryOutcome(None, LLM_PROMPT_TOO_LARGE)
         respond = (
             (lambda r=request: provider.respond(r))
             if isinstance(provider, OfflineProvider)
@@ -481,6 +504,10 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
             static_text=task.static_text(payload),
             wait_seconds=float(llm.timeout_seconds),
         )
+    if within_scan and not isinstance(provider, OfflineProvider):
+        _write_usage(state_dir, scan_id, managed.budget.summary())
+    if result.error_kind == BUDGET_EXHAUSTED:
+        return SummaryOutcome(None, LLM_BUDGET_EXHAUSTED)
     if result.kind == "blocked":
         return SummaryOutcome(None, EGRESS_BLOCKED, result.block_code, result.ledger_seq)
     if result.kind != "answered":
@@ -493,6 +520,8 @@ def summarise_facts(  # noqa: PLR0911 - one return per outcome of the call
             check_text(piece, shingles=shingles)
     except OutputRejected as rejected:
         return SummaryOutcome(None, rejected.reason, ledger_seq=result.ledger_seq)
+    except ProviderTruncated:
+        return SummaryOutcome(None, LLM_OUTPUT_TRUNCATED, ledger_seq=result.ledger_seq)
     except (ProviderError, ValueError):
         return SummaryOutcome(None, LLM_OUTPUT_INVALID, ledger_seq=result.ledger_seq)
     if not isinstance(answer, SummariseAnswer):

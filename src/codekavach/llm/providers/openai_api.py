@@ -6,11 +6,20 @@ Owning epic: E22.
   message and ``text.format`` set to a strict JSON schema. It is the default for kind ``openai``
   and the wire format of the ``agentrouter`` preset (``options.wire_api = "responses"``).
 * ``OpenAIChatProvider``: ``POST <base>/chat/completions`` with a system and a user message and
-  ``response_format`` set to a strict JSON schema (``options.structured_mode = "json_object"``
-  asks for any JSON object instead, for servers without schema support). It serves kind
-  ``openai`` with ``options.wire_api = "chat"``, ``openai-compatible`` (vLLM, LM Studio, Ollama's
-  ``/v1``, OpenRouter), ``litellm`` and ``xai``.
-* ``AzureOpenAIProvider``: Chat Completions on an Azure deployment, keyed with ``api-key``.
+  ``response_format`` set to a strict JSON schema. It serves kind ``openai`` with
+  ``options.wire_api = "chat"``, ``openai-compatible`` (vLLM, LM Studio, Ollama's ``/v1``,
+  OpenRouter), ``litellm`` and ``xai``.
+* ``AzureOpenAIProvider`` and ``AzureResponsesProvider``: the same two APIs on an Azure resource,
+  keyed with ``api-key``.
+
+``options.structured_mode`` pins ``json_object`` (any JSON object, with the schema stated in the
+prompt) or ``prompt`` (no output format at all) for a server without schema support; unpinned, the
+lifecycle steps down once by itself when a server refuses the schema.
+
+**Output limit.** Reasoning models take ``max_completion_tokens`` and refuse ``max_tokens``; many
+compatible servers know only ``max_tokens``. OpenAI, Azure and xAI therefore get the first name and
+the generic kinds the second, and a refusal that names either field is answered with the other.
+``temperature`` is sent only when the operator set it, because reasoning models refuse it.
 
 The answer text lives in ``output[].content[].text`` of a ``message`` item (Responses) or in
 ``choices[0].message.content`` (Chat); ``extract_content`` reads both, and a ``refusal`` part or
@@ -20,11 +29,14 @@ field raises ``ProviderRefused``.
 from typing import Any, ClassVar, Final
 
 from codekavach.config.models.llm import ProviderKind
-from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
+from codekavach.llm.providers.base import ProviderCapabilities, StructuredMode
 from codekavach.llm.providers.http import HttpProvider, schema_name
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import ReviewTask
 
 AZURE_DEFAULT_API_VERSION: Final = "2024-10-21"
+MAX_TOKENS: Final = "max_tokens"
+MAX_COMPLETION_TOKENS: Final = "max_completion_tokens"
 _STRICT_MODES: Final = (
     StructuredMode.JSON_SCHEMA,
     StructuredMode.JSON_OBJECT,
@@ -47,30 +59,41 @@ class OpenAIResponsesProvider(HttpProvider):
         """``<base>/responses``."""
         return f"{self._base}/responses"
 
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
         """Instructions, one user message and a strict schema; not streamed, not stored."""
         document: dict[str, Any] = {
             "model": self._model,
-            "instructions": system,
+            "instructions": self.system_text(task, system, request),
             "input": [{"role": "user", "content": prompt}],
-            "text": {
+            "max_output_tokens": request.max_output_tokens,
+            "stream": False,
+            "store": False,
+        }
+        if request.structured_mode == StructuredMode.JSON_SCHEMA:
+            document["text"] = {
                 "format": {
                     "type": "json_schema",
                     "name": schema_name(task),
                     "strict": True,
                     "schema": task.output_schema(),
                 }
-            },
-            "max_output_tokens": self._max_tokens,
-            "stream": False,
-            "store": False,
-        }
-        if self._temperature is not None:
-            document["temperature"] = self._temperature
-        effort = self._options.get("reasoning_effort")
-        if isinstance(effort, str) and effort:
-            document["reasoning"] = {"effort": effort}
+            }
+        elif request.structured_mode == StructuredMode.JSON_OBJECT:
+            document["text"] = {"format": {"type": "json_object"}}
+        if request.temperature is not None:
+            document["temperature"] = request.temperature
+        if request.reasoning_effort is not None:
+            document["reasoning"] = {"effort": request.reasoning_effort}
         return document
+
+
+class CompatibleResponsesProvider(OpenAIResponsesProvider):
+    """The Responses API of a compatible server or a LiteLLM proxy; the key is optional."""
+
+    kind: ClassVar[ProviderKind] = ProviderKind.OPENAI_COMPATIBLE
+    needs_key: ClassVar[bool] = False
 
 
 class OpenAIChatProvider(HttpProvider):
@@ -84,39 +107,46 @@ class OpenAIChatProvider(HttpProvider):
         structured_modes=_STRICT_MODES,
     )
     needs_key: ClassVar[bool] = False
+    has_two_limit_fields: ClassVar[bool] = True
+    # The output-limit field this service expects, and the one to try when it refuses that.
+    limit_field: ClassVar[str] = MAX_TOKENS
 
     def url(self) -> str:
         """``<base>/chat/completions``."""
         return f"{self._base}/chat/completions"
 
-    def _response_format(self, task: ReviewTask) -> dict[str, Any]:
-        mode = str(self._options.get("structured_mode", StructuredMode.JSON_SCHEMA))
-        if mode == StructuredMode.JSON_OBJECT:
-            return {"type": "json_object"}
-        if mode != StructuredMode.JSON_SCHEMA:
-            raise ProviderError("structured_mode_not_supported")
-        return {
-            "type": "json_schema",
-            "json_schema": {
-                "name": schema_name(task),
-                "strict": True,
-                "schema": task.output_schema(),
-            },
-        }
-
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
         """A system and a user message with a strict ``response_format``; not streamed."""
-        return {
+        limit = self.limit_field
+        if request.other_limit_field:
+            limit = MAX_TOKENS if limit == MAX_COMPLETION_TOKENS else MAX_COMPLETION_TOKENS
+        document: dict[str, Any] = {
             "model": self._model,
             "messages": [
-                {"role": "system", "content": system},
+                {"role": "system", "content": self.system_text(task, system, request)},
                 {"role": "user", "content": prompt},
             ],
-            "response_format": self._response_format(task),
-            "max_tokens": self._max_tokens,
-            "temperature": 0.0 if self._temperature is None else self._temperature,
+            limit: request.max_output_tokens,
             "stream": False,
         }
+        if request.structured_mode == StructuredMode.JSON_SCHEMA:
+            document["response_format"] = {
+                "type": "json_schema",
+                "json_schema": {
+                    "name": schema_name(task),
+                    "strict": True,
+                    "schema": task.output_schema(),
+                },
+            }
+        elif request.structured_mode == StructuredMode.JSON_OBJECT:
+            document["response_format"] = {"type": "json_object"}
+        if request.temperature is not None:
+            document["temperature"] = request.temperature
+        if request.reasoning_effort is not None:
+            document["reasoning_effort"] = request.reasoning_effort
+        return document
 
 
 class OpenAIHostedChatProvider(OpenAIChatProvider):
@@ -124,6 +154,7 @@ class OpenAIHostedChatProvider(OpenAIChatProvider):
 
     kind: ClassVar[ProviderKind] = ProviderKind.OPENAI
     needs_key: ClassVar[bool] = True
+    limit_field: ClassVar[str] = MAX_COMPLETION_TOKENS
 
 
 class XaiProvider(OpenAIChatProvider):
@@ -131,6 +162,13 @@ class XaiProvider(OpenAIChatProvider):
 
     kind: ClassVar[ProviderKind] = ProviderKind.XAI
     needs_key: ClassVar[bool] = True
+    limit_field: ClassVar[str] = MAX_COMPLETION_TOKENS
+
+
+class XaiResponsesProvider(OpenAIResponsesProvider):
+    """xAI's Responses endpoint (``options.wire_api = "responses"``)."""
+
+    kind: ClassVar[ProviderKind] = ProviderKind.XAI
 
 
 class LiteLlmProvider(OpenAIChatProvider):
@@ -144,6 +182,7 @@ class AzureOpenAIProvider(OpenAIChatProvider):
 
     kind: ClassVar[ProviderKind] = ProviderKind.AZURE_OPENAI
     needs_key: ClassVar[bool] = True
+    limit_field: ClassVar[str] = MAX_COMPLETION_TOKENS
 
     def url(self) -> str:
         """``<base>/openai/deployments/<deployment>/chat/completions?api-version=<v>``."""
@@ -158,3 +197,31 @@ class AzureOpenAIProvider(OpenAIChatProvider):
         if self._key is None:
             return {}
         return {"api-key": self._key.get_secret_value()}
+
+
+class AzureResponsesProvider(OpenAIResponsesProvider):
+    """The Responses API of an Azure OpenAI resource (``options.wire_api = "responses"``).
+
+    Azure serves it below ``/openai/v1``, where the ``model`` of the body is the deployment name
+    and no API version is needed; ``api_version`` is added to the URL only when it is configured.
+    """
+
+    kind: ClassVar[ProviderKind] = ProviderKind.AZURE_OPENAI
+
+    def url(self) -> str:
+        """``<base>/openai/v1/responses``."""
+        version = self._settings.api_version
+        query = f"?api-version={version}" if version else ""
+        return f"{self._base}/openai/v1/responses{query}"
+
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
+        """The Responses body, addressed to the deployment."""
+        document = super().body(task, system, prompt, request)
+        document["model"] = self._settings.azure_deployment or self._model
+        return document
+
+    def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
+        """Azure keys go in ``api-key``."""
+        return AzureOpenAIProvider.auth_headers(self, method, url, body)  # type: ignore[arg-type]

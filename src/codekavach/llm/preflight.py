@@ -1,0 +1,111 @@
+"""The pre-flight estimate: how many requests a scan plans, and how large they are (E22-03).
+
+Owning epic: E22.
+
+The estimate is made from the payloads the privacy stage prepared, before the first request goes,
+and contacts nothing. It counts what the settings can ask for: one combined review or one triage
+request per candidate, one more for each consensus sample, the follow-up tasks for every candidate
+they may run for (a follow-up runs only for a finding the model confirms, so this is an upper
+figure), and the executive summary when the report asks a model for it. Not counted are retries,
+context rounds, answers served from the cache and the hidden reasoning of a model, which is billed
+as output.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from codekavach.config import Settings
+from codekavach.config.models.llm import BudgetSettings, ProviderSettings
+from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.payload import SanitisedPayload
+from codekavach.llm.budget import Estimate, PlannedCalls, estimate_scan
+from codekavach.llm.providers.request import RequestSettings
+from codekavach.llm.review import (
+    AUTHZ_CWES,
+    COMBINED_TASK,
+    DISCOVERY_STRATEGY,
+    TRIAGE_TASK,
+    TaskQuota,
+)
+from codekavach.llm.tasks import build_task
+from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
+from codekavach.llm.tasks.templated import TemplatedTask
+
+PRIOR_ANSWER_BYTES: Final = 2000  # an earlier answer quoted in a follow-up prompt
+SUMMARY_FACTS_BYTES: Final = 2000  # the counts and names the executive summary is written from
+FOLLOW_UPS: Final = ("explain", "remediate", "classify")
+
+
+@dataclass(frozen=True, slots=True)
+class Preflight:
+    """The estimate of a scan and the first limit of ``llm.budget`` it would reach."""
+
+    estimate: Estimate
+    limit: str | None
+
+
+def _first_limit(estimate: Estimate, limits: BudgetSettings) -> str | None:
+    cost = estimate.cost_usd
+    for name, limit, wanted in (
+        ("max_requests", limits.max_requests, estimate.requests),
+        ("max_total_input_tokens", limits.max_total_input_tokens, estimate.input_tokens),
+        ("max_total_output_tokens", limits.max_total_output_tokens, estimate.output_tokens),
+        ("max_cost_usd", limits.max_cost_usd, cost),
+        ("max_cost_usd_per_day", limits.max_cost_usd_per_day, cost),
+    ):
+        if limit is not None and wanted is not None and wanted > limit:
+            return name
+    return None
+
+
+def preflight(
+    payloads: Sequence[SanitisedPayload], settings: Settings, provider: ProviderSettings
+) -> Preflight:
+    """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``."""
+    llm = settings.llm
+    room = RequestSettings.resolve(provider, llm).max_output_tokens
+    enabled = {task.value for task in llm.tasks}
+    code = [each for each in payloads if each.level is not PrivacyLevel.L4]
+    abstract = [each for each in payloads if each.level is PrivacyLevel.L4]
+    combined = llm.combined_review(provider)
+    quota = TaskQuota({name.value: share for name, share in llm.task_shares.items()}, len(payloads))
+
+    def task_of(name: str) -> TemplatedTask:
+        examples = llm.few_shot_examples if llm.few_shot else 0
+        return build_task(name, version=llm.prompt_version, few_shot_limit=examples)
+
+    def calls(name: str, chosen: Sequence[SanitisedPayload], extra: int = 0) -> PlannedCalls:
+        task = task_of(name)
+        # ``len`` of the wrapped text counts characters without exposing them (I2)
+        sizes = tuple(
+            sum(len(piece) for piece in task.static_text(payload)) + len(payload.text) + extra
+            for payload in chosen
+        )
+        return PlannedCalls(sizes, min(task.max_output_tokens_hint, room))
+
+    planned: list[PlannedCalls] = []
+    for name, chosen in (
+        (COMBINED_TASK if combined else TRIAGE_TASK, code),
+        (ABSTRACT_TASK, abstract),
+    ):
+        if chosen:
+            planned.extend([calls(name, chosen)] * llm.consensus)
+
+    # the combined answer already holds the impact and the fix; the follow-ups are for the others
+    follow_ups = {name: [] if combined else code for name in FOLLOW_UPS}
+    follow_ups["discover"] = [
+        each for each in code if each.facts and each.facts.strategy == DISCOVERY_STRATEGY
+    ]
+    follow_ups["authz"] = [
+        each for each in code if each.facts and AUTHZ_CWES.intersection(each.facts.cwe)
+    ]
+    for name, wanted in follow_ups.items():
+        if name in enabled and (chosen := [each for each in wanted if quota.take(name)]):
+            planned.append(calls(name, chosen, PRIOR_ANSWER_BYTES))
+    if settings.reporting.narrative.mode == "llm_assisted":
+        summarise = task_of("summarise")
+        size = len(summarise.rubric_text()) + SUMMARY_FACTS_BYTES
+        planned.append(PlannedCalls((size,), min(summarise.max_output_tokens_hint, room)))
+    estimate = estimate_scan(planned, provider)
+    return Preflight(estimate, _first_limit(estimate, llm.budget))

@@ -25,28 +25,27 @@ from typing import Any, Final
 
 from codekavach.config.errors import SecretResolutionError
 from codekavach.config.keys import resolve_provider_key
-from codekavach.config.models.llm import ProviderKind, ProviderSettings
+from codekavach.config.models.llm import LLMSettings, ProviderKind, ProviderSettings
 from codekavach.llm.providers.anthropic_api import AnthropicProvider
-from codekavach.llm.providers.base import (
-    LLMProvider,
-    ProviderCapabilities,
-    ProviderError,
-    StructuredMode,
-)
+from codekavach.llm.providers.base import LLMProvider, ProviderCapabilities, ProviderError
 from codekavach.llm.providers.bedrock import BedrockProvider
 from codekavach.llm.providers.gemini_api import GeminiProvider, VertexProvider
-from codekavach.llm.providers.http import HttpProvider
+from codekavach.llm.providers.http import HttpProvider, choose_strategy
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.providers.ollama import OllamaProvider
 from codekavach.llm.providers.openai_api import (
     AzureOpenAIProvider,
+    AzureResponsesProvider,
+    CompatibleResponsesProvider,
     LiteLlmProvider,
     OpenAIChatProvider,
     OpenAIHostedChatProvider,
     OpenAIResponsesProvider,
     XaiProvider,
+    XaiResponsesProvider,
 )
 from codekavach.llm.providers.replay import ReplayProvider
+from codekavach.llm.providers.request import RequestSettings
 
 PROVIDERS_GROUP: Final = "codekavach.providers"
 
@@ -132,8 +131,16 @@ def load_provider_metadata() -> Mapping[str, ProviderMetadata]:
     return MappingProxyType({kind.value: row for kind, row in _METADATA.items()})
 
 
-# The kinds whose adapter reads ``options.wire_api`` (see ``_openai`` and ``_compatible``).
-_WIRE_CHOICE: Final = frozenset({ProviderKind.OPENAI, ProviderKind.OPENAI_COMPATIBLE})
+# The kinds whose adapter reads ``options.wire_api`` (see ``_openai`` and ``_http``).
+_WIRE_CHOICE: Final = frozenset(
+    {
+        ProviderKind.OPENAI,
+        ProviderKind.OPENAI_COMPATIBLE,
+        ProviderKind.LITELLM,
+        ProviderKind.XAI,
+        ProviderKind.AZURE_OPENAI,
+    }
+)
 
 
 def wire_format(settings: ProviderSettings) -> str:
@@ -142,7 +149,7 @@ def wire_format(settings: ProviderSettings) -> str:
     return f"openai-{chosen}" if chosen else _METADATA[settings.kind].wire_format
 
 
-Builder = Callable[[str, ProviderSettings, Any], LLMProvider]
+Builder = Callable[[str, ProviderSettings, Any, RequestSettings], LLMProvider]
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,40 +165,51 @@ class AdapterSpec:
         """The spec itself: the plugin registry calls what an entry point names."""
         return self
 
-    def build(self, provider_id: str, settings: ProviderSettings, key: Any) -> LLMProvider:
-        """The adapter for ``settings``."""
-        return self.builder(provider_id, settings, key)
+    def build(
+        self,
+        provider_id: str,
+        settings: ProviderSettings,
+        key: Any,
+        request: RequestSettings | None = None,
+    ) -> LLMProvider:
+        """The adapter for ``settings``; without ``request`` the provider's own options apply."""
+        return self.builder(
+            provider_id, settings, key, request or RequestSettings.resolve(settings)
+        )
 
 
-def _openai(provider_id: str, settings: ProviderSettings, key: Any) -> LLMProvider:
-    wire = str(settings.options.get("wire_api", "responses"))
-    if wire == "chat":
-        return OpenAIHostedChatProvider(provider_id, settings, api_key=key)
-    if wire != "responses":
-        raise ProviderError("wire_api_not_supported")
-    return OpenAIResponsesProvider(provider_id, settings, api_key=key)
+def _http(cls: type[HttpProvider], responses: type[HttpProvider] | None = None) -> Builder:
+    """Builds ``cls``, or ``responses`` when ``options.wire_api`` asks for the Responses API."""
 
-
-def _http(cls: type[HttpProvider]) -> Builder:
-    def build(provider_id: str, settings: ProviderSettings, key: Any) -> LLMProvider:
-        return cls(provider_id, settings, api_key=key)
+    def build(
+        provider_id: str, settings: ProviderSettings, key: Any, request: RequestSettings
+    ) -> LLMProvider:
+        wire = settings.options.get("wire_api")
+        if wire is not None and responses is None:
+            raise ProviderError("wire_api_not_supported")
+        chosen = responses if wire == "responses" and responses is not None else cls
+        return chosen(provider_id, settings, api_key=key, request=request)
 
     return build
 
 
-def _compatible(provider_id: str, settings: ProviderSettings, key: Any) -> LLMProvider:
-    if str(settings.options.get("wire_api", "chat")) == "responses":
-        return OpenAIResponsesProvider(provider_id, settings, api_key=key)
-    return OpenAIChatProvider(provider_id, settings, api_key=key)
+def _openai(
+    provider_id: str, settings: ProviderSettings, key: Any, request: RequestSettings
+) -> LLMProvider:
+    chat = settings.options.get("wire_api") == "chat"
+    cls = OpenAIHostedChatProvider if chat else OpenAIResponsesProvider
+    return cls(provider_id, settings, api_key=key, request=request)
 
 
 def _spec(kind: ProviderKind, capabilities: ProviderCapabilities, builder: Builder) -> AdapterSpec:
     return AdapterSpec(kind, capabilities, builder, f"{PROVIDERS_GROUP}:{kind.value}")
 
 
-def _local(cls: Any) -> Builder:
-    def build(provider_id: str, settings: ProviderSettings, key: Any) -> LLMProvider:
-        provider: LLMProvider = cls(provider_id, settings)
+def _offline(cls: Any) -> Builder:
+    def build(
+        provider_id: str, settings: ProviderSettings, key: Any, request: RequestSettings
+    ) -> LLMProvider:
+        provider: LLMProvider = cls(provider_id, settings, request=request)
         return provider
 
     return build
@@ -199,12 +217,22 @@ def _local(cls: Any) -> Builder:
 
 openai_spec = _spec(ProviderKind.OPENAI, OpenAIResponsesProvider.capabilities, _openai)
 openai_compatible_spec = _spec(
-    ProviderKind.OPENAI_COMPATIBLE, OpenAIChatProvider.capabilities, _compatible
+    ProviderKind.OPENAI_COMPATIBLE,
+    OpenAIChatProvider.capabilities,
+    _http(OpenAIChatProvider, CompatibleResponsesProvider),
 )
-xai_spec = _spec(ProviderKind.XAI, XaiProvider.capabilities, _http(XaiProvider))
-litellm_spec = _spec(ProviderKind.LITELLM, LiteLlmProvider.capabilities, _http(LiteLlmProvider))
+xai_spec = _spec(
+    ProviderKind.XAI, XaiProvider.capabilities, _http(XaiProvider, XaiResponsesProvider)
+)
+litellm_spec = _spec(
+    ProviderKind.LITELLM,
+    LiteLlmProvider.capabilities,
+    _http(LiteLlmProvider, CompatibleResponsesProvider),
+)
 azure_openai_spec = _spec(
-    ProviderKind.AZURE_OPENAI, AzureOpenAIProvider.capabilities, _http(AzureOpenAIProvider)
+    ProviderKind.AZURE_OPENAI,
+    AzureOpenAIProvider.capabilities,
+    _http(AzureOpenAIProvider, AzureResponsesProvider),
 )
 anthropic_spec = _spec(
     ProviderKind.ANTHROPIC, AnthropicProvider.capabilities, _http(AnthropicProvider)
@@ -212,9 +240,9 @@ anthropic_spec = _spec(
 gemini_spec = _spec(ProviderKind.GEMINI, GeminiProvider.capabilities, _http(GeminiProvider))
 vertex_spec = _spec(ProviderKind.VERTEX, VertexProvider.capabilities, _http(VertexProvider))
 bedrock_spec = _spec(ProviderKind.BEDROCK, BedrockProvider.capabilities, _http(BedrockProvider))
-ollama_spec = _spec(ProviderKind.OLLAMA, OllamaProvider.capabilities, _local(OllamaProvider))
-mock_spec = _spec(ProviderKind.MOCK, MockProvider.capabilities, _local(MockProvider))
-replay_spec = _spec(ProviderKind.REPLAY, ReplayProvider.capabilities, _local(ReplayProvider))
+ollama_spec = _spec(ProviderKind.OLLAMA, OllamaProvider.capabilities, _http(OllamaProvider))
+mock_spec = _spec(ProviderKind.MOCK, MockProvider.capabilities, _offline(MockProvider))
+replay_spec = _spec(ProviderKind.REPLAY, ReplayProvider.capabilities, _offline(ReplayProvider))
 
 BUILTIN_SPECS: Final = (
     anthropic_spec,
@@ -268,9 +296,13 @@ def resolve_key(provider_id: str, settings: ProviderSettings) -> Any:
 
 
 def build_adapter(
-    provider_id: str, settings: ProviderSettings, *, model: str | None = None
+    provider_id: str,
+    settings: ProviderSettings,
+    *,
+    model: str | None = None,
+    llm: LLMSettings | None = None,
 ) -> LLMProvider:
-    """The adapter for ``settings`` (with ``model`` overriding the configured one).
+    """The adapter for ``settings`` under the global ``llm`` settings (``model`` overrides).
 
     Raises:
         ProviderError: no adapter for the kind (``adapter_unavailable``), a missing key or
@@ -281,17 +313,19 @@ def build_adapter(
         raise ProviderError("adapter_unavailable")
     if model is not None:
         settings = settings.model_copy(update={"model": model})
-    return spec.build(provider_id, settings, resolve_key(provider_id, settings))
+    request = RequestSettings.resolve(settings, llm)
+    return spec.build(provider_id, settings, resolve_key(provider_id, settings), request)
 
 
-def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = None) -> str:
-    """The structured-output mode to use: the strongest supported, or ``pinned`` if supported.
-
-    Raises:
-        ProviderError: ``pinned`` is not a mode this adapter supports.
-    """
-    if pinned is None:
-        return capabilities.best_structured_mode
-    if pinned not in StructuredMode.ORDER or pinned not in capabilities.structured_modes:
-        raise ProviderError(f"structured_mode_not_supported {pinned}")
-    return pinned
+__all__ = [
+    "BUILTIN_SPECS",
+    "REGISTRY",
+    "AdapterSpec",
+    "DuplicateAdapterError",
+    "ProviderMetadata",
+    "build_adapter",
+    "build_registry",
+    "choose_strategy",
+    "load_provider_metadata",
+    "resolve_key",
+]

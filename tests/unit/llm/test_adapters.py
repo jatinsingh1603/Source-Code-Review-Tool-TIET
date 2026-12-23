@@ -21,8 +21,7 @@ from codekavach.config.models.llm import (
     preset_hosts,
 )
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
-from codekavach.core.models.text import SanitisedText
-from codekavach.llm.budget import ScanBudget, estimate_scan, prices_for
+from codekavach.llm.budget import ScanBudget, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
 from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession, retry_after
 from codekavach.llm.providers.anthropic_api import AnthropicProvider
@@ -62,7 +61,7 @@ from codekavach.llm.selection import (
     select_provider,
     settings_for_provider,
 )
-from codekavach.llm.stages import concurrency, payload_sizes
+from codekavach.llm.stages import concurrency
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.session import Dispatch
 from tests.support.factories import make_payload, make_verdict
@@ -148,7 +147,7 @@ def test_wire_specifics() -> None:
     anthropic = ADAPTERS["anthropic"]().prepare(TASK, payload())
     assert anthropic.url == "https://api.anthropic.com/v1/messages"
     assert anthropic.headers["anthropic-version"] and "x-api-key" in anthropic.headers
-    assert json.loads(anthropic.body)["tool_choice"]["type"] == "tool"
+    assert json.loads(anthropic.body)["output_config"]["format"]["type"] == "json_schema"
     gemini = ADAPTERS["gemini"]().prepare(TASK, payload())
     assert gemini.url.endswith("/models/m-1:generateContent") and "x-goog-api-key" in gemini.headers
     vertex = ADAPTERS["vertex"]().prepare(TASK, payload())
@@ -270,9 +269,11 @@ def test_two_adapters_for_one_kind_name_both_entry_points() -> None:
 
 def test_choose_strategy() -> None:
     assert choose_strategy(OpenAIResponsesProvider.capabilities) == StructuredMode.JSON_SCHEMA
-    assert choose_strategy(AnthropicProvider.capabilities) == StructuredMode.TOOL
-    with pytest.raises(ProviderError, match="json_schema"):
-        choose_strategy(AnthropicProvider.capabilities, StructuredMode.JSON_SCHEMA)
+    assert choose_strategy(AnthropicProvider.capabilities) == StructuredMode.JSON_SCHEMA
+    pinned = choose_strategy(AnthropicProvider.capabilities, StructuredMode.FORCED_TOOL)
+    assert pinned == StructuredMode.FORCED_TOOL
+    with pytest.raises(ProviderError, match="json_object"):
+        choose_strategy(AnthropicProvider.capabilities, StructuredMode.JSON_OBJECT)
 
 
 def test_selection_rules(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -379,10 +380,11 @@ def test_a_429_with_retry_after_is_retried_after_that_delay() -> None:
     assert (result.status, fake.calls, sleeps) == (200, 2, [2.0])
 
 
-def test_a_400_is_not_retried() -> None:
-    fake = FakeSession(Dispatch("answered", status=400))
+@pytest.mark.parametrize("status", [401, 403, 404, 409, 413])
+def test_a_client_error_the_adapter_cannot_answer_is_final(status: int) -> None:
+    fake = FakeSession(Dispatch("answered", status=status))
     sleeps: list[float] = []
-    assert send(managed(fake, sleeps)).status == 400
+    assert send(managed(fake, sleeps)).status == status
     assert (fake.calls, sleeps) == (1, [])
 
 
@@ -428,6 +430,7 @@ def test_the_cache_key_changes_with_model_prompt_and_sample() -> None:
         CacheKey("openai", "h", "m2", "triage", "v1", "abc", "f" * 64),
         CacheKey("openai", "h", "m", "triage", "v2", "abc", "f" * 64),
         CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64, sample=1),
+        CacheKey("openai", "h", "m", "triage", "v1", "abc", "f" * 64, settings="temperature=1"),
     ):
         assert changed.digest != base.digest
 
@@ -444,13 +447,6 @@ def test_retry_after_parsing() -> None:
     assert retry_after({"Retry-After": "3"}) == 3.0
     assert retry_after({"retry-after": "9999"}) == 60.0
     assert retry_after({"retry-after": "Wed, 21 Oct 2015 07:28:00 GMT"}) is None
-
-
-def test_estimate_says_cost_unknown_without_prices() -> None:
-    unknown = estimate_scan([1000, 2000], settings("openai"))
-    assert unknown.cost_usd is None and "cost unknown" in unknown.describe()
-    priced = settings("openai", options={"price_input_per_mtok": 1.0, "price_output_per_mtok": 2.0})
-    assert estimate_scan([1000], priced).cost_usd is not None
 
 
 def test_settings_for_provider_adds_the_builtin_and_rejects_an_unknown_id(
@@ -563,11 +559,3 @@ def test_a_serial_provider_only_raises_the_request_timeout() -> None:
     assert request_timeout(longer, router).llm.timeout_seconds == 900
     plain = ProviderSettings.model_validate({"kind": "mock"})
     assert request_timeout(base, plain) is base
-
-
-def test_the_preflight_estimate_reads_the_real_payload_size() -> None:
-    text = SanitisedText("x = 1\n" * 2000)
-    sizes = payload_sizes([make_payload(text=text, line_map=())])
-
-    assert sizes == [len("x = 1\n" * 2000)]
-    assert sizes[0] > len(str(text).encode("utf-8")) * 100

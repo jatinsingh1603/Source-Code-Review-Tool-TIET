@@ -208,7 +208,7 @@ class LLMProvider(Protocol):
     def parse(self, raw: RawResponse) -> LLMVerdict: ...
 ```
 
-Sending is done by the egress transport, not by the provider. Adapters: LiteLLM, Anthropic, OpenAI, Google Gemini, xAI, AWS Bedrock, Azure OpenAI, Ollama, generic OpenAI-compatible (vLLM, SGLang, LM Studio), `mock` (deterministic, for tests and demos), `replay` (recorded cassettes, for CI), and a local CLI bridge for subscription-based tools.
+Sending is done by the egress transport, not by the provider. An adapter is built from the effective request settings (the provider's options, then `llm`), refuses a prompt that does not fit the context window, and can rebuild a request once after the provider refused a setting or cut the answer off; the rebuilt request passes the guard and the ledger like any other. Adapters: LiteLLM, Anthropic, OpenAI, Google Gemini, xAI, AWS Bedrock, Azure OpenAI, Ollama, generic OpenAI-compatible (vLLM, SGLang, LM Studio), `mock` (deterministic, for tests and demos), `replay` (recorded cassettes, for CI), and a local CLI bridge for subscription-based tools.
 
 Review tasks: `triage` (true or false positive with reasoning), `discover` (find issues in a hotspot slice), `explain` (impact narrative), `remediate` (guidance and a secure example in pseudonym space), `classify` (CWE), `summarise` (executive summary from aggregated, non-code facts). A task may answer `needs_context`; the privacy layer then builds a wider payload, which goes through the same guard (section 7.1).
 

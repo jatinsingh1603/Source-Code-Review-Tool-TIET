@@ -6,18 +6,18 @@ Every provider kind CodeKavach knows, the wire format its adapter speaks, and ho
 
 | kind | name | wire format | local | key | structured output | verification |
 |------|------|-------------|-------|-----|-------------------|--------------|
-| `anthropic` | Anthropic | anthropic-messages | no | yes | tool, prompt | verified offline (request building and recorded envelopes) |
+| `anthropic` | Anthropic | anthropic-messages | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
 | `azure-openai` | Azure OpenAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
-| `bedrock` | AWS Bedrock | bedrock-converse | no | yes | tool, prompt | verified offline (request building and recorded envelopes) |
+| `bedrock` | AWS Bedrock | bedrock-converse | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
 | `cli-bridge` | Local CLI bridge | subprocess | yes | no | - | no adapter in this build |
-| `gemini` | Google Gemini | gemini-generate-content | no | yes | json_schema, prompt | verified offline (request building and recorded envelopes) |
+| `gemini` | Google Gemini | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `litellm` | LiteLLM proxy | openai-chat | no | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `mock` | Mock (offline) | none | yes | no | json_schema | verified offline (request building and recorded envelopes) |
-| `ollama` | Ollama (native) | ollama-chat | yes | no | json_schema, prompt | verified offline (request building and recorded envelopes) |
+| `ollama` | Ollama (native) | ollama-chat | yes | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `openai` | OpenAI | openai-responses | no | yes | json_schema, json_object, prompt | verified against a live endpoint |
 | `openai-compatible` | OpenAI-compatible server | openai-chat | no | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `replay` | Replay (recorded) | none | yes | no | json_schema | verified offline (request building and recorded envelopes) |
-| `vertex` | Google Vertex AI | gemini-generate-content | no | yes | json_schema, prompt | verified offline (request building and recorded envelopes) |
+| `vertex` | Google Vertex AI | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `xai` | xAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 
 ## Retention notes

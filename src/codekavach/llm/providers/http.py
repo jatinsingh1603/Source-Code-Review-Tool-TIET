@@ -18,24 +18,40 @@ complete response; every adapter sets the vendor's non-streaming form and a test
 **Keys live in headers only.** The key is a ``SecretStr`` resolved when the adapter is built; it
 goes into the ``authorization``-style header of the prepared request, whose ``repr`` shows no
 header, and is never put into a body, a URL or a log line.
+
+**One request, and at most one other.** ``prepare`` builds the request the settings ask for. It
+also gives the request an ``adjust`` function that builds the one other request a provider's
+answer can call for: without a field the provider refused, in the next weaker structured-output
+mode, or with more room after a cut-off answer. The lifecycle decides whether to send it, and it
+goes through the guard, the ledger and the budget like any other request.
+
+**A prompt that does not fit is not sent.** The size of the body is checked against the model's
+context window (``options.context_window`` overrides the adapter's figure); too little room for the
+answer the task needs is ``PromptTooLarge``.
 """
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
+from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
 from pydantic import SecretStr
 
-from codekavach.config.models.llm import ProviderKind, ProviderSettings
+from codekavach.config.models.llm import ProviderKind, ProviderSettings, ReasoningEffort
 from codekavach.core.models.payload import SanitisedPayload, require_sanitised
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.providers.base import (
+    Adjustment,
     PreparedRequest,
+    PromptTooLarge,
     ProviderCapabilities,
     ProviderError,
     RawResponse,
+    StructuredMode,
     parse_response,
 )
+from codekavach.llm.providers.request import RequestSettings, estimate_tokens
 from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
 
 SYSTEM_PROMPT: Final = (
@@ -44,8 +60,33 @@ SYSTEM_PROMPT: Final = (
 )
 TOOL_NAME: Final = "record_verdict"
 TOOL_DESCRIPTION: Final = "Record the security verdict for the code under review."
+TOOL_INSTRUCTION: Final = (
+    "Give your answer by calling the record_verdict tool exactly once, and write nothing else."
+)
+SCHEMA_INSTRUCTION: Final = (
+    "Answer with exactly one JSON object and nothing else. It must match this JSON Schema:"
+)
 HEADER_OPTION_PREFIX: Final = "header:"
-DEFAULT_MAX_OUTPUT_TOKENS: Final = 4096
+DEFAULT_ANSWER_TOKENS: Final = 1500  # for a task that does not say how much room it needs
+_LIMIT_FIELDS: Final = frozenset({"max_tokens", "max_completion_tokens"})
+
+
+def schema_text(task: ReviewTask) -> str:
+    """The answer schema as the task reports it in its static text, for use inside a string."""
+    return json.dumps(task.output_schema(), sort_keys=True, separators=(",", ":"))
+
+
+def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = None) -> str:
+    """The structured-output mode to use: the strongest supported, or ``pinned`` if supported.
+
+    Raises:
+        ProviderError: ``pinned`` is not a mode this adapter supports.
+    """
+    if pinned is None:
+        return capabilities.best_structured_mode
+    if pinned not in StructuredMode.ORDER or pinned not in capabilities.structured_modes:
+        raise ProviderError(f"structured_mode_not_supported {pinned}")
+    return pinned
 
 
 def canonical_json(document: Mapping[str, Any]) -> bytes:
@@ -79,6 +120,11 @@ class HttpProvider:
     kind: ClassVar[ProviderKind]
     capabilities: ProviderCapabilities
     needs_key: ClassVar[bool] = True
+    # The reasoning-effort levels the wire format has a word for.
+    efforts: ClassVar[frozenset[str]] = frozenset(level.value for level in ReasoningEffort)
+    # The mode to try when the provider refuses a mode; other modes step down ``ORDER`` by one.
+    weaker_modes: ClassVar[Mapping[str, str]] = MappingProxyType({})
+    has_two_limit_fields: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -87,6 +133,7 @@ class HttpProvider:
         *,
         api_key: SecretStr | None = None,
         model: str | None = None,
+        request: RequestSettings | None = None,
     ) -> None:
         chosen = model or settings.model
         if chosen is None:
@@ -108,15 +155,14 @@ class HttpProvider:
             for name, value in options.items()
             if name.startswith(HEADER_OPTION_PREFIX)
         }
-        tokens = options.get("max_output_tokens", DEFAULT_MAX_OUTPUT_TOKENS)
-        self._max_tokens = (
-            int(tokens) if isinstance(tokens, int | float) else DEFAULT_MAX_OUTPUT_TOKENS
-        )
-        temperature = options.get("temperature")
-        self._temperature: float | None = (
-            float(temperature)
-            if isinstance(temperature, int | float) and not isinstance(temperature, bool)
-            else None
+        wanted = request or RequestSettings.resolve(settings)
+        if wanted.reasoning_effort is not None and wanted.reasoning_effort not in self.efforts:
+            raise ProviderError(f"reasoning_effort_not_supported {wanted.reasoning_effort}")
+        self._pinned = wanted.structured_mode is not None
+        self._request = replace(
+            wanted,
+            structured_mode=choose_strategy(self.capabilities, wanted.structured_mode),
+            context_window=wanted.context_window or self.capabilities.context_window,
         )
 
     @property
@@ -130,9 +176,19 @@ class HttpProvider:
         """The endpoint URL of one request."""
         raise NotImplementedError
 
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
-        """The vendor body around ``prompt``."""
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
+        """The vendor body around ``prompt`` with the settings of ``request``."""
         raise NotImplementedError
+
+    def system_text(self, task: ReviewTask, system: str, request: RequestSettings) -> str:
+        """``system`` with what the structured-output mode has to state in words."""
+        if request.structured_mode == StructuredMode.TOOL:
+            return f"{system}\n\n{TOOL_INSTRUCTION}"
+        if request.structured_mode in {StructuredMode.JSON_OBJECT, StructuredMode.PROMPT}:
+            return f"{system}\n\n{SCHEMA_INSTRUCTION}\n{schema_text(task)}"
+        return system
 
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
         """The authentication headers (bearer token unless a subclass says otherwise)."""
@@ -146,7 +202,25 @@ class HttpProvider:
         """The request for ``payload``; does not send."""
         payload = require_sanitised(payload, entry=f"{self.id}.prepare")
         system, prompt = render(task, payload)
-        body = canonical_json(self.body(task, system, prompt))
+        return self._build(task, payload, (system, prompt), self._request)
+
+    def _build(
+        self,
+        task: ReviewTask,
+        payload: SanitisedPayload,
+        text: tuple[str, str],
+        wanted: RequestSettings,
+    ) -> PreparedRequest:
+        """The request with ``wanted``, its output limit lowered to what the window leaves."""
+        body = canonical_json(self.body(task, *text, wanted))
+        input_tokens = estimate_tokens(len(body))
+        room = (wanted.context_window or self.capabilities.context_window) - input_tokens
+        needed = getattr(task, "max_output_tokens_hint", DEFAULT_ANSWER_TOKENS)
+        if room < min(needed, wanted.max_output_tokens):
+            raise PromptTooLarge("prompt_exceeds_context_window")
+        if room < wanted.max_output_tokens:
+            wanted = replace(wanted, max_output_tokens=room)
+            body = canonical_json(self.body(task, *text, wanted))
         url = self.url()
         headers = {
             "content-type": "application/json",
@@ -154,6 +228,17 @@ class HttpProvider:
             **self._extra_headers,
             **self.auth_headers("POST", url, body),
         }
+
+        def adjust(change: Adjustment) -> PreparedRequest | None:
+            other = self._adjusted(wanted, change)
+            if other is None:
+                return None
+            try:
+                built = self._build(task, payload, text, other)
+            except PromptTooLarge:  # a weaker mode states the schema in the prompt
+                return None
+            return None if built.body == body else built
+
         return PreparedRequest(
             provider=self.id,
             model=self._model,
@@ -166,7 +251,44 @@ class HttpProvider:
             prompt_version=task.prompt_version,
             prompt_hash=task.prompt_hash,
             candidate_id=str(payload.candidate_id),
+            static_text=self.static_text(),
+            input_tokens=input_tokens,
+            output_limit=wanted.max_output_tokens,
+            settings_key=wanted.key,
+            adjust=adjust,
         )
+
+    def _adjusted(self, sent: RequestSettings, change: Adjustment) -> RequestSettings | None:
+        """The settings to try after ``change``, or ``None`` when nothing else is worth sending.
+
+        A refused request loses exactly the settings the answer names. When it names none of them
+        the structured-output mode is the likely cause, so the next weaker one is tried, without
+        the optional settings. A mode the operator pinned stays as it is.
+        """
+        if change.reason == "truncated":
+            return sent.with_more_output()
+        named = change.named
+        other = sent
+        if "temperature" in named:
+            other = replace(other, temperature=None)
+        if "effort" in named:
+            other = replace(other, reasoning_effort=None)
+        if self.has_two_limit_fields and named & _LIMIT_FIELDS:
+            other = replace(other, other_limit_field=not sent.other_limit_field)
+        if other != sent:
+            return other
+        if named & _LIMIT_FIELDS:
+            return None  # the output limit itself was refused; another mode would not change it
+        mode = sent.structured_mode if self._pinned else self._weaker(str(sent.structured_mode))
+        return replace(sent, structured_mode=mode, temperature=None, reasoning_effort=None)
+
+    def _weaker(self, mode: str) -> str:
+        if mode in self.weaker_modes:
+            return self.weaker_modes[mode]
+        order: list[str] = [
+            m for m in StructuredMode.ORDER if m in self.capabilities.structured_modes
+        ]
+        return order[min(order.index(mode) + 1, len(order) - 1)]
 
     def parse(self, raw: RawResponse) -> LLMVerdict:
         """The verdict in ``raw``."""
@@ -174,4 +296,4 @@ class HttpProvider:
 
     def static_text(self) -> tuple[str, ...]:
         """Fixed text this adapter adds to every body; none of it derives from client code."""
-        return (SYSTEM_PROMPT, TOOL_NAME, TOOL_DESCRIPTION)
+        return (SYSTEM_PROMPT, TOOL_NAME, TOOL_DESCRIPTION, TOOL_INSTRUCTION, SCHEMA_INSTRUCTION)

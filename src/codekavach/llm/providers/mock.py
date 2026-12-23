@@ -36,6 +36,7 @@ from codekavach.llm.providers.base import (
     chat_body,
     parse_response,
 )
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
 from codekavach.llm.tasks.mock_answers import mock_answer, mock_triage
 
@@ -57,8 +58,15 @@ class MockProvider:
         structured_modes=(StructuredMode.JSON_SCHEMA,),
     )
 
-    def __init__(self, provider_id: str = "mock", settings: ProviderSettings | None = None) -> None:
+    def __init__(
+        self,
+        provider_id: str = "mock",
+        settings: ProviderSettings | None = None,
+        *,
+        request: RequestSettings | None = None,
+    ) -> None:
         self.id = provider_id
+        self._request = request or RequestSettings()
         self._model = (settings.model if settings and settings.model else None) or "mock-1"
 
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest:
@@ -70,8 +78,9 @@ class MockProvider:
             model=self._model,
             prompt=prompt,
             schema=task.output_schema(),
-            temperature=0.0,
-            max_tokens=1024,
+            temperature=self._request.temperature,
+            max_tokens=self._request.max_output_tokens,
+            reasoning_effort=self._request.reasoning_effort,
             extra={"metadata": self._metadata(task.name, facts.cwe, payload)},
         )
         return PreparedRequest(

@@ -2,12 +2,23 @@
 
 Owning epic: E22.
 
-``POST <base>/v1/messages`` with ``x-api-key`` and ``anthropic-version``. Structured output uses a
-forced tool call: the verdict schema is the ``input_schema`` of one tool, ``record_verdict``, and
-``tool_choice`` names it, so the answer arrives as the ``input`` object of a ``tool_use`` content
-block, which ``extract_content`` reads. ``stop_reason = "refusal"`` raises ``ProviderRefused``.
+``POST <base>/v1/messages`` with ``x-api-key`` and ``anthropic-version``. The verdict schema goes
+into ``output_config.format``, which every model on sale accepts, and the answer is the text of the
+reply. Two tool routes can be pinned with ``options.structured_mode``:
+
+* ``tool`` offers one tool, ``record_verdict``, with a strict input schema and
+  ``tool_choice: auto``, and the prompt asks for the call;
+* ``forced_tool`` names the tool in ``tool_choice``, for models older than structured outputs.
+  Current Claude models answer 400 to a forced tool.
+
+When a model refuses the schema route the lifecycle tries the forced tool once, and the other way
+round, so both generations are reviewed without configuration. ``temperature`` is sent only when
+the operator set it: current models refuse a request that carries one. A ``refusal`` stop reason
+raises ``ProviderRefused`` and ``max_tokens`` raises ``ProviderTruncated``.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
 from codekavach.config.models.llm import ProviderKind
@@ -17,45 +28,81 @@ from codekavach.llm.providers.http import (
     TOOL_NAME,
     HttpProvider,
 )
+from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.tasks.base import ReviewTask
 
 ANTHROPIC_VERSION: Final = "2023-06-01"
+CLAUDE_MODES: Final = (
+    StructuredMode.JSON_SCHEMA,
+    StructuredMode.TOOL,
+    StructuredMode.FORCED_TOOL,
+    StructuredMode.PROMPT,
+)
+# A model that refuses one of these takes the other: the forced tool is what models from before
+# structured outputs understand, and what the models after them refuse.
+CLAUDE_WEAKER_MODES: Final = MappingProxyType(
+    {
+        StructuredMode.JSON_SCHEMA: StructuredMode.FORCED_TOOL,
+        StructuredMode.TOOL: StructuredMode.FORCED_TOOL,
+        StructuredMode.FORCED_TOOL: StructuredMode.TOOL,
+    }
+)
+CLAUDE_EFFORTS: Final = frozenset({"low", "medium", "high", "xhigh", "max"})
 
 
 class AnthropicProvider(HttpProvider):
-    """Anthropic Messages with a forced tool call for the verdict."""
+    """Anthropic Messages with the verdict schema as the output format."""
 
     kind: ClassVar[ProviderKind] = ProviderKind.ANTHROPIC
     capabilities = ProviderCapabilities(
         structured_output=True,
         context_window=200_000,
         tool_calling=True,
-        structured_modes=(StructuredMode.TOOL, StructuredMode.PROMPT),
+        structured_modes=CLAUDE_MODES,
     )
+    efforts: ClassVar[frozenset[str]] = CLAUDE_EFFORTS
+    weaker_modes: ClassVar[Mapping[str, str]] = CLAUDE_WEAKER_MODES
 
     def url(self) -> str:
         """``<base>/v1/messages`` (a base that already ends in ``/v1`` is accepted)."""
         base = self._base[: -len("/v1")] if self._base.endswith("/v1") else self._base
         return f"{base}/v1/messages"
 
-    def body(self, task: ReviewTask, system: str, prompt: str) -> dict[str, Any]:
-        """System text, one user message and the forced ``record_verdict`` tool; not streamed."""
-        return {
+    def body(
+        self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
+    ) -> dict[str, Any]:
+        """System text, one user message and the verdict schema; not streamed."""
+        mode = request.structured_mode
+        document: dict[str, Any] = {
             "model": self._model,
-            "max_tokens": self._max_tokens,
-            "system": system,
+            "max_tokens": request.max_output_tokens,
+            "system": self.system_text(task, system, request),
             "messages": [{"role": "user", "content": prompt}],
-            "tools": [
-                {
-                    "name": TOOL_NAME,
-                    "description": TOOL_DESCRIPTION,
-                    "input_schema": task.output_schema(),
-                }
-            ],
-            "tool_choice": {"type": "tool", "name": TOOL_NAME},
-            "temperature": 0.0 if self._temperature is None else self._temperature,
             "stream": False,
         }
+        output: dict[str, Any] = {}
+        if mode == StructuredMode.JSON_SCHEMA:
+            output["format"] = {"type": "json_schema", "schema": task.output_schema()}
+        elif mode in {StructuredMode.TOOL, StructuredMode.FORCED_TOOL}:
+            tool: dict[str, Any] = {
+                "name": TOOL_NAME,
+                "description": TOOL_DESCRIPTION,
+                "input_schema": task.output_schema(),
+            }
+            forced = mode == StructuredMode.FORCED_TOOL
+            if not forced:
+                tool["strict"] = True
+            document["tools"] = [tool]
+            document["tool_choice"] = (
+                {"type": "tool", "name": TOOL_NAME} if forced else {"type": "auto"}
+            )
+        if request.reasoning_effort is not None:
+            output["effort"] = request.reasoning_effort
+        if output:
+            document["output_config"] = output
+        if request.temperature is not None:
+            document["temperature"] = request.temperature
+        return document
 
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
         """``x-api-key`` and the API version header."""

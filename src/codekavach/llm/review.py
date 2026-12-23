@@ -67,13 +67,16 @@ from codekavach.llm.defence.spotlight import (
     datamark,
     make_delimiters,
 )
+from codekavach.llm.lifecycle import BUDGET_EXHAUSTED
 from codekavach.llm.providers.base import (
     LLMProvider,
     OfflineProvider,
     PreparedRequest,
+    PromptTooLarge,
     ProviderError,
     ProviderParseError,
     ProviderRefused,
+    ProviderTruncated,
     ProviderUnavailable,
     RawResponse,
     extract_content,
@@ -131,6 +134,7 @@ class _Bound:
         self.variant_hash = hashlib.sha256(material.encode("utf-8")).hexdigest()
         self.name = task.name
         self.prompt_version = task.prompt_version
+        self.max_output_tokens_hint = task.max_output_tokens_hint
 
     @property
     def prompt_hash(self) -> str:
@@ -195,6 +199,10 @@ class ReviewCounts:
     context_closed: int = 0
     injection_suspected: int = 0
     calls: int = 0
+    over_budget: int = 0  # candidates left without a verdict because a limit was reached
+    follow_ups_over_budget: int = 0  # verdicts kept without the follow-up the budget refused
+    truncated: int = 0
+    prompt_too_large: int = 0
     repaired: int = 0
     refused: int = 0
     mentions_dropped: int = 0
@@ -269,6 +277,9 @@ def answer_text(provider: LLMProvider, raw: RawResponse) -> str:
 
 HALTED: Final = "halted"
 TOO_LONG: Final = "too_long"
+OVER_BUDGET: Final = "over_budget"
+TRUNCATED: Final = "truncated"
+PROMPT_TOO_LARGE: Final = "prompt_too_large"
 CANARY_LEAK: Final = "canary_in_output"
 
 
@@ -419,7 +430,7 @@ class Reviewer:
                 _log.info("llm_output_reask", attempt=attempt + 1)
         return None, "invalid"
 
-    def _triage_attempt(  # noqa: PLR0911 - one return per outcome of the call
+    def _triage_attempt(  # noqa: PLR0911, PLR0912 - one return per outcome of the call
         self,
         payload: SanitisedPayload,
         facts: CandidateFacts,
@@ -446,6 +457,12 @@ class Reviewer:
             self.counts.rejected += 1
             _log.warning("llm_defence_block", code=BOUNDARY_FORGERY)
             return None, "invalid"
+        except PromptTooLarge:
+            # part of the prompt would be cut off by the model: nothing is sent
+            self.counts.prompt_too_large += 1
+            return None, PROMPT_TOO_LARGE
+        if result.kind == "failed" and result.error_kind == BUDGET_EXHAUSTED:
+            return None, OVER_BUDGET
         if result.kind == "blocked":
             self.counts.blocked += 1
             return None, "blocked"
@@ -475,6 +492,11 @@ class Reviewer:
         except ProviderRefused:
             self.counts.refused += 1
             return None, "refused"
+        except ProviderTruncated as error:
+            # the lifecycle already asked again with more room; the same limit would cut it again
+            self.counts.truncated += 1
+            _log.info("llm_output_truncated", task=name, reason=error.reason)
+            return None, TRUNCATED
         except ProviderUnavailable as error:
             # an HTTP error, not a bad answer: asking again would only re-send the payload
             self.counts.answered -= 1
@@ -598,9 +620,11 @@ class Reviewer:
         bound = _Bound(task, prior=prior, canary=self._canary, mark=self._defence.mark)
         try:
             _, result = self._dispatch(bound, payload)
-        except (PromptBoundaryError, BoundaryForgery):
+        except (PromptBoundaryError, BoundaryForgery, PromptTooLarge):
             return None
         if result.kind != "answered":
+            if result.error_kind == BUDGET_EXHAUSTED:
+                self.counts.follow_ups_over_budget += 1
             return None
         answer: BaseModel | None = None
         try:
@@ -637,6 +661,7 @@ class Reviewer:
             sample, failure = self._triage_once(payload, facts, perspective, first, rounds=rounds)
             if sample is None:
                 if index == 0 or failure == "blocked":
+                    self.counts.over_budget += failure == OVER_BUDGET
                     return Outcome(failure=failure or "dry_run")
                 continue
             if index == 0 and not abstract:
