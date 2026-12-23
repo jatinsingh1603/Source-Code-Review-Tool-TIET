@@ -80,6 +80,9 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_SERVER_SCAN_ISOLATION",
         "CODEKAVACH_SERVER_VAULT_KEY_REFS",
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE",
+        # E22: the built-in ollama provider (OLLAMA_HOST holds its address)
+        "CODEKAVACH_OLLAMA_MODEL",
+        "CODEKAVACH_OLLAMA_TRUST_TIER",
         # Test-harness switches exported by CI for the whole job
         "CODEKAVACH_PERF_FACTOR",
         "CODEKAVACH_TEST_NETWORK",
@@ -165,6 +168,13 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
             "Server: the secret references a tenant's vault key may name (comma-separated)."
         ),
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE": "Secret: vault passphrase of the server.",
+        "CODEKAVACH_OLLAMA_MODEL": (
+            "Model of the built-in ollama provider, which exists when OLLAMA_HOST is set too."
+        ),
+        "CODEKAVACH_OLLAMA_TRUST_TIER": (
+            "Trust tier of the built-in ollama provider: local when its container is on this "
+            "machine; unset, a server elsewhere is private."
+        ),
         "CODEKAVACH_PERF_FACTOR": "Test harness: multiplier for performance budgets.",
         "CODEKAVACH_TEST_NETWORK": "Test harness: allow tests marked network to open sockets.",
         "CODEKAVACH_UPDATE_GOLDEN": "Test harness: rewrite golden files instead of comparing.",

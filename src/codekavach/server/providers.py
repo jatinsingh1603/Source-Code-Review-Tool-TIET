@@ -18,6 +18,7 @@ from codekavach.core.log import get_logger
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
+    from codekavach.config.models.llm import ProviderSettings
 
 _log = get_logger("codekavach.server.providers")
 
@@ -28,24 +29,20 @@ NAMES: Final = {
     "openai": "OpenAI",
     "anthropic": "Anthropic",
     "gemini": "Google Gemini",
-    "ollama": "Ollama (local)",
+    "ollama": "Ollama",
 }
 
 
+# Labels of ``codekavach.llm.providers.registry.wire_format`` values.
 WIRE: Final = {
-    "anthropic": "Anthropic Messages API",
-    "openai": "OpenAI Chat Completions",
-    "azure-openai": "Azure OpenAI Chat Completions",
-    "openai-compatible": "OpenAI-compatible Chat Completions",
-    "litellm": "OpenAI-compatible Chat Completions (LiteLLM)",
-    "gemini": "Google Gemini generateContent",
-    "vertex": "Vertex AI generateContent",
-    "xai": "xAI Chat Completions",
-    "bedrock": "Amazon Bedrock Converse",
-    "ollama": "Ollama /api/chat",
-    "mock": "in process (no network)",
-    "replay": "recorded answers (no network)",
-    "cli-bridge": "local CLI bridge",
+    "anthropic-messages": "Anthropic Messages API",
+    "openai-responses": "OpenAI Responses API",
+    "openai-chat": "OpenAI-compatible Chat Completions",
+    "gemini-generate-content": "Google Gemini generateContent",
+    "bedrock-converse": "Amazon Bedrock Converse",
+    "ollama-chat": "Ollama /api/chat",
+    "none": "in process (no network)",
+    "subprocess": "local CLI bridge",
 }
 
 
@@ -63,14 +60,22 @@ def _secret_state(ref: str, settings: "Settings") -> bool:
     return key_state(ref) == "set"
 
 
-def wire_format(kind: str, options: Any) -> str:
-    """The request protocol an adapter of ``kind`` speaks (``wire_api`` option first)."""
-    wire_api = options.get("wire_api") if isinstance(options, dict) else None
-    if wire_api == "responses":
-        return "OpenAI Responses API"
-    if wire_api == "chat":
-        return "OpenAI-compatible Chat Completions"
-    return WIRE.get(kind, kind)
+def wire_label(provider: "ProviderSettings") -> str:
+    """The request protocol of the adapter this provider is served by, in words."""
+    from codekavach.llm.providers.registry import wire_format  # noqa: PLC0415
+
+    found = wire_format(provider)
+    return WIRE.get(found, found)
+
+
+def offered_models(provider: "ProviderSettings", default: str | None) -> list[str]:
+    """The default model, then those of ``options.models`` (comma-separated), each once.
+
+    A provider option holds one value, not a list, so several models are one string.
+    """
+    listed = str(provider.options.get("models", "")).split(",")
+    names = [default or "", *(name.strip() for name in listed)]
+    return list(dict.fromkeys(name for name in names if name))
 
 
 def _adapters(settings: "Settings") -> dict[str, Any]:
@@ -93,32 +98,39 @@ def _capabilities(adapter: Any) -> dict[str, Any]:
 
 
 def list_providers(settings: "Settings", default: str | None) -> list[dict[str, Any]]:
-    """One row per configured provider."""
+    """One row per configured provider, then each built-in one that is not enabled yet.
+
+    Such a row has ``configured`` false and a ``hint`` naming the variables to set.
+    """
     from codekavach.config import keys  # noqa: PLC0415
+    from codekavach.config.models.llm import (  # noqa: PLC0415
+        BUILTIN_PROVIDERS,
+        builtin_hint,
+        builtin_provider,
+    )
 
     adapters = _adapters(settings)
     rows = []
-    for provider_id, provider in settings.llm.providers.items():
+    enabled = settings.llm.providers
+    missing = {name: builtin_provider(name) for name in BUILTIN_PROVIDERS if name not in enabled}
+    for provider_id, provider in {**enabled, **missing}.items():
         kind = str(getattr(provider.kind, "value", provider.kind))
         refs = list(keys.effective_key_refs(kind, provider.api_key))
         states: list[dict[str, Any]] = []
         for ref in refs:
             found = key_state(ref)
             states.append({"ref": ref, "state": found, "present": found == "set"})
-        configured = not refs or any(item["present"] for item in states)
+        configured = provider_id in enabled and (
+            not refs or any(item["present"] for item in states)
+        )
         model = provider.model or settings.llm.model
-        options = dict(getattr(provider, "options", {}) or {})
-        models = [model] if model else []
-        for extra in options.get("models", []):
-            if isinstance(extra, str) and extra not in models:
-                models.append(extra)
         adapter = adapters.get(kind)
         rows.append(
             {
                 "id": provider_id,
                 "name": NAMES.get(provider_id, provider_id),
                 "kind": kind,
-                "models": models,
+                "models": offered_models(provider, model),
                 "default_model": model,
                 "local": not provider.is_remote,
                 "configured": configured,
@@ -126,8 +138,9 @@ def list_providers(settings: "Settings", default: str | None) -> list[dict[str, 
                 "host": provider.host,
                 "key_refs": refs,
                 "key_ref_status": states,
-                "wire": wire_format(kind, options),
-                "endpoint": str(provider.base_url) if provider.base_url else None,
+                "wire": wire_label(provider),
+                "endpoint": provider.endpoint,
+                "hint": builtin_hint(provider_id) if provider_id in missing else None,
                 "preset": provider.preset,
                 "adapter": adapter is not None or kind in {"mock", "replay"},
                 "default": provider_id == default,

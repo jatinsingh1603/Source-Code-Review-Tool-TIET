@@ -19,6 +19,8 @@ from codekavach.config.models.llm import (
     BUILTIN_PROVIDERS,
     PRESETS,
     ProviderSettings,
+    builtin_hint,
+    builtin_provider,
     key_available,
 )
 from codekavach.llm.providers.registry import REGISTRY, load_provider_metadata
@@ -101,14 +103,14 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
     """Every provider a run could use, as plain data for the API and the dashboard.
 
     One row per configured provider, plus each built-in provider that is not configured yet
-    (``configured`` false until its key variable is set). Rows carry no key material: only
-    whether a key reference resolves.
+    (``configured`` false, with a ``hint`` that names the variables to set). Rows carry no key
+    material: only whether a key reference resolves.
     """
     metadata = load_provider_metadata()
     providers = dict(settings.llm.providers)
     for builtin in BUILTIN_PROVIDERS:
         if builtin not in providers:
-            providers[builtin] = ProviderSettings.model_validate({"preset": builtin})
+            providers[builtin] = builtin_provider(builtin)
     default = resolve_default_provider(settings)
     rows: list[dict[str, Any]] = []
     for provider_id, provider in providers.items():
@@ -125,7 +127,12 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
                 "models": [provider.model] if provider.model else [],
                 "default_model": provider.model,
                 "local": not provider.is_remote,
-                "configured": provider.enabled and key_available(provider),
+                "configured": provider.enabled
+                and provider_id in settings.llm.providers
+                and key_available(provider),
+                "hint": None
+                if provider_id in settings.llm.providers
+                else builtin_hint(provider_id),
                 "enabled": provider.enabled,
                 "default": provider_id == default,
                 "host": provider.host,

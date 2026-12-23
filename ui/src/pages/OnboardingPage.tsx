@@ -546,7 +546,7 @@ export default function OnboardingPage() {
                 </label>
               </>
             )}
-            {provider && !provider.configured && level !== "L0" && <div className="banner warn sm">{provider.name} has no key configured. Choose another provider.</div>}
+            {provider && !provider.configured && level !== "L0" && <div className="banner warn sm">{provider.name} {provider.key_refs?.length ? "has no key configured" : "is not configured"}. Choose another provider.</div>}
           </div>
           <div className="note">
             <b>{t("onboardingPage.before_you_launch")}</b>

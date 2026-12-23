@@ -157,7 +157,7 @@ def test_unknown_disabled_and_adapterless_providers_exit_2(
     unknown = run(cli, project, "nope")
     assert unknown.exit_code == 2
     assert "error[unknown_provider]" in unknown.stderr
-    assert "exotic, lab, mock, primary, spare" in unknown.stderr
+    assert "exotic, lab, mock, ollama, primary, spare" in unknown.stderr
     disabled = run(cli, project, "spare")
     assert (disabled.exit_code, "error[provider_disabled]" in disabled.stderr) == (2, True)
     missing = run(cli, project, "exotic", "--accept-egress")

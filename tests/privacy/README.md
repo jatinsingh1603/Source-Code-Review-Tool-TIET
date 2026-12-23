@@ -14,7 +14,7 @@ Rules:
 
 | Invariant | What it says | Modules |
 |---|---|---|
-| I1 | Only the egress transport opens connections to model endpoints. | `test_i1_single_egress.py`, `test_cli_no_network.py`, `test_cli_static_imports.py`, `test_core_offline.py`, `test_network_blocked.py`, `test_secret_detectors_offline.py`, `test_import_purity.py`, `test_no_telemetry_deps.py` |
+| I1 | Only the egress transport opens connections to model endpoints. | `test_i1_single_egress.py`, `test_cli_no_network.py`, `test_cli_static_imports.py`, `test_core_offline.py`, `test_network_blocked.py`, `test_secret_detectors_offline.py`, `test_import_purity.py`, `test_no_telemetry_deps.py`, `test_provider_endpoints.py` |
 | I2 | The LLM layer sees sanitised payloads only. | `test_i2_static_guard.py`, `test_i2_payload_only.py`, `test_plan_structure.py`, `test_scoped_store.py`, `test_import_contracts.py` |
 | I3 | The vault and the salt stay local. | `test_vault_locality.py`, `test_exposure_no_plaintext.py`, `test_pipeline_salt_locality.py`, `test_state_file_modes.py`, `test_log_redaction_properties.py`, `test_ingest_remote_url.py` |
 | I4 | A broken privacy step fails closed, for that candidate only. | `test_i4_fail_closed.py`, `test_fail_closed_pipeline.py`, `test_timeout_fail_closed.py`, `test_egress_guard.py`, `test_redaction_invariants.py`, `test_context_loop.py` |

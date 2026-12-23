@@ -182,34 +182,24 @@ def _listed_providers(
     """Configured providers, then each built-in one not configured yet (flagged ``True``)."""
     from codekavach.config.models.llm import (  # noqa: PLC0415
         BUILTIN_PROVIDERS,
-        ProviderSettings,
+        builtin_provider,
     )
 
     listed = [(name, provider, False) for name, provider in settings.llm.providers.items()]
-    for builtin in BUILTIN_PROVIDERS:
-        if builtin not in settings.llm.providers:
-            preset = ProviderSettings.model_validate({"preset": builtin})
-            listed.append((builtin, preset, True))
-    return listed
-
-
-def builtin_key_hint(provider_id: str) -> str | None:
-    """How to enable a built-in provider that is not configured; ``None`` for any other id."""
-    from codekavach.config.models.llm import BUILTIN_PROVIDERS  # noqa: PLC0415
-
-    variable = BUILTIN_PROVIDERS.get(provider_id)
-    if variable is None:
-        return None
-    return (
-        f"set {variable} to the API key, or {variable}_FILE to the path of a file holding it; "
-        "the key value is never shown"
+    listed.extend(
+        (builtin, builtin_provider(builtin), True)
+        for builtin in BUILTIN_PROVIDERS
+        if builtin not in settings.llm.providers
     )
+    return listed
 
 
 def provider_rows(
     cli_ctx: CliContext, *, default: str | None, check_secrets: bool, include_disabled: bool
 ) -> list[dict[str, Any]]:
     """One JSON-ready row per configured provider."""
+    from codekavach.config.models.llm import builtin_hint  # noqa: PLC0415
+
     settings = cli_ctx.settings
     installed = adapters(settings)
     try:
@@ -229,7 +219,8 @@ def provider_rows(
         tier = provider.effective_trust_tier
         if builtin:
             # Not configured: shown so that it can be found, with the variable that enables it.
-            state, refs = "not-set", list(keys.effective_key_refs(kind, provider.api_key))
+            refs = list(keys.effective_key_refs(kind, provider.api_key))
+            state = "not-set" if refs else "not-required"
         else:
             state, refs = credential_state(provider, cli_ctx, check=check_secrets)
         adapter = installed.get(kind)
@@ -250,6 +241,7 @@ def provider_rows(
                 "capabilities": capabilities(adapter),
                 "default": provider_id == default,
                 "retention_note": metadata[kind].retention_note if kind in metadata else "",
+                "hint": builtin_hint(provider_id) if builtin else None,
             }
         )
     return rows
@@ -305,6 +297,9 @@ def _render_list(
         ]
         _print(console, text_table(columns, table))
         _print(console, [f"{row['id']}: {row['retention_note']}" for row in rows])
+        _print(
+            console, [f"{row['id']}: not configured; {row['hint']}" for row in rows if row["hint"]]
+        )
         if default is not None:
             console.print(
                 f'default: {default} (llm.default_provider = "{configured}")', markup=False
@@ -467,12 +462,16 @@ def preflight(
         BackendUnavailableError: no adapter for the provider's kind in this build (exit 2).
         PrivacyBlockError: ``remote_not_allowed`` or ``consent_required`` (exit 3).
     """
+    from codekavach.config.models.llm import builtin_hint, builtin_provider  # noqa: PLC0415
+
     llm = cli_ctx.settings.llm
     provider = llm.providers.get(provider_id)
-    if provider is None and (hint := builtin_key_hint(provider_id)) is not None:
+    if provider is None and (hint := builtin_hint(provider_id)) is not None:
+        needs_key = builtin_provider(provider_id).api_key is not None
+        missing = "its API key is" if needs_key else "its address and model are"
         raise UsageError(
-            f"provider '{provider_id}' is built in but its API key is not set",
-            code="credential_missing",
+            f"provider '{provider_id}' is built in but {missing} not set",
+            code="credential_missing" if needs_key else "provider_not_configured",
             hint=hint,
         )
     if provider is None:

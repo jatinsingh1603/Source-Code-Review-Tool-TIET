@@ -132,6 +132,16 @@ def load_provider_metadata() -> Mapping[str, ProviderMetadata]:
     return MappingProxyType({kind.value: row for kind, row in _METADATA.items()})
 
 
+# The kinds whose adapter reads ``options.wire_api`` (see ``_openai`` and ``_compatible``).
+_WIRE_CHOICE: Final = frozenset({ProviderKind.OPENAI, ProviderKind.OPENAI_COMPATIBLE})
+
+
+def wire_format(settings: ProviderSettings) -> str:
+    """The wire format the adapter built for ``settings`` speaks (a ``wire_format`` value)."""
+    chosen = settings.options.get("wire_api") if settings.kind in _WIRE_CHOICE else None
+    return f"openai-{chosen}" if chosen else _METADATA[settings.kind].wire_format
+
+
 Builder = Callable[[str, ProviderSettings, Any], LLMProvider]
 
 

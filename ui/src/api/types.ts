@@ -535,6 +535,8 @@ export interface ProviderInfo {
   wire?: string | null;
   endpoint?: string | null;
   preset?: string | null;
+  /** Built-in providers that are not enabled yet: which variables to set. */
+  hint?: string | null;
   key_ref_status?: { ref: string; state: string; present: boolean }[];
 }
 

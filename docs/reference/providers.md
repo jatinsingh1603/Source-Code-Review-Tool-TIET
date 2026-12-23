@@ -46,6 +46,7 @@ A provider entry with `preset = "<name>"` takes the preset's endpoint, model, ke
 | `anthropic` | `anthropic` | https://api.anthropic.com | - | kind default |
 | `gemini` | `gemini` | https://generativelanguage.googleapis.com/v1beta | - | kind default |
 | `lmstudio` | `openai-compatible` | http://127.0.0.1:1234/v1 | - | kind default |
+| `ollama` | `ollama` | http://127.0.0.1:11434 | - | kind default |
 | `ollama-openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | - | kind default |
 | `openai` | `openai` | https://api.openai.com/v1 | - | kind default |
 | `openrouter` | `openai-compatible` | https://openrouter.ai/api/v1 | - | env:OPENROUTER_API_KEY |
@@ -57,6 +58,7 @@ A provider entry with `preset = "<name>"` takes the preset's endpoint, model, ke
 These are present without configuration when named with `--provider <id>` (or as `llm.default_provider`) or when their key variable is set. `auto` never selects them.
 
 - `agentrouter`: key in `CODEKAVACH_AGENTROUTER_API_KEY`, or in the file named by `CODEKAVACH_AGENTROUTER_API_KEY_FILE`
+- `ollama`: key in `OLLAMA_HOST`, or in the file named by `OLLAMA_HOST_FILE`
 
 ## Conformance
 

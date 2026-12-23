@@ -7,19 +7,6 @@ import { useSession } from "@/app/session";
 import { fmtInt } from "@/lib/display";
 import { Button, Content, Empty, ErrorBanner, PageHeader, Skeleton, StatusDot, useToast } from "@/components/ui";
 
-const WIRE: Record<string, string> = {
-  mock: "internal",
-  replay: "recorded JSONL",
-  anthropic: "messages",
-  openai: "openai responses",
-  "openai-compatible": "openai-compatible",
-  ollama: "openai-compatible",
-  vllm: "openai-compatible",
-  gemini: "generateContent",
-  bedrock: "converse",
-  azure: "chat completions",
-};
-
 const CAP_LABEL: Record<string, string> = {
   structured_output: "Structured output",
   tool_calling: "Tool use",
@@ -120,7 +107,7 @@ export default function ProvidersPage() {
                       ? { tone: "ok" as const, label: `Healthy · ${h.latency_ms} ms` }
                       : { tone: "warn" as const, label: "Unreachable" }
                     : !p.configured
-                      ? { tone: "bad" as const, label: "Key missing" }
+                      ? { tone: "bad" as const, label: p.key_refs?.length ? "Key missing" : "Not configured" }
                       : { tone: "neutral" as const, label: "Not checked" };
               return (
                 <div key={p.id} className="card stack">
@@ -129,7 +116,7 @@ export default function ProvidersPage() {
                       <span className="provlogo">{logo(p.name)}</span>
                       <div>
                         <b>{p.name}</b>
-                        <div className="xs faint mono">wire: {p.wire ?? WIRE[p.kind] ?? p.kind}</div>
+                        <div className="xs faint mono">wire: {p.wire ?? p.kind}</div>
                       </div>
                     </div>
                     <span title={h && h !== "running" ? h.message : undefined}>
@@ -146,6 +133,7 @@ export default function ProvidersPage() {
                     ))}
                     {settings?.default_provider === p.id && <span className="chip fixed">{t("providersPage.default")}</span>}
                   </div>
+                  {p.hint && <p className="sub">To use this provider, {p.hint}.</p>}
                   <dl className="dl sm">
                     <dt>{t("providersPage.key")}</dt>
                     <dd>
@@ -163,7 +151,7 @@ export default function ProvidersPage() {
                           ))
                         : p.local
                           ? "Offline · no key"
-                          : "—"}
+                          : "None needed"}
                     </dd>
                     {p.models.length > 0 && (
                       <>

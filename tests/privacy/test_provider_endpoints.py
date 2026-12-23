@@ -13,7 +13,7 @@ from typing import Any
 
 import httpx
 import pytest
-from hypothesis import given
+from hypothesis import example, given
 from hypothesis import strategies as st
 
 import codekavach.llm.providers.probe as probe_module
@@ -135,7 +135,9 @@ def test_an_unchanged_preset_is_sent_without_listing_its_host() -> None:
     assert dispatch(configured(moved)) == ("provider_not_allowed", [])
 
 
-@pytest.mark.parametrize("region", ["x.evil.test/", "eu-west-1.evil.test", "a@b", "EU", "", "-"])
+@pytest.mark.parametrize(
+    "region", ["x.evil.test/", "eu-west-1.evil.test", "a@b", "EU", "-", "a--b"]
+)
 @pytest.mark.parametrize("kind", ["bedrock", "vertex"])
 def test_a_region_cannot_change_the_host(kind: str, region: str) -> None:
     fields: dict[str, Any] = (
@@ -148,13 +150,14 @@ def test_a_region_cannot_change_the_host(kind: str, region: str) -> None:
 
 
 @given(st.text(max_size=40))
+@example("eu-west-1\n")
 def test_no_accepted_region_leaves_the_vendor_domain(region: str) -> None:
     provider = ProviderSettings(kind=ProviderKind.BEDROCK, model="m", region=region)
     try:
         provider.check("p")
     except ValueError:
         return
-    assert provider.host == f"bedrock-runtime.{region}.amazonaws.com"
+    assert provider.host == f"bedrock-runtime.{provider.region}.amazonaws.com"
 
 
 def _guide_toml() -> dict[str, Any]:

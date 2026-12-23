@@ -172,7 +172,7 @@ export default function ScanLaunchPage() {
                 {list.map((x) => (
                   <option key={x.id} value={x.id} disabled={!x.configured} title={x.name}>
                     {shortProviderName(x.name)}
-                    {x.configured ? "" : " · no key"}
+                    {x.configured ? "" : x.key_refs?.length ? " · no key" : " · not configured"}
                   </option>
                 ))}
               </select>

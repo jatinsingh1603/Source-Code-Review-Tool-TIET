@@ -47,6 +47,7 @@ MISSING_FIELD = "[CK-CFG-033]"
 BAD_URL = "[CK-CFG-034]"
 AUTO = "auto"
 MOCK = "mock"
+_HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9_.-]{0,251}[a-z0-9])?\.?")
 MAX_MODEL_LENGTH = 200
 OLLAMA_DEFAULT_URL = "http://127.0.0.1:11434"
 
@@ -121,7 +122,7 @@ VENDOR_BASE_URLS: Final[Mapping[ProviderKind, str]] = MappingProxyType(
     }
 )
 # A region or location becomes part of a host name, so nothing but a region name may pass.
-_REGION = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){0,5}$")
+_REGION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
 _VERTEX_HOST = "aiplatform.googleapis.com"
 
 AGENTROUTER = "agentrouter"
@@ -200,20 +201,127 @@ PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
             "vllm", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:8000/v1", None,
             description="vLLM local server",
         ),
+        "ollama": ProviderPreset(
+            "ollama", ProviderKind.OLLAMA, OLLAMA_DEFAULT_URL, None, description="Ollama server",
+        ),
         "ollama-openai": ProviderPreset(
             "ollama-openai", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:11434/v1", None,
             description="Ollama through its OpenAI-compatible /v1 endpoint",
         ),
     }
 )  # fmt: skip
-# Built-in providers, by id, with the variable that holds their key. Such a provider is added from
-# its preset when it is named as ``default_provider`` (``--provider agentrouter``) or when its key
-# variable (or ``<VARIABLE>_FILE``, the path of a file holding the key) is set, unless an entry
-# with the same id is configured. ``auto`` never picks one: a key in the environment is not a
-# decision to send code to that provider.
+# Built-in providers, by id, with the variable that enables them. Such a provider is added from
+# its preset when it is named as ``default_provider`` (``--provider agentrouter``) or when its
+# variable is set, unless an entry with the same id is configured. For ``agentrouter`` the variable
+# holds the key (``<VARIABLE>_FILE`` names a file holding it); for ``ollama`` it holds the address,
+# and a model must be named too (``CODEKAVACH_OLLAMA_MODEL``). ``auto`` never picks one: a variable
+# in the environment is not a decision to send code to that provider.
+OLLAMA: Final = "ollama"
+OLLAMA_HOST_VARIABLE: Final = "OLLAMA_HOST"
+OLLAMA_MODEL_VARIABLE: Final = "CODEKAVACH_OLLAMA_MODEL"
+OLLAMA_TIER_VARIABLE: Final = "CODEKAVACH_OLLAMA_TRUST_TIER"
 BUILTIN_PROVIDERS: Final[Mapping[str, str]] = MappingProxyType(
-    {AGENTROUTER: "CODEKAVACH_AGENTROUTER_API_KEY"}
+    {AGENTROUTER: "CODEKAVACH_AGENTROUTER_API_KEY", OLLAMA: OLLAMA_HOST_VARIABLE}
 )
+
+
+_OLLAMA_PORTS: Final[Mapping[str, int]] = MappingProxyType({"http": 80, "https": 443})
+
+
+def ollama_base_url(raw: str) -> str | None:
+    """The URL that Ollama's own ``OLLAMA_HOST`` syntax means, or ``None`` when it is malformed.
+
+    As in Ollama: ``host``, ``host:port``, ``:port`` or a URL; the port is 11434 unless a scheme is
+    written, when it is that scheme's own. The server's listen address (``0.0.0.0``) means this
+    machine to a client.
+    """
+    text = raw.strip().strip("\"'")
+    scheme, separator, rest = text.partition("://")
+    if not separator:
+        scheme, rest = "http", text
+    scheme = scheme.lower()
+    if scheme not in _OLLAMA_PORTS:
+        return None
+    try:
+        parts = urlsplit(f"{scheme}://{rest}")
+        port = parts.port
+    except ValueError:
+        return None
+    if parts.username is not None or parts.query or parts.fragment:
+        return None
+    host = parts.hostname or "127.0.0.1"
+    address = _address(host)
+    if address is not None and address.is_unspecified:
+        host = "127.0.0.1"
+    elif address is None and not _HOST_NAME.fullmatch(host):
+        return None
+    if port is None:
+        port = _OLLAMA_PORTS[scheme] if separator else 11434
+    shown = f"[{host}]" if ":" in host else host
+    return f"{scheme}://{shown}:{port}{parts.path.rstrip('/')}"
+
+
+def _ollama_entry(env: Mapping[str, str]) -> dict[str, Any]:
+    """The settings of the built-in ``ollama`` provider for ``env``.
+
+    A model server that is not on this machine is ``private``: reachable over plain http only when
+    its host is on the egress allow-list and resolves to private addresses (ADR-0012). An https
+    address that is not private keeps the derived tier, which is ``public``. The operator may say
+    otherwise with ``CODEKAVACH_OLLAMA_TRUST_TIER`` (compose does: its container is on this
+    machine). The model is left out when none is known, which the settings model reports.
+    """
+    url = ollama_base_url(env.get(OLLAMA_HOST_VARIABLE, "")) or OLLAMA_DEFAULT_URL
+    entry: dict[str, Any] = {"preset": OLLAMA, "base_url": url}
+    if model := env.get(OLLAMA_MODEL_VARIABLE, "").strip():
+        entry["model"] = model
+    host = urlsplit(url).hostname
+    insecure = url.startswith("http://")
+    if not is_loopback_host(host):
+        entry["allow_insecure_http"] = insecure
+        if insecure or is_private_host(host or ""):
+            entry["trust_tier"] = TrustTier.PRIVATE
+    if tier := env.get(OLLAMA_TIER_VARIABLE, "").strip():
+        entry["trust_tier"] = tier
+    return entry
+
+
+def _builtin_entry(provider_id: str) -> dict[str, Any]:
+    return _ollama_entry(os.environ) if provider_id == OLLAMA else {"preset": provider_id}
+
+
+def _builtin_enabled(provider_id: str) -> bool:
+    """Whether the environment enables a built-in provider that nobody named.
+
+    An ``OLLAMA_HOST`` that is malformed, or set without a model, adds nothing: the variable
+    belongs to another program, so it must not stop CodeKavach from starting.
+    """
+    variable = BUILTIN_PROVIDERS[provider_id]
+    if provider_id == OLLAMA:
+        host = os.environ.get(variable, "").strip()
+        model = os.environ.get(OLLAMA_MODEL_VARIABLE, "").strip()
+        return bool(host and model and ollama_base_url(host))
+    return any(os.environ.get(name, "").strip() for name in (variable, f"{variable}_FILE"))
+
+
+def builtin_provider(provider_id: str) -> "ProviderSettings":
+    """A built-in provider as the environment describes it, whether or not it is enabled."""
+    return ProviderSettings.model_validate(_builtin_entry(provider_id))
+
+
+def builtin_hint(provider_id: str) -> str | None:
+    """How to enable a built-in provider that is not configured; ``None`` for any other id."""
+    variable = BUILTIN_PROVIDERS.get(provider_id)
+    if variable is None:
+        return None
+    if provider_id == OLLAMA:
+        return (
+            f"set {variable} to the address of the server and {OLLAMA_MODEL_VARIABLE} to a model "
+            "it has pulled"
+        )
+    return (
+        f"set {variable} to the API key, or {variable}_FILE to the path of a file holding it; "
+        "the key value is never shown"
+    )
 
 
 def _preset_key_ref(ref: str) -> str:
@@ -490,7 +598,7 @@ class ProviderSettings(SectionModel):
                         f"{MISSING_FIELD} {key}.options.{option} is required for kind {self.kind}"
                     )
         for name, region in (("region", self.region), ("options.location", self._location())):
-            if region is not None and not _REGION.match(region):
+            if region is not None and not _REGION.fullmatch(region):
                 raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
         if self.base_url is None:
             return
@@ -722,13 +830,14 @@ class LLMSettings(SectionModel):
         added = dict(providers)
         if MOCK not in added:
             added[MOCK] = {"kind": ProviderKind.MOCK}
-        for builtin, variable in BUILTIN_PROVIDERS.items():
+        for builtin in BUILTIN_PROVIDERS:
             if builtin in added:
                 continue
             named = value.get("default_provider") == builtin
-            keyed = os.environ.get(variable, "").strip() or os.environ.get(f"{variable}_FILE", "")
-            if named or keyed.strip():
-                added[builtin] = {"preset": builtin}
+            if named or _builtin_enabled(builtin):
+                added[builtin] = _builtin_entry(builtin)
+                if named and builtin == OLLAMA and value.get("model"):
+                    added[builtin].setdefault("model", value["model"])  # --model names it
         if len(added) == len(providers):
             return value
         return {**value, "providers": added}

@@ -471,6 +471,8 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_OIDC_DEFAULT_ROLE` | Server: role of an account made by a first OpenID sign-in. |
 | `CODEKAVACH_OIDC_ISSUER` | Server: https URL of the OpenID Connect issuer. |
 | `CODEKAVACH_OIDC_NAME` | Server: label of the OpenID Connect button. |
+| `CODEKAVACH_OLLAMA_MODEL` | Model of the built-in ollama provider, which exists when OLLAMA_HOST is set too. |
+| `CODEKAVACH_OLLAMA_TRUST_TIER` | Trust tier of the built-in ollama provider: local when its container is on this machine; unset, a server elsewhere is private. |
 | `CODEKAVACH_ORG_POLICY` | Organisation policy file, applied after any system policy. |
 | `CODEKAVACH_ORG_POLICY_PUBKEY` | Public key for organisation policy signatures. |
 | `CODEKAVACH_ORG_POLICY_SHA256` | SHA-256 that the organisation policy file must match. |

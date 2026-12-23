@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import ProvidersPage from "@/pages/ProvidersPage";
+import { renderPage, serveApi } from "./support/page";
+
+const ROW = {
+  id: "own",
+  name: "own",
+  kind: "openai",
+  models: ["a-1", "b-2"],
+  default_model: "a-1",
+  local: false,
+  configured: true,
+  key_refs: ["env:OPENAI_API_KEY"],
+  wire: "OpenAI Responses API",
+  endpoint: "https://api.openai.com/v1",
+};
+
+describe("Providers page", () => {
+  it("shows the wire format and the models the server reports", async () => {
+    await serveApi({ "GET /providers": [ROW] });
+    renderPage(<ProvidersPage />);
+    expect(await screen.findByText("wire: OpenAI Responses API")).toBeTruthy();
+    expect(screen.getByText("a-1 · b-2")).toBeTruthy();
+  });
+
+  it("says how to enable a built-in provider that has no key to miss", async () => {
+    const hint = "set OLLAMA_HOST to the address of the server and CODEKAVACH_OLLAMA_MODEL to a model it has pulled";
+    await serveApi({
+      "GET /providers": [{ ...ROW, id: "ollama", name: "Ollama", configured: false, key_refs: [], models: [], hint }],
+    });
+    renderPage(<ProvidersPage />);
+    expect(await screen.findByText(`To use this provider, ${hint}.`)).toBeTruthy();
+    expect(screen.getByText("Not configured")).toBeTruthy();
+    expect(screen.queryByText("Key missing")).toBeNull();
+  });
+});

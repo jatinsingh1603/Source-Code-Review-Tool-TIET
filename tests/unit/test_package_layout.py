@@ -389,6 +389,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.llm.consensus",
         "codekavach.config.check",
         "codekavach.config.constants",
+        "codekavach.config.endpoints",
         "codekavach.config.env_source",
         "codekavach.config.diagnostics",
         "codekavach.config.docgen",
