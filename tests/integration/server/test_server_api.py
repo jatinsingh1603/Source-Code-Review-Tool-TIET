@@ -382,8 +382,10 @@ def test_events_replay_until_done(
     )
     again = [int(line[4:]) for line in resumed.text.splitlines() if line.startswith("id: ")]
     assert again == ids[-2:]
-    # No source line of the fixture appears in the stream.
-    assert "subprocess.run" not in response.text
+    # No source line of the fixture appears in the stream. (The title of the finding there names the
+    # public function, "subprocess.run", so the call itself and its parts are looked for.)
+    for code in ("subprocess.run(", "zip -r", "archive_name", "shell=True"):
+        assert code not in response.text, code
 
 
 def test_reports(
