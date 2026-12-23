@@ -30,6 +30,7 @@ from codekavach.server.auth.passwords import (
     generate_password,
     hash_password,
     password_problem,
+    typed_password,
     verify_password,
 )
 from codekavach.server.auth.tokens import revoke_user_tokens
@@ -333,9 +334,14 @@ class ServerState:
                 installed server's published default is being replaced, such a password is passed
                 over instead, so the upgrade does not stop the server.
         """
-        configured = self.config.admin_password or configured_admin_password()
-        problem = password_problem(configured) if configured is not None else None
-        if configured is not None and problem is None:
+        configured = typed_password(self.config.admin_password or "")
+        try:
+            configured = configured or configured_admin_password() or ""
+        except AdminPasswordError:
+            if not replacing:
+                raise
+        problem = password_problem(configured) if configured else None
+        if configured and problem is None:
             return configured
         if problem is not None and not replacing:
             raise AdminPasswordError(f"the first administrator's password {problem}")
@@ -390,11 +396,14 @@ class ServerState:
                     username=ADMIN_USERNAME,
                     full_name="Administrator",
                     role="admin",
-                    password_hash=hash_password(self._new_admin_password(replacing=False)),
+                    password_hash="",  # opens nothing; the password follows below
                     must_change_password=True,
                 )
                 session.add(admin)
+                # Two servers that start together on one new database: the second fails here,
+                # before it could replace the first one's password file.
                 session.flush()
+                admin.password_hash = hash_password(self._new_admin_password(replacing=False))
                 add_member(session, DEFAULT_TENANT, admin.id, "admin")
                 seeded["admin_created"] = True
                 self.admin_account = "created"

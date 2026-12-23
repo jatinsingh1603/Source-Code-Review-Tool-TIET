@@ -13,7 +13,8 @@ import pytest
 pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import literal, select
+from sqlalchemy.exc import IntegrityError
 
 from codekavach.server import audit
 from codekavach.server.app import create_app
@@ -29,6 +30,7 @@ from codekavach.server.config import (
 )
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import AuditEvent, User
+from codekavach.server.state import ServerState
 from tests.support.cli import run_cli
 from tests.support.server import ADMIN_PASSWORD
 
@@ -175,6 +177,58 @@ def test_unusable_supplied_passwords_stop_the_first_start(
         assert unusable not in str(refused.value)
 
 
+def test_a_supplied_password_opens_the_account_whatever_surrounds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A sign-in request drops spaces at either end, so a stored space would lock everybody out."""
+    monkeypatch.setenv(ADMIN_PASSWORD_ENV, f"{ADMIN_PASSWORD} \r")
+    with _serve(tmp_path / "variable") as (client, _):
+        assert _login(client, ADMIN_PASSWORD).status_code == 200
+        reset = ["admin", "reset-password", "--password-stdin", "--data-dir",
+                 str(tmp_path / "variable")]  # fmt: skip
+        assert run_cli(reset, input=f" {NEW_PASSWORD}  \n").exit_code == 0
+        assert _login(client, NEW_PASSWORD).status_code == 200
+    made = ["serve", "init-admin", "--email", "asha@example.org", "--password-stdin",
+            "--data-dir", str(tmp_path / "command")]  # fmt: skip
+    assert run_cli(made, input=f"{ADMIN_PASSWORD} \n").exit_code == 0
+    with _serve(tmp_path / "command") as (client, _):
+        assert _login(client, ADMIN_PASSWORD, "asha@example.org").status_code == 200
+    monkeypatch.delenv(ADMIN_PASSWORD_ENV)
+    secret = tmp_path / "secret"
+    secret.write_bytes(b"\xef\xbb\xbf" + ADMIN_PASSWORD.encode() + b"\r\n")  # a Windows editor's
+    monkeypatch.setenv(ADMIN_PASSWORD_FILE_ENV, str(secret))
+    with _serve(tmp_path / "file") as (client, _):
+        assert _login(client, ADMIN_PASSWORD).status_code == 200
+
+
+def test_a_password_nobody_could_enter_is_refused(tmp_path: Path) -> None:
+    for unusable, words in (("x" * 257, "more than 256"), ("\udcff" * 12, "UTF-8")):
+        with (
+            pytest.raises(AdminPasswordError, match=words),
+            _serve(tmp_path / "a", admin_password=unusable),
+        ):
+            pass
+
+
+def test_a_second_server_starting_at_once_leaves_the_first_ones_password_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = ServerState(ServerConfig(data_dir=tmp_path, seed=False))
+    second = ServerState(ServerConfig(data_dir=tmp_path, seed=False))
+    first.bootstrap()
+    password = first.config.initial_password_path.read_text(encoding="utf-8")
+    try:
+        # The second one looked before the first one's account was there.
+        monkeypatch.setattr("codekavach.server.state.func.count", lambda *_: literal(0))
+        with pytest.raises(IntegrityError):
+            second.bootstrap()
+    finally:
+        monkeypatch.undo()
+        first.close()
+        second.close()
+    assert first.config.initial_password_path.read_text(encoding="utf-8") == password
+
+
 @pytest.mark.parametrize("configured", [None, FORMER_DEFAULT_PASSWORD, ADMIN_PASSWORD])
 def test_an_older_installation_loses_the_published_password(
     tmp_path: Path, configured: str | None
@@ -198,6 +252,20 @@ def test_an_older_installation_loses_the_published_password(
         assert _login(client, generated or ADMIN_PASSWORD).json()["must_change_password"] is True
     with _serve(tmp_path, admin_password=configured) as (client, state):
         assert state.admin_account is None, "once"
+
+
+def test_the_upgrade_does_not_need_the_password_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with (
+        _serve(tmp_path, admin_password=ADMIN_PASSWORD) as (_, state),
+        state.db.transaction() as session,
+    ):
+        session.scalars(select(User)).one().password_hash = hash_password(FORMER_DEFAULT_PASSWORD)
+    monkeypatch.setenv(ADMIN_PASSWORD_FILE_ENV, str(tmp_path / "gone"))
+    with _serve(tmp_path) as (client, state):
+        generated = state.take_generated_admin_password()
+        assert generated is not None and _login(client, generated).status_code == 200
 
 
 def test_a_password_an_admin_sets_for_someone_is_temporary(tmp_path: Path) -> None:
@@ -280,6 +348,15 @@ def test_reset_password_command_refuses_what_it_cannot_do(tmp_path: Path) -> Non
         assert "at least 10" in short.stderr
 
 
+def test_reset_password_command_names_a_wrong_setting(tmp_path: Path) -> None:
+    with _serve(tmp_path, admin_password=ADMIN_PASSWORD):
+        pass
+    refused = run_cli(["admin", "reset-password", "--data-dir", str(tmp_path)],
+                      env={"CODEKAVACH_SERVER_JOB_MODE": "batch"})  # fmt: skip
+    assert refused.exit_code == 2
+    assert "CODEKAVACH_SERVER_JOB_MODE" in refused.stderr
+
+
 def test_an_older_database_gains_the_new_columns(tmp_path: Path) -> None:
     db = Database(tmp_path / "server.db")
     with db.transaction() as session:
@@ -307,6 +384,8 @@ def test_sign_in_takes_the_email_address_in_any_case(tmp_path: Path) -> None:
         admin = _bearer(_login(client, ADMIN_PASSWORD))
         _change(client, admin, ADMIN_PASSWORD, NEW_PASSWORD)
         add("eve", "Eve@x.org")
+        add("zoya", "\u00c9lodie@x.org")
+        assert _login(client, "zoya-password", "\u00c9lodie@x.org").status_code == 200
         for typed in ("eve", "EVE", "Eve@x.org", "eve@X.ORG"):
             signed_in = _login(client, "eve-password", typed)
             assert signed_in.status_code == 200, typed

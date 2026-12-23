@@ -16,7 +16,7 @@ with ``POST /me/password`` every other route answers ``403 password_change_requi
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
@@ -70,7 +70,10 @@ def account_for(session: Session, typed: str) -> User | None:
     exact = [user for user in found if user.username == typed]
     if not found and "@" in typed:
         found = session.scalars(
-            select(User).where(func.lower(User.email) == typed.lower()).limit(2)
+            # SQLite lowers ASCII letters only, so an address with others also matches as written.
+            select(User)
+            .where(or_(func.lower(User.email) == typed.lower(), User.email == typed))
+            .limit(2)
         ).all()
     matches = exact or found
     return matches[0] if len(matches) == 1 else None

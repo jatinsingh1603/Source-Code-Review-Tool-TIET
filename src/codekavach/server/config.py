@@ -22,6 +22,7 @@ from codekavach.server.auth.google import GoogleSso
 from codekavach.server.auth.google import from_env as google_from_env
 from codekavach.server.auth.oidc import OidcConfig
 from codekavach.server.auth.oidc import from_env as oidc_from_env
+from codekavach.server.auth.passwords import typed_password
 from codekavach.server.key_refs import PROVIDER_KEY_REFS_ENV, VAULT_KEY_REFS_ENV, refs_from_env
 
 ADMIN_PASSWORD_ENV: Final = "CODEKAVACH_ADMIN_PASSWORD"  # noqa: S105 - a variable name
@@ -62,19 +63,19 @@ def configured_admin_password() -> str | None:
     Raises:
         AdminPasswordError: the named file cannot be read or is empty.
     """
-    value = os.environ.get(ADMIN_PASSWORD_ENV, "")
+    value = typed_password(os.environ.get(ADMIN_PASSWORD_ENV, ""))
     if value:
         return value
     name = os.environ.get(ADMIN_PASSWORD_FILE_ENV, "").strip()
     if not name:
         return None
     try:
-        lines = Path(name).expanduser().read_text(encoding="utf-8").splitlines()
+        lines = Path(name).expanduser().read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeDecodeError) as error:
         raise AdminPasswordError(
             f"{ADMIN_PASSWORD_FILE_ENV} names a file that cannot be read ({type(error).__name__})"
         ) from None
-    value = lines[0].strip() if lines else ""
+    value = typed_password(lines[0]) if lines else ""
     if not value:
         raise AdminPasswordError(f"{ADMIN_PASSWORD_FILE_ENV} names an empty file")
     return value

@@ -69,6 +69,7 @@ def reset_password_command(
             generate_password,
             hash_password,
             password_problem,
+            typed_password,
         )
         from codekavach.server.auth.tokens import revoke_user_tokens  # noqa: PLC0415
         from codekavach.server.config import ServerConfig  # noqa: PLC0415
@@ -81,16 +82,21 @@ def reset_password_command(
             code="server_extra_missing",
         ) from None
 
-    config = ServerConfig(seed=False)
-    if data_dir is not None:
-        config = ServerConfig(data_dir=data_dir, seed=False)
+    try:
+        config = ServerConfig(seed=False)
+        if data_dir is not None:
+            config = ServerConfig(data_dir=data_dir, seed=False)
+    except ValueError as error:  # each names the variable that is wrong
+        raise UsageError(str(error), code="server_setting_invalid") from None
     if config.database_url is None and not config.db_path.is_file():
         raise UsageError(
             f"no server database in {config.data_dir}",
             code="server_data_missing",
             hint="pass --data-dir with the directory `codekavach serve` uses",
         )
-    password = _read_password_from_stdin() if password_stdin else generate_password()
+    password = (
+        typed_password(_read_password_from_stdin()) if password_stdin else (generate_password())
+    )
     if (problem := password_problem(password)) is not None:
         raise UsageError(f"the password {problem}", code="password_unusable")
     db = Database(config.db_path, url=config.database_url)

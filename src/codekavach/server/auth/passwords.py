@@ -24,6 +24,7 @@ DKLEN: Final = 32
 SALT_BYTES: Final = 16
 PREFIX: Final = "scrypt"
 MIN_PASSWORD_LENGTH: Final = 10
+MAX_PASSWORD_LENGTH: Final = 256  # what a sign-in request may carry
 FORMER_DEFAULT_PASSWORD: Final = "kavach-admin"  # noqa: S105 - public, refused everywhere
 
 
@@ -52,10 +53,25 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(candidate, bytes.fromhex(digest))
 
 
+def typed_password(raw: str) -> str:
+    """``raw`` as a sign-in request delivers it: the API drops spaces at either end.
+
+    A password from a variable, a file or standard input goes through this too. Stored with the
+    space that a line in ``.env`` ended in, it could never be entered.
+    """
+    return raw.strip()
+
+
 def password_problem(password: str, *, minimum: int = MIN_PASSWORD_LENGTH) -> str | None:
     """Why ``password`` cannot be an account's password, in words without the value, or ``None``."""
     if len(password) < minimum:
         return f"needs at least {minimum} characters"
+    if len(password) > MAX_PASSWORD_LENGTH:
+        return f"has more than {MAX_PASSWORD_LENGTH} characters"
+    try:
+        password.encode("utf-8")
+    except UnicodeEncodeError:  # bytes of a variable that were not UTF-8
+        return "is not valid UTF-8 text"
     if password.strip().lower() == FORMER_DEFAULT_PASSWORD:
         return "is the published default of earlier releases; choose another one"
     return None

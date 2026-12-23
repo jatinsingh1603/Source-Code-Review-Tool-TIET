@@ -17,7 +17,7 @@ from typing import Final
 
 from sqlalchemy import func, select
 
-from codekavach.server.auth.passwords import hash_password, password_problem
+from codekavach.server.auth.passwords import hash_password, password_problem, typed_password
 from codekavach.server.auth.tokens import revoke_user_tokens
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.engine import Database
@@ -47,6 +47,7 @@ def init_admin(
         raise ValueError("give the administrator's e-mail address (64 characters at most)")
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,62}", tenant_slug):
         raise ValueError("the organisation's short name uses lower-case letters, digits and -")
+    password = typed_password(password)
     if (problem := password_problem(password)) is not None:
         raise ValueError(f"the password {problem}")
     config.prepare()
