@@ -73,10 +73,16 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
     "privacy_pseudonymise_failed": "pseudonymisation failed, so nothing was sent (fail closed)",
     "llm_review_limit": "over the per-scan review limit, ranked out by severity (llm.defence)",
     "llm_payload_too_long": "the code slice was longer than llm.defence.max_payload_lines",
+    "llm_budget_exhausted": "a limit of llm.budget was reached before these were sent",
+    "llm_prompt_too_large": "the prompt did not fit the model's context window; not sent",
+    "llm_output_truncated": "the model's answer was cut off at the output limit",
+    "llm_output_invalid": "the model's answer did not match the schema or failed a safety check",
+    "llm_request_failed": "the request to the provider failed",
+    "llm_refused": "the model declined to answer",
     "llm_defence_halted": "model calls stopped after a canary leaked (llm.defence)",
 }
 
 
 def not_reviewed_label(code: str) -> str:
-    """Why candidates were not sent to the model, worded for the reader."""
+    """Why candidates have no model verdict, worded for the reader."""
     return NOT_REVIEWED_LABELS.get(code, code.replace("_", " "))

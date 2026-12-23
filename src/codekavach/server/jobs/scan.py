@@ -96,6 +96,12 @@ ITEM_FAILURE_WORDS: Final = {
         "pseudonymisation did not succeed, so the request was aborted (fail closed, I4)",
         "info",
     ),
+    "llm_budget_exhausted": ("a limit of llm.budget was reached, so nothing was sent", "warning"),
+    "llm_prompt_too_large": (
+        "the prompt did not fit the model's context window, so nothing was sent",
+        "warning",
+    ),
+    "llm_output_truncated": ("the model's answer was cut off at the output limit", "warning"),
 }
 # Pipeline warning codes, worded for the scan log; an unknown code is shown as it is.
 WARNING_WORDS: Final = {
@@ -132,6 +138,20 @@ STOPPED_MESSAGE: Final = (
     "The server was stopped while this scan was running, so the scan did not finish. "
     "Start it again with Run again; anything already sent is listed in the egress ledger."
 )
+
+
+def estimate_words(data: dict[str, Any]) -> str:
+    """What the model review is expected to use, for the scan log (counts only)."""
+    cost = data.get("cost_microusd")
+    priced = f"about ${cost / 1_000_000:.4f}" if isinstance(cost, int) else "cost unknown"
+    words = (
+        f"Model review of {data.get('candidates')} candidates: up to {data.get('requests')} "
+        f"requests, about {data.get('input_tokens')} input and {data.get('output_tokens')} output "
+        f"tokens, {priced}"
+    )
+    if data.get("limit"):
+        words += f"; llm.budget.{data['limit']} may stop it before it is complete"
+    return words
 
 
 class ScanCancelled(Exception):  # noqa: N818 - a control-flow signal, not an error
@@ -187,10 +207,13 @@ class _Progress:
             )  # fmt: skip
         for code, number in sorted(self.failed.pop(stage, Counter()).items()):
             reason, level = ITEM_FAILURE_WORDS.get(code, (f"{stage} failed ({code})", "warning"))
+            # the review stage also fails a candidate after its request went out
+            sent = "reviewed by" if stage == "llm-review" else "sent to"
+            fate = f"not {sent} the model"
             self.log.append(
                 "log",
                 {"level": level, "message": f"{number} candidate{'s' if number != 1 else ''} "
-                 f"not sent to the model: {reason}; reported with deterministic evidence"},
+                 f"{fate}: {reason}; reported with deterministic evidence"},
             )  # fmt: skip
         status = {"stage.finished": "completed", "stage.failed": "failed"}.get(str(kind), "skipped")
         count, total = self.counts.get(stage, (None, None))
@@ -259,6 +282,8 @@ class _Progress:
         elif kind == "item.failed":
             # Counted and logged once per error code when the stage ends (no raw item ids).
             self.failed.setdefault(stage, Counter())[str(data.get("error_code"))] += 1
+        elif kind == "llm.estimated":
+            self.log.append("log", {"level": "info", "message": estimate_words(data)})
         elif kind == "warning":
             code = str(data.get("code"))
             self.log.append("log", {"level": "warning", "message": WARNING_WORDS.get(code, code)})

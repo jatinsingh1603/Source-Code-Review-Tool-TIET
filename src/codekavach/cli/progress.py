@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from codekavach.core.pipeline.events import (
         Event,
         EventBus,
+        LlmEstimated,
         PlanResolved,
         ScanFinished,
         ScanStarted,
@@ -64,6 +65,7 @@ STAGE_STARTED: Final = "stage.started"
 STAGE_PROGRESS: Final = "stage.progress"
 STAGE_FINISHED: Final = "stage.finished"
 STAGE_FAILED: Final = "stage.failed"
+LLM_ESTIMATED: Final = "llm.estimated"
 SCAN_FINISHED: Final = "scan.finished"
 SCAN_CANCELLED: Final = "scan.cancelled"
 
@@ -128,6 +130,22 @@ def _finished_line(event: "StageFinished", separator: str) -> str:
     return f"{separator}{_seconds(event.duration_ms):.1f}s{cached}"
 
 
+def estimate_line(event: "LlmEstimated") -> str:
+    """What the model review is expected to use, in one line, before it starts."""
+    cost = (
+        "cost unknown (no prices are configured for this provider)"
+        if event.cost_microusd is None
+        else f"about ${event.cost_microusd / 1_000_000:.4f}"
+    )
+    line = (
+        f"LLM estimate for {event.candidates} candidates: up to {event.requests} requests, about "
+        f"{event.input_tokens} input and {event.output_tokens} output tokens, {cost}"
+    )
+    if event.limit is not None:
+        line += f"; llm.budget.{event.limit} may stop the review before it is complete"
+    return line
+
+
 def _write_stderr(line: str) -> None:
     sys.stderr.write(f"{line}\n")
     sys.stderr.flush()
@@ -160,6 +178,8 @@ class PlainRenderer:
                 self._write(f"[{cast('StageStarted', event).stage}] started")
             elif kind == STAGE_PROGRESS:
                 self._progress(cast("StageProgress", event))
+            elif kind == LLM_ESTIMATED:
+                self._write(estimate_line(cast("LlmEstimated", event)))
             elif kind == STAGE_FINISHED:
                 finished = cast("StageFinished", event)
                 self._last_progress.pop(finished.stage, None)
@@ -203,6 +223,18 @@ def json_fields(event: "Event") -> "dict[str, JsonValue] | None":
     elif kind == STAGE_FAILED:
         failed = cast("StageFailed", event)
         fields = {"stage": failed.stage, "policy": failed.policy, "error_type": failed.error_type}
+    elif kind == LLM_ESTIMATED:
+        estimate = cast("LlmEstimated", event)
+        cost = estimate.cost_microusd
+        fields = {
+            "stage": estimate.stage,
+            "candidates": estimate.candidates,
+            "requests": estimate.requests,
+            "input_tokens": estimate.input_tokens,
+            "output_tokens": estimate.output_tokens,
+            "cost_usd": None if cost is None else cost / 1_000_000,
+            "limit": estimate.limit,
+        }
     elif kind == SCAN_FINISHED:
         ended = cast("ScanFinished", event)
         fields = {
@@ -273,6 +305,9 @@ class BarRenderer:
                 self._overall = self.progress.add_task("scan", total=total)
             elif kind == STAGE_STARTED:
                 self._stage_task(cast("StageStarted", event).stage)
+            elif kind == LLM_ESTIMATED:
+                line = estimate_line(cast("LlmEstimated", event))
+                self.progress.console.print(line, markup=False, highlight=False)
             elif kind == STAGE_PROGRESS:
                 progress = cast("StageProgress", event)
                 self.progress.update(

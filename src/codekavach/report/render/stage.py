@@ -145,6 +145,7 @@ def _model_summary(
         scan_id=ctx.scan_id,
         consent=ctx.consent,
         dry_run=ctx.no_send,
+        within_scan=True,
     )
     if result.failure == SUMMARY_FAILED:
         ctx.fail_item(NARRATIVE_ITEM, SUMMARY_FAILED)

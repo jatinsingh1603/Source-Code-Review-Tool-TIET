@@ -1,10 +1,16 @@
 """The scan log words pipeline warning codes for people (no raw machine codes on screen)."""
 
+from collections import Counter
 from importlib.metadata import entry_points
 from typing import Any
 
 from codekavach.config import Settings
-from codekavach.core.pipeline.events import ItemContext, ItemReviewed, WarningRaised
+from codekavach.core.pipeline.events import (
+    ItemContext,
+    ItemReviewed,
+    LlmEstimated,
+    WarningRaised,
+)
 from codekavach.server.jobs.scan import STAGE_LABELS, _floor_words, _opening_words, _Progress
 
 
@@ -138,3 +144,43 @@ def test_the_log_says_when_the_provider_tier_raises_the_level() -> None:
     assert _floor_words({"level": "L3", "provider": "hosted"}, settings) is None
     assert _floor_words({"level": "L0", "provider": "hosted"}, settings) is None
     assert _floor_words({"level": "L1", "provider": "mock"}, Settings()) is None
+
+
+def _failed_line(stage: str, code: str, number: int) -> str:
+    log = _Log()
+    progress = _Progress.__new__(_Progress)
+    progress.log = log  # type: ignore[assignment]
+    progress.done, progress.total, progress.limited, progress.counts = 0, 10, {}, {}
+    progress.failed = {stage: Counter({code: number})}
+    progress._update = lambda **_: None  # type: ignore[method-assign]
+    progress._stage_ended("stage.finished", stage, STAGE_LABELS[stage], {})
+    return next(str(data["message"]) for kind, data in log.lines if "candidate" in str(data))
+
+
+def test_the_log_says_how_many_candidates_the_budget_left() -> None:
+    line = _failed_line("llm-review", "llm_budget_exhausted", 20)
+    assert line.startswith("20 candidates not reviewed by the model: a limit of llm.budget")
+
+
+def test_an_answer_that_was_cut_off_is_not_called_unsent() -> None:
+    line = _failed_line("llm-review", "llm_output_truncated", 1)
+    assert line.startswith("1 candidate not reviewed by the model: the model's answer was cut off")
+    assert "not sent" not in line
+
+
+def test_the_log_shows_the_estimate() -> None:
+    log = _Log()
+    progress = _Progress.__new__(_Progress)
+    progress.log = log  # type: ignore[assignment]
+    progress.handle(
+        LlmEstimated(
+            scan_id="scn_1", stage="llm-review", candidates=8, requests=9, input_tokens=21000,
+            output_tokens=12000, cost_microusd=162000, limit="max_requests",
+        )
+    )  # fmt: skip
+    ((kind, data),) = log.lines
+    assert (kind, data["level"]) == ("log", "info")
+    assert data["message"] == (
+        "Model review of 8 candidates: up to 9 requests, about 21000 input and 12000 output "
+        "tokens, about $0.1620; llm.budget.max_requests may stop it before it is complete"
+    )

@@ -26,6 +26,7 @@ from codekavach.core.pipeline.events import (
     Event,
     InMemoryEventBus,
     ItemFailed,
+    LlmEstimated,
     PlanResolved,
     ScanCancelled,
     ScanFinished,
@@ -500,3 +501,53 @@ def test_scan_stops_the_display_on_interrupt(
     assert result.exit_code == 130
     assert len(bars) == 1
     assert bars[0].progress.live.is_started is False
+
+
+ESTIMATE = LlmEstimated(
+    scan_id=SCAN,
+    stage="llm-review",
+    candidates=40,
+    requests=41,
+    input_tokens=96000,
+    output_tokens=60000,
+    cost_microusd=792_000,
+    limit="max_requests",
+)
+
+
+def test_the_llm_estimate_is_shown_in_every_mode() -> None:
+    lines: list[str] = []
+    PlainRenderer(write=lines.append).handle(ESTIMATE)
+    assert lines == [
+        "LLM estimate for 40 candidates: up to 41 requests, about 96000 input and 60000 output "
+        "tokens, about $0.7920; llm.budget.max_requests may stop the review before it is complete"
+    ]
+    console = Console(record=True, force_terminal=False, width=400)
+    BarRenderer(console).handle(ESTIMATE)
+    assert lines[0] in console.export_text()
+    fields = json_fields(ESTIMATE)
+    assert fields == {
+        "event": "llm.estimated",
+        "stage": "llm-review",
+        "candidates": 40,
+        "requests": 41,
+        "input_tokens": 96000,
+        "output_tokens": 60000,
+        "cost_usd": 0.792,
+        "limit": "max_requests",
+    }
+
+
+def test_an_estimate_without_prices_says_the_cost_is_unknown() -> None:
+    lines: list[str] = []
+    PlainRenderer(write=lines.append).handle(
+        LlmEstimated(
+            scan_id=SCAN,
+            stage="llm-review",
+            candidates=1,
+            requests=1,
+            input_tokens=10,
+            output_tokens=20,
+        )
+    )
+    assert "cost unknown" in lines[0] and "llm.budget" not in lines[0]

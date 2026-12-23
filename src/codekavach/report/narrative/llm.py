@@ -4,7 +4,7 @@ Owning epic: E30.
 
 In ``reporting.narrative.mode = "llm_assisted"`` the report stage asks the summarise task for an
 executive summary of the scan's aggregated, code-free facts (``codekavach.llm.stages``
-``summarise_scan``). What comes back is untrusted text: ``apply_model_summary`` normalises it,
+``summarise_facts``). What comes back is untrusted text: ``apply_model_summary`` normalises it,
 caps it at ``reporting.narrative.max_words``, and runs ``validate_summary`` against the numbers the
 facts state and the report identifiers the document holds. A summary that passes is added as one
 block with ``provenance = "llm"`` and the ledger sequence number of its request, after the template
@@ -155,12 +155,14 @@ def request_model_summary(
     scan_id: str,
     consent: "ConsentDecision | None",
     dry_run: bool = False,
+    within_scan: bool = False,
 ) -> ModelSummary:
     """Ask the summarise task about the code-free facts of ``summary``; never raises.
 
     Only ``SummaryFacts`` (counts, closed keys, the privacy level and the tool version) leave
     here, through the egress session of ``scan_id``. Used by the report stage of a scan and by
-    ``codekavach report`` on a stored scan.
+    ``codekavach report`` on a stored scan; the first says ``within_scan``, so the request counts
+    against the scan's own budget.
     """
     from codekavach.llm.stages import summarise_facts  # noqa: PLC0415 - only in llm_assisted
     from codekavach.report.narrative.summary_facts import build_summary_facts  # noqa: PLC0415
@@ -183,6 +185,7 @@ def request_model_summary(
             scan_id=scan_id,
             consent=consent,
             dry_run=dry_run,
+            within_scan=within_scan,
         )
     except Exception:  # noqa: BLE001 - a narrative problem is a fallback, not a failed report
         _log.warning("narrative_summary_failed", reason_code=SUMMARY_FAILED)

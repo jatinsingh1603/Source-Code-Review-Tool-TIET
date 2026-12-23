@@ -1,0 +1,208 @@
+"""A whole ``codekavach scan`` against a model server that misbehaves (E22-02, E22-03).
+
+The server is an in-process double behind the real egress transport, so every request passes the
+guard and the ledger; nothing opens a socket. It stands for a local OpenAI-compatible server, so
+no consent is asked for.
+"""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+
+from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.store.layout import StateLayout
+from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.egress.transport import Transport
+from tests.support.cli import CliResult
+from tests.support.factories import make_verdict
+
+Cli = Callable[..., CliResult]
+VERDICT = json.dumps(make_verdict().model_dump(mode="json", exclude={"schema_version"}))
+USED = {"prompt_tokens": 100, "completion_tokens": 50}
+CONFIG = """
+[privacy.vault]
+key_source = "passphrase"
+passphrase = "env:CK_TEST_VAULT_PASSPHRASE"
+
+[reporting]
+formats = ["json"]
+
+[llm]
+default_provider = "server"
+tasks = ["triage"]
+{llm}
+[llm.providers.server]
+kind = "openai-compatible"
+model = "test-model"
+base_url = "http://127.0.0.1:8000/v1"
+{provider}
+{tail}
+"""
+
+
+class Server:
+    """Answers chat completions with one verdict, unless ``refuse`` returns a message."""
+
+    def __init__(self) -> None:
+        self.bodies: list[dict[str, Any]] = []
+        self.refuse: Callable[[dict[str, Any]], str | None] = lambda _: None
+        self.finish: Callable[[dict[str, Any]], str] = lambda _: "stop"
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        self.bodies.append(body)
+        message = self.refuse(body)
+        if message is not None:
+            return httpx.Response(400, json={"error": {"message": message}})
+        finish = self.finish(body)
+        content = VERDICT if finish == "stop" else VERDICT[:40]
+        choice = {"finish_reason": finish, "message": {"content": content}}
+        return httpx.Response(200, json={"choices": [choice], "usage": USED})
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    double = Server()
+    original = Transport.__init__
+
+    def with_double(self: Transport, *args: Any, **kwargs: Any) -> None:
+        kwargs["http_transport"] = httpx.MockTransport(double)
+        original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Transport, "__init__", with_double)
+    monkeypatch.setenv("CK_TEST_VAULT_PASSPHRASE", "synthetic passphrase for tests")
+    return double
+
+
+def make_project(root: Path, handlers: int) -> Path:
+    """``handlers`` separate functions that each evaluate a request parameter."""
+    (root / ".git").mkdir(parents=True)
+    lines = ["from flask import Flask, request", "", "app = Flask(__name__)", ""]
+    for number in range(handlers):
+        lines += [
+            "",
+            f'@app.route("/run{number}")',
+            f"def handler{number}():",
+            f'    expression{number} = request.args.get("q{number}")',
+            f"    return str(eval(expression{number}))",
+            "",
+        ]
+    (root / "app.py").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return root
+
+
+def scan(cli: Cli, root: Path, *flags: str, **config: str) -> CliResult:
+    text = CONFIG.format(**{"llm": "", "provider": "", "tail": "", **config})
+    settings = root.parent / "settings.toml"
+    settings.write_text(text, encoding="utf-8")
+    return cli(["--config", str(settings), "scan", str(root), "--fail-on", "none", *flags])
+
+
+def warned(result: CliResult) -> dict[str, str]:
+    """The warnings of a ``--json`` run, by code."""
+    return {each["code"]: each["message"] for each in result.json["warnings"]}
+
+
+def report_text(root: Path) -> str:
+    return (root / "codekavach-report" / "report.json").read_text("utf-8")
+
+
+def test_a_budget_that_ends_half_way_leaves_the_rest_to_the_deterministic_result(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 40)
+    result = scan(cli, root, "--json", tail="[llm.budget]\nmax_requests = 20\n")
+    assert result.exit_code == 0, result.stderr
+    data = result.json["data"]
+    usage = data["llm_usage"]
+    assert len(server.bodies) == usage["requests"] == 20
+    assert usage["stopped_by"] == "max_requests"
+    reviewed = usage["estimate"]["requests"]
+    assert usage["over_budget"] == reviewed - 20 > 0
+    assert usage["estimate"]["limit"] == "max_requests"
+    assert data["egress"]["blocked"] == 0  # a budget is not a privacy block
+    assert (
+        f"{reviewed - 20} candidate(s) were not reviewed"
+        in (warned(result)["llm_budget_exhausted"])
+    )
+    # nothing is dropped, and the report says which candidates the model did not see, and why
+    assert data["summary"]["findings_total"] >= reviewed
+    assert "llm_budget_exhausted" in report_text(root)
+
+
+def test_the_estimate_is_shown_before_the_first_request(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 3)
+    prices = "price_input_per_mtok = 2.0\nprice_output_per_mtok = 10.0\n"
+    result = scan(cli, root, "--progress", "plain", provider=prices)
+    assert result.exit_code == 0, result.stderr
+    assert "LLM estimate for" in result.stderr
+    line = next(each for each in result.stderr.splitlines() if "LLM estimate for" in each)
+    assert "input and" in line and "about $" in line and "cost unknown" not in line
+    assert result.stderr.index("LLM estimate for") < result.stderr.index("[llm-review] 1/3")
+
+
+def test_a_server_that_refuses_a_setting_still_gives_verdicts_and_each_request_is_ledgered(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 3)
+    server.refuse = lambda body: (
+        "`temperature` is deprecated for this model." if "temperature" in body else None
+    )
+    result = scan(cli, root, "--json", llm="temperature = 0.0")
+    assert result.exit_code == 0, result.stderr
+    usage = result.json["data"]["llm_usage"]
+    assert usage["adjusted"] == 1
+    assert ["temperature" in body for body in server.bodies].count(True) == 1
+    assert "llm_request_adjusted" in warned(result)
+    data = result.json["data"]
+    entries = open_reader(StateLayout(Path(data["state_dir"]))).records(data["scan_id"])
+    # the refused request and the one sent instead are two egresses, so two entries (I6)
+    assert len([entry for entry in entries if entry.outcome is EgressOutcome.COMPLETED]) == len(
+        server.bodies
+    )
+
+
+def test_an_answer_that_stays_cut_off_is_reported_as_such(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 2)
+    server.finish = lambda _: "length"
+    result = scan(cli, root, "--json", llm="max_output_tokens = 1000")
+    assert result.exit_code == 0, result.stderr
+    assert sorted({body["max_tokens"] for body in server.bodies}) == [1000, 2000]
+    assert "llm_output_truncated" in report_text(root)
+
+
+def test_a_prompt_over_the_window_is_never_sent(cli: Cli, tmp_path: Path, server: Server) -> None:
+    root = make_project(tmp_path / "app", 2)
+    result = scan(cli, root, "--json", provider="options = { context_window = 2048 }")
+    assert result.exit_code == 0, result.stderr
+    assert server.bodies == []
+    assert "llm_prompt_too_large" in report_text(root)
+
+
+def test_a_cost_limit_without_prices_warns(cli: Cli, tmp_path: Path, server: Server) -> None:
+    root = make_project(tmp_path / "app", 1)
+    limit = "[llm.budget]\nmax_cost_usd = 1.0\n"
+    result = scan(cli, root, tail=limit)
+    assert "CK-CFG-080" in result.stderr
+    priced = scan(
+        cli, root, tail=limit, provider="price_input_per_mtok = 2.0\nprice_output_per_mtok = 10.0"
+    )
+    assert "CK-CFG-080" not in priced.stderr
+
+
+def test_a_mode_the_provider_does_not_have_is_named(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 1)
+    result = scan(cli, root, provider='options = { structured_mode = "tool" }')
+    assert result.exit_code == 2
+    assert "CK-CFG-003" in result.stderr and "json_object" in result.stderr
+    assert server.bodies == []

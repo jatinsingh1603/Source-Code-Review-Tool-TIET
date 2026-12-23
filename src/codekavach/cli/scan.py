@@ -353,6 +353,8 @@ def usage_line(usage: "Mapping[str, Any] | None") -> str | None:
         parts.append(f"retries: {usage['retries']}")
     cost = usage.get("cost_usd")
     parts.append("cost unknown" if cost is None else f"cost about ${cost:.4f}")
+    if usage.get("over_budget"):
+        parts.append(f"left unreviewed by the budget: {usage['over_budget']}")
     return ", ".join(parts)
 
 
@@ -534,6 +536,16 @@ def _renderer(
     return render
 
 
+def _check_cost_limits(out: Output, cli_ctx: "CliContext") -> None:
+    """Say before anything is sent that a configured cost limit cannot stop this scan."""
+    from codekavach.config.errors import ConfigErrorCode  # noqa: PLC0415
+
+    for issue in cli_ctx.loaded.warnings:
+        if issue.code is ConfigErrorCode.CK_CFG_080:
+            message = f"{issue.message} [{issue.code.value}]"
+            out.warn("cost_limit_without_prices", message, hint=issue.hint)
+
+
 def _warnings(out: Output, result: CliScanResult) -> None:
     if result.stages_run == 0:
         out.warn("no_stages", "no stages are installed; nothing was analysed")
@@ -544,6 +556,23 @@ def _warnings(out: Output, result: CliScanResult) -> None:
             "egress_blocked",
             f"the egress guard blocked {result.egress_blocked} payload(s); "
             "those candidates are reported from deterministic evidence",
+        )
+    usage = result.llm_usage or {}
+    if usage.get("stopped_by"):
+        left = usage.get("over_budget") or 0
+        after = (
+            f"{left} candidate(s) were not reviewed by the model and are reported from "
+            "deterministic evidence"
+            if left
+            else "every candidate was reviewed, and what came after was left out"
+        )
+        out.warn("llm_budget_exhausted", f"llm.budget.{usage['stopped_by']} was reached; {after}")
+    if usage.get("adjusted"):
+        out.warn(
+            "llm_request_adjusted",
+            f"{usage['adjusted']} request(s) were sent again in another form because the model "
+            "refused a setting or cut its answer off; see the troubleshooting section of the "
+            "provider guide",
         )
 
 
@@ -727,6 +756,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     if provider.id is not None and not no_llm:
         _check_provider_key(out, cli_ctx, provider.id)
         _check_vault_key(out, cli_ctx, provider.id)
+        _check_cost_limits(out, cli_ctx)
     result = execute_scan(
         cli_ctx,
         target,
