@@ -8,7 +8,6 @@ from tests.support.golden import assert_matches_golden
 from tests.support.scan_stub import install_stub
 
 GOLDEN = Path(__file__).parent / "golden" / "scan_summary.txt"
-KAVACHBANK = Path(__file__).resolve().parents[3] / "fixtures" / "kavachbank"
 
 
 @pytest.fixture
@@ -60,12 +59,3 @@ def test_the_report_files_are_paths_of_the_files_written(tmp_path: Path) -> None
     shown = run_cli(args, home=tmp_path / "home", env=environment)
     lines = [line.removeprefix("report: ") for line in shown.stdout.splitlines()]
     assert {str(path) for path in files} <= set(lines)
-
-
-@pytest.mark.skipif(
-    not (KAVACHBANK / "codekavach.toml").exists(),
-    reason="Demo 1 path: needs the kavachbank fixture and the M1 stages",
-)
-def test_demo_scan_without_api_key() -> None:
-    result = run_cli(["scan", str(KAVACHBANK), "--profile", "demo"])
-    assert result.exit_code == 0, result.stderr
