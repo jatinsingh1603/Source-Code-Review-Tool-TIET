@@ -334,3 +334,24 @@ def test_the_provider_test_names_what_the_provider_said(
     (found,) = result.json["data"]["results"]
     assert found["reason_code"] == reason and found["hint"]
     assert found["structured_output"] == "not-tested"  # there was no answer to judge
+
+
+def test_a_candidate_that_cannot_be_made_safe_is_named_as_not_reviewed(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    """``request`` is a public name, which is not renamed, so listing it leaves no valid code."""
+    root = make_project(tmp_path / "app", 2)
+    listed = scan(cli, root, "--json", tail='[privacy]\ndomain_terms = ["request"]\n')
+    assert listed.exit_code == 0, listed.stderr
+    assert server.bodies == []
+    said = warned(listed)["not_prepared"]
+    assert "2 candidate(s) could not be made safe to send" in said
+    assert "privacy_pseudonymise_failed: 2" in said
+    assert listed.json["data"]["summary"]["findings_total"] >= 2
+
+    renamed = scan(
+        cli, root, "--json", tail='[privacy]\ndomain_terms = ["expression", "handler"]\n'
+    )
+    assert "not_prepared" not in warned(renamed)
+    assert len(server.bodies) == 2
+    assert not any("expression" in json.dumps(b["messages"][1:]) for b in server.bodies)

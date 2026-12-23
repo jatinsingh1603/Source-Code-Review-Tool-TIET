@@ -39,14 +39,19 @@ from codekavach.core.models import (
 from codekavach.core.models.payload import find_placeholders
 from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline.salt import ScanSalt
-from codekavach.parsing import REGISTRY, parse
+from codekavach.parsing import REGISTRY, ParsedFile, parse
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.loader import is_jsx_dialect
 from codekavach.parsing.symbols import build_symbol_table
 from codekavach.privacy.egress.textview import mark_invisible
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.pseudonymise.allowlist import PublicAllowlist, blank_public_specifiers
-from codekavach.privacy.pseudonymise.classify import ConservativeCounts, classify_all
+from codekavach.privacy.pseudonymise.classify import (
+    ClassificationResult,
+    ConservativeCounts,
+    IdentifierClass,
+    classify_all,
+)
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import (
@@ -60,13 +65,13 @@ from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.pseudonymise.perturb import apply_perturbations
 from codekavach.privacy.pseudonymise.plan import EditReason, file_labels
 from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy, use_policy
-from codekavach.privacy.pseudonymise.renamers.base import RenameReport
+from codekavach.privacy.pseudonymise.renamers.base import ByteOffsets, RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
 from codekavach.privacy.pseudonymise.validate import check_against, signature_of
 from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 
-PSEUDONYMISE_VERSION: Final = "e09.3"
+PSEUDONYMISE_VERSION: Final = "e09.4"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 
@@ -186,7 +191,49 @@ class Pseudonymiser:
         except Exception as exc:  # noqa: BLE001 - fail closed: every failure aborts the candidate
             raise PseudonymError(f"pseudonymisation failed ({type(exc).__name__})") from None
 
+    def renamed_names(self, slice_: CodeSlice, text: str) -> tuple[tuple[int, int], ...]:
+        """The byte ranges of the names of ``text`` that ``process`` replaces, in order.
+
+        ``text`` is the layout of ``slice_`` before its redaction. Empty when it does not parse:
+        then nothing may count on a name being replaced.
+
+        Raises:
+            PseudonymError: the names cannot be read.
+        """
+        try:
+            parsed, classification, _ = self._classified(slice_, text)
+            if parsed.error_count or parsed.tree is None:
+                return ()
+            offsets = ByteOffsets(text)
+            ranges = set()
+            for decision in classification.decisions:
+                if decision.classification is IdentifierClass.INTERNAL:
+                    start = offsets.at(decision.location.start_line, decision.location.start_col)
+                    ranges.add((start, start + len(decision.name.encode("utf-8"))))
+            return tuple(sorted(ranges))
+        except PseudonymError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - fail closed: every failure aborts the candidate
+            raise PseudonymError(f"reading the names failed ({type(exc).__name__})") from None
+
     # --- the steps -------------------------------------------------------------------------
+
+    def _classified(
+        self, slice_: CodeSlice, text: str
+    ) -> tuple[ParsedFile, ClassificationResult, PublicAllowlist]:
+        """``text``, the layout of ``slice_``, parsed and with every name classified."""
+        language = slice_.language
+        # The payload is parsed under its own name, so the dialect (.tsx) comes from the slice.
+        jsx = any(is_jsx_dialect(language, segment.path) for segment in slice_.segments)
+        parsed = parse("payload", language, text, jsx=jsx)
+        table = attach_imports(
+            build_symbol_table(parsed, REGISTRY.get(language)),
+            parsed,
+            DefaultImportResolver(language),
+            project_root=self._root,
+        )
+        allowlist = PublicAllowlist.bundled(language, extra=self._extra)
+        return parsed, classify_all(parsed, table, allowlist=allowlist), allowlist
 
     def _process(
         self,
@@ -230,17 +277,7 @@ class Pseudonymiser:
         language = slice_.language
         spec = REGISTRY.get(language)
         renamer = self._registry.get(language)
-        # The payload is parsed under its own name, so the dialect (.tsx) comes from the slice.
-        jsx = any(is_jsx_dialect(language, segment.path) for segment in slice_.segments)
-        parsed = parse("payload", language, redaction.text, jsx=jsx)
-        table = attach_imports(
-            build_symbol_table(parsed, spec),
-            parsed,
-            DefaultImportResolver(language),
-            project_root=self._root,
-        )
-        allowlist = PublicAllowlist.bundled(language, extra=self._extra)
-        classification = classify_all(parsed, table, allowlist=allowlist)
+        parsed, classification, allowlist = self._classified(slice_, redaction.text)
         generator = generator if generator is not None else PseudonymGenerator(salt)
         labels = file_labels(generator, (segment.path for segment in slice_.segments))
         plan, report = renamer.plan_with_report(

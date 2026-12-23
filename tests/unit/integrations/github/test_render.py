@@ -44,6 +44,22 @@ def test_a_taint_finding_renders_the_template() -> None:
     assert content.labels == ("codekavach", "codekavach:severity:high", "codekavach:cwe-89")
 
 
+def test_the_impact_of_a_stored_finding_is_printed_as_words() -> None:
+    """A stored finding holds its impact as a level and a narrative, not as text."""
+    stored = taint() | {"impact": {"level": 5, "narrative": "Any row can be read."}}
+    body = render_issue(normalize(stored), scan_id="scan_01J0000000000000000000000A").body
+    assert body.split("### Impact")[1].strip().startswith("Any row can be read.")
+    assert "narrative" not in body
+
+
+def test_a_stored_finding_without_an_impact_narrative_uses_the_model_text() -> None:
+    stored = taint() | {
+        "impact": {"level": 3, "narrative": ""},
+        "llm": {"verdict": "true_positive", "impact": "The whole table is exposed."},
+    }
+    assert normalize(stored).impact == "The whole table is exposed."
+
+
 def test_a_secret_finding_is_masked_in_the_golden_body() -> None:
     secret = finding(
         2,

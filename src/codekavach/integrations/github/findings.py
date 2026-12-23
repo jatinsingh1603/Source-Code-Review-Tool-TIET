@@ -85,6 +85,13 @@ def _ref_ids(items: Iterable[Any] | None) -> tuple[str, ...]:
     return tuple(x for x in out if x)
 
 
+def _impact(value: object) -> str:
+    """The words of an impact: the model's own field also holds its level on the risk matrix."""
+    if isinstance(value, Mapping):
+        value = value.get("narrative")
+    return str(value or "")
+
+
 def _snippet(data: Mapping[str, Any], start: int, end: int) -> tuple[tuple[int, str], ...]:
     evidence = data.get("evidence")
     lines: list[tuple[int, str]] = []
@@ -140,7 +147,7 @@ def normalize(item: Any) -> FindingView:
             str(r.get("url") or r.get("id") or "") if isinstance(r, Mapping) else str(r)
             for r in refs
         ),
-        impact=mask_text(str(data.get("impact") or llm.get("impact") or ""))[:3000],
+        impact=mask_text(_impact(data.get("impact")) or _impact(llm.get("impact")))[:3000],
         engine=str(engines[0].get("engine") or engines[0].get("engine_id") or "")
         if engines
         else "",

@@ -30,7 +30,8 @@ automaton state to the indices of the terms that end there, so :meth:`DomainTerm
 can count distinct terms without a span holding any text. The class is public so that the egress
 guard (E12-02) reuses it rather than building a second one.
 
-A term inside an identifier is redacted here and the identifier is renamed by E09 afterwards.
+A term inside an identifier is reported here like any other. ``privacy.sanitise`` writes no
+placeholder for it when E09 replaces the whole identifier, because half a name is not code.
 The order is fixed by ``docs/ARCHITECTURE.md`` section 6.2 (redact at step 3, pseudonymise at
 step 4), so E09 treats an already-substituted placeholder as an opaque token; see
 ``privacy.detect.mask.mask_placeholders``.
@@ -56,7 +57,9 @@ SUBTYPE: Final = "domain"
 MIN_TERM_LENGTH: Final = 4
 _SEPARATORS: Final = " \t\n\r\f\v-_."
 _DELETE: Final = {ord(char): None for char in _SEPARATORS}
-_RUN: Final = re.compile(r"[^ \t\n\r\f\v\-_.]+")
+TERM_WORD: Final = r"[^ \t\n\r\f\v\-_.]+"
+"""One word of a term: a run without the separators that matching ignores."""
+_RUN: Final = re.compile(TERM_WORD)
 
 
 def fold(text: str) -> str:

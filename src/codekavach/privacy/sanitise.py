@@ -11,13 +11,24 @@ so that there is no second, weaker path to the provider.
 error code: exception text is dropped, because it may quote the code that is being protected. The
 mapping batch is returned rather than stored, so that this module never touches the vault; the
 caller stores it before the payload may be sent.
+
+**A listed term inside a name.** ``harvest_quota`` with ``quota`` listed cannot become
+``harvest_<TERM:domain:1>``: that is no longer code, so the slice could not be renamed and the
+candidate was never reviewed. Where the pseudonymiser replaces the whole name, the term is left to
+it; anywhere else (a string, a public name, a slice that does not parse) the placeholder is
+written as before. The egress guard searches the finished payload for every term, so a name that
+was not replaced after all blocks the request.
 """
 
+import re
+from bisect import bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Final
 
 from codekavach.config import Settings
 from codekavach.core.models import Candidate, CodeSlice, RawCode
-from codekavach.core.models.enums import PrivacyLevel
+from codekavach.core.models.enums import PlaceholderKind, PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.pipeline.items import (
     PRIVACY_PSEUDONYMISE_FAILED,
@@ -25,8 +36,10 @@ from codekavach.core.pipeline.items import (
     PRIVACY_VALIDATION_FAILED,
 )
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
+from codekavach.privacy.detect.terms import TERM_WORD
 from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.payload_facts import facts_of
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
@@ -34,6 +47,18 @@ from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.mapping import MappingBatch
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import Redactor
+
+_RENAMED: Final = frozenset({PrivacyLevel.L2, PrivacyLevel.L3})
+_WORD: Final = re.compile(TERM_WORD.encode("ascii"))
+
+
+def _in_names(data: bytes, span: TypedSpan, names: Sequence[tuple[int, int]]) -> bool:
+    """Whether every word of ``span`` lies in one of ``names`` (ascending, not overlapping)."""
+    for word in _WORD.finditer(data, span.start_byte, span.end_byte):
+        at = bisect_right(names, (word.start(), len(data))) - 1
+        if at < 0 or names[at][1] < word.end():
+            return False
+    return True
 
 
 class SanitiseError(Exception):
@@ -58,6 +83,22 @@ class Sanitiser:
     def __repr__(self) -> str:
         return "Sanitiser(<scan>)"
 
+    def _without_renamed_terms(
+        self,
+        slice_: CodeSlice,
+        level: PrivacyLevel,
+        text: str,
+        spans: tuple[TypedSpan, ...],
+    ) -> tuple[TypedSpan, ...]:
+        """``spans`` without the terms that lie wholly in names the pseudonymiser replaces."""
+        terms = [span for span in spans if span.kind is PlaceholderKind.TERM]
+        if not terms or level not in _RENAMED:
+            return spans
+        names = self.engine.renamed_names(slice_, text)
+        data = text.encode("utf-8")
+        replaced = {span for span in terms if _in_names(data, span, names)}
+        return tuple(span for span in spans if span not in replaced)
+
     def run(
         self,
         candidate: Candidate,
@@ -80,9 +121,12 @@ class Sanitiser:
                 settings=self.settings,
                 registry=self.registry,
             )
+            spans = self._without_renamed_terms(slice_, level, layout.text, spans)
             redaction = Redactor().redact(layout.text, spans, numbering=self.numbering)
         except RedactionError:
             raise SanitiseError(PRIVACY_REDACTION_FAILED) from None
+        except PseudonymError:
+            raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None
         try:
             result = self.engine.process(
                 slice_,

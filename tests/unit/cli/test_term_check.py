@@ -237,9 +237,10 @@ def test_missing_terms_file(cli: Cli, project: Path, monkeypatch: pytest.MonkeyP
 def test_benchmark() -> None:
     terms = [Term("t", index, f"term-{index:06d}-x") for index in range(10_000)]
     payloads = [(f"h{index}", "y" * 4096) for index in range(5_000)]
-    started = time.perf_counter()
+    # Processor time: the search is one thread, and other work on the machine is not its cost.
+    started = time.process_time()
     assert search_payloads(terms, payloads, ignore_case=False) == []
-    assert time.perf_counter() - started < budget(10)
+    assert time.process_time() - started < budget(10)
 
 
 KAVACHBANK_TERMS = (
@@ -256,6 +257,8 @@ def _ledger_reader_exists() -> bool:
     not (KAVACHBANK_TERMS.exists() and _ledger_reader_exists()),
     reason="needs the demo scan to write a ledger: the M1 privacy stages (E13-02) and E12",
 )
+@pytest.mark.slow
+@pytest.mark.timeout(600)  # a whole scan; the default limit was reached on a loaded machine
 def test_demo_terms(cli: Cli, tmp_path: Path) -> None:
     # A copy: a scan writes its state and reports below the project root, never into the repo.
     kavachbank = tmp_path / "kavachbank"

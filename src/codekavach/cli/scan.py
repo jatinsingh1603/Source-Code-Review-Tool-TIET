@@ -20,8 +20,9 @@ refusal itself is fail-closed with or without the flag (I4).
 
 import contextlib
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Final, Literal
@@ -52,6 +53,7 @@ if TYPE_CHECKING:
     from codekavach.core.models.enums import Severity
     from codekavach.core.models.finding import Finding
     from codekavach.core.models.summary import ScanSummary
+    from codekavach.core.pipeline.items import ItemFailure
 
 REMOTE_TARGET = re.compile(r"^(https://|git@|ssh://|file://)")
 STDIN_TARGET = "-"
@@ -120,6 +122,8 @@ class CliScanResult:
     stages_run: int
     findings: "tuple[Finding, ...]" = ()
     llm_usage: "dict[str, Any] | None" = None
+    # Code -> how many candidates have code to review and could not be made safe to send.
+    not_prepared: "dict[str, int]" = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -370,7 +374,20 @@ def to_cli_result(outcome: Any) -> CliScanResult:
         stages_run=len(result.order),
         findings=_findings(outcome),
         llm_usage=_llm_usage(Path(outcome.state_dir), str(scan.id)),
+        not_prepared=_not_prepared(getattr(result, "item_failures", ())),
     )
+
+
+def _not_prepared(failures: "Iterable[ItemFailure]") -> dict[str, int]:
+    """Why candidates were left out before the review, without those that have no code to send."""
+    codes = Counter(
+        failure.error_code
+        for failure in failures
+        if failure.stage == "privacy-prepare"
+        and failure.error_code.startswith("privacy_")
+        and failure.error_code != "privacy_slice_failed"
+    )
+    return dict(sorted(codes.items()))
 
 
 def _llm_usage(state_dir: Path, scan_id: str) -> "dict[str, Any] | None":
@@ -606,6 +623,14 @@ def _warnings(out: Output, result: CliScanResult) -> None:
             "egress_blocked",
             f"the egress guard blocked {result.egress_blocked} payload(s); "
             "those candidates are reported from deterministic evidence",
+        )
+    if result.not_prepared:
+        reasons = ", ".join(f"{code}: {count}" for code, count in result.not_prepared.items())
+        out.warn(
+            "not_prepared",
+            f"{sum(result.not_prepared.values())} candidate(s) could not be made safe to send, so "
+            f"the model did not review them ({reasons}); they are reported from deterministic "
+            "evidence",
         )
     usage = result.llm_usage or {}
     for notice in notices_of(usage):
