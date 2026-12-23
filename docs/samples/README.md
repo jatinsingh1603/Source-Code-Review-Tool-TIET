@@ -25,6 +25,10 @@ reports only as masked values or typed placeholders.
 
 Check the files against the manifest with `sha256sum -c SHA256SUMS` in this directory.
 
+These files were written before a scan recorded the commit it read. They name no commit, although
+the HTML report refers to "the commit above". A report written now names the commit and
+the branch, or says that no revision was recorded.
+
 ## Regenerating
 
 ```bash

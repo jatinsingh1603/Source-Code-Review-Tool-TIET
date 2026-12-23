@@ -51,7 +51,12 @@ _EXAMPLE: Final = re.compile(r"Secure example:\s*```([a-z0-9]*)\n(.*?)\n```", re
 
 
 def previous_scan(session: Session, row: ScanRow) -> ScanRow | None:
-    """The completed scan of the same project that finished before ``row`` started."""
+    """The completed scan of the same project to compare ``row`` with, finished before it started.
+
+    The latest one of the same branch. The first scan of a branch, and a scan whose branch is not
+    known, is compared with the latest one of any branch: for a pull request that is what it
+    started from.
+    """
     query = (
         select(ScanRow)
         .where(
@@ -62,11 +67,15 @@ def previous_scan(session: Session, row: ScanRow) -> ScanRow | None:
         .order_by(ScanRow.finished_at.desc())
     )
     cutoff = as_utc(row.started_at or row.created_at)
+    latest: ScanRow | None = None
     for candidate in session.scalars(query):
         finished = as_utc(candidate.finished_at)
-        if cutoff is None or finished is None or finished <= cutoff:
+        if cutoff is not None and finished is not None and finished > cutoff:
+            continue
+        if row.git_branch is None or candidate.git_branch == row.git_branch:
             return candidate
-    return None
+        latest = latest or candidate
+    return latest
 
 
 def fingerprints(session: Session, scan_id: str) -> dict[str, str]:
@@ -418,10 +427,11 @@ def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict
     """Posture over time for ``scans``, oldest first, and the top CWEs of each latest scan.
 
     Each scan gets its open findings by severity, the findings new and fixed since the previous
-    scan of the same project (by fingerprint), and the posture score.
+    scan of the same project (by fingerprint; of the same branch when there is one, as in
+    ``previous_scan``), and the posture score.
     """
     series: list[dict[str, Any]] = []
-    previous: dict[str, set[str]] = {}
+    previous: dict[tuple[str, str | None], set[str]] = {}
     latest: dict[str, str] = {}
     for scan in sorted(scans, key=lambda row: as_utc(row.finished_at) or utcnow()):
         open_counts = dict.fromkeys(SEVERITIES, 0)
@@ -432,7 +442,10 @@ def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict
             if row.status not in CLOSED_STATUSES:
                 sev = str(row.severity or "info").lower()
                 open_counts[sev if sev in open_counts else "info"] += 1
-        before = previous.get(scan.project_id)
+        # The key without a branch holds the latest scan of any branch.
+        before = previous.get(
+            (scan.project_id, scan.git_branch), previous.get((scan.project_id, None))
+        )
         series.append(
             {
                 "scan_id": scan.id,
@@ -445,7 +458,7 @@ def trends(session: Session, scans: Sequence[ScanRow], *, top: int = 10) -> dict
                 "posture": posture_score(open_counts),
             }
         )
-        previous[scan.project_id] = prints
+        previous[scan.project_id, scan.git_branch] = previous[scan.project_id, None] = prints
         latest[scan.project_id] = scan.id
     cwes: dict[str, int] = {}
     if latest:

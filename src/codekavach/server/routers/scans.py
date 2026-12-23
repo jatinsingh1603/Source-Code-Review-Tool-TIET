@@ -141,7 +141,8 @@ def scan_json(row: ScanRow, project: Project | None = None) -> dict[str, Any]:
     counts = {name: int((row.counts or {}).get(name, 0)) for name in SEVERITY_ORDER}
     privacy = with_chain_status(row.privacy or {})
     record = _scan_record(row)
-    ref = (project.source_ref if project is not None else None) or record.get("git_branch")
+    # What was scanned, before what the project is set to now; a tag has no branch.
+    ref = record.get("git_branch") or (project.source_ref if project is not None else None)
     return {
         "id": row.id,
         "project_id": row.project_id,

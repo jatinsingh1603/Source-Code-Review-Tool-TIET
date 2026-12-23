@@ -792,6 +792,7 @@ def _store(  # noqa: PLR0917 - the parts of one result
         if row is None:
             return
         row.core_scan_id = core_id
+        row.git_branch = outcome.scan.git_branch
         row.state_dir = str(paths.state_dir)
         row.counts = counts
         row.languages = [str(getattr(item, "value", item)) for item in outcome.scan.languages]

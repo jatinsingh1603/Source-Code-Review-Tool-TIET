@@ -105,6 +105,8 @@ class ScanRow(ServerBase):
     languages: Mapped[list[Any]] = mapped_column(default=list)
     error: Mapped[str | None] = mapped_column(Text, default=None)
     core_scan_id: Mapped[str | None] = mapped_column(String(64), default=None)
+    # The branch that was scanned (null: unknown), so that a scan is compared with its own branch.
+    git_branch: Mapped[str | None] = mapped_column(String(255), default=None)
     workspace: Mapped[str | None] = mapped_column(Text, default=None)
     state_dir: Mapped[str | None] = mapped_column(Text, default=None)
     privacy: Mapped[dict[str, Any]] = mapped_column(default=dict)

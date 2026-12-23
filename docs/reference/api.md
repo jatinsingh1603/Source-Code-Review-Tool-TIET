@@ -55,7 +55,7 @@ scan.
 | `scan_id`, `project_id` | Scope (default: the latest completed scan of every project). |
 | `severity`, `status`, `language`, `engine`, `verdict`, `level`, `baseline_state` | Comma-separated lists. `engine` matches any engine that reported the finding; `verdict` is `vulnerable`, `not_vulnerable`, `uncertain` or `unreviewed`; `level` is the privacy level the finding's payload was reviewed at (the scan's level when it was not reviewed). |
 | `cwe`, `owasp`, `q`, `path`, `assignee` | `owasp` matches a category prefix (`A03`); `assignee=me` is the caller. |
-| `baseline` | Scan id to compare with (default: the previous completed scan of the project). |
+| `baseline` | Scan id to compare with (default: the previous completed scan of the same branch, or of the project when the branch has none or is not known). |
 | `view` | A built-in or saved view id; explicit parameters override its filters. |
 | `offset`, `limit` | Paging (`limit` default 50, at most 1000). |
 
@@ -260,7 +260,8 @@ it at once.
 project_id, finished_at, open: {critical, high, medium, low, info}, open_total, new, fixed,
 posture}], top_cwes: [{cwe, open}], posture_scale, mttr_days, mttr_delta_days, mttr_samples}`.
 Scans are the completed ones, oldest first; `new` and `fixed` compare fingerprints with the
-previous scan of the same project (`null` for a project's first scan). The posture score is 100
+previous scan of the same branch, or of the project for the first scan of a branch (`null` for a
+project's first scan). The posture score is 100
 minus the open findings weighted critical 10, high 5, medium 2, low 1, never below 0: a plain
 scale for comparing scans, not a rating of the code. The dashboard shows it at `/trends`, with a
 table holding the same numbers as the chart.
