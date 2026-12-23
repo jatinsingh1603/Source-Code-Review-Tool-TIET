@@ -274,7 +274,12 @@ def _link_tokens(attack: AttackInput) -> list[set[str]]:
 
 def slice_stitching(attack: AttackInput) -> dict[str, Any]:
     """How much of the code base the payloads cover, and how linkable they are."""
+    rates = ("coverage", "linkability")
+    if not attack.payloads:
+        return not_measured("not_applicable", "nothing was sent", *rates)
     counts = {p: n for p, n in attack.facts.line_counts.items() if p not in attack.excluded}
+    if not sum(counts.values()):
+        return not_measured("not_applicable", "the scan recorded no source file", *rates)
     covered: dict[str, set[int]] = {}
     for payload in attack.payloads:
         for path, start, end in payload.segments:

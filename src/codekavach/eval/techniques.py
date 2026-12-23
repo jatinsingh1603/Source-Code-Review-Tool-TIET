@@ -35,7 +35,14 @@ from codekavach.eval.controls import RunControls
 from codekavach.eval.datasets.layouts import Dataset, resolve_dataset
 from codekavach.eval.detection import BOOTSTRAP_SEED, evaluate_arm, verdicts
 from codekavach.eval.provenance import command_line, provenance, provenance_line
-from codekavach.eval.scanrun import ScanArtifacts, arm_settings, authorise, scan_dataset
+from codekavach.eval.scanrun import (
+    ScanArtifacts,
+    arm_settings,
+    authorise,
+    check_provider,
+    scan_dataset,
+    variant_refusal,
+)
 
 REPORT_PATH: Final = Path("docs/research/notes/pseudonymisation-techniques.md")
 RESULTS_PATH: Final = Path("docs/research/results/kavachbank-mock/techniques/results.json")
@@ -187,6 +194,11 @@ def render_report(results: Mapping[str, Any] | None = None) -> str:
             "",
             f"Without effect here, because no payload of this dataset changed: {', '.join(same)}.",
         ]
+    for item in TECHNIQUES:
+        if reason := measured.get(item.id, {}).get("skipped_reason"):
+            lines += ["", f"{item.title} was not measured: {reason}."]
+        if note := measured.get(item.id, {}).get("note"):
+            lines += ["", f"{item.title}, read with care: {note}."]
     lines.append("")
     for item in TECHNIQUES:
         lines += [
@@ -227,19 +239,21 @@ def _flip_rate(on: ScanArtifacts, off: ScanArtifacts) -> float | None:
 
 
 def _compare(dataset: Dataset, on: ScanArtifacts, off: ScanArtifacts) -> dict[str, Any]:
-    scores = evaluate_arm(dataset, on, arm="on").overall
+    first, second = evaluate_arm(dataset, on, arm="on"), evaluate_arm(dataset, off, arm="off")
+    scores = first.overall
     words, characters = _visible(on)
     words_off, characters_off = _visible(off)
     return {
         "precision": scores["precision"],
         "recall": scores["recall"],
         "f1": scores["f1"],
-        "f1_off": evaluate_arm(dataset, off, arm="off").overall["f1"],
+        "f1_off": second.overall["f1"],
         "flip_rate": _flip_rate(on, off),
         "disclosure": _change(words, words_off),
         "characters": _change(characters, characters_off),
         "payloads_changed": {p.payload_hash for p in on.payloads}
         != {p.payload_hash for p in off.payloads},
+        "note": first.note or second.note,
     }
 
 
@@ -262,7 +276,23 @@ def measure(
     ds = resolve_dataset(dataset)
     used = provider or controls.provider or "mock"
     at = level or controls.level or DEFAULT_LEVEL
-    consent = authorise(ds, controls, [(used, at)])[used]
+    check_provider(ds, controls, used)
+    refused = {  # decided before the first scan, so that a locked setting cannot end the run
+        item.id: next(
+            filter(
+                None,
+                (
+                    variant_refusal(ds, controls, level=at, provider=used, extra=arm)
+                    for arm in (item.on, item.off)
+                ),
+            ),
+            None,
+        )
+        for item in techniques
+    }
+    arms = 2 * sum(reason is None for reason in refused.values())
+    note = f"up to {arms} scans, each with one setting changed"
+    consent = authorise(ds, controls, [(used, at)], note=note)[used]
     scans: dict[str, ScanArtifacts] = {}
 
     def scan(overrides: dict[str, Any]) -> ScanArtifacts:
@@ -282,7 +312,12 @@ def measure(
             )
         return scans[key]
 
-    figures = {item.id: _compare(ds, scan(item.on), scan(item.off)) for item in techniques}
+    figures = {
+        item.id: {"skipped_reason": refused[item.id]}
+        if refused[item.id]
+        else _compare(ds, scan(item.on), scan(item.off))
+        for item in techniques
+    }
     return {
         "schema_version": SCHEMA_VERSION,
         "kind": "techniques",
@@ -322,7 +357,7 @@ def run_technique_report(*, out: str | None = None, **kwargs: Any) -> dict[str, 
         "dataset": results["dataset"]["name"],
         "provider": results["provider"],
         "level": results["level"],
-        "measured": len(results["techniques"]),
+        "measured": sum(1 for row in results["techniques"].values() if "f1" in row),
         "techniques": [
             {"technique": item.id, **results["techniques"][item.id]}
             for item in TECHNIQUES

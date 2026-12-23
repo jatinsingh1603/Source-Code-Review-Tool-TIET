@@ -30,6 +30,8 @@ class EgressRequest:
     levels: "tuple[PrivacyLevel, ...]"
     settings: "Settings"
     """The settings of the least strict arm: the grant must cover ``level``."""
+    note: str = ""
+    """What is sent besides one scan per level, in a sentence for the person who approves."""
 
     @property
     def level(self) -> "PrivacyLevel":

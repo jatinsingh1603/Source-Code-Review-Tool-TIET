@@ -2,20 +2,25 @@
 
 import json
 import logging
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from codekavach.config import load_settings
+from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.layout import StateLayout
 from codekavach.eval import attackers, leakage, scanrun
 from codekavach.eval.controls import RunControls
 from codekavach.eval.corpus import PayloadCorpus, PayloadView
+from codekavach.eval.datasets.layouts import load_dataset
 from codekavach.eval.errors import EvaluationError
 from codekavach.eval.leakage import run_leakage, run_leakage_eval
+from codekavach.eval.techniques import TECHNIQUES, measure
 from codekavach.privacy.egress.ledger import open_reader
 
 PASSPHRASE = {
@@ -58,6 +63,12 @@ def stored(root: Path, kind: str, functions: int = 2, **overrides: Any) -> str:
         salt=ScanSalt.from_hex("5e" * 32),
     )
     return str(outcome.scan.id)
+
+
+def scan_again(target: Path) -> str:
+    settings = {"llm": {"default_provider": "mock"}, "reporting": {"output_dir": "out"}}
+    loaded = load_settings(target=target, cli_overrides=settings)
+    return str(run_scan(loaded, str(target), salt=ScanSalt.from_hex("5e" * 32)).scan.id)
 
 
 # --- a stored scan ------------------------------------------------------------------------------
@@ -110,6 +121,19 @@ def test_two_projects_give_their_own_figures(tmp_path: Path) -> None:
     assert counts["bakery"] < counts["garage"]
     with pytest.raises(EvaluationError, match="no stored scan"):
         run_leakage(ids["garage"], target=tmp_path / "bakery")
+
+
+def test_the_latest_scan_is_one_of_the_directory_asked_for(tmp_path: Path) -> None:
+    """A newer scan of a directory beside it is not silently measured in its place."""
+    root = tmp_path / "bakery"
+    whole = stored(root, "bakery")
+    for name in ("one", "two"):
+        (root / name).mkdir()
+        (root / f"{name}/app.py").write_text((root / "bakery_0.py").read_text())
+    beside = scan_again(root / "two")
+    assert run_leakage("latest", target=root / "two")["scan"]["id"] == beside
+    assert run_leakage("latest", target=root / "one")["scan"]["id"] == whole
+    assert run_leakage("latest", target=root)["scan"]["id"] == whole
 
 
 def test_l1_names_are_found_in_a_stored_l1_scan(tmp_path: Path) -> None:
@@ -185,15 +209,20 @@ def toy(tmp_path: Path) -> Path:
     return root
 
 
-def leak(monkeypatch: pytest.MonkeyPatch, *, level: str) -> list[str]:
-    """Make the scan at ``level`` leak the term, and record each scan and each attacker run."""
+def leak(monkeypatch: pytest.MonkeyPatch, *, level: str, variant: str | None = None) -> list[str]:
+    """Make the scan at ``level`` leak the term, and record each scan and each attacker run.
+
+    With ``variant`` only the ablation of that name leaks, and attackers may run.
+    """
     events: list[str] = []
     real = scanrun.scan_dataset
 
     def scan(*args: Any, **kwargs: Any) -> Any:
-        art = real(*args, **kwargs)
-        events.append(f"scan {kwargs['level']}")
-        if kwargs["level"] == level:
+        extra = kwargs.get("extra")
+        name = next((n for n, e in leakage.ABLATIONS.items() if e is extra), None)
+        art = real(*args, **{**kwargs, "provider": "mock"})  # nothing in a test is sent
+        events.append(f"scan {kwargs['level']}" if name is None else f"ablation {name}")
+        if kwargs["level"] == level and name == variant:
             art.payloads.append(PayloadView("c", "# silo tariff", "sent", seq=41, level=level))
         return art
 
@@ -202,7 +231,8 @@ def leak(monkeypatch: pytest.MonkeyPatch, *, level: str) -> list[str]:
         raise AssertionError("an attacker ran after the gate failed")
 
     monkeypatch.setattr(leakage, "scan_dataset", scan)
-    monkeypatch.setattr(leakage, "ATTACKERS", dict.fromkeys(attackers.ATTACKERS, spy))
+    if variant is None:
+        monkeypatch.setattr(leakage, "ATTACKERS", dict.fromkeys(attackers.ATTACKERS, spy))
     return events
 
 
@@ -240,3 +270,116 @@ def test_results_say_where_they_come_from(toy: Path) -> None:
     entry = results["levels"]["L3"]
     assert entry["score_reason"] is None and 0 <= entry["privacy_score"] <= 100
     assert results["dataset"]["sector"] == "retail"
+
+
+def test_a_failed_gate_in_an_ablation_stops_the_ones_after_it(
+    toy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    events = leak(monkeypatch, level="L3", variant="role-hints")
+    results = run_leakage(dataset=str(toy), levels=["L3"], out=str(tmp_path / "out"))
+    order = list(leakage.ABLATIONS)
+    ran = order[: order.index("role-hints") + 1]
+    assert events == ["scan L3", *(f"ablation {name}" for name in ran)]
+    assert results["zero_leak"] is False and results["levels"]["L3"]["canary"]["passed"]
+    assert results["ablations"][-1]["seq"] == [41]
+    summary = (tmp_path / "out" / "summary.md").read_text()
+    assert "failed in the ablation role-hints (ledger entries 41)" in summary
+
+
+def remote_controls() -> RunControls:
+    lab = {
+        "kind": "openai-compatible",
+        "base_url": "https://llm.example.com/v1",
+        "model": "lab-1",
+        "api_key": "env:LAB_KEY",
+    }
+    return RunControls(
+        overrides={
+            "llm": {"providers": {"lab": lab}},
+            "privacy": {"egress": {"provider_host_allowlist": ["llm.example.com"]}},
+        },
+        use_user_config=False,
+        approve=lambda _request: ConsentDecision(granted=True, source="flag"),
+    )
+
+
+def test_after_a_leak_nothing_more_goes_to_a_remote_provider(
+    toy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LAB_KEY", "synthetic-value")
+    events = leak(monkeypatch, level="L2")
+    results = run_leakage(
+        dataset=str(toy),
+        levels=["L2", "L3", "L4"],
+        provider="lab",
+        out=str(tmp_path / "out"),
+        controls=remote_controls(),
+    )
+    assert events == ["scan L2"]
+    assert results["zero_leak"] is False and results["levels_not_run"] == ["L3", "L4"]
+    assert "nothing was sent for L3, L4" in (tmp_path / "out" / "summary.md").read_text()
+
+
+def test_nothing_checked_is_not_a_pass(toy: Path) -> None:
+    (toy / "app.py").write_text("x = 1\n")
+    truth = json.loads((toy / "ground-truth.json").read_text())
+    (toy / "ground-truth.json").write_text(json.dumps({**truth, "vulnerabilities": []}))
+    results = run_leakage(dataset=str(toy), levels=["L0"], ablations=False)
+    assert results["zero_leak"] is None
+    assert "nothing to check" in str(leakage.gate_note(results))
+    entry = results["levels"]["L0"]["stitching"]
+    assert entry["status"] == "not_applicable" and entry["coverage"] is None
+
+
+# --- which variants may run -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("enforcement", ["reject", "clamp"])
+def test_a_locked_setting_is_not_measured_and_does_not_end_the_run(
+    enforcement: str, toy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``reject`` used to end the run after the levels; ``clamp`` measured the locked value."""
+    policy = tmp_path / "policy.toml"
+    policy.write_text(
+        f'policy_version = 1\norganisation = "Example"\nenforcement = "{enforcement}"\n'
+        f"expires = {(datetime.now(UTC) + timedelta(days=9)).date()}\n"
+        '[lock]\n"privacy.literals.numeric_mode" = "bucket"\n'
+    )
+    monkeypatch.setenv("CODEKAVACH_ORG_POLICY", str(policy))
+    chosen = {name: leakage.ABLATIONS[name] for name in ("numbers-kept", "enums-kept")}
+    monkeypatch.setattr(leakage, "ABLATIONS", chosen)
+    results = run_leakage(dataset=str(toy), levels=["L3"])
+    numbers, enums = results["ablations"]
+    assert "does not permit" in numbers["skipped_reason"] and numbers["leakage_score"] is None
+    assert enums["skipped_reason"] is None and enums["canary_passed"] is True
+    assert results["zero_leak"] is True
+    assert "* numbers-kept: " in leakage.leakage_markdown(results)
+    wanted = tuple(item for item in TECHNIQUES if item.id == "number-buckets")
+    row = measure(str(toy), techniques=wanted)["techniques"]["number-buckets"]
+    assert set(row) == {"skipped_reason"}
+
+
+def test_real_code_is_not_sent_with_settings_that_show_more(
+    toy: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LAB_KEY", "synthetic-value")
+
+    def refusals(*, synthetic: bool, provider: str) -> set[str]:
+        dataset = replace(load_dataset(toy), synthetic=synthetic)
+        return {
+            name
+            for name, extra in leakage.ABLATIONS.items()
+            if scanrun.variant_refusal(
+                dataset, remote_controls(), level="L3", provider=provider, extra=extra
+            )
+        }
+
+    assert refusals(synthetic=False, provider="lab") == {
+        "sink-window-slices",
+        "role-hints",
+        "numbers-kept",
+        "enums-kept",
+        "security-keeplist",
+    }
+    assert refusals(synthetic=True, provider="lab") == set()
+    assert refusals(synthetic=False, provider="mock") == set()

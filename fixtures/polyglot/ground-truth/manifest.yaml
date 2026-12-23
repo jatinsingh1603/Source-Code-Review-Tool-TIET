@@ -1,6 +1,6 @@
 # Planted issues of the polyglot fixture. Synthetic; never deploy. Lines are 1-based.
 schema_version: 1
-application: {name: Polyglot, language: multiple}
+application: {name: Polyglot, synthetic: true, language: multiple}
 planted_vulnerabilities:
   - {id: PG-VULN-001, cwe: 78, class: os_command_injection, file: src/app.py, line: 9}
   - {id: PG-VULN-002, cwe: 78, class: os_command_injection, file: src/server.js, line: 6}

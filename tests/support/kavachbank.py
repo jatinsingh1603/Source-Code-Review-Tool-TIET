@@ -42,6 +42,7 @@ class Application(_Strict):
     """What the fixture application is."""
 
     name: str = Field(min_length=1)
+    synthetic: Literal[True]
     sector: str = Field(min_length=1)
     description: str = Field(min_length=1)
     services: tuple[str, ...] = Field(min_length=1)

@@ -725,6 +725,8 @@
   "evaluationPage.zero_leak_gate": "Zero-leak gate",
   "evaluationPage.gate_passed": "Passed",
   "evaluationPage.gate_failed": "Failed",
+  "evaluationPage.gate_incomplete": "Incomplete",
+  "evaluationPage.gate_incomplete_explained": "Some payloads could not be checked, or there was none, so this is not a pass.",
   "evaluationPage.gate_explained": "How often a planted secret, personal datum, business term or original name was found in a payload.",
   "evaluationPage.gate_failed_explained": "A value that must never leave was found in a payload, so no attack was run and no score is given. The numbers are entries of the run's egress ledger.",
   "privacyPage.not_measured": "not measured",

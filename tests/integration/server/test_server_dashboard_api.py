@@ -767,6 +767,20 @@ def test_evaluation_run_starts_a_background_job(
     assert client.get(f"{API}/evaluation/runs/eval_none", headers=admin).status_code == 404
 
 
+def test_an_evaluation_run_always_names_the_mock_provider_and_only_asked_for_levels(
+    tmp_path: Path,
+) -> None:
+    """A provider in the server's environment must not turn the sample run into a real one."""
+    from codekavach.server.routers import evaluation  # noqa: PLC0415
+
+    for kind in evaluation.KINDS:
+        words = evaluation._command(kind, tmp_path, [], tmp_path / "out", 3)
+        assert words[words.index("--provider") + 1] == "mock"
+        # Without a level the command evaluates those the organisation policy permits.
+        assert "--level" not in words
+        assert ("--limit" in words) is (kind == "detection")
+
+
 def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
     server: tuple[TestClient, Any],
     admin: dict[str, str],

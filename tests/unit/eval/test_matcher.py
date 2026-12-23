@@ -89,3 +89,18 @@ def test_family_matching_is_reflexive(cwe: int) -> None:
     label = TruthItem(id="T", cwe=cwe, file="a.py", line=1)
     assert match([label], [found(1, cwe, file="a.py")]).matched
     assert family(cwe) == family(cwe)
+
+
+def test_a_finding_on_a_label_the_limit_left_out_is_not_a_false_positive() -> None:
+    other = TruthItem(id="T9", cwe=89, file="app/db.py", line=90)
+    result = match([SQLI], [found(20), found(90, rid="F2")], unscored=[other])
+    assert [item.id for item, _ in result.matched] == ["T1"]
+    assert result.false_positives == [] and result.out_of_scope == 1
+    assert len(match([SQLI], [found(90)]).false_positives) == 1
+
+
+def test_two_labels_with_one_id_are_two_labels() -> None:
+    twin = TruthItem(id="T1", cwe=89, file="app/db.py", line=90)
+    result = match([SQLI, twin], [found(20)])
+    assert result.matched == [(SQLI, found(20))]
+    assert result.missed == [twin]

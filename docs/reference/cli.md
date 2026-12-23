@@ -735,6 +735,7 @@ Usage: codekavach eval leakage [OPTIONS] [TARGET]
 | `--level` | Lx (repeatable) |  | Privacy level to evaluate; repeat for several (L0 to L4). Only with --dataset. |
 | `--provider` | ID |  | Provider of the scans of a dataset. |
 | `--attacker` | NAME (repeatable) |  | Attack to run: canary, identifier, inference or stitching; repeat for several. |
+| `--ablations / --no-ablations` | flag | on | Also scan the dataset with one privacy setting changed at a time. |
 | `--out` | PATH |  | Directory to write the results to. |
 | `--accept-egress` | flag | off | Approve sending the dataset's sanitised payloads to the remote provider. |
 

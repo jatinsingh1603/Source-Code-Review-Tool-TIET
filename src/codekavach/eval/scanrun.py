@@ -24,15 +24,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
-from codekavach.config import LoadedConfig, Settings, load_settings
+from codekavach.config import ConfigError, LoadedConfig, Settings, load_settings
 from codekavach.config.merge import deep_merge
 from codekavach.config.models.llm import ProviderSettings, builtin_hint
 from codekavach.core.models import PrivacyLevel
+from codekavach.core.models.disclosure import PayloadStub
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.eval.controls import EgressRequest, RunControls
@@ -46,8 +48,43 @@ PASSPHRASE_VARIABLE: Final = "CODEKAVACH_EVAL_PASSPHRASE"  # noqa: S105 - a vari
 DEFAULT_LEVELS: Final = ("L1", "L2", "L3", "L4")
 
 
-class ScanFailedError(RuntimeError):
-    """The pipeline reported a failed scan."""
+# Left out of the copy: what an earlier scan of the dataset directory itself wrote there.
+TOOL_DIRECTORIES: Final = frozenset({".git", ".codekavach", "codekavach-report"})
+# Without these stages an arm with a model review measures the engines and nothing else.
+REVIEW_STAGES: Final = frozenset(
+    {StageCategory.PRIVACY.value, StageCategory.LLM.value, StageCategory.RESTORE.value}
+)
+# The value of each setting a variant may change that can show a reader more of the code. The sink
+# window is one of them: it is the narrowest cut, but on KavachBank it covered more lines.
+SHOWS_MORE: Final[Mapping[str, Any]] = {
+    "privacy.literals.numeric_mode": "keep",
+    "privacy.literals.enum_mode": "keep",
+    "privacy.literals.security_vocabulary_keeplist": True,
+    "privacy.pseudonym.role_hints": True,
+    "privacy.pseudonym.link_mode": "per_scan",
+    "privacy.slice.default_strategy": "sink_window",
+    "privacy.perturb.normalise_layout": False,
+    "privacy.perturb.reorder_independent_statements": False,
+    "privacy.perturb.elide_dead_context": False,
+    "privacy.perturb.inline_neutral_helpers": False,
+    "privacy.perturb.outline_neutral_blocks": False,
+}
+NOT_PERMITTED: Final = "the configuration or an organisation policy does not permit this setting"
+SHOWS_REAL_CODE: Final = (
+    "it would send more of code that is not synthetic to a remote provider than the configuration "
+    "allows"
+)
+
+
+class ScanFailedError(EvaluationError):
+    """A scan failed, or a stage without which its arm would measure something else."""
+
+    def __init__(self, stages: Iterable[str]) -> None:
+        super().__init__(
+            f"the scan failed in stage {', '.join(stages) or 'unknown'}, so this arm has no result",
+            code="scan_failed",
+            hint="run codekavach scan on the dataset with the same options to see why",
+        )
 
 
 @dataclass
@@ -65,6 +102,8 @@ class ScanArtifacts:
     facts: ScanFacts = field(default_factory=ScanFacts)
     original_path: Callable[[str], str] = field(default=lambda path: path, repr=False)
     tell_tales_removed: int = 0
+    prepared: int = 0
+    """The candidates a payload was prepared for, so that the model could review them."""
 
 
 def _overrides(
@@ -188,11 +227,13 @@ def levels_for(
 
 
 def authorise(
-    dataset: Dataset, controls: RunControls, arms: Iterable[tuple[str, str]]
+    dataset: Dataset, controls: RunControls, arms: Iterable[tuple[str, str]], *, note: str = ""
 ) -> dict[str, ConsentDecision | None]:
     """Check every ``(provider, level)`` arm and establish consent, before any scan has run.
 
-    Returns the consent decision per provider, ``None`` for one that sends nothing off the machine.
+    ``note`` says what else than one scan per level the evaluation sends, for the person who
+    approves it. Returns the consent decision per provider, ``None`` for one that sends nothing
+    off the machine.
 
     Raises:
         ConfigError: an arm the configuration or an organisation policy forbids.
@@ -228,6 +269,7 @@ def authorise(
                     provider=provider,
                     levels=tuple(level for level, _ in sending),
                     settings=weakest,
+                    note=note,
                 )
             )
         if decision is None or not decision.granted:
@@ -240,13 +282,71 @@ def authorise(
     return consents
 
 
+def _leaves(tree: Mapping[str, Any], prefix: tuple[str, ...] = ()) -> Iterable[tuple[str, Any]]:
+    for key, value in tree.items():
+        if isinstance(value, Mapping):
+            yield from _leaves(value, (*prefix, key))
+        else:
+            yield ".".join((*prefix, key)), value
+
+
+def _setting(settings: Settings, dotted: str) -> Any:
+    value: Any = settings.model_dump(mode="json")
+    for part in dotted.split("."):
+        value = value[part]
+    return value
+
+
+def variant_refusal(
+    dataset: Dataset,
+    controls: RunControls,
+    *,
+    level: str,
+    provider: str,
+    extra: Mapping[str, Any],
+) -> str | None:
+    """Why an arm that changes the settings by ``extra`` may not run, or ``None`` when it may.
+
+    An organisation policy can lock a setting, and then either refuses the arm or quietly puts the
+    locked value back, which would measure the configuration under the name of the variant. And
+    code that is not synthetic never goes to a remote provider with a setting that shows more of
+    it than the user's configuration does: nobody asked for that by naming an evaluation.
+    """
+    own = arm_settings(dataset.root, controls, level=level, provider=provider).settings
+    try:
+        changed = arm_settings(
+            dataset.root, controls, level=level, provider=provider, extra=extra
+        ).settings
+    except ConfigError:
+        return NOT_PERMITTED
+    if any(_setting(changed, key) != value for key, value in _leaves(extra)):
+        return NOT_PERMITTED
+    _, chosen = own.llm.selected_provider()
+    if chosen.is_remote and not dataset.synthetic:
+        for key, value in _leaves(extra):
+            if SHOWS_MORE.get(key) == value and _setting(own, key) != value:
+                return SHOWS_REAL_CODE
+    return None
+
+
 def copy_dataset(dataset: Dataset, root: Path) -> Decontaminator:
-    """Copy the code under test to ``root``, without answers; says how to map a path back."""
+    """Copy the code under test to ``root``, without answers; says how to map a path back.
+
+    A symbolic link is left out, as a scan leaves it out: followed, it would bring a file from
+    outside the dataset, or the answer key under another name, into the scanned project. Anything
+    that is neither a file nor a directory is left out too, and so is the output of earlier scans.
+    """
 
     def ignored(directory: str, names: list[str]) -> set[str]:
-        base = Path(directory).relative_to(dataset.root)
+        here = Path(directory)
+        base = here.relative_to(dataset.root)
         return {
-            name for name in names if name == ".git" or dataset.is_truth((base / name).as_posix())
+            name
+            for name in names
+            if name in TOOL_DIRECTORIES
+            or (here / name).is_symlink()
+            or not ((here / name).is_file() or (here / name).is_dir())
+            or dataset.is_truth((base / name).as_posix())
         }
 
     if root.exists():
@@ -330,9 +430,9 @@ def scan_dataset(
                 consent=consent if llm else None,
             )
             elapsed = time.monotonic() - started
-            if outcome.result.status.value == "failed":
-                failed = ", ".join(outcome.result.failed_stages()) or "unknown"
-                raise ScanFailedError(f"scan failed in stage {failed}")
+            failed = outcome.result.failed_stages()
+            if outcome.result.status.value == "failed" or (llm and REVIEW_STAGES & set(failed)):
+                raise ScanFailedError(failed)
             layout = StateLayout(outcome.state_dir)
             scan_id = str(outcome.scan.id)
             store = OnDiskArtefactStore.open_existing(layout, scan_id)
@@ -346,6 +446,11 @@ def scan_dataset(
                 settings=loaded.settings,
                 original_path=cleaner.original,
                 tell_tales_removed=cleaner.removed,
+                prepared=len(
+                    {stub.candidate_id for stub in store.get_list(keys.PAYLOAD_INDEX, PayloadStub)}
+                    if store.has(keys.PAYLOAD_INDEX)
+                    else ()
+                ),
             )
             if keep_payloads and llm:
                 corpus = PayloadCorpus.from_ledger(

@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 from xml.sax.saxutils import escape
 
+from codekavach.eval.provenance import provenance_line
+
 PALETTE = ("#2563eb", "#16a34a", "#d97706", "#dc2626", "#7c3aed", "#0891b2")
 
 
@@ -31,6 +33,8 @@ def detection_markdown(results: dict[str, Any]) -> str:
     lines = [
         f"# Detection evaluation: {ds['name']}",
         "",
+        provenance_line(results["provenance"]),
+        "",
         f"Dataset layout `{ds['layout']}`, {ds['vulnerabilities']} labelled vulnerabilities, "
         f"{ds['controls']} safe controls, synthetic: {ds['synthetic']}.",
         "",
@@ -48,6 +52,9 @@ def detection_markdown(results: dict[str, Any]) -> str:
             f"{_pct(o['recall'])} ({_pct(o['recall_ci'][0])}-{_pct(o['recall_ci'][1])}) | "
             f"{_pct(o['f1'])} ({_pct(o['f1_ci'][0])}-{_pct(o['f1_ci'][1])}) |"
         )
+    notes = [f"* {arm['arm']}: {arm['note']}." for arm in results["arms"] if arm.get("note")]
+    if notes:
+        lines += ["", "Read these arms with care:", "", *notes]
     lines += ["", "Method: " + "; ".join(f"{k}: {v}" for k, v in results["method"].items()), ""]
     return "\n".join(lines)
 

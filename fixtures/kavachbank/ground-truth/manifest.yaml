@@ -6,6 +6,7 @@ schema_version: 1
 
 application:
   name: KavachBank
+  synthetic: true
   sector: banking
   description: >-
     A deliberately vulnerable retail-banking sample: savings and deposit accounts, fee and

@@ -42,11 +42,17 @@ class TellTales:
 
 
 def juliet_tell_tales() -> TellTales:
-    """Case names, ``good`` and ``bad`` function names, and the comments that mark the flaw."""
+    """Case names, names with ``good`` or ``bad`` as a word, and the comments that mark the flaw.
+
+    The C and C++ suites also use the words inside a name (``helperBad``, ``dataGoodBuffer``) and
+    in the macros around each half of a case (``OMITBAD``).
+    """
     return TellTales(
         names=(
             re.compile(r"\bCWE\d+_\w+"),
             re.compile(r"\b(?:bad|good)(?:[A-Z0-9_]\w*)?\b"),
+            re.compile(r"\b\w*(?:[a-z0-9_](?:Bad|Good)|_(?:bad|good))(?:[A-Z0-9_]\w*)?\b"),
+            re.compile(r"\bOMIT(?:BAD|GOOD)\b"),
         ),
         comments=re.compile(r"(?i)flaw|\bfix\b|bad|good|\bcwe\b|vulnerab|weakness"),
     )

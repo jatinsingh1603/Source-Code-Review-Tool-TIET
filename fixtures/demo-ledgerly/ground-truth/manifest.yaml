@@ -1,6 +1,6 @@
 # Planted issues of demo-ledgerly. Synthetic; never deploy. Lines are 1-based and name the sink.
 schema_version: 1
-application: {name: Ledgerly, language: python}
+application: {name: Ledgerly, synthetic: true, language: python}
 planted_vulnerabilities:
   - {id: LG-VULN-001, cwe: 89,  class: sql_injection,            file: app/db.py,       line: 17}
   - {id: LG-VULN-002, cwe: 327, class: weak_hash,                file: app/db.py,       line: 29}

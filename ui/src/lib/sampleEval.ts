@@ -29,7 +29,8 @@ interface DetectionFile {
   arms: Arm[];
 }
 export interface LevelLeak {
-  detection_f1?: number;
+  /** Null for a scan of a project, which has no labels to compare its findings with. */
+  detection_f1?: number | null;
   /** A rate is null when the attack was not run or does not apply; `reason` says which. */
   identifier?: { subword_rate?: number | null; defined?: number; reason?: string };
   inference?: { evidence_share?: number | null; reason?: string };
@@ -63,7 +64,10 @@ export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationDa
   const by = (f: (v: LevelLeak) => number | null | undefined) =>
     Object.fromEntries(Object.entries(levels).map(([l, v]) => [l, f(v) ?? null])) as Record<string, number | null>;
   return {
-    frontier: Object.entries(levels).map(([lvl, v]) => ({ arm: lvl, f1: v.detection_f1 ?? 0, recovery: v.identifier?.subword_rate ?? null })),
+    // A point needs an F1; drawing a missing one as 0 would read as a failed detection.
+    frontier: Object.entries(levels).flatMap(([lvl, v]) =>
+      typeof v.detection_f1 === "number" ? [{ arm: lvl, f1: v.detection_f1, recovery: v.identifier?.subword_rate ?? null }] : [],
+    ),
     leakage: Object.entries(levels).map(([level, v]) => ({
       level,
       recovery: v.identifier?.subword_rate ?? null,
@@ -102,7 +106,7 @@ export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationDa
 
 export function sampleEvaluation(): EvaluationData {
   const m = mockResults as unknown as DetectionFile;
-  const levels = (leakage as unknown as { levels: Record<string, LevelLeak> }).levels;
+  const { levels, zero_leak } = leakage as unknown as { levels: Record<string, LevelLeak>; zero_leak: boolean | null };
   const n = m.dataset.vulnerabilities ?? 0;
   const benchmarks = bench(m, `${m.dataset.name} · ${n} planted · Mock run`);
   const engines = m.arms.find((a) => a.arm === "engines-only");
@@ -111,6 +115,7 @@ export function sampleEvaluation(): EvaluationData {
     sample: true,
     benchmarks,
     ...views,
+    zeroLeak: zero_leak,
     frontier: [...(engines?.overall.f1 !== undefined ? [{ arm: "SAST only", f1: engines.overall.f1, recovery: 0 }] : []), ...(views.frontier ?? [])],
     note: `${m.dataset.name} (synthetic), ${n} planted vulnerabilities; ${Object.values(levels)[0]?.identifier?.defined ?? "—"} identifiers; mock provider for the leakage runs.`,
   };

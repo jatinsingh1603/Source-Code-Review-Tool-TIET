@@ -41,7 +41,7 @@ from codekavach.eval.scanrun import (
 ENGINES_ONLY = "engines-only"
 LLM_RAW = "llm-raw"
 ENGINES_LEVEL = "L0"  # nothing is sent; the strictest level satisfies every policy floor
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 BOOTSTRAP_SEED = 20260101
 
 
@@ -64,6 +64,21 @@ class ArmResult:
     missed: list[str] = field(default_factory=list)
     duration_s: float = 0.0
     skipped_reason: str | None = None
+    prepared: int = 0
+    reviewed: int = 0
+    note: str | None = None
+
+
+def _review_note(artifacts: ScanArtifacts, reviewed: int) -> str | None:
+    """What the figures of an arm hide when the model did not answer for every payload."""
+    if not artifacts.llm_enabled or reviewed >= artifacts.prepared:
+        return None
+    if not reviewed:
+        return (
+            f"the provider answered none of the {artifacts.prepared} requests: these are the "
+            "figures of the engines alone, not of a review"
+        )
+    return f"the provider answered for {reviewed} of {artifacts.prepared} candidates only"
 
 
 def _kept(artifacts: ScanArtifacts) -> list[Any]:
@@ -88,8 +103,9 @@ def evaluate_arm(
         replace(item, file=artifacts.original_path(item.file))
         for item in to_reported(_kept(artifacts))
     ]
-    result = match(dataset.truth, reported, window=window)
+    result = match(dataset.truth, reported, window=window, unscored=dataset.unscored)
     groups = breakdowns(result)
+    reviewed = sum(1 for f in artifacts.findings if f.provenance.llm_reviews)
     return ArmResult(
         arm=arm,
         level=None if arm == ENGINES_ONLY else artifacts.level,
@@ -105,6 +121,9 @@ def evaluate_arm(
         by_language={k: v.to_dict() for k, v in groups["by_language"].items()},
         missed=[t.id for t in result.missed],
         duration_s=round(artifacts.duration_s, 2),
+        prepared=artifacts.prepared,
+        reviewed=reviewed,
+        note=_review_note(artifacts, reviewed),
     )
 
 
@@ -303,7 +322,8 @@ def summarise(results: dict[str, Any], out: str | None) -> dict[str, Any]:
                 "precision": o.get("precision"),
                 "recall": o.get("recall"),
                 "f1": o.get("f1"),
-                "note": arm.get("skipped_reason"),
+                "reviewed": "-" if arm["level"] is None else arm["reviewed"],
+                "note": arm.get("skipped_reason") or arm.get("note"),
             }
         )
     return {

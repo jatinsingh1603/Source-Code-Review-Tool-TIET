@@ -101,3 +101,34 @@ def test_only_business_terms_are_listed_for_the_scan() -> None:
     assert "festival bonus" in terms
     assert "hunter2hunter2" not in terms
     assert layouts.TERMS.name == "terms.txt"
+
+
+def test_a_link_brings_nothing_into_the_copy(tmp_path: Path) -> None:
+    """A scan skips symbolic links; followed, they would bring in files from outside the dataset."""
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "private.py").write_text("import os\nos.system(input())\n")
+    root = generic(tmp_path / "data")
+    (root / "linked.py").symlink_to(outside / "private.py")
+    (root / "linked").symlink_to(outside)
+    (root / "answers.txt").symlink_to("ground-truth.json")
+    (root / "broken").symlink_to(tmp_path / "gone")
+    assert copied(load_dataset(root), tmp_path) == ["app.py", "docs/ground-truth.json"]
+
+
+def test_the_output_of_an_earlier_scan_of_the_dataset_is_not_scanned(tmp_path: Path) -> None:
+    root = generic(tmp_path / "data")
+    for name in (".codekavach", "codekavach-report"):
+        (root / name).mkdir()
+        (root / name / "old.json").write_text("{}")
+    assert copied(load_dataset(root), tmp_path) == ["app.py", "docs/ground-truth.json"]
+
+
+def test_good_and_bad_inside_a_name_are_replaced_too() -> None:
+    text = Decontaminator(juliet_tell_tales()).text(
+        "#ifndef OMITBAD\nstatic int helperBad(void) { return dataGoodBuffer + case_bad; }\n"
+    )
+    for word in ("OMITBAD", "helperBad", "dataGoodBuffer", "case_bad"):
+        assert word not in text
+    kept = "Goodbye goodness badge isBadge"
+    assert Decontaminator(juliet_tell_tales()).text(kept) == kept

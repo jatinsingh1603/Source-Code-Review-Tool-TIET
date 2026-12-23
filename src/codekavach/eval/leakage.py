@@ -18,8 +18,9 @@ What is attacked
 
 The gate
     ``codekavach.eval.canary``. It runs first, for every level. If a value that must never leave is
-    found, no attacker and no ablation runs, no score is given, the report says so with counts and
-    ledger sequence numbers, and ``codekavach eval leakage`` exits with the privacy-block code.
+    found, no attacker and no further ablation runs, no score is given, the report says so with
+    counts and ledger sequence numbers, and ``codekavach eval leakage`` exits with the
+    privacy-block code. With a remote provider no further level is sent either.
 
 The attackers
     ``codekavach.eval.attackers``: ``identifier``, ``inference`` and ``stitching``. ``canary`` is
@@ -37,11 +38,12 @@ from pathlib import Path
 from typing import Any, Final
 
 from codekavach.config import Settings
-from codekavach.config.paths import resolve_state_dir
+from codekavach.config.paths import resolve_state_dir, subdirectory_of
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.store.artefacts import list_scan_ids
 from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.repositories import open_scan_lookup
 from codekavach.eval.attackers import ATTACKERS, RATES, AttackInput, not_measured
 from codekavach.eval.canary import CanaryCheck, recheck
 from codekavach.eval.controls import RunControls
@@ -54,14 +56,17 @@ from codekavach.eval.provenance import command_line, provenance, provenance_line
 from codekavach.eval.scanrun import (
     ScanArtifacts,
     authorise,
+    check_provider,
     levels_for,
     project_settings,
     scan_dataset,
+    variant_refusal,
 )
 from codekavach.privacy.egress.ledger import LedgerError
 
-SCHEMA_VERSION: Final = 2
+SCHEMA_VERSION: Final = 3
 CANARY: Final = "canary"
+LATEST: Final = "latest"
 ATTACKER_NAMES: Final = (CANARY, *ATTACKERS)
 WEIGHTS: Final[Mapping[tuple[str, str], float]] = {
     ("identifier", "subword_rate"): 0.40,
@@ -233,7 +238,24 @@ def _dataset_results(
     controls: RunControls,
     say: Callable[[str], None],
 ) -> dict[str, Any]:
-    consents = authorise(dataset, controls, [(provider, level) for level in levels])
+    # Decided before the first scan: a setting a policy locks must not end the run half-way.
+    base = "L3" if "L3" in levels else levels[-1]
+    refused: dict[str, str | None] = {}
+    if ablations:
+        check_provider(dataset, controls, provider)
+        refused = {
+            name: variant_refusal(
+                dataset, controls, level=base, provider=provider, extra=ABLATIONS[name]
+            )
+            for name in ABLATIONS
+        }
+    allowed = sum(reason is None for reason in refused.values())
+    consents = authorise(
+        dataset,
+        controls,
+        [(provider, level) for level in levels],
+        note=f"{allowed} more scans at {base} vary one setting each" if allowed else "",
+    )
     consent = consents[provider]
     inject = {CANARY_FILE: CANARY_SOURCE}
     scans: dict[str, ScanArtifacts] = {}
@@ -250,6 +272,8 @@ def _dataset_results(
         )
         _drop_probe(art)
         scans[level], gates[level] = art, _canary(dataset, art)
+        if consent is not None and not gates[level]["passed"]:
+            break  # the provider is remote: nothing more is sent after a leak
     passed = all(gate["passed"] for gate in gates.values())
     per_level: dict[str, Any] = {}
     for level, art in scans.items():
@@ -264,12 +288,17 @@ def _dataset_results(
         entry["detection_f1"], entry["detection_recall"] = overall["f1"], overall["recall"]
         per_level[level] = entry
     rows: list[dict[str, Any]] = []
-    if ablations and passed:
-        base = "L3" if "L3" in levels else levels[-1]
-        rows = [
-            _ablation(dataset, name, base, provider, attackers, controls, consent, say)
-            for name in ABLATIONS
-        ]
+    if passed:
+        for name, reason in refused.items():
+            if reason is not None:
+                rows.append(_not_run(name, base, reason))
+                continue
+            row = _ablation(dataset, name, base, provider, attackers, controls, consent, say)
+            rows.append(row)
+            if not row["canary_passed"]:
+                break  # the gate stops the run here as it does at a level
+    seen = any(art.payloads for art in scans.values())
+    leaked = not passed or any(row["canary_passed"] is False for row in rows)
     return {
         "dataset": {
             "name": dataset.name,
@@ -280,8 +309,30 @@ def _dataset_results(
         "scan": None,
         "provider": provider,
         "levels": per_level,
+        "levels_not_run": [level for level in levels if level not in scans],
         "ablations": rows,
-        "zero_leak": passed and all(row["canary_passed"] for row in rows),
+        # Not a pass when no payload was prepared: there was nothing to check.
+        "zero_leak": False if leaked else (True if seen else None),
+    }
+
+
+def _not_run(name: str, level: str, reason: str) -> dict[str, Any]:
+    """The row of an ablation that may not run here."""
+    figures = (
+        "leakage_score",
+        "canary_passed",
+        "identifier_subword_rate",
+        "coverage",
+        "linkability",
+        "characters",
+        "f1",
+    )
+    return {
+        "ablation": name,
+        "level": level,
+        "skipped_reason": reason,
+        "seq": [],
+        **dict.fromkeys(figures),
     }
 
 
@@ -317,8 +368,10 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
     return {
         "ablation": name,
         "level": level,
+        "skipped_reason": None,
         "leakage_score": entry["leakage_score"],
         "canary_passed": gate["passed"],
+        "seq": gate["seq"],
         "identifier_subword_rate": entry["identifier"]["subword_rate"],
         "coverage": entry["stitching"]["coverage"],
         "linkability": entry["stitching"]["linkability"],
@@ -327,19 +380,33 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
     }
 
 
-def _stored_results(
-    scan: str, target: Path, *, attackers: frozenset[str], controls: RunControls
-) -> dict[str, Any]:
-    loaded = project_settings(target, controls)
-    layout = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
-    ids = list_scan_ids(layout)
-    scan_id = ids[-1] if scan == "latest" and ids else scan
-    if scan_id not in ids:
+def _find_scan(layout: StateLayout, requested: str, target: Path, project_root: Path) -> str:
+    """The id of a stored scan; ``latest`` is the newest finished one that read ``target``.
+
+    The same rule as ``codekavach findings`` and ``report``: the scan of a directory beside
+    ``target`` is not a scan of ``target``, and one that is still running has not sent everything.
+    """
+    found: str | None = requested
+    if requested == LATEST:
+        scan = open_scan_lookup(layout.root).latest(
+            project_root, subdirectory_of(target, project_root)
+        )
+        found = None if scan is None else str(scan.id)
+    if found is None or found not in list_scan_ids(layout):
         raise EvaluationError(
             "no stored scan matches --scan",
             code="scan_not_found",
             hint="run codekavach scan first, or evaluate a labelled dataset with --dataset",
         )
+    return found
+
+
+def _stored_results(
+    scan: str, target: Path, *, attackers: frozenset[str], controls: RunControls
+) -> dict[str, Any]:
+    loaded = project_settings(target, controls)
+    layout = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
+    scan_id = _find_scan(layout, scan, target, loaded.project_root)
     try:
         corpus = PayloadCorpus.from_ledger(layout, scan_id=scan_id, settings=loaded.settings)
         payloads = list(corpus)
@@ -377,6 +444,7 @@ def _stored_results(
         },
         "provider": ", ".join(sorted({p.provider for p in payloads})) or None,
         "levels": per_level,
+        "levels_not_run": [],
         "ablations": [],
         # Not a pass when there was nothing to check, or when a text is no longer stored.
         "zero_leak": passed if complete or not passed else None,
@@ -504,6 +572,26 @@ def _score(value: float | None) -> str:
     return "not measured" if value is None else f"{value:.1f}"
 
 
+def gate_note(results: Mapping[str, Any]) -> str | None:
+    """What the verdict of the gate alone does not say, or ``None``."""
+    if results["levels_not_run"]:
+        skipped = ", ".join(results["levels_not_run"])
+        return f"The provider is remote, so after the failure nothing was sent for {skipped}."
+    stopped = [row for row in results["ablations"] if row["canary_passed"] is False]
+    if stopped:
+        seqs = ", ".join(map(str, stopped[0]["seq"]))
+        return (
+            f"It failed in the ablation {stopped[0]['ablation']} (ledger entries {seqs}); the "
+            "ablations after it were not run."
+        )
+    if results["zero_leak"] is not None:
+        return None
+    missing = (results["scan"] or {}).get("payloads_missing")
+    if missing:
+        return f"The ledger no longer holds the text of {missing} payloads; they were not checked."
+    return "No payload was recorded, so there was nothing to check."
+
+
 def _gate_lines(results: Mapping[str, Any]) -> list[str]:
     verdict = {True: "PASSED", False: "FAILED", None: "INCOMPLETE"}
     lines = [
@@ -511,14 +599,8 @@ def _gate_lines(results: Mapping[str, Any]) -> list[str]:
         f"identifiers from L2 up): **{verdict[results['zero_leak']]}**.",
     ]
     failed = [(lv, e[CANARY]) for lv, e in results["levels"].items() if not e[CANARY]["passed"]]
-    if results["zero_leak"] is None:
-        missing = results["scan"]["payloads_missing"]
-        lines += [
-            "",
-            f"The ledger no longer holds the text of {missing} payload(s); they were not checked."
-            if missing
-            else "The scan recorded no payload, so there was nothing to check.",
-        ]
+    if (note := gate_note(results)) is not None:
+        lines += ["", note]
     if not failed:
         return lines
     lines += [
@@ -584,7 +666,12 @@ def leakage_markdown(results: Mapping[str, Any]) -> str:
             f"{_rate(a['coverage'])} | {_rate(a['linkability'])} | {a['characters']} | "
             f"{_rate(a['f1'])} |"
             for a in results["ablations"]
+            if a["skipped_reason"] is None
         ]
+        skipped = [a for a in results["ablations"] if a["skipped_reason"] is not None]
+        if skipped:
+            lines += ["", "Not run, and why:", ""]
+            lines += [f"* {a['ablation']}: {a['skipped_reason']}." for a in skipped]
     return "\n".join([*lines, "", str(results["note"]), ""])
 
 
@@ -597,6 +684,7 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
         "scan": scan["id"] if scan else None,
         "payloads": sum(e["payloads_prepared"] for e in results["levels"].values()),
         "zero_leak": results["zero_leak"],
+        "gate_note": gate_note(results),
         "levels": [
             {
                 "level": level,
@@ -614,7 +702,17 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
             for level, entry in results["levels"].items()
         ],
         "ablations": [
-            {k: a[k] for k in ("ablation", "leakage_score", "canary_passed", "f1")}
+            {
+                k: a[k]
+                for k in (
+                    "ablation",
+                    "leakage_score",
+                    "canary_passed",
+                    "f1",
+                    "seq",
+                    "skipped_reason",
+                )
+            }
             for a in results["ablations"]
         ],
         "files": results.get("files", []),

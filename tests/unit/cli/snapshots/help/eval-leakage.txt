@@ -15,17 +15,22 @@
 │   [TARGET]      <str>  Project whose stored scan to attack. [default: .]                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan                   [SCAN_ID|latest]  A stored scan to attack.                              │
-│ --dataset                NAME_OR_PATH      A dataset to prepare and attack.                      │
-│ --level                  Lx                Privacy level to evaluate; repeat for several (L0 to  │
-│                                            L4). Only with --dataset.                             │
-│ --provider               ID                Provider of the scans of a dataset.                   │
-│ --attacker               NAME              Attack to run: canary, identifier, inference or       │
-│                                            stitching; repeat for several.                        │
-│ --out                    PATH              Directory to write the results to.                    │
-│ --accept-egress                            Approve sending the dataset's sanitised payloads to   │
-│                                            the remote provider.                                  │
-│ --help           -h                        Show this message and exit.                           │
+│ --scan                                 [SCAN_ID|latest]  A stored scan to attack.                │
+│ --dataset                              NAME_OR_PATH      A dataset to prepare and attack.        │
+│ --level                                Lx                Privacy level to evaluate; repeat for   │
+│                                                          several (L0 to L4). Only with           │
+│                                                          --dataset.                              │
+│ --provider                             ID                Provider of the scans of a dataset.     │
+│ --attacker                             NAME              Attack to run: canary, identifier,      │
+│                                                          inference or stitching; repeat for      │
+│                                                          several.                                │
+│ --ablations          --no-ablations                      Also scan the dataset with one privacy  │
+│                                                          setting changed at a time.              │
+│                                                          [default: ablations]                    │
+│ --out                                  PATH              Directory to write the results to.      │
+│ --accept-egress                                          Approve sending the dataset's sanitised │
+│                                                          payloads to the remote provider.        │
+│ --help           -h                                      Show this message and exit.             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

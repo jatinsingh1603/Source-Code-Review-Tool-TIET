@@ -49,7 +49,10 @@ no answers in it:
   `scorecard/`; Juliet's `manifest.xml`. They are left out, and so are the records the dataset
   cache writes beside a corpus (`SOURCE.json`, `LICENCE.txt`, `ground-truth.jsonl` and its
   checksum, `label-audit.jsonl`).
-- For OWASP Benchmark and Juliet, case ids, `good` and `bad` function names and the category in a
+- Symbolic links are left out: followed, one could bring in the answer key under another name, or a
+  file from outside the dataset. The output of earlier scans (`.codekavach/`, `codekavach-report/`)
+  is left out as well.
+- For OWASP Benchmark and Juliet, case ids, names with `good` or `bad` as a word (`goodG2B`, `helperBad`, `OMITBAD`) and the category in a
   servlet path are replaced, in the code and in file names, by a neutral name derived from their
   hash. Comments that mark the flaw or the fix are blanked. Lines do not move, so labels stay
   valid, and findings are matched under the dataset's own paths. Every arm sees the same copy.

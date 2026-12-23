@@ -185,10 +185,10 @@ def _command(
     command = [sys.executable, "-P", "-m", "codekavach", "eval", kind, "--dataset", str(dataset)]
     for level in levels:
         command += ["--level", level]
-    if kind == "detection":
-        command += ["--provider", "mock"]
-        if limit is not None:
-            command += ["--limit", str(limit)]
+    # Always named: a provider in the server's environment must not turn this into a real run.
+    command += ["--provider", "mock"]
+    if kind == "detection" and limit is not None:
+        command += ["--limit", str(limit)]
     return [*command, "--out", str(out)]
 
 
@@ -214,7 +214,7 @@ def run_job(state: ServerState, run_dir: Path, job: dict[str, Any], dataset: Pat
         out = run_dir / step["kind"]
         try:
             completed = subprocess.run(
-                _command(step["kind"], dataset, job["levels"], out, job.get("limit")),
+                _command(step["kind"], dataset, job["levels"] or [], out, job.get("limit")),
                 env=_child_env(home),
                 cwd=run_dir,
                 capture_output=True,
@@ -257,13 +257,16 @@ def run_evaluation(
     body: EvaluationRunBody | None = None,
     principal: Principal = RunDep,
 ) -> dict[str, Any]:
-    """Start the detection and leakage evaluation of the sample with the mock provider."""
+    """Start the detection and leakage evaluation of the sample with the mock provider.
+
+    Without ``levels`` every level the organisation policy of the server permits is evaluated.
+    """
     dataset = state.config.sample_dir
     if dataset is None or not (dataset / "ground-truth").is_dir():
         raise ApiError(409, "sample_missing", "the KavachBank sample and its ground truth are "
                        "not installed on this server")  # fmt: skip
     chosen = body or EvaluationRunBody()
-    levels = list(chosen.levels or ["L2", "L3", "L4"])
+    levels = list(chosen.levels) if chosen.levels else None
     with _lock:
         active = [thread for thread in _running.values() if thread.is_alive()]
         if active:

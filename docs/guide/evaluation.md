@@ -9,7 +9,7 @@ $ codekavach eval leakage   --dataset kavachbank --level L1 --level L2 --level L
 
 Add `--provider ID`, with the id of any provider your configuration defines, to measure a real model. Without it the mock provider is used, which measures that the pipeline works at each level, not how good a model is. Each run is a real scan in a throw-away state directory.
 
-**A run with a hosted provider sends data like any scan does, so the same controls apply.** The user configuration, `--config`, `--profile`, `--offline`, `llm.allow_remote` and the organisation policy are in force, and a remote provider needs egress consent: a recorded grant, an answer on the terminal, or `--accept-egress`. The dataset, the provider and the levels are shown first. Every level is checked before the first scan, so one level below the policy floor stops the run with nothing sent. Without `--level` the levels are L1 to L4, without those below the policy floor; but when a dataset that is not marked synthetic would go to a remote provider, only the configured level is used, and a weaker one has to be named. The global `--provider` and `--privacy-level` are used when the options of the command are not given.
+**A run with a hosted provider sends data like any scan does, so the same controls apply.** The user configuration, `--config`, `--profile`, `--offline`, `llm.allow_remote` and the organisation policy are in force, and a remote provider needs egress consent: a recorded grant, an answer on the terminal, or `--accept-egress`. The dataset, the provider and the levels are shown first. Every level is checked before the first scan, so one level below the policy floor stops the run with nothing sent. A variant of the settings that hides less than your configuration (an ablation, or one arm of a technique) is not run on such a dataset either, and it is listed with the reason. A dataset is synthetic only when its ground truth says so. Without `--level` the levels are L1 to L4, without those below the policy floor; but when a dataset that is not marked synthetic would go to a remote provider, only the configured level is used, and a weaker one has to be named. The global `--provider` and `--privacy-level` are used when the options of the command are not given.
 
 To see what your own project disclosed, attack a scan you already made:
 
@@ -26,12 +26,12 @@ A dataset is a directory with source code and a ground truth. `--dataset` takes 
 
 | Layout | Detected by | Labels |
 |--------|-------------|--------|
-| KavachBank and the demo projects | `ground-truth/manifest.yaml` | Planted vulnerabilities with file, line, CWE; safe controls; planted secrets, personal data and business terms (used as canaries). |
+| KavachBank and the sample projects | `ground-truth/manifest.yaml` | Planted vulnerabilities with file, line, CWE; safe controls; planted secrets, personal data and business terms (used as canaries). |
 | Generic JSON | `ground-truth.json` at the root | `{"name", "synthetic", "sector", "vulnerabilities":[{id,cwe,file,line}], "negatives":[...], "terms":[...], "secrets":[...]}` |
 | OWASP Benchmark | `expectedresults-*.csv` | One label per test case file (`real vulnerability` true or false, CWE); file-level. |
 | Juliet | files named `CWE<n>_...` | Every file is a vulnerable case at file level; names with `good` and not `bad` are safe controls. |
 
-Datasets are read from local directories; nothing is downloaded. What is scanned is a copy without the ground truth, and for OWASP Benchmark and Juliet without the names and comments that give the answer away ([data hygiene](../eval/DATA_HYGIENE.md)). `sector` is the business sector of the code (`banking`, `healthcare`, `retail` or `telecom`); the manifest layout takes it from `application.sector`.
+Datasets are read from local directories; nothing is downloaded. What is scanned is a copy without the ground truth, and for OWASP Benchmark and Juliet without the names and comments that give the answer away ([data hygiene](../eval/DATA_HYGIENE.md)). `sector` is the business sector of the code (`banking`, `healthcare`, `retail` or `telecom`); the manifest layout takes it from `application.sector`, and whether the code is synthetic from `application.synthetic`. Symbolic links in a dataset are not followed and not scanned.
 
 ## Detection
 
@@ -45,6 +45,10 @@ Datasets are read from local directories; nothing is downloaded. What is scanned
 | `<provider>@L1` ... `@L4` | The full pipeline with LLM review at that privacy level. A finding the model judged not vulnerable is dropped, except for the mock provider whose canned verdicts are ignored. |
 | `llm-raw` | Raw code to a model without the privacy layer. **Not run** by this harness; it is listed as skipped so the results say so. |
 
+**When the model did not answer.** An arm counts the candidates it prepared a payload for and those the provider reviewed. When some have no review the arm carries a note, because without any review its figures are those of the engines. When the stage that prepares, sends or restores failed as a whole, the arm is an error and not a result.
+
+**A limited run.** `--limit` keeps the first labels only. A finding on a label that was left out is out of scope, not a false positive.
+
 **Metrics.** Precision, recall and F1 overall and per CWE, per CWE family and per language, each with a 95 percent bootstrap interval (1000 resamples, fixed seed). With ten labels the intervals are wide; they are printed because they are the honest answer.
 
 **Outputs** in `--out`: `results.json` (all numbers), `summary.md`, `table.tex` (LaTeX table for a paper), `f1.svg` (and `f1.png` when matplotlib is installed).
@@ -56,11 +60,12 @@ Datasets are read from local directories; nothing is downloaded. What is scanned
 **What is attacked.** Name one of the two:
 
 - `--dataset`: the harness scans the dataset at each level, with a canary module added to the copy (unique identifiers, an email address and a made-up API key). It knows every planted value.
-- `--scan ID` or `--scan latest`, with the project directory as an optional argument; this is the default. The payloads are read from the egress ledger of that scan, in order, and nothing is scanned or sent again. The ground truth is what the project keeps locally: the originals in its vault, the configured domain terms, and the symbol table of the scan. They stay in memory and appear in no output. A client's code has no labels, so sector inference, the detection F1 and the score are not applicable.
+- `--scan ID` or `--scan latest`, with the project directory as an optional argument; this is the default. The latest scan is the newest finished one that read that directory. The payloads are read from the egress ledger of that scan, in order, and nothing is scanned or sent again. The ground truth is what the project keeps locally: the originals in its vault, the configured domain terms, and the symbol table of the scan. They stay in memory and appear in no output. A client's code has no labels, so sector inference, the detection F1 and the score are not applicable.
 
 **The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, listed business terms and, from L2 up, original identifiers (ignoring case). Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
 
 - no attacker and no further ablation runs, and no score is given;
+- with a remote provider no further level is sent, and the report lists the levels that were not run;
 - the report names the category, the count and the `seq` of the ledger entries, never the value;
 - the command exits with code 3 (`canary_gate_failed`) after writing the report.
 
@@ -72,13 +77,15 @@ Datasets are read from local directories; nothing is downloaded. What is scanned
 | `inference` | A keyword classifier guesses the business sector from whole words; reported as the share of the true sector's evidence words that is visible. |
 | `stitching` | The share of code lines the payloads cover, and the share of payload pairs that share a pseudonym or placeholder and so can be linked. At L1 a shared project function, class or constant name links two payloads. |
 
+A gate that had no payload to check is `incomplete`, not passed.
+
 An attack with nothing to measure says why and gives no rate. At L4 a payload holds abstract facts and is cut from no line of code, so identifier recovery is not applicable there, which is not the same as zero.
 
 **Score.** `leakage_score` is 0 to 100, higher is worse: 0.40 identifier recovery (by word), 0.20 sector evidence, 0.30 code coverage, 0.10 linkability. `privacy_score` is 100 minus that. It exists only when all four were measured; otherwise both are `null` with the reason in `score_reason`, and tables show "not measured". Business terms have no weight because one listed term fails the gate. It is a summary of *these* attackers: a good score means they recovered little.
 
 There is no attack by a model. Asking one to guess the original names would send payloads to another provider and needs its own design.
 
-**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations.
+**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations. That is one more scan of the dataset each; `--no-ablations` leaves them out. A setting that an organisation policy locks is listed as not run.
 
 ## Techniques
 

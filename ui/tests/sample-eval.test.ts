@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Frontier } from "@/components/Frontier";
+import { asEvaluation, Frontier } from "@/components/Frontier";
 import { levelViews, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
 import { GateTable } from "@/pages/EvaluationPage";
 
@@ -65,5 +65,44 @@ describe("leakage results with rates that were not measured", () => {
     expect(screen.getByText("Failed: ledger entries 4")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Failed");
     expect(screen.getAllByText("not checked").length).toBe(4); // personal data and names, at both levels
+  });
+
+  it("does not call a run a pass when an ablation failed the gate or a payload was not checked", () => {
+    const gate = (levelViews(levels).gate ?? []).filter((g) => g.passed);
+    const { rerender } = render(createElement(GateTable, { gate, zeroLeak: true }));
+    expect(screen.getByRole("status").textContent).toBe("Passed");
+    rerender(createElement(GateTable, { gate, zeroLeak: false }));
+    expect(screen.getByRole("status").textContent).toBe("Failed");
+    rerender(createElement(GateTable, { gate, zeroLeak: null }));
+    expect(screen.getByRole("status").textContent).toBe("Incomplete");
+  });
+});
+
+describe("the server's own results", () => {
+  const stored = {
+    available: true,
+    benchmarks: [],
+    zero_leak: null,
+    leakage: {
+      dataset: null,
+      results: {
+        provider: "agentrouter",
+        scan: { id: "scan_01" },
+        levels: { L3: { detection_f1: null, identifier: { subword_rate: 0.2, defined: 7 }, canary: { passed: true, by_category: {} } } },
+      },
+    },
+  };
+
+  it("says which scan and provider a stored scan's figures come from, and draws no F1 it does not have", () => {
+    const e = asEvaluation(stored);
+    expect(e?.note).toBe("Stored scan scan_01; 7 identifiers; AgentRouter provider; run on this server.");
+    expect(e?.frontier).toEqual([]);
+    expect(e?.zeroLeak).toBeNull();
+  });
+
+  it("calls a dataset synthetic only when its results do", () => {
+    const named = (synthetic: boolean) => asEvaluation({ ...stored, leakage: { ...stored.leakage, dataset: { name: "Own", synthetic } } })?.note;
+    expect(named(true)).toContain("Own (synthetic)");
+    expect(named(false)).not.toContain("synthetic");
   });
 });

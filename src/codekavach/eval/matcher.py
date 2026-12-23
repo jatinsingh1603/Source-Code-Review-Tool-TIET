@@ -7,7 +7,8 @@ findings on the same label are *duplicates*, not false positives. A pillar-level
 CWE (``TOO_GENERAL``) matches only a label with the same CWE, never one in its family. A finding is
 a false positive when it is in scope (its CWE family is one the dataset labels) and matches
 nothing; a finding whose family the dataset never labels is *out of scope* and neither helps nor
-hurts.
+hurts. So is a finding on a label that a run with a limit left out (``unscored``): it is right, and
+counting it as a false positive would punish the limit.
 """
 
 from collections.abc import Iterable, Sequence
@@ -87,15 +88,19 @@ def _near(item: TruthItem, rep: Reported, window: int) -> bool:
 
 
 def match(
-    truth: Sequence[TruthItem], reported: Sequence[Reported], *, window: int = 3
+    truth: Sequence[TruthItem],
+    reported: Sequence[Reported],
+    *,
+    window: int = 3,
+    unscored: Sequence[TruthItem] = (),
 ) -> MatchResult:
     """Match ``reported`` findings against ``truth`` labels."""
     result = MatchResult()
     vulns = [t for t in truth if t.kind == "vulnerability"]
     controls = [t for t in truth if t.kind == "safe"]
     scope = {family(t.cwe) for t in vulns}
-    taken: dict[str, tuple[TruthItem, Reported]] = {}
-    used: set[str] = set()
+    taken: dict[int, tuple[TruthItem, Reported]] = {}  # by position: ids need not be unique
+    position = {id(item): index for index, item in enumerate(vulns)}
     for rep in sorted(reported, key=lambda r: (r.file, r.start, r.id)):
         if not rep.file.lower().endswith(tuple(SOURCE_SUFFIXES)):
             result.out_of_scope += 1  # manifests, lock files: dependency advisories, not SAST
@@ -103,11 +108,13 @@ def match(
         candidates = [t for t in vulns if _near(t, rep, window) and _same_family(t, rep.cwes)]
         if candidates:
             best = min(candidates, key=lambda t: abs(t.line - rep.start) if t.line else 0)
-            if best.id in taken:
+            if position[id(best)] in taken:
                 result.duplicates += 1
             else:
-                taken[best.id] = (best, rep)
-            used.add(rep.id)
+                taken[position[id(best)]] = (best, rep)
+            continue
+        if any(_near(t, rep, window) and _same_family(t, rep.cwes) for t in unscored):
+            result.out_of_scope += 1
             continue
         control = next((c for c in controls if _near(c, rep, 0) and c.line != 0), None)
         if control is not None and any(
@@ -120,6 +127,6 @@ def match(
             result.false_positives.append(rep)
         else:
             result.out_of_scope += 1
-    result.matched = [taken[t.id] for t in vulns if t.id in taken]
-    result.missed = [t for t in vulns if t.id not in taken]
+    result.matched = [taken[at] for at in sorted(taken)]
+    result.missed = [item for at, item in enumerate(vulns) if at not in taken]
     return result

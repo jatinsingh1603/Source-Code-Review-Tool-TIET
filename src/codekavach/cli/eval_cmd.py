@@ -12,6 +12,7 @@ configuration inputs and the consent gate of this invocation. An evaluation ther
 written and shown first (#281).
 """
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any
 
@@ -58,6 +59,7 @@ def _controls(ctx: typer.Context, *, accept: bool) -> "RunControls":
         get_output(ctx).info(
             f"dataset {request.dataset} ({kind}) goes to provider {request.provider_id} "
             f"at {', '.join(level.value for level in request.levels)}"
+            + (f"; {request.note}" if request.note else "")
         )
         return ensure_egress_consent(
             ctx,
@@ -98,18 +100,60 @@ def _cell(value: object) -> str:
 
 
 def _table(console: Console, rows: list[dict[str, Any]], columns: dict[str, str]) -> None:
-    """``rows`` with the fields of ``columns`` (field to header)."""
-    if rows:
-        console.print(
-            simple_table(
-                list(columns.values()), [[_cell(row.get(key)) for key in columns] for row in rows]
-            )
+    """The ``rows`` that were run, with the fields of ``columns`` (field to header)."""
+    run = [row for row in rows if not row.get("skipped_reason")]
+    if run:
+        table = simple_table(
+            list(columns.values()), [[_cell(row.get(key)) for key in columns] for row in run]
         )
+        table.columns[0].no_wrap = True  # the name of the row stays in one piece
+        console.print(table)
+
+
+def _skipped(console: Console, rows: list[dict[str, Any]], name: str) -> None:
+    """One line for each row that was not run, with its reason."""
+    for row in rows:
+        if row.get("skipped_reason"):
+            console.print(f"{row[name]}: not run, {row['skipped_reason']}", markup=False)
 
 
 def _files(console: Console, report: dict[str, Any], out: str | None) -> None:
     if out and report.get("files"):
         console.print(f"written to {out}: {', '.join(report['files'])}", markup=False)
+
+
+def _check_out(out: str | None) -> None:
+    """Refuse a results directory that cannot be written now, not after the last scan."""
+    if out is None:
+        return
+    path = Path(out).expanduser()
+    nearest = next(place for place in (path, *path.absolute().parents) if place.exists())
+    if not nearest.is_dir() or not os.access(nearest, os.W_OK | os.X_OK):
+        raise UsageError(f"--out is not a directory that can be written: {out}", code="bad_out")
+
+
+def _show_detection(console: Console, report: dict[str, Any], out: str | None) -> None:
+    console.print(f"dataset {report.get('dataset')}", markup=False)
+    arms = [arm for arm in report.get("arms") or [] if arm.get("f1") is not None]
+    _table(
+        console,
+        arms,
+        {
+            "arm": "Arm",
+            "findings": "Findings",
+            "reviewed": "Reviewed",
+            "tp": "TP",
+            "fp": "FP",
+            "fn": "FN",
+            "precision": "Precision",
+            "recall": "Recall",
+            "f1": "F1",
+        },
+    )
+    for arm in report.get("arms") or []:
+        if arm.get("note"):
+            console.print(f"{arm['arm']}: {arm['note']}", markup=False)
+    _files(console, report, out)
 
 
 @eval_app.command("detection")
@@ -142,6 +186,7 @@ def detection_command(  # noqa: PLR0917 - Typer maps each parameter to one optio
     """
     levels = check_levels(level or [])
     check_dataset(dataset)
+    _check_out(out)
     providers = check_names(provider or [], option="--provider")
     _run(
         ctx,
@@ -157,6 +202,7 @@ def detection_command(  # noqa: PLR0917 - Typer maps each parameter to one optio
             "controls": _controls(ctx, accept=accept_egress),
             "progress": get_output(ctx).info,
         },
+        human=lambda console, data: _show_detection(console, data, out),
     )
 
 
@@ -165,6 +211,8 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
     console.print(f"scan {scan}" if scan else f"dataset {report.get('dataset')}", markup=False)
     verdict = {True: "passed", False: "FAILED", None: "incomplete"}[report.get("zero_leak")]
     console.print(f"payloads {report.get('payloads')}, zero-leak gate {verdict}", markup=False)
+    if report.get("gate_note"):
+        console.print(report["gate_note"], markup=False)
     columns = {
         "level": "Level",
         "sent": "Sent",
@@ -194,6 +242,7 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
             "f1": "F1",
         },
     )
+    _skipped(console, report.get("ablations") or [], "ablation")
     _files(console, report, out)
 
 
@@ -228,6 +277,13 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             help="Attack to run: canary, identifier, inference or stitching; repeat for several.",
         ),
     ] = None,
+    ablations: Annotated[
+        bool,
+        typer.Option(
+            "--ablations/--no-ablations",
+            help="Also scan the dataset with one privacy setting changed at a time.",
+        ),
+    ] = True,
     out: Annotated[str | None, typer.Option("--out", metavar="PATH", help=OUT_HELP)] = None,
     accept_egress: AcceptOption = False,
 ) -> None:
@@ -245,13 +301,14 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         raise UsageError("give --scan or --dataset, not both", code="scan_dataset_conflict")
     levels = check_levels(level or [])
     attackers = check_names(attacker or [], option="--attacker")
+    _check_out(out)
     if dataset is not None:
         check_dataset(dataset)
     else:
         scan = check_scan(scan or "latest")
-        if levels or provider is not None:
+        if levels or provider is not None or not ablations:
             raise UsageError(
-                "--level and --provider apply to --dataset; a stored scan has its own",
+                "--level, --provider and --no-ablations apply to --dataset only",
                 code="level_with_scan",
             )
         if not Path(target).is_dir():
@@ -271,6 +328,7 @@ def leakage_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             "out": out,
             "target": target,
             "provider": provider,
+            "ablations": ablations,
             "controls": _controls(ctx, accept=accept_egress),
             "progress": get_output(ctx).info,
         },
@@ -304,6 +362,10 @@ def _show_techniques(console: Console, report: dict[str, Any], out: str | None) 
             "characters": "Characters",
         },
     )
+    _skipped(console, report.get("techniques") or [], "technique")
+    for note in dict.fromkeys(row.get("note") for row in report.get("techniques") or []):
+        if note:
+            console.print(f"read with care: {note}", markup=False)
     if report.get("note"):
         console.print(report["note"], markup=False)
     _files(console, report, out)
@@ -334,6 +396,7 @@ def techniques_command(  # noqa: PLR0917 - Typer maps each parameter to one opti
     and the disclosure figures are meaningful. Writes files only with --out.
     """
     check_dataset(dataset)
+    _check_out(out)
     levels = check_levels([level] if level else [])
     if provider is not None:
         check_names([provider], option="--provider")

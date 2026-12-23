@@ -112,6 +112,8 @@ export interface EvaluationData {
   leakage?: { level: string; recovery: number | null; note?: string }[];
   /** The zero-leak gate per level: occurrences by category, and the ledger entries that failed it. */
   gate?: GateLevel[];
+  /** The verdict over the levels and the ablations; null when a payload could not be checked. */
+  zeroLeak?: boolean | null;
   note?: string;
 }
 export interface GateLevel {
@@ -125,10 +127,21 @@ interface ServerEvaluation {
   available?: boolean;
   sample?: boolean;
   benchmarks?: { dataset: string; arm: string; level?: string | null; provider?: string | null; precision?: number | null; recall?: number | null; f1?: number | null; f1_ci?: [number, number] | null; skipped_reason?: string | null }[];
-  leakage?: { dataset?: { name?: string }; results?: { levels?: Record<string, LevelLeak> } } | null;
+  zero_leak?: boolean | null;
+  leakage?: {
+    dataset?: { name?: string; synthetic?: boolean } | null;
+    results?: { levels?: Record<string, LevelLeak>; provider?: string | null; scan?: { id?: string } | null };
+  } | null;
 }
 
 const PROVIDER_NAME: Record<string, string> = { mock: "Mock", replay: "Replay", agentrouter: "AgentRouter" };
+
+/** What a leakage result is about, as its file states it. */
+function subject(leakage: NonNullable<ServerEvaluation["leakage"]>): string {
+  const { dataset, results } = leakage;
+  if (dataset?.name) return `${dataset.name}${dataset.synthetic ? " (synthetic)" : ""}`;
+  return results?.scan?.id ? `Stored scan ${results.scan.id}` : "Leakage evaluation";
+}
 
 /** The server's `GET /evaluation`, or null when it has no results yet (`available: false`). */
 export function asEvaluation(d: unknown): EvaluationData | null {
@@ -153,14 +166,16 @@ export function asEvaluation(d: unknown): EvaluationData | null {
   const levels = s.leakage?.results?.levels ?? {};
   const views = levelViews(levels);
   const base = benchmarks.find((b) => b.arm === "SAST only");
+  const ran = s.leakage?.results?.provider;
   const defined = Object.values(levels)[0]?.identifier?.defined;
   return {
     sample: s.sample ?? false,
     benchmarks,
     ...views,
+    zeroLeak: s.zero_leak,
     frontier: [...(base ? [{ arm: "SAST only", f1: base.f1, recovery: 0 }] : []), ...(views.frontier ?? [])],
     note: s.leakage
-      ? `${s.leakage.dataset?.name ?? "KavachBank"} (synthetic)${defined ? `; ${defined} identifiers` : ""}; Mock provider; run on this server.`
+      ? `${subject(s.leakage)}${defined ? `; ${defined} identifiers` : ""}${ran ? `; ${PROVIDER_NAME[ran] ?? ran} provider` : ""}; run on this server.`
       : undefined,
   };
 }

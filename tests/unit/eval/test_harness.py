@@ -120,12 +120,64 @@ def test_exports_render() -> None:
     results = {
         "dataset": {"name": "toy", "layout": "x", "vulnerabilities": 2, "controls": 1,
                     "synthetic": True},
+        "provenance": {"generated_at": "2026-01-02T03:04:05+00:00", "tool_version": "1.0",
+                       "commit": "0" * 40, "uncommitted_changes": False, "command": "the command"},
         "method": {"a": "b"},
         "arms": [arm, {"arm": "llm-raw", "skipped_reason": "never"}],
     }  # fmt: skip
     assert "engines-only" in detection_markdown(results)
+    assert "commit 000000000000 by `the command`" in detection_markdown(results)
     assert "\\begin{tabular}" in detection_latex(results)
     svg = bar_chart_svg(
         "t", ["a", "b"], {"F1": [0.5, 1.0]}, errors={"F1": [(0.4, 0.6), (0.9, 1.0)]}
     )
     assert svg.startswith("<svg") and svg.count("<rect") >= 3
+
+
+def write_truth(root: Path, text: str, name: str = "ground-truth.json") -> Path:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return root
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[1, 2]",
+        "{",
+        '{"vulnerabilities": {"a": 1}}',
+        '{"vulnerabilities": [3]}',
+        '{"vulnerabilities": [{"file": "app.py"}]}',
+        '{"vulnerabilities": [{"cwe": null, "file": "app.py"}]}',
+        '{"terms": "one text is not a list"}',
+        '{"secrets": [1]}',
+    ],
+)
+def test_a_malformed_answer_file_is_named_not_a_crash(text: str, tmp_path: Path) -> None:
+    with pytest.raises(DatasetError, match="malformed ground truth"):
+        load_dataset(write_truth(tmp_path, text))
+
+
+@pytest.mark.parametrize("text", ["- a", "a: [", "planted_vulnerabilities: [{id: 1}]", "a: b: c"])
+def test_a_malformed_manifest_is_named_not_a_crash(text: str, tmp_path: Path) -> None:
+    with pytest.raises(DatasetError, match="malformed ground truth"):
+        load_dataset(write_truth(tmp_path, text, "ground-truth/manifest.yaml"))
+
+
+def test_only_a_dataset_that_says_so_is_synthetic(tmp_path: Path) -> None:
+    """It decides which levels may go to a remote provider, so it is never assumed."""
+    manifest = "ground-truth/manifest.yaml"
+    assert not load_dataset(
+        write_truth(tmp_path / "a", "application: {name: Own}", manifest)
+    ).synthetic
+    stated = "application: {name: Own, synthetic: true}"
+    assert load_dataset(write_truth(tmp_path / "b", stated, manifest)).synthetic
+    assert not load_dataset(write_truth(tmp_path / "c", '{"synthetic": "false"}')).synthetic
+    for name in ("kavachbank", "demo-shopfront", "demo-ledgerly", "polyglot"):
+        assert resolve_dataset(name).synthetic, name
+
+
+def test_the_safe_controls_of_a_small_sample_are_read() -> None:
+    (control,) = resolve_dataset("demo-shopfront").controls
+    assert (control.file, control.line) == ("src/server.js", 29)

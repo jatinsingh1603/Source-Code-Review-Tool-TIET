@@ -131,7 +131,8 @@ def test_a_file_the_harness_added_is_not_measured() -> None:
     probe = [view("def zebra_lookup(): ...", ("probe.py", 1, 2))]
     attack = AttackInput("L1", probe, known, excluded=frozenset({"probe.py"}))
     assert identifier_recovery(attack)["status"] == "not_applicable"
-    assert slice_stitching(attack)["source_files"] == 0
+    stitched = slice_stitching(attack)
+    assert stitched["status"] == "not_applicable" and stitched["coverage"] is None
 
 
 def test_an_attack_input_shows_no_payload_or_name() -> None:

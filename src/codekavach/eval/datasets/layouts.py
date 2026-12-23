@@ -114,6 +114,8 @@ class Dataset:
     truth_files: tuple[str, ...] = ()
     """Files and directories, relative to ``root``, that hold answers: never scanned."""
     tell_tales: TellTales = field(default_factory=TellTales)
+    unscored: list[TruthItem] = field(default_factory=list)
+    """Labelled vulnerabilities a limit left out: a finding on one is neither right nor wrong."""
 
     def is_truth(self, relative: str) -> bool:
         """Whether ``relative`` is, or lies below, a declared truth file or a corpus record."""
@@ -147,7 +149,7 @@ class Dataset:
         keep = self.vulnerabilities[:limit]
         files = {t.file for t in keep}
         controls = [t for t in self.controls if t.file in files]
-        return replace(self, truth=[*keep, *controls])
+        return replace(self, truth=[*keep, *controls], unscored=self.vulnerabilities[limit:])
 
 
 def _checkout() -> list[Path]:
@@ -178,8 +180,50 @@ def resolve_dataset(name_or_path: str, *, repo_root: Path | None = None) -> Data
 
 
 def load_dataset(root: Path) -> Dataset:
-    """Detect the layout of ``root`` and read its ground truth."""
+    """Detect the layout of ``root`` and read its ground truth.
+
+    Raises:
+        DatasetError: there is none, or it does not have the documented shape.
+    """
     root = root.resolve()
+    try:
+        return _load(root)
+    except DatasetError:
+        raise
+    except (OSError, UnicodeError, ValueError, KeyError, TypeError, AttributeError) as error:
+        # A ground truth is written by hand: what is wrong with it is the author's to fix.
+        raise DatasetError(f"malformed ground truth in {root}: {_reason(error)}") from error
+    except yaml.YAMLError as error:
+        raise DatasetError(f"malformed ground truth in {root}: not valid YAML") from error
+
+
+def _reason(error: Exception) -> str:
+    if isinstance(error, KeyError):
+        return f"the key {error} is missing"
+    return str(error).splitlines()[0] if str(error) else type(error).__name__
+
+
+def _mapping(node: object, what: str) -> dict[str, Any]:
+    if not isinstance(node, dict):
+        raise DatasetError(f"malformed ground truth: {what} must be a table of keys and values")
+    return node
+
+
+def _rows(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    rows = data.get(key) or []
+    if not isinstance(rows, list):
+        raise DatasetError(f"malformed ground truth: {key} must be a list")
+    return [_mapping(row, f"each entry of {key}") for row in rows]
+
+
+def _texts(data: dict[str, Any], key: str) -> list[str]:
+    values = data.get(key) or []
+    if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
+        raise DatasetError(f"malformed ground truth: {key} must be a list of texts")
+    return [value for value in values if value.strip()]
+
+
+def _load(root: Path) -> Dataset:
     if (root / TRUTH_FILE).is_file():
         return _load_json(root)
     if (root / MANIFEST).is_file():
@@ -192,40 +236,37 @@ def load_dataset(root: Path) -> Dataset:
 
 
 def _load_json(root: Path) -> Dataset:
-    try:
-        data = json.loads((root / TRUTH_FILE).read_text(encoding="utf-8"))
-        truth = [
-            TruthItem(
-                id=str(v.get("id", f"V{i}")),
-                cwe=int(v["cwe"]),
-                file=str(v["file"]),
-                line=int(v.get("line", 0)),
-                kind="vulnerability",
-                cls=str(v.get("class", "")),
-            )
-            for i, v in enumerate(data.get("vulnerabilities", []), 1)
-        ] + [
-            TruthItem(
-                id=str(v.get("id", f"S{i}")),
-                cwe=int(v.get("cwe", 0)),
-                file=str(v["file"]),
-                line=int(v.get("line", 0)),
-                kind="safe",
-                cls=str(v.get("class", "")),
-            )
-            for i, v in enumerate(data.get("negatives", []), 1)
-        ]
-    except (KeyError, ValueError, TypeError) as error:
-        raise DatasetError(f"malformed {TRUTH_FILE}: {error}") from error
-    canaries = [Canary(str(t), "term") for t in data.get("terms", [])]
-    canaries += [Canary(str(t), "secret") for t in data.get("secrets", [])]
+    data = _mapping(json.loads((root / TRUTH_FILE).read_text(encoding="utf-8")), TRUTH_FILE)
+    truth = [
+        TruthItem(
+            id=str(v.get("id", f"V{i}")),
+            cwe=int(v["cwe"]),
+            file=str(v["file"]),
+            line=int(v.get("line", 0)),
+            kind="vulnerability",
+            cls=str(v.get("class", "")),
+        )
+        for i, v in enumerate(_rows(data, "vulnerabilities"), 1)
+    ] + [
+        TruthItem(
+            id=str(v.get("id", f"S{i}")),
+            cwe=int(v.get("cwe", 0)),
+            file=str(v["file"]),
+            line=int(v.get("line", 0)),
+            kind="safe",
+            cls=str(v.get("class", "")),
+        )
+        for i, v in enumerate(_rows(data, "negatives"), 1)
+    ]
+    canaries = [Canary(text, "term") for text in _texts(data, "terms")]
+    canaries += [Canary(text, "secret") for text in _texts(data, "secrets")]
     return Dataset(
-        data.get("name", root.name),
+        str(data.get("name", root.name)),
         root,
         "codekavach-json",
         truth,
         canaries,
-        bool(data.get("synthetic", False)),
+        data.get("synthetic", False) is True,  # "false" is a text, and must not unlock anything
         str(data.get("description", "")),
         sector=_sector(data.get("sector")),
         truth_files=(TRUTH_FILE,),
@@ -233,24 +274,43 @@ def _load_json(root: Path) -> Dataset:
 
 
 def _load_manifest(root: Path) -> Dataset:
-    manifest: dict[str, Any] = yaml.safe_load((root / MANIFEST).read_text(encoding="utf-8")) or {}
+    manifest = _mapping(
+        yaml.safe_load((root / MANIFEST).read_text(encoding="utf-8")) or {}, MANIFEST.name
+    )
     truth = [
-        TruthItem(v["id"], int(v["cwe"]), v["file"], int(v["line"]), "vulnerability", v["class"])
-        for v in manifest.get("planted_vulnerabilities", [])
+        TruthItem(
+            str(v["id"]),
+            int(v["cwe"]),
+            str(v["file"]),
+            int(v["line"]),
+            "vulnerability",
+            str(v.get("class", "")),
+        )
+        for v in _rows(manifest, "planted_vulnerabilities")
     ]
+    # The bundled bank keeps its safe controls in a file of their own, the small samples do not.
+    controls = _rows(manifest, "negative_controls")
     negatives = root / NEGATIVES
     if negatives.is_file():
-        data = yaml.safe_load(negatives.read_text(encoding="utf-8")) or {}
-        truth += [
-            TruthItem(n["id"], 0, n["file"], int(n["line"]), "safe", n.get("class", ""))
-            for n in data.get("negative_controls", [])
-        ]
+        data = _mapping(yaml.safe_load(negatives.read_text(encoding="utf-8")) or {}, NEGATIVES.name)
+        controls += _rows(data, "negative_controls")
+    truth += [
+        TruthItem(
+            str(n.get("id", f"S{i}")),
+            0,
+            str(n["file"]),
+            int(n["line"]),
+            "safe",
+            str(n.get("class", "")),
+        )
+        for i, n in enumerate(controls, 1)
+    ]
     canaries: list[Canary] = []
     terms = root / TERMS
     if terms.is_file():
         # The file lists every planted value; the manifest says which of them are business terms.
         # Everything else is a planted secret, whatever it looks like.
-        business = {str(term) for term in manifest.get("business_domain_dictionary", [])}
+        business = set(_texts(manifest, "business_domain_dictionary"))
         for line in terms.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if line and not line.startswith("#"):
@@ -260,14 +320,14 @@ def _load_manifest(root: Path) -> Dataset:
         for value in _string_leaves(json.loads(seed.read_text(encoding="utf-8"))):
             if len(value) >= 6:
                 canaries.append(Canary(value, "pii"))
-    app = manifest.get("application", {})
+    app = _mapping(manifest.get("application") or {}, "application")
     return Dataset(
-        app.get("name", root.name),
+        str(app.get("name", root.name)),
         root,
         "kavachbank",
         truth,
         _dedupe(canaries),
-        True,
+        app.get("synthetic") is True,  # stated, never assumed: it decides what may be sent where
         str(app.get("description", "")).strip(),
         sector=_sector(app.get("sector")),
         # The cassettes are recorded answers about the planted vulnerabilities.

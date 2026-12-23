@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from codekavach.cli import eval_cmd
 from codekavach.cli.deferred import (
     check_dataset,
     check_levels,
@@ -76,8 +77,8 @@ DOCUMENTED = {
         "--dataset", "--level", "--provider", "--out", "--limit", "--accept-egress",
     ],
     "eval leakage": [
-        "--scan", "--dataset", "--level", "--provider", "--attacker", "--out", "--accept-egress",
-        "[TARGET]",
+        "--scan", "--dataset", "--level", "--provider", "--attacker", "--no-ablations", "--out",
+        "--accept-egress", "[TARGET]",
     ],
     "demo": ["--fixture", "--out", "--keep-state"],
 }  # fmt: skip
@@ -177,8 +178,12 @@ def test_a_present_back_end_is_called_once_and_its_report_rendered(
     result = cli(case.words, cwd=project)
     assert result.exit_code == 0, result.stderr
     assert len(recorder.calls) == 1
-    # sync github renders its plan and eval leakage its gate; the others print the report as is.
-    shown = {"sync github": "to create", "eval leakage": "gate incomplete"}
+    # Each evaluation and sync github render their own view; the others print the report as is.
+    shown = {
+        "sync github": "to create",
+        "eval detection": "dataset",
+        "eval leakage": "gate incomplete",
+    }
     assert shown.get(case.name, "synced") in result.stdout
     as_json = cli(["--json", *case.words], cwd=project)
     assert as_json.exit_code == 0
@@ -312,7 +317,7 @@ def test_eval_leakage_passes_the_parsed_arguments(
     invocation(recorder.calls[0])
     assert recorder.calls[0] == {
         "scan": "latest", "dataset": None, "levels": [], "attackers": [], "out": None,
-        "target": ".", "provider": None,
+        "target": ".", "provider": None, "ablations": True,
     }  # fmt: skip
     recorder.calls.clear()
     (project / "sub").mkdir()
@@ -324,7 +329,7 @@ def test_eval_leakage_passes_the_parsed_arguments(
     invocation(recorder.calls[0])
     assert recorder.calls[0] == {
         "scan": SCAN, "dataset": None, "levels": [], "attackers": ["identifier", "stitching"],
-        "out": "leak", "target": "sub", "provider": None,
+        "out": "leak", "target": "sub", "provider": None, "ablations": True,
     }  # fmt: skip
     recorder.calls.clear()
     cli(
@@ -360,6 +365,7 @@ def test_eval_leakage_exits_with_a_privacy_block_after_showing_a_failed_gate(
         (["--dataset", "kavachbank", "--attacker", "llm"], "unknown_attacker"),
         (["--level", "L2"], "level_with_scan"),
         (["--provider", "mock"], "level_with_scan"),
+        (["--no-ablations"], "level_with_scan"),
         (["no-such-directory"], "target_not_found"),
         ([], "scan_not_found"),
         (["--dataset", "no-such-dataset"], "dataset_not_found"),
@@ -371,6 +377,37 @@ def test_eval_leakage_refuses_what_it_cannot_evaluate(
     result = cli(["eval", "leakage", *words], cwd=project)
     assert result.exit_code == 2, result.stderr
     assert f"error[{code}]" in result.stderr
+
+
+@pytest.mark.parametrize("kind", ["detection", "leakage", "techniques"])
+def test_an_unusable_results_directory_is_refused_before_the_evaluation(
+    kind: str, cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (project / "taken").write_text("a file")
+    recorder = Recorder()
+    monkeypatch.setattr(eval_cmd, "run_backend", recorder)
+    for out in ("taken", "taken/below"):
+        result = cli(["eval", kind, "--dataset", "x", "--out", out], cwd=project)
+        assert result.exit_code == 2 and "error[bad_out]" in result.stderr
+    assert recorder.calls == []
+
+
+def test_eval_detection_shows_a_table_and_what_an_arm_lacks(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    arm = {"findings": 4, "tp": 1, "fp": 0, "fn": 1, "precision": 1.0, "recall": 0.5, "f1": 0.667}
+    report = {
+        "dataset": "toy", "files": [],
+        "arms": [
+            {"arm": "engines-only", "reviewed": "-", **arm},
+            {"arm": "lab@L3", "reviewed": 0, **arm, "note": "the provider answered none"},
+            {"arm": "llm-raw", "f1": None, "note": "never sent"},
+        ],
+    }  # fmt: skip
+    fake_backend(monkeypatch, CASES[1].seam, lambda **_kwargs: report)
+    shown = cli(["eval", "detection", "--dataset", "toy"], cwd=project).stdout
+    assert "0.667" in shown and '{"arm"' not in shown
+    assert "lab@L3: the provider answered none" in shown and "llm-raw: never sent" in shown
 
 
 def test_demo_passes_the_parsed_arguments(

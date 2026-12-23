@@ -1,6 +1,6 @@
 # Planted issues of demo-shopfront. Synthetic; never deploy. Lines are 1-based.
 schema_version: 1
-application: {name: Shopfront, language: javascript, sector: retail}
+application: {name: Shopfront, synthetic: true, language: javascript, sector: retail}
 planted_vulnerabilities:
   - {id: SF-VULN-001, cwe: 22, class: path_traversal, file: src/server.js, line: 12}
   - {id: SF-VULN-002, cwe: 79, class: reflected_xss,  file: src/server.js, line: 16}

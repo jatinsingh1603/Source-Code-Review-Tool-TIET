@@ -23,14 +23,16 @@ const CATEGORIES: [string, string][] = [
 ];
 
 /** The zero-leak gate: occurrences of what must never leave, per level and category. */
-export function GateTable({ gate }: { gate: GateLevel[] }) {
-  const failed = gate.some((g) => g.passed === false);
+export function GateTable({ gate, zeroLeak }: { gate: GateLevel[]; zeroLeak?: boolean | null }) {
+  // An ablation can fail the gate when every level passed it, so the verdict of the run counts too.
+  const failed = zeroLeak === false || gate.some((g) => g.passed === false);
+  const incomplete = !failed && (zeroLeak === null || gate.some((g) => g.passed === null));
   return (
     <section className="stack">
       <div className="row between">
         <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.zero_leak_gate")}</h2>
         <span className="chip" role="status">
-          {failed ? t("evaluationPage.gate_failed") : t("evaluationPage.gate_passed")}
+          {failed ? t("evaluationPage.gate_failed") : incomplete ? t("evaluationPage.gate_incomplete") : t("evaluationPage.gate_passed")}
         </span>
       </div>
       <div className="tbl-wrap">
@@ -58,7 +60,9 @@ export function GateTable({ gate }: { gate: GateLevel[] }) {
                 <td className="wrap sm">
                   {g.passed === false
                     ? `Failed: ledger entries ${g.seq.join(", ")}`
-                    : g.level === "L1" && (g.found.identifier ?? 0) > 0
+                    : g.passed === null
+                      ? "Not checked"
+                      : g.level === "L1" && (g.found.identifier ?? 0) > 0
                       ? "Passed: names stay in clear at L1 by definition"
                       : "Passed"}
                 </td>
@@ -68,7 +72,11 @@ export function GateTable({ gate }: { gate: GateLevel[] }) {
         </table>
       </div>
       <p className="xs faint">
-        {failed ? t("evaluationPage.gate_failed_explained") : t("evaluationPage.gate_explained")}
+        {failed
+          ? t("evaluationPage.gate_failed_explained")
+          : incomplete
+            ? t("evaluationPage.gate_incomplete_explained")
+            : t("evaluationPage.gate_explained")}
       </p>
     </section>
   );
@@ -251,7 +259,7 @@ export default function EvaluationPage() {
             </div>
           </section>
 
-          {gate.length > 0 && <GateTable gate={gate} />}
+          {gate.length > 0 && <GateTable gate={gate} zeroLeak={data.zeroLeak} />}
 
           <section className="stack">
             <div className="row between">
