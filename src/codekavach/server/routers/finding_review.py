@@ -178,8 +178,8 @@ def review_finding(
                 422,
                 "nothing_to_send",
                 f"nothing was sent: no sanitised code slice could be prepared for this finding at "
-                f"{scan.privacy_level} (a language CodeKavach cannot slice yet, or a secret, "
-                f"dependency or configuration finding), so the request was withheld ({reason}); "
+                f"{scan.privacy_level} (a kind of file CodeKavach cannot slice, or a secret or "
+                f"dependency finding), so the request was withheld ({reason}); "
                 "the engine evidence stands",
             )
         raise ApiError(502, "review_failed", f"the model gave no usable verdict ({reason})")

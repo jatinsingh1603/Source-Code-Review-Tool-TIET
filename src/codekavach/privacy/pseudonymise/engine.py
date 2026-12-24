@@ -13,7 +13,8 @@ comments, which are most of the fixed lines; they are put back afterwards from t
 holds no client data.
 
 Levels. L1 replaces only values: the redacted text is the payload and nothing is classified or
-renamed. L2 and L3 take the full path. L4 sends no code and is delivered by epic E27, so it
+renamed. L2 and L3 take the full path, and a configuration file or SQL, which has no syntax tree
+here, the word by word path of ``structured``. L4 sends no code and is delivered by epic E27, so it
 raises ``NotImplementedError``; L0 sends nothing, so it raises ``PseudonymError``.
 
 Failure. Any exception from a step is raised as ``PseudonymError`` with the type of the failure
@@ -54,7 +55,11 @@ from codekavach.privacy.pseudonymise.classify import (
     classify_all,
 )
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
-from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, PseudonymKind
+from codekavach.privacy.pseudonymise.generator import (
+    PseudonymGenerator,
+    PseudonymKind,
+    canonical,
+)
 from codekavach.privacy.pseudonymise.linemap import (
     LayoutLine,
     LineKind,
@@ -68,9 +73,16 @@ from codekavach.privacy.pseudonymise.plan import EditReason, file_labels
 from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy, use_policy
 from codekavach.privacy.pseudonymise.renamers.base import RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
+from codekavach.privacy.pseudonymise.structured import (
+    blank_public_words,
+    replaced_words,
+    rewrite,
+    words_version,
+)
 from codekavach.privacy.pseudonymise.validate import check_against, signature_of
 from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
+from codekavach.privacy.slicing.forms import StructuredForm, form_of
 
 PSEUDONYMISE_VERSION: Final = "e09.6"
 """The version of the transformation. A change here invalidates cached verdicts, because a
@@ -222,6 +234,8 @@ class Pseudonymiser:
             PseudonymError: the names cannot be read.
         """
         try:
+            if (form := _form(slice_)) is not None:
+                return replaced_words(text, form), frozenset()
             parsed, classification, allowlist = self._classified(slice_, text)
             if parsed.error_count or parsed.tree is None:
                 return (), frozenset()
@@ -285,6 +299,11 @@ class Pseudonymiser:
             )
             provenance = PayloadProvenance(PSEUDONYMISE_VERSION, level, None, None)
             return PseudonymisationResult(payload, MappingBatch(scan_id), provenance)
+        if (form := _form(slice_)) is not None:
+            names = generator if generator is not None else PseudonymGenerator(salt)
+            return self._structured(
+                slice_, redaction, layout, form=form, level=level, scan_id=scan_id, generator=names
+            )
         return self._full(
             slice_,
             redaction,
@@ -295,6 +314,43 @@ class Pseudonymiser:
             generator=generator,
             hidden=hidden,
         )
+
+    @staticmethod
+    def _structured(
+        slice_: CodeSlice,
+        redaction: RedactionResult,
+        layout: PayloadLayout,
+        *,
+        form: StructuredForm,
+        level: PrivacyLevel,
+        scan_id: str,
+        generator: PseudonymGenerator,
+    ) -> PseudonymisationResult:
+        """The payload of a configuration file or of SQL: every word that is not public replaced.
+
+        It has no syntax tree to compare. What is checked instead is that the lines and the
+        placeholders are the ones of the input, that the finished text holds no word outside the
+        closed vocabulary (``structured.check_closed``), and that no original survives.
+        """
+        labels = file_labels(generator, (segment.path for segment in slice_.segments))
+        rewritten = rewrite(redaction.text, form, generator)
+        text = _restore_fixed_lines(layout, redaction.text, rewritten, labels)
+        if Counter(find_placeholders(text)) != Counter(find_placeholders(redaction.text)):
+            raise PseudonymError("pseudonymisation changed the placeholders of the text")
+        text = mark_invisible(text)
+        assignments = _used(generator.assignments(), text)
+        _check_survival(blank_public_words(text), assignments, frozenset())
+        payload = SanitisedPayload.build(
+            candidate_id=slice_.candidate_id,
+            slice_id=slice_.id,
+            text=SanitisedText(text),
+            level=level,
+            pseudonym_count=len(assignments),
+            line_map=map_layout(layout, text),
+            structured=True,
+        )
+        provenance = PayloadProvenance(PSEUDONYMISE_VERSION, level, words_version(), None)
+        return PseudonymisationResult(payload, _batch(scan_id, slice_, assignments), provenance)
 
     def _full(
         self,
@@ -333,14 +389,7 @@ class Pseudonymiser:
         kept = classification.kept_public_names()
         searched = blank_public_specifiers(blank_security_strings(text), allowlist.package_names())
         _check_survival(searched, assignments, frozenset(kept))
-        primary = next(s for s in slice_.segments if s.role is SegmentRole.PRIMARY)
-        batch = MappingBatch(
-            scan_id,
-            tuple(
-                MappingEntry(token, original, kind, primary.path)
-                for kind, original, token in assignments
-            ),
-        )
+        batch = _batch(scan_id, slice_, assignments)
         payload = SanitisedPayload.build(
             candidate_id=slice_.candidate_id,
             slice_id=slice_.id,
@@ -361,11 +410,31 @@ class Pseudonymiser:
         return PseudonymisationResult(payload, batch, provenance)
 
 
+def _form(slice_: CodeSlice) -> StructuredForm | None:
+    """The form of a slice of a configuration file or SQL; ``None`` for a slice of code."""
+    return form_of(slice_.segments[0].path, slice_.language)
+
+
+def _batch(
+    scan_id: str,
+    slice_: CodeSlice,
+    assignments: tuple[tuple[PseudonymKind, str, str], ...],
+) -> MappingBatch:
+    primary = next(s for s in slice_.segments if s.role is SegmentRole.PRIMARY)
+    return MappingBatch(
+        scan_id,
+        tuple(
+            MappingEntry(token, original, kind, primary.path)
+            for kind, original, token in assignments
+        ),
+    )
+
+
 def _used(
     assignments: tuple[tuple[PseudonymKind, str, str], ...], text: str
 ) -> tuple[tuple[PseudonymKind, str, str], ...]:
     """The assignments whose token appears in ``text``: a shared generator numbers more names."""
-    present = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
+    present = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", canonical(text)))
     return tuple(item for item in assignments if item[2] in present)
 
 

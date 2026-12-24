@@ -614,10 +614,8 @@ def _decisions(ctx: RunContext) -> dict[str, FindingDecision]:
     return {str(item.candidate_id): item.decision for item in found.decisions}
 
 
-# Kinds that come with no code of the application to show a model.
-WITHOUT_CODE: Final = frozenset(
-    {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
-)
+# Kinds that come with no code or configuration of the application to show a model.
+WITHOUT_CODE: Final = frozenset({CandidateKind.SECRET, CandidateKind.DEPENDENCY})
 
 
 # The stages between a candidate and its verdict; one that fails leaves every finding unreviewed.

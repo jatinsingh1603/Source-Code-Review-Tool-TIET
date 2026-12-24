@@ -254,6 +254,7 @@ class EgressSession:
             payload_hash=payload.payload_hash,
             candidate_id=payload.candidate_id,
             task=task,
+            structured=payload.structured,
         )
         text = payload.text
         interval = 60.0 / max(self._settings.privacy.egress.rate_per_minute, 1)

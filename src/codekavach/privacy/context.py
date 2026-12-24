@@ -281,6 +281,8 @@ class ContextService:
         key = str(payload.candidate_id)
         candidate = self._candidates[key]
         base = self._slices[key, payload.payload_hash]
+        if payload.structured:
+            return None, 0  # a configuration file calls no function that could be shown
         view = self._view(candidate, payload.level)
         resolver = ContextResolver(
             candidate=candidate, index=view, disclosure=self._disclosure, settings=self._settings

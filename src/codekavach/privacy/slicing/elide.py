@@ -37,6 +37,7 @@ from codekavach.privacy.slicing.phptags import (
 
 _HASH_COMMENT: Final = "# [...]"
 _SLASH_COMMENT: Final = "// [...]"
+_DASH_COMMENT: Final = "-- [...]"
 _BY_LANGUAGE: Final = {
     Language.PYTHON: _HASH_COMMENT,
     Language.JAVASCRIPT: _SLASH_COMMENT,
@@ -49,6 +50,16 @@ _BY_LANGUAGE: Final = {
     Language.PHP: _SLASH_COMMENT,
     Language.KOTLIN: _SLASH_COMMENT,
     Language.RUBY: _HASH_COMMENT,
+    # Configuration files and SQL (``slicing.forms``). A line of ours is read by the model and by
+    # our own code, never by a parser of the format, so ``#`` serves where a format has no comment.
+    Language.YAML: _HASH_COMMENT,
+    Language.TOML: _HASH_COMMENT,
+    Language.XML: _HASH_COMMENT,
+    Language.DOCKERFILE: _HASH_COMMENT,
+    Language.TERRAFORM: _HASH_COMMENT,
+    Language.UNKNOWN: _HASH_COMMENT,  # a properties file
+    Language.JSON: _SLASH_COMMENT,
+    Language.SQL: _DASH_COMMENT,
 }
 
 
@@ -73,13 +84,8 @@ def ends_open(text: str, language: Language) -> bool:
     return language is Language.PYTHON and text.rstrip().endswith(":")
 
 
-def supported(language: Language) -> bool:
-    """Whether slices of ``language`` can be assembled."""
-    return language in _BY_LANGUAGE
-
-
 def comment_prefix(language: Language) -> str:
-    """The line-comment opener of ``language`` (``#`` or ``//``)."""
+    """The line-comment opener of ``language`` (``#``, ``//`` or ``--``)."""
     return elision_marker(language).split(" ", 1)[0]
 
 

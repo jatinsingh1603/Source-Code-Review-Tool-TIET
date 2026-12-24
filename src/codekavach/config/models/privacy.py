@@ -625,13 +625,14 @@ class DomainMinerSettings(SectionModel):
 
 
 class StructuredSettings(SectionModel):
-    """``[privacy.structured]``: pseudonymise configuration files and SQL (E26-02)."""
+    """``[privacy.structured]``: configuration files and SQL for the model (E26-02, ADR-0036)."""
 
     enabled: bool = Field(
         default=True,
         description=(
-            "Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the "
-            "names in SQL files, through the same names as the code."
+            "Show the model findings in YAML, JSON, TOML, XML and properties files, Dockerfiles, "
+            "Terraform and SQL. At L2 and L3 only the public words of the format stay; every key, "
+            "name and value of yours is replaced. Off: no such file is sent at any level."
         ),
     )
 

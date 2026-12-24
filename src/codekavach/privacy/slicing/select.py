@@ -26,7 +26,8 @@ does not send is still a file the policy does not send.
 Privacy levels L1 and L2 start from the whole
 file instead (``UNIT_CHAIN``, E25-02): whole file, then the enclosing function, then the window, so
 a file over the budget falls back with ``fallback_reason = "over_budget"``. A hotspot candidate
-is cut for discovery by ``HotspotStrategy`` and has no chain.
+is cut for discovery by ``HotspotStrategy`` and has no chain. A finding in a configuration file or
+an SQL file has none either: ``StructuredStrategy`` cuts it by lines (E26-02).
 """
 
 from typing import Protocol
@@ -40,6 +41,7 @@ from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.strategies.backward import BackwardSliceStrategy
 from codekavach.privacy.slicing.strategies.enclosing import EnclosingFunctionStrategy
 from codekavach.privacy.slicing.strategies.hotspot import HotspotStrategy
+from codekavach.privacy.slicing.strategies.structured import StructuredStrategy
 from codekavach.privacy.slicing.strategies.taintpath import TaintPathStrategy
 from codekavach.privacy.slicing.strategies.wholefile import WholeFileStrategy
 from codekavach.privacy.slicing.strategies.window import SinkWindowStrategy
@@ -111,6 +113,10 @@ class StrategySelector:
         """``build`` and the statistics of the stubs."""
         if candidate.kind is CandidateKind.HOTSPOT:
             return HotspotStrategy().build_with_stats(candidate, parsed, budget=budget)
+        if parsed.structured_form(candidate.locations[0].path) is not None:
+            whole_file = self._chain[0] is SliceStrategy.WHOLE_FILE
+            strategy = StructuredStrategy(whole=whole_file)
+            return strategy.build_with_stats(candidate, parsed, budget=budget)
         skipped: str | None = None
         failure: SlicingError | None = None
         whole = rests_on_absence(candidate)

@@ -67,6 +67,10 @@ class EgressMeta(KavachModel):
     payload_hash: str = Field(pattern=HEX64_PATTERN)
     candidate_id: CandidateIdField | None = None
     task: str | None = Field(default=None, pattern=TASK_PATTERN)
+    structured: bool = Field(
+        default=False,
+        description="The payload is a configuration file or SQL and shows the words of its format.",
+    )
 
 
 class LeakHit(KavachModel):

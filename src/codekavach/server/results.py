@@ -33,7 +33,7 @@ _log = get_logger("codekavach.server.results")
 SEVERITY_ORDER: Final = ("critical", "high", "medium", "low", "info")
 SEVERITY_RANK: Final = {name: 5 - index for index, name in enumerate(SEVERITY_ORDER)}
 _REDACTION: Final = re.compile(r"<(SECRET|PII|TERM):[a-z][a-z0-9_]{0,47}:[1-9][0-9]{0,5}>")
-_RENAME: Final = re.compile(r"\b(fn|cls|var|param|field|mod|const|file)_[0-9]+\b")
+_RENAME: Final = re.compile(r"\b(fn|cls|var|param|field|mod|const|file|tbl|col|key)_[0-9]+\b")
 _LITERAL: Final = re.compile(r"<(STR|NUM|LIT|URL|PATH)[A-Z_]*(:[a-z0-9_]+)*(:[0-9]+)?>")
 _KIND_OF: Final = {"SECRET": "secret", "PII": "pii", "TERM": "literal"}
 # Server variables that are not configuration and must not reach a scan's loader.
@@ -326,10 +326,10 @@ def policy_withheld(paths: ScanPaths, core_scan_id: str) -> int:
 
 
 def policy_withheld_code(paths: ScanPaths, core_scan_id: str) -> int:
-    """How many withheld candidates are code findings, the kind a payload is made for.
+    """How many withheld candidates are in code or configuration, the kind a payload is made for.
 
-    Secrets, dependencies and configuration findings are never sent with a code slice, so
-    keeping them local does not lower the payload count; this number is what does.
+    Secrets and dependencies are never sent with a slice, so keeping them local does not lower the
+    payload count; this number is what does.
     """
     from codekavach.core.models import Candidate  # noqa: PLC0415
     from codekavach.core.models.enums import CandidateKind  # noqa: PLC0415
@@ -338,7 +338,7 @@ def policy_withheld_code(paths: ScanPaths, core_scan_id: str) -> int:
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
     from codekavach.privacy.policy.records import PolicyDecisionRow  # noqa: PLC0415
 
-    code = {CandidateKind.VULNERABILITY, CandidateKind.HOTSPOT}
+    code = {CandidateKind.VULNERABILITY, CandidateKind.HOTSPOT, CandidateKind.MISCONFIGURATION}
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(paths.state_dir), core_scan_id)
         if not (store.has(keys.POLICY_DECISIONS) and store.has(keys.CANDIDATES)):

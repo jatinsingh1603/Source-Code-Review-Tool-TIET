@@ -73,3 +73,24 @@ Client text does not always look like text. At L2 and L3 these are replaced too:
 - the key of a Go struct tag stays only when it belongs to the standard library or a widely used public package (`json`, `gorm`, `validate`).
 
 A string of two or three characters is replaced like a longer one (`"fee"`, `"KYC"`, `"SB"` become `const` tokens), because such a word names a business on its own. It stays when it is a public word: a file mode (`"rb"`), a command (`"sh"`), an HTTP method, an SQL keyword, a file type or another entry of `src/codekavach/privacy/pseudonymise/data/short_strings.toml`, which gives the source of each group. Single characters (`'m'`), numbers of up to three digits in a string, and runs of up to three letters inside a regular expression are not replaced.
+
+## Configuration files and SQL
+
+A finding in a YAML, JSON, TOML, XML or properties file, a Dockerfile, a Terraform file or an SQL file is shown to the model as well. CodeKavach has no syntax tree for these files, so at L2 and L3 the rule is stricter than for code: a word stays only when it is on a list of public words, and every other word is replaced. The list (`src/codekavach/privacy/pseudonymise/data/structured_words.toml`) holds the keys and values of Kubernetes, Compose, GitHub Actions, Dockerfiles, Terraform, common frameworks and SQL, each group with its source. The reasons are in [ADR-0036](../adr/0036-configuration-files-are-sent-word-by-word.md).
+
+```yaml
+metadata:
+  name: ledger-api          # is sent as   name: const_1
+  labels: {team: payments}  # is sent as   labels: {key_1: const_2}
+spec:
+  hostNetwork: true         # stays
+  containers:
+    - image: registry.example/ledger:latest  # is sent as   image: registry.xxxxxxx/xxxxxx:latest
+```
+
+- A key, a section or a variable of yours becomes `key_4`, a table `tbl_2`, a column `col_7`. In the report they have their real names again.
+- A comment is removed. Its line stays, so line numbers do not move.
+- L1 sends such a file as written, with placeholders for secrets, personal data and listed terms. L4 sends nothing of it, because there are no abstract facts for it.
+- `privacy.structured.enabled = false` keeps these files on the machine at every level. Their findings then carry the evidence of the engines only.
+
+Not sent at any level: GraphQL schemas, logs, Markdown, shell scripts and HTML. A finding in one of them is reported with the reason `privacy_slice_language`.

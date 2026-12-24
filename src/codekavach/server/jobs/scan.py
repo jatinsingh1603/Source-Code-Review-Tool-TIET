@@ -111,11 +111,13 @@ BASE_DIR: Final = "base"
 # Item failures that are expected on most code bases, worded for the scan log (reason, level).
 ITEM_FAILURE_WORDS: Final = {
     "privacy_slice_failed": (
-        "no code slice to send (secrets, dependencies or configuration findings)",
+        "no code slice to send (secrets or dependencies)",
         "info",
     ),
     "privacy_slice_language": (
-        "the code is in a language the slicer does not support, so nothing was sent",
+        "the file is of a kind that is not prepared for a model (a language without a grammar, a "
+        "log, or a configuration file at L4 or with privacy.structured.enabled off), so nothing "
+        "was sent",
         "warning",
     ),
     "privacy_slice_unavailable": (
@@ -706,14 +708,14 @@ def _log_policy_withheld(outcome: Any, paths: ScanPaths, core_id: str, log: Even
     level = outcome.scan.privacy_level.value if outcome.scan.privacy_level else None
     kept = policy_withheld(paths, core_id) if level in {"L1", "L2", "L3"} else 0
     if kept:
-        # Secrets, dependencies and configuration are never sliced, so only the code findings
-        # among them lower the payload count; the log names both, so the two numbers add up.
+        # Secrets and dependencies are never sliced, so only the others lower the payload count;
+        # the log names both, so the two numbers add up.
         code = policy_withheld_code(paths, core_id)
         other = kept - code
         split = (
-            f"{code} {'is a code finding' if code == 1 else 'are code findings'}, the kind sent "
-            f"as a payload; {other} {'is a' if other == 1 else 'are'} secret, dependency or "
-            f"configuration finding{'' if other == 1 else 's'}, which rarely have code to send"
+            f"{code} {'is a finding' if code == 1 else 'are findings'} in code or configuration, "
+            f"the kind sent as a payload; {other} {'is a' if other == 1 else 'are'} secret or "
+            f"dependency finding{'' if other == 1 else 's'}, which have no code to send"
         )
         log.append(
             "log",

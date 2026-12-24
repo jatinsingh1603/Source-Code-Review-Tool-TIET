@@ -1040,9 +1040,9 @@ function SawTab({
   if (seq === null) {
     return (
       <Empty title={t("findingDetailPage.nothing_was_sent_for_this")}>
-        The engines' evidence stands on its own: secrets, dependencies and configuration findings
-        have no code slice to send, a quick review sends only the most severe candidates, the privacy
-        policy can keep a path local (never-send), and at L0 nothing leaves.
+        The engines' evidence stands on its own: secrets and dependencies have no code to send, a
+        configuration file is not sent at L4, a quick review sends only the most severe candidates,
+        the privacy policy can keep a path local (never-send), and at L0 nothing leaves.
       </Empty>
     );
   }

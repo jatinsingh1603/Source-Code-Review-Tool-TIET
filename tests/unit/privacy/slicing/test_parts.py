@@ -32,7 +32,9 @@ from codekavach.privacy.slicing.base import (
 )
 from codekavach.privacy.slicing.budget import SliceBudget, estimate
 from codekavach.privacy.slicing.elide import elide_region, elision_marker
+from codekavach.privacy.slicing.forms import _BY_LANGUAGE
 from codekavach.privacy.slicing.index import never_send_matcher
+from codekavach.privacy.slicing.languages import SHAPES
 from codekavach.privacy.slicing.strategies.enclosing import EnclosingFunctionStrategy
 from tests.support.slicing import candidate_at, make_index
 
@@ -84,8 +86,14 @@ class TestElision:
         assert elision_marker(Language.PYTHON) == "# [...]"
         assert elision_marker(Language.JAVASCRIPT) == "// [...]"
         assert elision_marker(Language.TYPESCRIPT) == "// [...]"
+        assert elision_marker(Language.SQL) == "-- [...]"
+        assert elision_marker(Language.JSON) == "// [...]"
+
+    def test_every_kind_of_file_that_is_sliced_has_a_marker(self) -> None:
+        for language in (*SHAPES, *_BY_LANGUAGE):  # the languages, and the forms of ``forms``
+            assert elision_marker(language).endswith(" [...]")
         with pytest.raises(ValueError):
-            elision_marker(Language.UNKNOWN)
+            elision_marker(Language.SHELL)
 
     def test_removed_stretches_become_one_marker_each(self) -> None:
         text = "\n".join(f"l{n}" for n in range(1, 11))

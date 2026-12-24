@@ -43,6 +43,8 @@ from codekavach.core.models.verdict import (
     LLMVerdict,
     join_split_words,
 )
+from codekavach.privacy.levels import LEVEL_PLANS
+from codekavach.privacy.pseudonymise.generator import aliases_in, canonical
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.models import (
     DroppedClaim,
@@ -98,6 +100,13 @@ def _lookup_key(match: "re.Match[str]") -> str | None:
         return _token_key(match)
     kind, _subtype, _index = parse_placeholder(placeholder)
     return placeholder if kind is PlaceholderKind.TERM else None
+
+
+def _aliases(payload: SanitisedPayload) -> frozenset[str]:
+    """The stand-ins that ``payload`` shows under another name; none where names are in clear."""
+    if LEVEL_PLANS[payload.level].names_retained:
+        return frozenset()  # a column that the client itself calls ``col_1``
+    return aliases_in(payload.text.expose())
 
 
 def _words(subtype: str) -> str:
@@ -183,6 +192,7 @@ class _Scope:
     """The state of one ``restore`` call. It holds the originals it looked up: never shown."""
 
     found: Mapping[str, str]
+    aliases: frozenset[str] = frozenset()
     exact: Mapping[str, str] = field(default_factory=dict)
     claims: list[DroppedClaim] = field(default_factory=list)
     unknown: int = 0
@@ -218,7 +228,7 @@ class RestoreEngine:
         This lets the context resolver turn a model's request for ``fn_12`` into a symbol. The
         number is matched exactly; no near match is ever tried.
         """
-        match = _NAME_ONLY.fullmatch(join_split_words(pseudonym).strip())
+        match = _NAME_ONLY.fullmatch(canonical(join_split_words(pseudonym).strip()))
         if match is None:
             return None
         key = _token_key(match)
@@ -244,8 +254,9 @@ class RestoreEngine:
         if payload.slice_id is not None and payload.slice_id != slice_.id:
             raise RestoreError("the payload and the slice describe different slices")
         texts = [part for item in discovered for part in (item.title, item.reason)]
-        found = self._lookup(_keys_of(verdict, (*preconditions, *texts)))
-        scope = _Scope(found=found, exact=_exact_types(payload))
+        aliases = _aliases(payload)
+        found = self._lookup(_keys_of(verdict, aliases, (*preconditions, *texts)))
+        scope = _Scope(found=found, aliases=aliases, exact=_exact_types(payload))
         reasoning, primary_dropped = self._prose("reasoning", verdict.reasoning, scope)
         impact, _ = self._prose("impact", verdict.impact, scope)
         remediation, _ = self._prose("remediation", verdict.remediation, scope)
@@ -322,8 +333,9 @@ class RestoreEngine:
         if answer.provenance.payload_hash != payload.payload_hash:
             raise RestoreError("a discovery answer names a payload this scan never made")
         texts = [part for item in answer.hotspots for part in (item.title, item.reason)]
-        found = self._lookup(_keys_in(texts))
-        scope = _Scope(found=found, exact=_exact_types(payload))
+        aliases = _aliases(payload)
+        found = self._lookup(_keys_in(texts, aliases))
+        scope = _Scope(found=found, aliases=aliases, exact=_exact_types(payload))
         restored = self._discoveries(answer.hotspots, payload, slice_, scope)
         seq = answer.provenance.ledger_seq
         return tuple(item.model_copy(update={"ledger_seq": seq}) for item in restored)
@@ -386,7 +398,7 @@ class RestoreEngine:
 
     def _unit(self, text: str, section: DroppedSection, scope: _Scope) -> str | None:
         """Restore one unit of text, or return None and record its claims when it is unanchored."""
-        text = join_split_words(text)
+        text = canonical(join_split_words(text), scope.aliases)
         unknown = [
             match
             for match in _SCAN.finditer(text)
@@ -489,7 +501,7 @@ class RestoreEngine:
         return locations
 
 
-def _keys_of(verdict: LLMVerdict, extra: Sequence[str] = ()) -> list[str]:
+def _keys_of(verdict: LLMVerdict, aliases: frozenset[str], extra: Sequence[str] = ()) -> list[str]:
     """Every distinct lookup key of the verdict's free text, in first-seen order."""
     texts = [
         verdict.reasoning,
@@ -500,14 +512,14 @@ def _keys_of(verdict: LLMVerdict, extra: Sequence[str] = ()) -> list[str]:
         verdict.secure_example.code if verdict.secure_example is not None else "",
         verdict.claimed_sanitiser.name if verdict.claimed_sanitiser is not None else "",
     ]
-    return _keys_in(texts)
+    return _keys_in(texts, aliases)
 
 
-def _keys_in(texts: Iterable[str]) -> list[str]:
+def _keys_in(texts: Iterable[str], aliases: frozenset[str]) -> list[str]:
     """Every distinct lookup key of ``texts``, in first-seen order."""
     keys: list[str] = []
     for text in texts:
-        for match in _SCAN.finditer(join_split_words(text)):
+        for match in _SCAN.finditer(canonical(join_split_words(text), aliases)):
             key = _lookup_key(match)
             if key is not None:
                 keys.append(key)

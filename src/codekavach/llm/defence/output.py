@@ -36,8 +36,8 @@ from codekavach.llm.defence.markup import scrub
 
 _SYMBOL: Final = re.compile(r"^[A-Za-z_][A-Za-z0-9_.]{0,127}$")
 _STANDIN: Final = re.compile(
-    r"(?i:(?<![A-Za-z0-9_])(?P<kind>fn|cls|var|param|field|mod|const|file)[_ -]"
-    r"(?P<number>[0-9]{1,9})(?:_[a-z]+)*+(?![A-Za-z0-9]))"
+    r"(?i:(?<![A-Za-z0-9_])(?P<kind>(?:fn|cls|var|param|field|mod|const|file)(?=[_ -])"
+    r"|(?:tbl|col|key)(?=_))[_ -](?P<number>[0-9]{1,9})(?:_[a-z]+)*+(?![A-Za-z0-9]))"
 )
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 UNKNOWN_NAME: Final = "[unknown name]"

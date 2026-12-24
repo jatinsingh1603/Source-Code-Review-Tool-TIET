@@ -28,7 +28,6 @@ READ_ANOTHER_WAY = {
 # none may be added.
 NOT_CONNECTED = {
     "privacy.pseudonym.role_hints": "the generator supports it; the privacy stage never passes it",
-    "privacy.structured": "configuration files and SQL are not pseudonymised yet (E26-02)",
 }
 
 
@@ -97,7 +96,7 @@ def test_every_setting_is_read_by_code_that_acts_on_it() -> None:
 def test_the_exceptions_are_current() -> None:
     listed = {**READ_ANOTHER_WAY, **NOT_CONNECTED}
     assert sorted(set(listed) - _unused()) == [], "no longer an exception: take it off the list"
-    assert all(listed.values()) and len(NOT_CONNECTED) <= 2
+    assert all(listed.values()) and len(NOT_CONNECTED) <= 1
 
 
 def test_a_setting_nothing_reads_is_found() -> None:

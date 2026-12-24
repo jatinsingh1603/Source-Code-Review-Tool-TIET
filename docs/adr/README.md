@@ -77,6 +77,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0032](0032-findings-about-something-missing-show-the-whole-function.md) | Findings about something missing show the whole function | Proposed | 2026-12-24 | | #247 |
 | [0033](0033-release-contents-versions-and-distribution.md) | Release contents, versions and distribution | Accepted | 2026-12-24 | | #287 (E39-01) |
 | [0035](0035-registered-content-is-kept-back-wherever-it-is.md) | Registered content is kept back wherever it is found | Proposed | 2026-12-24 | | #253 |
+| [0036](0036-configuration-files-are-sent-word-by-word.md) | Configuration files and SQL are sent word by word | Proposed | 2026-12-24 | | #253 (E26-02) |
 
 ### Amendment records
 

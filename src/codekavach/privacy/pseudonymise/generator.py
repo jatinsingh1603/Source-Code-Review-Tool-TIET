@@ -105,11 +105,18 @@ SYMBOL_KINDS: Final[Mapping[str, PseudonymKind]] = {
     "import": PseudonymKind.MOD,
     "constant": PseudonymKind.CONST,
 }
+DISPLAY_KINDS: Final[Mapping[str, PseudonymKind]] = {
+    "tbl": PseudonymKind.VAR,
+    "col": PseudonymKind.FIELD,
+    "key": PseudonymKind.FIELD,
+}
+"""The words a stand-in is shown with in SQL and in a configuration file: ``tbl_3`` is ``var_3``."""
 PSEUDONYM_SHAPE: Final = (
     r"^(fn|cls|var|param|field|mod|const|file)_[1-9][0-9]*"
     r"(_(cred|authz|sanitised|tainted|sink_arg))?$"
 )
 _TOKEN = re.compile(PSEUDONYM_SHAPE)
+_ALIAS = re.compile(rf"\b({'|'.join(DISPLAY_KINDS)})_([1-9][0-9]*)\b", re.IGNORECASE)
 # ``prefix_digits`` can match none of these; they guard against a future change of format, because
 # a meaningful token misleads a model more than a meaningless one (INSIGHTS section 3.3 item 4).
 _MEANINGFUL: Final = frozenset(
@@ -146,6 +153,26 @@ def late_number(digest: bytes, taken: Collection[int]) -> int:
         if number not in used:
             return number
     raise PseudonymError("every late number of one kind is taken")
+
+
+def canonical(text: str, shown: Collection[str] | None = None) -> str:
+    """``text`` with every stand-in under its own name: ``tbl_3`` becomes ``var_3``.
+
+    With ``shown`` only a stand-in that is one of these words is changed; any other word of that
+    shape is not ours and stays.
+    """
+
+    def named(match: re.Match[str]) -> str:
+        if shown is not None and match.group().lower() not in shown:
+            return match.group()
+        return f"{DISPLAY_KINDS[match[1].lower()].value}_{match[2]}"
+
+    return _ALIAS.sub(named, text)
+
+
+def aliases_in(text: str) -> frozenset[str]:
+    """The stand-ins of ``text`` that are shown under another name (``tbl_3``, ``key_1``)."""
+    return frozenset(match.group() for match in _ALIAS.finditer(text))
 
 
 class PseudonymGenerator:

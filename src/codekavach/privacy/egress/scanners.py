@@ -100,8 +100,9 @@ from codekavach.privacy.pseudonymise.allowlist import (
     imported_public_words,
 )
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
-from codekavach.privacy.pseudonymise.generator import PseudonymKind
+from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
+from codekavach.privacy.pseudonymise.structured import blank_public_words
 from codekavach.privacy.slicing.elide import elision_marker
 from codekavach.privacy.slicing.languages import SHAPES
 from codekavach.privacy.slicing.metrics import ScanDisclosure
@@ -124,7 +125,9 @@ _PATH: Final = "request-body"
 _WORD: Final = re.compile(r"[\w$]+")
 _WORD_CHARS: Final = "".join(chr(n) if _WORD.fullmatch(chr(n)) else " " for n in range(128))
 _TOKEN: Final = re.compile(
-    "(?:" + "|".join(kind.value for kind in PseudonymKind) + r")_[0-9]+(?:_[a-z]+)?"
+    "(?:"
+    + "|".join((*(kind.value for kind in PseudonymKind), *DISPLAY_KINDS))
+    + r")_[0-9]+(?:_[a-z]+)?"
 )
 # The words the tool writes into every payload around the client's code (see OriginalMatcher).
 # The labels of placeholders are not among them: a whole placeholder is blanked before a search
@@ -417,16 +420,20 @@ class VaultOriginalScanner:
         compared with the vault: the vault holds the names that *other* scans of the project
         renamed at L2 or L3, so the result would depend on the project's history, not on the
         payload. The guard admits an L1 request only where policy permits L1 for the provider.
+
+        In a configuration file or SQL the public words of the format stay in clear (E26-02). A
+        whole word on that list is not compared: a parameter that the client's code calls ``image``
+        is not disclosed by the key ``image`` of a manifest. Any other word is, as in code.
         """
         matcher = self._matcher
         if matcher is None:
             raise RuntimeError("the vault automaton has not been built")
         if LEVEL_PLANS[meta.level].names_retained:
             return ()
-        count, first = _best(
-            self._scan_text(matcher, text)
-            for text in map(blank_own_placeholders, view_of(body).matching_texts())
-        )
+        texts = map(blank_own_placeholders, view_of(body).matching_texts())
+        if meta.structured:
+            texts = map(blank_public_words, texts)
+        count, first = _best(self._scan_text(matcher, text) for text in texts)
         return _hit(self.id, "vault_identifier", count, first) if count else ()
 
     def _scan_text(self, matcher: OriginalMatcher, text: str) -> tuple[int, int]:

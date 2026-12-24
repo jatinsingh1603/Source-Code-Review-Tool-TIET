@@ -393,6 +393,33 @@ def test_a_restored_verdict_keeps_its_structured_fields(vault: Vault) -> None:
     assert restored.verdict_dropped is False
 
 
+# --- stand-ins shown under another name (SQL and configuration files) ---------------------------
+
+
+def shown(text: str, level: PrivacyLevel = PrivacyLevel.L3) -> SanitisedPayload:
+    return make_payload(text=SanitisedText(text), level=level, line_map=())
+
+
+def test_a_table_and_a_key_get_the_real_name_of_their_stand_in(vault: Vault) -> None:
+    value = verdict(reasoning="The query on tbl_3 is built from param_1, see `TBL_3`.")
+    restored = restore(vault, value, payload=shown("SELECT * FROM tbl_3\nparam_1\n"))
+    assert restored.reasoning == (
+        "The query on invoice_totals is built from account_id, see `invoice_totals`."
+    )
+
+
+def test_a_word_of_that_shape_that_the_payload_does_not_show_is_no_stand_in(vault: Vault) -> None:
+    value = verdict(reasoning="A column such as col_1 or tbl_3 is fine.")
+    restored = restore(vault, value, payload=shown("fn_1()\n"))
+    assert restored.reasoning == "A column such as col_1 or tbl_3 is fine."
+
+
+def test_where_names_are_in_clear_a_column_may_be_called_like_a_stand_in(vault: Vault) -> None:
+    value = verdict(reasoning="The column tbl_3 is not checked.")
+    payload = shown("SELECT tbl_3\n", level=PrivacyLevel.L1)
+    assert restore(vault, value, payload=payload).reasoning == "The column tbl_3 is not checked."
+
+
 # --- restored-output validation ---------------------------------------------------------------
 
 

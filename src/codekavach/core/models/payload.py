@@ -168,6 +168,14 @@ class SanitisedPayload(VersionedModel):
         description="The candidate-derived facts the triage prompt may state; never severity.",
     )
 
+    structured: bool = Field(
+        default=False,
+        description=(
+            "The text is a configuration file or SQL, rewritten word by word, and not code. The "
+            "public words of these formats stay in clear in it."
+        ),
+    )
+
     @model_validator(mode="after")
     def _check_consistency(self) -> Self:
         text = self.text.expose()
@@ -229,6 +237,7 @@ class SanitisedPayload(VersionedModel):
         pseudonym_count: int = 0,
         line_map: tuple[LineMapEntry, ...] = (),
         facts: PayloadFacts | None = None,
+        structured: bool = False,
     ) -> Self:
         """Build a payload, deriving ``id``, ``placeholders`` and ``payload_hash``."""
         raw = text.expose()
@@ -256,6 +265,7 @@ class SanitisedPayload(VersionedModel):
             line_map=line_map,
             payload_hash=sha256_hex(raw),
             facts=facts,
+            structured=structured,
         )
 
 

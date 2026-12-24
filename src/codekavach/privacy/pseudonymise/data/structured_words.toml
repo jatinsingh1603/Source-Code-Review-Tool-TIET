@@ -1,0 +1,334 @@
+# Public words of configuration formats and SQL that stay in clear in a file of that kind (ADR-0036).
+#
+# A YAML, JSON, TOML, properties, XML, Dockerfile, Terraform or SQL file is sent word by word: a word
+# in this list stays, every other word is replaced. Every entry is a word of a published format or of
+# the documented interface of a public tool; none is taken from client code, and none may be a business
+# word (account, customer, order, invoice). Upper and lower case are equal. Changing this file changes
+# what leaves the machine: raise the version and add a changelog fragment that starts with "Privacy:".
+version = 1
+
+[[group]]
+name = "literals"
+source = "YAML 1.2.2 core schema, RFC 8259 (JSON), TOML 1.0.0 and the common spellings of a switch."
+words = [
+    "always", "auto", "default", "disabled", "enabled", "false", "never", "no", "none", "null",
+    "off", "on", "true", "yes",
+]
+
+[[group]]
+name = "generic_keys"
+source = "Field names that the schemas below share: Kubernetes API reference, Compose Specification, GitHub Actions workflow syntax, JSON Schema 2020-12."
+words = [
+    "action", "actions", "address", "admin", "allow", "arg", "args", "array", "auth",
+    "authentication", "authorization", "bind", "boolean", "certificate", "certificates", "command",
+    "commands", "config", "configs", "configuration", "credential", "credentials", "data", "debug",
+    "delete", "deny", "description", "disable", "disabled", "effect", "enable", "enabled", "env",
+    "environment", "environments", "envs", "exclude", "exec", "execute", "extends", "external",
+    "file", "files", "format", "global", "group", "groups", "host", "hostname", "hosts", "id",
+    "ids", "image", "images", "import", "imports", "include", "includes", "integer", "internal",
+    "interval", "item", "items", "key", "keys", "kind", "level", "limit", "limits", "list",
+    "listen", "local", "map", "max", "min", "mode", "name", "names", "number", "object", "option",
+    "optional", "options", "owner", "parameter", "parameters", "passwd", "password", "path",
+    "paths", "permission", "permissions", "policies", "policy", "port", "ports", "private",
+    "properties", "property", "protocol", "public", "read", "read-only", "read_only", "readonly",
+    "remote", "required", "retries", "retry", "role", "roles", "root", "rule", "rules", "scheme",
+    "secret", "secrets", "settings", "size", "source", "sources", "string", "target", "targets",
+    "test", "tests", "timeout", "title", "token", "type", "uri", "url", "urls", "user", "username",
+    "users", "value", "values", "version", "write",
+]
+
+[[group]]
+name = "kubernetes"
+source = "Kubernetes API reference v1.31: workloads, services, configuration, storage and RBAC; Pod Security Standards."
+words = [
+    "accessModes", "add", "affinity", "ALL", "allowPrivilegeEscalation", "Always", "annotations",
+    "apiGroup", "apiGroups", "apiVersion", "app", "appArmorProfile", "apps", "authorization",
+    "automountServiceAccountToken", "backend", "backoffLimit", "batch", "capabilities", "CHOWN",
+    "cidr", "claimName", "ClusterFirst", "ClusterIP", "ClusterRole", "ClusterRoleBinding",
+    "component", "concurrencyPolicy", "configMap", "configMapKeyRef", "configMapRef", "configmaps",
+    "container", "containerPort", "containers", "cpu", "create", "CronJob", "DAC_OVERRIDE",
+    "DaemonSet", "Deployment", "deployments", "dnsPolicy", "drop", "egress", "emptyDir", "envFrom",
+    "ephemeral-storage", "ephemeralContainers", "ExternalName", "externalTrafficPolicy",
+    "failureThreshold", "fieldPath", "fieldRef", "from", "fsGroup", "get",
+    "HorizontalPodAutoscaler", "hostAliases", "hostIP", "hostIPC", "hostNetwork", "hostPath",
+    "hostPID", "hostPort", "HTTP", "httpGet", "HTTPS", "IfNotPresent", "imagePullPolicy",
+    "imagePullSecrets", "immutable", "Ingress", "initContainers", "initialDelaySeconds", "instance",
+    "io", "ipBlock", "Job", "k8s", "label", "labels", "list", "livenessProbe", "LoadBalancer",
+    "loadBalancerSourceRanges", "managed-by", "matchExpressions", "matchLabels", "maxSurge",
+    "maxUnavailable", "memory", "metadata", "mountPath", "namespace", "namespaceSelector",
+    "NET_ADMIN", "NET_BIND_SERVICE", "NET_RAW", "networking", "NetworkPolicy", "Never", "nodePort",
+    "nodeSelector", "nonResourceURLs", "OnFailure", "Opaque", "part-of", "patch", "periodSeconds",
+    "PersistentVolume", "persistentVolumeClaim", "Pod", "pods", "podSelector", "privileged", "rbac",
+    "readinessProbe", "readOnly", "readOnlyRootFilesystem", "Recreate", "replicas", "ReplicaSet",
+    "requests", "resourceNames", "resources", "restartPolicy", "Role", "RoleBinding", "roleRef",
+    "rollingUpdate", "runAsGroup", "runAsNonRoot", "runAsUser", "RuntimeDefault", "schedule",
+    "SCTP", "seccompProfile", "Secret", "secretKeyRef", "secretName", "secretRef",
+    "securityContext", "selector", "seLinuxOptions", "Service", "serviceAccount",
+    "serviceAccountName", "services", "SETGID", "SETUID", "spec", "startupProbe", "StatefulSet",
+    "status", "StorageClass", "storageClassName", "strategy", "stringData", "subjects", "subPath",
+    "successThreshold", "SYS_ADMIN", "SYS_MODULE", "SYS_PTRACE", "targetPort", "TCP", "tcpSocket",
+    "template", "terminationGracePeriodSeconds", "timeoutSeconds", "tls", "to", "tolerations",
+    "UDP", "Unconfined", "update", "v1", "v1alpha1", "v1beta1", "v1beta2", "v2", "v2beta1",
+    "v2beta2", "valueFrom", "verbs", "volume", "volumeMounts", "volumes", "watch",
+]
+
+[[group]]
+name = "compose"
+source = "Compose Specification (services, networks, volumes, deploy, build)."
+words = [
+    "apparmor", "bridge", "build", "cap_add", "cap_drop", "compose", "condition", "constraints",
+    "container_name", "context", "depends_on", "deploy", "docker", "dockerfile", "driver",
+    "driver_opts", "entrypoint", "env_file", "expose", "extra_hosts", "gateway", "healthcheck",
+    "init", "ipam", "ipc", "logging", "network", "network_mode", "networks", "no-new-privileges",
+    "on-failure", "overlay", "pid", "placement", "profiles", "published", "reservations", "restart",
+    "ro", "run", "rw", "seccomp", "security_opt", "service", "service_completed_successfully",
+    "service_healthy", "service_started", "services", "shm_size", "sock", "start_period",
+    "stdin_open", "stop_grace_period", "subnet", "sysctls", "target", "tmpfs", "tty", "ulimits",
+    "unconfined", "unless-stopped", "userns_mode", "var", "volumes_from", "working_dir",
+]
+
+[[group]]
+name = "dockerfile"
+source = "Dockerfile reference: instructions, flags and the shell commands of the official images' documentation."
+words = [
+    "ADD", "alpine", "amazoncorretto", "amd64", "ARG", "arm64", "AS", "aspnet", "bookworm",
+    "bullseye", "buster", "busybox", "cache", "caddy", "centos", "checksum", "chmod", "chown",
+    "CMD", "consul", "COPY", "debian", "distroless", "dotnet", "eclipse-temurin", "elasticsearch",
+    "ENTRYPOINT", "ENV", "etcd", "EXPOSE", "fedora", "focal", "FROM", "golang", "gradle", "grafana",
+    "HEALTHCHECK", "httpd", "interval", "jammy", "jdk", "jenkins", "jre", "kafka", "keycloak",
+    "LABEL", "latest", "link", "linux", "MAINTAINER", "mariadb", "maven", "memcached", "minio",
+    "mongo", "mongodb", "mount", "mysql", "nginx", "noble", "nobody", "node", "NONE", "nonroot",
+    "ONBUILD", "openjdk", "perl", "php", "php-fpm", "platform", "postgres", "postgresql",
+    "prometheus", "python", "rabbitmq", "redis", "rockylinux", "ruby", "RUN", "runtime", "rust",
+    "scratch", "sdk", "SHELL", "slim", "sonarqube", "stable", "start-period", "STOPSIGNAL",
+    "traefik", "ubuntu", "USER", "vault", "VOLUME", "windows", "WORKDIR", "x86_64", "zookeeper",
+]
+
+[[group]]
+name = "shell"
+source = "POSIX.1-2024 utilities and the documented commands of the public tools that build files call."
+words = [
+    "addgroup", "adduser", "and", "apk", "apt", "apt-get", "ash", "autoremove", "awk", "bash",
+    "bin", "cargo", "case", "cat", "cd", "cfg", "checkout", "clang", "clean", "clone", "cmake",
+    "conf", "cp", "crt", "curl", "cut", "deb", "dev", "django", "dnf", "do", "done", "echo", "elif",
+    "else", "env", "esac", "etc", "eval", "exit", "export", "fetch", "fi", "find", "flask", "for",
+    "force", "fsSL", "gcc", "git", "go", "gradlew", "grep", "groupadd", "gunicorn", "gunzip", "gz",
+    "gzip", "head", "home", "htm", "html", "if", "index", "ini", "insecure", "install", "jar",
+    "java", "javac", "json", "lib", "ln", "location", "log", "ls", "main", "make", "manage",
+    "microdnf", "mkdir", "mv", "mvn", "nc", "ncat", "netcat", "no-cache", "no-cache-dir",
+    "no-install-recommends", "not", "npm", "npx", "null", "openssl", "opt", "or", "output",
+    "package", "package-lock", "pem", "pip", "pip3", "pnpm", "pnpx", "poetry", "printf", "proc",
+    "pull", "purge", "push", "pwd", "recursive", "remove", "requirements", "rm", "rmdir", "rpm",
+    "rsync", "runserver", "rustc", "sbin", "scp", "sed", "set", "sftp", "sh", "silent", "sort",
+    "source", "sql", "srv", "ssh", "ssh-keygen", "ssl", "stderr", "stdin", "stdout", "su", "sudo",
+    "sys", "tag", "tail", "tar", "tee", "test", "tgz", "then", "tmp", "toml", "txt", "uniq",
+    "unset", "unzip", "update", "upgrade", "useradd", "usermod", "usr", "uv", "uvicorn", "verbose",
+    "virtual", "wget", "while", "whl", "xargs", "xml", "yaml", "yarn", "yml", "yum", "zip", "zsh",
+]
+
+[[group]]
+name = "github_actions"
+source = "GitHub Actions documentation: workflow syntax, contexts, events and permissions; the owners and names of GitHub's own actions."
+words = [
+    "actions", "actor", "always", "attestations", "author", "base", "base_ref", "body", "branches",
+    "branches-ignore", "build-push-action", "cache-dependency-path", "cancel-in-progress",
+    "cancelled", "checkout", "checks", "codeql-action", "comment", "commits", "completed",
+    "concurrency", "contains", "contents", "context", "continue-on-error", "cron", "defaults",
+    "deployments", "docker", "download-artifact", "email", "endsWith", "event", "event_name",
+    "fail-fast", "failure", "fetch-depth", "format", "fromJSON", "github", "github-script",
+    "GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_REF", "GITHUB_SHA", "GITHUB_TOKEN",
+    "go-version", "hashFiles", "head", "head_commit", "head_ref", "id-token", "if", "inputs",
+    "issue_comment", "issues", "java-version", "job", "jobs", "join", "login-action",
+    "macos-latest", "matrix", "max-parallel", "message", "name", "needs", "node-version", "number",
+    "on", "opened", "outputs", "packages", "pages", "paths-ignore", "persist-credentials",
+    "published", "pull-requests", "pull_request", "pull_request_review", "pull_request_target",
+    "push", "python-version", "read-all", "ref", "registry", "release", "reopened", "repository",
+    "repository_dispatch", "review", "run", "run-name", "runner", "runs-on", "schedule", "secrets",
+    "security-events", "self-hosted", "setup-dotnet", "setup-go", "setup-java", "setup-node",
+    "setup-python", "sha", "shell", "startsWith", "statuses", "step", "steps", "strategy",
+    "success", "synchronize", "tags", "tags-ignore", "timeout-minutes", "toJSON", "token", "types",
+    "ubuntu-latest", "upload-artifact", "uses", "vars", "windows-latest", "with", "with-registry",
+    "workflow_call", "workflow_dispatch", "workflow_run", "working-directory", "workspace",
+    "write-all",
+]
+
+[[group]]
+name = "terraform"
+source = "Terraform language documentation and the argument names of the AWS, Azure and Google provider schemas."
+words = [
+    "acl", "Action", "AES256", "allAuthenticatedUsers", "allocated_storage", "Allow",
+    "allow_blob_public_access", "allUsers", "ami", "any", "apply_server_side_encryption_by_default",
+    "arn", "associate_public_ip_address", "assume_role_policy", "AssumeRole",
+    "at_rest_encryption_enabled", "authenticated-read", "aws", "aws:kms", "aws_alb",
+    "aws_api_gateway_rest_api", "aws_apigatewayv2_api", "aws_cloudfront_distribution",
+    "aws_cloudtrail", "aws_cloudwatch_log_group", "aws_db_instance", "aws_db_subnet_group",
+    "aws_dynamodb_table", "aws_ebs_volume", "aws_ecr_repository", "aws_ecs_service",
+    "aws_ecs_task_definition", "aws_efs_file_system", "aws_eks_cluster", "aws_elasticache_cluster",
+    "aws_elasticache_replication_group", "aws_elb", "aws_iam_access_key", "aws_iam_policy",
+    "aws_iam_policy_document", "aws_iam_role", "aws_iam_role_policy",
+    "aws_iam_role_policy_attachment", "aws_iam_user", "aws_instance", "aws_internet_gateway",
+    "aws_kms_alias", "aws_kms_key", "aws_lambda_function", "aws_lambda_permission", "aws_lb",
+    "aws_lb_listener", "aws_rds_cluster", "aws_route_table", "aws_s3_bucket", "aws_s3_bucket_acl",
+    "aws_s3_bucket_logging", "aws_s3_bucket_policy", "aws_s3_bucket_public_access_block",
+    "aws_s3_bucket_server_side_encryption_configuration", "aws_s3_bucket_versioning",
+    "aws_secretsmanager_secret", "aws_security_group", "aws_security_group_rule", "aws_sns_topic",
+    "aws_sqs_queue", "aws_ssm_parameter", "aws_subnet", "aws_vpc",
+    "aws_vpc_security_group_egress_rule", "aws_vpc_security_group_ingress_rule", "azurerm",
+    "azurerm_key_vault", "azurerm_kubernetes_cluster", "azurerm_linux_virtual_machine",
+    "azurerm_mssql_server", "azurerm_network_security_group", "azurerm_network_security_rule",
+    "azurerm_postgresql_server", "azurerm_storage_account", "azurerm_storage_container", "backend",
+    "backup_retention_period", "block_public_acls", "block_public_policy", "bool", "bucket",
+    "cidr_block", "cidr_blocks", "condition", "count", "create_before_destroy", "data", "default",
+    "default_action", "DeleteObject", "deletion_protection", "deletion_window_in_days", "Deny",
+    "depends_on", "destination_ranges", "each", "ec2", "Effect", "egress",
+    "enable_https_traffic_only", "enable_key_rotation", "encrypted", "engine", "engine_version",
+    "error_message", "file", "for_each", "force_destroy", "from_port", "gcs", "GetObject", "google",
+    "google-beta", "google_compute_firewall", "google_compute_instance", "google_container_cluster",
+    "google_kms_crypto_key", "google_project_iam_member", "google_sql_database_instance",
+    "google_storage_bucket", "google_storage_bucket_iam_member", "hashicorp", "helm",
+    "http_endpoint", "http_tokens", "https_only", "iam", "iam_instance_profile", "ignore_changes",
+    "ignore_public_acls", "ingress", "instance_class", "instance_type", "ipv6_cidr_blocks",
+    "is_public", "jsonencode", "kms_key_id", "kms_master_key_id", "kubernetes", "lambda",
+    "lifecycle", "list", "ListBucket", "local", "locals", "map", "metadata_options",
+    "min_tls_version", "minimum_protocol_version", "module", "multi_az", "network_rules",
+    "nullable", "number", "object", "output", "PassRole", "policy_arn", "prevent_destroy",
+    "Principal", "profile", "protocol", "provider", "providers", "public-read", "public-read-write",
+    "publicly_accessible", "PutObject", "region", "required_providers", "required_version",
+    "resource", "restrict_public_buckets", "s3", "security_group_id", "security_groups", "self",
+    "sensitive", "server_side_encryption_configuration", "set", "Sid", "skip_final_snapshot",
+    "source_ranges", "source_security_group_id", "sse_algorithm", "ssl_policy", "Statement",
+    "storage_encrypted", "storage_type", "string", "sts", "subnet_id", "subnet_ids", "tags",
+    "terraform", "to_port", "transit_encryption_enabled", "type", "user_data", "validation", "var",
+    "variable", "Version", "versioning", "viewer_protocol_policy", "vpc_id",
+    "vpc_security_group_ids",
+]
+
+[[group]]
+name = "application_settings"
+source = "Spring Boot common application properties, Django settings reference, ASP.NET Core configuration, Flask configuration, Express and Node.js TLS options, Fetch standard (CORS)."
+words = [
+    "Access-Control-Allow-Credentials", "Access-Control-Allow-Origin", "active",
+    "allow-credentials", "allow_credentials", "allow_headers", "allow_methods", "allow_origins",
+    "allowCredentials", "allowed-headers", "allowed-methods", "allowed-origins", "allowed_headers",
+    "ALLOWED_HOSTS", "allowed_methods", "allowed_origins", "AllowedHosts", "allowedOrigins",
+    "APP_DEBUG", "APP_ENV", "AspNetCore", "Audience", "Authentication", "Authority",
+    "AWS_ACCESS_KEY_ID", "AWS_REGION", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "beans",
+    "check_hostname", "ciphers", "client-auth", "client-id", "client-secret", "ConnectionStrings",
+    "console", "Content-Security-Policy", "cookie", "cookies", "cors", "CORS_ALLOW_ALL_ORIGINS",
+    "CORS_ALLOWED_ORIGINS", "CORS_ORIGIN_ALLOW_ALL", "credentials", "Critical", "csrf",
+    "CSRF_COOKIE_HTTPONLY", "CSRF_COOKIE_SECURE", "database", "DATABASES", "datasource", "db",
+    "ddl-auto", "DEBUG", "DefaultConnection", "development", "dialect", "disable", "DJANGO_DEBUG",
+    "DJANGO_SETTINGS_MODULE", "driver", "driver-class-name", "driverClassName", "enabled-protocols",
+    "Encrypt", "endpoint", "endpoints", "ENGINE", "Error", "exposure", "fatal", "file",
+    "FLASK_DEBUG", "FLASK_ENV", "flyway", "h2", "handlers", "health", "heapdump", "hibernate",
+    "HOME", "HOST", "http-only", "http_only", "httpOnly", "info", "Information", "INSTALLED_APPS",
+    "issuer-uri", "jetty", "jpa", "jwt", "JwtBearer", "Kestrel", "key-alias", "key-store",
+    "key-store-password", "key-store-type", "Lax", "level", "liquibase", "localhost", "log",
+    "logger", "loggers", "Logging", "LogLevel", "loopback", "management", "max-age", "max_age",
+    "maxAge", "maxVersion", "metrics", "Microsoft", "MIDDLEWARE", "min_tls_version", "minVersion",
+    "MYSQL_ALLOW_EMPTY_PASSWORD", "MYSQL_DATABASE", "MYSQL_PASSWORD", "MYSQL_ROOT_PASSWORD",
+    "MYSQL_USER", "NODE_ENV", "NODE_TLS_REJECT_UNAUTHORIZED", "oauth2", "open-in-view", "origin",
+    "origins", "PATH", "PGPASSWORD", "PORT", "POSTGRES_DB", "POSTGRES_HOST_AUTH_METHOD",
+    "POSTGRES_PASSWORD", "POSTGRES_USER", "prefer", "production", "profiles", "REDIS_PASSWORD",
+    "rejectUnauthorized", "require", "resourceserver", "root", "rotation", "same-site", "sameSite",
+    "SECRET_KEY", "secure", "SECURE_HSTS_INCLUDE_SUBDOMAINS", "SECURE_HSTS_SECONDS",
+    "SECURE_SSL_REDIRECT", "security", "server", "servlet", "session", "SESSION_COOKIE_HTTPONLY",
+    "SESSION_COOKIE_SAMESITE", "SESSION_COOKIE_SECURE", "show-details", "show-sql", "show_sql",
+    "shutdown", "spring", "ssl", "ssl_verify", "ssl_version", "sslmode", "staging", "Strict",
+    "strict-ssl", "Strict-Transport-Security", "strict_ssl", "testing", "tls_min_version",
+    "tls_verify", "tomcat", "Trace", "trust", "trust-store", "trustServerCertificate", "undertow",
+    "username", "verify", "verify-ca", "verify-full", "verify-ssl", "verify_certs", "verify_ssl",
+    "warn", "Warning", "web", "X-Frame-Options",
+]
+
+[[group]]
+name = "project_files"
+source = "npm package.json, PEP 621 (pyproject.toml), Cargo manifest format, Maven POM 4.0.0, .NET project files."
+words = [
+    "artifactId", "black", "bugs", "build", "build-backend", "build-dependencies", "build-system",
+    "classifier", "com", "compile", "dependencies", "dependency", "dependencyManagement",
+    "dev-dependencies", "devDependencies", "distributionManagement", "edition", "encoding",
+    "engines", "Exe", "execution", "executions", "features", "git", "goal", "goals", "groupId",
+    "hatchling", "homepage", "http", "https", "ImplicitUsings", "Include", "isort", "ItemGroup",
+    "keywords", "license", "lint", "modelVersion", "mypy", "net", "Nullable",
+    "optionalDependencies", "org", "OutputType", "overrides", "PackageReference", "packages",
+    "packaging", "parent", "peerDependencies", "phase", "plugin", "pluginManagement",
+    "pluginRepositories", "plugins", "postinstall", "preinstall", "prepare", "prepublishOnly",
+    "private", "project", "PropertyGroup", "provided", "pytest", "repositories", "requires",
+    "requires-python", "resolutions", "ruff", "schemaLocation", "scope", "scripts", "Sdk",
+    "setuptools", "snapshotRepository", "ssh", "start", "TargetFramework", "TargetFrameworks",
+    "tool", "utf-8", "Version", "workspace", "workspaces", "www", "xml", "xmlns", "xsi",
+]
+
+[[group]]
+name = "xml_configuration"
+source = "Jakarta Servlet deployment descriptor, Spring Framework XML schemas, Android manifest reference, web.config schema of ASP.NET."
+words = [
+    "activity", "allowBackup", "amp", "android", "annotation-driven", "apos", "application",
+    "appSettings", "ATTLIST", "auth-constraint", "auth-method", "base-package", "bean", "beans",
+    "category", "CDATA", "class", "compilation", "component-scan", "CONFIDENTIAL", "configuration",
+    "connectionStrings", "constructor-arg", "context-param", "cookie-config", "customErrors",
+    "debuggable", "decryptionKey", "DOCTYPE", "ELEMENT", "enableVersionHeader", "ENTITY",
+    "error-code", "error-page", "exported", "filter", "filter-class", "filter-mapping",
+    "filter-name", "forms", "gt", "http-method", "httpCookies", "httpOnlyCookies", "httpRuntime",
+    "init-param", "intent-filter", "listener", "listener-class", "login-config", "loginUrl", "lt",
+    "machineKey", "manifest", "nbsp", "networkSecurityConfig", "pages", "param-name", "param-value",
+    "PCDATA", "permission", "provider", "PUBLIC", "quot", "receiver", "ref", "RemoteOnly",
+    "requireSSL", "role-name", "security-constraint", "service", "servlet", "servlet-class",
+    "servlet-mapping", "servlet-name", "session-config", "session-timeout", "system",
+    "transport-guarantee", "url-pattern", "user-data-constraint", "uses-permission",
+    "usesCleartextTraffic", "validateRequest", "validationKey", "web-app",
+    "web-resource-collection", "web-resource-name", "webServer",
+]
+
+[[sql]]
+name = "keywords"
+source = "ISO/IEC 9075 (SQL) and the reserved words of PostgreSQL, MySQL, SQL Server and Oracle."
+words = [
+    "ACTION", "ADD", "ADMIN", "AFTER", "AGGREGATE", "ALL", "ALTER", "ALWAYS", "ANALYZE", "AND",
+    "ANY", "AS", "ASC", "AUTHORIZATION", "AUTO_INCREMENT", "AUTOINCREMENT", "AVG", "BEFORE",
+    "BEGIN", "BETWEEN", "BY", "BYPASSRLS", "CACHE", "CALL", "CASCADE", "CASE", "CAST", "CHARSET",
+    "CHECK", "CLUSTER", "COALESCE", "COLLATE", "COLUMN", "COMMENT", "COMMIT", "CONCAT", "CONNECT",
+    "CONNECTION", "CONSTRAINT", "CONTINUE", "COPY", "COUNT", "CREATE", "CREATEDB", "CREATEROLE",
+    "CROSS", "CURRENT", "CURRENT_DATE", "CURRENT_TIMESTAMP", "CURRENT_USER", "CURSOR", "CYCLE",
+    "DATABASE", "DBO", "DEALLOCATE", "DECLARE", "DEFAULT", "DEFERRABLE", "DEFERRED", "DEFINER",
+    "DELETE", "DELIMITER", "DESC", "DISABLE", "DISTINCT", "DO", "DOMAIN", "DROP", "EACH", "ELSE",
+    "ELSEIF", "ELSIF", "ENABLE", "ENCRYPTED", "END", "ENGINE", "ENUM", "ESCAPE", "EXCEPT",
+    "EXCEPTION", "EXEC", "EXECUTE", "EXISTS", "EXIT", "EXPLAIN", "EXTENSION", "EXTERNAL", "EXTRACT",
+    "FALSE", "FETCH", "FIRST", "FLUSH", "FOR", "FORCE", "FOREIGN", "FORMAT", "FROM", "FULL",
+    "FUNCTION", "GENERATED", "GLOBAL", "GRANT", "GROUP", "HANDLER", "HAVING", "IDENTIFIED",
+    "IDENTITY", "IF", "ILIKE", "IMMEDIATE", "IMMUTABLE", "IN", "INCREMENT", "INDEX", "INFILE",
+    "INHERIT", "INHERITS", "INITIALLY", "INNER", "INNODB", "INOUT", "INSERT", "INSTEAD",
+    "INTERSECT", "INTO", "INVOKER", "IS", "ISOLATION", "JOIN", "KEY", "LANGUAGE", "LAST", "LATERAL",
+    "LATIN1", "LEFT", "LENGTH", "LEVEL", "LIKE", "LIMIT", "LOAD", "LOCAL", "LOCK", "LOGIN", "LOOP",
+    "LOWER", "MATCH", "MATERIALIZED", "MAX", "MAXVALUE", "MERGE", "MIN", "MINVALUE", "MODIFY",
+    "NATURAL", "NEW", "NEXT", "NO", "NOCREATEDB", "NOLOGIN", "NONE", "NOSUPERUSER", "NOT",
+    "NOTHING", "NOTICE", "NOW", "NULL", "NULLIF", "NULLS", "OF", "OFF", "OFFSET", "OLD", "ON",
+    "ONLY", "OPEN", "OPTION", "OPTIONS", "OR", "ORDER", "OUT", "OUTER", "OUTFILE", "OVER", "OWNED",
+    "OWNER", "PARTITION", "PASSWORD", "PERFORM", "PLPGSQL", "POLICY", "PRECEDING", "PRECISION",
+    "PREPARE", "PRIMARY", "PRINT", "PRIVILEGES", "PROC", "PROCEDURE", "PROCEDURES", "PUBLIC",
+    "QUERY", "QUOTE_IDENT", "QUOTE_LITERAL", "RAISE", "RANGE", "READ", "REFERENCES", "RENAME",
+    "REPLACE", "REPLICATION", "RESTART", "RESTRICT", "RETURN", "RETURNING", "RETURNS", "REVOKE",
+    "RIGHT", "ROLE", "ROLLBACK", "ROW", "ROW_NUMBER", "ROWS", "SAVEPOINT", "SCHEMA", "SCHEMAS",
+    "SECURITY", "SELECT", "SEQUENCE", "SEQUENCES", "SERIALIZABLE", "SESSION", "SET", "SETOF",
+    "SHOW", "SP_EXECUTESQL", "SQL", "STABLE", "START", "STATEMENT", "STORED", "STRICT", "SUBSTRING",
+    "SUM", "SUPERUSER", "TABLE", "TABLES", "TABLESPACE", "TEMP", "TEMPORARY", "THEN", "TO", "TOP",
+    "TRANSACTION", "TRIGGER", "TRIM", "TRUE", "TRUNCATE", "TYPE", "UNBOUNDED", "UNION", "UNIQUE",
+    "UNLOGGED", "UNTIL", "UPDATE", "UPPER", "USAGE", "USE", "USER", "USING", "UTF8", "UTF8MB4",
+    "VALID", "VALUE", "VALUES", "VIEW", "VOLATILE", "WHEN", "WHERE", "WHILE", "WINDOW", "WITH",
+    "WITHOUT", "WORK", "WRITE", "XP_CMDSHELL", "ZONE",
+]
+
+[[sql]]
+name = "types"
+source = "The built-in data types of PostgreSQL, MySQL, SQL Server and Oracle."
+words = [
+    "ARRAY", "BIGINT", "BIGSERIAL", "BINARY", "BIT", "BLOB", "BOOL", "BOOLEAN", "BYTEA", "CHAR",
+    "CHARACTER", "CIDR", "CLOB", "DATE", "DATETIME", "DATETIME2", "DATETIMEOFFSET", "DECIMAL",
+    "DOUBLE", "FLOAT", "INET", "INT", "INT2", "INT4", "INT8", "INTEGER", "INTERVAL", "JSON",
+    "JSONB", "LONGBLOB", "LONGTEXT", "MEDIUMINT", "MEDIUMTEXT", "MONEY", "NCHAR", "NCLOB", "NTEXT",
+    "NUMBER", "NUMERIC", "NVARCHAR", "NVARCHAR2", "OID", "REAL", "RECORD", "SERIAL", "SIGNED",
+    "SMALLINT", "SMALLSERIAL", "TEXT", "TIME", "TIMESTAMP", "TIMESTAMPTZ", "TINYINT", "TINYTEXT",
+    "TSVECTOR", "UNIQUEIDENTIFIER", "UNSIGNED", "UUID", "VARBINARY", "VARCHAR", "VARCHAR2",
+    "VARYING", "VOID", "XML",
+]

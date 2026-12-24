@@ -221,7 +221,7 @@ What may leave the machine.
 | `privacy.domain_miner.apply` | off \| guard \| redact | `"redact"` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__APPLY` | restricted | What a scan does with the words it finds: redact replaces them before anything is sent, guard refuses a request that contains one, off leaves them to your review. |
 | `privacy.domain_miner.min_score` | float | `0.35` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MIN_SCORE` | restricted | Lowest normalised score a mined term needs to be used. |
 | `privacy.domain_miner.max_terms` | int | `500` | `CODEKAVACH_PRIVACY__DOMAIN_MINER__MAX_TERMS` | restricted | Most mined terms used. |
-| `privacy.structured.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__STRUCTURED__ENABLED` |  | Pseudonymise custom keys of YAML, JSON, TOML, properties and XML files and the names in SQL files, through the same names as the code. |
+| `privacy.structured.enabled` | bool | `true` | `CODEKAVACH_PRIVACY__STRUCTURED__ENABLED` |  | Show the model findings in YAML, JSON, TOML, XML and properties files, Dockerfiles, Terraform and SQL. At L2 and L3 only the public words of the format stay; every key, name and value of yours is replaced. Off: no such file is sent at any level. |
 
 Defaults too long for the table:
 

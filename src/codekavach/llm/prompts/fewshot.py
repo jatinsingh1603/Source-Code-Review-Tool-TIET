@@ -45,7 +45,8 @@ HEADING: Final = (
 # A numbered stand-in or placeholder in an example would be translated back to a real name of the
 # client's code if the model repeated it, so example text may use lettered ones only.
 _NUMBERED: Final = re.compile(
-    r"(?i:(?<![A-Za-z0-9_])(?:fn|cls|var|param|field|mod|const|file)[_ -][0-9])"
+    r"(?i:(?<![A-Za-z0-9_])(?:(?:fn|cls|var|param|field|mod|const|file)[_ -]|(?:tbl|col|key)_)"
+    r"[0-9])"
     r"|<[A-Z]+:[A-Za-z0-9_]+:[0-9]"
 )
 _FIELDS: Final = frozenset({"id", "family", "cwe", "origin", "slice", "is_vulnerable", "reasoning"})

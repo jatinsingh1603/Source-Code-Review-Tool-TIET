@@ -12,6 +12,7 @@ from codekavach.parsing.callgraph import build_call_graph
 from codekavach.parsing.imports import DefaultImportResolver, attach_imports
 from codekavach.parsing.symbols import build_symbol_table
 from codekavach.privacy.slicing.assemble import assemble, numbered_labels
+from codekavach.privacy.slicing.forms import form_of
 from codekavach.privacy.slicing.index import ParseIndex
 from tests.support.factories import make_candidate, make_location
 
@@ -27,6 +28,13 @@ EXTENSIONS = {
     ".php": Language.PHP,
     ".kt": Language.KOTLIN,
     ".rb": Language.RUBY,
+    ".yaml": Language.YAML,
+    ".json": Language.JSON,
+    ".toml": Language.TOML,
+    ".xml": Language.XML,
+    ".tf": Language.TERRAFORM,
+    ".sql": Language.SQL,
+    "Dockerfile": Language.DOCKERFILE,
 }
 
 
@@ -64,7 +72,7 @@ def make_index(
             is_generated=path in generated,
             is_minified=path in minified,
         )
-        if language is Language.UNKNOWN:
+        if language is Language.UNKNOWN or form_of(path, language) is not None:
             continue  # in the inventory, but never parsed: no grammar
         parsed = parse(path, language, text)
         ast[path] = parsed
@@ -76,7 +84,14 @@ def make_index(
             project_root=Path(),
         )
     graph = build_call_graph(tuple(ast.values()), symbols) if call_graph else None
-    return ParseIndex(files=files, ast=ast, symbols=symbols, callgraph=graph, never_send=never_send)
+    return ParseIndex(
+        files=files,
+        ast=ast,
+        symbols=symbols,
+        callgraph=graph,
+        never_send=never_send,
+        read_structured=sources.__getitem__,
+    )
 
 
 def candidate_at(path: str, line: int, *more: tuple[str, int], **overrides: Any) -> Candidate:

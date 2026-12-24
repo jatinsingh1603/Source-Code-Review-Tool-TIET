@@ -185,6 +185,18 @@ def test_a_public_import_path_is_not_searched_for_a_client_name_and_the_word_els
     assert scanner.scan(body_of('import "github.com/file_1/labstack"'), META)
 
 
+def test_a_public_word_of_a_configuration_file_is_not_the_clients_name_in_such_a_file_only() -> (
+    None
+):
+    """The key ``replicas`` of a manifest does not disclose that a variable has that name too."""
+    scanner = vault_scanner("replicas", "limitRange", ORIGINAL)
+    manifest = META.evolve(structured=True)
+    assert scanner.scan(body_of("replicas: 3"), manifest) == ()
+    assert scanner.scan(body_of("replicas: 3"), META)[0].count == 1
+    for leak in ("my_replicas: 3", "limitRange: 3", f"name: {ORIGINAL}", "replicas-zone: 3"):
+        assert scanner.scan(body_of(leak), manifest)[0].block_code == "vault_identifier", leak
+
+
 def test_the_automaton_is_rebuilt_when_the_vault_grows() -> None:
     vault = FakeVault([OTHER])
     scanner = VaultOriginalScanner()

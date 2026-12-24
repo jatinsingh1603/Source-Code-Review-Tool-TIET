@@ -50,8 +50,9 @@ critical and high findings arrive first, and each queued candidate is announced 
 all; the rest keep their deterministic evidence and are recorded with ``llm_review_limit``, which
 the report lists as not reviewed by the model. A candidate with no code slice keeps the reason it
 has without a limit, so the limit counts only what it actually held back: ``privacy_slice_failed``
-for a secret, a dependency or a configuration finding, which has no code to send,
-``privacy_slice_language`` for a code finding in a language the slicer has no table for, and
+for a secret or a dependency, which has no code to send, ``privacy_slice_language`` for a finding
+in a kind of file that is not prepared (no grammar and no form in ``slicing.forms``, or a
+configuration file at L4 or with ``privacy.structured.enabled`` off), and
 ``privacy_slice_unavailable`` for one that no usable slice could be cut around.
 ``llm.review_only`` (finding fingerprints) restricts the scan's review to those candidates, for the
 on-demand review of one finding. Neither changes what one payload contains: every candidate's slice
@@ -185,9 +186,7 @@ SLICE_FAILED: Final = "privacy_slice_failed"
 SLICE_LANGUAGE: Final = "privacy_slice_language"
 SLICE_UNAVAILABLE: Final = "privacy_slice_unavailable"
 # The findings that are about something other than a piece of code.
-_NO_CODE: Final = frozenset(
-    {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
-)
+_NO_CODE: Final = frozenset({CandidateKind.SECRET, CandidateKind.DEPENDENCY})
 DETECTOR_UNAVAILABLE: Final = "privacy_detector_unavailable"
 PROTECTED_UNKNOWN: Final = "privacy_protected_unknown"
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
@@ -404,6 +403,14 @@ def _mined_words(
         limit=miner.max_terms,
     )
     return applicable(mined)
+
+
+def _reader(ctx: RunContext) -> Callable[[str], str] | None:
+    """How a slice reads a configuration file or SQL; ``None`` when the settings withhold them."""
+    if not ctx.config.privacy.structured.enabled:
+        return None
+    root = ctx.source_root
+    return lambda path: read_source_text(root / path)
 
 
 def scan_detectors(
@@ -723,6 +730,7 @@ class PrivacyPrepareStage:
             symbols=symbols.tables,
             callgraph=callgraph,
             never_send=policy.is_never_send,
+            read_structured=_reader(ctx),
         )
         disclosure = ScanDisclosure.for_index(index)
         egress = ctx.config.privacy.egress
@@ -860,7 +868,7 @@ class PrivacyPrepareStage:
                     ctx.fail_item(str(candidate.id), refusal)
                     continue
                 if limit is not None and len(payloads) >= limit:
-                    # A dependency or configuration finding has no code slice either: it would
+                    # A dependency finding has no code slice either: it would
                     # not have been sent without the limit, so the limit is not its reason.
                     view = policy_view(index, policy, tier, candidate, level)
                     refused = self._unsliceable(ctx, candidate, level, index=view, budget=budget)
@@ -1218,8 +1226,8 @@ class PrivacyPrepareStage:
         path = candidate.locations[0].path
         if candidate.taint_path is not None:
             path = candidate.taint_path.sink.location.path
-        if not index.has_parsed(path):
-            raise SanitiseError(_slice_failure(candidate, "unknown_file"))
+        if not index.has_parsed(path):  # a configuration file: no facts can be stated about it
+            raise SanitiseError(_slice_failure(candidate, "unsupported_language"))
         parsed = index.parsed_of(path)
         symbols = index.symbols_of(path)
         try:

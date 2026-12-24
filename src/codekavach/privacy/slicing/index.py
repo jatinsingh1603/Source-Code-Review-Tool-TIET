@@ -14,6 +14,7 @@ saw is excluded). Sending third-party code is a free re-identification for an ad
 why vendored files are excluded and not merely deprioritised.
 """
 
+import contextlib
 import copy
 from collections.abc import Callable, Iterator, Mapping
 from typing import Any, Final, Self
@@ -30,8 +31,10 @@ from codekavach.parsing.spec import REGISTRY, UnknownLanguageError
 from codekavach.parsing.symbols import SymbolTable
 from codekavach.privacy.policy.resolve import PolicyResolver
 from codekavach.privacy.slicing.defuse import DefUseIndex
+from codekavach.privacy.slicing.forms import StructuredForm, form_of
 
 NeverSend = Callable[[str], bool]
+ReadText = Callable[[str], str]
 _EMPTY_TABLE: Final = SymbolTable(scopes=(), symbols=())
 
 
@@ -61,12 +64,15 @@ class ParseIndex:
         symbols: Mapping[str, SymbolTable] | None = None,
         callgraph: Any = None,
         never_send: NeverSend | None = None,
+        read_structured: ReadText | None = None,
     ) -> None:
         self._files = files
         self._ast = ast
         self._symbols = symbols or {}
         self._callgraph = callgraph
         self._never_send: NeverSend = never_send or (lambda _path: False)
+        self._read = read_structured
+        self._texts: dict[str, RawCode | None] = {}
         self._ranges: dict[str, tuple[FunctionRange, ...]] = {}
         self._defuse: dict[str, DefUseIndex] = {}
         self._calls: dict[str, list[Node]] = {}
@@ -206,6 +212,23 @@ class ParseIndex:
     def source_of(self, path: RepoPath) -> RawCode:
         """The text of ``path``."""
         return self._ast[path].source
+
+    def structured_form(self, path: str) -> StructuredForm | None:
+        """The form of a configuration file or an SQL file, or ``None`` when it may not be read.
+
+        ``None`` too for every file of a scan with ``privacy.structured.enabled`` off.
+        """
+        return None if self._read is None else form_of(path, self.language_of(path))
+
+    def structured_text(self, path: str) -> RawCode | None:
+        """The text of such a file, which no parser read; ``None`` when it cannot be read."""
+        if path not in self._texts:
+            text = None
+            if self._read is not None and self.structured_form(path) is not None:
+                with contextlib.suppress(OSError):
+                    text = RawCode(self._read(path))
+            self._texts[path] = text
+        return self._texts[path]
 
     def symbols_of(self, path: RepoPath) -> SymbolTable:
         """The symbol table of ``path``; an empty table when the scan built none."""

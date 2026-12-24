@@ -64,7 +64,7 @@
       "file": "sanitised_payload.schema.json",
       "name": "SanitisedPayload",
       "schema_version": 1,
-      "sha256": "e7df692ad530dc6039884f1a2ad4bc27b978ed69adeebd6457ecc26d9161d024"
+      "sha256": "7824c1bae1ca4a21abed5251aeb0a23db46555e0910c37989c5cc3b1b52709a9"
     },
     {
       "file": "scan.schema.json",

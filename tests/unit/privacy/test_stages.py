@@ -325,7 +325,7 @@ def test_review_order_does_not_depend_on_engine_order() -> None:
     [
         (CandidateKind.SECRET, "unsupported_language", SLICE_FAILED),
         (CandidateKind.DEPENDENCY, "unknown_file", SLICE_FAILED),
-        (CandidateKind.MISCONFIGURATION, "unsupported_language", SLICE_FAILED),
+        (CandidateKind.MISCONFIGURATION, "unsupported_language", SLICE_LANGUAGE),
         (CandidateKind.VULNERABILITY, "unsupported_language", SLICE_LANGUAGE),
         (CandidateKind.VULNERABILITY, "not_coherent", SLICE_UNAVAILABLE),
         (CandidateKind.HOTSPOT, "over_budget", SLICE_UNAVAILABLE),
