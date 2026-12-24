@@ -43,6 +43,7 @@ SPEC: Final = EngineSpec(
     config_filenames=("detekt.yml", "detekt-baseline.xml", "detekt-config.yml"),
     expect_exit_codes=frozenset({0, 2}),
     weight=1,
+    silencers=((r"@(?:file:)?Suppress\b", "_"), (r"@(?:file:)?SuppressWarnings\b", "_")),
 )
 
 

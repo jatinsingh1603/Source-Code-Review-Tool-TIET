@@ -12,7 +12,8 @@ copied either.
 ESLint configuration, a Ruby style file, a scanner ignore file) out of the view, because an engine
 may execute or honour such a file and the adapter passes its own configuration explicitly
 (``docs/research/INSIGHTS.md`` section 7). Hiding in the copy, not deleting in the original, keeps
-the original tree untouched.
+the original tree untouched. ``neutralise_silencers`` does the same for the comments and annotations
+in the code by which an engine leaves results out, where the engine has no option against them.
 
 Read-only is enforced with file modes. That holds against an engine running as the same user that
 does not change modes itself; it is not a security boundary against a hostile engine, which is what
@@ -21,9 +22,11 @@ the container sandbox is for.
 
 import fnmatch
 import os
+import re
 import shutil
 import stat
 from collections.abc import Callable, Mapping, Sequence
+from functools import partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import Final
@@ -34,6 +37,7 @@ from codekavach.core.store.written import is_written_report
 
 SKIPPED_DIRECTORIES: Final = frozenset({".git"})
 HIDDEN_DIRECTORY: Final = "hidden-config"
+SILENCER_MAX_BYTES: Final = 64 * 1024 * 1024
 _FILE_MODE: Final = stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH
 _DIR_MODE: Final = _FILE_MODE | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH
 _WRITABLE: Final = stat.S_IRWXU
@@ -133,6 +137,44 @@ def remove_view(into: Path) -> None:
     """Delete a view directory made by :func:`materialise_readonly`, read-only files included."""
     unlock(into)
     shutil.rmtree(into, ignore_errors=True)
+
+
+def neutralise_silencers(view: Path, specs: Sequence[EngineSpec]) -> int:
+    """Break the comments and annotations by which code tells ``specs`` to say nothing.
+
+    An engine that obeys them gives no result, so a change could hide its own flaw and no report
+    would show that something was hidden. What is accepted is decided by the suppressions of
+    CodeKavach, where it stays visible (ADR-0029). Returns the number of files altered in the
+    copy; each keeps its length and its lines.
+    """
+    rules = sorted({rule for spec in specs for rule in spec.silencers})
+    if not rules:
+        return 0
+    patterns = [
+        (re.compile(pattern.encode("ascii")), end.encode("ascii")) for pattern, end in rules
+    ]
+    altered = 0
+    for current, directories, names in os.walk(view):
+        directories.sort()
+        for name in names:
+            path = Path(current) / name
+            if path.stat().st_size > SILENCER_MAX_BYTES:
+                continue
+            before = after = path.read_bytes()
+            for pattern, end in patterns:
+                after = pattern.sub(partial(_overwritten, end), after)
+            if after != before:
+                path.chmod(_WRITABLE)
+                path.write_bytes(after)
+                path.chmod(_FILE_MODE)
+                altered += 1
+    return altered
+
+
+def _overwritten(end: bytes, match: re.Match[bytes]) -> bytes:
+    """What ``match`` found, with ``end`` written over its last bytes."""
+    found = match[0]
+    return (found[: max(0, len(found) - len(end))] + end)[: len(found)]
 
 
 def neutralise_repo_config(view: Path, spec: EngineSpec) -> list[str]:

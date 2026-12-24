@@ -85,6 +85,7 @@ class SemgrepCeAdapter(CliAdapter):
             "--disable-version-check",
             "--quiet",
             "--no-git-ignore",
+            "--disable-nosem",
             "--timeout=30",
         ]
         return options, ["."]

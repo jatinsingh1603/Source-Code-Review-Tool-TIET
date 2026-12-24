@@ -6,6 +6,7 @@
     "--quiet",
     "--taint-intrafile",
     "--no-rewrite-rule-ids",
+    "--disable-nosem",
     "--timeout=5",
     "--max-target-bytes=1000000",
     "--config",

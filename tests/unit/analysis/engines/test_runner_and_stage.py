@@ -238,6 +238,26 @@ def test_a_repository_config_file_is_hidden_from_the_engine(tmp_path: Path) -> N
     assert (ctx.project_root / ".fakerc").is_file(), "the original tree is untouched"
 
 
+def test_the_engine_does_not_see_a_comment_that_silences_it(tmp_path: Path) -> None:
+    class Reader(ConfigAdapter):
+        def parse(self, run: EngineRun, root: Path) -> Sequence[Candidate]:
+            self.seen = {"text": (root / "quiet.py").read_text(encoding="utf-8")}
+            return []
+
+    adapter = Reader(
+        "quiet",
+        arguments=("config", f"{OUTPUT_TOKEN}/out.json"),
+        silencers=((r"fake-ignore", "_"),),
+    )
+    registry = EngineRegistry()
+    registry.register(adapter)
+    ctx = make_engine_context(tmp_path)
+    (ctx.project_root / "quiet.py").write_text("x = 1  # fake-ignore\n", encoding="utf-8")
+    make_stage(registry).run(ctx)
+    assert adapter.seen["text"] == "x = 1  # fake-ignor_\n"
+    assert (ctx.project_root / "quiet.py").read_text(encoding="utf-8") == "x = 1  # fake-ignore\n"
+
+
 class DictMemo:
     """An in-memory ItemMemo that never stores a failed compute."""
 

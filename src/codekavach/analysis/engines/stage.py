@@ -36,6 +36,7 @@ from codekavach.analysis.engines.scheduler import run_all
 from codekavach.analysis.engines.worktree import (
     materialise_readonly,
     neutralise_repo_config,
+    neutralise_silencers,
     remove_view,
 )
 from codekavach.config import Settings
@@ -201,6 +202,7 @@ def _views(
             own_reports=ctx.own_reports,
             excluded=_hides(_exclusions(ctx, build_inputs=build_inputs), shown),
         )
+        neutralise_silencers(view, [adapter.spec for adapter in group])
         for adapter in group:
             hidden = neutralise_repo_config(view, adapter.spec)
             if hidden:

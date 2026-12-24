@@ -43,6 +43,10 @@ SPEC: Final = EngineSpec(
     config_filenames=("SecurityCodeScan.config.yml", "SecurityCodeScan.yml"),
     expect_exit_codes=frozenset({0}),
     weight=3,
+    silencers=(
+        (r"#[ \t]*pragma[ \t]+warning[ \t]+disable(?=[^\r\n]*\bSCS)", "restore"),
+        (r"\bSuppressMessage(?:Attribute)?\s*\(\s*\"[^\"\r\n]*\"\s*,\s*\"SCS", "_"),
+    ),
 )
 
 

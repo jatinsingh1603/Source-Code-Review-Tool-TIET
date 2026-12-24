@@ -50,6 +50,7 @@ SPEC: Final = EngineSpec(
     homepage="https://pmd.github.io/",
     expect_exit_codes=frozenset({0}),
     weight=1,
+    silencers=((r"NOPMD", "_"), (r"@SuppressWarnings\b", "_")),
 )
 
 

@@ -42,6 +42,7 @@ SPEC: Final = EngineSpec(
     expect_exit_codes=frozenset({0, 1}),
     weight=2,
     min_memory_mb=16384,
+    silencers=((r"mobsf-ignore", "_"), (r"(?i:\bnosem(?:grep)?\b)", "_")),
 )
 
 

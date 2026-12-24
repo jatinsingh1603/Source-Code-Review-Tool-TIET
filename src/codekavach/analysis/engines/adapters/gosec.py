@@ -1,8 +1,10 @@
 """The gosec adapter: the Go security checker (E15-02).
 
 Owning epic: E15. gosec (Apache-2.0) runs as a separate process and writes SARIF; it is never
-imported. It reads the Go module at the scan root (``./...``), skips generated files and, with
-``-no-fail``, exits zero whenever the run completed, so the exit code means completion.
+imported. It reads the Go module at the scan root (``./...``) and, with ``-no-fail``, exits zero
+whenever the run completed, so the exit code means completion. ``-nosec`` makes it ignore
+``#nosec`` comments, and files that call themselves generated are read too: neither the comment nor
+the header may keep a finding out unseen.
 
 Module graph. gosec's stronger rules need type information, which needs the module's packages.
 A repository that vendors them (``vendor/modules.txt``) is read offline: the Go toolchain selects
@@ -90,7 +92,7 @@ class GosecAdapter(CliAdapter):
                 f"-out={OUTPUT_TOKEN}/{OUTPUT_FILE}",
                 "-no-fail",
                 "-quiet",
-                "-exclude-generated",
+                "-nosec",
             ],
             ["./..."],
         )

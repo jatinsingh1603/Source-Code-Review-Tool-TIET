@@ -50,6 +50,7 @@ SPEC: Final = EngineSpec(
     config_filenames=("devskim.json", ".devskim.json"),
     expect_exit_codes=frozenset({0}),
     weight=1,
+    silencers=((r"(?i:DevSkim:\s*ignore)", "_"),),
 )
 
 

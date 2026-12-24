@@ -53,6 +53,7 @@ SPEC: Final = EngineSpec(
     homepage="https://psalm.dev/",
     expect_exit_codes=frozenset({0, 1, 2}),
     weight=3,
+    silencers=((r"@(?=psalm-suppress\b)", "_"),),
 )
 
 

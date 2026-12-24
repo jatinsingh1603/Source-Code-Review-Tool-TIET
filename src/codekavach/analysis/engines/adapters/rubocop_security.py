@@ -150,6 +150,7 @@ class RubocopSecurityAdapter(CliAdapter):
                 "--only",
                 "Security",
                 "--force-exclusion",
+                "--ignore-disable-comments",
                 "--cache",
                 "false",
                 "--format",

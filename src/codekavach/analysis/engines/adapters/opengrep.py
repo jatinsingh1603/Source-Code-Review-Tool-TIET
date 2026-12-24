@@ -120,6 +120,7 @@ class OpengrepAdapter:
             "--quiet",
             "--taint-intrafile",
             "--no-rewrite-rule-ids",
+            "--disable-nosem",
             f"--timeout={timeout}",
             f"--max-target-bytes={max_bytes}",
         ]

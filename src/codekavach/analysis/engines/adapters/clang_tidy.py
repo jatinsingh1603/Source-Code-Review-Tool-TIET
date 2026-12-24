@@ -80,6 +80,7 @@ SPEC: Final = EngineSpec(
     config_filenames=(".clang-tidy",),
     expect_exit_codes=frozenset({0, 1}),
     weight=4,
+    silencers=((r"\bNOLINT", "_"),),
 )
 
 

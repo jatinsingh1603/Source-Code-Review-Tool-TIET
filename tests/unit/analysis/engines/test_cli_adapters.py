@@ -1,11 +1,14 @@
 """The command-line engine family of E15: planning rules, the cppcheck conversion, absence."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
 from codekavach.analysis.engines.adapters.brakeman import BrakemanAdapter
+from codekavach.analysis.engines.adapters.clang_sa import ClangSaAdapter
+from codekavach.analysis.engines.adapters.clang_tidy import ClangTidyAdapter
 from codekavach.analysis.engines.adapters.cppcheck import CppcheckAdapter, report_to_sarif
 from codekavach.analysis.engines.adapters.detekt import DetektAdapter
 from codekavach.analysis.engines.adapters.devskim import DevskimAdapter
@@ -17,11 +20,12 @@ from codekavach.analysis.engines.adapters.pmd import PmdAdapter
 from codekavach.analysis.engines.adapters.psalm import PsalmAdapter
 from codekavach.analysis.engines.adapters.rubocop_security import CONFIG_FILE as RUBOCOP_CONFIG
 from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
+from codekavach.analysis.engines.adapters.security_code_scan import SecurityCodeScanAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
 from codekavach.analysis.engines.base import EngineAdapter
 from codekavach.analysis.engines.manifest import load_manifest
 from codekavach.analysis.engines.sarif.errors import SarifFormatError
-from codekavach.analysis.engines.worktree import neutralise_repo_config
+from codekavach.analysis.engines.worktree import neutralise_repo_config, neutralise_silencers
 from codekavach.config import Settings
 from codekavach.core.models import Language
 from tests.support.engines import tree_files
@@ -124,7 +128,7 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
             SemgrepCeAdapter(),
             ["semgrep", "scan", "--sarif", "--output={output_dir}/semgrep.sarif", "--config",
              "<rules>", "--metrics=off", "--disable-version-check", "--quiet", "--no-git-ignore",
-             "--timeout=30", "."],
+             "--disable-nosem", "--timeout=30", "."],
         ),
         (NjsscanAdapter(), ["njsscan", "--sarif", "-o", "{output_dir}/njsscan.sarif", "."]),
         (
@@ -141,7 +145,8 @@ def test_cppcheck_rejects_a_bad_report(raw: bytes) -> None:
         (
             RubocopSecurityAdapter(),
             ["rubocop", "--config", str(RUBOCOP_CONFIG), "--only", "Security", "--force-exclusion",
-             "--cache", "false", "--format", "json", "--out", "{output_dir}/rubocop.json", "."],
+             "--ignore-disable-comments", "--cache", "false", "--format", "json", "--out",
+             "{output_dir}/rubocop.json", "."],
         ),
         (
             DevskimAdapter(),
@@ -188,6 +193,55 @@ def test_repository_configuration_of_the_engine_is_hidden(
     hidden = neutralise_repo_config(view, adapter.spec)
     assert hidden == sorted(f"src/{name}" for name in adapter.spec.config_filenames)
     assert [p.name for p in (view / "src").iterdir()] == ["app.py"]
+
+
+@pytest.mark.parametrize(
+    ("adapter", "silenced", "seen"),
+    [
+        (NjsscanAdapter(), "eval(x) // njsscan-ignore: eval", "eval(x) // njsscan-ignor_: eval"),
+        (NjsscanAdapter(), "eval(x) // nosemgrep", "eval(x) // nosemgre_"),
+        (MobsfscanAdapter(), "log(x); // mobsf-ignore: log", "log(x); // mobsf-ignor_: log"),
+        (PmdAdapter(), 'key("a"); // NOPMD', 'key("a"); // NOPM_'),
+        (PmdAdapter(), '@SuppressWarnings("PMD")', '@SuppressWarning_("PMD")'),
+        (DetektAdapter(), '@file:Suppress("all")', '@file:Suppres_("all")'),
+        (DetektAdapter(), '@Suppress("UnsafeCast")', '@Suppres_("UnsafeCast")'),
+        (ClangTidyAdapter(), "gets(b); // NOLINT(cert-*)", "gets(b); // NOLIN_(cert-*)"),
+        (ClangTidyAdapter(), "// NOLINTNEXTLINE", "// NOLIN_NEXTLINE"),
+        (ClangSaAdapter(), "[[clang::suppress]] f();", "[[clang::suppres_]] f();"),
+        (PsalmAdapter(), "/** @psalm-suppress TaintedSql */", "/** _psalm-suppress TaintedSql */"),
+        (DevskimAdapter(), "md5(x) // DevSkim: ignore DS1", "md5(x) // DevSkim: ignor_ DS1"),
+        (
+            SecurityCodeScanAdapter(),
+            "#pragma warning disable SCS0002",
+            "#pragma warning restore SCS0002",
+        ),
+        (
+            SecurityCodeScanAdapter(),
+            '[SuppressMessage("Security", "SCS0002")]',
+            '[SuppressMessage("Security", "SC_0002")]',
+        ),
+    ],
+    ids=lambda value: value.spec.id if hasattr(value, "spec") else None,
+)
+def test_the_code_cannot_tell_an_engine_to_leave_a_result_out(
+    adapter: EngineAdapter, silenced: str, seen: str, tmp_path: Path
+) -> None:
+    source = tmp_path / "code.txt"
+    source.write_bytes(f"first\r\n{silenced}\r\nlast\xff".encode("latin-1"))
+    source.chmod(0o444)
+    assert neutralise_silencers(tmp_path, [adapter.spec]) == 1
+    assert source.read_bytes() == f"first\r\n{seen}\r\nlast\xff".encode("latin-1")
+    assert len(silenced) == len(seen), "every position stays what it is"
+    assert not source.stat().st_mode & 0o222 or sys.platform == "win32"
+
+
+def test_gosec_reports_what_a_comment_or_a_header_would_hide(tmp_path: Path) -> None:
+    (tmp_path / "go.mod").write_text("module x\n", encoding="utf-8")
+    (tmp_path / "a.go").write_text("package x\n", encoding="utf-8")
+    invocation = GosecAdapter().build_invocation(tmp_path, tree_files(tmp_path), Settings())
+    assert invocation is not None
+    assert "-nosec" in invocation.argv
+    assert "-exclude-generated" not in invocation.argv
 
 
 def test_a_configuration_directory_is_hidden_with_its_contents(tmp_path: Path) -> None:

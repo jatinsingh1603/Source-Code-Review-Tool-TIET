@@ -59,6 +59,7 @@ SPEC: Final = EngineSpec(
     homepage="https://clang-analyzer.llvm.org/",
     expect_exit_codes=frozenset({0, 1}),
     weight=6,
+    silencers=((r"\b(?:clang|gsl)::suppress\b", "_"),),
 )
 
 

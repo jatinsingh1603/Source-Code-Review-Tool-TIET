@@ -62,11 +62,22 @@ whatever temporary directory a run uses, which also keeps the cache key stable.
 | `default_enabled` | Whether an empty `engines.enabled` includes it. |
 | `homepage` | Where to read about the engine. |
 | `config_filenames` | Names or patterns of the engine's own configuration files; they are hidden from the engine. |
+| `silencers` | Pairs of an ASCII pattern and an ending: the comments and annotations by which code tells the engine to leave a result out. The ending is written over the end of each match in the engine's copy of the source, so nothing moves. Only for an engine that has no option against them. |
 | `expect_exit_codes` | Exit codes that mean the run worked (some engines exit 1 when they find issues). |
 | `code_flow_order` | `source_first` or `sink_first`; read by the SARIF conversion. |
 | `default_kind` | The `CandidateKind` of the engine's results. |
 | `needs_build_inputs` | True for an engine that cannot work without installed dependencies or files the client made for it (`psalm-taint`, `gosec`, `external-sarif`, `codeql`). Its view also holds what `.gitignore` names and the default excludes `vendor`, `build`, `dist` and `codekavach-report`; its findings in them are dropped. An engine of the `build` tier always gets that view. |
 | `weight` | Scheduling cost from 1 to 16; a JVM side-car uses a high weight. |
+
+**Nothing is hidden by the code.** A `# nosemgrep`, `#nosec`, `NOPMD` or `NOLINT` in a pull request would
+make the engine silent, and no report would show that a finding was hidden. The adapters therefore
+switch such comments off, with the engine's own option (`bandit`, `eslint-security`, `flawfinder`,
+`gosec`, `opengrep`, `rubocop-security`, `semgrep-ce`) or with `silencers` (`clang-sa`, `clang-tidy`,
+`detekt`, `devskim`, `mobsfscan`, `njsscan`, `pmd`, `psalm-taint`, `security-code-scan`). What a team accepts goes into
+the suppressions of CodeKavach, where every report shows it
+([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). Two cases stay with the engine: `spotbugs-fsb` obeys
+`@SuppressFBWarnings`, which the compiler has put into the class files, and `security-code-scan` obeys
+a `#pragma warning disable` that names no rule.
 
 The manifest row, when there is one, takes precedence over the licence, hosting and weight facts
 in the spec, so a correction is a data change.
@@ -100,7 +111,7 @@ says so, and `--engines-live` re-records them.
 
 | Engine id | Module | Languages | Licence | Notes |
 |-----------|--------|-----------|---------|-------|
-| `gosec` | `adapters/gosec.py` | Go | Apache-2.0 | `-fmt=sarif -no-fail`; vendored modules read offline; on a package-loading failure candidates carry `engine.degraded=no_module_graph` and the scan notes reduced Go coverage |
+| `gosec` | `adapters/gosec.py` | Go | Apache-2.0 | `-fmt=sarif -no-fail -nosec`, generated files included; vendored modules read offline; on a package-loading failure candidates carry `engine.degraded=no_module_graph` and the scan notes reduced Go coverage |
 | `flawfinder` | `adapters/flawfinder.py` | C, C++ | GPL-2.0+ | SARIF on stdout, confidence forced low, off by default |
 | `cppcheck` | `adapters/cppcheck.py` | C, C++ | GPL-3.0+ | XML v2 converted to SARIF; DTDs refused |
 | `detekt` | `adapters/detekt.py` | Kotlin | Apache-2.0 | CodeKavach config only; low severity |

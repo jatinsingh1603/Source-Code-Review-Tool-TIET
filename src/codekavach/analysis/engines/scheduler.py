@@ -215,7 +215,8 @@ def _run_one(  # noqa: PLR0911 - one return per way an engine can end
         invocation=invocation,
         root=view,
         files=files,
-        fingerprint=fingerprint,
+        # an engine that sees altered copies of the files is another engine
+        fingerprint=f"{fingerprint}{spec.silencers}" if spec.silencers else fingerprint,
     )
     ran: EngineRun | None = None
 
