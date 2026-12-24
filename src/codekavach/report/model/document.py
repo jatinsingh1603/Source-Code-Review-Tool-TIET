@@ -26,7 +26,7 @@ from codekavach.report.model.control import DocumentControl
 from codekavach.report.model.decisions import ChangeView, SettledView
 from codekavach.report.model.finding_view import DiscoveryView, FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
-from codekavach.report.model.scope import Coverage, EngagementScope, Limitation
+from codekavach.report.model.scope import GENERAL_COVERAGE, Coverage, EngagementScope, Limitation
 from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock, RoadmapItem
 from codekavach.report.narrative.maturity import MaturityRow
 from codekavach.risk.posture import RiskPosture
@@ -285,6 +285,14 @@ class ReportDocument(KavachModel):
     posture: RiskPosture | None = None
     maturity: tuple[MaturityRow, ...] = ()
     content_hash: str | None = None
+
+    def coverage_gaps(self) -> tuple[str, ...]:
+        """What this scan did not look at; not what holds for every review of source code."""
+        return tuple(
+            item.statement
+            for item in self.limitations
+            if item.kind == "coverage" and item.id != GENERAL_COVERAGE
+        )
 
     def has_section(self, name: str) -> bool:
         """Whether the profile includes section ``name``."""

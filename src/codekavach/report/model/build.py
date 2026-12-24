@@ -20,7 +20,7 @@ from typing import Any, Final
 from codekavach import __version__
 from codekavach.config import Settings
 from codekavach.config.provider_terms import recipient_of, recorded_provider, recorded_tier
-from codekavach.core.coverage import coverage_notes
+from codekavach.core.coverage import coverage_notes, without_rules_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import AccessMap, AskedRoutes
 from codekavach.core.models.base import KavachModel
@@ -80,6 +80,7 @@ from codekavach.report.model.method import (
     default_steps,
 )
 from codekavach.report.model.scope import (
+    GENERAL_COVERAGE,
     Coverage,
     EngagementScope,
     Limitation,
@@ -512,7 +513,7 @@ def _limitations(
             "configuration, deployed infrastructure and third-party services were not tested.",
         ),
         Limitation(
-            id="L-2",
+            id=GENERAL_COVERAGE,
             kind="coverage",
             statement="Rule and taint coverage is limited to the languages and frameworks the "
             "rule packs model; business-logic flaws that do not match a rule may be missed.",
@@ -731,8 +732,8 @@ def build_report_document(
         if finding.severity.rank >= min_rank
     )
     files = ledger_summary.files if ledger_summary else ()
-    languages = [lang.display_name for lang, _ in summary.by_language] or [
-        lang.display_name for lang in scan.languages
+    languages = [lang.display_name for lang in scan.languages if lang.is_programming_language] or [
+        lang.display_name for lang in scan.languages or [found for found, _ in summary.by_language]
     ]
     if not languages and files:
         languages = sorted({lang for _, lang, _ in files})
@@ -779,6 +780,7 @@ def build_report_document(
             ),
             None,
         ),
+        not_covered=without_rules_notes(summary),
     )
     narrative_fallback = None
     if model_summary is not None:

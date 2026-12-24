@@ -107,6 +107,12 @@
           ]
         }
       },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
       "taxonomies": [
         {
           "name": "CWE",

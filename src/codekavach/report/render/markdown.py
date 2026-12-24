@@ -82,7 +82,10 @@ def build_markdown(
     ]
     detailed = doc.has_section("findings")
     middle = "\n".join(
-        _settled_lines(doc) + (_discovery_lines(doc) if detailed else []) + _roadmap_lines(doc)
+        _gap_lines(doc)
+        + _settled_lines(doc)
+        + (_discovery_lines(doc) if detailed else [])
+        + _roadmap_lines(doc)
     )
     tail_text = "\n".join(_tail_lines(doc))
     marker = f"\n{TRUNCATION_MARKER} See the [full report]({report_link}).\n"
@@ -161,6 +164,14 @@ def _head_lines(doc: ReportDocument) -> list[str]:
         lines += [f"- {md(item)}" for item in block.bullets]
         lines.append("")
     return lines
+
+
+def _gap_lines(doc: ReportDocument) -> list[str]:
+    """What the scan did not look at, so that few findings do not read as a clean result."""
+    gaps = doc.coverage_gaps()
+    if not gaps:
+        return []
+    return ["## What this scan did not cover", "", *(f"- {md_prose(text)}" for text in gaps), ""]
 
 
 def _posture(doc: ReportDocument) -> str:

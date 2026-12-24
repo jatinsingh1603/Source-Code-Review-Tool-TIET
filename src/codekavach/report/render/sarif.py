@@ -305,6 +305,15 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                         ],
                     }
                 },
+                "invocations": [
+                    {
+                        "executionSuccessful": True,
+                        "toolExecutionNotifications": [
+                            {"level": "warning", "message": {"text": text}}
+                            for text in doc.coverage_gaps()
+                        ],
+                    }
+                ],
                 "taxonomies": [
                     {
                         "name": "CWE",

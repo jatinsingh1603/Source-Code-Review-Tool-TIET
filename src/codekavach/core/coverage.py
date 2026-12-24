@@ -63,6 +63,16 @@ def _display(name: str) -> str:
         return name
 
 
+def without_rules_notes(summary: ScanSummary) -> tuple[str, ...]:
+    """The languages of the project that no code analysis covers, in one sentence, if any."""
+    if not summary.files_without_rules:
+        return ()
+    return (
+        "CodeKavach has no rules and no data-flow analysis for these files, so the absence of "
+        f"findings in them means nothing: {_languages(summary.files_without_rules)}.",
+    )
+
+
 def warning_notes(summary: ScanSummary | None, settings: Settings | None) -> tuple[str, ...]:
     """The gaps a reader of the terminal output must know: code that was not analysed."""
     notes: list[str] = []
@@ -70,12 +80,7 @@ def warning_notes(summary: ScanSummary | None, settings: Settings | None) -> tup
         unread = _listed(summary.files_left_out, UNREAD)
         if unread:
             notes.append(f"Some of the code was not analysed: {unread}.")
-        if summary.files_without_rules:
-            notes.append(
-                "CodeKavach has no rules and no data-flow analysis for these files, so the "
-                "absence of findings in them means nothing: "
-                f"{_languages(summary.files_without_rules)}."
-            )
+        notes.extend(without_rules_notes(summary))
         if summary.files_without_taint:
             notes.append(
                 "Data-flow (taint) analysis does not cover these files; their findings come from "

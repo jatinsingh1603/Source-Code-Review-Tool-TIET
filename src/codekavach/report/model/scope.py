@@ -3,7 +3,7 @@
 Owning epic: E30 (E30-01).
 """
 
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from pydantic import Field
 
@@ -52,6 +52,10 @@ class Coverage(KavachModel):
     candidates_reviewed_by_llm: int = Field(default=0, ge=0)
     not_reviewed: tuple[tuple[str, int], ...] = ()
     files_reviewed: tuple[str, ...] = ()
+
+
+GENERAL_COVERAGE: Final = "L-2"
+"""The limitation of kind ``coverage`` that every report states, whatever was scanned."""
 
 
 class Limitation(KavachModel):

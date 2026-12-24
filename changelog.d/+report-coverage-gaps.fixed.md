@@ -1,0 +1,1 @@
+The Markdown, Excel and SARIF reports and the executive summary now say which files and languages a scan did not cover; before, only the HTML, PDF, Word and JSON reports did. The executive summary names the languages that were scanned, not only those with findings.

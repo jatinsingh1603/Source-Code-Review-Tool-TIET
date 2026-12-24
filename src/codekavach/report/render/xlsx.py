@@ -311,6 +311,17 @@ class XlsxRenderer:
                 for col, value in enumerate(line):
                     wd.write_string(row, col, safe_cell(value), cell)
 
+        # What the review did not look at, so that an empty list of findings is not misread
+        if doc.limitations:
+            wl = book.add_worksheet("Limitations")
+            for col, (name, width) in enumerate((("Id", 8), ("Kind", 16), ("Statement", 120))):
+                wl.write(0, col, name, head)
+                wl.set_column(col, col, width)
+            wl.freeze_panes(1, 0)
+            for row, limit in enumerate(doc.limitations, start=1):
+                for col, value in enumerate((limit.id, limit.kind, limit.statement)):
+                    wl.write_string(row, col, safe_cell(value), cell)
+
         # Suggestions of the model: apart from the findings, and only when there are any
         if doc.discoveries:
             wu = book.add_worksheet("Suggestions")
