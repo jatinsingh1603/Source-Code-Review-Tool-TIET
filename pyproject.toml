@@ -28,7 +28,7 @@ dependencies = ["typer>=0.27,<0.29", "rich>=15.0", "pydantic>=2.9,<3", "pydantic
 
 [project.optional-dependencies]
 # Reserved names (ADR-0033); do not invent another extra name without an ADR.
-server = ["fastapi>=0.121,<1", "uvicorn>=0.30", "python-multipart>=0.0.9", "tzdata>=2024.1; sys_platform == 'win32'"]  # E32: REST API and dashboard server (SQLAlchemy is a core dependency)
+server = ["fastapi>=0.121,<1", "uvicorn>=0.30", "python-multipart>=0.0.9", "pg8000>=1.31,<2", "tzdata>=2024.1; sys_platform == 'win32'"]  # E32: REST API and dashboard server and its PostgreSQL driver (SQLAlchemy is a core dependency)
 reports = ["weasyprint>=70,<71", "xlsxwriter>=3.2", "python-docx>=1.1", "pygments>=2.18"]     # E13-03 PDF; E31 XLSX, DOCX, snippet highlighting
 all = ["codekavach[server,reports,engines,providers,pii]"]  # what an installation can use; eval is for measurements
 # Empty, and accepted so that an installation command that names them keeps working. Engines are

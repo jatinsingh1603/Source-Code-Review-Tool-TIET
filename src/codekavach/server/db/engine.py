@@ -1,4 +1,4 @@
-"""The server's SQLAlchemy engine and session factory (SQLite, WAL mode).
+"""The server's SQLAlchemy engine and session factory (SQLite in WAL mode, or PostgreSQL).
 
 Owning epic: E32.
 
@@ -12,13 +12,14 @@ back to that mode: it must not depend on the ``0o700`` data directory for its pr
 """
 
 import os
+import ssl  # noqa: TID251 - a context for the operator's own database, not an LLM endpoint
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import Engine, create_engine, event, inspect, text
+from sqlalchemy import URL, Engine, create_engine, event, inspect, make_url, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from codekavach.server.db.models import ServerBase
@@ -71,14 +72,44 @@ def _private(path: Path) -> None:
             each.chmod(DB_FILE_MODE)
 
 
-SUPPORTED_SCHEMES = ("sqlite+pysqlite", "postgresql+psycopg")
+SUPPORTED_SCHEMES = ("sqlite+pysqlite", "postgresql+pg8000", "postgresql+psycopg")
+SSL_MODES = ("disable", "prefer", "require", "verify-full")
+
+
+def _tls(url: URL) -> tuple[URL, dict[str, Any]]:
+    """``url`` without ``sslmode`` and ``sslrootcert``, and what they mean to the pg8000 driver.
+
+    psycopg reads the two itself; pg8000 takes a context instead. They mean the same here as in
+    PostgreSQL's own clients: without ``verify-full`` nobody checks who answers.
+
+    Raises:
+        ValueError: an ``sslmode`` this server does not know, or a file that holds no certificate.
+    """
+    if url.drivername != "postgresql+pg8000":
+        return url, {}
+    mode, root = url.query.get("sslmode"), url.query.get("sslrootcert")
+    url = url.difference_update_query(["sslmode", "sslrootcert"])
+    if mode is None and root is None:
+        return url, {}
+    if mode not in SSL_MODES or (root is not None and mode != "verify-full"):
+        raise ValueError(
+            f"sslmode in the server database URL must be one of {', '.join(SSL_MODES)}, and "
+            "sslrootcert goes with verify-full"
+        )
+    context: Any = {"disable": False, "prefer": None, "require": True}.get(mode)
+    if mode == "verify-full":
+        try:
+            context = ssl.create_default_context(cafile=str(root) if root else None)
+        except OSError as error:
+            raise ValueError("sslrootcert names no readable certificate file") from error
+    return url, {"ssl_context": context}
 
 
 def server_engine(url: str) -> Engine:
-    """An engine for a ``sqlite+pysqlite`` or ``postgresql+psycopg`` URL (parameters hidden).
+    """An engine for a SQLite or PostgreSQL URL (``SUPPORTED_SCHEMES``; parameters hidden).
 
     Raises:
-        ValueError: any other scheme.
+        ValueError: any other scheme, or an ``sslmode`` it cannot honour.
     """
     scheme = url.split("://", 1)[0]
     if scheme not in SUPPORTED_SCHEMES:
@@ -86,9 +117,11 @@ def server_engine(url: str) -> Engine:
             f"the server database URL must start with {' or '.join(SUPPORTED_SCHEMES)}"
         )
     if scheme.startswith("postgresql"):
+        address, arguments = _tls(make_url(url))
         return create_engine(
-            url, pool_pre_ping=True, pool_size=10, max_overflow=20, hide_parameters=True
-        )
+            address, connect_args=arguments, pool_pre_ping=True, pool_size=10, max_overflow=20,
+            hide_parameters=True,
+        )  # fmt: skip
     engine = create_engine(
         url, connect_args={"check_same_thread": False, "timeout": 30}, hide_parameters=True
     )

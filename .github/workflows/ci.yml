@@ -155,6 +155,43 @@ jobs:
           COMMIT_CHECK_SHA: ${{ github.sha }}
           COMMIT_CHECK_BASE_REF: ${{ github.base_ref }}
 
+  postgres:
+    # The server on PostgreSQL: row-level security, and the authorisation matrix behind it.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      database:
+        image: postgres:16@sha256:1beaa3084eee2676f20a9cd9928f0bf2c5bf674f8e49f81017912183d377c61c
+        env:
+          POSTGRES_PASSWORD: ci-only  # pragma: allowlist secret
+        ports: ["127.0.0.1:5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - run: uv sync --locked --all-extras
+      - name: An ordinary role (a superuser is exempt from row-level security)
+        run: >-
+          psql -h 127.0.0.1 -U postgres -v ON_ERROR_STOP=1
+          -c "CREATE ROLE ck LOGIN CREATEDB NOSUPERUSER PASSWORD 'ci-only'"
+          -c "CREATE DATABASE ck OWNER ck"
+        env:
+          PGPASSWORD: ci-only  # pragma: allowlist secret
+      - name: Server tests on PostgreSQL
+        run: >-
+          uv run pytest -n auto tests/integration/server/test_server_postgres.py
+          tests/security/test_server_authz.py
+        env:
+          UV_NO_SYNC: "1"
+          CODEKAVACH_TEST_POSTGRES_URL: postgresql+pg8000://ck:ci-only@127.0.0.1:5432/ck  # pragma: allowlist secret
+
   test:
     name: test (${{ matrix.os }}, ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
@@ -686,7 +723,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, vscode, docker, setup-scripts, build, licences, selftest, detector-eval, provider-conformance, docs, security, airgapped]
+    needs: [lint, typecheck, contracts, hooks, commits, test, postgres, perf, privacy-suite, hostile, fuzz, ui, vscode, docker, setup-scripts, build, licences, selftest, detector-eval, provider-conformance, docs, security, airgapped]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

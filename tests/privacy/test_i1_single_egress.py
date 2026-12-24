@@ -55,6 +55,7 @@ NETWORK_DISTRIBUTIONS = {
     "requests": "requests",
     "urllib3": "urllib3",
     "rdflib": "rdflib",  # development only, through spdx-tools; loads URLs
+    "pg8000": "pg8000",  # the server's PostgreSQL driver: SQLAlchemy loads it for the database URL
     # The ``docs`` group (E41-01): development only. Each of these can reach a remote host when
     # asked to (a URL include, the catalogue behind ``mkdocs get-deps``, the push behind
     # ``mkdocs gh-deploy``, the theme's privacy and social plugins), none of which the site uses;
@@ -83,6 +84,7 @@ REVIEWED_OFFLINE = frozenset(
         "alembic",
         "annotated-doc",
         "annotated-types",
+        "asn1crypto",  # with pg8000: parses certificates
         "arrow",  # SBOM validation, development only
         "ast-serialize",
         "attrs",
@@ -175,7 +177,7 @@ REVIEWED_OFFLINE = frozenset(
         "pytest-socket",
         "pytest-timeout",
         "pytest-xdist",
-        "python-dateutil",  # SBOM validation, development only
+        "python-dateutil",  # with pg8000, and SBOM validation
         "python-discovery",
         "python-docx",
         "python-dotenv",
@@ -190,6 +192,7 @@ REVIEWED_OFFLINE = frozenset(
         "rich",
         "rpds-py",
         "ruff",
+        "scramp",  # with pg8000: computes the password exchange
         "secretstorage",
         "semantic-version",  # SBOM validation, development only
         "shellingham",

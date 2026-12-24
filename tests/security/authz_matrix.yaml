@@ -62,6 +62,7 @@ server:
   GET /api/v1/providers/keys/targets: users:admin
   POST /api/v1/providers/{provider_id}/conformance: provider:test
   GET /api/v1/engines: read
+  GET /api/v1/report-signing-key: report:read  # the public half; one key signs for the whole server
   GET /api/v1/evaluation: read
   GET /api/v1/evaluation/runs/{run_id}: read
 
@@ -152,6 +153,7 @@ tenant:
   GET /api/v1/scans/{scan_id}/log: {permission: read}
   POST /api/v1/scans/{scan_id}/cancel: {permission: "scan:run"}
   GET /api/v1/scans/{scan_id}/findings: {permission: read}
+  GET /api/v1/scans/{scan_id}/suppressions: {permission: read}
   GET /api/v1/scans/{scan_id}/discoveries: {permission: read}
   GET /api/v1/scans/{scan_id}/access-map: {permission: read}
   GET /api/v1/scans/{scan_id}/privacy: {permission: "privacy:read_ledger"}

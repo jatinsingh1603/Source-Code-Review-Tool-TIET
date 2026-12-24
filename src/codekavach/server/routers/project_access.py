@@ -28,7 +28,7 @@ from codekavach.server.errors import not_found
 from codekavach.server.rbac import Permission
 from codekavach.server.schemas import ProjectAccessBody
 
-router = APIRouter(tags=["projects"], prefix="/projects/{project_id}")
+router = APIRouter(tags=["projects"])
 ReadDep = Depends(require(Permission.read))
 AdminDep = Depends(require(Permission.users_admin))
 
@@ -64,13 +64,13 @@ def _access(session: Session, project: Project) -> dict[str, Any]:
     }
 
 
-@router.get("/members", dependencies=[ReadDep])
+@router.get("/projects/{project_id}/members", dependencies=[ReadDep])
 def members(project_id: str, session: SessionDep) -> dict[str, Any]:
     """Whether the project is restricted, and who its members are."""
     return _access(session, _project(session, project_id))
 
 
-@router.put("/access")
+@router.put("/projects/{project_id}/access")
 def set_access(
     project_id: str,
     body: ProjectAccessBody,
@@ -89,7 +89,7 @@ def set_access(
     return _access(session, project)
 
 
-@router.put("/members/{user_id}")
+@router.put("/projects/{project_id}/members/{user_id}")
 def add_project_member(
     project_id: str,
     user_id: str,
@@ -111,7 +111,7 @@ def add_project_member(
     return _access(session, project)
 
 
-@router.delete("/members/{user_id}")
+@router.delete("/projects/{project_id}/members/{user_id}")
 def remove_project_member(
     project_id: str,
     user_id: str,

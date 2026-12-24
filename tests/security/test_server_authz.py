@@ -63,10 +63,10 @@ from codekavach.server.db.tenancy import (
 from codekavach.server.rbac import SERVER_PERMISSIONS, Permission, Role, held
 from codekavach.server.results import ScanPaths
 from codekavach.server.state import SETTINGS_KEY, ServerState
-from tests.support.postgres import fresh_database
+from tests.support.postgres import database_marks, fresh_database
 from tests.unit.server.test_route_permissions import _api_routes, _guard
 
-pytestmark = pytest.mark.security
+pytestmark = [pytest.mark.security, *database_marks()]
 
 MATRIX: Final[dict[str, Any]] = yaml.safe_load(
     (Path(__file__).parent / "authz_matrix.yaml").read_text(encoding="utf-8")
@@ -561,7 +561,8 @@ def test_a_restricted_project_does_not_exist_for_a_colleague(
                         {**ids, "own_scan": ids["scan"], "case": f"nw-{role}"})  # fmt: skip
     if _expects_refusal(rule, probe):
         # 403 is the role's own limit, the same for every project; otherwise there is nothing.
-        limit = 404 if Permission(str(rule.permission)) in held(role) else 403
+        may = Permission(str(rule.permission)) in held(role) and not probe.get("operator")
+        limit = 404 if may else 403
         assert response.status_code == limit, response.text
         assert _rows(server) == before
     # The organisation is called northwind too, so its name alone is no trace of the project.

@@ -20,8 +20,10 @@ from codekavach.server.auth.dependencies import Principal
 from codekavach.server.config import ServerConfig
 from codekavach.server.db.models import AuditEvent, Project
 from codekavach.server.db.tenancy import DEFAULT_TENANT, bootstrap_tenant
-from tests.support.postgres import URL_ENV, fresh_database
+from tests.support.postgres import URL_ENV, database_marks, fresh_database
 from tests.support.server import ADMIN_PASSWORD
+
+pytestmark = database_marks()
 
 
 @pytest.fixture

@@ -78,6 +78,7 @@ forbidden_modules =
     requests
     urllib3
     rdflib
+    pg8000
     aiohttp
     websockets
     websocket

@@ -175,7 +175,7 @@ class ServerConfig:
     seed: bool = field(default_factory=_sample_project_wanted)
     # The organisation named in reports and the dashboard until one is saved in the settings.
     org_name: str = field(default_factory=lambda: os.environ.get(ORG_NAME_ENV, ""))
-    # PostgreSQL for a hosted deployment (``postgresql+psycopg://...``); else SQLite in data_dir.
+    # PostgreSQL for a hosted deployment (``postgresql+pg8000://...``); else SQLite in data_dir.
     database_url: str | None = field(default_factory=lambda: os.environ.get(DATABASE_URL_ENV))
     # Audit events and report artefact records older than this are deleted by the retention sweep.
     audit_retention_days: int = 365

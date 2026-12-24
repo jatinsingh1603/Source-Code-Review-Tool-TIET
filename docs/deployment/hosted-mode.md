@@ -181,8 +181,11 @@ limits, so only the wall clock applies there.
 
 ## PostgreSQL
 
-Set `CODEKAVACH_SERVER_DATABASE_URL=postgresql+psycopg://user@host/db` and install `psycopg`
-yourself (`pip install 'psycopg[binary]>=3.1,<4'`). It is not in the server extra yet: its licence
-(LGPL-3.0) needs the project's licence review first. Without the variable the
+Set `CODEKAVACH_SERVER_DATABASE_URL=postgresql+pg8000://user:password@host/db`. The driver, pg8000,
+comes with the server extra. Add `?sslmode=verify-full` when the database is on another machine, and
+`&sslrootcert=/path/ca.pem` when its certificate is signed by an authority of your own; `require`
+encrypts without checking who answers, and without `sslmode` a server that offers no TLS is accepted.
+A `postgresql+psycopg://` URL works too, if you install psycopg yourself. CI runs the authorisation
+matrix and the row-level security tests on PostgreSQL 16 with every push. Without the variable the
 server uses the SQLite file `server.db` in its data directory. Columns added since an older
 release are added to an existing database file at start; every such column is optional.
