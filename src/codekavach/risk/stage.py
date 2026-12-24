@@ -68,6 +68,7 @@ from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import guard_item
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
+from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.restore.models import RestoredVerdict
@@ -289,7 +290,7 @@ def _evidence(
     for location in candidate.locations:
         if location.path not in cache:
             try:
-                text = (root / location.path).read_text(encoding="utf-8", errors="replace")
+                text = read_source_text(root / location.path)
             except OSError:
                 cache[location.path] = None
             else:
@@ -362,7 +363,7 @@ class Rater:
 def _source(root: Path, path: str, cache: dict[str, RawCode | None]) -> RawCode | None:
     if path not in cache:
         try:
-            text = (root / path).read_text(encoding="utf-8", errors="replace")
+            text = read_source_text(root / path)
         except OSError:
             cache[path] = None
         else:

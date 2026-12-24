@@ -1,8 +1,15 @@
 """``decode``: UTF-8, UTF-16 with a BOM, cp1252 fallback, and the undecodable case (E06-01)."""
 
+from pathlib import Path
+
 import pytest
 
-from codekavach.ingest.encoding import UndecodableFileError, decode
+from codekavach.ingest.encoding import (
+    UndecodableFileError,
+    decode,
+    read_source_text,
+    source_text,
+)
 
 
 def test_utf8_plain() -> None:
@@ -57,3 +64,11 @@ def test_undecodable_names_what_was_tried() -> None:
         decode(b"\x80\x81", legacy_encoding="ascii")
     assert "utf-8" in str(excinfo.value)
     assert "ascii" in str(excinfo.value)
+
+
+def test_a_file_read_again_is_decoded_as_ingest_decoded_it(tmp_path: Path) -> None:
+    (tmp_path / "a.cs").write_bytes(b"\xfe\xff" + "caf\u00e9".encode("utf-16-be"))
+    (tmp_path / "b.php").write_bytes(b"caf\xe9")
+    assert read_source_text(tmp_path / "a.cs") == "caf\u00e9"
+    assert read_source_text(tmp_path / "b.php") == "caf\u00e9"
+    assert source_text(b"a\x81", "ascii") == "a\ufffd"

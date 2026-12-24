@@ -16,6 +16,7 @@ from typing import Final
 
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Candidate, Language
+from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.gitmeta import run_read_only
 from codekavach.privacy.detect.registry import DetectorRegistry
 
@@ -89,6 +90,6 @@ def scan_history(
 
 def _current(root: Path, path: str) -> str:
     try:
-        return (root / path).read_text(errors="replace")
+        return read_source_text(root / path)
     except OSError:
         return ""

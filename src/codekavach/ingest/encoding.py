@@ -10,6 +10,7 @@ own file.
 """
 
 import codecs
+from pathlib import Path
 
 UTF8_BOM = codecs.BOM_UTF8
 UTF16_LE_BOM = codecs.BOM_UTF16_LE
@@ -54,3 +55,20 @@ def decode(data: bytes, legacy_encoding: str = "cp1252") -> tuple[str, str]:
     except (UnicodeDecodeError, LookupError):
         pass
     raise UndecodableFileError(("utf-8", "utf-16 (bom)", legacy_encoding))
+
+
+def source_text(data: bytes, legacy_encoding: str = "cp1252") -> str:
+    """``data`` decoded as ingest decodes it; characters no encoding can read are replaced.
+
+    For the code that reads a scanned file again without its inventory entry. Read as UTF-8, a
+    UTF-16 file has a NUL between any two characters, so neither a secret nor a marker is found.
+    """
+    try:
+        return decode(data, legacy_encoding)[0]
+    except UndecodableFileError:
+        return data.decode("utf-8", errors="replace")
+
+
+def read_source_text(path: Path, legacy_encoding: str = "cp1252") -> str:
+    """The text of the scanned file ``path`` (``source_text``); raises ``OSError``."""
+    return source_text(path.read_bytes(), legacy_encoding)

@@ -25,6 +25,7 @@ from codekavach.core.models import Language
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout, atomic_write_bytes
+from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing import REGISTRY, parse
 from codekavach.parsing.models import LiteralSpan
@@ -104,7 +105,7 @@ def _literals(
         try:
             if target.is_symlink() or target.stat().st_size > max_bytes:
                 continue
-            text = target.read_text(encoding="utf-8", errors="replace")
+            text = read_source_text(target)
             found.extend(parse(str(file.path), file.language, text).string_literals())
         except (OSError, LookupError, ValueError):
             continue

@@ -59,6 +59,7 @@ from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fie
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
+from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import CallGraph
 
@@ -86,7 +87,7 @@ def read_manifests(root: Path, paths: list[str]) -> dict[str, str]:
         file = root / path
         try:
             if file.stat().st_size <= MAX_MANIFEST_BYTES:
-                texts[path] = file.read_text("utf-8", errors="replace")
+                texts[path] = read_source_text(file)
         except OSError:
             continue
     return texts
@@ -436,7 +437,7 @@ class AnalyseScaStage:
                 "typescript",
             }:
                 try:
-                    text = (ctx.source_root / file.path).read_text("utf-8", errors="replace")
+                    text = read_source_text(ctx.source_root / file.path)
                 except OSError:
                     continue
                 reach.add_file(file.path, file.language.value, text)

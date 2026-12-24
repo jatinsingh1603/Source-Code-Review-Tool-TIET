@@ -1,5 +1,6 @@
 """Severity mapping and the rate stage (E13-03)."""
 
+import codecs
 from pathlib import Path
 
 import pytest
@@ -229,6 +230,23 @@ def test_the_snippet_is_cut_from_the_original_file_at_the_real_line(tmp_path: Pa
     text = evidence.render_text()
     assert f"line_{SAMPLE_LINE} = {SAMPLE_LINE}" in text
     assert "var_" not in text and "fn_" not in text
+
+
+def test_the_snippet_of_a_utf_16_file_is_readable_and_its_secrets_are_masked(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / SAMPLE_PATH
+    source.parent.mkdir(parents=True)
+    text = "\n" * (SAMPLE_LINE - 1) + 'access_key = "AKIAIOSFODNN7EXAMPLE"\n'
+    source.write_bytes(codecs.BOM_UTF16_LE + text.encode("utf-16-le"))
+    store = InMemoryArtefactStore()
+    store.put(keys.CANDIDATES, [make_candidate()])
+    RateStage().run(make_run_context(store=store, project_root=tmp_path).for_stage("rate"))
+    (finding,) = store.get_list(keys.FINDINGS, Finding)
+    shown = finding.evidence[0].render_text()
+    assert "access_key" in shown
+    assert "\x00" not in shown
+    assert "IOSFODNN7" not in shown
 
 
 def test_a_candidate_whose_file_is_missing_still_becomes_a_finding_without_evidence(

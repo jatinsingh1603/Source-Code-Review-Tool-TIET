@@ -27,6 +27,7 @@ from typing import Any, Final
 import yaml
 
 from codekavach.core.models import Candidate
+from codekavach.ingest.encoding import read_source_text
 
 _INLINE: Final = re.compile(
     r"codekavach:ignore(?:\[(?P<ids>[^\]]*)\])?\s*+(?:(?:--|:|-)\s*+(?P<why>\S+?(?:\s++\S+?)*?))?"
@@ -138,7 +139,7 @@ def apply_suppressions(
         if reason is None:
             if place.path not in cache:
                 try:
-                    text = (root / place.path).read_text(encoding="utf-8", errors="replace")
+                    text = read_source_text(root / place.path)
                 except OSError:
                     text = ""
                 cache[place.path] = text.splitlines() if "codekavach:ignore" in text else []

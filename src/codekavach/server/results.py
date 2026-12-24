@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
 from codekavach.core.log import get_logger
+from codekavach.ingest.encoding import read_source_text
 from codekavach.server.db.engine import as_utc
 
 if TYPE_CHECKING:
@@ -492,7 +493,7 @@ def _line_text(source_root: Path | None, path: str | None, number: int | None) -
         target = (source_root / path).resolve()
         if source_root.resolve() not in target.parents:
             return None
-        lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = read_source_text(target).splitlines()
     except OSError:
         return None
     return lines[number - 1].strip() if 0 < number <= len(lines) else None
@@ -1007,7 +1008,7 @@ class ScanResults:
             target = (root / path).resolve()
             if root not in target.parents:
                 return None
-            lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+            lines = read_source_text(target).splitlines()
         except OSError:
             return None
         if not lines or first < 1 or last > len(lines):
@@ -1025,7 +1026,7 @@ class ScanResults:
             target = (root / path).resolve()
             if root not in target.parents:
                 return None
-            return _line_count(target.read_text(encoding="utf-8", errors="replace"))
+            return _line_count(read_source_text(target))
         except OSError:
             return None
 
