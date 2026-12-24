@@ -21,6 +21,7 @@ UNREAD: Final[Mapping[str, str]] = MappingProxyType(
         "too_deep": "in directories below the depth limit",
         "unreadable": "not readable",
         "undecodable": "in an unknown text encoding",
+        "binary_source": "with the name of a source file and binary content",
         "not_parsed": "not parsed (too large, too many syntax errors or out of time)",
         "submodule": "Git submodules that are not checked out",
     }

@@ -66,6 +66,7 @@ from codekavach.ingest.subprojects import detect_subprojects, select_subprojects
 PROGRESS_MIN_SECONDS: Final = 0.25
 PROGRESS_MIN_FILES: Final = 500
 SOURCE_DIR: Final = "source"
+SHEBANG_BYTES: Final = 256
 
 
 class ProgressThrottle:
@@ -253,7 +254,7 @@ class IngestStage:
                 name
                 for file in files
                 if file.language is Language.UNKNOWN
-                and (name := unsupported_language(file.path)) is not None
+                and (name := _unsupported(root, file.path)) is not None
             )
         )
 
@@ -266,6 +267,17 @@ class IngestStage:
         ctx.artefacts.put(keys.LANGUAGES, languages)
         ctx.artefacts.put(keys.INGEST_COVERAGE, report.as_record())
         ctx.artefacts.put(keys.INVENTORY, _inventory(files, revision))
+
+
+def _unsupported(root: Path, path: str) -> str | None:
+    """The language of ``path`` when no analysis covers it; a bare name is read for ``#!``."""
+    if "." in path.rsplit("/", 1)[-1]:
+        return unsupported_language(path)
+    try:
+        with (root / path).open("rb") as handle:
+            return unsupported_language(path, handle.read(SHEBANG_BYTES))
+    except OSError:
+        return None
 
 
 def _by_value(language: Language) -> str:

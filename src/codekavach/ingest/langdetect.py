@@ -57,6 +57,7 @@ EXTENSION_MAP: Final[Mapping[str, Language]] = _table(
         ".py": Language.PYTHON,
         ".pyi": Language.PYTHON,  # type stub
         ".pyw": Language.PYTHON,
+        ".es6": JS,
         ".js": JS,  # includes Flow-annotated files (``// @flow``): Flow is JavaScript
         ".jsx": JS,
         ".mjs": JS,
@@ -80,7 +81,11 @@ EXTENSION_MAP: Final[Mapping[str, Language]] = _table(
         ".h++": CPP,
         ".php": Language.PHP,
         ".phtml": Language.PHP,
+        ".php3": Language.PHP,
+        ".php4": Language.PHP,
         ".php5": Language.PHP,
+        ".php7": Language.PHP,
+        ".php8": Language.PHP,
         ".go": Language.GO,
         ".cs": Language.CSHARP,
         ".rb": Language.RUBY,
@@ -210,16 +215,105 @@ UNSUPPORTED_SOURCES: Final[Mapping[str, str]] = MappingProxyType(
         ".liquid": "Template",
         ".tmpl": "Template",
         ".gohtml": "Template",
+        ".tpl": "Template",
+        ".mako": "Template",
+        ".gradle": "Groovy",
+        ".gvy": "Groovy",
+        ".gsp": "Groovy",
+        ".ipynb": "Jupyter notebook",
+        ".pyx": "Cython",
+        ".pxd": "Cython",
+        ".inc": "PHP include or other include file",
+        ".pas": "Delphi or Pascal",
+        ".dpr": "Delphi or Pascal",
+        ".f": "Fortran",
+        ".for": "Fortran",
+        ".f90": "Fortran",
+        ".f95": "Fortran",
+        ".adb": "Ada",
+        ".ads": "Ada",
+        ".s": "Assembly",
+        ".asm": "Assembly",
+        ".tcl": "Tcl",
+        ".awk": "AWK",
+        ".cr": "Crystal",
+        ".elm": "Elm",
+        ".fish": "fish shell",
+        ".csh": "C shell",
+        ".jcl": "JCL",
+        ".rpgle": "RPG",
+        ".sqlrpgle": "RPG",
+        ".pli": "PL/I",
+        ".prc": "PL/SQL",
+        ".fnc": "PL/SQL",
+        ".trg": "PL/SQL",
+        ".vy": "Vyper",
+        ".cu": "CUDA",
+        ".ino": "Arduino",
+        ".v": "Verilog",
+        ".sv": "Verilog",
+        ".vhd": "VHDL",
+        ".asmx": "ASP.NET page",
+        ".ashx": "ASP.NET page",
+        ".asax": "ASP.NET page",
+        ".master": "ASP.NET page",
     }
 )
 """Extensions of source and template files no analysis covers, with the name a report gives them."""
 
 
-def unsupported_language(path: RepoPath | str) -> str | None:
-    """The language of a source file CodeKavach does not analyse, or ``None`` for other files."""
+UNSUPPORTED_INTERPRETERS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "perl": "Perl",
+        "lua": "Lua",
+        "luajit": "Lua",
+        "tclsh": "Tcl",
+        "wish": "Tcl",
+        "expect": "Tcl",
+        "awk": "AWK",
+        "gawk": "AWK",
+        "mawk": "AWK",
+        "fish": "fish shell",
+        "csh": "C shell",
+        "tcsh": "C shell",
+        "groovy": "Groovy",
+        "rscript": "R",
+        "julia": "Julia",
+        "scala": "Scala",
+        "swift": "Swift",
+        "pwsh": "PowerShell",
+        "elixir": "Elixir",
+        "escript": "Erlang",
+        "runhaskell": "Haskell",
+        "osascript": "AppleScript",
+        "deno": "JavaScript run by Deno or Bun",
+        "bun": "JavaScript run by Deno or Bun",
+    }
+)
+"""Interpreters of a ``#!`` line whose scripts no analysis covers."""
+
+
+def unsupported_language(path: RepoPath | str, head: bytes = b"") -> str | None:
+    """The language of a source file CodeKavach does not analyse, or ``None`` for other files.
+
+    The extension decides; a file without one is judged by the ``#!`` line that opens ``head``.
+    """
     name = str(path).rsplit("/", 1)[-1]
     dot = name.rfind(".")
-    return UNSUPPORTED_SOURCES.get(name[dot:].lower()) if dot >= 0 else None
+    if dot >= 0:
+        return UNSUPPORTED_SOURCES.get(name[dot:].lower())
+    first = head.split(b"\n", 1)[0].rstrip(b"\r")
+    if not first.startswith(b"#!"):
+        return None
+    interpreter = _interpreter(first)
+    return UNSUPPORTED_INTERPRETERS.get(interpreter.lower()) if interpreter else None
+
+
+def is_source_name(path: RepoPath | str) -> bool:
+    """Whether the name of a file alone promises text that a scan is expected to read."""
+    name = _basename(str(path))
+    named = _by_filename(name) or EXTENSION_MAP.get(_extension(name))
+    return named not in {None, Language.UNKNOWN} or unsupported_language(path) is not None
 
 
 FILENAME_MAP: Final[Mapping[str, Language]] = _table(

@@ -9,9 +9,10 @@ up in a public corpus (re-identification, ``docs/research/INSIGHTS.md`` section 
 slicer (E11) is required to honour both flags.
 """
 
+import codecs
 import re
 
-# A file is binary if a NUL byte appears anywhere in its first BINARY_SNIFF_BYTES.
+# A file is binary if a NUL character appears anywhere in its first BINARY_SNIFF_BYTES.
 BINARY_SNIFF_BYTES = 8192
 
 _MINIFIED_NAME = re.compile(r"(\.min\.(js|css)|-min\.js)$", re.IGNORECASE)
@@ -35,8 +36,16 @@ _VENDORED_SEGMENTS = frozenset(
 
 
 def is_binary(head: bytes) -> bool:
-    """True when a NUL byte appears in the first ``BINARY_SNIFF_BYTES`` of a file."""
-    return b"\x00" in head[:BINARY_SNIFF_BYTES]
+    """True when a NUL character appears in the first ``BINARY_SNIFF_BYTES`` of a file.
+
+    UTF-16 text, which Windows tools write for source files, has a NUL byte in nearly every
+    character, so a file that opens with a UTF-16 byte-order mark is judged after decoding.
+    """
+    head = head[:BINARY_SNIFF_BYTES]
+    for mark, name in ((codecs.BOM_UTF16_LE, "utf-16-le"), (codecs.BOM_UTF16_BE, "utf-16-be")):
+        if head.startswith(mark):
+            return "\x00" in head.decode(name, errors="ignore")
+    return b"\x00" in head
 
 
 def is_minified(path: str, text: str, line_count: int) -> bool:

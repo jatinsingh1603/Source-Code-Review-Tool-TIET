@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -140,11 +141,13 @@ def test_an_exception_from_the_callback_stops_discovery() -> None:
 
 def test_hostile_tree_walk_completes_and_writes_nothing_outside_the_root() -> None:
     root = make_hostile_tree()
-    files = discover(root, _settings(max_file_size_bytes=1_000_000))
+    report = DiscoveryReport()
+    files = discover(root, _settings(max_file_size_bytes=1_000_000), report=report)
     paths = {f.path for f in files}
     assert "normal.py" in paths
     assert "huge.bin" not in paths  # too_large
-    assert "invalid.txt" not in paths  # undecodable
+    assert "invalid.txt" not in paths
+    assert report.skipped[SkipReason.UNDECODABLE] == 1
     for source_file in files:
         assert ".." not in source_file.path.split("/")
 
@@ -326,3 +329,30 @@ def test_of_two_limits_the_lower_one_counts_and_the_defaults_change_nothing() ->
     )
     assert effective_ingest(both).max_file_size_bytes == 5_000_000
     assert effective_ingest(both).max_files == 5
+
+
+def test_utf_16_source_is_read_and_binary_content_under_a_source_name_is_counted_apart() -> None:
+    root = make_tree({"a.py": "x = 1\n"})
+    (root / "Win.cs").write_bytes(b"\xff\xfe" + "class Win { }\n".encode("utf-16-le"))
+    (root / "hidden.php").write_bytes(b"<?php system($_GET['c']); // \x00\n")
+    (root / "lib.rs").write_bytes(b"fn main() {} // \x00\n")
+    (root / "logo.png").write_bytes(b"\x89PNG\x00\x00")
+    report = DiscoveryReport()
+    files = discover(root, Settings(), report=report)
+    assert [(f.path, f.encoding) for f in files] == [("Win.cs", "utf-16-le"), ("a.py", "utf-8")]
+    assert report.skipped == {SkipReason.BINARY: 1, SkipReason.BINARY_SOURCE: 2}
+
+
+def test_a_directory_that_cannot_be_listed_is_counted(monkeypatch: pytest.MonkeyPatch) -> None:
+    root = make_tree({"a.py": "x = 1\n", "locked/b.py": "y = 2\n"})
+    listed = os.scandir
+
+    def scandir(path: Path) -> object:
+        if Path(path).name == "locked":
+            raise PermissionError
+        return listed(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    report = DiscoveryReport()
+    assert [f.path for f in discover(root, Settings(), report=report)] == ["a.py"]
+    assert report.skipped == {SkipReason.UNREADABLE: 1}

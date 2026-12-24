@@ -267,3 +267,28 @@ def test_bytes_beyond_the_head_limit_are_ignored() -> None:
     padding = b" " * langdetect.HEAD_LIMIT
     assert detect_language("a.h", padding + b"namespace n {}") is Language.C
     assert detect_language("a.h", b"namespace n {}" + padding) is Language.CPP
+
+
+@pytest.mark.parametrize(
+    ("path", "head", "expected"),
+    [
+        ("src/main.rs", b"", "Rust"),
+        ("app/build.gradle", b"", "Groovy"),
+        ("notebooks/Load.IPYNB", b"", "Jupyter notebook"),
+        ("lib/db.inc", b"", "PHP include or other include file"),
+        ("bin/report", b"#!/usr/bin/env perl\nsystem($x);\n", "Perl"),
+        ("bin/tool", b"#!/usr/bin/python3\n", None),
+        ("bin/tool", b"\x7fELF", None),
+        ("README", b"text\n", None),
+        ("notes.md", b"#!/usr/bin/perl\n", None),
+    ],
+)
+def test_code_no_analysis_covers_is_recognised(
+    path: str, head: bytes, expected: str | None
+) -> None:
+    assert langdetect.unsupported_language(path, head) == expected
+
+
+def test_the_names_of_unsupported_sources_are_not_supported_languages() -> None:
+    assert not set(langdetect.UNSUPPORTED_SOURCES) & set(EXTENSION_MAP)
+    assert not set(langdetect.UNSUPPORTED_INTERPRETERS) & set(SHEBANG_MAP)

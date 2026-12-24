@@ -29,6 +29,7 @@ class SkipReason(StrEnum):
     """Why one candidate path was left out of the inventory, never a hard failure."""
 
     BINARY = "binary"
+    BINARY_SOURCE = "binary_source"
     TOO_LARGE = "too_large"
     TOO_DEEP = "too_deep"
     EXCLUDED = "excluded"

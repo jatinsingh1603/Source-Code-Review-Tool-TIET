@@ -8,6 +8,9 @@ BINARY_CASES = [
     pytest.param(b"hello\x00world", True, id="nul-byte-present"),
     pytest.param(b"hello world", False, id="plain-text"),
     pytest.param(b"", False, id="empty"),
+    pytest.param(b"\xff\xfe" + "class A {}".encode("utf-16-le"), False, id="utf-16-le-text"),
+    pytest.param(b"\xfe\xff" + "class A {}".encode("utf-16-be"), False, id="utf-16-be-text"),
+    pytest.param(b"\xff\xfe\x00\x00\x01\x00", True, id="utf-16-mark-and-nul-characters"),
 ]
 
 

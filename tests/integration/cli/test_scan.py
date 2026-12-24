@@ -68,6 +68,8 @@ def test_code_nobody_analysed_is_stated_by_the_command_and_the_report(tmp_path: 
     (project / "src" / "App.vue").write_text("<template></template>\n", encoding="utf-8")
     (project / "src" / "a.kt").write_text("fun main() {}\n", encoding="utf-8")
     (project / "src" / "big.py").write_text("x = 1\n" * 400, encoding="utf-8")
+    (project / "src" / "tool").write_text("#!/usr/bin/perl\nsystem($ARGV[0]);\n")
+    (project / "src" / "b.php").write_bytes(b"<?php eval($_GET['x']); // \x00\n")
     (project / "legacy").mkdir()
     (project / "legacy" / "old.py").write_text("eval(input())\n", encoding="utf-8")
     (project / "codekavach.toml").write_text(
@@ -89,7 +91,8 @@ def test_code_nobody_analysed_is_stated_by_the_command_and_the_report(tmp_path: 
     report = " ".join(Path(path).read_text(encoding="utf-8").split())
     shown = " ".join(result.stderr.split())
     for text in (shown, report):
-        assert "Rust (1), Vue (1)" in text
+        assert "Perl (1), Rust (1), Vue (1)" in text
+        assert "1 with the name of a source file and binary content" in text
         assert "Kotlin (1)" in text
         assert "1 larger than the file size limit" in text
         assert "switched off these external engines: semgrep-ce" in text

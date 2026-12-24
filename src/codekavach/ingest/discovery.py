@@ -23,7 +23,7 @@ from codekavach.core.store.written import is_written_report
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
 from codekavach.ingest.encoding import UndecodableFileError, decode
 from codekavach.ingest.filters import IgnoreSet, ScanScope
-from codekavach.ingest.langdetect import detect_language
+from codekavach.ingest.langdetect import detect_language, is_source_name
 from codekavach.ingest.limits import (
     MAX_PATH_LENGTH,
     IngestLimits,
@@ -117,6 +117,7 @@ def _walk(
         try:
             entries = sorted(os.scandir(directory), key=lambda e: e.name)
         except OSError:
+            report.record(SkipReason.UNREADABLE)  # nothing below it is seen
             continue
         for entry in entries:
             rel_path = Path(entry.path).relative_to(root).as_posix()
@@ -171,7 +172,8 @@ def _read_source_file(
         report.record(SkipReason.UNREADABLE)
         return None
     if is_binary(data[:HEAD_SNIFF_BYTES]):
-        report.record(SkipReason.BINARY)
+        named_as_code = is_source_name(rel_path)
+        report.record(SkipReason.BINARY_SOURCE if named_as_code else SkipReason.BINARY)
         return None
     try:
         text, encoding = decode(data, limits.legacy_encoding)

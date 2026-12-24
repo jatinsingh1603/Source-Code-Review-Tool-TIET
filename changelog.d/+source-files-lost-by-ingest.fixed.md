@@ -1,0 +1,1 @@
+Source files saved as UTF-16 are analysed instead of being skipped as binary. A source file with binary content, a directory that cannot be read, scripts of unsupported interpreters and more unsupported file types (Gradle, Jupyter, Cython, PHP includes and others) are named in the scan output and in every report instead of being left out without a word.

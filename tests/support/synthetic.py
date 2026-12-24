@@ -286,8 +286,8 @@ def make_hostile_tree() -> Path:
     with contextlib.suppress(OSError):
         (loop_parent / "self").symlink_to(loop_parent, target_is_directory=True)
 
-    # Invalid UTF-8 (a lone continuation byte, valid in no supported encoding's strict mode).
-    (root / "invalid.txt").write_bytes(b"\xff\xfe\x00bad")
+    # A UTF-16 mark and a cut character: valid in no supported encoding's strict mode.
+    (root / "invalid.txt").write_bytes(b"\xff\xfeb\x00a\x00d")
 
     # A file name containing a bidi override and a zero-width space (Trojan Source vectors).
     bidi_name = "re\u202eadme\u200b.txt"
