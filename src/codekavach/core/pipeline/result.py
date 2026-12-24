@@ -11,7 +11,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from codekavach.core.models import ScanStatus, StageStatus
 from codekavach.core.models.scan import StageResult
@@ -103,6 +103,24 @@ def failed_stages(runs: Iterable[StageRun]) -> tuple[str, ...]:
     return tuple(run.stage for run in runs if run.outcome in bad)
 
 
+_LIMIT_OF: Final = {
+    "limit_file_count": ("more files", "scan.max_files and ingest.max_files"),
+    "limit_total_bytes": ("more bytes", "scan.max_total_size_mb and ingest.max_total_bytes"),
+    "limit_file_size": ("a larger file", "scan.max_file_size_kb and ingest.max_file_size_bytes"),
+    "limit_archive_entries": ("more files", "scan.max_files and ingest.max_files"),
+    "limit_archive_ratio": ("a higher compression ratio", "ingest.max_archive_ratio"),
+    "limit_depth": ("deeper directories", "ingest.max_depth"),
+}
+
+
+def failure_cause(runs: Iterable[StageRun]) -> str:
+    """Why a run ended, when it was a limit the reader can change; empty for any other error."""
+    found = next((_LIMIT_OF[run.error_code] for run in runs if run.error_code in _LIMIT_OF), None)
+    if found is None:
+        return ""
+    return f"the target has {found[0]} than the settings allow ({found[1]})"
+
+
 def gaps(runs: Iterable[StageRun], failures: "Iterable[ItemFailure]") -> tuple[str, ...]:
     """What a scan did not look for: failed stages and engines that did not finish."""
     from codekavach.core.pipeline.items import engine_gaps  # noqa: PLC0415 - import cycle
@@ -140,6 +158,10 @@ class PipelineResult:
     def failed_stages(self) -> tuple[str, ...]:
         """Stages whose outcome is failed or timed out, in order."""
         return failed_stages(self.stage_runs)
+
+    def failure_cause(self) -> str:
+        """The limit that ended the run, in words; empty when it was something else."""
+        return failure_cause(self.stage_runs)
 
     def gaps(self) -> tuple[str, ...]:
         """What was not looked for: the failed stages and the engines that did not finish."""

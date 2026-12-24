@@ -101,3 +101,23 @@ def test_code_nobody_analysed_is_stated_by_the_command_and_the_report(tmp_path: 
         assert "1 larger than the file size limit" in text
         assert "switched off these external engines: semgrep-ce" in text
     assert "excluded by scan.include, scan.exclude" in report
+
+
+@pytest.mark.parametrize(
+    ("setting", "said"),
+    [
+        ("max_files = 1", "the target has more files than the settings allow (scan.max_files"),
+        ("max_total_size_mb = 1", "the target has more bytes than the settings allow (scan.max_t"),
+    ],
+)
+def test_a_scan_that_a_limit_ends_names_the_limit(setting: str, said: str, tmp_path: Path) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    for name in ("a.py", "b.py"):
+        (project / name).write_text("x = 1\n" * 100_000, encoding="utf-8")
+    (project / "codekavach.toml").write_text(f"[scan]\n{setting}\n", encoding="utf-8")
+    result = run_cli(["scan", str(project), "--no-llm", "--offline"], home=tmp_path / "home")
+    assert result.exit_code != 0
+    shown = " ".join(result.stderr.split())
+    assert said in shown
+    assert "scan.exclude" in shown

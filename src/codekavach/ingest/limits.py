@@ -55,6 +55,7 @@ class LimitExceededError(Exception):
     def __init__(self, kind: LimitKind, budget: int) -> None:
         self.kind = kind
         self.budget = budget
+        self.stage_code = f"limit_{kind.value}"
         super().__init__(f"ingest limit {kind.value!r} exceeded (budget {budget})")
 
 

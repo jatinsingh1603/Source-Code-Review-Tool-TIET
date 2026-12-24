@@ -380,7 +380,7 @@ class Orchestrator:
             elif isinstance(error, UndeclaredAccessError):
                 code = "undeclared_access"
             else:
-                code = "stage_exception"
+                code = getattr(error, "stage_code", "stage_exception")
         error_type = error_type_of(error)
         run = self._timed(info.name, outcome, timing, error_code=code, error_type=error_type)
         self._record(ctx, runs, run)

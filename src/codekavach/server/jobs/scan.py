@@ -880,7 +880,10 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
             raise ScanCancelled
         if outcome.result.status.value == "failed":
             failed = ", ".join(outcome.result.failed_stages()) or "unknown"
-            raise RuntimeError(f"the pipeline failed in stage {failed}")
+            cause = outcome.result.failure_cause()
+            raise RuntimeError(
+                f"the pipeline failed in stage {failed}{f': {cause}' if cause else ''}"
+            )
         _store(job, outcome, settings, project, paths, progress)
 
 

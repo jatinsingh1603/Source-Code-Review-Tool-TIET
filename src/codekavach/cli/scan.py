@@ -717,7 +717,14 @@ def execute_scan(
         report_cancelled(out, target, outcome, resumable=salt.kept)
     if status == "failed":
         failed = ", ".join(outcome.result.failed_stages()) or "unknown"
-        raise InternalError(f"the scan failed in stage {failed}", code="scan_failed")
+        cause = outcome.result.failure_cause()
+        raise InternalError(
+            f"the scan failed in stage {failed}{f': {cause}' if cause else ''}",
+            code="scan_failed",
+            hint="raise the lower of the limits, or leave directories out with scan.exclude"
+            if cause
+            else None,
+        )
     return to_cli_result(outcome)
 
 

@@ -15,10 +15,11 @@ from codekavach.core.models import ChangeSet, FileChange
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.events import WarningRaised
+from codekavach.core.pipeline.result import StageOutcome, StageRun, failure_cause
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.memory import InMemoryArtefactStore
-from codekavach.ingest.limits import LimitExceededError
+from codekavach.ingest.limits import LimitExceededError, LimitKind
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
 from codekavach.ingest.sources.base import UnsafeArchiveEntry, UnsupportedSource
@@ -296,3 +297,15 @@ def test_a_submodule_that_is_not_checked_out_is_recorded(tmp_path: Path) -> None
 
 def make_settings(**ingest: object) -> Settings:
     return Settings.model_validate({"ingest": ingest})
+
+
+def test_every_limit_that_can_end_a_scan_is_explained() -> None:
+    for kind in LimitKind:
+        if kind is LimitKind.PATH_LENGTH:  # leaves a file out, never ends the scan
+            continue
+        run = StageRun(
+            "ingest", StageOutcome.FAILED, error_code=LimitExceededError(kind, 7).stage_code
+        )
+        assert "than the settings allow (" in failure_cause((run,)), kind
+    other = StageRun("ingest", StageOutcome.FAILED, error_code="stage_exception")
+    assert failure_cause((other,)) == ""
