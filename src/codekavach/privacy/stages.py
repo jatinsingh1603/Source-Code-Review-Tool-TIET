@@ -171,6 +171,7 @@ from codekavach.privacy.sanitise import SanitiseError, Sanitiser
 from codekavach.privacy.slicing.base import SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
 from codekavach.privacy.slicing.discovery import DISCOVERY_ENGINE, plan_discovery
+from codekavach.privacy.slicing.forms import form_of
 from codekavach.privacy.slicing.index import ParseIndex
 from codekavach.privacy.slicing.metrics import ScanDisclosure, function_keys
 from codekavach.privacy.slicing.select import StrategySelector
@@ -721,7 +722,10 @@ class PrivacyPrepareStage:
             ctx.config,
             project_root=ctx.source_root,
             policy_file=ctx.policy_file,
-            protected=(protection or NO_PROTECTION).code_matcher(ast),  # type: ignore[arg-type]
+            protected=(protection or NO_PROTECTION).code_matcher(
+                ast,  # type: ignore[arg-type]
+                lambda path: path in files and form_of(path, files[path].language) is not None,
+            ),
         )
         decisions: list[PolicyDecisionRow] = []
         _, provider = ctx.config.llm.selected_provider()

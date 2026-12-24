@@ -155,6 +155,8 @@ $ codekavach privacy protect list
 
 **When something is wrong, nothing is sent.** A store that is damaged, was edited, belongs to another vault or was left behind in another state directory stops every request of the scan, with the reason `privacy_protected_unknown`. The findings of the rules are still reported. The provider is never told that something was kept back.
 
+**Configuration files and SQL.** A script inside a manifest or a function inside an SQL file cannot be compared. While code is registered, no finding in a file of these kinds is sent; the rules still report it. Registering values only does not have this effect.
+
 **What is not recognised.** A function under 60 tokens (roughly five to eight lines), code outside functions under 150 tokens, a file in a language without a grammar, and an algorithm that was written anew. Functions that the project's third-party files have too are left out when you register. Two functions of your own that do the same thing step by step count as copies, although nobody copied them. `privacy protect check` lists every file that would be kept back and why, before you scan. `privacy protect remove ID` ends a registration.
 
 On the server, an auditor or administrator does the same for a project under **Settings, Privacy policy**, or with the [REST API](../reference/rest-api.md#protected-content-of-a-project). The server keeps the hashes in its database under the organisation's data key, because every scan there has a vault of its own.

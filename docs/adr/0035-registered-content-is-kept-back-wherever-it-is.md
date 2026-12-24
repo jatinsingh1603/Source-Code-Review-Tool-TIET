@@ -31,7 +31,7 @@
 
 These numbers were set by comparing the functions of this repository with each other (842 files, about 5,000 functions, 12.7 million pairs from different files). About 120 pairs are over the threshold, and those looked at are functions that do the same thing step by step. A shorter run or a lower minimum let import blocks and tables match.
 
-**Where it applies.** The match is one more axis of the policy engine, `protected_content`. A file with a copy is never sent, or held to L4. Because every reader of code asks that engine, slices, stubs, context rounds, discovery and route tables follow without rules of their own. A file that has no usable syntax tree while code is registered counts as protected.
+**Where it applies.** The match is one more axis of the policy engine, `protected_content`. A file with a copy is never sent, or held to L4. Because every reader of code asks that engine, slices, stubs, context rounds, discovery and route tables follow without rules of their own. A file that has no usable syntax tree while code is registered counts as protected. That includes the configuration files and SQL that are sent without a tree ([ADR-0036](0036-configuration-files-are-sent-word-by-word.md)): a manifest can hold a script and SQL a function.
 
 **Values.** A value is reduced to its letters and digits in lower case and hashed with a key. The guard has an eighth scanner that finds a registered value in the finished request, written as registered or, at the edges of words, with other separators. Values under six letters and digits are refused, because they are easy to guess and match unrelated text.
 

@@ -161,6 +161,61 @@ def test_an_entry_as_l4_sends_facts_and_no_code(
     assert len(code) == 1  # the unrelated function only
 
 
+MANIFEST = """kind: ConfigMap
+apiVersion: v1
+metadata: {name: jobs}
+data:
+  price.py: |
+""" + "".join(f"    {line}\n" for line in PRICING.splitlines())
+POD = """apiVersion: v1
+kind: Pod
+metadata: {name: api}
+spec:
+  containers:
+    - name: api
+      image: python:latest
+      securityContext: {privileged: true}
+"""
+
+
+@pytest.mark.parametrize("level", ["L1", "L2", "L3"])
+def test_a_configuration_file_stays_while_code_is_registered(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, level: str
+) -> None:
+    """A script inside a manifest has no syntax tree, so nobody can say that it is no copy."""
+    root = write_project(
+        tmp_path, {"core/pricing.py": PRICING, "deploy/api.yaml": f"{POD}---\n{MANIFEST}"}
+    )
+    stages = (*context_scan.STAGES, "analyse-iac")
+
+    def sent() -> tuple[ContextScan, list[str]]:
+        provider = ScriptedProvider(script=[lambda _prompt: verdict(True)])
+        found = scan_with(monkeypatch, root, provider, overrides(level=level), stages=stages)
+        return found, [text for text in found.texts() if "kind: Pod" in text]
+
+    assert sent()[1]  # without a registration the manifest is reviewed
+    protect(root, "add", "core", "--label", "pricing engine")
+    found, manifests = sent()
+    assert not manifests
+    decided = rows(found)["deploy/api.yaml"]
+    assert decided.withheld and decided.block_code == "protected_content"
+
+
+@pytest.mark.parametrize("level", ["L1", "L2", "L3"])
+def test_a_registered_value_in_a_configuration_file_does_not_leave(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, level: str
+) -> None:
+    root = write_project(tmp_path, {"deploy/api.yaml": POD.replace("api}", "zephyr-tariff}")})
+    values = tmp_path / "values.txt"
+    values.write_text("Zephyr Tariff\n", encoding="utf-8")
+    protect(root, "add-values", str(values))
+    provider = ScriptedProvider(script=[lambda _prompt: verdict(True)])
+    stages = (*context_scan.STAGES, "analyse-iac")
+    found = scan_with(monkeypatch, root, provider, overrides(level=level), stages=stages)
+    assert rows(found)  # there was a finding to ask about
+    assert not re.search(r"zephyr|tariff", "\n".join(provider.prompts), re.IGNORECASE)
+
+
 def test_a_caller_and_a_context_round_do_not_reach_protected_code(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -274,7 +329,7 @@ def test_the_bundled_projects_hold_no_false_copy() -> None:
     for name in ("kavachbank", "shopfront", "ledgerly"):
         files = {f.path: f for f in discover(fixtures / name, settings)}
         trees[name] = LazyAst(fixtures / name, files, settings.parsing)
-    compared = 0
+    compared = read = 0
     for name, tree in trees.items():
         code = tuple(
             CodePrint(unit.tokens, unit.prints)
@@ -292,8 +347,13 @@ def test_the_bundled_projects_hold_no_false_copy() -> None:
             match = CodeMatcher(store, KEY, files_)
             for path in files_:
                 compared += 1
-                assert match(path) == (), (name, other, path)
-    assert compared > 50
+                hits = match(path)
+                if files_.get(path) is None:  # kept back unread, and never called a copy
+                    assert all(hit.reason == "not_compared" for hit in hits), path
+                    continue
+                read += 1
+                assert hits == (), (name, other, path)
+    assert compared > 50 and read > 25
 
 
 def test_a_file_without_a_syntax_tree_is_kept_back() -> None:

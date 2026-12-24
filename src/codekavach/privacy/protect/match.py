@@ -28,6 +28,7 @@ from typing import Any, ClassVar, Final, Literal, Self
 from codekavach.core.log import get_logger
 from codekavach.core.models import DataClassification
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.ingest.langdetect import detect_language
 from codekavach.parsing.models import ParsedFile
 from codekavach.privacy.protect.fingerprint import Unit, units_of
 from codekavach.privacy.protect.store import (
@@ -39,6 +40,7 @@ from codekavach.privacy.protect.store import (
     path_hash,
 )
 from codekavach.privacy.protect.values import ValueMatcher
+from codekavach.privacy.slicing.forms import form_of
 
 _log = get_logger("codekavach.privacy.protect")
 THRESHOLD: Final = 0.6
@@ -60,14 +62,24 @@ class ProtectedHit:
     share: float = 1.0  # how much of the smaller function is the same
 
 
+def _treeless_by_name(path: str) -> bool:
+    return form_of(path, detect_language(path, b"")) is not None
+
+
 class CodeMatcher:
     """The protected-content verdict of each file, computed once per file."""
 
     def __init__(
-        self, store: ProtectStore, key: ProtectKey, files: Mapping[str, ParsedFile]
+        self,
+        store: ProtectStore,
+        key: ProtectKey,
+        files: Mapping[str, ParsedFile],
+        treeless: Callable[[str], bool] | None = None,
     ) -> None:
         self._key = key
         self._files = files
+        # What can be sent and has no syntax tree to compare.
+        self._treeless = treeless or _treeless_by_name
         self._print_key = key.part("code")
         self._entries = tuple(entry for entry in store.entries if entry.kind == "code")
         self._sizes: list[tuple[int, int]] = []  # of each function: its entry and its prints
@@ -102,7 +114,9 @@ class CodeMatcher:
         }
         try:
             parsed = self._files.get(path)
-            if parsed is not None:  # a file that was not parsed is never cut into a payload
+            if parsed is None and self._treeless(path):
+                raise ValueError("no syntax tree")  # a manifest can hold a script, SQL a function
+            if parsed is not None:  # any other file without a parse is never cut into a payload
                 if parsed.tree is None:
                     raise ValueError("no syntax tree")
                 for unit in units_of(parsed, self._print_key):
@@ -157,10 +171,14 @@ class Protection:
         return cls(ProtectStore.load(path, key), key)
 
     def code_matcher(
-        self, files: Mapping[str, ParsedFile]
+        self, files: Mapping[str, ParsedFile], treeless: Callable[[str], bool] | None = None
     ) -> Callable[[str], tuple[ProtectedHit, ...]]:
-        """The verdict per file over the parsed ``files``."""
-        return CodeMatcher(self.store, self.key, files)
+        """The verdict per file over the parsed ``files``.
+
+        ``treeless`` says which other files a payload can be made of; without it their names do.
+        Nothing can be compared in them, so they are kept back while code is registered (I4).
+        """
+        return CodeMatcher(self.store, self.key, files, treeless)
 
     def matches(self, files: Mapping[str, ParsedFile]) -> list[dict[str, Any]]:
         """Every hit in ``files`` in the form that people are shown. Local only."""
