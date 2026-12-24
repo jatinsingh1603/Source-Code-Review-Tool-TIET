@@ -600,7 +600,7 @@ def test_health_network_follows_the_default_provider_at_once(
 ) -> None:
     client = server[0]
     assert client.get(f"{API}/health").json()["network"] == "offline"
-    remote = {"default_provider": "agentrouter", "default_model": "gpt-5.6-sol"}
+    remote = {"default_provider": "agentrouter", "default_model": "deepseek-v4.1-flash"}
     assert client.put(f"{API}/settings", json=remote, headers=admin).status_code == 200
     assert client.get(f"{API}/health").json()["network"] == "online"
     local = {"default_provider": "mock", "default_model": "mock-1"}

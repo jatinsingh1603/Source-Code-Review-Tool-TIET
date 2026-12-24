@@ -5,6 +5,7 @@ process itself: its arguments, variables, working directory, files and standard 
 """
 
 import os
+import tempfile
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -304,7 +305,7 @@ def test_a_private_directory_inside_the_project_is_refused(
     tool = write_command(tmp_path / "bin", "tool", prints("answer"))
     project = tmp_path / "repo"
     project.mkdir()
-    monkeypatch.setattr(command_module.tempfile, "tempdir", str(project))
+    monkeypatch.setattr(tempfile, "tempdir", str(project))
     result, _, _ = ask(configured({"command": [str(tool)]}), tmp_path / "state", project=project)
     assert result.refusal == "command_workspace_not_private"
     assert read_runs(tool.parent) == [] and list(project.iterdir()) == []

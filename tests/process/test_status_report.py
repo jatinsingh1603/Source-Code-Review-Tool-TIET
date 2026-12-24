@@ -366,8 +366,7 @@ def test_unexpected_answers_are_reported(
 # lint exemption
 
 
-# The maintainer-only AgentRouter live check sends a synthetic snippet, never project code.
-NETWORK_TOOLS = ("llm_live_check.py", "status_report.py")
+NETWORK_TOOLS = ("status_report.py",)
 
 
 def test_only_this_tool_is_exempt_from_the_network_import_ban() -> None:

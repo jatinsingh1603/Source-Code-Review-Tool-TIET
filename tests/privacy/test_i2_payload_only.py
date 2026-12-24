@@ -31,6 +31,7 @@ EXTRA: dict[str, dict[str, Any]] = {
     "litellm": {"base_url": "https://llm.example.org"},
     "vertex": {"options": {"project": "proj", "location": "europe-west4"}},
     "bedrock": {"region": "eu-west-1"},
+    "cli-bridge": {"command": ["tool"]},
 }
 
 
@@ -134,7 +135,9 @@ def test_a_request_built_again_holds_the_same_payload_and_hides_none_of_it(kind:
     for request in built:
         assert (request.payload_hash, request.url) == (payload.payload_hash, first.url)
         assert request.candidate_id == str(payload.candidate_id)
-        assert all(json.dumps(line)[1:-1] in request.body.decode("utf-8") for line in lines)
+        # JSON over HTTP, or the prompt itself for a command
+        written = [line if kind == "cli-bridge" else json.dumps(line)[1:-1] for line in lines]
+        assert all(line in request.body.decode("utf-8") for line in written)
         assert not any(line in text for line in lines for text in request.static_text)
 
 

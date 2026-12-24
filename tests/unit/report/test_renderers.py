@@ -179,20 +179,22 @@ def test_the_pdf_fetcher_refuses_every_url() -> None:
 
 
 def test_a_scan_without_a_recorded_provider_takes_it_from_the_ledger() -> None:
-    ledger = LedgerSummary(entries=3, provider="agentrouter", model="gpt-5.6-sol")
+    ledger = LedgerSummary(entries=3, provider="agentrouter", model="deepseek-v4.1-flash")
     doc = build_report_document(
         make_scan(provider=None, model=None), (make_finding(),), None, ledger
     )
     attestation = doc.privacy_attestation
     assert attestation is not None
-    assert (attestation.provider, attestation.model) == ("agentrouter", "gpt-5.6-sol")
+    assert (attestation.provider, attestation.model) == ("agentrouter", "deepseek-v4.1-flash")
     assert not attestation.provider_is_local
     assert all("No live language model" not in item.statement for item in doc.limitations)
 
 
 def test_a_builtin_remote_preset_missing_from_the_settings_is_attested_as_remote() -> None:
     doc = build_report_document(
-        make_scan(provider="agentrouter", model="gpt-5.6-sol"), (make_finding(),), Settings()
+        make_scan(provider="agentrouter", model="deepseek-v4.1-flash"),
+        (make_finding(),),
+        Settings(),
     )
     assert doc.privacy_attestation is not None
     assert not doc.privacy_attestation.provider_is_local

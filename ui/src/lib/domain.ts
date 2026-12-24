@@ -62,6 +62,8 @@ const BUILT_IN_NAMES: Record<string, string> = {
   mock: "Mock (offline)",
   replay: "Replay (recorded answers)",
   agentrouter: "AgentRouter (OpenAI Responses)",
+  agentrouter_claude: "AgentRouter through Claude Code",
+  agentrouter_codex: "AgentRouter through Codex CLI",
   openai: "OpenAI",
   anthropic: "Anthropic",
   gemini: "Google Gemini",

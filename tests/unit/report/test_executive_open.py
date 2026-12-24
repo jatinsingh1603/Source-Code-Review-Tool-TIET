@@ -39,6 +39,6 @@ def test_a_live_run_names_model_assisted_triage() -> None:
     facts = AggregatedFacts(total=3, by_severity=(("high", 3),))
     blocks = executive_summary(
         facts, (), (), client="Acme", project="KavachBank", period="in November",
-        provider="agentrouter", model="gpt-5.6-sol",
+        provider="agentrouter", model="deepseek-v4.1-flash",
     )  # fmt: skip
     assert "model-assisted triage" in " ".join(blocks[0].paragraphs)

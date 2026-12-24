@@ -68,7 +68,7 @@ it). Without them the scan still runs; the coverage notes say which code went un
 
 ## Using a real model
 
-The `agentrouter` provider calls the AgentRouter gateway (model `gpt-5.6-sol`). Put the key in the environment, never in a file inside the repository:
+The `agentrouter` provider calls the AgentRouter gateway (model `deepseek-v4.1-flash` unless you name another). Put the key in the environment, never in a file inside the repository:
 
 ```console
 $ export CODEKAVACH_AGENTROUTER_API_KEY=...        # or add it to .env for compose

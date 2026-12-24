@@ -105,6 +105,7 @@ def test_the_attestation_says_what_a_command_can_do(
     done = scan(monkeypatch, write_project(tmp_path), bridge(tool))
     record = done.outcome.scan.model_copy(update={"provider": "tool"})  # as the report stage does
     document = build_report_document(record, [done.finding()], done.settings, None)
+    assert document.privacy_attestation is not None
     shown = document.privacy_attestation.model_dump_json()
     text = build_attestation(done.outcome.state_dir, done.scan_id, done.settings).attestation_text
     for said in (shown, text):
@@ -118,9 +119,11 @@ def test_the_summary_runs_no_program_of_the_project(
     tool = write_command(tmp_path / "bin", "tool", ANSWER)
     root = write_project(tmp_path)
     done = scan(monkeypatch, root, bridge(tool))
+    summary = done.outcome.scan.summary
+    assert summary is not None
     for project, runs in ((tool.parent, 1), (root, 2)):
         request_model_summary(
-            done.outcome.scan.summary,
+            summary,
             [],
             settings=done.settings,
             state_dir=done.outcome.state_dir,

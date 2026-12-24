@@ -39,7 +39,7 @@ Environment:
 | `CODEKAVACH_<SECTION>__<KEY>` | Passed to every scan's configuration, as for the CLI (providers, vault key source). |
 | `CODEKAVACH_AGENTROUTER_API_KEY` and other provider key variables | Read by the provider adapters when a scan uses them, unless its organisation saved a key of its own (`PUT /providers/{id}/key`); the server stores only references to them. |
 
-To scan with the AgentRouter gateway (OpenAI Responses API, model `gpt-5.6-sol`), either export
+To scan with the AgentRouter gateway (OpenAI Responses API, model `deepseek-v4.1-flash`), either export
 `CODEKAVACH_AGENTROUTER_API_KEY` before starting the server or store a reference in the settings:
 
 ```bash

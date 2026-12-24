@@ -142,7 +142,8 @@ def test_a_failed_command_is_unavailable_and_never_retried(client: str | None) -
         adapter.parse(raw)
     assert b"secret.py" not in raw.body
     failed = Dispatch("answered", status=COMMAND_FAILED_STATUS, body=b"")
-    fake, sleeps = FakeSession(failed), []
+    fake = FakeSession(failed)
+    sleeps: list[float] = []
     result = send(managed(fake, sleeps), adapter.prepare(TASK, make_payload()))
     assert (result.status, fake.calls, sleeps) == (COMMAND_FAILED_STATUS, 1, [])
 

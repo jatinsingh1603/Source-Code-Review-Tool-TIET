@@ -539,7 +539,7 @@ def test_switching_the_default_provider_back_drops_the_old_model(
 ) -> None:
     """The fallback to Mock must not keep the remote model, or Mock scans record its name."""
     client = server[0]
-    remote = {"default_provider": "agentrouter", "default_model": "gpt-5.6-sol"}
+    remote = {"default_provider": "agentrouter", "default_model": "deepseek-v4.1-flash"}
     assert client.put("/api/v1/settings", json=remote, headers=admin).status_code == 200
     # As the dashboard sends it: Mock has no model, so the field is null.
     back = client.put(
@@ -553,7 +553,7 @@ def test_switching_the_default_provider_back_drops_the_old_model(
     # Other fields leave the model alone.
     client.put("/api/v1/settings", json=remote, headers=admin)
     kept = client.put("/api/v1/settings", json={"org_name": "Thapar"}, headers=admin).json()
-    assert kept["default_model"] == "gpt-5.6-sol"
+    assert kept["default_model"] == "deepseek-v4.1-flash"
     client.put("/api/v1/settings", json={"default_provider": "mock"}, headers=admin)
 
 
