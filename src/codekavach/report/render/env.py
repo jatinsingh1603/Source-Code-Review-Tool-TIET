@@ -207,7 +207,8 @@ SVG_ELEMENTS: Final = frozenset(
     }
 )
 _XML_DECLARATION = re.compile(r"^\s*<\?xml[^<>]*\?>")
-_URL = re.compile(r"url\(\s*([^)]*)\)", re.IGNORECASE)
+# A closing bracket is optional: a browser also follows ``url(`` that the value never closes.
+_URL = re.compile(r"url\(([^)]*+)\)?", re.IGNORECASE)
 
 
 def _refuse(reason: str) -> RenderError:

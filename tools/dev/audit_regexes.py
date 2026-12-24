@@ -464,7 +464,10 @@ class _Interrupted(Exception):  # noqa: N818 - a control-flow signal, not an err
 
 @contextlib.contextmanager
 def _deadline(seconds: float) -> Iterator[bool]:
-    """Interrupt the block after ``seconds``; yields whether an interval timer is available."""
+    """Interrupt the block after ``seconds`` of processor time; yields whether that is possible.
+
+    Processor time, because a busy machine must not turn a fast pattern into a slow one.
+    """
     usable = hasattr(signal, "setitimer") and threading.current_thread() is threading.main_thread()
     if not usable:
         yield False
@@ -473,15 +476,15 @@ def _deadline(seconds: float) -> Iterator[bool]:
     def expire(_signum: int, _frame: object) -> None:
         raise _Interrupted
 
-    previous_handler = signal.signal(signal.SIGALRM, expire)
-    previous_timer = signal.setitimer(signal.ITIMER_REAL, seconds)
+    previous_handler = signal.signal(signal.SIGVTALRM, expire)
+    previous_timer = signal.setitimer(signal.ITIMER_VIRTUAL, seconds)
     try:
         yield True
     finally:
-        signal.setitimer(signal.ITIMER_REAL, 0)
-        signal.signal(signal.SIGALRM, previous_handler)
+        signal.setitimer(signal.ITIMER_VIRTUAL, 0)
+        signal.signal(signal.SIGVTALRM, previous_handler)
         if previous_timer[0]:
-            signal.setitimer(signal.ITIMER_REAL, *previous_timer)
+            signal.setitimer(signal.ITIMER_VIRTUAL, *previous_timer)
 
 
 def timed_worst_case(
@@ -495,7 +498,7 @@ def timed_worst_case(
     compiled = re.compile(pattern, flags)
     worst = Timing(0.0, 0, interrupted=False)
     for probe in _probes(pattern, flags, length):
-        started = time.perf_counter()
+        started = time.process_time()
         try:
             with _deadline(budget_ms / 1000) as timed:
                 if not timed:
@@ -504,7 +507,7 @@ def timed_worst_case(
                     pass
         except _Interrupted:
             return Timing(budget_ms, len(probe), interrupted=True)
-        elapsed = (time.perf_counter() - started) * 1000
+        elapsed = (time.process_time() - started) * 1000
         if elapsed > worst.worst_ms:
             worst = Timing(elapsed, len(probe), interrupted=False)
     return worst

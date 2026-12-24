@@ -304,7 +304,7 @@ AMBIGUOUS_EXTENSIONS: Final[Mapping[str, tuple[Language, ...]]] = MappingProxyTy
 )
 
 _SHEBANG = re.compile(rb"#![ \t]*(\S+)(?:[ \t]+(.*))?")
-_VERSION_SUFFIX = re.compile(r"[0-9][0-9.]*$")
+_VERSION_SUFFIX = re.compile(r"(?<![0-9.])[0-9.]++$")
 _ENV_FLAG = re.compile(r"^(-\S*|\w+=\S*)$")
 _EMACS_MODE = re.compile(r"-\*-.*?\bmode:\s*([A-Za-z0-9_+#.-]+)", re.IGNORECASE)
 _EMACS_BARE = re.compile(r"-\*-\s*([A-Za-z0-9_+#.-]+)\s*-\*-")

@@ -41,7 +41,7 @@ from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 _IDENT: Final = re.compile(r"[^\W\d]\w{2,}")
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 _HEADER: Final = re.compile(r"^.*\bcodekavach[ _]payload L[0-4]\b.*$", re.M)
-_FILE_LABEL: Final = re.compile(r"^\s*(?:#|//|--|/\*|<!--)\s*file_\d+\b.*$", re.M)
+_FILE_LABEL: Final = re.compile(r"^[ \t]*+(?:#|//|--|/\*|<!--)[ \t]*+file_\d++\b.*$", re.M)
 # The compound words a stub comment is written in (``cross_file``): the tool's, not the project's.
 _STUB_WORDS: Final = frozenset(word for word in PAYLOAD_VOCABULARY if "_" in word)
 MIN_NAME: Final = 4

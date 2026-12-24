@@ -84,7 +84,7 @@ _METHOD: Final = re.compile(
     r"class \$\w+\((?P<base>[\w.$]+)\):\s*\n\s*(?:async )?def (?P<name>[\w$]+)\("
 )
 _SIGNATURE: Final = re.compile(r"(?:function|def) \$\w+\((?P<params>[^()]*)\)")
-_REGISTERED: Final = re.compile(r"(?P<callee>[\w.$]+)\((?P<args>[^()]*)\)")
+_REGISTERED: Final = re.compile(r"(?<![\w.$])(?P<callee>[\w.$]++)\((?P<args>[^()]*+)\)")
 _DECORATED_PARAMETER: Final = re.compile(r"@(?P<name>\w+)\(\.\.\.\) \$\w+")
 _DECORATOR_ROUTE: Final = re.compile(
     r"""^[^(]*\(\s*(?:\w+\s*=\s*)?[rbuRBU]{0,2}(['"`])(?P<route>.*?)\1""", re.DOTALL
@@ -96,9 +96,10 @@ _BRACE: Final = re.compile(
     r"\{(?P<name>[A-Za-z_]\w*)(?::(?P<type>(?:[^{}]|\{[^{}]{0,50}\}){0,200}))?\}"
 )
 _GROUP: Final = re.compile(r"\(\?P<(?P<name>[A-Za-z_]\w*)>")
-_CALL_NAME: Final = re.compile(r"([A-Za-z_]\w*)\s*\(")
+_CALL_NAME: Final = re.compile(r"\b([A-Za-z_]\w*+)\s*+\(")
 _DEPENDENCY: Final = re.compile(
-    r"\b(?P<mark>[A-Za-z_]\w*)\(\s*(?:dependency\s*=\s*)?(?P<name>[A-Za-z_][\w.]*)?\s*[,)]"
+    r"\b(?P<mark>[A-Za-z_]\w*+)\(\s*+(?:dependency\s*+=\s*+)?"
+    r"(?:(?P<name>[A-Za-z_][\w.]*+)\s*+)?[,)]"
 )
 _ARGUMENT: Final = re.compile(r"\(\s*[^\s)]")
 _WORD: Final = re.compile(r"\w+")

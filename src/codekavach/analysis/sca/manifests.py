@@ -112,7 +112,7 @@ def _licence_ids(value: Any) -> tuple[str, ...]:
     if not value:
         return ()
     if isinstance(value, str):
-        parts = re.split(r"\s+(?:OR|AND)\s+|[()]", value)
+        parts = re.split(r"(?<!\s)\s++(?:OR|AND)\s++|[()]", value)
         return tuple(p.strip() for p in parts if p.strip())
     if isinstance(value, dict):
         return _licence_ids(value.get("type"))
@@ -322,7 +322,7 @@ def parse_package_json(path: str, text: str) -> list[Dependency]:
         ("peerDependencies", "peer"),
     ):
         for name, rng in (data.get(section) or {}).items():
-            exact = re.fullmatch(r"v?\d+\.\d+\.\d+(?:[-+][\w.]+)?", str(rng))
+            exact = re.fullmatch(r"v?\d++\.\d++\.\d++(?:[-+][\w.]+)?", str(rng))
             out.append(
                 _dep(
                     "npm",
@@ -695,7 +695,7 @@ def parse_composer_json(path: str, text: str) -> list[Dependency]:
         for name, rng in (data.get(section) or {}).items():
             if name == "php" or name.startswith(("ext-", "lib-")):
                 continue
-            exact = re.fullmatch(r"v?\d+\.\d+\.\d+", str(rng))
+            exact = re.fullmatch(r"v?\d++\.\d++\.\d++", str(rng))
             out.append(
                 _dep("Packagist", name, str(rng).lstrip("v") if exact else "", path,
                      direct=True, scope=scope, declared=str(rng),

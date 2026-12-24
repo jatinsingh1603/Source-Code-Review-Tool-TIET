@@ -119,7 +119,7 @@ _MAX_ERROR_STRINGS: Final = 200
 # the client's code, which may itself talk about models, filters and token limits.
 _ECHOES: Final = frozenset({"input", "ctx", "body", "request"})
 # An identifier that differs between two answers with the same message.
-_REQUEST_ID: Final = re.compile(r"\b(?=[\w-]*\d)[\w-]{12,}\b")
+_REQUEST_ID: Final = re.compile(r"(?<![\w-])(?=[\w-]*\d)[\w-]{12,}+")
 # The words in which a refusal states the largest output the model gives: Anthropic ("max_tokens:
 # 8192 > 4096, which is ..."), OpenAI ("supports at most 4096 completion tokens"), Bedrock ("exceeds
 # the model limit of 4096").

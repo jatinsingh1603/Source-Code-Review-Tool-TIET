@@ -1,0 +1,1 @@
+Twelve text patterns no longer slow down on crafted input, such as a very long run of blanks or letters. A drawing in a report is also refused when it refers to an outside address through a `url(` that is never closed.

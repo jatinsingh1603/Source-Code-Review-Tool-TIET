@@ -228,8 +228,8 @@ def generalise_number(value: str, context: NumberContext) -> str:
 
 
 _RADIX: Final = ("0x", "0o", "0b")
-_INTEGER_SUFFIX: Final = re.compile(r"[uUlLnN]+$")
-_DECIMAL_SUFFIX: Final = re.compile(r"[A-Za-z]+$")
+_INTEGER_SUFFIX: Final = re.compile(r"(?<![uUlLnN])[uUlLnN]++$")
+_DECIMAL_SUFFIX: Final = re.compile(r"(?<![A-Za-z])[A-Za-z]++$")
 
 
 def _is_c_octal(core: str) -> bool:

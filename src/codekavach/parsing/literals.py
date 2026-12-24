@@ -82,7 +82,7 @@ _REGEX_CALLEES = frozenset(
     *("preg_split", "preg_grep"),
 }
 _REGEX_METHOD = ".matches"  # ``value.matches("[a-z]+")`` of Java and Kotlin
-_OWNER_AND_NAME = re.compile(r"(?:new\s+)?(?:[\w$]+\.)?[\w$:]+$")
+_OWNER_AND_NAME = re.compile(r"(?:new\s{1,8})?(?:[\w$]{1,64}\.)?[\w$:]{1,64}$")
 
 
 @dataclass(frozen=True, slots=True)

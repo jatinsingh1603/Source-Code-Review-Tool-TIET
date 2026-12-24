@@ -232,6 +232,7 @@ def test_embed_svg_accepts_the_report_charts() -> None:
         '<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:red"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://example.invalid/x#y"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(https://example.invalid)"/></svg>',
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="url(https://example.invalid"/></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:x()"><text>x</text></a></svg>',
         '<svg xmlns="http://www.w3.org/2000/svg"><image href="x.png"/></svg>',
         '<!DOCTYPE svg [<!ENTITY e "x">]><svg xmlns="http://www.w3.org/2000/svg">&e;</svg>',
