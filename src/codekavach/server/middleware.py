@@ -10,8 +10,8 @@ CSP that allows their own scripts and styles only; no policy names another host.
 Request bodies above the limit are refused with 413 before they are read; a body sent without
 ``Content-Length`` (chunked) is counted as it arrives and refused once it passes the same limit.
 The limit is ``MAX_JSON_BYTES``; only the routes that take a file (``UPLOAD_PATH``) accept a body
-as large as the upload limit, and only from a caller who is signed in, because a file is stored
-before the route's own checks run.
+as large as the upload limit, and the list of values to protect one of ``MAX_VALUES_BYTES``. Both
+only from a caller who is signed in, because a file is stored before the route's own checks run.
 API requests are rate limited per caller and per client address
 (``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
 ``Retry-After``. The query of a sign-in callback is redacted from the access log, and so is an
@@ -103,6 +103,9 @@ def install_log_redaction() -> None:
 MAX_JSON_BYTES: Final = 1024 * 1024
 FORM_ALLOWANCE: Final = 1024 * 1024  # what the form around an uploaded file may add
 UPLOAD_PATH: Final = re.compile(r"/api/v1/projects/[^/]+/(?:upload|sarif)/?")
+# A list of up to 50,000 values to protect (``ProtectValuesBody``) is JSON, but not a small one.
+VALUES_PATH: Final = re.compile(r"/api/v1/projects/[^/]+/protected/values/?")
+MAX_VALUES_BYTES: Final = 8 * 1024 * 1024
 
 
 class BodyLimit:
@@ -176,6 +179,15 @@ def _signed_in(request: Request) -> bool:
         return authenticate_token(session, token) is not None
 
 
+def _body_limit(request: Request, max_upload_bytes: int) -> int:
+    """The largest body this route accepts; past ``MAX_JSON_BYTES`` only from a signed-in caller."""
+    if request.method == "POST" and UPLOAD_PATH.fullmatch(request.url.path):
+        return max_upload_bytes + FORM_ALLOWANCE
+    if request.method == "POST" and VALUES_PATH.fullmatch(request.url.path):
+        return MAX_VALUES_BYTES
+    return MAX_JSON_BYTES
+
+
 def _refused(
     request: Request, status: int, code: str, message: str, headers: dict[str, str] | None = None
 ) -> JSONResponse:
@@ -204,12 +216,10 @@ def install_middleware(app: FastAPI, *, max_upload_bytes: int) -> None:
         if wait is not None:
             return _refused(request, 429, "rate_limited", "too many requests",
                             {"Retry-After": str(int(wait) + 1)})  # fmt: skip
-        limit = MAX_JSON_BYTES
-        if request.method == "POST" and UPLOAD_PATH.fullmatch(request.url.path):
-            if not await run_in_threadpool(_signed_in, request):
-                return _refused(request, 401, "unauthenticated", "authentication required",
-                                {"WWW-Authenticate": "Bearer"})  # fmt: skip
-            limit = max_upload_bytes + FORM_ALLOWANCE
+        limit = _body_limit(request, max_upload_bytes)
+        if limit > MAX_JSON_BYTES and not await run_in_threadpool(_signed_in, request):
+            return _refused(request, 401, "unauthenticated", "authentication required",
+                            {"WWW-Authenticate": "Bearer"})  # fmt: skip
         request.state.max_body_bytes = limit
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > limit:

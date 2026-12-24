@@ -133,6 +133,10 @@ Not fixed:
   it. The server warns at each start and under Admin, System; the
   [deployment guide](guide/deploy.md#keep-the-keys-away-from-the-data) says how to keep both
   elsewhere and how to have the server refuse to start otherwise.
+- **The server key cannot be replaced (low).** The data key of each organisation is sealed under it.
+  A server that starts with another server key opens none of the provider keys and none of the
+  registered content that were stored before, and there is no command that seals them again. Keep the
+  key; after a leak, replace the provider keys at the providers.
 - **An account that has not signed in since the upgrade keeps its cheaper password hash (low).**
   Passwords are stored with scrypt N=2^15, r=8, p=3, one of the settings the OWASP password storage
   guidance lists as equivalent. Earlier builds used N=2^14, p=1; such a hash is replaced when

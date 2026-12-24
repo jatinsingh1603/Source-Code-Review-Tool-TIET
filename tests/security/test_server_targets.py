@@ -39,6 +39,7 @@ FIELDS: Final[dict[str, tuple[str, str]]] = {
     "SourceBody.ref": (HERE, "test_a_ref_is_never_an_option_of_git"),
     "SourceBody.path": (HERE, "test_a_directory_on_the_server_is_not_the_servers_own"),
     "ScanCreate.diff_ref": (HERE, "test_a_ref_is_never_an_option_of_git"),
+    "ProtectCodeBody.path": (HERE, "test_a_path_in_a_question_opens_no_file"),
     "ProviderDefinitionBody.endpoint": (HERE, "test_a_provider_address_inside_is_refused"),
     "NewProviderBody.endpoint": (HERE, "test_a_provider_address_inside_is_refused"),
     "ProviderTermsBody.docs_url": (HERE, "test_a_link_to_terms_is_a_web_page"),
@@ -330,6 +331,17 @@ def test_a_path_in_a_question_opens_no_file(client: TestClient, path: str) -> No
         answer = client.get(url, params={"path": path})
         assert answer.status_code < 500, answer.text
         assert "root:" not in answer.text
+    project = _project(client, type="upload").json()["id"]
+    code = client.post(f"{API}/projects/{project}/protected/code", json={"path": path})
+    # The last two are odd names inside the project, which has no scan to look in yet.
+    assert _code(code) == ("invalid_path" if path in OUTSIDE[:2] else "no_scan")
+
+
+def test_trace_is_not_answered(client: TestClient) -> None:
+    for path in ("/", f"{API}/healthz", f"{API}/projects"):
+        answer = client.request("TRACE", path, headers={"X-Probe": MARKER})
+        assert answer.status_code in {404, 405}, path
+        assert MARKER not in answer.text
 
 
 def test_a_name_in_an_address_opens_no_file(client: TestClient) -> None:

@@ -1,0 +1,1 @@
+Two security documents for whoever signs off a server: a review against the 253 items of levels 1 and 2 of the OWASP ASVS 5.0.0, with what does not pass, and a page on where each secret is kept and what is encrypted.

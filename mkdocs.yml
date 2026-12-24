@@ -218,6 +218,8 @@ nav:
       - Threat model: THREAT_MODEL.md
       - Security: security/index.md
       - Hostile input review: security/hostile-input-review.md
+      - Server review: security/server-review.md
+      - Secrets at rest: security/secrets-at-rest.md
       - Dependency policy: security/dependency-policy.md
       - Release sign-off: security/release-signoff.md
       - Writing rules: developer/writing-rules.md

@@ -145,6 +145,16 @@ tenant:
   POST /api/v1/projects/{project_id}/sarif: {permission: "project:write", probes: [{upload: true}]}
   DELETE /api/v1/projects/{project_id}/sarif/{tool}: {permission: "project:write"}
   POST /api/v1/projects/{project_id}/scans: {permission: "scan:run"}
+  GET /api/v1/projects/{project_id}/protected: {permission: "privacy:read_ledger"}
+  GET /api/v1/projects/{project_id}/protected/check: {permission: "privacy:read_ledger"}
+  POST /api/v1/projects/{project_id}/protected/code:
+    permission: privacy:protect
+    probes: [{body: {path: src}}]
+  POST /api/v1/projects/{project_id}/protected/values:
+    permission: privacy:protect
+    probes: [{body: {values: "a-value-of-somebody-else"}}]
+  DELETE /api/v1/projects/{project_id}/protected: {permission: "privacy:protect"}
+  DELETE /api/v1/projects/{project_id}/protected/{entry_id}: {permission: "privacy:protect"}
 
   # --- scans, their ledger and reports ---
   GET /api/v1/scans/{scan_id}: {permission: read}

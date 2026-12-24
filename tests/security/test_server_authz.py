@@ -27,13 +27,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from starlette.routing import Mount, Route, WebSocketRoute
 
+from codekavach.privacy.protect.register import register_values
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.vault.keys import KeySource, SecretBytes
 from codekavach.privacy.vault.lifecycle import confirmation_token
 from codekavach.privacy.vault.salt import vault_path
 from codekavach.privacy.vault.store import Vault
-from codekavach.server import audit
+from codekavach.server import audit, protected
 from codekavach.server.app import create_app
 from codekavach.server.auth.passwords import hash_password
 from codekavach.server.auth.tokens import issue_api_token, issue_token
@@ -204,6 +205,12 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
         session.merge(SettingRow(key=SETTINGS_KEY, value={"org_name": mark}))
     store_provider_key(session, tenant=org, provider_id=ids["provider"], api_key="sk-victim-key",
                        server_key=state.server_key())  # fmt: skip
+    session.flush()
+    project = session.get_one(Project, ids["project"])
+    protection = protected.read(session, state, project)
+    entry = register_values([(1, f"value-of-{mark}")], key=protection.key, label=mark).entry
+    protected.write(project, protection, protection.store.adding(entry))
+    ids["protected"] = entry.id
     # A provider this organisation alone can use, because it alone saved a key for it.
     store_provider_key(session, tenant=org, provider_id="gemini", api_key="sk-victim-key",
                        server_key=state.server_key(), model=mark)  # fmt: skip
@@ -434,7 +441,7 @@ def _request(server: Server, caller: Caller, rule: Rule, probe: dict[str, Any],
     path = {"project_id": "{project}", "scan_id": "{scan}", "finding_id": "{finding}",
             "user_id": "{user}", "token_id": "{token}", "view_id": "{view}",
             "tenant_id": "{org}", "provider_id": "{provider}", "seq": "1", "fmt": "html",
-            "tool": "semgrep", "check_id": "{check}",
+            "tool": "semgrep", "check_id": "{check}", "entry_id": "{protected}",
             **(probe.get("path") or {})}  # fmt: skip
     url = _fill(re.sub(r"\{(\w+)\}", lambda m: str(path[m[1]]), rule.path), ids)
     options: dict[str, Any] = {"params": _fill(probe.get("query") or {}, ids)}

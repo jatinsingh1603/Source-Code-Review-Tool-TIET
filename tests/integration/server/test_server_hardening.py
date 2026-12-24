@@ -111,6 +111,12 @@ def test_only_the_upload_routes_take_a_large_body(client: TestClient) -> None:
     assert client.post(url, files=archive).status_code == 401
     bad = {"Authorization": "Bearer ck_invalid"}
     assert client.post(url, files=archive, headers=bad).status_code == 401
+    # A long list of values to protect is read too: it is past the JSON limit on purpose.
+    values = f"{API}/projects/{project}/protected/values"
+    many = {"values": "\n".join(f"synthetic-account-{n:040d}" for n in range(30_000))}
+    assert len(many["values"]) > MAX_JSON_BYTES
+    assert client.post(values, json=many, headers=admin).status_code == 201
+    assert client.post(values, json=many).status_code == 401
 
 
 def test_the_large_limit_covers_exactly_the_routes_that_take_a_file(client: TestClient) -> None:
