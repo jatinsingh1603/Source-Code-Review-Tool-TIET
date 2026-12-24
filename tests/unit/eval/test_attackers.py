@@ -1,5 +1,7 @@
 """The attackers of the leakage evaluation measure what they say (#282)."""
 
+from typing import Any
+
 import pytest
 
 from codekavach.core.models import Language
@@ -14,6 +16,7 @@ from codekavach.eval.attackers import (
 from codekavach.eval.corpus import PayloadView, ScanFacts, distinct
 from codekavach.eval.datasets.layouts import resolve_dataset
 from codekavach.eval.leakage import leakage_score
+from codekavach.privacy.detect.vocabulary import COARSE_LABELS
 from tests.support.symbols import table_of
 
 
@@ -100,6 +103,17 @@ def test_sector_words_match_whole_words_not_substrings() -> None:
     assert set(result["scores"].values()) == {0} and result["guess"] == "undecided"
     plural = sector_inference(AttackInput("L1", [view("getOrders(carts)")], sector="retail"))
     assert plural["scores"]["retail"] == 2 and plural["correct"]
+
+
+def test_the_label_of_a_placeholder_is_read_and_a_class_says_nothing() -> None:
+    def evidence(label: str) -> dict[str, Any]:
+        text = f'var_1 = "<PII:{label}:1>"'
+        return sector_inference(AttackInput("L3", [view(text)], sector="banking"))
+
+    assert evidence("ifsc_code")["guess"] == "banking"
+    for kind in COARSE_LABELS.values():
+        for label in set(kind.values()):
+            assert evidence(label)["evidence_share"] == 0, label
 
 
 def test_the_bundled_datasets_state_their_sector() -> None:
