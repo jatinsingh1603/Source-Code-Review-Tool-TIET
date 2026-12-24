@@ -8,6 +8,8 @@ import hashlib
 import io
 import json
 import logging
+import shutil
+import threading
 import time
 import zipfile
 from collections.abc import Iterator
@@ -18,11 +20,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from codekavach.core.pipeline.cancel import CancellationToken
-from codekavach.server import audit
+from codekavach.server import audit, reports
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
+from codekavach.server.db.models import ScanRow
 from codekavach.server.jobs.scan import ScanJob, execute_scan
 from codekavach.server.middleware import ACCESS_LOGGER
+from codekavach.server.routers import scans as scans_router
 from tests.support.server import ADMIN_PASSWORD
 
 pytest.importorskip("fastapi")
@@ -417,13 +421,103 @@ def test_compliance_annex_never_replaces_the_html_report(
     assert annex.headers["content-disposition"].endswith('.compliance.html"')
     html = client.get(f"{base}/html", headers=users["viewer"])
     assert html.content != annex.content
-    manifest = client.get(f"{base}/manifest", headers=users["viewer"])
-    if manifest.status_code == 200:
-        files = {item["file"] for item in manifest.json()["files"]}
-        assert {"report.html", "report.compliance.html"} <= files
-        listing = client.get(base, headers=users["viewer"]).json()["formats"]
-        entry = next(item for item in listing if item["format"] == "manifest")
-        assert entry["sha256"] == hashlib.sha256(manifest.content).hexdigest()
+
+
+@pytest.fixture
+def two_formats(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server with two installed renderers: what is tested is the manifest, not the PDF."""
+    monkeypatch.setattr(scans_router, "available_formats", lambda: ["compliance", "html"])
+
+
+@pytest.mark.usefixtures("two_formats")
+def test_the_manifest_hashes_each_report_and_is_stable_while_they_do_not_change(
+    server: tuple[TestClient, Any], scan: dict[str, Any], users: dict[str, dict[str, str]]
+) -> None:
+    client = server[0]
+    base = f"/api/v1/scans/{scan['id']}/reports"
+    first = client.get(f"{base}/manifest", headers=users["auditor"])
+    assert first.status_code == 200, first.text
+    files = {item["file"]: item["sha256"] for item in first.json()["files"]}
+    assert files.keys() == {"report.html", "report.compliance.html"}
+    html = client.get(f"{base}/html", headers=users["auditor"])
+    assert hashlib.sha256(html.content).hexdigest() == files["report.html"]
+    listing = client.get(base, headers=users["viewer"]).json()["formats"]
+    entry = next(item for item in listing if item["format"] == "manifest")
+    assert entry["sha256"] == hashlib.sha256(first.content).hexdigest()
+    second = client.get(f"{base}/manifest", headers=users["auditor"])
+    assert second.content == first.content
+
+
+@pytest.mark.usefixtures("two_formats")
+def test_a_report_that_takes_long_answers_with_its_progress(
+    server: tuple[TestClient, Any],
+    scan: dict[str, Any],
+    users: dict[str, dict[str, str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = server[0]
+    finding = client.get(f"/api/v1/scans/{scan['id']}/findings", headers=users["auditor"]).json()[0]
+    comment = f"/api/v1/findings/{finding['id']}"
+
+    def triage(status: str) -> None:  # makes every report stale
+        body = {"status": status, "comment": "looked at again"}
+        assert client.patch(comment, json=body, headers=users["auditor"]).status_code == 200
+
+    triage("fixed")
+    go = threading.Event()
+    renders: list[str] = []
+
+    def slow(fmt: str, **parts: Any) -> Path:
+        renders.append(fmt)
+        assert go.wait(60)
+        return reports.render(fmt, **parts)
+
+    monkeypatch.setattr(scans_router, "render", slow)
+    url = f"/api/v1/scans/{scan['id']}/reports/manifest"
+    now = {**users["auditor"], "Prefer": "respond-async"}
+    waiting = client.get(url, headers=now)
+    for _ in range(200):
+        if waiting.json()["rendering"] == "compliance":
+            break
+        waiting = client.get(url, headers={**users["auditor"], "Prefer": "wait=0"})
+    assert waiting.status_code == 202 and int(waiting.headers["retry-after"]) >= 1
+    body = waiting.json()
+    assert (body["state"], body["rendering"]) == ("rendering", "compliance")
+    assert (body["rendered"], body["total"]) == (0, 3)
+    link = client.post(f"{url}/link", headers=now)
+    assert link.status_code == 202 and link.json()["format"] == "manifest"
+    triage("open")  # while it renders: what is under way is out of date when it is done
+    go.set()
+    done = client.get(url, headers=users["auditor"])
+    assert done.status_code == 200 and len(done.json()["files"]) == 2
+    assert renders == ["compliance", "html"] * 2
+
+
+def test_a_report_of_a_scan_deleted_meanwhile_leaves_nothing_behind(
+    tmp_path: Path, server: tuple[TestClient, Any], scan: dict[str, Any]
+) -> None:
+    state = server[1]
+    with state.db.transaction() as session:
+        row = session.get(ScanRow, scan["id"])
+        source = scans_router._report_source(state, session, row)
+    copy = tmp_path / "scans" / scan["id"]
+    copy.mkdir(parents=True)
+    (copy / "scan.json").write_bytes(source.paths.scan_json.read_bytes())
+
+    class Findings(list[Any]):
+        """Deletes the scan once the document is being built from its findings."""
+
+        def __iter__(self) -> Iterator[Any]:
+            shutil.rmtree(copy, ignore_errors=True)
+            return super().__iter__()
+
+    with pytest.raises(FileNotFoundError):
+        reports.render(
+            "csv", scan_json=copy / "scan.json", state_dir=source.paths.state_dir,
+            findings=Findings(source.findings()), settings=source.settings,
+            out_dir=copy / "reports", zero_leak=None, stem="report",
+        )  # fmt: skip
+    assert not copy.exists()
 
 
 def test_findings_search_matches_the_report_fingerprint(
@@ -445,19 +539,6 @@ def test_findings_search_matches_the_short_id_the_dashboard_shows(
     for shown in (f"F-{first['id'][-6:].upper()}", f"f-{first['id'][-6:].lower()}"):
         found = client.get(url, params={"q": shown}, headers=users["viewer"]).json()
         assert [item["id"] for item in found] == [first["id"]]
-
-
-@pytest.mark.timeout(420)  # renders every format, the PDF of the whole sample scan included
-def test_manifest_is_stable_while_the_reports_do_not_change(
-    server: tuple[TestClient, Any], scan: dict[str, Any], users: dict[str, dict[str, str]]
-) -> None:
-    client = server[0]
-    url = f"/api/v1/scans/{scan['id']}/reports/manifest"
-    first = client.get(url, headers=users["auditor"])
-    if first.status_code != 200:
-        pytest.skip("a report format cannot render here")
-    second = client.get(url, headers=users["auditor"])
-    assert second.content == first.content
 
 
 def test_delta_report_compares_two_scans_of_a_project(

@@ -6,32 +6,13 @@ import { useFollowScanProject } from "@/app/useSelectedScan";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useFindings, usePrivacy, useReports, useScan, useScans, useSettings } from "@/api/queries";
 import { downloadApiFile, fetchReport, saveBlob } from "@/api/endpoints";
+import { formatName, progressText } from "@/lib/reportProgress";
 import type { Finding, Scan, Severity } from "@/api/types";
 import { isOpen, sevCounts, sortScans } from "@/lib/domain";
 import { fmtDate, fmtInt, fmtShort, scanLabel } from "@/lib/display";
 import { frameworkLabel } from "@/lib/format";
 import { CWE_SHORT } from "@/lib/taxonomy";
 import { Button, Content, Dialog, Empty, ErrorBanner, Hash, Icon, PageHeader, Skeleton, useToast } from "@/components/ui";
-
-const FORMAT_NAME: Record<string, string> = {
-  pdf: "PDF",
-  docx: "DOCX",
-  html: "HTML",
-  sarif: "SARIF",
-  json: "JSON",
-  csv: "CSV",
-  xlsx: "XLSX",
-  md: "Markdown",
-  compliance: "Compliance annex",
-  manifest: "Integrity manifest",
-};
-
-/** Formats that take a while to render the first time, with what to say meanwhile. */
-const SLOW: Record<string, string> = {
-  pdf: "Rendering the PDF; the first time for a scan takes up to a minute.",
-  docx: "Writing the Word document.",
-  manifest: "Rendering every format and hashing it into the manifest; this can take a minute.",
-};
 
 /**
  * The report being generated, kept outside the page: leaving Reports while a PDF renders and
@@ -109,10 +90,11 @@ export default function ReportsPage() {
       for (const [i, fmt] of order.entries()) {
         const f = formats.find((x) => x.format === fmt);
         if (!f?.available) continue;
-        const name = FORMAT_NAME[fmt] ?? fmt.toUpperCase();
-        setGeneration({ scanId: forScan, progress: `${i + 1} of ${order.length} · ${f.rendered ? `Downloading ${name}.` : (SLOW[fmt] ?? `Rendering ${name}.`)}` });
+        const name = formatName(fmt);
+        const say = (text: string) => setGeneration({ scanId: forScan, progress: `${i + 1} of ${order.length} · ${text}` });
+        say(f.rendered ? `Downloading ${name}.` : `Rendering ${name}.`);
         try {
-          const { blob, filename } = await fetchReport(forScan, fmt);
+          const { blob, filename } = await fetchReport(forScan, fmt, (p) => say(progressText(p)));
           saveBlob(blob, filename);
           ok += 1;
         } catch (e) {
@@ -308,7 +290,7 @@ export default function ReportsPage() {
                         })
                       }
                     >
-                      {FORMAT_NAME[f.format] ?? f.format.toUpperCase()}
+                      {formatName(f.format)}
                     </button>
                   );
                 })}
@@ -317,7 +299,7 @@ export default function ReportsPage() {
                 <p key={r} className="xs muted">
                   {formats
                     .filter((f) => !f.available && f.reason === r)
-                    .map((f) => FORMAT_NAME[f.format] ?? f.format.toUpperCase())
+                    .map((f) => formatName(f.format))
                     .join(", ")}
                   : {r}
                 </p>
@@ -539,7 +521,7 @@ function ReportRow({ scan: s, selected, title, onOpen }: { scan: Scan; selected:
         <div className="row" style={{ gap: 4, minWidth: 200 }}>
           {rendered.map((f) => (
             <span key={f.format} className="tag">
-              {FORMAT_NAME[f.format] ?? f.format.toUpperCase()}
+              {formatName(f.format)}
             </span>
           ))}
           {q.isSuccess && rendered.length === 0 && <span className="faint sm">{t("reportsPage.none_yet")}</span>}

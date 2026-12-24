@@ -222,9 +222,11 @@ Not fixed:
 - **The route list is public (low).** `/api/docs` and `/api/openapi.json` are readable without a
   token. The page uses the bundled Swagger UI under a Content-Security-Policy that allows this
   server only; it shows routes and schemas, never data.
-- **Report rendering is on demand and unthrottled (low).** Any role with `report:read` (a viewer
-  included) can request the PDF of every scan; one PDF of the sample took tens of seconds of CPU on
-  the test machine, and there is no per-user rate limit on API calls other than login.
+- **One slow report at a time (low).** PDF, Word and the integrity manifest are rendered on demand,
+  one after the other for the whole server, so that they never take more than one processor. The PDF
+  of the sample project (63 findings, 141 pages) needs about half a minute on a laptop, and somebody
+  who asks for another scan's PDF meanwhile waits for it; the dashboard says so. Any role with
+  `report:read` (a viewer included) can queue one render per scan and format.
 - **A viewer can read the privacy attestation but not the ledger (informational).** The
   attestation download needs `report:read`, the ledger pages need `privacy:read_ledger`; the
   attestation is the summary the report also prints.

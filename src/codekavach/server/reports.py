@@ -6,10 +6,18 @@ Renderers are discovered through the ``codekavach.renderers`` entry point (``ren
 so formats added by other packages appear without a change here. A report is rendered from the
 scan's stored ``Scan`` record, the findings with their current triage status and the ledger
 summary; a cached file is re-rendered when triage changed after it was written.
+
+A file is rendered beside its place and moved there when it is complete, so nobody downloads half a
+report. It carries the time of the change it shows and not the time it was written, so a triage
+made while a report renders makes that report stale.
 """
 
+import contextlib
 import functools
 import json
+import os
+import shutil
+import tempfile
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -129,11 +137,15 @@ def render(
     zero_leak: dict[str, Any] | None,
     stem: str,
     project_name: str | None = None,
+    changed_at: datetime | None = None,
 ) -> Path:
     """Render ``fmt`` into ``out_dir`` and return the file.
 
+    ``changed_at`` is when what the report shows last changed (see ``is_fresh``).
+
     Raises:
         KeyError: no installed renderer provides ``fmt``.
+        FileNotFoundError: the scan was deleted, before or while its report was rendered.
         Exception: the renderer failed (for example the PDF back end is missing).
     """
     from codekavach.core.models.scan import Scan  # noqa: PLC0415
@@ -164,7 +176,25 @@ def render(
     out_dir.mkdir(parents=True, exist_ok=True)
     extension = str(getattr(renderer, "extension", fmt)).lstrip(".") or fmt
     target = out_dir / f"{stem}.{extension}"
-    return render_document(renderer, document, target, settings.reporting)
+    with tempfile.TemporaryDirectory(prefix=".rendering-", dir=out_dir) as directory:
+        written = render_document(
+            renderer, document, Path(directory) / target.name, settings.reporting
+        )
+        if not scan_json.is_file():
+            # The scan was deleted meanwhile, and a renderer creates the folder it writes to.
+            shutil.rmtree(out_dir, ignore_errors=True)
+            with contextlib.suppress(OSError):
+                scan_json.parent.rmdir()
+            raise FileNotFoundError("the scan was deleted while its report was rendered")
+        if changed_at is not None:
+            stamp = _stamp(changed_at)
+            os.utime(written, ns=(stamp, stamp))
+        return written.replace(target)
+
+
+def _stamp(changed_at: datetime) -> int:
+    """``changed_at`` in nanoseconds, rounded up to the next microsecond."""
+    return (int(changed_at.timestamp() * 1_000_000) + 1) * 1000
 
 
 def render_manifest(
@@ -176,6 +206,7 @@ def render_manifest(
     out_dir: Path,
     files: "Sequence[Path]",
     project_name: str | None = None,
+    changed_at: datetime | None = None,
 ) -> Path:
     """Write ``report.manifest.json`` (SHA-256 and size of every report file) into ``out_dir``."""
     from codekavach.core.models.scan import Scan  # noqa: PLC0415
@@ -195,6 +226,8 @@ def render_manifest(
         scan_reference=scan_label(scan_json.parent.name),
     )
     manifest, _sums = write_manifest(files, out_dir, doc=document)
+    if changed_at is not None:
+        os.utime(manifest, ns=(_stamp(changed_at), _stamp(changed_at)))
     return manifest
 
 
@@ -245,7 +278,7 @@ def render_delta(
 
 
 def is_fresh(path: Path, changed_at: datetime | None) -> bool:
-    """Whether a rendered file is newer than the last triage change."""
+    """Whether a rendered file shows the last change (of the triage or the report settings)."""
     if not path.is_file():
         return False
     if changed_at is None:

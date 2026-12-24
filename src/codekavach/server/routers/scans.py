@@ -15,11 +15,13 @@ import json
 import re
 import threading
 import time
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Final
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,6 +41,7 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of, visible, whe
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
+from codekavach.server.jobs.reports import ReportTask
 from codekavach.server.provider_keys import holds_key
 from codekavach.server.rbac import Permission
 from codekavach.server.reports import (
@@ -922,7 +925,12 @@ def list_reports(scan_id: str, state: StateDep, session: SessionDep) -> dict[str
     return {"scan_id": scan_id, "ready": row.status == "completed", "formats": items}
 
 
-@router.get("/scans/{scan_id}/reports/{fmt}")
+@router.get(
+    "/scans/{scan_id}/reports/{fmt}",
+    response_class=FileResponse,
+    response_model=None,
+    responses={202: {"description": "The report is being rendered; ask again."}},
+)
 def download_report(
     scan_id: str,
     fmt: str,
@@ -931,53 +939,145 @@ def download_report(
     session: SessionDep,
     inline: bool = False,
     principal: Any = ReportDep,
-) -> FileResponse:
-    """Download the report in ``fmt`` (rendered now when missing or out of date)."""
+) -> Response:
+    """Download the report in ``fmt``, rendered first when missing or older than the triage.
+
+    A report that is not ready within the wait (20 seconds, or ``Prefer: wait=<seconds>``) answers
+    202 with ``Retry-After`` and its progress. Rendering goes on; the same request sent again waits
+    for it and then downloads it.
+    """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt)
+    target = _report_target(state, session, row, fmt, _wait_seconds(request))
+    if isinstance(target, ReportTask):
+        return _still_rendering(scan_id, target)
     return _report_response(request, state, session, row, principal, fmt, target, inline)
 
 
-def _report_target(state: ServerState, session: Session, row: ScanRow, fmt: str) -> Path:
-    """The file of the report in ``fmt``, rendered now when missing or out of date."""
-    scan_id = row.id
+REPORT_WAIT_SECONDS: Final = 20.0
+"""How long a request waits for a report before it answers with the progress instead."""
+RETRY_SECONDS: Final = 2
+
+
+def _wait_seconds(request: Request) -> float:
+    """The wait a client prefers (RFC 7240 ``respond-async`` or ``wait``), at most the default."""
+    for item in ",".join(request.headers.getlist("prefer")).lower().split(","):
+        name, _, value = item.partition(";")[0].partition("=")
+        if name.strip() == "respond-async":
+            return 0.0
+        if name.strip() == "wait" and (seconds := value.strip().strip('"')).isdecimal():
+            return min(float(seconds), REPORT_WAIT_SECONDS)
+    return REPORT_WAIT_SECONDS
+
+
+def _still_rendering(scan_id: str, task: ReportTask) -> JSONResponse:
+    return JSONResponse(
+        {"scan_id": scan_id, **task.progress()},
+        status_code=202,
+        headers={"Retry-After": str(RETRY_SECONDS)},
+    )
+
+
+@dataclass(frozen=True)
+class _ReportSource:
+    """What the reports of a scan are rendered from, read before the render is queued."""
+
+    paths: ScanPaths
+    core_id: str
+    statuses: dict[str, str]
+    settings: Any
+    zero_leak: Any
+    project_name: str | None
+    changed: datetime | None
+    finished: datetime | None
+
+    def file(self, fmt: str) -> Path:
+        return report_file(self.paths.reports, fmt)
+
+    def fresh(self, fmt: str) -> bool:
+        return is_fresh(self.file(fmt), self.changed)
+
+    def findings(self) -> list[Any]:
+        return apply_statuses(read_findings(self.paths, self.core_id), self.statuses)
+
+    def render(self, fmt: str, findings: list[Any]) -> Path:
+        return render(
+            fmt,
+            scan_json=self.paths.scan_json,
+            state_dir=self.paths.state_dir,
+            findings=findings,
+            settings=self.settings,
+            out_dir=self.paths.reports,
+            zero_leak=self.zero_leak,
+            stem="report",
+            project_name=self.project_name,
+            changed_at=self.changed or self.finished,
+        )
+
+
+def _report_source(state: ServerState, session: Session, row: ScanRow) -> _ReportSource:
     paths, core_id = _completed(row)
-    formats = available_formats()
-    if fmt == "manifest" and formats:
-        return _manifest(state, session, row, paths, core_id, formats)
-    if fmt not in formats:
-        raise ApiError(404, "format_unavailable", f"no renderer for the format {fmt}")
-    results = scan_results(state, row)
-    target = report_file(paths.reports, fmt)
-    if not is_fresh(target, state.reports_changed_at(as_utc(row.triage_updated_at))):
-        statuses = {
+    # The time of the last change is read first: a change made after that leaves the report stale.
+    changed = state.reports_changed_at(as_utc(row.triage_updated_at))
+    return _ReportSource(
+        paths=paths,
+        core_id=core_id,
+        statuses={
             item.id: item.status
-            for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == scan_id))
-        }
-        try:
-            target = render(
-                fmt,
-                scan_json=paths.scan_json,
-                state_dir=paths.state_dir,
-                findings=apply_statuses(read_findings(paths, core_id), statuses),
-                settings=state.report_settings(results.settings),
-                out_dir=paths.reports,
-                zero_leak=(row.privacy or {}).get("zero_leak"),
-                stem="report",
-                project_name=_project_name(session, row),
-            )
-        except Exception as error:  # noqa: BLE001 - reported as an API error, not a 500
-            raise ApiError(
-                503, "report_failed", f"the {fmt} report could not be rendered",
-                hint=type(error).__name__,
-            ) from None  # fmt: skip
+            for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == row.id))
+        },
+        settings=state.report_settings(scan_results(state, row).settings),
+        zero_leak=(row.privacy or {}).get("zero_leak"),
+        project_name=_project_name(session, row),
+        changed=changed,
+        finished=as_utc(row.finished_at),
+    )
+
+
+def _report_target(
+    state: ServerState, session: Session, row: ScanRow, fmt: str, seconds: float
+) -> Path | ReportTask:
+    """The file of the report in ``fmt``, or the task that renders it after ``seconds``."""
+    _completed(row)
+    formats = available_formats()
+    if fmt not in formats and not (fmt == "manifest" and formats):
+        raise ApiError(404, "format_unavailable", f"no renderer for the format {fmt}")
+    source = _report_source(state, session, row)
+    target = source.paths.reports / MANIFEST if fmt == "manifest" else source.file(fmt)
+
+    def ready() -> bool:
+        return _manifest_current(source, formats) if fmt == "manifest" else source.fresh(fmt)
+
+    def work(task: ReportTask) -> Path:
+        if fmt == "manifest":
+            return _render_manifest(state, source, formats, task)
+        with state.reports.writing(target):
+            if source.fresh(fmt):  # rendered for a manifest while this one was queued
+                return target
+            return source.render(fmt, source.findings())
+
+    deadline = time.monotonic() + seconds
+    for _ in range(2):  # a render under way may have started before the latest triage
+        if ready():
+            break
+        task = state.reports.start(target, fmt, work)
+        if not state.reports.wait(target, task, max(0.0, deadline - time.monotonic())):
+            return task
+        if task.error is not None:
+            what = "the integrity manifest could not be written"
+            if fmt != "manifest":
+                what = f"the {fmt} report could not be rendered"
+            raise ApiError(503, "report_failed", what, hint=task.error)
     return target
 
 
 LINK_SECONDS: Final = 300
 
 
-@router.post("/scans/{scan_id}/reports/{fmt}/link")
+@router.post(
+    "/scans/{scan_id}/reports/{fmt}/link",
+    response_model=dict[str, Any],
+    responses={202: {"description": "The report is being rendered; ask again."}},
+)
 def report_link(
     scan_id: str,
     fmt: str,
@@ -985,14 +1085,17 @@ def report_link(
     state: StateDep,
     session: SessionDep,
     principal: Any = ReportDep,
-) -> dict[str, Any]:
+) -> dict[str, Any] | JSONResponse:
     """A download link for the report that works once, without a token, for five minutes.
 
     The link is signed (HMAC-SHA256 over the tenant, the artefact and the expiry) with a key kept
-    in the server's data directory; the report's path and SHA-256 are recorded as an artefact.
+    in the server's data directory; the report's path and SHA-256 are recorded as an artefact. A
+    report that is still being rendered answers 202, as its download does.
     """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt)
+    target = _report_target(state, session, row, fmt, _wait_seconds(request))
+    if isinstance(target, ReportTask):
+        return _still_rendering(scan_id, target)
     artefact = ReportArtefact(
         id=new_id("art"),
         tenant_id=row.tenant_id,
@@ -1089,62 +1192,58 @@ def _project_name(session: Session, row: ScanRow) -> str | None:
     return project.name if project else None
 
 
-def _manifest(
-    state: ServerState,
-    session: Session,
-    row: ScanRow,
-    paths: ScanPaths,
-    core_id: str,
-    formats: list[str],
+def _render_manifest(
+    state: ServerState, source: _ReportSource, formats: list[str], task: ReportTask
 ) -> Path:
     """Render every missing or stale format, then hash them all into ``report.manifest.json``."""
-    changed = state.reports_changed_at(as_utc(row.triage_updated_at))
-    statuses = {
-        item.id: item.status
-        for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == row.id))
-    }
-    results = scan_results(state, row)
-    settings = state.report_settings(results.settings)
-    findings = apply_statuses(read_findings(paths, core_id), statuses)
-    name = _project_name(session, row)
+    names = [fmt for fmt in formats if fmt not in ALIASES]
+    findings = source.findings()
     files: list[Path] = []
-    for fmt in formats:
-        if fmt in ALIASES:
-            continue
-        target = report_file(paths.reports, fmt)
-        if not is_fresh(target, changed):
-            leak = (row.privacy or {}).get("zero_leak")
-            try:
-                target = render(fmt, scan_json=paths.scan_json, state_dir=paths.state_dir,
-                                findings=findings, settings=settings, out_dir=paths.reports,
-                                zero_leak=leak, stem="report", project_name=name)  # fmt: skip
-            except Exception as error:  # noqa: BLE001 - a format that cannot render is left out
-                _log.warning("manifest_format_skipped", format=fmt, error_type=type(error).__name__)
-                continue
+    for done, fmt in enumerate(names):
+        task.step(fmt, done, len(names) + 1)
+        target = source.file(fmt)
+        with state.reports.writing(target):
+            if not source.fresh(fmt):
+                try:
+                    source.render(fmt, findings)
+                except Exception as error:  # noqa: BLE001 - it is left out of the manifest
+                    _log.warning(
+                        "manifest_format_skipped", format=fmt, error_type=type(error).__name__
+                    )
+                    continue
         files.append(target)
-    existing = paths.reports / MANIFEST
-    if _manifest_current(existing, files, changed):
-        # Same files, same bytes: the auditor's earlier download keeps matching its hash.
-        return existing
-    try:
-        return render_manifest(scan_json=paths.scan_json, state_dir=paths.state_dir,
-                               findings=findings, settings=settings, out_dir=paths.reports,
-                               files=files, project_name=name)  # fmt: skip
-    except Exception as error:  # noqa: BLE001 - reported as an API error, not a 500
-        raise ApiError(503, "report_failed", "the integrity manifest could not be written",
-                       hint=type(error).__name__) from None  # fmt: skip
+    task.step("manifest", len(names), len(names) + 1)
+    return render_manifest(
+        scan_json=source.paths.scan_json,
+        state_dir=source.paths.state_dir,
+        findings=findings,
+        settings=source.settings,
+        out_dir=source.paths.reports,
+        files=files,
+        project_name=source.project_name,
+        changed_at=source.changed or source.finished,
+    )
 
 
-def _manifest_current(manifest: Path, files: list[Path], changed: Any) -> bool:
-    """Whether ``manifest`` lists exactly ``files`` and is newer than each and the triage."""
-    if not manifest.is_file() or not is_fresh(manifest, changed):
+def _manifest_current(source: _ReportSource, formats: list[str]) -> bool:
+    """Whether the manifest lists exactly the fresh reports, each with the bytes it has now.
+
+    The manifest is then served as it is, so an auditor's earlier download keeps matching its hash.
+    """
+    manifest = source.paths.reports / MANIFEST
+    if not is_fresh(manifest, source.changed):
         return False
     try:
-        listed = {item["file"] for item in json.loads(manifest.read_text("utf-8"))["files"]}
+        listed = {
+            item["file"]: item["sha256"]
+            for item in json.loads(manifest.read_text("utf-8"))["files"]
+        }
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    written = manifest.stat().st_mtime
-    return listed == {f.name for f in files} and all(f.stat().st_mtime <= written for f in files)
+    present = {source.file(fmt) for fmt in formats if source.fresh(fmt)}
+    return listed.keys() == {path.name for path in present} and all(
+        hashlib.sha256(path.read_bytes()).hexdigest() == listed[path.name] for path in present
+    )
 
 
 def _report_response(

@@ -1,0 +1,1 @@
+The server renders reports away from the request: a report that is not ready within 20 seconds answers `202` with its progress instead of keeping the browser waiting, the dashboard shows which format is being rendered, and requests for the same report share one render.

@@ -1,6 +1,8 @@
 """Signed one-time report links, bulk triage and vault destruction over the REST API."""
 
+import io
 import time
+import zipfile
 from collections.abc import Iterator
 from typing import Any
 
@@ -10,6 +12,7 @@ pytest.importorskip("fastapi")
 
 from fastapi.testclient import TestClient
 
+from codekavach.report.render.pdf import check_prerequisites
 from codekavach.server.app import create_app
 from codekavach.server.config import ServerConfig
 from tests.support.server import ADMIN_PASSWORD
@@ -73,6 +76,38 @@ def test_a_signed_link_works_once_and_refuses_tampering(
     ).json()
     outcomes = [item["outcome"] for item in events["events"]]
     assert outcomes.count("denied") == 3 and len(outcomes) == 4
+
+
+def test_every_installed_format_ends_up_in_the_manifest(
+    ready: tuple[TestClient, dict[str, str], str],
+) -> None:
+    client, admin, _sample = ready
+    # One small file: the PDF of the sample project is a hundred pages and tests nothing more.
+    body = {"name": "Small", "source": {"type": "upload"}}
+    project = client.post(f"{API}/projects", json=body, headers=admin).json()["id"]
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("small/app.py", "import os\n\n\nos.system(input())\n")
+    files_sent = {"file": ("small.zip", archive.getvalue(), "application/zip")}
+    client.post(f"{API}/projects/{project}/upload", files=files_sent, headers=admin)
+    created = client.post(
+        f"{API}/projects/{project}/scans",
+        json={"privacy_level": "L2", "provider": "mock", "send": True},
+        headers=admin,
+    )
+    scan_id = created.json()["id"]
+    client.app.state.server.runner.wait(scan_id, timeout=100)  # type: ignore[attr-defined]
+    url = f"{API}/scans/{scan_id}/reports/manifest"
+    steps: list[tuple[str, int]] = []
+    answer = client.get(url, headers={**admin, "Prefer": "wait=1"})
+    while answer.status_code == 202:  # each request is short, however long the PDF takes
+        steps.append((answer.json()["rendering"], answer.json()["rendered"]))
+        answer = client.get(url, headers={**admin, "Prefer": "wait=1"})
+    assert answer.status_code == 200, answer.text
+    assert [done for _, done in steps] == sorted(done for _, done in steps)
+    files = {item["file"] for item in answer.json()["files"]}
+    assert {"report.html", "report.docx", "report.xlsx", "report.sarif", "report.csv"} <= files
+    assert ("report.pdf" in files) == (not check_prerequisites())
 
 
 def test_bulk_triage_is_all_or_nothing(ready: tuple[TestClient, dict[str, str], str]) -> None:

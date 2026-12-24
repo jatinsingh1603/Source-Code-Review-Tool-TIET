@@ -172,6 +172,8 @@ export type RequestOptions = {
   signal?: AbortSignal;
   /** Return the raw Response instead of parsing JSON (downloads). */
   raw?: boolean;
+  /** Seconds the server may take before it answers with the progress of the work (`Prefer: wait`). */
+  wait?: number;
 };
 
 /** Why the vault passphrase is asked for: to start a scan (chosen now), or to open one. */
@@ -307,6 +309,7 @@ export class ApiClient {
     const csrf = UNSAFE_METHODS.has(method.toUpperCase()) ? csrfToken() : null;
     if (csrf) headers["X-CSRF-Token"] = csrf;
     if (this.vaultPassphrase !== null) headers["X-CodeKavach-Vault-Passphrase"] = base64Utf8(this.vaultPassphrase);
+    if (opts.wait !== undefined) headers.Prefer = `wait=${opts.wait}`;
     let body: BodyInit | undefined;
     if (opts.body instanceof FormData) {
       body = opts.body;

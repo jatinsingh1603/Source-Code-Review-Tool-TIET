@@ -268,14 +268,40 @@ export function formatLabel(fmt: string): string {
   return FORMAT_LABELS[fmt] ?? fmt.toUpperCase();
 }
 
-/** Fetch a report with authentication and return it as a Blob plus file name. */
+/** What the server says of a report it is still rendering (status 202). */
+export type ReportProgress = {
+  format: string;
+  state: "queued" | "rendering";
+  /** The format being rendered now; the integrity manifest goes through all of them. */
+  rendering: string | null;
+  rendered: number;
+  total: number;
+  elapsed_seconds: number;
+};
+
+/** Seconds one request waits for a report before the server answers with the progress. */
+const REPORT_WAIT_SECONDS = 2;
+
+/**
+ * Fetch a report with authentication and return it as a Blob plus file name. The server renders a
+ * report that is not ready away from the request; until it is, `onProgress` gets how far it is.
+ */
 export async function fetchReport(
   scanId: string,
   fmt: string,
+  onProgress?: (progress: ReportProgress) => void,
 ): Promise<{ blob: Blob; filename: string }> {
-  const res = await api.request<Response>("GET", `/scans/${enc(scanId)}/reports/${enc(fmt)}`, {
-    raw: true,
-  });
+  const ask = () =>
+    api.request<Response>("GET", `/scans/${enc(scanId)}/reports/${enc(fmt)}`, {
+      raw: true,
+      wait: REPORT_WAIT_SECONDS,
+    });
+  let res = await ask();
+  while (res.status === 202) {
+    onProgress?.((await res.json()) as ReportProgress);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    res = await ask();
+  }
   if (res instanceof Blob) {
     return { blob: res, filename: `codekavach-${scanId}.${fmt}` };
   }

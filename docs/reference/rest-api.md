@@ -133,7 +133,7 @@ All paths are below `/api/v1`. Errors have the body
 | `GET /scans/{id}/discoveries` | What the model suggested where no rule fired: unconfirmed, apart from the findings. |
 | `GET /scans/{id}/privacy` | Level, payloads, blocked, placeholders by type, pseudonyms, tokens sent, chain state, zero-leak check, attestation text. |
 | `GET /scans/{id}/ledger`, `GET /scans/{id}/ledger/{seq}`, `POST /scans/{id}/ledger/verify` | Egress ledger entries; one entry with `payload_text`, `original_text` and change `markup`; chain and payload verification. |
-| `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes. |
+| `GET /scans/{id}/reports`, `GET /scans/{id}/reports/{fmt}` | Formats of the installed renderers; download (`?inline=1` to view an HTML report in the dashboard). Reports are rendered again after triage changes, away from the request: see [Reports that take long](#reports-that-take-long). |
 | `GET /providers`, `POST /providers/{id}/test` | Configured LLM providers (keys as references only; the `agentrouter` preset is always listed). The test sends one constant synthetic payload through the egress guard, ledger and transport and returns `{ok, latency_ms, model, message, hint}`, where `hint` says what to change after a failure. |
 | `GET/PUT /settings` | Default provider, model and privacy level, `send_by_default`, organisation name, report title and classification, `provider_key_refs` (shown to a server operator only; provider id to an `env:`, `file:` or `keyring:` reference; a literal key is refused with `key_not_reference`, a reference the server does not allow with `key_ref_not_allowed`, and one for a provider that has no model on this server with `provider_incomplete`). |
 | `GET/PUT /policy` | The privacy policy (`codekavach.policy.toml`) applied to every server scan, validated before it is saved. |
@@ -206,6 +206,30 @@ and nothing else, and goes through the egress guard and the ledger.
   fresh salt (so a provider cannot link two scans by their pseudonyms); a new scan of unchanged
   code therefore asks again, and only repeated payloads within a scan, or runs that reuse a salt,
   are answered from the cache.
+
+### Reports that take long
+
+The PDF of a large scan takes tens of seconds to render and the integrity manifest
+(`reports/manifest`) needs every format, so the server renders reports on two threads of its own,
+one for PDF, Word and the manifest and one for the other formats. `GET /scans/{id}/reports/{fmt}`
+and `POST /scans/{id}/reports/{fmt}/link` wait up to 20 seconds, or as long as the header
+`Prefer: wait=<seconds>` asks (at most 20; `Prefer: respond-async` does not wait). A report that is
+ready by then is the answer. Otherwise the answer is `202` with `Retry-After` and the progress:
+
+```json
+{"scan_id": "scn_...", "format": "manifest", "state": "rendering", "rendering": "pdf",
+ "rendered": 8, "total": 12, "elapsed_seconds": 21.3}
+```
+
+`state` is `queued` while another report is rendered first. Rendering goes on between requests:
+send the same request again until it answers `200` with the file. Requests for the same report share
+one render, whoever sends them. A render that fails answers `503 report_failed` once, and the next
+request tries again. With curl, save the file only when the status is 200:
+
+```bash
+until [ "$(curl -s -o report.pdf -w '%{http_code}' -H "Authorization: Bearer $TOKEN" \
+  "$SERVER/api/v1/scans/$SCAN/reports/pdf")" != 202 ]; do sleep 2; done
+```
 
 ### `POST /findings/{id}/review`
 

@@ -9,6 +9,7 @@ import type { Budgets, PrivacyLevel, PrivacySummary } from "@/api/types";
 import { CHAIN_WORDS, chainStatus } from "@/lib/chain";
 import { locationOf, sortScans } from "@/lib/domain";
 import { fmtBytesText, fmtInt, fmtLong, LEVEL_NAME, scanLabel } from "@/lib/display";
+import { progressText } from "@/lib/reportProgress";
 import { matches, policyDoc, strictest } from "@/lib/policy";
 import { asEvaluation, Frontier } from "@/components/Frontier";
 import {
@@ -86,7 +87,7 @@ export default function PrivacyPage() {
 
   const files = useMemo(() => [...new Set((findings ?? []).map((f) => locationOf(f)?.path).filter((x): x is string => !!x))].sort(), [findings]);
   const [file, setFile] = useState<string>("");
-  const [pdfPending, setPdfPending] = useState(false);
+  const [pdfPending, setPdfPending] = useState<string | null>(null);
   const doc = policyDoc(policy);
   const chosen = file || files[0] || "";
   const provider = providers?.find((x) => x.id === scan?.provider);
@@ -416,19 +417,17 @@ export default function PrivacyPage() {
                   <Button
                     size="sm"
                     disabled={!scanId}
-                    loading={pdfPending}
+                    loading={pdfPending !== null}
                     title={t("privacyPage.the_pdf_audit_report_includes")}
                     onClick={async () => {
-                      setPdfPending(true);
-                      const slow = setTimeout(() => toast.info("Rendering the PDF report", "The first PDF of a scan takes up to a minute; later downloads are instant."), 3000);
+                      setPdfPending("Preparing the PDF report.");
                       try {
-                        const { blob, filename } = await fetchReport(scanId!, "pdf");
+                        const { blob, filename } = await fetchReport(scanId!, "pdf", (p) => setPdfPending(progressText(p)));
                         saveBlob(blob, filename);
                       } catch (e) {
                         toast.error("Download failed", e instanceof Error ? e.message : undefined);
                       } finally {
-                        clearTimeout(slow);
-                        setPdfPending(false);
+                        setPdfPending(null);
                       }
                     }}
                   >
@@ -448,6 +447,11 @@ export default function PrivacyPage() {
                   </Button>
                 </div>
               </div>
+              {pdfPending && (
+                <p className="xs muted" role="status" aria-live="polite">
+                  {pdfPending}
+                </p>
+              )}
               {!p ? (
                 <Skeleton rows={2} />
               ) : (
