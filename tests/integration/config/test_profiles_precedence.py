@@ -22,8 +22,8 @@ def test_user_project_profile_precedence_for_fail_on(tmp_path: Path) -> None:
     assert loaded.origins["scan.fail_on"].layer == "project"
     assert loaded.origins["scan.fail_on"].line == 2
 
-    loaded = load_settings(target=repo, env=env, profile="demo")
+    loaded = load_settings(target=repo, env=env, profile="offline")
     assert loaded.settings.scan.fail_on == "none"
     origin = loaded.origins["scan.fail_on"]
-    assert (origin.layer, origin.source) == ("profile", "builtin:demo")
+    assert (origin.layer, origin.source) == ("profile", "builtin:offline")
     assert [layer.name for layer in loaded.layers] == ["user", "project", "profile"]

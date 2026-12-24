@@ -1,6 +1,6 @@
-"""Golden files for the HTML report and the inspection page of a fixed demo scan (E13-03).
+"""Golden files for the HTML report and the inspection page of a fixed self-test scan (E13-03).
 
-The demo scans under a fixed salt, so the content is stable; what changes between runs is the
+The self-test scans under a fixed salt, so the content is stable; what changes between runs is the
 identifiers the scan generates, the time of day and the ledger head, which the comparison
 normalises. A change to the pages shows up as a diff against ``tests/integration/golden/``.
 Regenerate with ``CODEKAVACH_UPDATE_SNAPSHOTS=1`` and this file as the pytest target, then read
@@ -15,9 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.cli.demo_runner import run_demo
-from tests.support.demo import without_the_pdf  # noqa: F401 - a fixture
+from codekavach.cli.selftest_runner import run_selftest
 from tests.support.kavachbank import FIXTURE_ROOT
+from tests.support.selftest import without_the_pdf  # noqa: F401 - a fixture
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("without_the_pdf")]
 
@@ -54,7 +54,7 @@ def normalise(page: str) -> str:
 @pytest.fixture(scope="module")
 def pages(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     out = tmp_path_factory.mktemp("golden") / "out"
-    run_demo(str(FIXTURE_ROOT), out)
+    run_selftest(str(FIXTURE_ROOT), out)
     yield out
 
 

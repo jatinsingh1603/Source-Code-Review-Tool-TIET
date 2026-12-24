@@ -46,7 +46,7 @@ The scan renders its result first and decides the exit code afterwards, in one p
 | any | any | any | `--fail-on none` | not 1 |
 
 - An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
-- The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `demo` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
+- The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `offline` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
 - Only findings with status `open` or `confirmed` count. Findings that are `suppressed`, `accepted_risk`, `false_positive` or `fixed` do not fail the scan; the summary prints how many were not counted.
 - `--gate new`, the default with `--diff-since`, leaves out the findings the base has too. Findings that the change `introduced` or `exposed` count, and so does every finding whose state is `unknown` because the base could not be analysed. `--gate all` counts every open finding.
 - A suppression or baseline entry that the change itself adds or alters has no effect: its finding stays `open`, counts, and the summary says how many findings the change tries to suppress ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)).

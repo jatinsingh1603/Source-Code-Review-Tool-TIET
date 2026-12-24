@@ -24,10 +24,13 @@ from codekavach.config.errors import ConfigErrorCode, ProfileError
 from codekavach.config.merge import deep_merge
 from codekavach.config.provenance import Layer, Origin
 
-BUILTIN_PROFILES: tuple[str, ...] = ("airgapped", "bank-strict", "ci", "demo")
+BUILTIN_PROFILES: tuple[str, ...] = ("airgapped", "bank-strict", "ci", "offline")
+# Earlier names of built-in profiles. A name here selects the renamed profile and stays reserved, so
+# a repository cannot define a profile of its own under it (code 022).
+OLD_PROFILE_NAMES: Mapping[str, str] = MappingProxyType({"demo": "offline"})
 PROFILE_DESCRIPTIONS: Mapping[str, str] = MappingProxyType(
     {
-        "demo": "Offline demonstration on the mock provider; HTML and PDF reports.",
+        "offline": "Mock provider, no key: nothing leaves the machine; HTML, PDF, SARIF and JSON.",
         "ci": "Non-interactive pipeline run; SARIF and JSON; fails on high severity.",
         "airgapped": "Nothing leaves the machine; remote providers and integrations are disabled.",
         "bank-strict": (
@@ -90,7 +93,8 @@ def select_profile_name(
             raise ProfileError.single(
                 ConfigErrorCode.CK_CFG_003, "profile must be a string", key="profile"
             )
-        return (value.strip() or None), origin
+        name = value.strip()
+        return (OLD_PROFILE_NAMES.get(name, name) or None), origin
     return None, Origin(layer="default")
 
 
@@ -101,7 +105,7 @@ def check_user_defined(user_defined: Mapping[str, Any]) -> None:
         ProfileError: 022 for a built-in name, 003 for a bad name, shape or forbidden key.
     """
     for name, table in user_defined.items():
-        if name in BUILTIN_PROFILES:
+        if name in BUILTIN_PROFILES or name in OLD_PROFILE_NAMES:
             raise ProfileError.single(
                 ConfigErrorCode.CK_CFG_022,
                 "a user-defined profile may not reuse a built-in profile name",
@@ -146,6 +150,7 @@ def resolve_profile(
     chain: list[str] = []
     current: str | None = name
     while current is not None:
+        current = OLD_PROFILE_NAMES.get(current, current)
         if current in chain:
             raise ProfileError.single(
                 ConfigErrorCode.CK_CFG_021,

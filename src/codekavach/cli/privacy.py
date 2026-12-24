@@ -3,7 +3,7 @@
 Owning epic: E05.
 
 ``privacy inspect`` shows, per candidate, the client's original code next to the exact sanitised
-payload whose hash the ledger records (Demo 1 criterion 3). It is read-only and local and never
+payload whose hash the ledger records. It is read-only and local and never
 opens the vault: showing both sides needs no mapping, and I3 forbids exporting one, so there is no
 option that prints the identifier mapping. Original code is rendered to the terminal in human
 mode and, with ``--html``, to the one local page the user names; it never enters the JSON envelope,

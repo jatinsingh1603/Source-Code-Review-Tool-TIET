@@ -73,7 +73,7 @@ jobs:
           CODEKAVACH_LLM_API_KEY: ""
         run: |
           uv sync --all-extras --frozen
-          uv run codekavach demo --out sample-report-out
+          uv run codekavach selftest --out sample-report-out
           mkdir -p sample-report
           cp sample-report-out/report.html sample-report/
           cp sample-report-out/verification.txt sample-report/

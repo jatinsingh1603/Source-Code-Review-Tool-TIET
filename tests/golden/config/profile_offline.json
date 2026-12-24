@@ -303,7 +303,7 @@
       "retention_days": null
     }
   },
-  "profile": "demo",
+  "profile": "offline",
   "profiles": {},
   "project": {
     "client": null,

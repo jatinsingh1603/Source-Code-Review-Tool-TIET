@@ -497,20 +497,19 @@ docker_setup() {
 }
 
 docker_check() {
-  local failed=0 selftest
+  local failed=0
   docker_require
   PROJECT="$(docker_project)"
   docker_refuse_foreign
   docker_running || die "the container is not running" "start it with ./setup.sh"
   step "Health checks (codekavach doctor)"
   compose exec -T -w /data codekavach codekavach doctor || failed=1
-  selftest="$(selftest_name compose exec -T codekavach codekavach)"
-  step "Offline self-test (codekavach $selftest)"
-  if compose exec -T -w /tmp codekavach codekavach "$selftest" --out /tmp/codekavach-selftest >/dev/null 2>&1; then
+  step "Offline self-test (codekavach selftest)"
+  if compose exec -T -w /tmp codekavach codekavach selftest --out /tmp/codekavach-selftest >/dev/null 2>&1; then
     good "the offline self-test passed"
   else
     warn "the offline self-test failed; run it to see why:"
-    info "docker compose -p $PROJECT exec -w /tmp codekavach codekavach $selftest --out /tmp/codekavach-selftest"
+    info "docker compose -p $PROJECT exec -w /tmp codekavach codekavach selftest --out /tmp/codekavach-selftest"
     failed=1
   fi
   compose exec -T codekavach rm -rf /tmp/codekavach-selftest >/dev/null 2>&1 || true
@@ -804,15 +803,14 @@ local_setup() {
 }
 
 local_check() {
-  local failed=0 selftest out
+  local failed=0 out
   local_paths
   [ -x "$CLI" ] || die "CodeKavach is not installed in .venv" "run ./setup.sh --local first"
   step "Health checks (codekavach doctor)"
   "$CLI" doctor || failed=1
-  selftest="$(selftest_name "$CLI")"
-  step "Offline self-test (codekavach $selftest)"
+  step "Offline self-test (codekavach selftest)"
   out="$(mktemp -d)"
-  if (cd "$out" && "$CLI" "$selftest" --out "$out/result" >"$out/log" 2>&1); then
+  if (cd "$out" && "$CLI" selftest --out "$out/result" >"$out/log" 2>&1); then
     good "the offline self-test passed"
   else
     warn "the offline self-test failed; its last lines:"
@@ -891,11 +889,8 @@ local_status() {
 }
 
 # ==========================================================================================
-# Shared: self-test name, check report, mode choice
+# Shared: check report, mode choice
 # ==========================================================================================
-# selftest_name COMMAND...: the self-test is `selftest`; a CLI without it has it as `demo`.
-selftest_name() { if "$@" selftest --help >/dev/null 2>&1; then printf 'selftest'; else printf 'demo'; fi; }
-
 report_check() {
   if [ "$1" = 0 ]; then
     printf '\n%sPASS%s  CodeKavach is installed and works.\n' "$bold$green" "$off"

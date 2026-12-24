@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.cli.demo_runner import CASSETTES, run_demo
+from codekavach.cli.selftest_runner import CASSETTES, run_selftest
 from tests.support.cassettes import stale
-from tests.support.demo import without_the_pdf  # noqa: F401 - a fixture
 from tests.support.kavachbank import FIXTURE_ROOT
+from tests.support.selftest import without_the_pdf  # noqa: F401 - a fixture
 
 pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("without_the_pdf")]
 
@@ -49,8 +49,8 @@ def test_a_stale_cassette_set_is_reported(tmp_path: Path) -> None:
 
 
 def test_replay_reproduces_the_mock_run(tmp_path: Path) -> None:
-    mock = run_demo(str(FIXTURE_ROOT), tmp_path / "mock", provider="mock", send=True)
-    replay = run_demo(str(FIXTURE_ROOT), tmp_path / "replay", provider="replay", send=True)
+    mock = run_selftest(str(FIXTURE_ROOT), tmp_path / "mock", provider="mock", send=True)
+    replay = run_selftest(str(FIXTURE_ROOT), tmp_path / "replay", provider="replay", send=True)
     assert (mock.provider == "mock" and replay.provider == "rec") or replay.provider == "replay"
     assert (replay.findings, replay.reviewed, replay.payloads) == (
         mock.findings,
@@ -64,7 +64,7 @@ def test_replay_reproduces_the_mock_run(tmp_path: Path) -> None:
 def test_a_missing_cassette_fails_the_review_instead_of_falling_back(tmp_path: Path) -> None:
     empty = tmp_path / "empty"
     empty.mkdir()
-    report = run_demo(
+    report = run_selftest(
         str(FIXTURE_ROOT), tmp_path / "out", provider="replay", send=True, cassette_dir=empty
     )
     assert report.reviewed == 0 and report.findings > 0  # deterministic findings remain

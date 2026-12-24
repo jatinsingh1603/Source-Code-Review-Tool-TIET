@@ -1,4 +1,4 @@
-"""``sync github``, ``eval detection``, ``eval leakage`` and ``demo`` (E05-27).
+"""``sync github``, ``eval detection``, ``eval leakage`` and ``selftest`` (E05-27).
 
 The grammar is fixed now and the back ends arrive with later epics: without one a command ends
 with ``backend_unavailable`` (exit 2) and names the epic; with one it is called once with the parsed
@@ -48,7 +48,8 @@ CASES = [
          "codekavach.eval.run_detection_eval", "E36", "the detection evaluation"),
     Case("eval leakage", ["eval", "leakage"], "codekavach.eval.run_leakage_eval", "E37",
          "the leakage evaluation"),
-    Case("demo", ["demo"], "codekavach.cli.demo_runner.run_demo", "E13", "the demo"),
+    Case("selftest", ["selftest"], "codekavach.cli.selftest_runner.run_selftest", "E13",
+         "the self-test"),
     Case("eval redaction", ["eval", "redaction"], "codekavach.eval.run_redaction", "E37",
          "the redaction evaluation"),
 ]  # fmt: skip
@@ -82,7 +83,7 @@ DOCUMENTED = {
         "--scan", "--dataset", "--level", "--provider", "--attacker", "--no-ablations", "--out",
         "--accept-egress", "[TARGET]",
     ],
-    "demo": ["--fixture", "--out", "--keep-state"],
+    "selftest": ["--fixture", "--out", "--keep-state"],
 }  # fmt: skip
 
 
@@ -96,7 +97,7 @@ def test_the_help_lists_every_documented_option(name: str, cli: Cli, project: Pa
 
 def test_the_root_help_lists_the_three_groups(cli: Cli, project: Path) -> None:
     out = cli(["--help"], cwd=project).stdout
-    for name in ("sync", "eval", "demo"):
+    for name in ("sync", "eval", "selftest"):
         assert name in out
 
 
@@ -107,8 +108,8 @@ def test_the_sync_help_says_what_it_does_not_do(cli: Cli, project: Path) -> None
     assert "--token" not in out
 
 
-def test_the_demo_help_names_the_sequence(cli: Cli, project: Path) -> None:
-    out = " ".join(cli(["demo", "--help"], cwd=project).stdout.split())
+def test_the_selftest_help_names_the_sequence(cli: Cli, project: Path) -> None:
+    out = " ".join(cli(["selftest", "--help"], cwd=project).stdout.split())
     for step in ("scan", "inspection page", "ledger verification", "zero-leak", "report"):
         assert step in out
     assert "mock provider" in out
@@ -415,16 +416,16 @@ def test_eval_detection_shows_a_table_and_what_an_arm_lacks(
     assert "lab@L3: the provider answered none" in shown and "llm-raw: never sent" in shown
 
 
-def test_demo_passes_the_parsed_arguments(
+def test_selftest_passes_the_parsed_arguments(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     recorder = install(monkeypatch, CASES[3])
-    cli(["demo"], cwd=project)
+    cli(["selftest"], cwd=project)
     assert recorder.calls[0] == {
-        "fixture": "kavachbank", "out": Path("codekavach-demo/"), "keep_state": False,
+        "fixture": "kavachbank", "out": Path("codekavach-selftest/"), "keep_state": False,
     }  # fmt: skip
     recorder.calls.clear()
-    cli(["demo", "--fixture", "other", "--out", "here", "--keep-state"], cwd=project)
+    cli(["selftest", "--fixture", "other", "--out", "here", "--keep-state"], cwd=project)
     assert recorder.calls[0] == {"fixture": "other", "out": Path("here"), "keep_state": True}
 
 
@@ -432,7 +433,7 @@ def test_a_report_that_is_not_a_mapping_is_rendered_too(
     cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_backend(monkeypatch, CASES[3].seam, Recorder(report="all done"))
-    assert cli(["demo"], cwd=project).stdout.strip() == "all done"
+    assert cli(["selftest"], cwd=project).stdout.strip() == "all done"
 
 
 # --- validation without a back end ----------------------------------------------------------------
@@ -457,7 +458,7 @@ def test_a_report_that_is_not_a_mapping_is_rendered_too(
         (["eval", "leakage", "--attacker", "bad/name"], "bad_name"),
         (["eval", "leakage", "--scan", "latest", "--dataset", "x"], "scan_dataset_conflict"),
         (["eval", "leakage", "--dataset", "~/no-such-dataset-dir"], "dataset_not_found"),
-        (["demo", "--fixture", "./no-such-fixture"], "dataset_not_found"),
+        (["selftest", "--fixture", "./no-such-fixture"], "dataset_not_found"),
         (["sync", "github", "no-such-directory"], "target_not_found"),
         (["sync", "github", "--commit", "abc123"], "bad_commit"),
         (["sync", "github", "--ref", "main"], "bad_ref"),
@@ -553,7 +554,7 @@ def test_the_reference_explains_the_commands_with_a_back_end() -> None:
     section = text.split("## Commands with a separate back end", 1)[1]
     assert "backend_unavailable" in section
     for case in CASES:
-        command = " ".join(case.words[:2]) if case.name != "demo" else "demo"
+        command = " ".join(case.words[:2]) if case.name != "selftest" else "selftest"
         assert f"`{command}`" in section, command
         assert case.seam.rpartition(".")[0] in section
         assert case.epic in section

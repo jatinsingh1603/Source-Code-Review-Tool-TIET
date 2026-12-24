@@ -33,7 +33,6 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach config trust](#codekavach-config-trust)
 - [codekavach config untrust](#codekavach-config-untrust)
 - [codekavach config validate](#codekavach-config-validate)
-- [codekavach demo](#codekavach-demo)
 - [codekavach diff](#codekavach-diff)
 - [codekavach doctor](#codekavach-doctor)
 - [codekavach eval](#codekavach-eval)
@@ -80,6 +79,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 - [codekavach scan](#codekavach-scan)
 - [codekavach secrets](#codekavach-secrets)
 - [codekavach secrets scan](#codekavach-secrets-scan)
+- [codekavach selftest](#codekavach-selftest)
 - [codekavach serve](#codekavach-serve)
 - [codekavach serve init-admin](#codekavach-serve-init-admin)
 - [codekavach suppress](#codekavach-suppress)
@@ -97,7 +97,7 @@ Every command accepts `--help` / `-h`. The global options below are accepted bef
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
 | `--config` | PATH |  | Configuration file to use instead of the discovered project file. |
-| `--profile` | TEXT |  | Profile to apply (for example demo or ci). |
+| `--profile` | TEXT |  | Profile to apply (for example offline or ci). |
 | `--privacy-level` | [L0\|L1\|L2\|L3\|L4] |  | Privacy level for this run; cannot go below the configured floor. Environment: `CODEKAVACH_PRIVACY_LEVEL`. |
 | `--provider` | TEXT |  | LLM provider id to use. Environment: `CODEKAVACH_PROVIDER`. |
 | `--model` | TEXT |  | Model of the selected provider. Environment: `CODEKAVACH_MODEL`. |
@@ -607,26 +607,6 @@ Usage: codekavach config validate [OPTIONS] [target]
 | `--format` | text \| json | text | Output format. |
 | `--strict` | flag | off | Exit 1 when warnings are present. |
 | `--check-secrets` | flag | off | Resolve the keys that a scan would use. |
-
-Global options apply.
-
-## codekavach demo
-
-Run the Demo 1 sequence offline on the mock provider.
-
-Runs, in order: a scan of the fixture, the inspection page, the ledger verification with the zero-leak check and the report, and writes the results below --out. Nothing leaves the machine. Fails when a listed term occurs in a ledger payload.
-
-```text
-Usage: codekavach demo [OPTIONS]
-```
-
-**Options**
-
-| Option | Type or choices | Default | Description |
-|---|---|---|---|
-| `--fixture` | NAME_OR_PATH | kavachbank | The sample project to scan. |
-| `--out` | PATH | codekavach-demo/ | Directory for the demo output. |
-| `--keep-state` | flag | off | Keep the state directory after the demo. |
 
 Global options apply.
 
@@ -1520,6 +1500,26 @@ Usage: codekavach secrets scan [OPTIONS] [target]
 | Option | Type or choices | Default | Description |
 |---|---|---|---|
 | `--history` | flag | off | Also scan lines added by past commits that are gone from the tree. |
+
+Global options apply.
+
+## codekavach selftest
+
+Check this installation offline: scan the sample project, verify the ledger, write a report.
+
+Runs, in order, on the mock provider: a scan of the sample project, the inspection page, the ledger verification with the zero-leak check and the report, and writes the results below --out. Nothing leaves the machine. Fails when a listed term occurs in a ledger payload.
+
+```text
+Usage: codekavach selftest [OPTIONS]
+```
+
+**Options**
+
+| Option | Type or choices | Default | Description |
+|---|---|---|---|
+| `--fixture` | NAME_OR_PATH | kavachbank | The sample project to scan. |
+| `--out` | PATH | codekavach-selftest/ | Directory for the results. |
+| `--keep-state` | flag | off | Keep the state directory after the run. |
 
 Global options apply.
 

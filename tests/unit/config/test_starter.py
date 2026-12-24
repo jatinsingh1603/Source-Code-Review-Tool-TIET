@@ -50,7 +50,7 @@ def _models(annotation: object) -> list[type[BaseModel]]:
     [
         ("starter_full.toml", {"project_name": "payments-api"}),
         ("starter_minimal.toml", {"project_name": "payments-api", "minimal": True}),
-        ("starter_profile_demo.toml", {"project_name": "payments-api", "profile": "demo"}),
+        ("starter_profile_offline.toml", {"project_name": "payments-api", "profile": "offline"}),
     ],
 )
 def test_goldens(name: str, kwargs: dict[str, object]) -> None:
@@ -65,10 +65,10 @@ def _prune(value: object) -> object:
 
 
 def test_starter_parses_and_validates() -> None:
-    text = render_starter(project_name="payments-api", profile="demo")
+    text = render_starter(project_name="payments-api", profile="offline")
     assert _prune(tomllib.loads(text)) == {
         "config_version": 1,
-        "profile": "demo",
+        "profile": "offline",
         "project": {"name": "payments-api"},
         "privacy": {"level": "L3"},
     }

@@ -272,21 +272,21 @@ def test_tighter_values_need_no_trust(config_sandbox: ConfigSandbox, text: str) 
 
 def test_project_selected_builtin_profile(config_sandbox: ConfigSandbox) -> None:
     user = config_sandbox.write_user('[privacy]\nlevel = "L4"\n')
-    project = config_sandbox.write_project('# demo\nprofile = "demo"\n')
+    project = config_sandbox.write_project('# payments\nprofile = "offline"\n')
     with pytest.raises(ProjectTrustError) as info:
         config_sandbox.load()
     issue = info.value.issues[0]
     assert (issue.code.value, issue.source, issue.line) == ("CK-CFG-041", str(project), 2)
     assert issue.message == (
-        "profile 'demo', selected by the project configuration, would lower privacy.level "
+        "profile 'offline', selected by the project configuration, would lower privacy.level "
         f"from L4 to L3; baseline from {user}:2"
     )
     assert issue.hint == (
-        "select the profile yourself (--profile demo or CODEKAVACH_PROFILE=demo), "
+        "select the profile yourself (--profile offline or CODEKAVACH_PROFILE=offline), "
         "or trust this project."
     )
-    assert config_sandbox.load(profile="demo").settings.privacy.level is PrivacyLevel.L3
-    config_sandbox.env["CODEKAVACH_PROFILE"] = "demo"
+    assert config_sandbox.load(profile="offline").settings.privacy.level is PrivacyLevel.L3
+    config_sandbox.env["CODEKAVACH_PROFILE"] = "offline"
     assert config_sandbox.load().settings.privacy.level is PrivacyLevel.L3
 
 
@@ -326,7 +326,7 @@ def test_allow_remote_and_skip_stages(config_sandbox: ConfigSandbox) -> None:
     ("user", "project"),
     [
         ("", '[privacy]\nlevel = "L2"\n'),
-        ('[privacy]\nlevel = "L4"\n', 'profile = "demo"\n'),
+        ('[privacy]\nlevel = "L4"\n', 'profile = "offline"\n'),
         ('[[privacy.paths]]\npattern = "f/**"\nnever_send = true\n', "[privacy]\npaths = []\n"),
         ("[llm]\nallow_remote = false\n", "[llm]\nallow_remote = true\n"),
         ("[llm]\nenabled = false\n", '[scan]\nskip_stages = ["rate"]\n'),

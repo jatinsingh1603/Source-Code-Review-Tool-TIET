@@ -1,7 +1,7 @@
-"""Time budgets of the report renderers and of the Demo 1 run (E13-03).
+"""Time budgets of the report renderers and of the self-test (E13-03).
 
 A report of 50 findings renders as HTML in under 5 s and as a PDF in under 20 s, and one of 500
-findings (E31-02) as HTML in under 5 s within 12 MB and as a PDF in under 25 s; the whole demo
+findings (E31-02) as HTML in under 5 s within 12 MB and as a PDF in under 25 s; the whole self-test
 runs in under 3 minutes on a CI runner. The budgets scale with ``CODEKAVACH_PERF_FACTOR`` and the
 PDF case is skipped where WeasyPrint's system libraries are absent. Skipped with
 ``CODEKAVACH_SKIP_PERF=1``.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.cli.demo_runner import run_demo
+from codekavach.cli.selftest_runner import run_selftest
 from codekavach.core.models.ids import new_finding_id
 from codekavach.report.model.build import build_report_document
 from codekavach.report.model.document import ReportDocument
@@ -31,7 +31,7 @@ pytestmark = [
 FINDINGS = 50
 HTML_SECONDS = 5.0
 PDF_SECONDS = 20.0
-DEMO_SECONDS = 180.0
+SELFTEST_SECONDS = 180.0
 
 
 LARGE = 500
@@ -84,7 +84,7 @@ def test_five_hundred_findings_render_as_pdf_within_budget(tmp_path: Path) -> No
 
 
 @pytest.mark.timeout(900)  # past the budget x factor, so that a slow run reports its figure
-def test_the_demo_runs_within_budget(tmp_path: Path) -> None:
+def test_the_selftest_runs_within_budget(tmp_path: Path) -> None:
     started = processor_seconds()
-    run_demo(str(FIXTURE_ROOT), tmp_path / "out")
-    assert_within_budget(processor_seconds() - started, DEMO_SECONDS, label="the demo")
+    run_selftest(str(FIXTURE_ROOT), tmp_path / "out")
+    assert_within_budget(processor_seconds() - started, SELFTEST_SECONDS, label="the self-test")

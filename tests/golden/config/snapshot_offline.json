@@ -394,13 +394,13 @@
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "llm.allow_remote": {
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "llm.authz_groups": {
       "contributors": [],
@@ -460,7 +460,7 @@
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "llm.defence.canary": {
       "contributors": [],
@@ -976,7 +976,7 @@
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "privacy.literals.enum_mode": {
       "contributors": [],
@@ -1290,7 +1290,7 @@
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "reporting.html.max_bytes": {
       "contributors": [],
@@ -1584,7 +1584,7 @@
       "contributors": [],
       "layer": "profile",
       "line": null,
-      "source": "builtin:demo"
+      "source": "builtin:offline"
     },
     "scan.follow_symlinks": {
       "contributors": [],
@@ -1737,7 +1737,7 @@
       "source": null
     }
   },
-  "profile": "demo",
+  "profile": "offline",
   "project_trust": "not-needed",
   "schema_version": 1,
   "settings": {
@@ -2041,13 +2041,13 @@
         "retention_days": null
       }
     },
-    "profile": "demo",
+    "profile": "offline",
     "profiles": {},
     "project": {
       "client": null,
       "description": null,
       "languages": [],
-      "name": "demo-project",
+      "name": "payments-api",
       "state_dir": ".codekavach"
     },
     "reporting": {

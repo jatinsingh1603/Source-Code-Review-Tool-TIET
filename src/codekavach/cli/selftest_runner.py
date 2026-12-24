@@ -1,16 +1,16 @@
-"""The sequence behind ``codekavach demo``: Demo 1 on the mock provider, offline (E13-03).
+"""The sequence behind ``codekavach selftest``: a whole run, offline (E13-03).
 
 Owning epic: E13.
 
-``run_demo`` scans a copy of the sample project with ``--no-send`` semantics on the mock provider,
-writes the two-column inspection page, verifies the ledger chain and payloads, searches every
-ledger payload for the project's listed terms (the zero-leak check), and renders the report as
+``run_selftest`` scans a copy of the sample project with ``--no-send`` semantics on the mock
+provider, writes the two-column inspection page, verifies the ledger chain and payloads, searches
+every ledger payload for the project's listed terms (the zero-leak check), and renders the report as
 HTML and PDF. Everything lands below ``out``. It refuses any provider other than ``mock`` or
-``replay``, so the demo opens no connection to a model, and it says so in its summary: a mock run
+``replay``, so the self-test opens no connection to a model, and its summary says so: a mock run
 shows what *would* have left the machine, not what did.
 
 The scan runs on a copy, in a state directory of its own that is removed at the end unless
-``keep_state`` is set, so a demo never touches the original fixture or the user's ledger. The vault
+``keep_state`` is set, so it never touches the original fixture or the user's ledger. The vault
 passphrase is a random one that lives in this process only for the duration of the run.
 """
 
@@ -44,15 +44,15 @@ from codekavach.report.render.manifest import write_manifest
 from codekavach.report.render.pdf import PdfUnavailableError
 
 LOCAL_PROVIDERS: Final = frozenset({"mock", "replay"})
-PASSPHRASE_VARIABLE: Final = "CODEKAVACH_DEMO_PASSPHRASE"  # noqa: S105 - a variable name
+PASSPHRASE_VARIABLE: Final = "CODEKAVACH_SELFTEST_PASSPHRASE"  # noqa: S105 - a variable name
 TERMS_FILE: Final = Path("ground-truth") / "terms.txt"
 WORK_DIR: Final = ".work"
 PROJECT_DIR: Final = "kavachbank"
 # A fixed salt gives the same pseudonyms, and so the same payload hashes, on every run: the replay
 # cassettes are keyed by payload hash. The data is synthetic, so a published salt costs nothing.
-DEMO_SALT_HEX: Final = "6c" * 32  # pragma: allowlist secret
+SELFTEST_SALT_HEX: Final = "6c" * 32  # pragma: allowlist secret
 REPLAY_ID: Final = "rec"
-DEMO_FORMATS: Final = (
+SELFTEST_FORMATS: Final = (
     "html",
     "pdf",
     "sarif",
@@ -63,17 +63,17 @@ DEMO_FORMATS: Final = (
     "markdown",
     "compliance",
 )
-DEMO_PROJECT_NAMES: Final = {"kavachbank": "KavachBank"}
+SAMPLE_PROJECT_NAMES: Final = {"kavachbank": "KavachBank"}
 CASSETTES: Final = "cassettes"
 SUMMARY_NOTE: Final = (
-    "This demo used the {kind} provider: it answers on this machine and opens no connection. "
+    "This self-test used the {kind} provider: it answers on this machine and opens no connection. "
     "The ledger shows what would have been sent to a model, not what was."
 )
 
 
 @dataclass(frozen=True)
-class DemoReport:
-    """What the demo did and where it put the results."""
+class SelfTestReport:
+    """What the self-test did and where it put the results."""
 
     scan_id: str
     provider: str
@@ -149,7 +149,7 @@ def _step(results: list[StepResult], name: str) -> StepResult | None:
     return next((result for result in results if result.name == name), None)
 
 
-def run_demo(
+def run_selftest(
     fixture: str,
     out: Path,
     *,
@@ -157,8 +157,8 @@ def run_demo(
     provider: str = "mock",
     send: bool = False,
     cassette_dir: Path | None = None,
-) -> DemoReport:
-    """Run the Demo 1 sequence on ``fixture`` and write the results below ``out``.
+) -> SelfTestReport:
+    """Run the self-test on ``fixture`` and write the results below ``out``.
 
     ``provider`` is ``mock`` or ``replay`` (answers from ``cassette_dir``, by default
     ``fixtures/kavachbank/cassettes``). The CLI runs ``--no-send``; ``send=True`` lets the offline
@@ -217,15 +217,19 @@ def _scan(
     kind = _provider_kind(loaded)
     if kind not in LOCAL_PROVIDERS:
         raise UsageError(
-            f"the demo runs offline and refuses the {kind!r} provider; use mock or replay",
-            code="demo_remote_provider",
+            f"the self-test runs offline and refuses the {kind!r} provider; use mock or replay",
+            code="selftest_remote_provider",
         )
     outcome = run_scan(
-        loaded, str(root), salt=ScanSalt.from_hex(DEMO_SALT_HEX), persist=False, no_send=not send
+        loaded,
+        str(root),
+        salt=ScanSalt.from_hex(SELFTEST_SALT_HEX),
+        persist=False,
+        no_send=not send,
     )
     if outcome.result.status.value == "failed":
         failed = ", ".join(outcome.result.failed_stages()) or "unknown"
-        raise InternalError(f"the demo scan failed in stage {failed}", code="scan_failed")
+        raise InternalError(f"the self-test scan failed in stage {failed}", code="scan_failed")
     return loaded, outcome, kind
 
 
@@ -240,7 +244,7 @@ def _run(
     provider: str,
     send: bool,
     cassette_dir: Path | None,
-) -> DemoReport:
+) -> SelfTestReport:
     loaded, outcome, kind = _scan(
         root, work, secret_env, provider=provider, send=send, cassette_dir=cassette_dir
     )
@@ -269,7 +273,7 @@ def _run(
             "terms_files": [terms] if terms.is_file() else [],
             "ignore_case": True,
             # A --no-send run sends nothing, so without this every hit would be excused as
-            # "blocked, not sent". The demo counts every payload that was prepared.
+            # "blocked, not sent". The self-test counts every payload that was prepared.
             "include_blocked": True,
         },
     )
@@ -296,11 +300,11 @@ def _run(
         findings,
         settings,
         summarise_ledger(outcome.state_dir, scan_id, settings, zero_leak=zero_leak),
-        project_name=settings.project.name or DEMO_PROJECT_NAMES.get(root.name, root.name),
+        project_name=settings.project.name or SAMPLE_PROJECT_NAMES.get(root.name, root.name),
     )
     formats = renderer_registry(settings)
     reports: list[Path] = []
-    for name in DEMO_FORMATS:
+    for name in SELFTEST_FORMATS:
         if name not in formats.names():
             skipped.append(f"{name}: renderer not installed")
             continue
@@ -312,7 +316,7 @@ def _run(
         except PdfUnavailableError as error:
             skipped.append(f"{name}: {error}")
             continue
-        except Exception as error:  # noqa: BLE001 - one format must not stop the demo
+        except Exception as error:  # noqa: BLE001 - one format must not stop the run
             skipped.append(f"{name}: {getattr(error, 'reason_code', type(error).__name__)}")
             continue
         reports.append(Path(written))
@@ -321,7 +325,7 @@ def _run(
         manifest, _sums = write_manifest(reports, out, doc=document)
         files.append(_file("integrity manifest", manifest))
 
-    report = DemoReport(
+    report = SelfTestReport(
         scan_id=scan_id,
         provider=kind,
         findings=len(findings),
@@ -339,12 +343,12 @@ def _run(
     )
     if not (report.chain_ok and report.payloads_ok and report.zero_leak_passed):
         raise PrivacyBlockError(
-            "the demo's ledger failed verification or the zero-leak check "
+            "the self-test's ledger failed verification or the zero-leak check "
             f"(chain {report.chain_ok}, payloads {report.payloads_ok}, "
             f"occurrences {report.zero_leak_occurrences}); see {verification}",
-            code="demo_verification_failed",
+            code="selftest_verification_failed",
         )
     return report
 
 
-__all__ = ["DemoReport", "resolve_fixture", "run_demo"]
+__all__ = ["SelfTestReport", "resolve_fixture", "run_selftest"]

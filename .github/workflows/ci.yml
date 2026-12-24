@@ -486,8 +486,8 @@ jobs:
         env:
           UV_NO_SYNC: "1"
 
-  demo:
-    # Demo 1 end to end on the mock provider (E13-03): the run fails when a listed term occurs in a
+  selftest:
+    # codekavach selftest end to end on the mock provider (E13-03): the run fails when a listed term occurs in a
     # ledger payload, when the ledger does not verify, or when the PDF report cannot be made.
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -503,22 +503,22 @@ jobs:
       - name: Libraries WeasyPrint needs for the PDF report
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0
       - run: uv sync --locked --all-extras
-      - name: Run the demo (budget 3 minutes)
+      - name: Run the self-test (budget 3 minutes)
         run: |
-          timeout 180 uv run codekavach demo --out demo-out | tee demo-out.txt
-          test -s demo-out/report.pdf || { echo "the PDF report was not written"; exit 1; }
+          timeout 180 uv run codekavach selftest --out selftest-out | tee selftest-out.txt
+          test -s selftest-out/report.pdf || { echo "the PDF report was not written"; exit 1; }
         env:
           UV_NO_SYNC: "1"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: always()
         with:
-          name: demo-output
+          name: selftest-output
           path: |
-            demo-out/inspect.html
-            demo-out/report.html
-            demo-out/report.pdf
-            demo-out/verification.txt
-            demo-out.txt
+            selftest-out/inspect.html
+            selftest-out/report.html
+            selftest-out/report.pdf
+            selftest-out/verification.txt
+            selftest-out.txt
           retention-days: 14
           if-no-files-found: ignore
 
@@ -649,7 +649,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, setup-scripts, build, licences, demo, detector-eval, provider-conformance, docs, airgapped]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, setup-scripts, build, licences, selftest, detector-eval, provider-conformance, docs, airgapped]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

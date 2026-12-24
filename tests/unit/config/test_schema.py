@@ -99,8 +99,8 @@ def test_profiles_accept_extends_and_description_but_no_unknown_key() -> None:
 
 @pytest.mark.parametrize(
     "variant",
-    [{}, {"minimal": True}, {"profile": "demo"}],
-    ids=["full", "minimal", "demo"],
+    [{}, {"minimal": True}, {"profile": "offline"}],
+    ids=["full", "minimal", "offline"],
 )
 def test_starter_variants_validate(variant: dict[str, Any]) -> None:
     document = tomllib.loads(render_starter(**variant))

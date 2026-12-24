@@ -126,7 +126,7 @@ def make_global_options() -> tuple[TyperOption, ...]:
         _option(
             "--profile",
             autocompletion=complete_profile,
-            help="Profile to apply (for example demo or ci).",
+            help="Profile to apply (for example offline or ci).",
         ),
         _option(
             "--privacy-level",

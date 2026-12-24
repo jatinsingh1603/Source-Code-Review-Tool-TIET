@@ -70,7 +70,7 @@ PROBES: dict[str, list[str]] = {
     "completion": ["completion", "bash"],
     "init": ["init", "--stdout"],
     "scan": ["scan", "."],
-    "demo": ["demo", "--fixture", "./no-such-fixture"],  # refused before any work is done
+    "selftest": ["selftest", "--fixture", "./no-such-fixture"],  # refused before any work is done
 }
 BASH = None if sys.platform == "win32" else shutil.which("bash")
 needs_bash = pytest.mark.skipif(BASH is None, reason="needs bash, and a POSIX shell is assumed")

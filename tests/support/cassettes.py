@@ -2,10 +2,10 @@
 
 A cassette is the mock provider's answer to one payload and task, keyed by the payload hash
 (``<hash>.json`` for triage, ``<hash>.<task>.json`` for explain, remediate and the combined
-review). The demo scans
-under a fixed salt (``demo_runner.DEMO_SALT_HEX``), so the payloads, and their hashes, are the same
-on every run; the recorder captures the payloads of one demo scan and writes the mock's answer for
-each. ``stale`` compares what a fresh recording would write with what is committed, which is the
+review). The self-test scans under a fixed salt (``selftest_runner.SELFTEST_SALT_HEX``), so the
+payloads, and their hashes, are the same on every run; the recorder captures the payloads of one
+self-test scan and writes the mock's answer for each.
+``stale`` compares what a fresh recording would write with what is committed, which is the
 drift check: a change to the redactor, the pseudonymiser or the slicer changes a hash, and the
 committed cassettes no longer answer the scan.
 
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.cli.demo_runner import run_demo
+from codekavach.cli.selftest_runner import run_selftest
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.pipeline import keys
 from codekavach.llm.providers.mock import MockProvider
@@ -30,7 +30,7 @@ RECORDED_TASKS = ("triage", "explain", "remediate", "review")
 
 
 def _payloads(fixture: Path) -> list[SanitisedPayload]:
-    """The payloads of one demo scan; they are transient, so a spy on the stage keeps them."""
+    """The payloads of one self-test scan; they are transient, so a spy on the stage keeps them."""
     captured: list[SanitisedPayload] = []
     original = PrivacyPrepareStage.run
 
@@ -42,12 +42,12 @@ def _payloads(fixture: Path) -> list[SanitisedPayload]:
 
     with pytest.MonkeyPatch.context() as patch, tempfile.TemporaryDirectory() as out:
         patch.setattr(PrivacyPrepareStage, "run", spy)
-        run_demo(str(fixture), Path(out), send=False)
+        run_selftest(str(fixture), Path(out), send=False)
     return captured
 
 
 def record_cassettes(fixture: Path, into: Path) -> list[Path]:
-    """Write one cassette per payload of the demo scan into ``into``; the files written."""
+    """Write one cassette per payload of the self-test scan into ``into``; the files written."""
     mock, replay = MockProvider(), ReplayProvider(cassette_dir=into)
     tasks = [build_task(name) for name in RECORDED_TASKS]
     with pytest.MonkeyPatch.context() as patch:

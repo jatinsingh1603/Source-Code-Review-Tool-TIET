@@ -39,10 +39,10 @@ ACTION: dict[str, Any] = {}
 
 
 @pytest.fixture
-def demo() -> Iterator[None]:
-    """``demo`` and ``nested ledger verify`` commands that use the output layer."""
+def probe() -> Iterator[None]:
+    """``probe`` and ``nested ledger verify`` commands that use the output layer."""
 
-    def demo_command(ctx: typer.Context) -> None:
+    def probe_command(ctx: typer.Context) -> None:
         out = get_output(ctx)
         out.info("working")
         out.warn("slow_disk", "the disk is slow", hint="use an SSD")
@@ -61,18 +61,18 @@ def demo() -> Iterator[None]:
         get_output(ctx).result({"verified": True})
 
     privacy.add_typer(ledger, name="ledger")
-    app.command("demo")(demo_command)
+    app.command("probe")(probe_command)
     app.add_typer(privacy, name="nested")
     try:
         yield
     finally:
-        app.registered_commands[:] = [c for c in app.registered_commands if c.name != "demo"]
+        app.registered_commands[:] = [c for c in app.registered_commands if c.name != "probe"]
         app.registered_groups[:] = [g for g in app.registered_groups if g.name != "nested"]
         ACTION.clear()
 
 
-def test_human_mode(cli: Cli, demo: None) -> None:
-    result = cli(["demo"])
+def test_human_mode(cli: Cli, probe: None) -> None:
+    result = cli(["probe"])
     assert result.exit_code == 0
     assert "working" in result.stderr
     assert "warning[slow_disk]: the disk is slow" in result.stderr
@@ -81,60 +81,60 @@ def test_human_mode(cli: Cli, demo: None) -> None:
     assert "working" not in result.stdout
 
 
-def test_quiet_drops_info_only(cli: Cli, demo: None) -> None:
-    result = cli(["demo", "--quiet"])
+def test_quiet_drops_info_only(cli: Cli, probe: None) -> None:
+    result = cli(["probe", "--quiet"])
     assert "working" not in result.stderr
     assert "warning[slow_disk]" in result.stderr
     assert "1" in result.stdout
 
 
-def test_json_mode(cli: Cli, demo: None) -> None:
-    result = cli(["demo", "--json"])
+def test_json_mode(cli: Cli, probe: None) -> None:
+    result = cli(["probe", "--json"])
     assert result.exit_code == 0
     assert result.stdout.count("\n") == 1
     assert_no_ansi(result.stdout)
     envelope = result.json
     assert set(envelope) == KEYS
-    assert (envelope["command"], envelope["ok"], envelope["data"]) == ("demo", True, {"n": 1})
+    assert (envelope["command"], envelope["ok"], envelope["data"]) == ("probe", True, {"n": 1})
     assert envelope["warnings"] == [
         {"code": "slow_disk", "message": "the disk is slow", "hint": "use an SSD"}
     ]
     assert "working" not in result.stderr
 
 
-def test_json_error(cli: Cli, demo: None) -> None:
+def test_json_error(cli: Cli, probe: None) -> None:
     ACTION["raise"] = UsageError("bad", code="bad_input", hint="fix it")
-    result = cli(["--json", "demo"])
+    result = cli(["--json", "probe"])
     assert result.exit_code == 2
     envelope = result.json
     assert (envelope["ok"], envelope["exit_code"]) == (False, 2)
     assert envelope["errors"] == [{"code": "bad_input", "message": "bad", "hint": "fix it"}]
 
 
-def test_json_usage_error(cli: Cli, demo: None) -> None:
-    result = cli(["--json", "demo", "--nope"])
+def test_json_usage_error(cli: Cli, probe: None) -> None:
+    result = cli(["--json", "probe", "--nope"])
     assert result.exit_code == 2
     envelope = result.json
-    assert envelope["command"] == "demo"
+    assert envelope["command"] == "probe"
     assert envelope["errors"][0]["code"] == "usage"
 
 
-def test_json_internal_error_hides_message(cli: Cli, demo: None) -> None:
+def test_json_internal_error_hides_message(cli: Cli, probe: None) -> None:
     ACTION["raise"] = RuntimeError("SECRETVALUE")
-    result = cli(["demo", "--json"])
+    result = cli(["probe", "--json"])
     assert result.exit_code == 4
     assert "SECRETVALUE" not in result.stdout
     assert result.json["errors"][0]["code"] == "internal"
 
 
-def test_envelope_written_once(cli: Cli, demo: None) -> None:
+def test_envelope_written_once(cli: Cli, probe: None) -> None:
     ACTION["finish_twice"] = True
-    result = cli(["demo", "--json"])
+    result = cli(["probe", "--json"])
     assert result.stdout.count("\n") == 1
     assert result.json["exit_code"] == 0
 
 
-def test_nested_command_path(cli: Cli, demo: None) -> None:
+def test_nested_command_path(cli: Cli, probe: None) -> None:
     result = cli(["nested", "ledger", "verify", "--json"])
     assert result.json["command"] == "nested ledger verify"
     assert result.json["data"] == {"verified": True}
@@ -154,7 +154,7 @@ def test_output_error_method(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_human_result_leaves_out_empty_fields(capsys: pytest.CaptureFixture[str]) -> None:
-    """A field without a value is not printed as a bare label (codekavach demo's state_dir)."""
+    """A field without a value is not printed as a bare label (codekavach selftest's state_dir)."""
     Output(json_mode=False, quiet=True, command="x").result({"findings": 66, "state_dir": None})
     written = capsys.readouterr().out
     assert "findings" in written

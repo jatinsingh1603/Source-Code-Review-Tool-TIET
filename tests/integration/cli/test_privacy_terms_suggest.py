@@ -34,7 +34,7 @@ def repo(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def scanned(cli: Cli, repo: Path) -> Path:
-    assert cli(["scan", str(repo), "--profile", "demo"]).exit_code == 0
+    assert cli(["scan", str(repo), "--profile", "offline"]).exit_code == 0
     return repo
 
 

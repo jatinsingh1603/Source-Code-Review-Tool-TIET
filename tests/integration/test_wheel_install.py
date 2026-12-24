@@ -142,7 +142,7 @@ def test_the_wheel_carries_the_sample_the_policies_and_a_passing_doctor(
     done = installed.python(
         "-c",
         "from codekavach.core.resources import bundled, checkout_root\n"
-        "from codekavach.cli.demo_runner import resolve_fixture\n"
+        "from codekavach.cli.selftest_runner import resolve_fixture\n"
         "from codekavach.risk.taxonomy.loader import default_data_dir\n"
         "assert checkout_root() is None\n"
         "assert (resolve_fixture('kavachbank') / 'ground-truth' / 'terms.txt').is_file()\n"

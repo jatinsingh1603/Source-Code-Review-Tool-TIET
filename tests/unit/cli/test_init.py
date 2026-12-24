@@ -45,10 +45,13 @@ def test_writes_validates_refuses_and_forces(tmp_path: Path, home: Path) -> None
     assert again.exit_code == 2
     assert "error[config_exists]" in again.stderr
     assert target.read_bytes() == original
-    forced = init(["--force", "--profile", "demo"], root, home)
+    forced = init(["--force", "--profile", "offline"], root, home)
     assert forced.exit_code == 0, forced.stderr
     assert (root / "codekavach.toml.bak").read_bytes() == original
-    assert 'profile = "demo"' in target.read_text(encoding="utf-8")
+    assert 'profile = "offline"' in target.read_text(encoding="utf-8")
+    earlier = init(["--force", "--profile", "demo"], root, home)  # the name before the rename
+    assert earlier.exit_code == 0, earlier.stderr
+    assert 'profile = "offline"' in target.read_text(encoding="utf-8")
 
 
 def test_stdout_writes_nothing(tmp_path: Path, home: Path) -> None:

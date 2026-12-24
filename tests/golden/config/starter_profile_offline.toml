@@ -5,7 +5,7 @@
 #~ Version of the configuration format; only 1 is supported.
 config_version = 1
 #~ Name of the profile to apply.
-profile = "demo"
+profile = "offline"
 
 #~ Who and what is being reviewed; shown on the report cover.
 #~ Identity of the scanned project.

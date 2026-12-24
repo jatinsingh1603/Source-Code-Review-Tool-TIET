@@ -2,8 +2,8 @@
 
 Owning epic: E05.
 
-``sync github``, ``eval detection``, ``eval leakage`` and ``demo`` fix their grammar now, so the
-GitHub Action, the evaluation scripts and the demo runbook can be written against it. Each command
+``sync github``, ``eval detection``, ``eval leakage`` and ``selftest`` fix their grammar now, so the
+GitHub Action, the evaluation scripts and the set-up scripts can be written against it. Each command
 validates its arguments without a back end and then asks ``load_backend`` for the function of the
 owning epic. While that epic has not landed the command ends with ``backend_unavailable`` (exit 2)
 and names the epic in its hint; nothing is simulated, no file is written and no connection is

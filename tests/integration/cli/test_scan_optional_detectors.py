@@ -36,7 +36,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def scan(cli: Cli, repo: Path, **env: str) -> CliResult:
     asked = {f"{DETECT}EXTERNAL": '["gitleaks"]', **VAULT, **env}
-    return cli(["scan", str(repo), "--profile", "demo"], env=asked)
+    return cli(["scan", str(repo), "--profile", "offline"], env=asked)
 
 
 def test_a_missing_engine_is_named_with_the_command_that_shows_more(cli: Cli, repo: Path) -> None:

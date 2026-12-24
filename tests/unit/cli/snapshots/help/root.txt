@@ -10,8 +10,8 @@
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
 │                                                             the discovered project file.         │
-│ --profile                       <str>                       Profile to apply (for example demo   │
-│                                                             or ci).                              │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
 │ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
 │                                                             go below the configured floor.       │
 │ --provider                      <str>                       LLM provider id to use.              │
@@ -53,7 +53,8 @@
 │ sync        Send findings to a client system.                                                    │
 │ findings    Print the findings of a stored scan (metadata and masked evidence only).             │
 │ eval        Run the detection and leakage evaluations.                                           │
-│ demo        Run the Demo 1 sequence offline on the mock provider.                                │
+│ selftest    Check this installation offline: scan the sample project, verify the ledger, write a │
+│             report.                                                                              │
 │ vault       Manage the local mapping vault. Its contents never appear in any output.             │
 │ config      Inspect and manage configuration.                                                    │
 │ rules       List, show, validate, test and bundle native rule packs.                             │

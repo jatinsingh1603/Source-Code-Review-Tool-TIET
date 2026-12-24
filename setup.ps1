@@ -334,11 +334,6 @@ function Show-Summary([string]$Url, [string]$Password, [string]$AdminLine, [stri
     Write-Host '  Update  git pull; .\setup.ps1        Remove   .\setup.ps1 -Uninstall'
 }
 
-# The self-test is `selftest`; a CLI without it has it as `demo`.
-function Get-SelfTestName([string]$Program, [string[]]$Arguments) {
-    if (Test-Run $Program ($Arguments + @('selftest', '--help'))) { 'selftest' } else { 'demo' }
-}
-
 function Show-CheckResult([bool]$Failed) {
     Write-Host ''
     if ($Failed) { Write-Host 'FAIL  see the messages above.' -ForegroundColor Red; exit 1 }
@@ -485,9 +480,8 @@ function Test-DockerInstall {
     $failed = $false
     Step 'Health checks (codekavach doctor)'
     if ((Invoke-Shown 'docker' (Get-Compose @('exec', '-T', '-w', '/data', 'codekavach', 'codekavach', 'doctor'))) -ne 0) { $failed = $true }
-    $selftest = Get-SelfTestName 'docker' (Get-Compose @('exec', '-T', 'codekavach', 'codekavach'))
-    Step "Offline self-test (codekavach $selftest)"
-    $run = @('exec', '-T', '-w', '/tmp', 'codekavach', 'codekavach', $selftest, '--out', '/tmp/codekavach-selftest')
+    Step "Offline self-test (codekavach selftest)"
+    $run = @('exec', '-T', '-w', '/tmp', 'codekavach', 'codekavach', 'selftest', '--out', '/tmp/codekavach-selftest')
     if (Test-Run 'docker' (Get-Compose $run)) { Good 'the offline self-test passed' } else {
         Warn 'the offline self-test failed; run it to see why:'
         Info "docker compose -p $Project $($run -join ' ')"
@@ -782,17 +776,16 @@ function Test-LocalInstall {
     $failed = $false
     Step 'Health checks (codekavach doctor)'
     if ((Invoke-Shown $Cli @('doctor')) -ne 0) { $failed = $true }
-    $selftest = Get-SelfTestName $Cli @()
-    Step "Offline self-test (codekavach $selftest)"
+    Step "Offline self-test (codekavach selftest)"
     $out = Join-Path ([IO.Path]::GetTempPath()) ('codekavach-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $out | Out-Null
     Push-Location $out
-    try { $passed = Test-Run $Cli @($selftest, '--out', (Join-Path $out 'result')) } finally {
+    try { $passed = Test-Run $Cli @('selftest', '--out', (Join-Path $out 'result')) } finally {
         Pop-Location
         Remove-Item -LiteralPath $out -Recurse -Force -ErrorAction SilentlyContinue
     }
     if ($passed) { Good 'the offline self-test passed' } else {
-        Warn "the offline self-test failed; run it to see why: & `"$Cli`" $selftest --out selftest-out"
+        Warn "the offline self-test failed; run it to see why: & `"$Cli`" selftest --out selftest-out"
         $failed = $true
     }
     if (Get-ServerProcess) {

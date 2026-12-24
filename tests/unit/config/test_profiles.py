@@ -12,6 +12,7 @@ from codekavach.config.merge import deep_merge
 from codekavach.config.models.reporting import ReportFormat
 from codekavach.config.profiles import (
     BUILTIN_PROFILES,
+    OLD_PROFILE_NAMES,
     PROFILE_DESCRIPTIONS,
     ProfileInfo,
     build_profile_layer,
@@ -56,18 +57,18 @@ def test_golden_effective_settings(name: str, tmp_path: Path, home: Path) -> Non
     assert_matches_golden(text, GOLDEN / f"profile_{name.replace('-', '_')}.json")
 
 
-def test_demo_profile(tmp_path: Path, home: Path) -> None:
-    loaded = load_settings(target=tmp_path, profile="demo", env=env_for(home))
+def test_offline_profile(tmp_path: Path, home: Path) -> None:
+    loaded = load_settings(target=tmp_path, profile="offline", env=env_for(home))
     settings = loaded.settings
     assert settings.llm.default_provider == "mock"
     assert settings.llm.allow_remote is False
     assert settings.reporting.formats[:2] == [ReportFormat.html, ReportFormat.pdf]
-    assert settings.profile == "demo"
-    assert loaded.profile == "demo"
+    assert settings.profile == "offline"
+    assert loaded.profile == "offline"
     assert loaded.profile_origin is not None
     assert loaded.profile_origin.layer == "cli"
     origin = loaded.origins["llm.default_provider"]
-    assert (origin.layer, origin.source) == ("profile", "builtin:demo")
+    assert (origin.layer, origin.source) == ("profile", "builtin:offline")
     assert [layer.name for layer in loaded.layers] == ["profile"]
 
 
@@ -157,17 +158,28 @@ def test_cycle_and_unknown_parent() -> None:
 
 def test_unknown_selected_profile_lists_names(tmp_path: Path, home: Path) -> None:
     with pytest.raises(ProfileError) as error:
-        load_settings(target=tmp_path, profile="demmo", env=env_for(home))
+        load_settings(target=tmp_path, profile="offlin", env=env_for(home))
     assert error.value.code is ConfigErrorCode.CK_CFG_020
-    assert "ci, demo" in str(error.value)
-    assert error.value.issues[0].hint == "did you mean demo?"
+    assert "ci, offline" in str(error.value)
+    assert error.value.issues[0].hint == "did you mean offline?"
 
 
+@pytest.mark.parametrize("old", OLD_PROFILE_NAMES)
+def test_an_earlier_name_selects_the_renamed_profile(tmp_path: Path, home: Path, old: str) -> None:
+    new = OLD_PROFILE_NAMES[old]
+    assert old not in BUILTIN_PROFILES and new in BUILTIN_PROFILES
+    loaded = load_settings(target=tmp_path, profile=old, env=env_for(home))
+    assert (loaded.profile, loaded.settings.profile) == (new, new)
+    child = {"mine": {"extends": old}}
+    assert resolve_profile("mine", child) == load_builtin_profile(new)
+
+
+@pytest.mark.parametrize("name", ["offline", *OLD_PROFILE_NAMES])
 @pytest.mark.parametrize("where", ["user", "project"])
-def test_shadowing_builtin_is_refused(tmp_path: Path, home: Path, where: str) -> None:
+def test_shadowing_builtin_is_refused(tmp_path: Path, home: Path, where: str, name: str) -> None:
     (tmp_path / ".git").mkdir()
     target = home / "config.toml" if where == "user" else tmp_path / "codekavach.toml"
-    target.write_text("[profiles.demo]\n[profiles.demo.llm]\nallow_remote = true\n")
+    target.write_text(f"[profiles.{name}]\n[profiles.{name}.llm]\nallow_remote = true\n")
     with pytest.raises(ProfileError) as error:
         load_settings(target=tmp_path, env=env_for(home))
     assert error.value.code is ConfigErrorCode.CK_CFG_022
@@ -212,7 +224,7 @@ def test_profiles_table_is_combined_and_reported(tmp_path: Path, home: Path) -> 
 
 def test_list_profiles() -> None:
     infos = list_profiles(USER_DEFINED, sources={"weekly": "/u/config.toml"})
-    assert [info.name for info in infos[:4]] == ["airgapped", "bank-strict", "ci", "demo"]
+    assert [info.name for info in infos[:4]] == ["airgapped", "bank-strict", "ci", "offline"]
     assert infos[2] == ProfileInfo(
         "ci", "built-in", "builtin:ci", description=PROFILE_DESCRIPTIONS["ci"]
     )

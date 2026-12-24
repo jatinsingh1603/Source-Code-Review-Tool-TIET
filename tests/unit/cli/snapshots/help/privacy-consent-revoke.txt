@@ -11,8 +11,8 @@
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
 │                                                             the discovered project file.         │
-│ --profile                       <str>                       Profile to apply (for example demo   │
-│                                                             or ci).                              │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
 │ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
 │                                                             go below the configured floor.       │
 │ --model                         <str>                       Model of the selected provider.      │

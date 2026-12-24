@@ -89,7 +89,7 @@ def test_option_values() -> None:
     ]  # fmt: skip
     assert complete("codekavach scan --privacy-level L") == ["L0", "L1", "L2", "L3", "L4"]
     assert "sarif" in complete("codekavach scan --format ")
-    assert {"demo", "ci"} <= set(complete("codekavach scan --profile "))
+    assert {"offline", "ci"} <= set(complete("codekavach scan --profile "))
     assert "mock" in complete("codekavach scan --provider ")
     assert "runtime" in complete("codekavach doctor --category ")
     assert "mock" in complete("codekavach providers test ")
@@ -104,7 +104,7 @@ def test_malformed_project_config_falls_back(tmp_path: Path) -> None:
     project.mkdir()
     (project / "codekavach.toml").write_text("this is [ not toml\n", encoding="utf-8")
     profiles = complete("codekavach scan --profile ", cwd=project)
-    assert {"airgapped", "bank-strict", "ci", "demo"} <= set(profiles)
+    assert {"airgapped", "bank-strict", "ci", "offline"} <= set(profiles)
     assert sorted(complete("codekavach sc", cwd=project)) == ["sca", "scan"]
 
 
@@ -132,7 +132,7 @@ def test_value_callbacks_respect_the_budget(monkeypatch: pytest.MonkeyPatch) -> 
     started = time.perf_counter()
     names = completion.complete_profile(None, [], "")  # type: ignore[arg-type]
     elapsed = time.perf_counter() - started
-    assert {"demo", "ci"} <= set(names)
+    assert {"offline", "ci"} <= set(names)
     assert elapsed < completion.CONFIG_BUDGET_SECONDS + 0.5
 
 

@@ -91,7 +91,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-022
 
 **Meaning.** A profile you defined has the name of a built-in profile.
-**Typical cause.** A profile called `ci` or `demo` in `[profiles]`.
+**Typical cause.** A profile called `ci` or `offline` in `[profiles]`.
 **Fix.** Rename your profile. To change a built-in one, extend it under a new name.
 
 ## Consistency rules (03x)

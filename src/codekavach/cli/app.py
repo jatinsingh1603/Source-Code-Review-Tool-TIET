@@ -21,8 +21,9 @@ import importlib.util
 import os
 import sys
 import traceback
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Annotated, Any, Literal
 
 import typer
@@ -94,6 +95,7 @@ class LazyGroup(TyperGroup):
     """A Typer group whose sub-commands in ``LAZY_COMMANDS`` are imported on first use."""
 
     lazy_entries: Sequence[LazyEntry] = ()
+    old_names: Mapping[str, str] = MappingProxyType({})  # accepted, but listed nowhere
     root_app: typer.Typer | None = None
 
     def _entry(self, name: str) -> LazyEntry | None:
@@ -121,6 +123,11 @@ class LazyGroup(TyperGroup):
         self, ctx: click.Context, args: list[str]
     ) -> tuple[str | None, click.Command | None, list[str]]:
         """Resolve the real command, also during completion (``scan --pr<TAB>`` needs options)."""
+        if args and args[0] in self.old_names and args[0] not in self.commands:
+            new = self.old_names[args[0]]
+            if not ctx.resilient_parsing:
+                click.echo(f"note: '{args[0]}' is now '{new}'; use the new name", err=True)
+            args = [new, *args[1:]]
         if args:
             entry = self._entry(args[0])
             if entry is not None and args[0] not in self.commands:
@@ -200,8 +207,9 @@ LAZY_COMMANDS: tuple[LazyEntry, ...] = (
               "Print the findings of a stored scan (metadata and masked evidence only)."),
     LazyEntry("eval", "codekavach.cli.eval_cmd:eval_app", "group",
               "Run the detection and leakage evaluations."),
-    LazyEntry("demo", "codekavach.cli.demo:demo_command", "command",
-              "Run the Demo 1 sequence offline on the mock provider."),
+    LazyEntry("selftest", "codekavach.cli.selftest:selftest_command", "command",
+              "Check this installation offline: scan the sample project, "
+              "verify the ledger, write a report."),
     LazyEntry("vault", "codekavach.cli.vault:vault_app", "group",
               "Manage the local mapping vault. Its contents never appear in any output."),
     LazyEntry("config", "codekavach.cli.config:config_app", "group",
@@ -228,10 +236,16 @@ LAZY_COMMANDS: tuple[LazyEntry, ...] = (
 )  # fmt: skip
 
 
+# Earlier names of commands. They run the renamed command and say so on stderr; help, completion and
+# the reference do not list them.
+OLD_COMMAND_NAMES: Mapping[str, str] = MappingProxyType({"demo": "selftest"})
+
+
 class RootGroup(LazyGroup):
     """The ``codekavach`` group with the lazy table above."""
 
     lazy_entries = LAZY_COMMANDS
+    old_names = OLD_COMMAND_NAMES
 
 
 app = typer.Typer(

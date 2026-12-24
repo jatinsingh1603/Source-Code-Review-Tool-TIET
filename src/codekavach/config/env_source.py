@@ -104,7 +104,7 @@ PROVIDER_KEY_VARIABLE: Final = re.compile(r"CODEKAVACH_PROVIDER_[A-Z0-9_]+_API_K
 RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
     {
         "CODEKAVACH_CONFIG": "Configuration file to use instead of the discovered project file.",
-        "CODEKAVACH_PROFILE": "Name of the profile to apply (for example demo or ci).",
+        "CODEKAVACH_PROFILE": "Name of the profile to apply (for example offline or ci).",
         "CODEKAVACH_HOME": "Directory of the user configuration, state and trust store.",
         "CODEKAVACH_NO_USER_CONFIG": "Ignore the user configuration file when true.",
         "CODEKAVACH_ORG_POLICY": "Organisation policy file, applied after any system policy.",

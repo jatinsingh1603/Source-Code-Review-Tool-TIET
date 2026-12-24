@@ -9,11 +9,11 @@ import pytest
 from typer import _click as click  # Typer >= 0.27 ships its own copy of Click
 
 from codekavach.cli import app as app_module
-from codekavach.cli.app import LAZY_COMMANDS, LazyEntry, LazyGroup, build_cli
+from codekavach.cli.app import LAZY_COMMANDS, OLD_COMMAND_NAMES, LazyEntry, LazyGroup, build_cli
 from tests.support.cli import run_cli
 
 ORDER = ["version", "scan", "report", "doctor", "completion", "init", "privacy", "providers",
-         "plugins", "sync", "findings", "eval", "demo", "vault", "config", "rules", "serve",
+         "plugins", "sync", "findings", "eval", "selftest", "vault", "config", "rules", "serve",
          "admin", "sca", "sbom", "baseline", "suppress", "secrets", "diff"]  # fmt: skip
 
 
@@ -26,6 +26,18 @@ def root() -> LazyGroup:
 def test_list_commands_keeps_the_order() -> None:
     group = root()
     assert group.list_commands(click.Context(group)) == ORDER
+
+
+def test_an_earlier_command_name_runs_the_renamed_command_and_is_listed_nowhere() -> None:
+    for old, new in OLD_COMMAND_NAMES.items():
+        help_text = run_cli([old, "--help"])
+        assert help_text.exit_code == 0
+        assert (
+            f"codekavach {new}" in help_text.stdout and f"codekavach {old}" not in help_text.stdout
+        )
+        assert f"'{old}' is now '{new}'" in help_text.stderr
+        assert old not in ORDER and new in ORDER
+        assert old not in run_cli(["--help"]).stdout.split()
 
 
 def test_unknown_name_is_none() -> None:

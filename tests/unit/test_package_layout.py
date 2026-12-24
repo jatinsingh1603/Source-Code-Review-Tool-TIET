@@ -657,7 +657,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.cli.deferred",
         "codekavach.cli.sync",
         "codekavach.cli.eval_cmd",
-        "codekavach.cli.demo",
+        "codekavach.cli.selftest",
         "codekavach.cli.report",
         "codekavach.cli.rules",
         "codekavach.cli.scan",
@@ -665,7 +665,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.cli.term_check",
         "codekavach.cli.vault",
         "codekavach.cli.inspect_page",
-        "codekavach.cli.demo_runner",
+        "codekavach.cli.selftest_runner",
         # Modules added by the first build round (analysis, eval, llm, privacy, report streams).
         "codekavach.analysis.aggregate.base_stage",
         "codekavach.analysis.aggregate.baseline",

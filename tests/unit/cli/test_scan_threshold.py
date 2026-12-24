@@ -372,9 +372,9 @@ def test_threshold_comes_from_settings(
     default = run_scan_cli(cli, project, monkeypatch, HIGH_AND_LOW)
     assert default.exit_code == 1
     assert "threshold: high; 1 finding at or above it: failing (exit 1)" in default.stdout
-    demo = run_scan_cli(cli, project, monkeypatch, HIGH_AND_LOW, "--profile", "demo")
-    assert demo.exit_code == 0, demo.stderr
-    assert "threshold: none" in demo.stdout
+    offline = run_scan_cli(cli, project, monkeypatch, HIGH_AND_LOW, "--profile", "offline")
+    assert offline.exit_code == 0, offline.stderr
+    assert "threshold: none" in offline.stdout
     (project / "codekavach.toml").write_text('[scan]\nfail_on = "critical"\n', encoding="utf-8")
     assert run_scan_cli(cli, project, monkeypatch, HIGH_AND_LOW).exit_code == 0
 

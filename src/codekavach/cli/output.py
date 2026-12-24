@@ -189,7 +189,7 @@ class Output:
         if human is not None:
             human(console)
         elif isinstance(jsonable, dict):
-            # A field with no value (codekavach demo's state_dir without --keep-state) is left out
+            # A field with no value (selftest's state_dir without --keep-state) is left out
             # of the table rather than printed as a label with nothing after it.
             rows = [(key, _plain(value)) for key, value in jsonable.items() if value is not None]
             console.print(kv_table(None, rows))
@@ -310,7 +310,7 @@ def get_output(ctx: click.Context) -> Output:
 
 
 def _plain(value: "JsonValue") -> str:
-    # A list of words or paths (codekavach demo's files) reads one per line, not as JSON.
+    # A list of words or paths (codekavach selftest's files) reads one per line, not as JSON.
     if isinstance(value, list) and all(isinstance(item, (str, int, float)) for item in value):
         return "\n".join(str(item) for item in value) if value else "none"
     if isinstance(value, (dict, list)):

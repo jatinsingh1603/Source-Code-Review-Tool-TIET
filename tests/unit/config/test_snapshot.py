@@ -266,16 +266,16 @@ def test_snapshot_has_no_secret_keys_or_values(tmp_path: Path) -> None:
     assert "ANTHROPIC_API_KEY" not in json.dumps(dumped)
 
 
-def test_golden_demo_snapshot(tmp_path: Path) -> None:
+def test_golden_offline_snapshot(tmp_path: Path) -> None:
     sandbox = ConfigSandbox(tmp_path / "s")
-    sandbox.write_project('[project]\nname = "demo-project"\n')
-    loaded = sandbox.load(profile="demo")
+    sandbox.write_project('[project]\nname = "payments-api"\n')
+    loaded = sandbox.load(profile="offline")
     snapshot = build_snapshot(loaded, codekavach_version="0.0.0-test", now=FIXED_NOW)
     text = json.dumps(snapshot.model_dump(mode="json"), indent=2, sort_keys=True) + "\n"
     for spelling in {str(sandbox.root), str(sandbox.root.resolve())}:
         text = text.replace(json.dumps(spelling)[1:-1], "/repo")
     text = text.replace("\\\\", "/")
-    assert_matches_golden(text, GOLDEN / "snapshot_demo.json")
+    assert_matches_golden(text, GOLDEN / "snapshot_offline.json")
 
 
 # properties

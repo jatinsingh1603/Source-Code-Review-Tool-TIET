@@ -130,7 +130,7 @@ A profile is a named overlay of settings, selected with `--profile`, `CODEKAVACH
 
 | Profile | Purpose | What it sets |
 |---------|---------|--------------|
-| `demo` | A laptop demonstration with no key | Provider `mock`, remote providers off, level L3, HTML, PDF, SARIF and JSON reports, `scan.fail_on = "none"`. |
+| `offline` | A scan with no key: nothing leaves the machine | Provider `mock`, remote providers off, level L3, HTML, PDF, SARIF and JSON reports, `scan.fail_on = "none"`. |
 | `ci` | A non-interactive pipeline run | `scan.fail_on = "high"`, SARIF, JSON and HTML reports, one retry, at most 200 LLM requests. |
 | `airgapped` | Nothing leaves the machine | Level L0 and floor L0, remote providers off, GitHub and MCP integrations off. |
 | `bank-strict` | A regulated financial client | Floor L3, public providers at L4, extra `never_send` globs, the full compliance annex, GitHub integration in dry-run. |

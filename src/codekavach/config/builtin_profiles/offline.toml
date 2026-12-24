@@ -1,4 +1,4 @@
-# Built-in profile "demo": Demo 1 on a laptop with no key. Nothing leaves the machine.
+# Built-in profile "offline": a scan on the mock provider, with no key. Nothing leaves the machine.
 [llm]
 default_provider = "mock"
 allow_remote = false

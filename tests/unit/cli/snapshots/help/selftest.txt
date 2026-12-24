@@ -1,23 +1,23 @@
 
- Usage: codekavach demo [OPTIONS]
+ Usage: codekavach selftest [OPTIONS]
 
- Run the Demo 1 sequence offline on the mock provider.
+ Check this installation offline: scan the sample project, verify the ledger, write a report.
 
- Runs, in order: a scan of the fixture, the inspection page, the ledger verification with the
- zero-leak check and the report, and writes the results below --out. Nothing leaves the machine.
- Fails when a listed term occurs in a ledger payload.
+ Runs, in order, on the mock provider: a scan of the sample project, the inspection page, the
+ ledger verification with the zero-leak check and the report, and writes the results below --out.
+ Nothing leaves the machine. Fails when a listed term occurs in a ledger payload.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
 │ --fixture             NAME_OR_PATH  The sample project to scan. [default: kavachbank]            │
-│ --out                 PATH          Directory for the demo output. [default: codekavach-demo/]   │
-│ --keep-state                        Keep the state directory after the demo.                     │
+│ --out                 PATH          Directory for the results. [default: codekavach-selftest/]   │
+│ --keep-state                        Keep the state directory after the run.                      │
 │ --help        -h                    Show this message and exit.                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
 │                                                             the discovered project file.         │
-│ --profile                       <str>                       Profile to apply (for example demo   │
-│                                                             or ci).                              │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
 │ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
 │                                                             go below the configured floor.       │
 │ --provider                      <str>                       LLM provider id to use.              │

@@ -10,7 +10,7 @@ ADR = REPO / "docs" / "adr" / "0008-cli-conventions.md"
 ARCHITECTURE = REPO / "docs" / "ARCHITECTURE.md"
 COMMANDS = (
     "scan", "report", "privacy", "providers", "vault", "config", "init", "doctor", "plugins",
-    "sync", "eval", "demo", "completion",
+    "sync", "eval", "selftest", "completion",
 )  # fmt: skip
 
 

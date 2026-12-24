@@ -30,7 +30,7 @@ A program is a different kind of recipient from an HTTP endpoint. It runs with t
 
 ## Decision outcome
 
-**Off by default.** `llm.allow_command_providers` is `false`. While it is, naming such a provider is a configuration error (CK-CFG-031), `auto` passes it over and says so, and the guard refuses it. The key is restricted and can only be tightened by a project, an environment layer above the user's file or an organisation policy, like `llm.allow_remote`. The built-in profiles `airgapped`, `bank-strict` and `demo` set it to `false`.
+**Off by default.** `llm.allow_command_providers` is `false`. While it is, naming such a provider is a configuration error (CK-CFG-031), `auto` passes it over and says so, and the guard refuses it. The key is restricted and can only be tightened by a project, an environment layer above the user's file or an organisation policy, like `llm.allow_remote`. The built-in profiles `airgapped`, `bank-strict` and `offline` set it to `false`.
 
 **The egress session runs the command.** `codekavach.privacy.egress.command` is the one module that starts it, reached only through `EgressSession`: guard first, then a `sent` ledger entry, then the ticket, then the process, then a `completed` or `failed` entry. The adapter only builds the prompt and reads the answer.
 

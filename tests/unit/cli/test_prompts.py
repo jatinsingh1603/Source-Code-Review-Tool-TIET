@@ -101,7 +101,7 @@ def test_ci_profile(cli: Cli, probe: None, tmp_path: Path) -> None:
     (tmp_path / ".git").mkdir()
     ask(cli, "--profile", "ci", tty=True, input="y\n", cwd=tmp_path)
     assert seen("interactive") is False
-    ask(cli, "--profile", "demo", tty=True, input="n\n", cwd=tmp_path)
+    ask(cli, "--profile", "offline", tty=True, input="n\n", cwd=tmp_path)
     assert seen("interactive") is True
     ask(cli, "--load", tty=True, input="y\n", cwd=tmp_path, env={"CODEKAVACH_PROFILE": "ci"})
     assert seen("interactive") is False

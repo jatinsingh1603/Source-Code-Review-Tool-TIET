@@ -524,7 +524,7 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_ORG_POLICY_SHA256` | SHA-256 that the organisation policy file must match. |
 | `CODEKAVACH_PERF_FACTOR` | Test harness: multiplier for performance budgets. |
 | `CODEKAVACH_PRIVACY_LEVEL` | Privacy level for this run (the --privacy-level option). |
-| `CODEKAVACH_PROFILE` | Name of the profile to apply (for example demo or ci). |
+| `CODEKAVACH_PROFILE` | Name of the profile to apply (for example offline or ci). |
 | `CODEKAVACH_PROVIDER` | LLM provider id to use (the --provider option). |
 | `CODEKAVACH_PUBLIC_URL` | Server: URL people open the dashboard at, behind a proxy. |
 | `CODEKAVACH_QUIET` | Print only results and errors (the --quiet option). |

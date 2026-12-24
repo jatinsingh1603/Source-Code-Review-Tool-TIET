@@ -255,15 +255,15 @@ def _ledger_reader_exists() -> bool:
 
 @pytest.mark.skipif(
     not (KAVACHBANK_TERMS.exists() and _ledger_reader_exists()),
-    reason="needs the demo scan to write a ledger: the M1 privacy stages (E13-02) and E12",
+    reason="needs the offline scan to write a ledger: the M1 privacy stages (E13-02) and E12",
 )
 @pytest.mark.slow
-def test_demo_terms(cli: Cli, tmp_path: Path) -> None:
+def test_offline_scan_terms(cli: Cli, tmp_path: Path) -> None:
     # A copy: a scan writes its state and reports below the project root, never into the repo.
     kavachbank = tmp_path / "kavachbank"
     shutil.copytree(KAVACHBANK_TERMS.parents[1], kavachbank)
     (kavachbank / ".git").mkdir()
     # The terms are searched in the ledger, so the PDF report of the profile is not needed.
-    scan = ["scan", str(kavachbank), "--profile", "demo", "--format", "json"]
+    scan = ["scan", str(kavachbank), "--profile", "offline", "--format", "json"]
     assert cli(scan).exit_code == 0
     assert verify(cli, kavachbank, "--check-terms", str(KAVACHBANK_TERMS)).exit_code == 0

@@ -71,7 +71,7 @@ from codekavach.config.paths import (
     project_root_for,
     user_config_file,
 )
-from codekavach.config.profiles import BUILTIN_PROFILES, list_profiles
+from codekavach.config.profiles import BUILTIN_PROFILES, OLD_PROFILE_NAMES, list_profiles
 from codekavach.config.provenance import Layer
 from codekavach.config.render import UnknownSectionError, render_json, render_layer, render_toml
 from codekavach.config.starter import render_starter
@@ -823,6 +823,8 @@ def init_command(  # noqa: PLR0917 - the documented option set of the command
     directory = (path or Path.cwd()).resolve()
     if not directory.is_dir():
         raise UsageError("PATH is not a directory", code="not_a_directory")
+    if profile is not None:
+        profile = OLD_PROFILE_NAMES.get(profile, profile)
     builtin_profile = _check_profile(profile) if profile is not None else True
     text = render_starter(profile=profile, minimal=minimal, project_name=directory.name)
     if stdout:

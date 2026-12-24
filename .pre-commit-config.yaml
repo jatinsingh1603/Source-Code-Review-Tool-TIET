@@ -69,7 +69,7 @@ repos:
         # goldens are byte-exact renderer output: the engine switch "secrets = true" and the
         # reference placeholders (api_key = "env:...") trip the keyword detector, and
         # test_config_show.py and test_starter.py assert that no secret value is ever rendered.
-        # snapshot_demo.json holds the settings fingerprint, a SHA-256 in hex by design.
+        # snapshot_offline.json holds the settings fingerprint, a SHA-256 in hex by design.
         # docs/schemas/examples/ are generated from the synthetic factories (payload and ledger
         # hashes in hex) and checked byte for byte by tools/schemas/build_examples.py --check.
         # Two JSON fixtures of the E08-02 secret-detector corpus cannot carry a pragma comment: a
@@ -82,11 +82,11 @@ repos:
         # conformance case (E15-01) is Bandit's own JSON report, whose hard-coded password message
         # quotes a synthetic placeholder; JSON cannot carry a pragma and the file is replayed as is.
         # docs/samples/ holds generated reports of the KavachBank fixture: digests, fingerprints and
-        # the fixture's own (masked) code, checked by tests/unit/report/test_samples.py. The demo
-        # page goldens in tests/integration/golden/ render the same fixture: the Inspect page
+        # the fixture's own (masked) code, checked by tests/unit/report/test_samples.py. The
+        # self-test goldens in tests/integration/golden/ render the same fixture: the Inspect page
         # shows each candidate's original code next to its payload, checked by
-        # tests/integration/test_demo_golden.py.
-        exclude: ^(fixtures/kavachbank/.*|docs/samples/.*|tests/integration/golden/(inspect|report)\.html|uv\.lock|docs/schemas/index\.json|docs/schemas/examples/.*|tests/golden/config/(show_effective(_origin)?|starter_full|starter_profile_demo)\.toml|tests/golden/config/snapshot_demo\.json|tests/fixtures/detect/secrets/(positive/gcp_service_account_json|negative/lock_sri)\.txt|tests/fixtures/engines/bandit/basic/output\.json)$
+        # tests/integration/test_selftest_golden.py.
+        exclude: ^(fixtures/kavachbank/.*|docs/samples/.*|tests/integration/golden/(inspect|report)\.html|uv\.lock|docs/schemas/index\.json|docs/schemas/examples/.*|tests/golden/config/(show_effective(_origin)?|starter_full|starter_profile_offline)\.toml|tests/golden/config/snapshot_offline\.json|tests/fixtures/detect/secrets/(positive/gcp_service_account_json|negative/lock_sri)\.txt|tests/fixtures/engines/bandit/basic/output\.json)$
 
   - repo: local
     hooks:

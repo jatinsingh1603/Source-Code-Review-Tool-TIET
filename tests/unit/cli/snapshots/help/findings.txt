@@ -5,6 +5,7 @@
 
  The project directory may be any directory of the scanned project; only findings in it are
  printed. Paths are relative to it, or to the top of the git repository with --format sarif.
+ The JSON result also says what a change scan was compared with and who suppressed what.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
 │   target      <str>  Project directory. [default: .]                                             │
@@ -18,8 +19,8 @@
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │
 │                                                             the discovered project file.         │
-│ --profile                       <str>                       Profile to apply (for example demo   │
-│                                                             or ci).                              │
+│ --profile                       <str>                       Profile to apply (for example        │
+│                                                             offline or ci).                      │
 │ --privacy-level                 [L0|L1|L2|L3|L4]            Privacy level for this run; cannot   │
 │                                                             go below the configured floor.       │
 │ --provider                      <str>                       LLM provider id to use.              │
