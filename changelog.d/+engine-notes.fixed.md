@@ -1,0 +1,1 @@
+An external engine that says why it did not run (no compilation database, packages not restored) no longer makes a scan lose the findings of the other external engines. What it says is now shown with the scan and in the limitations of the report.

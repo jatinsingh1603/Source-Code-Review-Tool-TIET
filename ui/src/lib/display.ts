@@ -272,6 +272,8 @@ export function languageLabel(id?: string | null): string {
 export function engineLabel(e?: string | null): string {
   if (!e) return "—";
   const k = e.toLowerCase();
+  // A log of the client's own scanner, by the name it was uploaded under.
+  if (k.startsWith("external-sarif.")) return `${e.slice("external-sarif.".length)} (SARIF)`;
   if (k.includes("taint")) return "Taint";
   if (k.includes("secret")) return "Secrets";
   if (k.includes("sca") || k.includes("osv")) return "SCA";

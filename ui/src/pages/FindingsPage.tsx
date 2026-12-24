@@ -16,6 +16,7 @@ import { filterCsv } from "@/lib/csv";
 import { withBase } from "@/lib/env";
 import { FilterMenu } from "@/components/FilterMenu";
 import { DiffNote } from "@/components/DiffNote";
+import { SarifDialog } from "@/components/SarifDialog";
 import { GithubSyncDialog } from "@/components/GithubSyncDialog";
 import {
   Avatar,
@@ -175,7 +176,7 @@ export default function FindingsPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync" | "save">(null);
+  const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync" | "save" | "sarif">(null);
   const viewsQ = useQuery({ queryKey: ["views"], queryFn: () => endpoints.views(), retry: false, staleTime: 60_000 });
   const saved = useMemo(() => savedViews(viewsQ.data), [viewsQ.data]);
   const [busy, setBusy] = useState(false);
@@ -450,9 +451,7 @@ export default function FindingsPage() {
             <Button onClick={exportCsv} disabled={!scanId}>
               Export CSV
             </Button>
-            <Button disabled title={t("findingsPage.sarif_import_is_not_available")}>
-              Upload SARIF
-            </Button>
+            {current && can("projects:write") && <Button onClick={() => setDialog("sarif")}>{t("sarif.open")}</Button>}
           </>
         }
       />
@@ -809,6 +808,7 @@ export default function FindingsPage() {
           toast.success("View saved", `"${v.name}" is now one of your tabs.`);
         }}
       />
+      {current && dialog === "sarif" && <SarifDialog project={current} onClose={() => setDialog(null)} />}
       {scanId && dialog === "sync" && (
         <GithubSyncDialog scanId={scanId} open onClose={() => setDialog(null)} findingIds={[...selected]} />
       )}

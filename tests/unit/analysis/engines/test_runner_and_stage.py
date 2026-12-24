@@ -1,5 +1,6 @@
 """run_engine, the scheduler cache and AnalyseEnginesStage (E14-01)."""
 
+import dataclasses
 import importlib.metadata
 import json
 from collections.abc import Callable, Sequence
@@ -36,6 +37,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.memo import MemoStats
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory, describe_stage
+from codekavach.core.store.usage import read_notices
 from tests.support.engines import (
     FakeAdapter,
     StubSandbox,
@@ -456,6 +458,30 @@ def look(
         registry.register(adapter)
     make_stage(registry).run(ctx)
     return [c.primary_location.path for c in candidates_of(ctx)]
+
+
+class TellingAdapter(FakeAdapter):
+    """Plans no run and says why, as the adapters that need a build do."""
+
+    def build_invocation(self, root: Path, *rest: Any) -> EngineInvocation | None:
+        return None
+
+    def skip_note(self, *_: Any) -> str:
+        return "Teller did not run: the tree has no .csproj project file."
+
+
+def test_an_engine_that_says_why_it_did_not_run_keeps_the_others_findings(tmp_path: Path) -> None:
+    """The sentence went into an event, which holds codes only: the whole stage failed."""
+    registry = EngineRegistry()
+    registry.register(FakeAdapter("good"))
+    registry.register(TellingAdapter("teller"))
+    ctx = make_engine_context(tmp_path, engines={"sandbox": {"mode": "subprocess"}})
+    ctx = dataclasses.replace(ctx, state_dir=tmp_path / "state")
+    make_stage(registry).run(ctx)
+    assert [c.engine for c in candidates_of(ctx)] == ["good"]
+    [notice] = read_notices(tmp_path / "state", ctx.scan_id)
+    assert notice.code == "engine_note.teller"
+    assert "no .csproj project file" in notice.message
 
 
 def test_an_engine_does_not_see_what_the_scan_leaves_out(tmp_path: Path) -> None:

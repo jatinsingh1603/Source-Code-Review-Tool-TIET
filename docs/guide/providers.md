@@ -351,6 +351,8 @@ Five things change what the verdicts of a scan are worth, so they are said by th
 | `client_not_accepted` | The gateway answered that it does not accept CodeKavach as a client. No further candidate is sent. | Ask its support to accept it, or reach it through a [command](#a-provider-that-is-a-command). |
 | `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
 
+The same places also show `engine_note.<engine>`: what an external engine did not look at, and why (no compilation database, packages that are not restored, results of a SARIF log about files the source does not have).
+
 ## Choosing a provider and a level
 
 | Situation | Suggestion |

@@ -1,9 +1,10 @@
-"""What a reader of a scan must know about its model review, as fixed sentences (E22-01).
+"""What a reader of a scan must know about its reviews, as fixed sentences (E22-01, E14-01).
 
-Owning epic: E22 (used by E04, E05, E31 and E32).
+Owning epic: E22 (used by E04, E05, E14, E31 and E32).
 
 A notice is a closed code and a sentence made here from configured names: the provider id, the
-model and the setting to change. It never holds text from a provider's answer or from the code.
+model and the setting to change; or what an external engine did not look at, with at most the name
+of a file. It never holds text from a provider's answer or from the code.
 Notices are kept with the scan (``codekavach.core.store.usage``) and shown by the scan command,
 its JSON, the server's scan record and the report, so that all four say the same.
 """
@@ -18,6 +19,7 @@ MODEL_NOT_AVAILABLE: Final = "model_not_available"
 CLIENT_NOT_ACCEPTED: Final = "client_not_accepted"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
+ENGINE_NOTE: Final = "engine_note"
 
 _NO_PROVIDER: Final = "no provider is configured and enabled"
 _FALLBACK_REASONS: Final[Mapping[str, str]] = MappingProxyType(
@@ -40,6 +42,16 @@ class Notice:
 
     code: str
     message: str
+
+
+def engine_notice(engine: str, sentence: str) -> Notice:
+    """What an external engine did not look at, and why."""
+    return Notice(f"{ENGINE_NOTE}.{engine}", sentence)
+
+
+def is_engine_notice(notice: Notice) -> bool:
+    """Whether a notice is about an external engine, not about the model review."""
+    return notice.code.startswith(f"{ENGINE_NOTE}.")
 
 
 def fallback_notice(passed_over: Sequence[tuple[str, str]]) -> Notice:

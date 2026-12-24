@@ -1,0 +1,1 @@
+Results of your own scanners can be uploaded as SARIF from the Findings page or `POST /projects/{id}/sarif`. Every later scan of the project rates, compares and reports them with its own findings. `engines.options.external-sarif.options.paths` takes `tool=file` entries, so logs of several tools keep their names.

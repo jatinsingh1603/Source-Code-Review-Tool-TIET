@@ -23,6 +23,7 @@ import type {
   Settings,
   Severity,
   User,
+  SarifImport,
 } from "@/api/types";
 import { sampleEvaluation } from "@/lib/sampleEval";
 import {
@@ -44,6 +45,7 @@ interface State {
   tokens: Map<string, string>;
   projects: Project[];
   scans: Scan[];
+  sarif: Record<string, SarifImport[]>;
   findings: Map<string, Finding[]>;
   history: Map<string, FindingHistoryEntry[]>;
   ledgers: Map<string, LedgerEntry[]>;
@@ -156,6 +158,7 @@ function seed(): State {
     tokens: new Map(),
     projects,
     scans: [],
+    sarif: {},
     findings: new Map(),
     history: new Map(),
     ledgers: new Map(),
@@ -570,6 +573,19 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       return delay(scan, 250);
     }
     if (c === "upload") return delay(enrichProject(p), 200);
+    if (c === "sarif") {
+      const logs = (state.sarif[p.id] ??= []);
+      if (method === "GET") return delay([...logs]);
+      requireRole("admin", "auditor");
+      if (method === "DELETE") {
+        state.sarif[p.id] = logs.filter((log) => log.tool !== d);
+        return delay({ ok: true });
+      }
+      const form = opts.body as FormData;
+      const log = { tool: String(form.get("tool") ?? "scanner"), results: 0, bytes: (form.get("file") as File).size, uploaded_at: new Date().toISOString(), uploaded_by: user.username };
+      state.sarif[p.id] = [...logs.filter((l) => l.tool !== log.tool), log];
+      return delay(log);
+    }
     if (method === "GET") return delay(enrichProject(p));
     if (method === "PATCH") {
       requireRole("admin", "auditor");

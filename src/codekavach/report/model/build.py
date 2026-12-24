@@ -31,7 +31,7 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
-from codekavach.core.notices import MOCK_FALLBACK, Notice
+from codekavach.core.notices import MOCK_FALLBACK, Notice, is_engine_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
@@ -424,7 +424,11 @@ def _limitations(
             )
         )
     items.extend(
-        Limitation(id=f"L-{number}", kind="model", statement=notice.message)
+        Limitation(
+            id=f"L-{number}",
+            kind="coverage" if is_engine_notice(notice) else "model",
+            statement=notice.message,
+        )
         for number, notice in enumerate(notices, len(items) + 1)
     )
     if ledger and ledger.not_reviewed:

@@ -529,6 +529,38 @@ def test_an_oversized_or_malformed_log_is_rejected(
         ingest_external(ExternalFile("client.sarif", file), root, engine_label="external-sarif.x")
 
 
+def test_the_files_of_several_tools_keep_their_names(tmp_path: Path) -> None:
+    root = _ext_tree(tmp_path)
+    for name in ("a.sarif", "b.sarif", "c.sarif"):
+        (root / name).write_bytes(_sarif("app/views.py"))
+    adapter = ExternalSarifAdapter()
+    named = _ext_settings(root, "semgrep=a.sarif, sonar=b.sarif", sub_id=None)
+    assert adapter.probe(named).available
+    found, notes = adapter.ingest(root, named)
+    assert [c.engine for c in found] == ["external-sarif.semgrep", "external-sarif.sonar"]
+    assert notes == []
+    partly = _ext_settings(root, "sonar=b.sarif, c.sarif", sub_id=None)
+    found, notes = adapter.ingest(root, partly)
+    assert [c.engine for c in found] == ["external-sarif.sonar"]
+    assert notes == ["no producing tool is named for c.sarif; it was not read"]
+
+
+def test_a_result_about_a_file_or_line_this_source_does_not_have_is_left_out(
+    tmp_path: Path,
+) -> None:
+    root = _ext_tree(tmp_path)
+    log = json.loads(_sarif("app/views.py"))
+    results = log["runs"][0]["results"]
+    results.append(json.loads(_sarif("app/deleted.py"))["runs"][0]["results"][0])
+    late = json.loads(_sarif("app/views.py"))["runs"][0]["results"][0]
+    late["locations"][0]["physicalLocation"]["region"]["startLine"] = 99
+    results.append(late)
+    (root / "old.sarif").write_text(json.dumps(log), encoding="utf-8")
+    found, notes = ExternalSarifAdapter().ingest(root, _ext_settings(root, "old.sarif"))
+    assert [c.primary_location.path for c in found] == ["app/views.py"]
+    assert len(notes) == 1 and "left out 2 result(s) about files" in notes[0]
+
+
 def test_the_tool_name_in_the_file_is_never_the_engine(tmp_path: Path) -> None:
     root = _ext_tree(tmp_path)
     (root / "client.sarif").write_bytes(_sarif("app/views.py"))

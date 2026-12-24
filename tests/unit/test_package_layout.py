@@ -767,6 +767,8 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.server.provider_keys",
         "codekavach.server.vault_access",
         "codekavach.server.notices",
+        "codekavach.server.routers.sarif",
+        "codekavach.server.sarif_imports",
         "codekavach.server.jobs.changes",
         "codekavach.privacy.context",
         "codekavach.privacy.egress.aggregation",

@@ -26,7 +26,7 @@ The command line can scan only what changed (`--diff-since`). The dashboard offe
 
 ## Decision outcome
 
-`mode: "diff"` compares with the latest completed full scan, by the stored hash of each file, or with `diff_ref`, by git. For a clone the ref is fetched on its own at depth one and removed with the rest of `.git` before the scan starts. The comparison is between two trees, not from their merge base: a file that only the base changed is scanned too, never the other way round. A base that cannot be read ends the scan with `diff_base_unresolved`. The command line scans everything in that case and says so in the terminal; here the result is read later, on a page that says "diff".
+`mode: "diff"` compares with the latest completed full scan, by the stored hash of each file, or with `diff_ref`, by git. For a clone the ref is fetched on its own at depth one and removed with the rest of `.git` before the scan starts. The comparison is between two trees, not from their merge base: a file that only the base changed is scanned too. A base that cannot be read ends the scan with `diff_base_unresolved`. The command line scans everything in that case and says so in the terminal; here the result is read later, on a page that says "diff".
 
 A diff scan is stored and opened like any other, but it is not a scan of the project:
 

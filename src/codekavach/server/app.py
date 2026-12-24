@@ -57,6 +57,7 @@ def _api_router() -> APIRouter:
         platform,
         privacy,
         projects,
+        sarif,
         scans,
         system,
     )
@@ -64,7 +65,7 @@ def _api_router() -> APIRouter:
     router = APIRouter(prefix=API_PREFIX)
     modules = (
         system, platform, privacy, evaluation, auth, google_auth, admin, me, projects, scans,
-        findings, finding_review, oidc_auth,
+        findings, finding_review, oidc_auth, sarif,
     )  # fmt: skip
     for module in modules:
         router.include_router(module.router)

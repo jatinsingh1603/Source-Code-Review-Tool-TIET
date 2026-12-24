@@ -26,6 +26,7 @@ import type {
   ProviderInfo,
   ProviderTestResult,
   ReportFormat,
+  SarifImport,
   Scan,
   ScanCreate,
   Settings,
@@ -115,6 +116,8 @@ export const endpoints = {
   createOrg: (body: { name: string; slug: string } & VaultKeyChoice) => api.post<Tenant>("/orgs", body),
   orgMembers: (id: string) => api.get<Member[]>(`/orgs/${enc(id)}/members`),
   setMember: (id: string, user: string, role: Role) => api.put<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`, { role }),
+  sarifImports: (projectId: string) => api.get<SarifImport[]>(`/projects/${enc(projectId)}/sarif`),
+  removeSarif: (projectId: string, tool: string) => api.delete<unknown>(`/projects/${enc(projectId)}/sarif/${enc(tool)}`),
   removeMember: (id: string, user: string) => api.delete<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`),
   setVaultKey: (id: string, body: VaultKeyChoice) => api.put<Tenant>(`/orgs/${enc(id)}/vault-key`, body),
   sealedKeys: () => optional(api.get<SealedKey[]>("/providers/keys")),
@@ -341,6 +344,14 @@ export function saveBlob(blob: Blob, filename: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/** Keep the SARIF log of one tool for the next scans of a project. */
+export function uploadSarif(projectId: string, file: File, tool: string): Promise<SarifImport> {
+  const form = new FormData();
+  form.append("file", file);
+  if (tool) form.append("tool", tool);
+  return api.request<SarifImport>("POST", `/projects/${enc(projectId)}/sarif`, { body: form });
 }
 
 /**

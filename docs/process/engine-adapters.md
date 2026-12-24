@@ -141,9 +141,11 @@ plist output directly.
 
 **External SARIF.** List the client's files in `engines.options.external-sarif.options.paths`
 (comma-separated, relative to the scan root or `reporting.output_dir`) and name the producing tool
-in `options.sub_id`. `tool.driver.name` in the file is never trusted. A path outside both
+in `options.sub_id`, or before each file (`semgrep=semgrep.sarif, sonar=sonar.sarif`) when they
+come from several tools. `tool.driver.name` in the file is never trusted. A path outside both
 directories is refused; a file over 64 MiB is refused unread; the log is checked with
-`validate_log`; a log with any location outside the scan root is rejected whole. Every candidate
+`validate_log`; a log with any location outside the scan root is rejected whole. A result about a file or a line the source does not have is left out and
+counted in a warning: its log was made from another revision. Every candidate
 records its file in `properties["sarif.external_source"]`.
 
 ### Licence and distribution

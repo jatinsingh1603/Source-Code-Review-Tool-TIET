@@ -165,6 +165,15 @@ export interface ProjectCreate {
   source: ProjectSource;
 }
 
+/** A SARIF log of the client's own scanner, read by every scan of its project until it is removed. */
+export interface SarifImport {
+  tool: string;
+  results: number;
+  bytes: number;
+  uploaded_at: string;
+  uploaded_by: string;
+}
+
 export interface ScanCreate {
   privacy_level: PrivacyLevel;
   provider: string;

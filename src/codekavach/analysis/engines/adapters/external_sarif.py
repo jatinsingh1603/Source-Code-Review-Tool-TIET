@@ -3,9 +3,9 @@
 Owning epic: E15. No executable runs: the adapter is *ingest-only* (``ingest_only = True``) and the
 scheduler calls :meth:`ExternalSarifAdapter.ingest` instead of the sandbox. The operator lists the
 files in ``engines.options.external-sarif.options.paths`` (comma-separated, relative to the scan
-root) and names the producing tool in ``options.sub_id``; ``tool.driver.name`` in the file is never
-trusted as an engine id, so provenance in the report is the operator's word, recorded as
-``external-sarif.<sub_id>``.
+root) and names the producing tool in ``options.sub_id``, or before a file as ``tool=file`` when the
+files come from several tools; ``tool.driver.name`` in the file is never trusted as an engine id, so
+provenance in the report is the operator's word, recorded as ``external-sarif.<tool>``.
 
 Every file is hostile input:
 
@@ -14,7 +14,9 @@ Every file is hostile input:
 * the log is checked with ``validate_log`` before it is converted;
 * a file with any result location that escapes the scan root (``..``, an absolute path elsewhere,
   a foreign scheme) is rejected whole, because a log that names files we did not scan is not a log
-  of this scan; the rejection is counted and logged by file name only, never by content.
+  of this scan; the rejection is counted and logged by file name only, never by content;
+* a result about a file or a line that this source does not have is left out and counted: the log
+  was made from another revision, and the finding would point at nothing.
 
 Each candidate records the file it came from in ``properties["sarif.external_source"]``.
 """
@@ -50,6 +52,8 @@ ENGINE_ID: Final = "external-sarif"
 SOURCE_PROPERTY: Final = "sarif.external_source"
 MAX_EXTERNAL_BYTES: Final = 64 * 1024 * 1024
 MAX_FILES: Final = 64
+NOT_OF_THIS_SOURCE: Final = frozenset({"file_missing", "region_outside_file"})
+MAX_ENGINE_LABEL: Final = 64  # of ``Candidate.engine``
 ALL_LANGUAGES: Final = frozenset(
     language for language in Language if language is not Language.UNKNOWN
 )
@@ -86,6 +90,15 @@ class ExternalFile:
 
     name: str
     path: Path
+    tool: str | None = None
+
+
+def _named(text: str) -> tuple[str | None, str]:
+    """An entry of ``paths`` as its tool and its file: ``tool=file``, or only the file."""
+    tool, sign, path = text.partition("=")
+    if sign and path.strip() and SLUG_PATTERN.match(tool.strip()):
+        return tool.strip(), path.strip()
+    return None, text
 
 
 def _confined(text: str, roots: Sequence[Path]) -> Path | None:
@@ -104,16 +117,20 @@ def _confined(text: str, roots: Sequence[Path]) -> Path | None:
     return confined[0] if confined else None
 
 
+def _entries(settings: Settings, engine_id: str) -> list[tuple[str | None, str]]:
+    listed = option_text(settings, engine_id, "paths") or ""
+    return [_named(part.strip()) for part in listed.split(",") if part.strip()][:MAX_FILES]
+
+
 def configured_files(
     root: Path, settings: Settings, engine_id: str = ENGINE_ID
 ) -> tuple[list[ExternalFile], list[ExternalSarifRejectedError]]:
     """The configured files that lie inside the scan root or the reports directory, and the rest."""
-    listed = option_text(settings, engine_id, "paths") or ""
     report_dir = settings.reporting.output_dir
     roots = [root, report_dir if report_dir.is_absolute() else root / report_dir]
     accepted: list[ExternalFile] = []
     refused: list[ExternalSarifRejectedError] = []
-    for text in [part.strip() for part in listed.split(",") if part.strip()][:MAX_FILES]:
+    for tool, text in _entries(settings, engine_id):
         name = Path(text).name or text
         path = _confined(text, roots)
         if path is None:
@@ -121,7 +138,7 @@ def configured_files(
         elif not path.is_file():
             refused.append(ExternalSarifRejectedError(name, "the file does not exist"))
         else:
-            accepted.append(ExternalFile(name, path))
+            accepted.append(ExternalFile(name, path, tool))
     return accepted, refused
 
 
@@ -159,10 +176,31 @@ def escaping_locations(text: bytes, root: Path) -> int:
     return escaping
 
 
+def _left_out(name: str, skipped: dict[str, int]) -> str | None:
+    """What a reader must know of the results of a file that did not become candidates."""
+    elsewhere = sum(skipped.get(reason, 0) for reason in NOT_OF_THIS_SOURCE)
+    unread = sum(n for reason, n in skipped.items() if reason not in NOT_OF_THIS_SOURCE)
+    unread -= skipped.get("not_a_finding", 0)
+    parts = []
+    if elsewhere:
+        parts.append(f"{elsewhere} result(s) about files or lines this source does not have")
+    if unread:
+        parts.append(f"{unread} result(s) without a rule or a usable location")
+    return f"external SARIF file {name}: left out {' and '.join(parts)}" if parts else None
+
+
 def ingest_external(
-    file: ExternalFile, root: Path, *, engine_label: str, version: str | None = None
+    file: ExternalFile,
+    root: Path,
+    *,
+    engine_label: str,
+    version: str | None = None,
+    skipped: dict[str, int] | None = None,
 ) -> list[Candidate]:
-    """The candidates of one external file, or :class:`ExternalSarifRejectedError`."""
+    """The candidates of one external file, or :class:`ExternalSarifRejectedError`.
+
+    ``skipped`` receives how many results were left out, by reason.
+    """
     size = file.path.stat().st_size
     if size > MAX_EXTERNAL_BYTES:
         raise ExternalSarifRejectedError(file.name, f"{size} bytes is over the size limit")
@@ -180,6 +218,7 @@ def ingest_external(
             root=root,
             engine_version=version,
             options=IngestOptions(max_bytes=MAX_EXTERNAL_BYTES),
+            skipped=skipped,
         )
     except SarifSizeError:
         raise ExternalSarifRejectedError(file.name, "over the size limit") from None
@@ -206,7 +245,7 @@ class ExternalSarifAdapter:
         return value if value is not None and SLUG_PATTERN.match(value) else None
 
     def engine_label(self, settings: Settings) -> str | None:
-        """The ``engine`` every candidate carries: ``external-sarif.<sub_id>``."""
+        """The ``engine`` of a file without a tool of its own: ``external-sarif.<sub_id>``."""
         sub = self.sub_id(settings)
         if sub is None:
             return None
@@ -214,7 +253,8 @@ class ExternalSarifAdapter:
 
     def probe(self, settings: Settings) -> EngineProbe:
         """Available when a producing tool is named; there is no executable to find."""
-        if self.engine_label(settings) is None:
+        named = any(tool for tool, _ in _entries(settings, self.spec.id))
+        if self.engine_label(settings) is None and not named:
             return EngineProbe(
                 self.spec.id,
                 available=False,
@@ -234,15 +274,25 @@ class ExternalSarifAdapter:
 
     def ingest(self, root: Path, settings: Settings) -> tuple[list[Candidate], list[str]]:
         """The candidates of every accepted file, and one note per refused or rejected file."""
-        label = self.engine_label(settings)
-        if label is None:
-            return [], ["no producing tool is named; nothing was ingested"]
+        default = self.engine_label(settings)
         files, refused = configured_files(root, settings, self.spec.id)
         notes = [str(item) for item in refused]
         found: list[Candidate] = []
         for file in files:
+            own = file.tool if self.fixed_sub_id is None else None
+            label = f"{self.spec.id}.{own}" if own else default
+            if label is None:
+                notes.append(f"no producing tool is named for {file.name}; it was not read")
+                continue
             try:
-                found.extend(ingest_external(file, root, engine_label=label))
+                skipped: dict[str, int] = {}
+                found.extend(
+                    ingest_external(
+                        file, root, engine_label=label[:MAX_ENGINE_LABEL], skipped=skipped
+                    )
+                )
+                if note := _left_out(file.name, skipped):
+                    notes.append(note)
             except ExternalSarifRejectedError as rejected:
                 _log.warning("external_sarif_rejected", engine=self.spec.id, file=rejected.name)
                 notes.append(str(rejected))

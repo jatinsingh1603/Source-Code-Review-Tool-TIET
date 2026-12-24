@@ -27,7 +27,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
-from codekavach.analysis.engines.base import EngineAdapter, EngineProbe
+from codekavach.analysis.engines.base import EngineAdapter, EngineProbe, EngineRun
 from codekavach.analysis.engines.errors import CODE_ERROR
 from codekavach.analysis.engines.manifest import ManifestEntry
 from codekavach.analysis.engines.registry import EngineRegistry, default_registry
@@ -41,9 +41,11 @@ from codekavach.analysis.engines.worktree import (
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Language
+from codekavach.core.notices import engine_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import FailurePolicy, StageCategory
+from codekavach.core.store.usage import add_notices
 from codekavach.ingest.filters import Exclusions, globs_root
 from codekavach.ingest.models import SourceFile
 
@@ -144,13 +146,7 @@ class AnalyseEnginesStage:
                 cached=run.cached,
                 seconds=round(run.duration_seconds, 3),
             )
-            if run.note:
-                ctx.warn(run.note)
-            if any(_degraded(candidate) for candidate in run.candidates):
-                ctx.warn(
-                    f"{run.engine} could not load the module graph and reported from the syntax "
-                    "tree only, so its coverage of this code is reduced."
-                )
+            _tell(ctx, run)
             if run.status != "skipped" and (run.status != "ok" or run.error_code):
                 ctx.fail_item(run.engine, run.error_code or CODE_ERROR)
             # An engine also sees files that only help it to understand the reviewed ones.
@@ -159,6 +155,21 @@ class AnalyseEnginesStage:
         for note in sandboxes.notes:
             ctx.warn(note)
         return found
+
+
+def _tell(ctx: RunContext, run: EngineRun) -> None:
+    """Keep what an engine did not look at with the scan, as a notice.
+
+    An event holds a code and no sentence, so a note cannot be a warning event.
+    """
+    said = [run.note] if run.note else []
+    if any(_degraded(candidate) for candidate in run.candidates):
+        said.append(
+            f"{run.engine} could not load the module graph and reported from the syntax tree "
+            "only, so its coverage of this code is reduced."
+        )
+    if said and ctx.state_dir is not None:
+        add_notices(ctx.state_dir, ctx.scan_id, [engine_notice(run.engine, " ".join(said))])
 
 
 def _exclusions(ctx: RunContext, *, build_inputs: bool = False) -> Exclusions:

@@ -122,6 +122,9 @@ tenant:
   DELETE /api/v1/projects/{project_id}: {permission: "project:write"}
   GET /api/v1/projects/{project_id}/inventory: {permission: read}
   POST /api/v1/projects/{project_id}/upload: {permission: "project:write", probes: [{upload: true}]}
+  GET /api/v1/projects/{project_id}/sarif: {permission: read}
+  POST /api/v1/projects/{project_id}/sarif: {permission: "project:write", probes: [{upload: true}]}
+  DELETE /api/v1/projects/{project_id}/sarif/{tool}: {permission: "project:write"}
   POST /api/v1/projects/{project_id}/scans: {permission: "scan:run"}
 
   # --- scans, their ledger and reports ---

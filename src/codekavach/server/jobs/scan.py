@@ -59,6 +59,8 @@ from codekavach.server.results import (
     scan_env,
     with_attestation,
 )
+from codekavach.server.sarif_imports import into_workspace, scan_overrides
+from codekavach.server.sarif_imports import words as import_words
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -566,6 +568,16 @@ def _cancelled(job: ScanJob, log: Any) -> None:
         _finish(job, "cancelled")
 
 
+def _take_imports(
+    job: ScanJob, scan: dict[str, Any], project: Project, paths: ScanPaths, log: EventLog
+) -> None:
+    """Let the scan read the SARIF logs that were uploaded for its project."""
+    imports = into_workspace(job.state.config.uploads_dir, project.id, paths.workspace)
+    if imports:
+        scan["overrides"] |= scan_overrides(imports, paths.workspace)
+        log.append("log", {"level": "info", "message": import_words(imports)})
+
+
 def execute_scan(job: ScanJob) -> None:
     """Run the scan ``job.scan_id`` end to end; every failure ends in a ``failed`` status."""
     state = job.state
@@ -613,6 +625,7 @@ def execute_scan(job: ScanJob) -> None:
         if since is not None and since.changes is not None:
             ingest |= since.changes.ingest_options()
             log.append("log", {"level": "info", "message": since.changes.words(since.label)})
+        _take_imports(job, scan, project, paths, log)
         log.append("stage", {"name": "intake", "status": "completed", "label": "Source ready"})
         if job.token.is_cancelled:
             raise ScanCancelled

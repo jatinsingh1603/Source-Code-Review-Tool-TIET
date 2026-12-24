@@ -424,6 +424,7 @@ def _request(server: Server, caller: Caller, rule: Rule, probe: dict[str, Any],
     path = {"project_id": "{project}", "scan_id": "{scan}", "finding_id": "{finding}",
             "user_id": "{user}", "token_id": "{token}", "view_id": "{view}",
             "tenant_id": "{org}", "provider_id": "{provider}", "seq": "1", "fmt": "html",
+            "tool": "semgrep",
             **(probe.get("path") or {})}  # fmt: skip
     url = _fill(re.sub(r"\{(\w+)\}", lambda m: str(path[m[1]]), rule.path), ids)
     options: dict[str, Any] = {"params": _fill(probe.get("query") or {}, ids)}

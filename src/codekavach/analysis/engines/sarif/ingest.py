@@ -357,12 +357,14 @@ def ingest_sarif(
     root: Path,
     engine_version: str | None,
     options: IngestOptions | None = None,
+    skipped: dict[str, int] | None = None,
 ) -> list[Candidate]:
     """Convert a SARIF 2.1.0 log into candidates.
 
     ``root`` is the directory the engine scanned (the read-only view): paths are made relative to
     it and each file is read from it. Results that cannot be located inside the root are left out
-    and counted in one log event. A log that is not valid raises ``SarifFormatError``; one above
+    and counted in one log event, and in ``skipped`` by reason when it is given. A log that
+    is not valid raises ``SarifFormatError``; one above
     ``options.max_bytes`` raises ``SarifSizeError``.
     """
     chosen = options or IngestOptions()
@@ -397,6 +399,8 @@ def ingest_sarif(
         )
         for item, identity in zip(pending, identities, strict=True)
     ]
+    if skipped is not None:
+        skipped.update(ctx.skipped)
     if ctx.skipped:
         _log.warning("sarif_results_skipped", engine=engine_id, reasons=dict(ctx.skipped))
     return candidates
