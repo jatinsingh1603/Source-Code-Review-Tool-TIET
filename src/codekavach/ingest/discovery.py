@@ -50,6 +50,8 @@ class DiscoveryReport:
     the files outside the requested sub-projects, ``subprojects`` the kinds and directories
     detected, and ``submodules_not_scanned`` the submodule paths that are not checked out.
     ``unsupported`` counts the scanned source files of languages CodeKavach has no analysis for.
+    ``unread`` holds the paths of source files that were found and could not be read; it is not part
+    of the record, which holds counts.
     """
 
     skipped: dict[SkipReason, int] = field(default_factory=dict)
@@ -61,10 +63,17 @@ class DiscoveryReport:
     subprojects: tuple[tuple[str, str], ...] = ()
     submodules_not_scanned: tuple[str, ...] = ()
     unsupported: dict[str, int] = field(default_factory=dict)
+    unread: set[str] = field(default_factory=set)
 
     def record(self, reason: SkipReason) -> None:
         """Count one more skipped candidate against ``reason``."""
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
+
+    def could_not_read(self, path: str, reason: SkipReason) -> None:
+        """Count ``path`` against ``reason``, and keep its name when it is a source file."""
+        self.record(reason)
+        if is_source_name(path):
+            self.unread.add(path)
 
     def as_record(self) -> dict[str, object]:
         """The JSON-able record stored as the ``ingest.coverage`` artefact (counts and notes)."""
@@ -161,24 +170,26 @@ def _read_source_file(
     try:
         size = path.stat().st_size
     except OSError:
-        report.record(SkipReason.UNREADABLE)
+        report.could_not_read(rel_path, SkipReason.UNREADABLE)
         return None
     if size > limits.max_file_size_bytes:
-        report.record(SkipReason.TOO_LARGE)
+        report.could_not_read(rel_path, SkipReason.TOO_LARGE)
         return None
     try:
         data = path.read_bytes()
     except OSError:
-        report.record(SkipReason.UNREADABLE)
+        report.could_not_read(rel_path, SkipReason.UNREADABLE)
         return None
     if is_binary(data[:HEAD_SNIFF_BYTES]):
         named_as_code = is_source_name(rel_path)
-        report.record(SkipReason.BINARY_SOURCE if named_as_code else SkipReason.BINARY)
+        report.could_not_read(
+            rel_path, SkipReason.BINARY_SOURCE if named_as_code else SkipReason.BINARY
+        )
         return None
     try:
         text, encoding = decode(data, limits.legacy_encoding)
     except UndecodableFileError:
-        report.record(SkipReason.UNDECODABLE)
+        report.could_not_read(rel_path, SkipReason.UNDECODABLE)
         return None
     line_count = len(split_lines(text))
     sha256 = hashlib.sha256(data).hexdigest()

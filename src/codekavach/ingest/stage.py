@@ -43,7 +43,7 @@ from typing import Final
 
 from codekavach.config.models.ingest import DEFAULT_REPORT_DIR
 from codekavach.core.models import ChangeSet, Language
-from codekavach.core.notices import ignore_rules_notice
+from codekavach.core.notices import changed_not_read_notice, ignore_rules_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -137,7 +137,9 @@ def _hidden_by_change(
     root: Path,
     files: Sequence[SourceFile],
     change: ChangeSet,
+    *,
     find: Callable[..., list[SourceFile]],
+    report: DiscoveryReport,
 ) -> list[SourceFile]:
     """The files that only the ignore rules of the change itself keep out of the scan.
 
@@ -163,13 +165,14 @@ def _hidden_by_change(
             known |= {path for path in named if (rules / path).is_file()}
         else:
             return []
-        seen = {file.path for file in files}
+        seen, again = {file.path for file in files}, DiscoveryReport()
         found = [
             file
-            for file in find(root, report=DiscoveryReport(), ignore_root=rules)
+            for file in find(root, report=again, ignore_root=rules)
             if file.path not in seen
             and (file.path in known or (change.tree and (rules / file.path).is_file()))
         ]
+    report.unread |= again.unread
     if found and ctx.state_dir is not None:
         add_notices(ctx.state_dir, ctx.scan_id, [ignore_rules_notice(len(found))])
     return found
@@ -195,7 +198,7 @@ def _narrow(
         change = options.diff_change or change_set(
             root, options.diff_since, files, state_dir=ctx.state_dir
         )
-        if more := _hidden_by_change(ctx, root, files, change, find):
+        if more := _hidden_by_change(ctx, root, files, change, find=find, report=report):
             files = sorted([*files, *more], key=lambda f: f.path.encode("utf-8"))
     report.subprojects = tuple((s.path, s.kind) for s in detect_subprojects(root, files))
     kept = files
@@ -209,6 +212,10 @@ def _narrow(
         ctx.warn("diff_base_unresolved")
         return kept, change
     report.diff_base = options.diff_since
+    # A file that an earlier scan read and this one cannot is missing here, as a deleted one is.
+    unread = report.unread.intersection([*change.by_path(), *change.deleted])
+    if unread and ctx.state_dir is not None:
+        add_notices(ctx.state_dir, ctx.scan_id, [changed_not_read_notice(len(unread))])
     if options.include_deleted:
         report.diff_deleted = len(change.deleted)
     if options.diff_files_only or change.kind == "files":

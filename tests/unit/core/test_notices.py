@@ -6,6 +6,7 @@ from codekavach.core.notices import (
     Notice,
     base_incomplete_notice,
     base_unknown_notice,
+    changed_not_read_notice,
     client_not_accepted,
     engine_notice,
     fallback_notice,
@@ -23,6 +24,7 @@ from codekavach.core.notices import (
         base_unknown_notice("base_not_found"),
         base_incomplete_notice(["gosec"]),
         ignore_rules_notice(2),
+        changed_not_read_notice(1),
         engine_notice("gosec", "It saw no module."),
     ],
 )

@@ -177,9 +177,16 @@ sev = [f["severity"] for f in counted]
 top = max(sev, key=order.index) if sev else "none"
 gate = sys.argv[2]
 failed = bool(sev) and gate != "none" and order.index(top) >= order.index(gate)
-scan = json.load(open(sys.argv[3], encoding="utf-8"))["data"]
+envelope = json.load(open(sys.argv[3], encoding="utf-8"))
+scan = envelope["data"]
 # A stage that failed looked for nothing: the scan may be green only because it saw less.
 degraded = [str(stage) for stage in scan["degraded_stages"]]
+# What limits the result: code that was not read, a base that was not analysed, a skipped review.
+limits = [
+    " ".join(str(item.get("message") or "").split())
+    for item in envelope.get("warnings") or []
+    if item.get("code") != "stage_degraded"  # said by name above the findings
+]
 reports = [path for path in scan["report_files"] if Path(path).suffix == ".html"]
 lines = {
     "scan-id": data["scan_id"],
@@ -264,6 +271,9 @@ if summary:
         if degraded:
             names = ", ".join(code(stage) for stage in degraded)
             handle.write(f"**The scan is incomplete.** Failed stages: `{names}`.\n\n")
+        if limits:
+            handle.write("### Limits of this scan\n\n")
+            handle.write("".join(f"- {cell(line)}\n" for line in limits) + "\n")
         for title, found in groups():
             if found or change:
                 handle.write(f"### {title}: {len(found)}\n\n" + (table(found) if found else ""))
@@ -272,6 +282,8 @@ print(
     f"{len(data['findings'])} findings, {len(counted)} count, highest of those {top}, "
     f"gate {gate}: {lines['outcome']}"
 )
+for line in limits:
+    print(f"codekavach: {line}")
 if degraded:
     print(f"::error::The scan is incomplete: {', '.join(degraded)} failed.")
 PY

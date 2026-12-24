@@ -24,6 +24,7 @@ RESPONSE_STORED: Final = "response_stored_by_provider"
 NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
+CHANGED_NOT_READ: Final = "changed_files_not_read"
 SETTINGS_CHANGED: Final = "project_settings_changed"
 BASE_UNKNOWN: Final = "base_unknown"
 BASE_INCOMPLETE: Final = "base_incomplete"
@@ -77,6 +78,16 @@ def ignore_rules_notice(count: int) -> Notice:
     )
 
 
+def changed_not_read_notice(count: int) -> Notice:
+    """Source files that the change under review adds or alters could not be read."""
+    files, them = ("one source file", "it") if count == 1 else (f"{count} source files", "them")
+    return Notice(
+        CHANGED_NOT_READ,
+        f"This change adds or alters {files} that could not be read: too large, binary content or "
+        f"an unknown text encoding. Nothing was looked for in {them}, so review {them} by hand.",
+    )
+
+
 def settings_notice(*, base_used: bool) -> Notice:
     """The change under review alters the project file, and whose settings the scan followed."""
     did = (
@@ -109,7 +120,14 @@ def base_incomplete_notice(names: Sequence[str]) -> Notice:
 
 
 _ABOUT_COVERAGE: Final = frozenset(
-    {NOT_REVIEWED, IGNORE_RULES_CHANGED, SETTINGS_CHANGED, BASE_UNKNOWN, BASE_INCOMPLETE}
+    {
+        NOT_REVIEWED,
+        IGNORE_RULES_CHANGED,
+        CHANGED_NOT_READ,
+        SETTINGS_CHANGED,
+        BASE_UNKNOWN,
+        BASE_INCOMPLETE,
+    }
 )
 
 

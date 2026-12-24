@@ -211,6 +211,20 @@ def test_a_pull_request_that_adds_no_flaw_passes(
     assert branch.outputs["outcome"] == "failed", branch.log
 
 
+def test_the_summary_says_what_the_scan_could_not_look_at(
+    checkout: Path, action: Callable[..., Run], pull_request: dict[str, str]
+) -> None:
+    assert "### Limits of this scan" not in action(**pull_request).summary
+    git(checkout, "checkout", "-q", "-b", "blind", "main")
+    (checkout / "services" / "new.js").write_text("eval(name) // \0\n", encoding="utf-8")
+    git(checkout, "add", "-A")
+    git(checkout, "commit", "-q", "-m", "blind")
+    result = action(CK_EVENT_BASE=git(checkout, "rev-parse", "main"))
+    said = result.summary.split("### Limits of this scan")[1].split("###")[0]
+    for text in (said, result.log):
+        assert "one source file that could not be read" in text, text
+
+
 def test_a_checkout_without_the_base_counts_everything_and_says_why(
     checkout: Path, action: Callable[..., Run]
 ) -> None:

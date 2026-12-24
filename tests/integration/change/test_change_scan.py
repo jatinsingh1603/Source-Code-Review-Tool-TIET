@@ -275,6 +275,22 @@ def test_a_change_cannot_hide_a_file_with_its_own_ignore_rules(tmp_path: Path) -
     assert states(scan(repo, "base")) == {"route.py": "existing"}
 
 
+@pytest.mark.parametrize("base", ["base", "scan"])
+def test_a_changed_file_that_cannot_be_read_is_named_as_a_gap(tmp_path: Path, base: str) -> None:
+    repo = project(tmp_path, {**PROJECT, "legacy.js": "x = 1 // \0\n"})
+    since = str(scan(repo, None).scan.id) if base == "scan" else base
+    assert "could not be read" not in notices(scan(repo, since))  # an old gap is no news
+    # An interpreter skips the comment, so the program works and the flaw with it.
+    commit_files(repo, {"old.py": OLD, "route.py": ROUTE + "# \0\n"}, "change")
+    outcome = scan(repo, since)
+    assert states(outcome) == {"old.py": "existing"}
+    assert "alters one source file that could not be read" in notices(outcome)
+    # Hiding the file by an ignore rule on top of that does not hide the gap.
+    commit_files(repo, {".codekavachignore": "route.py\n"}, "change")
+    if base == "base":
+        assert "alters one source file that could not be read" in notices(scan(repo, since))
+
+
 def test_files_only_reads_the_changed_files_and_gives_no_state(tmp_path: Path) -> None:
     repo = project(tmp_path)
     commit_files(repo, {"new.py": OLD.replace("ping", "trace")}, "change")

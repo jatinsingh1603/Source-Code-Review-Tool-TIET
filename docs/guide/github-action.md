@@ -52,7 +52,7 @@ What you get:
 | Where | What |
 |-------|------|
 | Run page | The job fails when a finding that counts is at or above `fail-on` |
-| Job summary | In a pull request the findings it introduced, those it exposed in code it did not touch and those that existed before, each group apart; otherwise all findings. Then the suppressed and known ones with the reason, who approved them and until when |
+| Job summary | In a pull request the findings it introduced, those it exposed in code it did not touch and those that existed before, each group apart; otherwise all findings. Then the suppressed and known ones with the reason, who approved them and until when. *Limits of this scan* names what was not looked at, such as a changed file that could not be read or a base that was not analysed |
 | Security tab, Code scanning | One alert per finding on its file and line, tool *CodeKavach* |
 
 Code scanning is free for public repositories; a private repository needs GitHub's code security
