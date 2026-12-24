@@ -18,7 +18,7 @@ Output is pasted into issue trackers, so it holds versions, paths and statuses. 
 
 ## The checks
 
-The first twelve checks do not depend on the settings. The rest are built from the settings when the command starts, so `codekavach doctor --list` shows what would be examined in this project. `Required` means that a failure gives exit code 1. `Network` is `yes` when the check can contact a remote host; see "The provider probe" below.
+The checks up to `plugins:pipeline` do not depend on the settings. The rest are built from the settings when the command starts, so `codekavach doctor --list` shows what would be examined in this project. `Required` means that a failure gives exit code 1. `Network` is `yes` when the check can contact a remote host; see "The provider probe" below.
 
 | Check | Category | Required | Network | What it examines |
 |-------|----------|----------|---------|------------------|

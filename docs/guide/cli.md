@@ -552,7 +552,7 @@ $ codekavach completion bash > ~/.local/share/bash-completion/completions/codeka
 | `error[confirmation_required]` in a pipeline | 2 | The session is non-interactive. Pass the flag that the hint names (for example `--yes`). |
 | Configuration refused as untrusted (`CK-CFG-040`, `CK-CFG-041`) | 2 | `codekavach config validate`. Move the provider to your user file, or pass a file outside the project with `--config`, or review the file and run `codekavach config trust`. |
 | `warning[vault_key_unavailable]`, or `No code finding was reviewed by the model` | 0, or 4 with `--strict` | The vault has no usable key. Run the `export` line that the message gives and scan again. |
-| `warning[data_files_missing]` | 0 | `CODEKAVACH_DATA_DIR` names a directory without some of the files of `data/`. Copy the files the message names into it, or unset the variable. |
+| `error[data_files_missing]`, or a warning with that code | 2 or 0 | `CODEKAVACH_DATA_DIR` names a directory without some of the files of `data/`. Copy the files the message names into it, or unset the variable. |
 | `scan` exits with 1 | 1 | There are findings at or above the threshold. Read the summary and the report, or change the threshold with `--fail-on`. |
 | `scan` exits with 3 under `--strict-privacy` | 3 | The egress guard blocked a payload. `codekavach privacy ledger show --outcome blocked` lists it. |
 | `WARN provider:ID:configured` | 0 | The reference does not resolve. `codekavach config key status`, then set the variable or change the reference. |

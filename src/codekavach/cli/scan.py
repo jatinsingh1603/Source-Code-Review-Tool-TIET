@@ -406,25 +406,27 @@ def _check_rule_packs(cli_ctx: "CliContext") -> None:
 
 
 def _check_data_files(out: Output) -> None:
-    """Say before the scan which data files are missing, and what the result will lack."""
+    """Refuse to scan without the tables that rate a finding; warn when provider terms are missing.
+
+    Without the tables a critical finding is rated medium, so a severity gate would pass.
+    """
     from codekavach.config.release_data import (  # noqa: PLC0415
         PROVIDER_TERMS,
         missing_files,
         missing_message,
     )
 
-    if missing := missing_files():
-        message, hint = missing_message(missing)
-        lacks = [
-            *(["the terms of a provider"] if PROVIDER_TERMS in missing else []),
-            *(["weaknesses, OWASP and compliance clauses"] if set(missing) - {PROVIDER_TERMS}
-              else []),
-        ]  # fmt: skip
-        out.warn(
-            "data_files_missing",
-            f"{message}; the result cannot state {' or '.join(lacks)}",
-            hint=hint,
-        )
+    missing = missing_files()
+    if not missing:
+        return
+    message, hint = missing_message(missing)
+    if missing != (PROVIDER_TERMS,):
+        raise UsageError(f"{message}; the severities need it", code="data_files_missing", hint=hint)
+    out.warn(
+        "data_files_missing",
+        f"{message}; the report cannot state what the provider keeps",
+        hint=hint,
+    )
 
 
 def _announce_fallback(out: Output, provider: ProviderChoice) -> None:

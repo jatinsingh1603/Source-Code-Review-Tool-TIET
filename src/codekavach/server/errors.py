@@ -88,7 +88,7 @@ def install_handlers(app: FastAPI) -> None:
         issue = error.issues[0]
         _log.error("request_failed_on_configuration", code=issue.code.value, path=request.url.path)
         return JSONResponse(
-            _body(request, "configuration_invalid", issue.message, issue.hint), status_code=500
+            error_body(request, "configuration_invalid", issue.message, issue.hint), status_code=500
         )
 
     @app.exception_handler(StarletteHTTPException)

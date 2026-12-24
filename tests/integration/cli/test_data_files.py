@@ -62,26 +62,43 @@ def test_each_missing_file_is_named_before_the_scan(
     assert check["status"] == "fail" and f"lacks the data file {name}" in check["summary"]
 
 
-@pytest.mark.parametrize("without", ["llm/providers.yaml", "cwe/catalogue.yaml", None])
-def test_a_scan_and_every_report_format_survive_a_missing_file(
-    project: Path, tmp_path: Path, without: str | None
+def test_a_scan_without_the_tables_that_rate_a_finding_is_refused(
+    project: Path, tmp_path: Path
 ) -> None:
-    data = tmp_path / "data"
-    if without is None:
-        data.mkdir()
-    else:
-        copy_of_the_release(data, without=without)
+    """It would rate a critical finding medium, so that a severity gate passes."""
+    empty = tmp_path / "data"
+    empty.mkdir()
+    refused = run(project, empty, "scan", ".")
+    assert refused.exit_code == 2
+    said = " ".join(refused.stderr.split())
+    assert "error[data_files_missing]" in said and "the severities need it" in said
+    assert "cwe/catalogue.yaml" in said and "unset CODEKAVACH_DATA_DIR" in said
+    assert not (project / ".codekavach").exists()
+
+
+def test_a_scan_and_every_report_format_do_without_the_provider_terms(
+    project: Path, tmp_path: Path
+) -> None:
+    data = copy_of_the_release(tmp_path / "data", without="llm/providers.yaml")
     result = run(project, data, "scan", ".", "--json", "--fail-on", "none")
     assert result.exit_code == 0, result.stderr
     warned = {each["code"]: each for each in result.json["warnings"]}["data_files_missing"]
     assert "CODEKAVACH_DATA_DIR" in warned["message"] and "unset" in warned["hint"]
-    assert (without or RELEASE_FILES[0]) in warned["message"]
+    assert "llm/providers.yaml" in warned["message"]
 
     out = tmp_path / "out"
     formats = [part for name in ("html", "json", "sarif") for part in ("--format", name)]
     written = run(project, data, "report", ".", *formats, "--output-dir", str(out))
     assert written.exit_code == 0, written.stderr
     assert json.loads((out / "report.json").read_text(encoding="utf-8"))["findings"]
+
+
+def test_the_server_does_not_start_without_them(project: Path, tmp_path: Path) -> None:
+    data = copy_of_the_release(tmp_path / "data", without="llm/providers.yaml")
+    refused = run(project, data, "serve", "--data-dir", str(tmp_path / "server"))
+    assert refused.exit_code == 2
+    assert "lacks the data file llm/providers.yaml" in " ".join(refused.stderr.split())
+    assert not (tmp_path / "server").exists()
 
 
 def test_a_remote_provider_without_its_terms_is_refused_by_name(

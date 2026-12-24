@@ -113,6 +113,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             app = create_app(ServerConfig(data_dir=Path(scratch), seed=False, workers=1))
             typer.echo(json.dumps(app.openapi(), indent=2, sort_keys=True))
         return
+    _check_data_files()
     if worker:
         _run_worker(config)
         return
@@ -157,6 +158,15 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         forwarded_allow_ips=list(config.trusted_proxies),
         timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS,
     )
+
+
+def _check_data_files() -> None:
+    """Refuse to start without the tables and terms that every scan, page and report reads."""
+    from codekavach.config.release_data import missing_files, missing_message  # noqa: PLC0415
+
+    if missing := missing_files():
+        message, hint = missing_message(missing)
+        raise UsageError(message, code="data_files_missing", hint=hint)
 
 
 def _row_level_security_refused(error: Exception) -> UsageError:
