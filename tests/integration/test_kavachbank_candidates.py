@@ -93,7 +93,8 @@ def test_the_stage_metadata_matches_the_pipeline_table() -> None:
     assert rules.category is StageCategory.ANALYSE
     assert rules.failure_policy is FailurePolicy.DEGRADE
     assert aggregate.requires == {keys.CANDIDATES_RAW}
-    assert aggregate.provides == {keys.CANDIDATES}
+    assert aggregate.optional_requires == {keys.CHANGE_SET, keys.BASE_ANALYSIS}
+    assert aggregate.provides == {keys.CANDIDATES, keys.DECISIONS}
     assert aggregate.category is StageCategory.AGGREGATE
     assert aggregate.failure_policy is FailurePolicy.ABORT_SCAN
     assert AnalyseRulesStage.name == "analyse-rules" and AggregateStage.name == "aggregate"
