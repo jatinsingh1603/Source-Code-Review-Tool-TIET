@@ -239,3 +239,16 @@ def test_cut_and_garbled_files_are_lowered_without_an_error(path: Path) -> None:
 def test_lowering_is_deterministic() -> None:
     code = (FIXTURES / "language" / "Shapes.cs").read_text(encoding="utf-8")
     assert lower_source(code, CSHARP) == lower_source(code, CSHARP)
+
+
+def test_a_name_declared_in_an_argument_is_a_variable_and_no_member_of_the_class() -> None:
+    code = (
+        "class A { void M(string s) {\n  Uri.TryCreate(s, UriKind.Absolute, out var made);\n"
+        "  (string left, var right) = Split(s);\n  Use(made, left, right);\n} }\n"
+    )
+    (used,) = [
+        c
+        for c in calls(function_of(lower_source(code, Language.CSHARP), "A.M"))
+        if c.callee.text.endswith("Use")
+    ]
+    assert [arg.text for arg in used.args if isinstance(arg, Place)] == ["made", "left", "right"]

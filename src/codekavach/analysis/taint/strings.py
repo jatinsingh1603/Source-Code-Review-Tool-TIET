@@ -100,11 +100,31 @@ READ_METHODS: Final[dict[str, str]] = {
 }
 """Container reads: the result holds what the receiver held."""
 
+ELEMENT_READS: Final = frozenset(
+    {"__getitem__", "get", "Get", "getParameter", "getHeader", "header", "param", "input", "query"}
+)
+"""Reads of the element that a name or a number says, which return the same one each time."""
+
 TEXT_CLEARS: Final = frozenset({"nosql"})
 """What it means that a value is text: an operator such as ``{"$ne": null}`` needs an object."""
 
 FIXED_HOST: Final = "fixed_host"
 """What it means that a text begins with the address it leads to: a redirect stays on that site."""
+
+KNOWN_HOST: Final = "known_host"
+"""What it means that the host of an address is on a list: it says where a request goes."""
+
+SAME_TEXT: Final = frozenset(
+    (  # noqa: SIM905 - a list of forty words reads better as words
+        "strip lstrip rstrip trim trimStart trimEnd ltrim rtrim stripLeading stripTrailing "
+        "Trim TrimStart TrimEnd TrimSpace lower upper casefold toLowerCase toUpperCase ToLower "
+        "ToUpper ToLowerInvariant ToUpperInvariant strtolower strtoupper mb_strtolower "
+        "mb_strtoupper str String toString ToString strval"
+    ).split()
+)
+"""Functions and methods that, without a further argument, return the same text but for its case
+and the spaces around it: a list that holds the result vouches for what they were given.
+``strip_tags`` is not one, nor is ``TrimPrefix``: the text they take away was not looked at."""
 
 SAME_SITE: Final = re.compile(
     r"(?:location:\s*)?(?:/[^/\\]|https?://[^/?#]+[/?#]|[\w./-]*\.(?:php|html?)\b|[?#])",

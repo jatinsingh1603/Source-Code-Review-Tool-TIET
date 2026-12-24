@@ -369,6 +369,12 @@ def number_const(text: str) -> Const:
     return const_of("int", text if status else None)
 
 
+def index_const(value: Expr, text: str) -> Expr:
+    """The index of a subscript: a small number keeps its value (``a[0]`` is not ``a[1]``)."""
+    number = isinstance(value, Const) and value.kind == "int"
+    return const_of("int", text) if number and len(text) <= 3 and text.isdecimal() else value
+
+
 def function_const(qualname: str) -> Const:
     """A function used as a value, lowered under ``qualname``."""
     return Const(kind="function", name=qualname[:1024])

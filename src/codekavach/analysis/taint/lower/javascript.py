@@ -49,6 +49,7 @@ from codekavach.analysis.taint.lower.common import (
     captured_names,
     const_of,
     function_const,
+    index_const,
     number_const,
     unknown,
     variables_of,
@@ -59,7 +60,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "9"
+VERSION: Final = "10"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -1180,13 +1181,14 @@ class _Lowerer:
     def subscript(self, node: Node, dest: Place | None) -> Expr:
         base = self.place_of(node.child_by_field_name("object"))
         index = node.child_by_field_name("index")
+        args = (index_const(self.expr(index), self.ctx.text(index)),) if index is not None else ()
         result = dest if dest is not None else self.b.temp()
         if dest is not None:
             self._used_dest = True
         self.b.emit(
             Call(
                 callee=self.ctx.callee(None, f"{base.text}.__getitem__"),
-                args=(self.expr(index),) if index is not None else (),
+                args=args,
                 result=result,
                 receiver=base,
                 handler=self.b.handler,

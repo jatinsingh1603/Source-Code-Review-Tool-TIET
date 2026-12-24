@@ -328,6 +328,21 @@ class CSharpLowerer(TypedLowerer):
             return Place(base=name)
         return Place(base=SELF, steps=(f".{name}",))
 
+    def arguments(self, nodes: Sequence[Node]) -> tuple[Expr, ...]:
+        """The arguments of a call; ``out var name`` declares a variable of the method."""
+        for node in nodes:
+            self.declare_in(value_in(node))
+        return super().arguments(nodes)
+
+    def place_of(self, node: Node | None) -> Place:
+        self.declare_in(node)
+        return super().place_of(node)
+
+    def declare_in(self, node: Node | None) -> None:
+        """Make the name of ``out var name`` or ``(string a, var b) = ...`` a variable."""
+        if node is not None and node.type == "declaration_expression":
+            self.local.setdefault(self.ctx.text(node.child_by_field_name("name")), "")
+
     def implicit(self, name: str) -> str:
         held = CONTROLLER_MEMBERS.get(name, "")
         return held if held and self.in_controller() and not self.own_field(name) else ""

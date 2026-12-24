@@ -15,15 +15,18 @@ keeping the shorter chain when two paths of one origin meet makes the iteration 
 converge and prefers short paths, which is also the smaller payload for the slicer.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import Final
 
-from codekavach.analysis.taint.ir import Place
+from codekavach.analysis.taint.ir import ANY_INDEX, Place
 from codekavach.analysis.taint.strings import ANY_CONTEXT
 from codekavach.core.models import Location, TaintRole
 
 MAX_ORIGINS: Final = 8
 MAX_GUARDS: Final = 16
+_NOTHING: Final[Mapping[str, frozenset[str]]] = MappingProxyType({})
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +176,14 @@ def with_cleared(facts: Facts, contexts: frozenset[str]) -> Facts:
     }
 
 
+def comes_from(facts: Facts, earlier: Facts) -> bool:
+    """Whether every fact of ``earlier`` leads on to ``facts``: its value did not change since."""
+    return all(
+        origin in facts and facts[origin].chain[: len(fact.chain)] == fact.chain
+        for origin, fact in earlier.items()
+    )
+
+
 def with_guard(facts: Facts, line: int) -> Facts:
     """``facts`` noting that a branch on line ``line`` tested them."""
     out: Facts = {}
@@ -187,9 +198,10 @@ class TaintState:
     """Facts per place at one program point. Entries are replaced, never edited in place."""
 
     entries: dict[str, tuple[Place, Facts]] = field(default_factory=dict)
-    checked: frozenset[str] = frozenset()
-    """Members of a request (``req.query.sort``) an allow-list test vouched for on every way here:
-    each read of one is a new source, so clearing the facts of the tested read is not enough."""
+    checked: Mapping[str, frozenset[str]] = _NOTHING
+    """Members of an object (``req.query.sort``) an allow-list test vouched for on every way here,
+    and the contexts they are harmless in. The object keeps its facts, because its other members
+    were not tested."""
 
     def copy(self) -> "TaintState":
         """A state sharing its (immutable by convention) entries."""
@@ -239,8 +251,9 @@ class TaintState:
     def write(self, place: Place, facts: Facts) -> None:
         """Store ``facts`` at ``place``: a strong write replaces it and the paths below it."""
         key = place.text
-        if self.checked:
-            self.checked = frozenset(name for name in self.checked if not name.startswith(key))
+        if self.checked:  # a write to ``list[*]`` may be one to the element that was tested
+            start = key.partition(ANY_INDEX)[0]
+            self.checked = {n: c for n, c in self.checked.items() if not n.startswith(start)}
         if place.strong():
             for name in [
                 name
@@ -267,18 +280,36 @@ class TaintState:
             tested = with_guard({o: f for o, f in facts.items() if o in origins}, line)
             self.entries[name] = (stored, {o: tested.get(o, f) for o, f in facts.items()})
 
-    def clear_origins(self, origins: frozenset[str], contexts: frozenset[str]) -> None:
-        """Mark every fact of these origins as cleared for ``contexts`` (a validated value)."""
-        for name, (stored, facts) in list(self.entries.items()):
-            if origins.isdisjoint(facts):
-                continue
-            self.entries[name] = (
-                stored,
-                {
-                    o: replace(f, cleared=f.cleared | contexts) if o in origins else f
-                    for o, f in facts.items()
-                },
+    def checked_for(self, place: Place) -> frozenset[str]:
+        """The contexts a test vouched for the member ``place`` is in, or for one it is part of."""
+        if not self.checked:
+            return frozenset()
+        sizes = range(1, len(place.steps) + 1)
+        names = (Place(base=place.base, steps=place.steps[:size]).text for size in sizes)
+        return frozenset().union(*(self.checked.get(name, ()) for name in names))
+
+    def accept(self, place: Place, contexts: frozenset[str]) -> None:
+        """Mark a value that a test found in a list as harmless, with what was made of it.
+
+        Not every value of the same origin is: ``form.path`` came in with ``form.kind``, and only
+        one of them was tested.
+        """
+        if place.steps and place.strong():
+            known = self.checked.get(place.text, frozenset())
+            self.checked = {**self.checked, place.text: known | contexts}
+        _, tested = self.entries.get(place.text, (place, {}))
+        for origin, fact in tested.items():
+            alone = not any(
+                name != place.text and origin in facts and facts[origin].chain == fact.chain
+                for name, (_, facts) in self.entries.items()
             )
+            for name, (stored, facts) in list(self.entries.items()):
+                found = facts.get(origin)
+                if found is None:
+                    continue
+                if name == place.text or (alone and found.chain[: len(fact.chain)] == fact.chain):
+                    cleared = replace(found, cleared=found.cleared | contexts)
+                    self.entries[name] = (stored, {**facts, origin: cleared})
 
     def join(self, other: "TaintState") -> "TaintState":
         """The state holding the facts of both."""
@@ -289,7 +320,12 @@ class TaintState:
             if existing is entry and len(facts) <= MAX_ORIGINS:
                 continue
             joined[name] = (place, merge(existing[1], facts) if existing else facts)
-        return TaintState(joined, self.checked & other.checked)
+        checked = {
+            name: harmless_in_both(contexts, other.checked[name])
+            for name, contexts in self.checked.items()
+            if name in other.checked
+        }
+        return TaintState(joined, checked)
 
     def __eq__(self, other: object) -> bool:
         return (

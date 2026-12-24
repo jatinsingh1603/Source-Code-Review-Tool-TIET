@@ -23,7 +23,7 @@ The flows are raw client data (invariant I2): they hold locations and symbols an
 """
 
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, NamedTuple
 
@@ -52,14 +52,18 @@ from codekavach.analysis.taint.state import (
     Step,
     Tainted,
     TaintState,
+    comes_from,
     merge,
     with_cleared,
     with_step,
 )
 from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
+    ELEMENT_READS,
     FIXED_HOST,
+    KNOWN_HOST,
     SAME_SITE,
+    SAME_TEXT,
     TEXT_CLEARS,
     TEXT_OPERATIONS,
     TEXT_STYLES,
@@ -189,13 +193,16 @@ class _Run:
     block_unknown: bool = False
     blocked: set[tuple[int, int]] = field(default_factory=set)
     max_depth: int = MAX_DEPTH
-    validators: dict[str, frozenset[str]] = field(default_factory=dict)
-    tested: dict[str, frozenset[str]] = field(default_factory=dict)
+    validators: dict[str, tuple[Place, ...]] = field(default_factory=dict)
     whole_requests: set[str] = field(default_factory=set)
     objects: Mapping[str, RequestObject] = field(default_factory=dict)
     library: Mapping[str, str] = field(default_factory=dict)
     narrowed: frozenset[str] = frozenset()
-    vouched: dict[int, tuple[frozenset[str], frozenset[str]]] = field(default_factory=dict)
+    vouched: dict[int, tuple[Place, ...]] = field(default_factory=dict)
+    same: dict[str, Place] = field(default_factory=dict)
+    """The value each place holds unchanged but for its case and the spaces around it."""
+    addresses: dict[str, Place] = field(default_factory=dict)
+    """The text each parsed address was made of."""
 
 
 def propagate(
@@ -382,6 +389,7 @@ def _transfer(run: _Run, stmt: Stmt, state: TaintState, *, record: bool) -> None
 
 def _assign(run: _Run, stmt: Assign, state: TaintState) -> None:
     """Store the value; an object literal is stored member by member."""
+    _note_taken(run, stmt.target, stmt.value if isinstance(stmt.value, Place) else None)
     step = Step(TaintRole.PROPAGATOR, stmt.location, _note(stmt.value))
     pairs = _members_of(stmt.value, ())
     if pairs is None:
@@ -442,34 +450,66 @@ def _guard(run: _Run, stmt: Branch, state: TaintState) -> None:
         origins.update(state.read(place))
     if origins:
         state.guard(origins, line)
-        validated = _validated(run, stmt, state)
-        if validated and _bails_out(run, stmt):
-            state.clear_origins(validated, frozenset({ANY_CONTEXT}))
-            tested = (
-                run.tested.get(place.text, frozenset()) for place in places_in(stmt.condition)
-            )
-            state.checked = state.checked.union(*tested)
-        elif validated:
-            _note_vouched(run, stmt, state)
+        decided = _note_vouched(run, stmt)
+        if not decided and _bails_out(run, stmt):  # a form of test whose outcome is not read
+            _accept(run, _listed(run, stmt.condition), state)
 
 
-def _note_vouched(run: _Run, stmt: Branch, state: TaintState) -> None:
+def _note_vouched(run: _Run, stmt: Branch) -> bool:
     """``if value in ALLOWED:`` vouches for the value in the arm that runs when it is listed."""
-    for target, listed in ((stmt.then_block, True), (stmt.else_block, False)):
-        tests = _holding(stmt.condition, holds=listed)
-        origins = frozenset().union(*(_listed(run, test, state) for test in tests))
-        if origins:
-            names = [test.text for test in tests if isinstance(test, Place)]
-            tested = frozenset().union(*(run.tested.get(name, frozenset()) for name in names))
-            run.vouched[target] = (origins, tested)
+    found = False
+    for target, holds in ((stmt.then_block, True), (stmt.else_block, False)):
+        tests = _holding(stmt.condition, holds=holds)
+        places = tuple(place for test in tests for place in _listed(run, test))
+        if places:
+            run.vouched[target] = places
+            found = True
+    return found
 
 
 def _vouch(run: _Run, block_id: int, before: tuple[int, ...], state: TaintState) -> None:
     """Take what the test before this block says about its values, if nothing else leads here."""
     if block_id in run.vouched and len(before) == 1:
-        origins, tested = run.vouched[block_id]
-        state.clear_origins(origins, frozenset({ANY_CONTEXT}))
-        state.checked |= tested
+        _accept(run, run.vouched[block_id], state)
+
+
+def _accept(run: _Run, tested: tuple[Place, ...], state: TaintState) -> None:
+    """Take values that were found in a list as harmless, with the values they were taken from."""
+    for place in tested:
+        facts = state.read(place)
+        state.accept(place, frozenset({ANY_CONTEXT}))
+        for earlier, contexts in _taken_from(run, place):
+            held = state.read(earlier)
+            if comes_from(facts, held):
+                state.accept(earlier, contexts)
+
+
+def _taken_from(run: _Run, place: Place) -> Iterator[tuple[Place, frozenset[str]]]:
+    """The values ``place`` was read from: ``x`` of ``x.strip()``, and the address of a host.
+
+    A host that is on a list says where a request goes, and nothing else about the address.
+    """
+    contexts = frozenset({ANY_CONTEXT})
+    seen = {place.text}
+    while True:
+        earlier = run.same.get(place.text)
+        if earlier is None and place.steps and place.steps[-1][1:] in run.binding.words.hosts:
+            contexts = frozenset({KNOWN_HOST})
+            earlier = Place(base=place.base, steps=place.steps[:-1])
+            while earlier.text in run.same and earlier.text not in run.addresses:
+                earlier = run.same[earlier.text]
+                if earlier.text in seen:
+                    return
+                seen.add(earlier.text)
+            if earlier.text not in run.addresses:
+                return
+            yield earlier, contexts
+            earlier = run.addresses[earlier.text]
+        if earlier is None or earlier.text in seen:
+            return
+        seen.add(earlier.text)
+        yield earlier, contexts
+        place = earlier
 
 
 def _holding(condition: Expr, *, holds: bool) -> list[Expr]:
@@ -487,23 +527,15 @@ def _holding(condition: Expr, *, holds: bool) -> list[Expr]:
     return [condition] if condition.style == "compare" and condition.operator in wanted else []
 
 
-def _validated(run: _Run, stmt: Branch, state: TaintState) -> frozenset[str]:
-    """Origins an allow-list test in the condition vouches for (``x in ALLOWED``, ``.includes``)."""
-    return _listed(run, stmt.condition, state)
-
-
-def _listed(run: _Run, condition: Expr, state: TaintState) -> frozenset[str]:
-    """The origins that the allow-list tests of an expression look at."""
-    found: set[str] = set()
+def _listed(run: _Run, condition: Expr) -> tuple[Place, ...]:
+    """The values the allow-list tests of an expression look at (``x in ALLOWED``)."""
+    found: list[Place] = []
     for place in places_in(condition):
-        found.update(run.validators.get(place.text, ()))
+        found.extend(run.validators.get(place.text, ()))
     for node in _compares(condition):
-        listed = any(isinstance(o, Place) and o.base.isupper() for o in node.operands)
-        if listed:
-            for operand in node.operands:
-                if isinstance(operand, Place) and not operand.base.isupper():
-                    found.update(state.read(operand))
-    return frozenset(found)
+        if any(isinstance(o, Place) and o.base.isupper() for o in node.operands):
+            found.extend(o for o in node.operands if isinstance(o, Place) and not o.base.isupper())
+    return tuple(found)
 
 
 def _compares(expr: Expr) -> list[Op]:
@@ -621,11 +653,9 @@ def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Fac
     if entry is not None:
         # the catalogue names this exact request value: it replaces the whole-request seed
         facts = {o: f for o, f in facts.items() if o not in run.whole_requests}
-        found = _source_fact(entry, location, place.text)
-        if place.text in state.checked:
-            found = with_cleared(found, frozenset({ANY_CONTEXT}))
-        facts = merge(facts, found)
-    return facts
+        facts = merge(facts, _source_fact(entry, location, place.text))
+    checked = state.checked_for(place)
+    return with_cleared(facts, checked) if checked else facts
 
 
 def _source_fact(entry: CatalogueEntry, location: Location, text: str) -> Facts:
@@ -659,6 +689,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     kwargs = [(key, _eval(run, value, call.location, state)) for key, value in call.kwargs]
     receiver = _read(run, call.receiver, call.location, state) if call.receiver is not None else {}
     _note_validator(run, call, method, args)
+    _note_text(run, call, method)
     summary = run.lookup(call, run.function) if run.lookup is not None and source is None else None
     if source is None and summary is None and not _any(receiver, args, kwargs):
         if call.result is not None:
@@ -679,6 +710,9 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     else:
         _mutate_receiver(run, call, method, args, kwargs, state)
         result = _library_call(run, call, method, receiver, args, kwargs)
+    element = _element(call, method) if state.checked else None
+    if element is not None and result:
+        result = with_cleared(result, state.checked_for(element))
     if call.result is not None:
         state.write(call.result, result)
 
@@ -711,17 +745,63 @@ def _library_call(  # noqa: PLR0917 - the pieces of one call site
 
 
 def _note_validator(run: _Run, call: Call, method: str, args: list[Facts]) -> None:
-    """Remember which values an allow-list test looks at, for the branch on its result."""
+    """Remember which value an allow-list test looks at, for the branch on its result."""
     words = run.binding.words
-    if method in words.validators and call.result is not None:
-        if words.not_lists and run.binding.names_one_of(call, words.not_lists):
-            return
-        tested = frozenset().union(*(facts.keys() for facts in args))
-        if tested:
-            run.validators[call.result.text] = tested
-            run.tested[call.result.text] = frozenset(
-                arg.text for arg in call.args if isinstance(arg, Place) and arg.steps
-            )
+    if method not in words.validators or call.result is None or not call.args:
+        return
+    if words.not_lists and run.binding.names_one_of(call, words.not_lists):
+        return
+    # the list is the object, or for a function the other argument: ``slices.Contains(list, x)``
+    first = words.value_first or call.receiver is not None
+    tested = call.args[0 if first else -1]
+    if first and not run.binding.typed and not args[0] and not isinstance(tested, Const):
+        tested = call.args[-1]  # ``_.includes(list, x)``
+    run.validators[call.result.text] = tuple(places_in(tested))
+
+
+def _note_text(run: _Run, call: Call, method: str) -> None:
+    """Remember what the result of a call is the same text as, or the parsed address of."""
+    if call.result is None:
+        return
+    words = run.binding.words
+    given = call.receiver if not call.args else call.args[0]
+    one = len(call.args) == (0 if call.receiver is not None else 1) and not call.kwargs
+    taken = given if one and method in SAME_TEXT and isinstance(given, Place) else None
+    taken = taken or _element(call, method)
+    address = None
+    if call.receiver is not None and not call.args and method in words.hosts:
+        taken = _member(call.receiver, method)  # ``uri.getHost()``
+    elif isinstance(given, Place) and run.binding.names_one_of(call, words.addresses):
+        address = given
+        part = call.args[1] if words.address_part and len(call.args) > 1 else None
+        if isinstance(part, Place) and part.text == words.address_part:
+            taken = _member(call.result, "host")  # ``parse_url($url, PHP_URL_HOST)``
+        elif part is not None:
+            address = None
+    _note_taken(run, call.result, taken, address)
+
+
+def _element(call: Call, method: str) -> Place | None:
+    """The member that ``parts[0]`` or ``args.get("sort")`` reads."""
+    if call.receiver is None or method not in ELEMENT_READS or len(call.args) != 1 or call.kwargs:
+        return None
+    if call.receiver.truncated:
+        return None
+    (key,) = call.args
+    name = key.shape or "" if isinstance(key, Const) and key.kind in {"str", "int"} else ""
+    return _member(call.receiver, name) if name.replace("_", "").isalnum() else None
+
+
+def _member(place: Place, name: str) -> Place:
+    return Place(base=place.base, steps=(*place.steps, f".{name}"))
+
+
+def _note_taken(run: _Run, target: Place, same: Place | None, address: Place | None = None) -> None:
+    for known, value in ((run.same, same), (run.addresses, address)):
+        if value is None or ANY_INDEX in target.steps:
+            known.pop(target.text, None)
+        else:
+            known[target.text] = value
 
 
 def _mutate_receiver(  # noqa: PLR0917
@@ -1075,6 +1155,8 @@ def _harmless(sink: SinkMatch, fact: Fact) -> bool:
     """
     cleared = fact.cleared
     if ANY_CONTEXT in cleared or (sink.kind == "redirect" and FIXED_HOST in cleared):
+        return True
+    if sink.kind in {"redirect", "http"} and KNOWN_HOST in cleared:
         return True
     return sink.context in cleared if sink.context is not None else NUMBER.clears <= cleared
 

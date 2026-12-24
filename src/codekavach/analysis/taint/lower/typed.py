@@ -52,6 +52,7 @@ from codekavach.analysis.taint.lower.common import (
     captured_names,
     const_of,
     function_const,
+    index_const,
     unknown,
     variables_of,
     with_step,
@@ -592,6 +593,8 @@ class TypedLowerer:
         """``base[index]``: a call to ``base.__getitem__``, as in the other lowerings."""
         base = self.place_of(shape.node)
         args = self.arguments(shape.args)
+        if len(args) == 1 and len(shape.args) == 1:
+            args = (index_const(args[0], self.ctx.text(shape.args[0])),)
         text = f"{self.spell(shape.node)}.__getitem__"
         return self.emit_call(node, text, args, receiver=base, dest=dest)
 
@@ -976,7 +979,7 @@ class TypedLowering:
     """Lowers a parsed file of a language that declares types."""
 
     language: ClassVar[Language]
-    version: str = "2"
+    version: str = "3"
     grammar_version: str
     lowerer: ClassVar[type[TypedLowerer]]
 

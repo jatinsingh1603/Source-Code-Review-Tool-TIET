@@ -94,7 +94,13 @@ page only when its type is `text/html`. An interpolated string given to `FromSql
 
 A value tested against a list (`ALLOWED.contains(x)`, `in_array($x, $allowed)`,
 `Url.IsLocalUrl(x)`) is harmless in the branch that runs when the test succeeds, and after the test
-when the other branch leaves the function. A redirect to text that begins with a path or with a full host name is taken to stay there.
+when the other branch leaves the function. The test speaks for that value only: another member of
+the same form, another element of the same list and a value whose key was looked up
+(`array_key_exists("host", $in)`) stay outside data, and a list of refused values vouches for
+nothing. It also speaks for the value the tested one was taken from when only case or surrounding
+spaces differ (`x.trim()`). When the host of a parsed address was tested (`new URL(x).hostname`,
+`parse_url($x, PHP_URL_HOST)`), a request or a redirect to the address is harmless; the address is
+still outside data for a page, a query, a command or a file path. A redirect to text that begins with a path or with a full host name is taken to stay there.
 
 The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
 `typeof`, a value formatted by `pg-format`, a click option with a numeric type, and one entry of a

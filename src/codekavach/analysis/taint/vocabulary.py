@@ -54,6 +54,14 @@ class Vocabulary:
     """Qualified functions that share a name with a validator but do not look into a list."""
     numbers: frozenset[str] = field(default=frozenset())
     """The names of ``types`` that hold a number, a boolean, a date or an identifier."""
+    value_first: bool = False
+    """Whether a function that looks into a list takes the value first (``in_array($x, $list)``)."""
+    addresses: frozenset[str] = frozenset()
+    """Qualified functions that take the text of an address apart (``new URL(text)``)."""
+    hosts: frozenset[str] = frozenset()
+    """The members and methods of such an object that say which host it leads to."""
+    address_part: str = ""
+    """The second argument that makes such a function return the host alone."""
     measures: frozenset[str] = frozenset()
     """Library methods that say something about a value and return nothing of its text."""
 
@@ -88,6 +96,10 @@ def _typed(
     not_lists: str = "",
     conversions: str = "",
     measures: str = "",
+    value_first: bool = False,
+    addresses: str = "",
+    hosts: str = "",
+    address_part: str = "",
 ) -> Vocabulary:
     return Vocabulary(
         strings=MappingProxyType(strings),
@@ -104,6 +116,10 @@ def _typed(
         not_lists=_words(not_lists),
         numbers=_words(numbers),
         measures=_words(measures),
+        value_first=value_first,
+        addresses=_words(addresses),
+        hosts=_words(hosts),
+        address_part=address_part,
     )
 
 
@@ -115,6 +131,11 @@ DYNAMIC: Final = Vocabulary(
     mutators=_words("append add extend update insert push unshift setdefault appendleft put set"),
     conversions=MappingProxyType(NARROWING),
     types=MappingProxyType(NARROWING_TYPES),
+    addresses=_words(
+        "URL url.URL node:url.URL url.parse node:url.parse urllib.parse.urlparse "
+        "urllib.parse.urlsplit"
+    ),
+    hosts=_words("hostname host netloc origin"),
 )
 """Python, JavaScript and TypeScript."""
 
@@ -163,6 +184,8 @@ JAVA: Final = _typed(
         "java.util.Map.of java.util.Set.of java.util.Optional.of java.util.Optional.ofNullable "
         "java.util.Scanner org.xml.sax.InputSource"
     ),
+    addresses="java.net.URI java.net.URI.create java.net.URL",
+    hosts="getHost getAuthority",
     getters=("get", "is"),
 )
 
@@ -203,10 +226,16 @@ GO: Final = _typed(
         "bytes.NewBufferString bytes.NewBuffer bytes.NewReader slices.Clone maps.Clone"
     ),
     not_lists="strings.Contains bytes.Contains",
+    addresses="net.url.Parse net.url.ParseRequestURI",
+    hosts="Host Hostname",
 )
 
 
 PHP: Final = _typed(
+    value_first=True,
+    addresses="parse_url",
+    hosts="host",
+    address_part="PHP_URL_HOST",
     strings=_named(
         format="sprintf vsprintf date_format format",
         join="implode join",
@@ -305,6 +334,8 @@ CSHARP: Final = _typed(
     parsers="Deserialize DeserializeObject DeserializeAsync ReadFromJsonAsync Parse",
     validators=("Contains ContainsKey TryGetValue IsLocalUrl IsDefined __contains__"),
     not_lists="System.String.Contains",
+    addresses="Uri Uri.TryCreate",
+    hosts="Host DnsSafeHost IdnHost Authority",
     mutators="Add AddRange Append Push Enqueue Insert Write WriteLine WriteAsync TryAdd",
     numbers=(
         "int long short byte sbyte uint ulong ushort float double decimal bool Int32 Int64 Int16 "
@@ -319,7 +350,8 @@ CSHARP: Final = _typed(
         "ExecuteScalarAsync SaveChanges SaveChangesAsync"
     ),
     carriers=(
-        "System.String.Copy String.Copy Path.Combine Path.Join Path.GetFullPath Uri UriBuilder "
+        "System.String.Copy String.Copy Path.Combine Path.Join Path.GetFullPath Uri Uri.TryCreate "
+        "UriBuilder "
         "MemoryStream StringReader StringContent StreamReader XmlTextReader FileInfo "
         "StringBuilder String ArraySegment Tuple.Create Task.FromResult ValueTask.FromResult "
         "WebUtility.UrlDecode HttpUtility.UrlDecode HttpUtility.HtmlDecode"

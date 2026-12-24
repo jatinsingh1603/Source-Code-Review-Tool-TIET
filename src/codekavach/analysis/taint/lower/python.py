@@ -45,6 +45,7 @@ from codekavach.analysis.taint.lower.common import (
     captured_names,
     const_of,
     function_const,
+    index_const,
     mentions_of,
     number_const,
     unknown,
@@ -56,7 +57,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "10"
+VERSION: Final = "11"
 IDENTIFIERS: Final = frozenset({"identifier"})
 TRIVIA: Final = frozenset(
     {"comment", "pass_statement", "import_statement", "import_from_statement"}
@@ -842,7 +843,10 @@ class _Lowerer:
     def subscript(self, node: Node, dest: Place | None) -> Expr:
         value = node.child_by_field_name("value")
         base = self.place_of(value)
-        indexes = tuple(self.expr(i) for i in node.children_by_field_name("subscript"))
+        indexes = tuple(
+            index_const(self.expr(index), self.ctx.text(index))
+            for index in node.children_by_field_name("subscript")
+        )
         result = dest if dest is not None else self.b.temp()
         if dest is not None:
             self._used_dest = True
