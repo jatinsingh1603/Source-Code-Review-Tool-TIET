@@ -19,6 +19,8 @@ from codekavach.core.models.payload import LineMapEntry, PayloadFacts
 
 NOT_PERTURBED: Final = "not_perturbed_"
 """Prefix of the figures that name a structure perturbation and what it could not change."""
+ROLE_HINTS: Final = "role_hints"
+"""How many payloads show a name with a role behind it (``privacy.pseudonym.role_hints``)."""
 
 
 class DisclosureRows(KavachModel):

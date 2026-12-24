@@ -2970,7 +2970,7 @@
         },
         "role_hints": {
           "default": false,
-          "description": "Append an analysis-derived role (cred, authz, sanitised, tainted, sink_arg) to a pseudonym. Leave off in a client engagement until the leakage arm has measured it.",
+          "description": "Append an analysis-derived role (cred, authz, sanitised, tainted, sink_arg) to a pseudonym, which tells the provider what the local analysis concluded. Leave off in a client engagement until the leakage arm has measured it.",
           "title": "Role Hints",
           "type": "boolean",
           "x-ck-restricted": true

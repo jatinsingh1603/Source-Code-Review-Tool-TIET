@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from codekavach.config import Settings
 from codekavach.config.provider_terms import recipient_of, recorded_tier
 from codekavach.core.log import get_logger
-from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.disclosure import ROLE_HINTS, DisclosureRows
 from codekavach.core.models.enums import PrivacyLevel, TrustTier
 from codekavach.core.models.scan import Scan
 from codekavach.core.pipeline import keys
@@ -227,6 +227,11 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
         lines.append(
             "Comments and string literals were sent unchanged at L1 (comments_retained), so "
             "the repository's own text reached the provider."
+        )
+    if att.get("role_hints"):
+        lines.append(
+            f"In {att['role_hints']} payload(s) a renamed name carries the part it plays according "
+            "to the local analysis (cred, authz, sanitised, tainted or sink_arg)."
         )
     for name, left in att.get("not_perturbed", ()):
         lines.append(
@@ -529,6 +534,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "on_site": len(stays),
             "protected_content": protected,
             "comments_retained": comments_retained,
+            "role_hints": int(disclosure.get(ROLE_HINTS, 0)),
             "not_perturbed": DisclosureRows(rows=tuple(disclosure.items())).perturbation_gaps(),
             "pct": f"{pct:.2f}",
             "leak": leak,

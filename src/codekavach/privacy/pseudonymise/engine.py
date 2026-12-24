@@ -24,7 +24,7 @@ returns the original text.
 
 import re
 from collections import Counter
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -58,6 +58,7 @@ from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import (
     PseudonymGenerator,
     PseudonymKind,
+    SecurityRole,
     canonical,
 )
 from codekavach.privacy.pseudonymise.linemap import (
@@ -74,6 +75,7 @@ from codekavach.privacy.pseudonymise.policy import DEFAULT_POLICY, LiteralPolicy
 from codekavach.privacy.pseudonymise.project import ProjectNames, project_names
 from codekavach.privacy.pseudonymise.renamers.base import RenameReport
 from codekavach.privacy.pseudonymise.renamers.registry import RenamerRegistry, default_registry
+from codekavach.privacy.pseudonymise.roles import with_roles
 from codekavach.privacy.pseudonymise.structured import (
     blank_public_words,
     replaced_words,
@@ -194,6 +196,7 @@ class Pseudonymiser:
         scan_id: str,
         generator: PseudonymGenerator | None = None,
         facts: "NameFacts | None" = None,
+        roles: Mapping[str, SecurityRole] | None = None,
     ) -> PseudonymisationResult:
         """The payload, the mapping batch and the provenance of ``slice_``.
 
@@ -206,6 +209,9 @@ class Pseudonymiser:
         appear in this payload, whatever else the generator has numbered.
 
         ``facts`` is what ``renamed_names`` read from this slice before its redaction.
+
+        ``roles`` are the parts that names play in the finding (``roles.roles_of``). They are
+        shown only when the generator has role hints on.
 
         Raises:
             PseudonymError: any step failed, or the level sends no code (L0, and L4, whose payload
@@ -225,6 +231,7 @@ class Pseudonymiser:
                     scan_id=scan_id,
                     generator=generator,
                     facts=facts,
+                    roles=roles or {},
                 )
             if self._perturbations:
                 result = apply_perturbations(result, self._perturbations, slice_)
@@ -313,6 +320,7 @@ class Pseudonymiser:
         scan_id: str,
         generator: PseudonymGenerator | None,
         facts: NameFacts | None,
+        roles: Mapping[str, SecurityRole],
     ) -> PseudonymisationResult:
         layout = layout_of(slice_, level)
         _check_redaction(layout, redaction)
@@ -342,6 +350,7 @@ class Pseudonymiser:
             scan_id=scan_id,
             generator=generator,
             facts=facts,
+            roles=roles,
         )
 
     @staticmethod
@@ -392,6 +401,7 @@ class Pseudonymiser:
         scan_id: str,
         generator: PseudonymGenerator | None,
         facts: NameFacts | None,
+        roles: Mapping[str, SecurityRole],
     ) -> PseudonymisationResult:
         language = slice_.language
         spec = REGISTRY.get(language)
@@ -413,8 +423,9 @@ class Pseudonymiser:
         if Counter(find_placeholders(text)) != Counter(find_placeholders(redaction.text)):
             raise PseudonymError("pseudonymisation changed the placeholders of the text")
         text = mark_invisible(text)
-        line_map = map_layout(layout, text)
         assignments = _used(generator.assignments(), text)
+        text = with_roles(text, assignments, generator, roles)
+        line_map = map_layout(layout, text)
         kept = classification.kept_public_names()
         searched = blank_public_specifiers(blank_security_strings(text), allowlist.package_names())
         _check_survival(searched, assignments, frozenset(kept))

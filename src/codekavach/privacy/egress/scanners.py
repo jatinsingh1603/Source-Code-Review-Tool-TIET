@@ -100,7 +100,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
     imported_public_words,
 )
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
-from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, PseudonymKind
+from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, ROLE_SUFFIX, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
 from codekavach.privacy.pseudonymise.structured import blank_public_words
 from codekavach.privacy.slicing.elide import elision_marker
@@ -127,7 +127,10 @@ _WORD_CHARS: Final = "".join(chr(n) if _WORD.fullmatch(chr(n)) else " " for n in
 _TOKEN: Final = re.compile(
     "(?:"
     + "|".join((*(kind.value for kind in PseudonymKind), *DISPLAY_KINDS))
-    + r")_[0-9]+(?:_[a-z]+)?"
+    + rf")_[0-9]+{ROLE_SUFFIX}"
+)
+_HINTED: Final = re.compile(
+    rf"(?:{'|'.join(PseudonymKind)})_[1-9][0-9]*{ROLE_SUFFIX.removesuffix('?')}"
 )
 # The words the tool writes into every payload around the client's code (see OriginalMatcher).
 # The labels of placeholders are not among them: a whole placeholder is blanked before a search
@@ -253,7 +256,8 @@ class OriginalMatcher:
     ``tool_words`` are words the tool itself writes into a payload (a stub's ``unresolved`` label,
     the effect-summary grammar, the header). In a run that is exactly one of them only a pattern
     covering the whole run counts: the original ``resolved`` inside the label ``unresolved`` is the
-    tool's own text, while an original that *is* ``unresolved`` is still a hit.
+    tool's own text, while an original that *is* ``unresolved`` is still a hit. A stand-in with a
+    role behind it (``var_3_tainted``) is such a word too, for an original called ``tainted``.
     """
 
     __slots__ = ("_other", "_public_run", "_tool_words", "_words")
@@ -293,7 +297,7 @@ class OriginalMatcher:
             for run, times in Counter(_words(text)).items():
                 if run in imported or (self._public_run is not None and self._public_run(run)):
                     continue
-                whole_only = run in self._tool_words
+                whole_only = run in self._tool_words or _HINTED.fullmatch(run) is not None
                 for start, end, _index in self._words.finditer(run):
                     if whole_only and (start, end) != (0, len(run)):
                         continue  # a part of the tool's own word, not a name of the client

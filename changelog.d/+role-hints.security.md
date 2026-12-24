@@ -1,0 +1,1 @@
+Privacy: `privacy.pseudonym.role_hints` now works; until now it was accepted and did nothing. With it on, a renamed variable or access check shows the part it plays in the finding (`var_3_tainted`, `fn_2_authz`), taken from the result of the local analysis and from a fixed list of words. It is off by default, and the attestation says how many payloads showed a role.

@@ -27,7 +27,10 @@ if TYPE_CHECKING:
 
 TEMPLATE: Final = "inspect.html.j2"
 FILE_MODE: Final = 0o640
-_RENAME: Final = re.compile(r"\b(fn|cls|var|param|field|mod|const|file|tbl|col|key)_[0-9]+\b")
+_RENAME: Final = re.compile(
+    r"\b(fn|cls|var|param|field|mod|const|file|tbl|col|key)_[0-9]+"
+    r"(?:_(?:cred|authz|sanitised|tainted|sink_arg))?\b"
+)
 _REDACTION: Final = re.compile(r"<(SECRET|PII|TERM):[a-z][a-z0-9_]{0,47}:[1-9][0-9]{0,5}>")
 
 

@@ -104,7 +104,7 @@ from codekavach.core.models import (
     Language,
 )
 from codekavach.core.models.access import AccessMap, AskedRoutes
-from codekavach.core.models.disclosure import NOT_PERTURBED, DisclosureRows
+from codekavach.core.models.disclosure import NOT_PERTURBED, ROLE_HINTS, DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import (
     CandidateKind,
@@ -155,7 +155,7 @@ from codekavach.privacy.egress.session import EgressSession
 from codekavach.privacy.ir.extract import FactExtractor
 from codekavach.privacy.ir.payload import FactRecord, build_l4_payload
 from codekavach.privacy.ir.schema import AbstractionError
-from codekavach.privacy.levels import UNIT_BUDGET_FACTOR, level_available, plan_for
+from codekavach.privacy.levels import LEVEL_PLANS, UNIT_BUDGET_FACTOR, level_available, plan_for
 from codekavach.privacy.mined import (
     applicable,
     mine_repository,
@@ -171,7 +171,7 @@ from codekavach.privacy.protect.match import NO_PROTECTION, Protection, store_pa
 from codekavach.privacy.protect.store import present
 from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
-from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
+from codekavach.privacy.pseudonymise.generator import PseudonymGenerator, hinted_in
 from codekavach.privacy.pseudonymise.linkage import (
     SALT_MODES,
     LinkMode,
@@ -182,6 +182,7 @@ from codekavach.privacy.pseudonymise.linkage import (
 )
 from codekavach.privacy.pseudonymise.perturb import enabled_perturbations, not_covered
 from codekavach.privacy.pseudonymise.policy import LiteralPolicy
+from codekavach.privacy.pseudonymise.roles import RoleSource, verified_guards
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.restore.engine import RestoreEngine
 from codekavach.privacy.routing import Desk, Routed, route
@@ -494,6 +495,27 @@ def _protection(
 
 def _values(protection: Protection | None) -> ValueMatcher | None:
     return None if protection is None else protection.value_matcher()
+
+
+def _role_source(ctx: RunContext, index: ParseIndex) -> RoleSource:
+    def parsed(path: str) -> ParsedFile | None:
+        try:
+            return index.parsed_of(path)
+        except KeyError:  # a file that was not parsed
+            return None
+
+    if not ctx.artefacts.has(keys.AUTHZ_MAP):  # the access analysis did not run
+        return RoleSource(parsed)
+    return RoleSource(parsed, verified_guards(ctx.artefacts.get(keys.AUTHZ_MAP, AccessMap)))
+
+
+def _hinted(payloads: Iterable[SanitisedPayload]) -> tuple[tuple[str, str], ...]:
+    """How many payloads show a name with the role that the local analysis found."""
+    shown = sum(
+        not LEVEL_PLANS[payload.level].names_retained and bool(hinted_in(payload.text.expose()))
+        for payload in payloads
+    )
+    return ((ROLE_HINTS, str(shown)),) if shown else ()
 
 
 def _not_perturbed(
@@ -873,7 +895,8 @@ class PrivacyPrepareStage:
             unavailable = PROTECTED_UNKNOWN
         blocked = unavailable is not None
         numbering = PlaceholderNumbering(ctx.scan_salt)
-        generator = PseudonymGenerator(ctx.scan_salt)
+        hints = ctx.config.privacy.pseudonym.role_hints
+        generator = PseudonymGenerator(ctx.scan_salt, role_hints=hints)
         scanned_names = frozenset(index.names())
         generator.reserve(scanned_names)
         # per_request: a fresh, unlinkable generator per payload whose numbers continue after
@@ -915,7 +938,8 @@ class PrivacyPrepareStage:
             )
             if SALT_MODES[link_mode] == "project":  # per_engagement: one name in every scan
                 generator = PseudonymGenerator(
-                    salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id))
+                    salt_for(link_mode, project_salt=vault.salt(), scan_id=str(ctx.scan_id)),
+                    role_hints=hints,
                 )
                 generator.reserve(scanned_names)
                 answers_salt = vault.salt()
@@ -929,6 +953,7 @@ class PrivacyPrepareStage:
                 scan_id=str(ctx.scan_id),
                 coarse=any(privacy.redact.coarse_for(each) for each in tiers),
                 index=index,
+                roles=_role_source(ctx, index) if hints else None,
             )
             resolved = []
             routes_of: dict[str, Routed] = {}
@@ -1151,6 +1176,7 @@ class PrivacyPrepareStage:
         rows = (*rows, *(row for each in panel for row in panel_rows(each)))
         unperturbed = _not_perturbed(ctx, [*payloads, *extra.payloads], [*slices, *extra.slices])
         rows = (*rows, *unperturbed)
+        rows = (*rows, *(_hinted([*payloads, *extra.payloads]) if hints else ()))
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
         rows = (*rows, *(routes.rows() if ctx.config.llm.asks_about_routes else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on

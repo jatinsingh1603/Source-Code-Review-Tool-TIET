@@ -44,7 +44,12 @@ from codekavach.core.models.verdict import (
     join_split_words,
 )
 from codekavach.privacy.levels import LEVEL_PLANS
-from codekavach.privacy.pseudonymise.generator import aliases_in, canonical
+from codekavach.privacy.pseudonymise.generator import (
+    aliases_in,
+    canonical,
+    hinted_in,
+    without_roles,
+)
 from codekavach.privacy.restore.errors import RestoreError
 from codekavach.privacy.restore.models import (
     DroppedClaim,
@@ -106,10 +111,19 @@ def _lookup_key(match: "re.Match[str]") -> str | None:
 
 
 def _aliases(payload: SanitisedPayload) -> frozenset[str]:
-    """The stand-ins that ``payload`` shows under another name; none where names are in clear."""
+    """The stand-ins that ``payload`` shows under another name or with a role behind them.
+
+    None where names are in clear.
+    """
     if LEVEL_PLANS[payload.level].names_retained:
         return frozenset()  # a column that the client itself calls ``col_1``
-    return aliases_in(payload.text.expose())
+    text = payload.text.expose()
+    return aliases_in(text) | hinted_in(text)
+
+
+def _plain(text: str, aliases: frozenset[str] | None = None) -> str:
+    """``text`` with each stand-in as the vault knows it; ``aliases`` are those of the payload."""
+    return without_roles(canonical(text, aliases), aliases)
 
 
 def _words(subtype: str) -> str:
@@ -231,7 +245,7 @@ class RestoreEngine:
         This lets the context resolver turn a model's request for ``fn_12`` into a symbol. The
         number is matched exactly; no near match is ever tried.
         """
-        match = _NAME_ONLY.fullmatch(canonical(join_split_words(pseudonym).strip()))
+        match = _NAME_ONLY.fullmatch(_plain(join_split_words(pseudonym).strip()))
         if match is None:
             return None
         key = _token_key(match)
@@ -401,7 +415,7 @@ class RestoreEngine:
 
     def _unit(self, text: str, section: DroppedSection, scope: _Scope) -> str | None:
         """Restore one unit of text, or return None and record its claims when it is unanchored."""
-        text = canonical(join_split_words(text), scope.aliases)
+        text = _plain(join_split_words(text), scope.aliases)
         unknown = [
             match
             for match in _SCAN.finditer(text)
@@ -527,7 +541,7 @@ def _keys_in(texts: Iterable[str], aliases: frozenset[str]) -> list[str]:
     """Every distinct lookup key of ``texts``, in first-seen order."""
     keys: list[str] = []
     for text in texts:
-        for match in _SCAN.finditer(canonical(join_split_words(text), aliases)):
+        for match in _SCAN.finditer(_plain(join_split_words(text), aliases)):
             key = _lookup_key(match)
             if key is not None:
                 keys.append(key)

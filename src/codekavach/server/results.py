@@ -33,7 +33,10 @@ _log = get_logger("codekavach.server.results")
 SEVERITY_ORDER: Final = ("critical", "high", "medium", "low", "info")
 SEVERITY_RANK: Final = {name: 5 - index for index, name in enumerate(SEVERITY_ORDER)}
 _REDACTION: Final = re.compile(r"<(SECRET|PII|TERM):[a-z][a-z0-9_]{0,47}:[1-9][0-9]{0,5}>")
-_RENAME: Final = re.compile(r"\b(fn|cls|var|param|field|mod|const|file|tbl|col|key)_[0-9]+\b")
+_RENAME: Final = re.compile(
+    r"\b(fn|cls|var|param|field|mod|const|file|tbl|col|key)_[0-9]+"
+    r"(?:_(?:cred|authz|sanitised|tainted|sink_arg))?\b"
+)
 _LITERAL: Final = re.compile(r"<(STR|NUM|LIT|URL|PATH)[A-Z_]*(:[a-z0-9_]+)*(:[0-9]+)?>")
 _KIND_OF: Final = {"SECRET": "secret", "PII": "pii", "TERM": "literal"}
 # Server variables that are not configuration and must not reach a scan's loader.

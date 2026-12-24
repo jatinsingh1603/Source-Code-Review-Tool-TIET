@@ -41,7 +41,7 @@ from typing import Final, Literal
 
 from codekavach.core.models import SanitisedPayload
 from codekavach.core.pipeline.salt import ScanSalt
-from codekavach.privacy.pseudonymise.generator import PseudonymKind, canonical
+from codekavach.privacy.pseudonymise.generator import PseudonymKind, canonical, without_roles
 
 SaltMode = Literal["project", "scan"]
 
@@ -127,7 +127,7 @@ class LinkabilityReport:
 
 def pseudonyms_in(text: str) -> frozenset[str]:
     """The pseudonym tokens of ``text`` (``fn_3``, ``var_12``...), role hints ignored."""
-    return frozenset(_TOKEN.findall(canonical(text)))
+    return frozenset(_TOKEN.findall(without_roles(canonical(text))))
 
 
 def measure_linkability(payloads: Sequence[SanitisedPayload]) -> LinkabilityReport:

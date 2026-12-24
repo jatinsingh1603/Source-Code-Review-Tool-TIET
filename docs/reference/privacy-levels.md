@@ -90,6 +90,23 @@ Stand-ins hide names. The layout, the order of statements and the pattern of sma
 - Nothing is changed where the meaning could change: in a loop or a handler of errors (helpers), below a preprocessor conditional, or where a declared type would convert a value.
 - A payload in another language, a configuration file and SQL are sent without the change. The scan warns, and the attestation says how many payloads there were and in which languages.
 
+## Roles behind a stand-in
+
+With `privacy.pseudonym.role_hints` (restricted, off by default) a stand-in carries the part its name plays in the finding, as the local analysis found it: `var_3_tainted`. The prompt then says what the words mean. At L1 names are in clear and at L4 no name is shown, so there is nothing to mark.
+
+| Word | Which name carries it |
+|---|---|
+| `tainted` | a variable in which untrusted input is stored, or that is handed on in the argument the data flow goes through |
+| `sanitised` | a variable that holds the result of a sanitiser on the path |
+| `sink_arg` | a variable in the argument of the sink |
+| `cred` | the variable that holds a built-in password, key or credential the finding is about |
+| `authz` | an access check of the project that CodeKavach has read and that turns a request away |
+
+- The word comes from this list and from the result of the analysis, not from the name, so it holds no word of yours. It does tell the provider what the analysis concluded.
+- A name whose part cannot be read exactly from the syntax tree has none, and neither has a variable that is tainted in one line and sanitised in another.
+- The disclosure figures and the attestation say how many payloads showed a role.
+- Whether roles help a review, and whether they make a name easier to guess, has not been measured. The `role-hints` ablation of the leakage evaluation compares a scan with and without them ([evaluation](../guide/evaluation.md)).
+
 ## Configuration files and SQL
 
 A finding in a YAML, JSON, TOML, XML or properties file, a Dockerfile, a Terraform file or an SQL file is shown to the model as well. CodeKavach has no syntax tree for these files, so at L2 and L3 the rule is stricter than for code: a word stays only when it is on a list of public words, and every other word is replaced. The list (`src/codekavach/privacy/pseudonymise/data/structured_words.toml`) holds the keys and values of Kubernetes, Compose, GitHub Actions, Dockerfiles, Terraform, common frameworks and SQL, each group with its source. The reasons are in [ADR-0036](../adr/0036-configuration-files-are-sent-word-by-word.md).

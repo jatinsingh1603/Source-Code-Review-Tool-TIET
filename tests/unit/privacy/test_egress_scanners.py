@@ -441,6 +441,26 @@ def test_a_term_inside_a_word_of_the_tool_is_not_the_clients() -> None:
         ], text
 
 
+@pytest.mark.parametrize(
+    ("word", "shown"),
+    [("tainted", "var_3_tainted"), ("sink", "var_3_sink_arg"), ("authz", "fn_2_authz")],
+)
+def test_the_role_behind_a_stand_in_is_not_the_clients_and_its_word_elsewhere_is(
+    word: str, shown: str
+) -> None:
+    scanner = bound(DomainTermScanner(), config=settings(domain_terms=[word]))
+    for each in (scanner, vault_scanner(word)):
+        assert each.scan(body_of(f"{shown} = 1"), META) == ()
+        assert len(each.scan(body_of(f"{word}_ledger = 1"), META)) == 1
+        assert len(each.scan(body_of(f"my_{shown} = 1"), META)) == 1
+
+
+def test_a_client_name_with_a_word_behind_a_stand_in_is_searched() -> None:
+    """Only a role of the closed list may stand behind a stand-in: ``var_3_ledger`` is a name."""
+    assert len(vault_scanner("var_3_ledger").scan(body_of("var_3_ledger = 1"), META)) == 1
+    assert vault_scanner("var_3").scan(body_of("var_3 = 1"), META) == ()
+
+
 def test_a_whole_word_of_the_abstract_facts_is_a_term_at_every_level_but_l4() -> None:
     config = settings(domain_terms=["guard", "ledger"])
     scanner = bound(DomainTermScanner(), config=config)

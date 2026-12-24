@@ -6,12 +6,14 @@ from typing import Any
 import pytest
 
 from codekavach.core.models.canonical import sha256_hex
+from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.core.models.text import SanitisedText
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.prompts.loader import PromptNotFoundError, load_prompt
 from codekavach.llm.schema.triage import FIRST_FIELD, triage_answer_schema, triage_schema
 from codekavach.llm.tasks.base import CandidateFacts
+from codekavach.llm.tasks.templated import ROLES_NOTICE
 from codekavach.llm.tasks.triage import PromptBoundaryError, TriageTask
 from tests.support.factories import make_payload
 
@@ -50,6 +52,28 @@ def test_the_prompt_hash_is_the_hash_of_the_template_and_is_stable() -> None:
 def test_an_unknown_or_malformed_prompt_is_not_found(task: str, version: str) -> None:
     with pytest.raises(PromptNotFoundError):
         load_prompt(task, version)
+
+
+@pytest.mark.parametrize(
+    ("code", "level", "told"),
+    [
+        ("run(var_3_sink_arg)", PrivacyLevel.L3, True),
+        ("run(var_3_tainted)", PrivacyLevel.L2, True),
+        ("run(var_3)", PrivacyLevel.L3, False),
+        ("run(var_3_other)", PrivacyLevel.L3, False),
+        ("run(var_3_tainted)", PrivacyLevel.L1, False),  # a name of the client's own
+    ],
+)
+def test_a_role_behind_a_stand_in_is_explained_only_when_one_is_shown(
+    code: str, level: PrivacyLevel, told: bool
+) -> None:
+    shown = make_payload(facts=FACTS, text=SanitisedText(code), level=level, line_map=())
+    task = TriageTask()
+    text = task.render(shown, CandidateFacts.from_payload(shown), canary="c4n4ry")
+    assert (ROLES_NOTICE in text) is told
+    assert "c4n4ry" in text
+    # the guard is told which lines are ours, so the words of the notice are no leak
+    assert any(ROLES_NOTICE in piece for piece in task.static_text(shown)) is told
 
 
 def test_the_rubric_precedes_the_delimited_client_material() -> None:

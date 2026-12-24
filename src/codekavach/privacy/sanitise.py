@@ -52,6 +52,7 @@ from codekavach.privacy.pseudonymise.engine import NameFacts, Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
 from codekavach.privacy.pseudonymise.linemap import LineKind, PayloadLayout
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
+from codekavach.privacy.pseudonymise.roles import RoleSource
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import RedactionResult, Redactor
 from codekavach.privacy.slicing.elide import comment_prefix
@@ -159,6 +160,8 @@ class Sanitiser:
     """Placeholders name the class of a value only (``privacy.redact.label_detail``)."""
     index: ParseIndex | None = None
     """The parsed files, for the public imports a slice had no room for."""
+    roles: RoleSource | None = None
+    """Where the role hints come from; ``None`` when ``privacy.pseudonym.role_hints`` is off."""
 
     def __repr__(self) -> str:
         return "Sanitiser(<scan>)"
@@ -228,6 +231,7 @@ class Sanitiser:
                 scan_id=self.scan_id,
                 generator=generator,
                 facts=facts,
+                roles=None if self.roles is None else self.roles(candidate),
             )
         except PseudonymError:
             raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None

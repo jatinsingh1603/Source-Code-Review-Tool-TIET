@@ -24,11 +24,6 @@ READ_ANOTHER_WAY = {
     "llm.providers.price_input_per_mtok": "ProviderSettings.prices() reads both prices in a loop",
     "llm.providers.price_output_per_mtok": "ProviderSettings.prices() reads both prices in a loop",
 }
-# Settings whose feature is not built yet. A key leaves this list by being connected or removed;
-# none may be added.
-NOT_CONNECTED = {
-    "privacy.pseudonym.role_hints": "the generator supports it; the privacy stage never passes it",
-}
 
 
 def _nested(annotation: object) -> Iterator[type[BaseModel]]:
@@ -89,14 +84,14 @@ def _unused() -> set[str]:
 
 
 def test_every_setting_is_read_by_code_that_acts_on_it() -> None:
-    unknown = sorted(_unused() - set(READ_ANOTHER_WAY) - set(NOT_CONNECTED))
+    unknown = sorted(_unused() - set(READ_ANOTHER_WAY))
     assert unknown == [], "settings that nothing reads: connect them or remove them"
 
 
 def test_the_exceptions_are_current() -> None:
-    listed = {**READ_ANOTHER_WAY, **NOT_CONNECTED}
+    listed = READ_ANOTHER_WAY
     assert sorted(set(listed) - _unused()) == [], "no longer an exception: take it off the list"
-    assert all(listed.values()) and len(NOT_CONNECTED) <= 1
+    assert all(listed.values())
 
 
 def test_a_setting_nothing_reads_is_found() -> None:

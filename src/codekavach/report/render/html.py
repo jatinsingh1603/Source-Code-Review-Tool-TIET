@@ -163,6 +163,7 @@ DISCLOSURE_LABELS: Final = {
     "route_map_routes": "Routes in those tables",
     "strategy_enclosing_function": "Slices by enclosing function",
     "strategy_hotspot": "Slices by hotspot window",
+    "role_hints": "Payloads in which names carry a role",
     "not_perturbed_reorder_independent_statements": "Payloads whose statements were not reordered",
     "not_perturbed_elide_dead_context": "Payloads whose dead context was not taken out",
     "not_perturbed_inline_neutral_helpers": "Payloads whose helpers were not inlined",

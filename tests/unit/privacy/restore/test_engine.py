@@ -414,6 +414,21 @@ def test_a_word_of_that_shape_that_the_payload_does_not_show_is_no_stand_in(vaul
     assert restored.reasoning == "A column such as col_1 or tbl_3 is fine."
 
 
+def test_a_stand_in_with_a_role_gets_its_real_name_whichever_way_it_is_written(
+    vault: Vault,
+) -> None:
+    value = verdict(reasoning="The value param_1_tainted, also `PARAM_1_tainted` or param_1, ends.")
+    restored = restore(vault, value, payload=shown("param_1_tainted\n"))
+    assert restored.reasoning == "The value account_id, also `account_id` or account_id, ends."
+    assert "unknown_pseudonym" not in {claim.reason for claim in restored.dropped_claims}
+
+
+def test_a_role_that_the_payload_does_not_show_is_a_name_nobody_knows(vault: Vault) -> None:
+    value = verdict(reasoning="The query is built here. The value param_1_cred is a password.")
+    restored = restore(vault, value, payload=shown("param_1_tainted\n"))
+    assert restored.reasoning == "The query is built here."
+
+
 def test_where_names_are_in_clear_a_column_may_be_called_like_a_stand_in(vault: Vault) -> None:
     value = verdict(reasoning="The column tbl_3 is not checked.")
     payload = shown("SELECT tbl_3\n", level=PrivacyLevel.L1)

@@ -425,7 +425,8 @@ class PseudonymSettings(SectionModel):
         default=False,
         description=(
             "Append an analysis-derived role (cred, authz, sanitised, tainted, sink_arg) to a "
-            "pseudonym. Leave off in a client engagement until the leakage arm has measured it."
+            "pseudonym, which tells the provider what the local analysis concluded. Leave off in "
+            "a client engagement until the leakage arm has measured it."
         ),
         json_schema_extra=restricted(),
     )

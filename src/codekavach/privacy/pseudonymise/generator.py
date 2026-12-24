@@ -48,9 +48,9 @@ both are measurable.
 
 **Role hints are off by default.** A hint such as ``var_3_authz`` comes from the local analysis
 result and is accepted only as a member of ``SecurityRole``, so a label taken from the original
-name cannot be expressed. Do not enable ``privacy.pseudonym.role_hints`` in a client engagement
-until the leakage arm has measured it: the ablation is required and has not been run, so no effect
-is claimed here in either direction.
+name cannot be expressed. ``roles.py`` derives them. Do not enable ``privacy.pseudonym.role_hints``
+in a client engagement until the leakage arm has measured it: the ablation is required and has not
+been run, so no effect is claimed here in either direction.
 
 This module claims no resistance level against identifier recovery; the leakage harness measures
 that.
@@ -116,6 +116,13 @@ PSEUDONYM_SHAPE: Final = (
     r"(_(cred|authz|sanitised|tainted|sink_arg))?$"
 )
 _TOKEN = re.compile(PSEUDONYM_SHAPE)
+ROLE_SUFFIX: Final = f"(?:_(?:{'|'.join(role.value for role in SecurityRole)}))?"
+"""The pattern of the role that may stand behind a token (``_tainted`` in ``var_3_tainted``)."""
+_HINTED = re.compile(
+    rf"\b((?:{'|'.join(kind.value for kind in PseudonymKind)})_[1-9][0-9]*)"
+    rf"_(?:{'|'.join(role.value for role in SecurityRole)})\b",
+    re.IGNORECASE,
+)
 _ALIAS = re.compile(rf"\b({'|'.join(DISPLAY_KINDS)})_([1-9][0-9]*)\b", re.IGNORECASE)
 # ``prefix_digits`` can match none of these; they guard against a future change of format, because
 # a meaningful token misleads a model more than a meaningless one (INSIGHTS section 3.3 item 4).
@@ -173,6 +180,23 @@ def canonical(text: str, shown: Collection[str] | None = None) -> str:
 def aliases_in(text: str) -> frozenset[str]:
     """The stand-ins of ``text`` that are shown under another name (``tbl_3``, ``key_1``)."""
     return frozenset(match.group() for match in _ALIAS.finditer(text))
+
+
+def without_roles(text: str, shown: Collection[str] | None = None) -> str:
+    """``text`` with every stand-in without its role: ``var_3_tainted`` becomes ``var_3``.
+
+    ``shown`` as in ``canonical``: a word of that shape that no payload shows is not ours.
+    """
+
+    def plain(match: re.Match[str]) -> str:
+        return match[1] if shown is None or match.group().lower() in shown else match.group()
+
+    return _HINTED.sub(plain, text)
+
+
+def hinted_in(text: str) -> frozenset[str]:
+    """The stand-ins of ``text`` that are shown with a role (``var_3_tainted``)."""
+    return frozenset(match.group() for match in _HINTED.finditer(text))
 
 
 class PseudonymGenerator:
