@@ -137,6 +137,22 @@ def test_list_filters_and_unknown_finding(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert miss["result"]["isError"] is True
 
 
+def test_an_assistant_sees_the_decision_but_not_its_words(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    decision = {"state": "suppressed", "justification": "Accepted in ticket 41"}
+    settled = {**FINDING, "status": "suppressed", "change": "existing", "decision": decision}
+    monkeypatch.setattr(
+        server, "_cli", lambda args, cwd: {"ok": True, "data": {"findings": [settled]}}
+    )
+    for name, more in (("list_findings", {}), ("get_finding", {"id": "find_1"})):
+        params = {"name": name, "arguments": {"path": str(tmp_path), **more}}
+        out = call({"id": 1, "method": "tools/call", "params": params})
+        text = out["result"]["content"][0]["text"]
+        assert '"decision": "suppressed"' in text and '"change": "existing"' in text
+        assert "ticket 41" not in text
+
+
 def test_help_and_version_answer_without_serving(capsys: pytest.CaptureFixture[str]) -> None:
     server.main(["--help"])
     assert "codekavach-mcp" in capsys.readouterr().out

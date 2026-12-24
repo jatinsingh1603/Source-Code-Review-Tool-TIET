@@ -796,7 +796,7 @@ Global options apply.
 
 Print the findings of a stored scan (metadata and masked evidence only).
 
-The project directory may be any directory of the scanned project; only findings in it are printed. Paths are relative to it, or to the top of the git repository with --format sarif.
+The project directory may be any directory of the scanned project; only findings in it are printed. Paths are relative to it, or to the top of the git repository with --format sarif. The JSON result also says what a change scan was compared with and who suppressed what.
 
 ```text
 Usage: codekavach findings [OPTIONS] [target]

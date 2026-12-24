@@ -342,6 +342,11 @@ columns = [
     "recommendation_short_term",
     "recommendation_long_term",
     "scan_id",
+    "change",
+    "decision",
+    "decision_reason",
+    "decision_approved_by",
+    "decision_expires",
 ]  # default
 
 [reporting.xlsx]

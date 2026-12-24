@@ -23,6 +23,7 @@ level="${CK_LEVEL:-L3}"
 provider="${CK_PROVIDER:-none}"
 fail_on="${CK_FAIL_ON:-high}"
 sync_issues="${CK_SYNC_ISSUES:-false}"
+base="${CK_BASE:-auto}"
 
 case "$fail_on" in
   none | info | low | medium | high | critical) ;;
@@ -36,6 +37,7 @@ case "$sync_issues" in
   true | false) ;;
   *) fail "The input sync-issues must be true or false." ;;
 esac
+[[ "$base" =~ ^[A-Za-z0-9][A-Za-z0-9._/~^-]*$ ]] || fail "The input base must be auto, none or a git ref."
 [[ "$provider" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || fail "The input provider is not a provider id."
 [ -d "$target" ] || fail "The input target is not a directory of the checkout."
 case "$target" in -*) target="./$target" ;; esac
@@ -62,6 +64,44 @@ KEYS
   fi
 fi
 
+# The base of the change. The merge commit GitHub makes for a pull request has the current base as its
+# first parent; for any other checkout the base is where the branch left it. That needs the history,
+# and what cannot be resolved is never an empty pass: the scan is told a base it cannot find, says
+# so, and counts every finding.
+# A bare repository among the scanned files is refused: its history would be the author's own.
+ck_git() { git --no-optional-locks -c safe.bareRepository=explicit -c core.fsmonitor=false -C "$target" "$@" 2> /dev/null; }
+commit_of() { ck_git rev-parse --verify --quiet "$1^{commit}" || true; }
+DEEPEN="Set fetch-depth: 0 at actions/checkout to have only the findings of the change count."
+case "$base" in
+  none) base="" ;;
+  auto)
+    base=""
+    event_base="${CK_EVENT_BASE:-}"
+    if [ -n "$event_base" ]; then
+      [[ "$event_base" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || fail "The event names no usable base commit."
+      head="$(commit_of HEAD)"
+      if [[ "${GITHUB_REF:-}" =~ ^refs/pull/[0-9]+/merge$ ]] && [ -n "$head" ] \
+        && [ "$head" = "${GITHUB_SHA:-}" ]; then
+        base="$(commit_of 'HEAD^1')"
+      else
+        base="$(ck_git merge-base "$event_base" HEAD || true)"
+      fi
+      if [ -z "$base" ]; then
+        base="$event_base"
+        [ -n "$(commit_of "$base")" ] \
+          || echo "::warning::The base of the change is not in this checkout, so every finding counts. $DEEPEN"
+      elif [ "$base" = "$head" ]; then
+        echo "::warning::The checkout holds nothing that its base does not have, so every finding counts. Check the ref of actions/checkout."
+        base=""
+      fi
+    fi
+    ;;
+  *)
+    [ -n "$(commit_of "$base")" ] \
+      || echo "::warning::The input base names no commit of this checkout, so every finding counts. $DEEPEN"
+    ;;
+esac
+
 # A hosted runner has no OS keyring, so the default vault key source is unavailable and the
 # privacy-prepare stage (and with it every LLM review) would be skipped. Unless the workflow chose
 # a key source, use a random passphrase for this job: the vault does not outlive the runner.
@@ -80,6 +120,7 @@ case "$provider" in
   none) args+=(--no-llm) ;;
   *) args+=(--provider "$provider") ;;
 esac
+[ -z "$base" ] || args+=(--diff-since "$base")
 [ -z "${CK_MODEL:-}" ] || args+=(--model "$CK_MODEL")
 
 # run_codekavach NAME FILE ARGS...: runs codekavach with its output in FILE. On failure prints the
@@ -129,7 +170,10 @@ def code(value):
 # UTF-8 throughout: a runner's locale encoding (cp1252 on Windows) cannot hold every title.
 data = json.load(open(sys.argv[1], encoding="utf-8"))["data"]
 order = ["info", "low", "medium", "high", "critical"]
-sev = [f["severity"] for f in data["findings"] if f["status"] in ("open", "confirmed")]
+live = [f for f in data["findings"] if f["status"] in ("open", "confirmed")]
+# What the base has too is listed, not counted; a state that is not known counts.
+counted = [f for f in live if f.get("change") != "existing"]
+sev = [f["severity"] for f in counted]
 top = max(sev, key=order.index) if sev else "none"
 gate = sys.argv[2]
 failed = bool(sev) and gate != "none" and order.index(top) >= order.index(gate)
@@ -140,6 +184,7 @@ reports = [path for path in scan["report_files"] if Path(path).suffix == ".html"
 lines = {
     "scan-id": data["scan_id"],
     "findings-count": str(len(data["findings"])),
+    "counted-findings": str(len(counted)),
     "highest-severity": top,
     "sarif-path": os.path.join(os.path.dirname(sys.argv[1]), "codekavach.sarif"),
     "report-path": reports[0] if reports else "",
@@ -151,20 +196,82 @@ if any(mark in value for value in lines.values() for mark in "\r\n"):
 with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as handle:
     for key, value in lines.items():
         handle.write(f"{key}={value}\n")
+change, settled = data.get("change"), data.get("suppressed_and_known") or {}
+
+
+def table(findings):
+    """The most severe fifty of ``findings`` with their location."""
+    rows = ["| Severity | Finding | Location |", "|---|---|---|"]
+    for f in sorted(findings, key=lambda f: -order.index(f["severity"]))[:50]:
+        loc = f["locations"][0]
+        where = code(f"{loc['path']}:{loc['start_line']}")
+        rows.append(f"| {cell(f['severity'])} | {cell(f['title'])} | `{where}` |")
+    more = [f"\n{len(findings) - 50} more are in the report."] if len(findings) > 50 else []
+    return "\n".join(rows + more) + "\n\n"
+
+
+def groups():
+    """The open findings, in a change scan by what the change did."""
+    # A suppression or the baseline settles a finding; the rest that is not open was closed.
+    rest = [f for f in data["findings"] if f not in live and f["status"] != "suppressed"]
+    closed = [("Closed by a reviewer (these do not count)", rest)] if rest else []
+    if not change or change.get("files_only"):
+        return [("Findings", live), *closed]
+    titles = {
+        "introduced": "Introduced by this change",
+        "exposed": "Exposed by this change in code it did not touch",
+        None: "Not compared with the base (these count)",
+        "existing": "Existed before this change (these do not count)",
+    }
+    by_state = {state: [] for state in titles}
+    for f in live:
+        state = f.get("change")
+        by_state[state if state in titles else None].append(f)
+    return [*((titles[state], found) for state, found in by_state.items()), *closed]
+
+
+def decisions():
+    """The suppressed and known findings: who, why and until when, and what has no effect."""
+    rows, problems = settled.get("rows") or [], settled.get("problems") or []
+    if not (rows or problems or settled.get("summary")):
+        return ""
+    text = "### Suppressed and known findings\n\n"
+    text += "".join(f"{cell(line)}\n\n" for line in settled.get("summary") or [])
+    if rows:
+        text += "| Severity | Finding | Decision | Why | Approved by | Until |\n"
+        text += "|---|---|---|---|---|---|\n"
+    for r in rows[:50]:
+        why = r["why"] if len(r["why"]) <= 300 else r["why"][:300] + "..."
+        if r["decision"].get("reason"):
+            why += f" (no effect because: {r['decision']['reason']})"
+        text += (
+            f"| {cell(r['severity'])} | {cell(r['title'])} `{code(r['location'])}` "
+            f"| {cell(r['label'])} | {cell(why)} | {cell(r['who'])} | {cell(r['until'])} |\n"
+        )
+    if len(rows) > 50:
+        text += f"\n{len(rows) - 50} more are in the report.\n"
+    return text + "\n" + "".join(f"- {cell(line)}\n" for line in problems[:50]) + "\n"
+
+
 summary = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary:
     with open(summary, "a", encoding="utf-8") as handle:
         handle.write("## CodeKavach security review\n\n")
-        handle.write(f"{len(data['findings'])} finding(s); highest severity: **{top}**.\n\n")
+        handle.write(f"{len(data['findings'])} finding(s), {len(counted)} of them count; ")
+        handle.write(f"highest severity of those: **{top}**.\n\n")
+        if change:
+            handle.write(f"{cell(change['summary'])}\n\n")
         if degraded:
             names = ", ".join(code(stage) for stage in degraded)
             handle.write(f"**The scan is incomplete.** Failed stages: `{names}`.\n\n")
-        handle.write("| Severity | Finding | Location |\n|---|---|---|\n")
-        for f in sorted(data["findings"], key=lambda f: -order.index(f["severity"]))[:50]:
-            loc = f["locations"][0]
-            where = code(f"{loc['path']}:{loc['start_line']}")
-            handle.write(f"| {cell(f['severity'])} | {cell(f['title'])} | `{where}` |\n")
-print(f"{len(data['findings'])} findings, highest {top}, gate {gate}: {lines['outcome']}")
+        for title, found in groups():
+            if found or change:
+                handle.write(f"### {title}: {len(found)}\n\n" + (table(found) if found else ""))
+        handle.write(decisions())
+print(
+    f"{len(data['findings'])} findings, {len(counted)} count, highest of those {top}, "
+    f"gate {gate}: {lines['outcome']}"
+)
 if degraded:
     print(f"::error::The scan is incomplete: {', '.join(degraded)} failed.")
 PY

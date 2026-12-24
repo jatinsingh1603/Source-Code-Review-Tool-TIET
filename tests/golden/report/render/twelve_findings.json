@@ -1,4 +1,5 @@
 {
+  "change": null,
   "coverage": {
     "by_language": [
       [
@@ -31,10 +32,10 @@
       "ledger_seq": null,
       "paragraphs": [
         "Example Bank commissioned a secure source code review of KavachBank. The review was performed on 05 October 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 12 files and 900 lines of Python code were analysed.",
-        "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one was closed by the reviewers (fixed, false positive or accepted risk). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
+        "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one is suppressed or known from the baseline and listed with the reason. The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
       ],
       "provenance": "template",
-      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
+      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
       "template_version": "v1"
     },
     {
@@ -53,7 +54,7 @@
       "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
+      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
       "template_version": "v1"
     },
     {
@@ -69,7 +70,7 @@
         "The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of Hard-coded Credentials (1); CWE-1395 Dependency on Vulnerable Third-Party Component (1). By OWASP Top 10 category the largest group is A03 Injection (12 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance."
       ],
       "provenance": "template",
-      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
+      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
       "template_version": "v1"
     },
     {
@@ -92,7 +93,7 @@
       "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "5170bbde20ba387836f818d25ef49b4f5ed8e93467277bfd9abd0c570d06fed5",
+      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
       "template_version": "v1"
     }
   ],
@@ -118,6 +119,8 @@
         "CAPEC-110",
         "CAPEC-470"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -134,6 +137,7 @@
         "SQL Injection"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -303,6 +307,8 @@
         "CAPEC-191",
         "CAPEC-70"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -319,6 +325,7 @@
         "Use of Hard-coded Credentials"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -456,6 +463,8 @@
       },
       "business_impact": "",
       "capec": [],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -472,6 +481,7 @@
         "Dependency on Vulnerable Third-Party Component"
       ],
       "cwe_top25": false,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "osv:GHSA-x84v-xcm2-53pg"
@@ -590,6 +600,8 @@
         "CAPEC-15",
         "CAPEC-43"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -606,6 +618,7 @@
         "OS Command Injection"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -779,6 +792,8 @@
         "CAPEC-126",
         "CAPEC-64"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -795,6 +810,7 @@
         "Path Traversal"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -970,6 +986,8 @@
         "CAPEC-591",
         "CAPEC-592"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -986,6 +1004,7 @@
         "Cross-site Scripting"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -1157,6 +1176,8 @@
       "capec": [
         "CAPEC-178"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -1173,6 +1194,7 @@
         "Open Redirect"
       ],
       "cwe_top25": false,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -1347,6 +1369,8 @@
         "CAPEC-462",
         "CAPEC-467"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -1363,6 +1387,7 @@
         "Cross-Site Request Forgery"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -1540,6 +1565,8 @@
         "CAPEC-110",
         "CAPEC-470"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -1556,6 +1583,7 @@
         "SQL Injection"
       ],
       "cwe_top25": true,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -1729,6 +1757,8 @@
         "CAPEC-475",
         "CAPEC-608"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -1745,6 +1775,7 @@
         "Use of a Broken or Risky Cryptographic Algorithm"
       ],
       "cwe_top25": false,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -1918,6 +1949,8 @@
         "CAPEC-54",
         "CAPEC-7"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -1934,6 +1967,7 @@
         "Information Exposure Through an Error Message"
       ],
       "cwe_top25": false,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -2105,6 +2139,8 @@
       "capec": [
         "CAPEC-121"
       ],
+      "change": null,
+      "change_label": null,
       "compliance": [
         {
           "clause": "6.2.4",
@@ -2121,6 +2157,7 @@
         "Active Debug Code"
       ],
       "cwe_top25": false,
+      "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
@@ -2453,19 +2490,6 @@
       "window": "within 90 days"
     },
     {
-      "action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
-      "effort": "low",
-      "lane": "Medium term",
-      "priority": "P3",
-      "report_ids": [
-        "CK-2026-009"
-      ],
-      "severity": "medium",
-      "sla_days": null,
-      "theme": "SQL Injection",
-      "window": "within 90 days"
-    },
-    {
       "action": "Return generic error messages and log the details server-side.",
       "effort": "low",
       "lane": "Planned",
@@ -2553,6 +2577,7 @@
     "posture": "Critical",
     "privacy_level": "L3",
     "reviewed_by_model": 12,
+    "settled": 1,
     "taint_confirmed": 10,
     "top_cwes": [
       [
@@ -2583,6 +2608,12 @@
       ]
     ],
     "total": 12
+  },
+  "suppressed_and_known": {
+    "baseline": null,
+    "problems": [],
+    "rows": [],
+    "summary": []
   },
   "tools": [
     {

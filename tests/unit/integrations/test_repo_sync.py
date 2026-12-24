@@ -176,6 +176,30 @@ def test_sarif_and_checks() -> None:
     assert len(seen[0]["output"]["annotations"]) == 50
 
 
+def test_a_check_is_about_what_the_change_did() -> None:
+    views = [
+        normalize(finding(1, "critical", change="existing")),
+        normalize(finding(2, "medium", change="exposed")),
+        normalize(finding(3, "high", change="existing", status="suppressed")),
+    ]
+    assert conclusion_for(views) == "success" and conclusion_for(views, "medium") == "failure"
+    # A state that is not known counts, as in the gate of a scan.
+    assert conclusion_for([normalize(finding(4, change="unknown"))]) == "failure"
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(201, json={"id": 7})
+
+    create_check_run(GitHubClient("t", transport=httpx.MockTransport(handler)), "o/r", "abc", views)
+    output = seen[0]["output"]
+    assert [note["title"] for note in output["annotations"]] == ["[MEDIUM] Issue number 2"]
+    assert "1 more existed before this change" in output["summary"]
+    assert "1 suppressed or known from the baseline" in output["summary"]
+    # Code scanning closes what an upload leaves out, so what existed before stays in it.
+    assert len(build_sarif(views)["runs"][0]["results"]) == 2
+
+
 def test_checks_degrade_without_permission() -> None:
     gh = GitHubClient(
         "t", transport=httpx.MockTransport(lambda r: httpx.Response(403, json={"message": "no"}))

@@ -38,11 +38,13 @@ preview is likewise the default and whose token must be one an administrator all
 an open finding reaches `scan.fail_on` and carries an annotation for each of the 500 most severe
 findings, which GitHub shows on the lines of a pull request. It needs a token with the permission
 `checks: write`, which only a GitHub App or the token of a workflow can have; with another token
-the part is reported as `skipped` and the rest of the run stands.
+the part is reported as `skipped` and the rest of the run stands. For the scan of a change
+(`--diff-since`) only findings that the change introduced or exposed fail it and are annotated; the
+summary counts the ones that existed before, and those that are suppressed or in the baseline.
 
 `--sarif` uploads the open findings to code scanning (permission `security-events: write`). Code
 scanning closes the alerts an upload does not repeat, so the scan of a sub-directory gets a
-category of its own (`codekavach/services/pay`), a scan narrowed with `--diff-since` or
+category of its own (`codekavach/services/pay`), a scan narrowed with `--diff-files-only` or
 `--subproject` is refused with `scan_narrowed`, and one with a failed stage with `scan_incomplete`.
 The check run of a scan with a failed stage fails, whatever `scan.fail_on` says.
 

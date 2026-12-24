@@ -15,12 +15,15 @@ from pathlib import Path
 from typing import Any, Final
 
 from codekavach.config.models.reporting import ReportingSettings
+from codekavach.report.model.decisions import SETTLED_TITLE
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import DISCOVERY_NOTE, dropped_sentence
 from codekavach.report.render.theme import Theme
 
 MARKDOWN_LIMIT: Final = 60_000
 REPORT_LINK: Final = "report.html"
+MAX_SETTLED: Final = 50
+MAX_CELL: Final = 200
 # The one raw HTML the summary emits: a collapsed block, so the top table stays in view.
 _DETAILS_OPEN: Final = "## Finding details\n\n<details>\n<summary>Each finding</summary>\n\n"
 _DETAILS_CLOSE: Final = "\n</details>\n"
@@ -77,7 +80,9 @@ def build_markdown(
         for v in doc.views
     ]
     detailed = doc.has_section("findings")
-    middle = "\n".join((_discovery_lines(doc) if detailed else []) + _roadmap_lines(doc))
+    middle = "\n".join(
+        _settled_lines(doc) + (_discovery_lines(doc) if detailed else []) + _roadmap_lines(doc)
+    )
     tail_text = "\n".join(_tail_lines(doc))
     marker = f"\n{TRUNCATION_MARKER} See the [full report]({report_link}).\n"
     fixed = (
@@ -145,6 +150,8 @@ def _head_lines(doc: ReportDocument) -> list[str]:
             "| " + " | ".join(str(count) for _, count in facts.by_severity) + " |",
             "",
         ]
+    if doc.change.asked:
+        lines += ["## What this change did", "", md(doc.change.sentence), ""]
     lines += ["## Executive summary", ""]
     for block in doc.executive:
         if block.id != "overview":
@@ -162,6 +169,35 @@ def _posture(doc: ReportDocument) -> str:
     return (
         f" · posture score {posture.score} of 100, grade {posture.grade} ({posture.method_version})"
     )
+
+
+def _settled_lines(doc: ReportDocument) -> list[str]:
+    """The findings that a suppression or the baseline names, with who, why and until when."""
+    settled = doc.settled
+    if not settled.shown:
+        return []
+    lines = [f"## {SETTLED_TITLE}", "", *(f"{md(text)}\n" for text in settled.sentences)]
+    if settled.rows:
+        lines += [
+            "| ID | Severity | Location | Decision | Why | Approved by | Until |",
+            "|---|---|---|---|---|---|---|",
+        ]
+    for row in settled.rows[:MAX_SETTLED]:
+        said = row.decision
+        why = f"{said.why} (without effect because: {said.reason})" if said.reason else said.why
+        lines.append(
+            f"| {md(row.report_id)} | {row.severity} | `{md(row.location)}` | {md(said.label)} | "
+            f"{md_prose(_short(why))} | {md_prose(_short(said.who))} | {md(said.until)} |"
+        )
+    if len(settled.rows) > MAX_SETTLED:
+        lines += ["", f"{len(settled.rows) - MAX_SETTLED} more are listed in the full report."]
+    lines += ["", *(f"- {md_prose(_short(text))}" for text in settled.problems[:MAX_SETTLED]), ""]
+    return lines
+
+
+def _short(text: str) -> str:
+    """``text`` for a table cell: a justification may be a page long."""
+    return text if len(text) <= MAX_CELL else f"{text[:MAX_CELL].rstrip()}..."
 
 
 def _roadmap_lines(doc: ReportDocument) -> list[str]:
@@ -212,6 +248,8 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
             f"**Confidence:** {v.confidence}",
             f"- **CWE:** {md(v.cwe_label)} · **OWASP:** {md(v.owasp_label)}",
             f"- **Location:** `{md(v.location_label)}`",
+            *([f"- **Change:** {md(v.change_label)}"] if v.change_label else []),
+            *([f"- **Decision:** {md_prose(v.decision.sentence)}"] if v.decision else []),
             f"- **Remediation:** {md_prose(v.remediation_short_term)}",
         ]
         if v.rating.exploitation:

@@ -13,6 +13,7 @@ from typing import ClassVar, Final, Literal
 
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.report.model.finding_view import FindingView
+from codekavach.report.narrative.base import NOT_A_RISK
 
 Status = Literal["weak", "partial", "missing"]
 
@@ -51,7 +52,7 @@ class MaturityRow(KavachModel):
 def build_maturity(views: Sequence[FindingView], *, files_analysed: int) -> tuple[MaturityRow, ...]:
     """The maturity table of a scan: weak with a high or critical finding, partial with others."""
     rows: list[MaturityRow] = []
-    open_views = [v for v in views if v.status not in {"fixed", "false_positive"}]
+    open_views = [v for v in views if v.status not in NOT_A_RISK]
     for family, numbers in FAMILIES:
         members = [v for v in open_views if numbers.intersection(v.cwe)]
         if members:

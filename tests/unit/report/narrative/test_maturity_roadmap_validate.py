@@ -90,6 +90,7 @@ def test_the_facts_field_set_is_fixed_and_blocks_carry_the_template_hash() -> No
         "confirmed_by_model",
         "taint_confirmed",
         "closed",
+        "settled",
         "privacy_level",
         "posture",
     }

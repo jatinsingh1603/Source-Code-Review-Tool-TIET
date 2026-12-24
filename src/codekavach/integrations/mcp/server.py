@@ -132,6 +132,10 @@ def _brief(finding: dict[str, Any]) -> dict[str, Any]:
         "cwe": finding.get("cwe", []),
         "path": loc.get("path"),
         "line": loc.get("start_line"),
+        # Against the base of a change scan, and what a suppression or the baseline says; the
+        # justification is the client's own text and stays out of an assistant's context.
+        "change": finding.get("change"),
+        "decision": (finding.get("decision") or {}).get("state"),
     }
 
 

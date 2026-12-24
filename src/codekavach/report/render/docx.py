@@ -30,6 +30,7 @@ from typing import Any, Final
 
 from codekavach.report.model.access import ACCESS_NOTE
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
+from codekavach.report.model.decisions import SETTLED_NOTE, SETTLED_TITLE
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import (
     DISCOVERY_NOTE,
@@ -505,7 +506,9 @@ def _rating(b: _Builder, doc: ReportDocument) -> None:
 
 
 def _summary(b: _Builder, doc: ReportDocument) -> None:
-    """Every finding in one row."""
+    """Every finding in one row, what the change did, and what is suppressed or known."""
+    if doc.change.asked:
+        b.para(doc.change.sentence)
     table = b.table(
         ["ID", "Severity", "Title", "CWE", "Location", "Status"],
         [
@@ -518,6 +521,34 @@ def _summary(b: _Builder, doc: ReportDocument) -> None:
         b.severity_cell(b.cells(table.rows[index], table)[1], v.severity)
     if doc.details_elsewhere and doc.views:
         b.para(doc.details_elsewhere, size=8.5, colour=b.theme.muted)
+    if not doc.settled.shown:
+        return
+    b.doc.add_heading(SETTLED_TITLE, level=2)
+    b.para(SETTLED_NOTE, size=8.5)
+    for text in doc.settled.sentences:
+        b.para(text)
+    if doc.settled.rows:
+        b.table(
+            ["Finding", "Decision", "Why", "Approved by", "Until"],
+            [
+                [
+                    f"{row.report_id} ({row.severity}): {row.title}, {row.location}",
+                    f"{row.decision.label}, {row.decision.source_label} {row.decision.place}",
+                    row.decision.why
+                    + (
+                        f" Without effect because: {row.decision.reason}."
+                        if row.decision.reason
+                        else ""
+                    ),
+                    row.decision.who,
+                    row.decision.until,
+                ]
+                for row in doc.settled.rows
+            ],
+            [50, 40, 44, 22, 18],
+        )
+    for text in doc.settled.problems:
+        b.para(text, size=8.5)
 
 
 def _findings(b: _Builder, doc: ReportDocument) -> None:

@@ -239,15 +239,15 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                     ]
                 }
             ]
+        if view.change:
+            props["change"] = view.change
+        if view.change and not doc.change.unknown:
+            # SARIF asks for the state of every result or of none, and it has no word for unknown.
+            result["baselineState"] = "unchanged" if view.change == "existing" else "new"
+        if view.decision:
+            props["decision"] = view.decision.model_dump(mode="json")
         if view.status in _SUPPRESSED:
-            result["suppressions"] = [
-                {
-                    "kind": "external",
-                    "status": "accepted",
-                    "justification": f"Status set to {view.status} by a reviewer or policy "
-                    "in CodeKavach; the finding is kept, not dropped",
-                }
-            ]
+            result["suppressions"] = [_suppression(view)]
         results.append(result)
     source_root = "Project root"
     if doc.scan.subdirectory is not None:
@@ -261,6 +261,13 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
     }
     # The commit and branch, never the remote URL: the ingest inventory keeps it local, and
     # versionControlProvenance cannot be written without one.
+    if doc.change.asked:
+        run_properties["change"] = doc.change.model_dump(mode="json")
+    if doc.settled.shown:
+        run_properties["suppressed_and_known"] = {
+            "summary": list(doc.settled.sentences),
+            "problems": list(doc.settled.problems),
+        }
     if doc.scan.git_commit:
         run_properties["git_commit"] = doc.scan.git_commit
     if doc.scan.git_branch:
@@ -318,6 +325,25 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                 "properties": run_properties,
             }
         ],
+    }
+
+
+def _suppression(view: FindingView) -> dict[str, Any]:
+    """Why ``view`` is suppressed: the entry of the client, or the status a reviewer gave it.
+
+    An entry without effect is no suppression; ``properties.decision`` holds it.
+    """
+    said = view.decision
+    if said is None or not said.in_effect or view.status != "suppressed":
+        words = (
+            f"Status set to {view.status} by a reviewer or policy in CodeKavach; the finding is "
+            "kept, not dropped"
+        )
+        return {"kind": "external", "status": "accepted", "justification": words}
+    return {
+        "kind": "inSource" if said.source == "inline" else "external",
+        "status": "accepted",
+        "justification": f"{said.why} (approved by: {said.who}; until: {said.until})",
     }
 
 

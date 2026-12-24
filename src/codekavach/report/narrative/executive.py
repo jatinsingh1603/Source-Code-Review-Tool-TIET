@@ -8,7 +8,12 @@ from collections import Counter
 from collections.abc import Sequence
 
 from codekavach.report.model.finding_view import FindingView
-from codekavach.report.narrative.base import AggregatedFacts, NarrativeBlock, RoadmapItem
+from codekavach.report.narrative.base import (
+    NOT_A_RISK,
+    AggregatedFacts,
+    NarrativeBlock,
+    RoadmapItem,
+)
 
 _NUMBER_WORDS = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
 _POSTURE_TEXT = {
@@ -69,11 +74,13 @@ def executive_summary(
     provider: str | None,
     model: str | None,
     offline: str | None = None,
+    change: str = "",
 ) -> tuple[NarrativeBlock, ...]:
     """The executive summary blocks: overview, posture, key findings, recommendations.
 
     ``provider`` is a live model provider; ``offline`` names an offline one (``mock`` or
     ``replay``), in which case the summary says plainly that no model reviewed the code.
+    ``change`` says what a change scan was compared with and what came of it.
     """
     counts = ", ".join(
         f"{count} {name}" for name, count in facts.by_severity if count and name != "info"
@@ -99,13 +106,23 @@ def executive_summary(
             + "."
         )
         if facts.closed:
-            found += (
-                f" {_n(facts.total - facts.closed).capitalize()} remain open; "
-                f"{_n(facts.closed)} {'was' if facts.closed == 1 else 'were'} closed by the "
-                "reviewers (fixed, false positive or accepted risk)."
-            )
+            closed = facts.closed - facts.settled
+            parts = [f"{_n(facts.total - facts.closed).capitalize()} remain open"]
+            if closed:
+                parts.append(
+                    f"{_n(closed)} {'was' if closed == 1 else 'were'} closed by the reviewers "
+                    "(fixed, false positive or accepted risk)"
+                )
+            if facts.settled:
+                parts.append(
+                    f"{_n(facts.settled)} {'is' if facts.settled == 1 else 'are'} suppressed or "
+                    "known from the baseline and listed with the reason"
+                )
+            found += f" {'; '.join(parts)}."
     else:
         found = "The review identified no findings."
+    if change:
+        found += f" {change}"
     stance = f"The overall security posture is rated {_POSTURE_TEXT[facts.posture]}."
     model_text = ""
     if facts.reviewed_by_model and provider:
@@ -128,9 +145,8 @@ def executive_summary(
             facts_used=("total", "by_severity", "files_analysed", "lines_analysed", "posture"),
         )
     ]
-    significant = [view for view in views if view.severity in {"critical", "high"}][:5] or list(
-        views[:3]
-    )
+    live = [view for view in views if view.status not in NOT_A_RISK]
+    significant = [view for view in live if view.severity in {"critical", "high"}][:5] or live[:3]
     if significant:
         blocks.append(
             NarrativeBlock(

@@ -288,6 +288,7 @@
           "api_key": null,
           "trust_tier": null,
           "zero_retention": false,
+          "terms": null,
           "region": null,
           "aws_profile": null,
           "azure_deployment": null,
@@ -383,7 +384,12 @@
           "compliance",
           "recommendation_short_term",
           "recommendation_long_term",
-          "scan_id"
+          "scan_id",
+          "change",
+          "decision",
+          "decision_reason",
+          "decision_approved_by",
+          "decision_expires"
         ]
       },
       "xlsx": {
@@ -1179,6 +1185,12 @@
       "contributors": []
     },
     "llm.providers.mock.region": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.providers.mock.terms": {
       "layer": "default",
       "source": null,
       "line": null,

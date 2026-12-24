@@ -59,11 +59,17 @@ class FindingView:
     asvs: tuple[str, ...] = ()
     cvss: str = ""
     earlier_fingerprints: tuple[str, ...] = ()
+    change: str = ""
 
     @property
     def is_open(self) -> bool:
         """Open and confirmed findings are reported; the rest are resolved."""
         return self.status in ("open", "confirmed")
+
+    @property
+    def counts(self) -> bool:
+        """Whether it can fail a check: open, and not in the base of the change before it."""
+        return self.is_open and self.change != "existing"
 
     @property
     def rank(self) -> int:
@@ -197,6 +203,7 @@ def normalize(item: Any) -> FindingView:
         asvs=_asvs(data),
         cvss=_cvss(data),
         earlier_fingerprints=tuple(str(fp) for fp in data.get("earlier_fingerprints") or ()),
+        change=str(data.get("change") or ""),
     )
 
 

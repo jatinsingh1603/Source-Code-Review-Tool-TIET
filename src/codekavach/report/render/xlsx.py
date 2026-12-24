@@ -167,6 +167,7 @@ class XlsxRenderer:
             ),
             ("Generated", doc.generated_at.strftime("%Y-%m-%d %H:%M UTC")),
             ("Overall risk", doc.facts.posture if doc.facts else "n/a"),
+            *([("Change", doc.change.sentence)] if doc.change.asked else []),
             ("Privacy level", str(doc.scan.privacy_level.value)),
             ("Provider / model", f"{doc.scan.provider or 'none'} / {doc.scan.model or 'none'}"),
         ]
@@ -231,6 +232,7 @@ class XlsxRenderer:
             "owner": 18,
             "due_date": 12,
             "target_sprint": 14,
+            "decision_reason": 48,
             "notes": 30,
         }
         for col, name in enumerate(columns):
@@ -283,6 +285,31 @@ class XlsxRenderer:
                  ", ".join(item.report_ids))
             ):  # fmt: skip
                 wr.write_string(row, col, safe_cell(value), cell)
+
+        # What a suppression or the baseline names, in effect or not
+        if doc.settled.shown:
+            wd = book.add_worksheet("Suppressed and known")
+            for col, (name, width) in enumerate(
+                (("Finding", 18), ("Severity", 10), ("Title", 44), ("Location", 40),
+                 ("Decision", 30), ("Why", 60), ("Approved by", 24), ("Until", 12),
+                 ("Entry", 40), ("Without effect because", 44))
+            ):  # fmt: skip
+                wd.write(0, col, name, head)
+                wd.set_column(col, col, width)
+            wd.freeze_panes(1, 0)
+            lines = [
+                (item.report_id, item.severity, item.title, item.location,
+                 item.decision.label, item.decision.why, item.decision.who, item.decision.until,
+                 item.decision.place, item.decision.reason or "")
+                for item in doc.settled.rows
+            ]  # fmt: skip
+            lines += [
+                ("", "", text, "", "", "", "", "", "", "")
+                for text in (*doc.settled.sentences, *doc.settled.problems)
+            ]
+            for row, line in enumerate(lines, start=1):
+                for col, value in enumerate(line):
+                    wd.write_string(row, col, safe_cell(value), cell)
 
         # Suggestions of the model: apart from the findings, and only when there are any
         if doc.discoveries:

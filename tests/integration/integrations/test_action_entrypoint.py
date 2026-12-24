@@ -124,6 +124,108 @@ def test_the_mock_provider_reviews_and_the_gate_still_holds(action: Callable[...
     assert result.outputs["outcome"] != "passed"
 
 
+def git(root: Path, *args: str) -> str:
+    """Run git in ``root`` with a fixed author."""
+    author = ("-c", "user.name=T", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false")
+    done = subprocess.run(
+        ["git", *author, *args],  # noqa: S607
+        cwd=root,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def pull_request(checkout: Path) -> dict[str, str]:
+    """The variables of the runner for a pull request that adds a flaw beside the old one."""
+    git(checkout, "checkout", "-q", "-b", "main")
+    git(checkout, "add", "-A")
+    git(checkout, "commit", "-q", "-m", "old")
+    old_base = git(checkout, "rev-parse", "HEAD")
+    git(checkout, "checkout", "-q", "-b", "feature")
+    (checkout / "services" / "new.py").write_text(INJECTION, encoding="utf-8")
+    entry = (
+        "suppressions:\n  - rule: '*'\n    path: '**'\n    justification: '@org <b>fine</b>'\n"
+        "    approved_by: Me\n    expires: 2999-01-31\n"
+    )
+    (checkout / ".codekavach").mkdir()
+    (checkout / ".codekavach" / "suppressions.yaml").write_text(entry, encoding="utf-8")
+    git(checkout, "add", "-A", "-f")
+    git(checkout, "commit", "-q", "-m", "change")
+    # Main moves on after the pull request was opened, then GitHub merges both for the check.
+    git(checkout, "checkout", "-q", "main")
+    (checkout / "services" / "other.py").write_text(INJECTION, encoding="utf-8")
+    git(checkout, "add", "-A")
+    git(checkout, "commit", "-q", "-m", "someone else")
+    git(checkout, "checkout", "-q", "--detach")
+    git(checkout, "merge", "-q", "--no-ff", "-m", "merge", "feature")
+    return {
+        "GITHUB_REF": "refs/pull/7/merge",
+        "GITHUB_SHA": git(checkout, "rev-parse", "HEAD"),
+        "CK_EVENT_BASE": old_base,
+    }
+
+
+def test_a_pull_request_is_judged_by_what_it_changed(
+    checkout: Path, action: Callable[..., Run], pull_request: dict[str, str]
+) -> None:
+    result = action(CK_FAIL_ON="high", **pull_request)
+    assert (result.code, result.outputs["outcome"]) == (0, "failed"), result.log
+    introduced, rest = result.summary.split("### Exposed by this change")
+    existing = rest.split("### Existed before this change")[1].split("### Suppressed")[0]
+    assert "services/new.py:" in introduced
+    # What was merged to main in the meantime is no part of this change, whatever the event says.
+    assert "services/pay/app.py:" in existing and "services/other.py:" in existing
+    assert "app.py" not in introduced and "other.py" not in introduced
+    counted, found = (int(result.outputs[f"{name}"]) for name in
+                      ("counted-findings", "findings-count"))  # fmt: skip
+    assert 0 < counted < found
+    # The change tries to accept its own flaw: it counts, and the summary says who wanted what.
+    settled = result.summary.split("### Suppressed and known findings")[1]
+    assert "This change tries to suppress" in settled and "2999-01-31" in settled
+    assert "&lt;b&gt;fine" in settled and "@org" not in settled
+    assert action(CK_BASE="none", **pull_request).outputs["counted-findings"] == "0"
+
+
+def test_a_pull_request_that_adds_no_flaw_passes(
+    checkout: Path, action: Callable[..., Run], pull_request: dict[str, str]
+) -> None:
+    git(checkout, "checkout", "-q", "main")
+    git(checkout, "checkout", "-q", "-b", "words")
+    (checkout / "docs" / "index.md").write_text("# More docs\n", encoding="utf-8")
+    git(checkout, "commit", "-q", "-am", "words")
+    # The head of the branch is checked out here, so the base is where it left main.
+    result = action(CK_EVENT_BASE=git(checkout, "rev-parse", "main"), CK_FAIL_ON="info")
+    assert (result.code, result.outputs["outcome"]) == (0, "passed"), result.log
+    assert "services/pay/app.py:" in result.summary and int(result.outputs["findings-count"]) > 0
+    named = action(CK_BASE="main~1", CK_FAIL_ON="info")
+    assert named.outputs["outcome"] == "failed", named.log
+    # A second push whose last commit is a merge of main: its first parent is not the base.
+    git(checkout, "checkout", "-q", "feature")
+    git(checkout, "merge", "-q", "--no-ff", "-m", "update", "main")
+    main = git(checkout, "rev-parse", "main")
+    branch = action(**{**pull_request, "CK_EVENT_BASE": main})
+    assert "services/new.py:" in branch.summary.split("### Exposed")[0]
+    assert branch.outputs["outcome"] == "failed", branch.log
+
+
+def test_a_checkout_without_the_base_counts_everything_and_says_why(
+    checkout: Path, action: Callable[..., Run]
+) -> None:
+    gone = "1" * 40
+    result = action(CK_EVENT_BASE=gone)
+    assert (result.code, result.outputs["outcome"]) == (0, "failed"), result.log
+    assert "::warning::" in result.log and "fetch-depth: 0" in result.log
+    git(checkout, "add", "-A")
+    git(checkout, "commit", "-q", "-m", "all")
+    same = action(CK_EVENT_BASE=git(checkout, "rev-parse", "HEAD"))
+    assert same.outputs["outcome"] == "failed" and "Check the ref" in same.log
+    wrong = action(CK_BASE="no-such-branch")
+    assert wrong.outputs["outcome"] == "failed" and "names no commit" in wrong.log
+
+
 @pytest.mark.parametrize(
     ("inputs", "message"),
     [
@@ -132,6 +234,8 @@ def test_the_mock_provider_reviews_and_the_gate_still_holds(action: Callable[...
         ({"CK_TARGET": "missing"}, "input target"),
         ({"CK_PROVIDER": "--no-llm"}, "input provider"),
         ({"CK_SYNC_ISSUES": "yes"}, "input sync-issues"),
+        ({"CK_BASE": "--output=x"}, "input base"),
+        ({"CK_EVENT_BASE": "$(id)"}, "no usable base commit"),
         ({"CK_TEST_BREAK": "scan"}, "the scan failed with exit code 4"),
         ({"CK_TEST_BREAK": "findings"}, "reading the findings failed with exit code 4"),
         ({"CK_TEST_BREAK": "sarif"}, "writing the SARIF file failed with exit code 4"),

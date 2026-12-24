@@ -23,7 +23,9 @@ from codekavach.config.provider_terms import recipient_of, recorded_provider
 from codekavach.core.coverage import coverage_notes
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import AccessMap, AskedRoutes
+from codekavach.core.models.base import KavachModel
 from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.change import AggregateDecisions, ChangeSet
 from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import EgressOutcome
@@ -35,6 +37,7 @@ from codekavach.core.models.timeutil import utc_now
 from codekavach.core.notices import MOCK_FALLBACK, Notice, is_engine_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
+from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.usage import read_notices
 from codekavach.privacy.chain import check_chain
@@ -49,6 +52,7 @@ from codekavach.report.model.control import (
     SignOff,
     VersionEntry,
 )
+from codekavach.report.model.decisions import ChangeView, SettledView
 from codekavach.report.model.document import (
     OFFLINE_NOTICE,
     SECTION_ORDER,
@@ -118,6 +122,8 @@ class LedgerSummary:
     never_send: int = 0
     discovery: DiscoveryResults = field(default_factory=DiscoveryResults)
     access: AccessMap = field(default_factory=AccessMap)
+    change: ChangeSet = field(default_factory=ChangeSet)
+    decisions: AggregateDecisions = field(default_factory=AggregateDecisions)
     notices: tuple[Notice, ...] = ()  # what the scan recorded about its model review
 
 
@@ -234,6 +240,26 @@ def _disclosure(store: OnDiskArtefactStore) -> tuple[tuple[str, str], ...]:
     return ()
 
 
+def _stored[T: KavachModel](store: OnDiskArtefactStore, key: str, model: type[T]) -> T:
+    """The artefact ``key``, or an empty one when the scan has none."""
+    return store.get(key, model) if store.has(key) else model()
+
+
+def stored_decisions(state_dir: Path, scan_id: str) -> tuple[ChangeSet, AggregateDecisions]:
+    """What a stored scan was compared with, and what its suppressions and baseline did.
+
+    Empty when the scan has neither, or when its artefacts were removed since.
+    """
+    try:
+        store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
+        return (
+            _stored(store, keys.CHANGE_SET, ChangeSet),
+            _stored(store, keys.DECISIONS, AggregateDecisions),
+        )
+    except ArtefactError:
+        return ChangeSet(), AggregateDecisions()
+
+
 def summarise_ledger(
     state_dir: Path, scan_id: str, settings: Settings, *, zero_leak: ZeroLeak | None = None
 ) -> LedgerSummary:
@@ -271,6 +297,7 @@ def summarise_ledger(
     never_send = 0
     discovery = DiscoveryResults()
     access = AccessMap()
+    change, decisions = ChangeSet(), AggregateDecisions()
     try:
         store = OnDiskArtefactStore.open_existing(StateLayout(state_dir), scan_id)
         groups, never_send = _policy_groups(store)
@@ -282,10 +309,10 @@ def summarise_ledger(
                     str(item.get("error_code", "unknown")) for item in raw if isinstance(item, dict)
                 )
         files = _files(store)
-        if store.has(keys.DISCOVERY):
-            discovery = store.get(keys.DISCOVERY, DiscoveryResults)
-        if store.has(keys.AUTHZ_MAP):
-            access = store.get(keys.AUTHZ_MAP, AccessMap)
+        discovery = _stored(store, keys.DISCOVERY, DiscoveryResults)
+        access = _stored(store, keys.AUTHZ_MAP, AccessMap)
+        change = _stored(store, keys.CHANGE_SET, ChangeSet)
+        decisions = _stored(store, keys.DECISIONS, AggregateDecisions)
     except Exception:  # noqa: BLE001 - the report is still useful without these figures
         _log.info("report_artefacts_unreadable")
     return LedgerSummary(
@@ -313,6 +340,8 @@ def summarise_ledger(
         never_send=never_send,
         discovery=discovery,
         access=access,
+        change=change,
+        decisions=decisions,
         notices=read_notices(state_dir, scan_id),
     )
 
@@ -655,6 +684,7 @@ def build_report_document(
     end = (scan.finished_at or scan.started_at).strftime("%d %B %Y")
     period = f"on {start}" if start == end else f"between {start} and {end}"
     offline = offline_provider_kind(scan.provider, settings)
+    change = ChangeView.of((ledger_summary or LedgerSummary()).change, ordered)
     executive = executive_summary(
         facts,
         views,
@@ -665,6 +695,7 @@ def build_report_document(
         provider=None if offline or scan.provider in {None, "none"} else scan.provider,
         model=scan.model,
         offline=offline,
+        change=change.sentence if change.asked else "",
     )
     narrative_fallback = None
     if model_summary is not None:
@@ -801,6 +832,12 @@ def build_report_document(
             ordered, (ledger_summary or LedgerSummary()).discovery
         ),
         access=AccessView.of((ledger_summary or LedgerSummary()).access),
+        change=change,
+        # Every one, also below reporting.min_severity: what is suppressed is not hidden.
+        settled=SettledView.of(
+            ((ids.get(str(f.id)) or ids[f.fingerprint], f) for f in ordered),
+            (ledger_summary or LedgerSummary()).decisions,
+        ),
         facts=facts,
         executive=executive,
         roadmap=roadmap,

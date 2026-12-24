@@ -23,6 +23,7 @@ from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import ScanSummary
 from codekavach.report.model.access import AccessView
 from codekavach.report.model.control import DocumentControl
+from codekavach.report.model.decisions import ChangeView, SettledView
 from codekavach.report.model.finding_view import DiscoveryView, FindingView
 from codekavach.report.model.method import Methodology, RatingMethod
 from codekavach.report.model.scope import Coverage, EngagementScope, Limitation
@@ -264,6 +265,9 @@ class ReportDocument(KavachModel):
     discoveries: tuple[DiscoveryView, ...] = ()
     discoveries_dropped: int = 0  # those that failed the check of their line
     access: AccessView = AccessView()
+    # What a change scan was compared with, and the findings a suppression or the baseline names.
+    change: ChangeView = ChangeView()
+    settled: SettledView = SettledView()
     facts: AggregatedFacts | None = None
     executive: tuple[NarrativeBlock, ...] = ()
     roadmap: tuple[RoadmapItem, ...] = ()

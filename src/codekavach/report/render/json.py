@@ -53,6 +53,11 @@ def build_json(doc: ReportDocument) -> dict[str, Any]:
         },
         "summary": doc.facts.model_dump(mode="json") if doc.facts else None,
         "executive_summary": [block.model_dump(mode="json") for block in doc.executive],
+        "change": doc.change.model_dump(mode="json") if doc.change.asked else None,
+        "suppressed_and_known": {
+            **doc.settled.model_dump(mode="json"),
+            "summary": list(doc.settled.sentences),
+        },
         "roadmap": [item.model_dump(mode="json") for item in doc.roadmap],
         "findings": [view.model_dump(mode="json") for view in doc.views],
         "discoveries": [item.model_dump(mode="json") for item in doc.discoveries],

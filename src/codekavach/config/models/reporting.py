@@ -115,6 +115,11 @@ CSV_COLUMN_NAMES: tuple[str, ...] = (
     "recommendation_short_term",
     "recommendation_long_term",
     "scan_id",
+    "change",
+    "decision",
+    "decision_reason",
+    "decision_approved_by",
+    "decision_expires",
 )
 """Every CSV column a client may name in ``reporting.csv.columns``, in the default order."""
 

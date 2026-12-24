@@ -209,11 +209,28 @@
   <div><div class="chart-card"><h3 class="sub">Top weakness classes (CWE)</h3>{{ charts.cwe }}</div></div>
   <div><div class="chart-card"><h3 class="sub">OWASP Top 10 (2021) categories</h3>{{ charts.owasp }}</div></div>
 </div>
-<table id="summary-table"><thead><tr><th scope="col">ID</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col">CWE</th><th scope="col">Location</th><th scope="col">Risk</th><th scope="col">Status</th></tr></thead><tbody>
-{% for v in views %}<tr><td class="mono nowrap">{% if "findings" in num %}<a href="#{{ v.report_id }}">{{ v.report_id }}</a>{% else %}{{ v.report_id }}{% endif %}</td><td><span class="sev sev-{{ v.severity }}">{{ v.severity }}</span></td><td>{{ v.title }}</td><td class="cwe">{{ v.cwe_label }}</td><td class="mono small">{{ v.location_label }}</td><td class="nowrap">{{ v.risk_score }} · {{ v.risk_band }}</td><td class="status">{{ v.status|replace('_', ' ') }}</td></tr>
-{% else %}<tr><td colspan="7">No findings were identified.</td></tr>{% endfor %}
+{% if doc.change.asked %}<h3 id="change">What this change did</h3>
+<p>{{ doc.change.sentence }}</p>
+{% endif %}
+<table id="summary-table"><thead><tr><th scope="col">ID</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col">CWE</th><th scope="col">Location</th><th scope="col">Risk</th>{% if compared %}<th scope="col">Change</th>{% endif %}<th scope="col">Status</th></tr></thead><tbody>
+{% for v in views %}<tr><td class="mono nowrap">{% if "findings" in num %}<a href="#{{ v.report_id }}">{{ v.report_id }}</a>{% else %}{{ v.report_id }}{% endif %}</td><td><span class="sev sev-{{ v.severity }}">{{ v.severity }}</span></td><td>{{ v.title }}</td><td class="cwe">{{ v.cwe_label }}</td><td class="mono small">{{ v.location_label }}</td><td class="nowrap">{{ v.risk_score }} · {{ v.risk_band }}</td>{% if compared %}<td>{{ v.change or '' }}</td>{% endif %}<td class="status">{{ v.status|replace('_', ' ') }}</td></tr>
+{% else %}<tr><td colspan="{{ 8 if compared else 7 }}">No findings were identified.</td></tr>{% endfor %}
 </tbody></table>
 {% if doc.details_elsewhere and views %}<p class="small muted">{{ doc.details_elsewhere }}</p>
+{% endif %}
+{% if doc.settled.shown %}
+<h3 id="settled">{{ settled_title }}</h3>
+<p class="small">{{ settled_note }}</p>
+{% for text in doc.settled.sentences %}<p>{{ text }}</p>
+{% endfor %}
+{% if doc.settled.rows %}
+<table id="settled-table"><thead><tr><th scope="col">Finding</th><th scope="col">Decision</th><th scope="col">Why</th><th scope="col">Approved by</th><th scope="col">Until</th></tr></thead><tbody>
+{% for r in doc.settled.rows %}<tr><td><span class="mono nowrap">{{ r.report_id }}</span> <span class="sev sev-{{ r.severity }}">{{ r.severity }}</span><div>{{ r.title }}</div><div class="mono small muted">{{ r.location }}</div></td><td>{% if r.decision.in_effect %}{{ r.decision.label }}{% else %}<b>{{ r.decision.label }}</b>{% endif %}<div class="small muted">{{ r.decision.source_label }}{% if r.decision.rule %}, rule {{ r.decision.rule }}{% endif %}</div><div class="mono small muted">{{ r.decision.place }}</div></td><td>{{ r.decision.why }}{% if r.decision.reason %}<div class="small muted">Without effect because: {{ r.decision.reason }}</div>{% endif %}</td><td>{{ r.decision.who }}</td><td class="nowrap">{{ r.decision.until }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% endif %}
+{% if doc.settled.problems %}<ul class="small">{% for text in doc.settled.problems %}<li>{{ text }}</li>{% endfor %}</ul>
+{% endif %}
 {% endif %}
 </section>
 {% endif %}
@@ -245,6 +262,7 @@
     <div class="fact"><div class="k">Risk (L × I)</div><div class="v">{{ v.likelihood }} × {{ v.impact_level }} = {{ v.risk_score }} ({{ v.risk_band }})</div></div>
     <div class="fact"><div class="k">Confidence</div><div class="v">{{ v.confidence|title }}</div></div>
     <div class="fact"><div class="k">Status</div><div class="v">{{ v.status|replace('_',' ')|title }}</div></div>
+    {% if v.change_label %}<div class="fact"><div class="k">Change</div><div class="v">{{ v.change_label }}</div></div>{% endif %}
     <div class="fact"><div class="k">Priority</div><div class="v">{{ v.priority }} · {{ v.lane }}</div></div>
     {% if v.rating.owasp_overall %}<div class="fact"><div class="k">OWASP risk rating</div><div class="v">{{ v.rating.owasp_overall|title }} (likelihood {{ v.rating.owasp_likelihood_band }}, impact {{ v.rating.owasp_impact_band }})</div></div>{% endif %}
     <div class="fact"><div class="k">CVSS v4.0{% if v.rating.cvss4_nomenclature %} ({{ v.rating.cvss4_nomenclature }}){% endif %}</div><div class="v{{ ' mono' if v.rating.cvss4_vector }}">{% if v.rating.cvss4_vector %}<strong>{{ v.rating.cvss4_score }}</strong> · {{ v.rating.cvss4_vector }}{% else %}Not scored{% endif %}</div></div>
@@ -256,6 +274,8 @@
     <div class="fact"><div class="k">Location</div><div class="v mono">{{ v.locations|join(', ') }}{% if v.symbol %} in {{ v.symbol }}{% endif %}</div></div>
     <div class="fact"><div class="k">Detected by</div><div class="v mono">{{ v.detected_by|join(', ') or v.origin }}</div></div>
   </div>
+  {% if v.decision %}<div class="callout"><div class="head">{{ v.decision.label }}</div><p>{{ v.decision.sentence }}</p></div>
+  {% endif %}
   <h3 class="sub">Description</h3>
   <p>{{ v.description }}</p>
   {% for e in v.evidence %}

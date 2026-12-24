@@ -13,11 +13,12 @@ asked for and rewrites their paths relative to where the caller needs them to st
 """
 
 import posixpath
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from codekavach.core.models.finding import Finding
     from codekavach.core.models.scan import Scan
 
 
@@ -33,7 +34,9 @@ class StoredScan:
     for covers only part of the project: a finding that is absent then says nothing about whether
     it was fixed. ``narrowed`` is true when files of the scanned directory were left out on
     request, and ``failed_stages`` names the stages that failed and the engines that did not finish
-    (``analyse-engines:<engine>``), whose findings are missing.
+    (``analyse-engines:<engine>``), whose findings are missing. ``change`` says what a change scan
+    was compared with and ``suppressed_and_known`` who suppressed what, why and until when, in the
+    words of the reports.
     """
 
     scan_id: str
@@ -47,6 +50,8 @@ class StoredScan:
     git_commit: str | None = None
     git_branch: str | None = None
     git_dirty: bool | None = None
+    change: dict[str, Any] | None = None
+    suppressed_and_known: dict[str, Any] = field(default_factory=dict)
 
 
 def _rebase(node: Any, base: str, start: str) -> None:
@@ -92,6 +97,35 @@ def _gaps(scan: "Scan", state_dir: Path) -> tuple[str, ...]:
     return tuple(dict.fromkeys(failed)) or ("a stage",)
 
 
+def _decided(
+    state_dir: Path, scan_id: str, kept: "list[tuple[Finding, dict[str, Any]]]"
+) -> tuple[dict[str, Any] | None, dict[str, Any]]:
+    """What the change did, and what is suppressed or known, over the findings that are kept."""
+    from codekavach.report.model.build import stored_decisions  # noqa: PLC0415
+    from codekavach.report.model.decisions import ChangeView, SettledView  # noqa: PLC0415
+
+    change, decisions = stored_decisions(state_dir, scan_id)
+    compared = ChangeView.of(change, [finding for finding, _ in kept])
+    settled = SettledView.of([(str(f.id), f) for f, _ in kept], decisions)
+    # The paths of the rows start where the caller needs them to.
+    places = {str(f.id): item["locations"][0] for f, item in kept}
+    rows = [
+        {
+            **row.model_dump(mode="json"),
+            "location": f"{places[row.report_id]['path']}:{places[row.report_id]['start_line']}",
+            "label": row.decision.label,
+            "why": row.decision.why,
+            "who": row.decision.who,
+            "until": row.decision.until,
+        }
+        for row in settled.rows
+    ]
+    said = {"rows": rows, "problems": list(settled.problems), "summary": list(settled.sentences)}
+    if not compared.asked:
+        return None, said
+    return {**compared.model_dump(mode="json"), "summary": compared.sentence}, said
+
+
 def load_scan(
     target: Path, settings: Any, scan: str = "latest", *, paths_from: Path | None = None
 ) -> StoredScan:
@@ -112,6 +146,7 @@ def load_scan(
     )
     from codekavach.core.models.enums import ScanStatus  # noqa: PLC0415
     from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415
+    from codekavach.report.model.masking import mask_text  # noqa: PLC0415
 
     root = project_root_for(target)
     directory = subdirectory_of(target, root)
@@ -127,11 +162,17 @@ def load_scan(
     ends = {base, wanted}
     if "." not in ends and posixpath.commonpath([base, wanted]) not in ends:
         raise ScanNotFoundError(f"the scan read {base}, not {wanted}")
-    dumped = [f.model_dump(mode="json") for f in findings]
-    dumped = [item for item in dumped if _lies_in(item, base, wanted)]
+    kept = [(f, f.model_dump(mode="json")) for f in findings]
+    kept = [(f, item) for f, item in kept if _lies_in(item, base, wanted)]
+    dumped = [item for _, item in kept]
     start = (paths_from or target).resolve().as_posix()
     for item in dumped:
         _rebase(item, posixpath.join(root.as_posix(), base), start)
+        if decision := item.get("decision"):
+            # A person's free text: masked here as in every report.
+            for name in ("justification", "approved_by"):
+                decision[name] = mask_text(decision[name]) if decision.get(name) else decision[name]
+    change, settled = _decided(state_dir, str(stored.id), kept)
     by_severity: dict[str, int] = {}
     for item in dumped:
         by_severity[item["severity"]] = by_severity.get(item["severity"], 0) + 1
@@ -148,4 +189,6 @@ def load_scan(
         git_commit=stored.git_commit,
         git_branch=stored.git_branch,
         git_dirty=stored.git_dirty,
+        change=change,
+        suppressed_and_known=settled,
     )

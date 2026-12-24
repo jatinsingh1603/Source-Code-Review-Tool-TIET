@@ -75,6 +75,11 @@ _CELLS: Final[dict[str, Callable[[FindingView, str], object]]] = {
     "recommendation_short_term": lambda v, _: v.remediation_short_term,
     "recommendation_long_term": lambda v, _: v.remediation_long_term,
     "scan_id": lambda _, scan_id: scan_id,
+    "change": lambda v, _: _optional(v.change),
+    "decision": lambda v, _: v.decision.state if v.decision else "",
+    "decision_reason": lambda v, _: (v.decision.reason or v.decision.why) if v.decision else "",
+    "decision_approved_by": lambda v, _: _optional(v.decision and v.decision.approved_by),
+    "decision_expires": lambda v, _: _optional(v.decision and v.decision.expires),
 }
 
 

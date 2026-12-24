@@ -30,6 +30,7 @@ from codekavach.core.models.enums import Severity
 from codekavach.core.models.evidence import Evidence
 from codekavach.report.model.access import ACCESS_NOTE
 from codekavach.report.model.annex import ComplianceAnnex, build_annex
+from codekavach.report.model.decisions import SETTLED_NOTE, SETTLED_TITLE
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import dropped_sentence
 from codekavach.report.model.scope import Limitation, not_reviewed_label
@@ -350,6 +351,9 @@ def render_html(
         "annex": annex if annex is not None else build_annex(document),
         "status_severity": STATUS_SEVERITY,
         "access_note": ACCESS_NOTE,
+        "settled_title": SETTLED_TITLE,
+        "settled_note": SETTLED_NOTE,
+        "compared": document.change.asked and not document.change.files_only,
         "letters": _appendix_letters(document),
         "created": created,
     }

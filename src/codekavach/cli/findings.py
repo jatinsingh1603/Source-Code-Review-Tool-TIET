@@ -36,6 +36,7 @@ def findings_command(
 
     The project directory may be any directory of the scanned project; only findings in it are
     printed. Paths are relative to it, or to the top of the git repository with --format sarif.
+    The JSON result also says what a change scan was compared with and who suppressed what.
     """
     from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
 
@@ -73,6 +74,8 @@ def findings_command(
             "complete": stored.complete,
             "failed_stages": list(stored.failed_stages),
             "summary": stored.summary,
+            "change": stored.change,
+            "suppressed_and_known": stored.suppressed_and_known,
             "findings": items,
         }
     )

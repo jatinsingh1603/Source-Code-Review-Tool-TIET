@@ -36,6 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0       # a pull request is compared with its base
           persist-credentials: false
       - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa56b16eccbe65795eb96f292dbab98edb8db8aa # main, 2026-12-24
         with:
@@ -50,8 +51,8 @@ What you get:
 
 | Where | What |
 |-------|------|
-| Run page | The job fails when an open finding is at or above `fail-on` |
-| Job summary | The number of findings, the highest severity and the fifty most severe findings with their location |
+| Run page | The job fails when a finding that counts is at or above `fail-on` |
+| Job summary | In a pull request the findings it introduced, those it exposed in code it did not touch and those that existed before, each group apart; otherwise all findings. Then the suppressed and known ones with the reason, who approved them and until when |
 | Security tab, Code scanning | One alert per finding on its file and line, tool *CodeKavach* |
 
 Code scanning is free for public repositories; a private repository needs GitHub's code security
@@ -60,6 +61,22 @@ product. Without it, leave `upload-sarif` out and keep the SARIF file as an arti
 
 The action is pinned to a commit, not to `@main`: the job runs whatever the reference points to with
 your token and key in its environment. Move the pin only after reviewing the new commit.
+
+### What a pull request is judged by
+
+The action analyses the whole project and its base, and only findings the pull request introduced or
+exposed count for `fail-on`. A project with old findings can therefore start with `fail-on: high`
+today: the old ones stay listed and do not stop anyone's work. A push to a branch and a scheduled run have
+no base, so there every open finding counts; use `fail-on: none` for them if the project still has
+old findings.
+
+- The comparison needs the history, hence `fetch-depth: 0`. Without it the action warns and every
+  finding counts.
+- `base: none` switches the comparison off; `base: origin/release` compares with another ref.
+- A pull request cannot suppress its own findings. An entry in `.codekavach/suppressions.yaml`, an
+  inline marker or a baseline entry works once it is on the base branch. Until then the finding
+  counts and the summary says that the change tries to suppress it. To accept a finding, merge the
+  entry in a pull request of its own that somebody reviews.
 
 ## Step 2: review with a model and your own key
 
@@ -117,7 +134,9 @@ yourself at job level; every step then uses the same one:
 
 | Symptom | Likely cause | What to do |
 |---------|--------------|------------|
-| The gate fails | An open finding is at or above `fail-on` | Read the job summary, fix the code or record a suppression with a reason ([user guide](user-guide.md)) |
+| The gate fails | A finding that counts is at or above `fail-on` | Read the job summary, fix the code, or have a suppression with a reason merged to the base first ([user guide](user-guide.md)) |
+| "The base of the change is not in this checkout" | `actions/checkout` fetched one commit only | Set `fetch-depth: 0`; until then every finding counts |
+| "The checkout holds nothing that its base does not have" | The workflow checked out the base branch, as `pull_request_target` does by default | Check out the pull request; until then every finding counts |
 | "The CodeKavach scan is incomplete" | A stage of the scan failed, or an engine that `engines.enabled` names did not run, so its findings are missing; the job fails whatever `fail-on` says | The job summary names the stage; its reason is in the log of the scan step |
 | "The input ... must be" | An input has a value that does not exist, for example a misspelt `fail-on` | Correct the workflow; the job fails instead of running without a gate |
 | "Refusing to run" on `pull_request_target` | That trigger gives untrusted code access to your secrets, so a provider or a provider key is refused | Use `pull_request`, as above |

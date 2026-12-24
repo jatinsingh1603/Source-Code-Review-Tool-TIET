@@ -19,8 +19,11 @@ inputs:
     description: "Model name for the provider (optional)."
     default: ""
   fail-on:
-    description: "Fail the job when an open finding at or above this severity exists: none, info, low, medium, high, critical."
+    description: "Fail the job when an open finding at or above this severity counts: none, info, low, medium, high, critical. With a base only findings of the change count."
     default: "high"
+  base:
+    description: "What the change is compared with: auto (the base of the pull request or merge group; every other event has none), none (every finding counts), or a git ref. Needs the history: actions/checkout with fetch-depth 0."
+    default: "auto"
   upload-sarif:
     description: "Upload findings to GitHub code scanning (needs security-events: write)."
     default: "false"
@@ -39,10 +42,13 @@ outputs:
     description: "Id of the scan."
     value: ${{ steps.scan.outputs.scan-id }}
   findings-count:
-    description: "Number of findings."
+    description: "Number of findings, with those that existed before the change and those that are suppressed."
     value: ${{ steps.scan.outputs.findings-count }}
+  counted-findings:
+    description: "Number of findings that fail-on looks at: open ones, and with a base only those of the change."
+    value: ${{ steps.scan.outputs.counted-findings }}
   highest-severity:
-    description: "Highest severity found, or none."
+    description: "Highest severity of the findings that count, or none."
     value: ${{ steps.scan.outputs.highest-severity }}
   sarif-path:
     description: "Path of the SARIF file."
@@ -76,6 +82,8 @@ runs:
         CK_PROVIDER: ${{ inputs.provider }}
         CK_MODEL: ${{ inputs.model }}
         CK_FAIL_ON: ${{ inputs.fail-on }}
+        CK_BASE: ${{ inputs.base }}
+        CK_EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         CK_SYNC_ISSUES: ${{ inputs.sync-issues }}
       run: bash "${{ github.action_path }}/run.sh"
     # Code scanning closes every alert an upload does not repeat, so the result of an incomplete scan
@@ -94,7 +102,7 @@ runs:
         CK_FAIL_ON: ${{ inputs.fail-on }}
       run: |
         case "$CK_OUTCOME" in
-          failed) echo "::error::CodeKavach found open findings at or above '$CK_FAIL_ON'." ;;
+          failed) echo "::error::CodeKavach found findings that count at or above '$CK_FAIL_ON'." ;;
           incomplete) echo "::error::The CodeKavach scan is incomplete: a stage failed, see the job summary." ;;
           *) echo "::error::The CodeKavach scan did not finish, so nothing was checked." ;;
         esac

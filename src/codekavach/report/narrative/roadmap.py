@@ -13,7 +13,7 @@ from typing import Final
 
 from codekavach.report.model.finding_view import FindingView
 from codekavach.report.model.library import lookup
-from codekavach.report.narrative.base import RoadmapItem
+from codekavach.report.narrative.base import NOT_A_RISK, RoadmapItem
 
 _EFFORT_ORDER = {"low": 0, "medium": 1, "high": 2}
 # A weakness class with at least this many open findings gets one extra long-term item naming
@@ -32,7 +32,7 @@ def build_roadmap(
     """
     groups: dict[tuple[str, str], list[FindingView]] = defaultdict(list)
     for view in views:
-        if view.status in {"fixed", "false_positive"}:
+        if view.status in NOT_A_RISK:
             continue
         key = (view.priority, f"CWE-{view.cwe[0]}" if view.cwe else view.rule_id or view.title)
         groups[key].append(view)
@@ -55,7 +55,7 @@ def build_roadmap(
         )
     by_class: dict[str, list[FindingView]] = defaultdict(list)
     for view in views:
-        if view.status not in {"fixed", "false_positive"} and view.cwe:
+        if view.status not in NOT_A_RISK and view.cwe:
             by_class[f"CWE-{view.cwe[0]}"].append(view)
     for members in by_class.values():
         if len(members) < CLUSTER_SIZE:

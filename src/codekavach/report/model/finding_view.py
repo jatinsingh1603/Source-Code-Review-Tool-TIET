@@ -27,6 +27,7 @@ from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
 from codekavach.core.models.taxonomy import TaxonomyRef
 from codekavach.core.models.verdict import ConsensusSummary, Verification
 from codekavach.report.model.compliance import compliance_refs, shown_clauses
+from codekavach.report.model.decisions import DecisionView, change_label
 from codekavach.report.model.library import (
     OWASP_2021,
     CweEntry,
@@ -467,6 +468,10 @@ class FindingView(KavachModel):
     origin: str = "deterministic"
     audit: AuditView | None = None
     first_seen_scan_id: str | None = None
+    # What a change scan says of it, and the suppression or baseline entry that names it.
+    change: str | None = None
+    change_label: str | None = None
+    decision: DecisionView | None = None
 
     @property
     def colour(self) -> str:
@@ -605,6 +610,9 @@ class FindingView(KavachModel):
             first_seen_scan_id=(
                 str(finding.first_seen_scan_id) if finding.first_seen_scan_id else None
             ),
+            change=finding.change.value if finding.change else None,
+            change_label=change_label(finding.change),
+            decision=DecisionView.of(finding.decision) if finding.decision else None,
         )
 
 

@@ -33,6 +33,8 @@ def conclusion_for(
 ) -> str:
     """``failure`` when an open finding reaches ``fail_on``, else ``success``.
 
+    A finding that the base of the change already had does not count, as in the gate of a scan.
+
     ``none`` switches the gate off, as ``scan.fail_on`` does for a scan. A scan with a failed stage
     is a failure whatever the gate says: its findings may be few because it looked for less.
     """
@@ -41,7 +43,7 @@ def conclusion_for(
     if fail_on == "none":
         return "success"
     floor = SEVERITIES.index(fail_on)
-    return "failure" if any(f.is_open and f.rank >= floor for f in findings) else "success"
+    return "failure" if any(f.counts and f.rank >= floor for f in findings) else "success"
 
 
 def create_check_run(
@@ -53,10 +55,18 @@ def create_check_run(
     fail_on: str = "high",
     failed_stages: Sequence[str] = (),
 ) -> dict[str, Any]:
-    """Create a completed check run and attach annotations in batches of 50."""
-    active = sorted((f for f in findings if f.is_open), key=lambda f: -f.rank)
+    """Create a completed check run and attach annotations in batches of 50.
+
+    In the scan of a change only what the change introduced or exposed is annotated; the summary
+    counts what existed before and what is suppressed or in the baseline.
+    """
+    active = sorted((f for f in findings if f.counts), key=lambda f: -f.rank)
     annotations = [_annotation(f) for f in active[:MAX_ANNOTATIONS]]
     summary = f"{len(active)} open finding(s)."
+    if existing := sum(f.is_open for f in findings) - len(active):
+        summary += f" {existing} more existed before this change and do not count."
+    if settled := sum(f.status == "suppressed" for f in findings):
+        summary += f" {settled} suppressed or known from the baseline, listed in the report."
     if failed_stages:
         summary += f" The scan is incomplete: {', '.join(failed_stages)} failed."
     output = {"title": "CodeKavach security review", "summary": summary}

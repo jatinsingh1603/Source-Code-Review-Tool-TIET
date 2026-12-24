@@ -79,10 +79,12 @@ class RoadmapItem(KavachModel):
     sla_days: int | None = None
 
 
-CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk", "suppressed"})
+SETTLED: Final = "suppressed"
+"""A suppression or the baseline of the client settles it; no reviewer closed it."""
+CLOSED_STATUSES: Final = frozenset({"fixed", "false_positive", "accepted_risk", SETTLED})
 # Closed findings that are no longer a risk. An accepted risk is closed but still a risk, so it
 # keeps its say in the overall posture.
-NOT_A_RISK: Final = frozenset({"fixed", "false_positive", "suppressed"})
+NOT_A_RISK: Final = frozenset({"fixed", "false_positive", SETTLED})
 """Statuses a reviewer has closed; the dashboard does not count them as open."""
 
 
@@ -102,6 +104,7 @@ class AggregatedFacts(KavachModel):
     confirmed_by_model: int = 0
     taint_confirmed: int = 0
     closed: int = 0
+    settled: int = 0  # suppressed, or known from the baseline
     privacy_level: str = "L3"
     posture: str = "Low"
 
@@ -151,6 +154,7 @@ class AggregatedFacts(KavachModel):
             confirmed_by_model=sum(1 for v in reviewed if v.verdict and v.verdict.is_vulnerable),
             taint_confirmed=sum(1 for view in views if view.flow),
             closed=sum(1 for view in views if view.status in CLOSED_STATUSES),
+            settled=sum(1 for view in views if view.status == SETTLED),
             privacy_level=privacy_level,
             posture=posture(
                 Counter(view.severity for view in views if view.status not in NOT_A_RISK)

@@ -376,7 +376,7 @@ Which reports are written and how.
 
 Defaults too long for the table:
 
-1. `reporting.csv.columns`: `["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id"]`
+1. `reporting.csv.columns`: `["report_id", "title", "severity", "confidence", "status", "cwe", "cwe_name", "owasp", "asvs", "cvss4_vector", "cvss4_score", "cvss4_nomenclature", "cvss31_vector", "epss", "kev", "ssvc_decision", "file", "start_line", "symbol", "component", "language", "detected_by", "first_seen_scan", "fingerprint", "compliance", "recommendation_short_term", "recommendation_long_term", "scan_id", "change", "decision", "decision_reason", "decision_approved_by", "decision_expires"]`
 
 ## `[engines]`
 
