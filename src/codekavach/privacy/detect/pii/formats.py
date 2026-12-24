@@ -333,9 +333,12 @@ PII_FORMATS: Final[tuple[PiiFormat, ...]] = (
     ),
     PiiFormat(
         "upi_id",
-        # ``continue@outer`` and ``this@Screen`` are Kotlin's labelled jumps, not payment addresses.
+        # ``continue@outer`` and ``this@Screen`` are Kotlin's labelled jumps, not payment addresses,
+        # and ``actions/checkout@v4`` or ``tool@latest`` name a version of a package: a workflow
+        # that pins no commit is a finding a reviewer must be able to read.
         r"(?<![\w.%+\-])(?!(?:break|continue|return|super|this)@)"
-        r"[A-Za-z0-9._\-]{2,64}@(?!localhost\b)[A-Za-z][A-Za-z0-9]{1,31}(?![\w\-]|\.\w)",
+        r"[A-Za-z0-9._\-]{2,64}@(?!(?:localhost|v\d+|main|master|latest|next)\b)"
+        r"[A-Za-z][A-Za-z0-9]{1,31}(?![\w\-]|\.\w)",
         None,
         _INDIA,
         Confidence.MEDIUM,

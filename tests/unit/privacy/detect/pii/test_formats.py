@@ -374,6 +374,19 @@ def test_a_kotlin_labelled_jump_is_not_a_payment_address(jump: str) -> None:
     assert found(f"            if (done) {jump}", "upi_id") == []
 
 
+@pytest.mark.parametrize(
+    "step", ["actions/checkout@v4", "some-org/deploy-action@main", "npx tool@latest", "acme/x@v12"]
+)
+def test_the_version_of_an_action_or_a_package_is_not_a_payment_address(step: str) -> None:
+    assert found(f"      - uses: {step}", "upi_id") == []
+
+
+@pytest.mark.parametrize("handle", ["mainbank", "nextpay", "v4bank", "ybl", "okaxis"])
+def test_a_payment_handle_that_starts_like_a_version_is_still_found(handle: str) -> None:
+    assert len(found(f"pay to asha.rao@{handle} today", "upi_id")) == 1
+    assert len(found(f"/pay/asha.rao@{handle}", "upi_id")) == 1
+
+
 INDIAN = {
     "aadhaar_number", "aadhaar_vid", "abha_number", "bank_account_number", "cin",
     "driving_licence", "gstin", "ifsc_code", "indian_mobile", "pan_number", "passport_number",
