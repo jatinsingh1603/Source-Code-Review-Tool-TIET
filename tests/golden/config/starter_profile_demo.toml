@@ -395,7 +395,7 @@ level = "L3"
 #~ api_version: API version (azure-openai).
 #~ cassette_dir: Directory of recorded responses (replay).
 #~ command: Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then one string per argument; {model} stands for the model. No shell reads it.
-#~ command_allow_env: Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of code hosts are refused.
+#~ command_allow_env: Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). The variables of CodeKavach, those that hold a secret of its vault or integrations, and the tokens of code hosts are refused.
 #~ price_input_per_mtok: Your price for a million input tokens in US dollars; needed for cost limits.
 #~ price_output_per_mtok: Your price for a million output tokens in US dollars; needed for cost limits.
 #~ options: Adapter-specific options.
