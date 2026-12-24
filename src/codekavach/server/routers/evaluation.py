@@ -62,12 +62,12 @@ def evaluation_dir(state: ServerState) -> Path:
     return state.config.data_dir / "evaluation"
 
 
-def _supplied(data: dict[str, Any]) -> bool:
-    """Whether the planted terms were listed for the scan of this leakage result.
+def _of_arm(dictionary: str) -> Callable[[dict[str, Any]], bool]:
+    """Whether a leakage result is of the arm ``dictionary``.
 
-    A result without an arm was written before arms existed, when they always were.
+    A result without an arm was written before arms existed, when the terms were always listed.
     """
-    return bool((data.get("arm") or {}).get("dictionary", "supplied") == "supplied")
+    return lambda data: (data.get("arm") or {}).get("dictionary", "supplied") == dictionary
 
 
 def _attacked(data: dict[str, Any]) -> bool:
@@ -133,6 +133,7 @@ def _attacks(data: dict[str, Any]) -> list[dict[str, Any]]:
         ("identifier", "Identifier recovery (sub-word rate)", "identifier", "subword_rate"),
         ("inference", "Sector inference (evidence share)", "inference", "evidence_share"),
         ("stitching", "Slice stitching (coverage)", "stitching", "coverage"),
+        ("call-graph", "Calls between functions rebuilt (share of all)", "stitching", "calls"),
         (
             "reidentification",
             "Project recognised among public ones (first of all)",
@@ -144,9 +145,11 @@ def _attacks(data: dict[str, Any]) -> list[dict[str, Any]]:
 
     def read(entry: dict[str, Any], section: str | None, name: str) -> Any:
         holder = entry.get(section) if section else entry
+        if name == "calls":
+            holder, name = ((holder or {}).get("graph") or {}).get("call_edges"), "recall"
         return holder.get(name) if isinstance(holder, dict) else None
 
-    return [
+    rows = [
         {
             "experiment": key,
             "description": label,
@@ -154,6 +157,35 @@ def _attacks(data: dict[str, Any]) -> list[dict[str, Any]]:
         }
         for key, label, section, name in experiments
     ]
+    return rows + _model_attacks(levels)
+
+
+def _model_attacks(levels: dict[str, Any]) -> list[dict[str, Any]]:
+    """The attacks by a model, each with who carried it out; none when no attacker was named."""
+    names = (
+        ("model-identifier", "exact", "Names guessed"),
+        ("model-domain", "sector_top1", "Business sector named first"),
+        ("model-reconstruction", "ngram", "Code rewritten (n-gram similarity)"),
+    )
+    rows = []
+    for key, rate, label in names:
+        blocks = {level: entry.get(key) or {} for level, entry in levels.items()}
+        run = next((block["run"] for block in blocks.values() if block.get("run")), None)
+        if run is None:
+            continue
+        who = (
+            "the offline baseline, which is no model"
+            if run.get("provider") == "offline"
+            else f"{run.get('provider')}, model {run.get('model')}"
+        )
+        rows.append(
+            {
+                "experiment": key,
+                "description": f"{label} by {who}",
+                "by_level": {level: block.get(rate) for level, block in blocks.items()},
+            }
+        )
+    return rows
 
 
 def _job(state: ServerState) -> dict[str, Any] | None:
@@ -182,9 +214,10 @@ def get_evaluation(state: StateDep, principal: Principal = ReadDep) -> dict[str,
     """The newest detection and leakage results, shaped for the evaluation page."""
     root = evaluation_dir(state)
     detection = _latest(root, "detection")
-    blind = _latest(root, "leakage", lambda data: not _supplied(data))
-    supplied = _latest(root, "leakage", _supplied)
-    leakage = blind or supplied
+    blind = _latest(root, "leakage", _of_arm("none"))
+    supplied = _latest(root, "leakage", _of_arm("supplied"))
+    # A stored scan (``--scan``) has no planted value, so it never stands for the blind run.
+    leakage = blind or supplied or _latest(root, "leakage", _of_arm("configured"))
     # The figures of the attacks: from the blind run, or from the other one when its gate failed.
     attacked = next((run for run in (blind, supplied) if run and _attacked(run[1])), leakage)
     result: dict[str, Any] = {

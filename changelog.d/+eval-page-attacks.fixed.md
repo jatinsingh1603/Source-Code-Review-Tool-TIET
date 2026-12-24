@@ -1,0 +1,1 @@
+The Evaluation page counts blocked requests correctly, shows the rebuilt call graph and the attacks by a model with the name of the attacker, and never shows a stored scan in the place of the blind benchmark run. `codekavach eval redaction` counts a sample whose request the guard refused as blocked.

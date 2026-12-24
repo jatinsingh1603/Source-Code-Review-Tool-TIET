@@ -29,26 +29,35 @@ interface DetectionFile {
   dataset: { name: string; vulnerabilities?: number };
   arms: Arm[];
 }
+/** An attack by a model. Without `run` nobody was asked to carry it out. */
+interface ModelAttack {
+  run?: { provider: string; model: string };
+}
 export interface LevelLeak {
   /** Null for a scan of a project, which has no labels to compare its findings with. */
   detection_f1?: number | null;
   /** A rate is null when the attack was not run or does not apply; `reason` says which. */
   identifier?: { subword_rate?: number | null; defined?: number; reason?: string };
   inference?: { evidence_share?: number | null; reason?: string };
-  stitching?: { coverage?: number | null; linkability?: number | null; reason?: string };
+  stitching?: { coverage?: number | null; linkability?: number | null; reason?: string; graph?: { call_edges?: { recall?: number | null } } | null };
+  "model-identifier"?: ModelAttack & { exact?: number | null };
+  "model-domain"?: ModelAttack & { sector_top1?: number | null };
+  "model-reconstruction"?: ModelAttack & { ngram?: number | null };
   reidentification?: { top1_rate?: number | null };
   canary?: {
     passed?: boolean;
     by_category?: Record<string, { checked?: number; occurrences: number }>;
     /** Null for a stored scan, whose planted values nobody knows. */
     rates?: Record<string, LeakRate> | null;
+    /** The same for the values made up when the run started; absent in results of older versions. */
+    held_out?: Record<string, LeakRate> | null;
     seq?: number[];
   };
   exposure?: {
     shares?: Record<string, { disclosed: number; of: number; share: number | null }> | null;
     tokens_sent?: number;
     tokens_per_finding?: number | null;
-    blocked_by_code?: Record<string, number>;
+    blocked_by_code?: Record<string, { count: number; share: number }>;
   };
 }
 /** Leaked values of those that could leak, with the exact 95 percent interval. */
@@ -113,7 +122,7 @@ function exposureRows(levels: Record<string, LevelLeak>): ExposureRow[] {
             shares: v.exposure.shares ?? {},
             tokensSent: v.exposure.tokens_sent ?? null,
             tokensPerFinding: v.exposure.tokens_per_finding ?? null,
-            blocked: Object.values(v.exposure.blocked_by_code ?? {}).reduce((a, b) => a + b, 0),
+            blocked: Object.values(v.exposure.blocked_by_code ?? {}).reduce((sum, code) => sum + code.count, 0),
           },
         ]
       : [],
@@ -162,6 +171,7 @@ export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationDa
         passed: v.canary?.passed ?? null,
         found: Object.fromEntries(Object.entries(v.canary?.by_category ?? {}).map(([name, row]) => [name, row.occurrences])),
         rates: v.canary?.rates ?? undefined,
+        heldOut: v.canary?.held_out ?? undefined,
         seq: v.canary?.seq ?? [],
       })),
     attacks: [
@@ -189,8 +199,45 @@ export function levelViews(levels: Record<string, LevelLeak>): Pick<EvaluationDa
         by_level: by((v) => v.reidentification?.top1_rate),
         reading: "Share of payloads that point to the project first",
       },
+      {
+        experiment: "Call graph",
+        description: "Rebuild which function calls which from the names that payloads share",
+        by_level: by((v) => v.stitching?.graph?.call_edges?.recall),
+        reading: "Share of the project's calls found",
+      },
+      ...modelAttacks(levels, by),
     ],
   };
+}
+
+/** The attacks by a model, each naming who carried it out; none when no attacker was asked. */
+function modelAttacks(
+  levels: Record<string, LevelLeak>,
+  by: (f: (v: LevelLeak) => number | null | undefined) => Record<string, number | null>,
+): NonNullable<EvaluationData["attacks"]> {
+  const run = Object.values(levels).flatMap((v) => [v["model-identifier"]?.run, v["model-domain"]?.run, v["model-reconstruction"]?.run]).find(Boolean);
+  if (!run) return [];
+  const who = run.provider === "offline" ? "An offline baseline, which is no model," : `The model ${run.model} (${run.provider})`;
+  return [
+    {
+      experiment: "Names guessed",
+      description: `${who} guesses the original name behind each pseudonym`,
+      by_level: by((v) => v["model-identifier"]?.exact),
+      reading: "Share of the names guessed right",
+    },
+    {
+      experiment: "Sector guessed",
+      description: `${who} names the business sector of the code`,
+      by_level: by((v) => v["model-domain"]?.sector_top1),
+      reading: "Share of the tries that name the right sector first",
+    },
+    {
+      experiment: "Code rewritten",
+      description: `${who} writes the original code of a payload`,
+      by_level: by((v) => v["model-reconstruction"]?.ngram),
+      reading: "Similarity to the original; a payload sent unchanged has some already",
+    },
+  ];
 }
 
 export function sampleEvaluation(): EvaluationData {

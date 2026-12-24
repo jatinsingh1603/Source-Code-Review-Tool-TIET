@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { asEvaluation, Frontier } from "@/components/Frontier";
-import { levelViews, rateText, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
+import { leakageViews, levelViews, rateText, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
 import { ExposureTable, GateTable } from "@/pages/EvaluationPage";
 
 const ROOT = join(__dirname, "..", "..");
@@ -47,7 +47,7 @@ describe("the arm of a leakage result", () => {
     expect(e.attackArm).toMatch(/^Supplied/);
     render(createElement(GateTable, { gate: e.gate ?? [], zeroLeak: e.zeroLeak, arm: e.gateArm }));
     expect(screen.getByText(e.gateArm!)).toBeTruthy();
-    expect(screen.getByText(/a business term that nobody listed goes out/)).toBeTruthy();
+    expect(screen.getByText(/A business term that is neither listed nor frequent goes out/)).toBeTruthy();
   });
 
   it("uses the attacks of the blind run when its gate let them run", () => {
@@ -66,6 +66,36 @@ describe("the arm of a leakage result", () => {
     expect(rateText({ count: 0, of: 12, ci95: [0, 0.26465] })).toBe("0 of 12 (at most 26.5%)");
     expect(rateText({ count: 16, of: 16, ci95: [0.79409, 1] })).toBe("16 of 16 (79.4% to 100.0%)");
     expect(rateText({ count: 0, of: 0, ci95: null })).toBe("none to check");
+  });
+
+  it("shows what became of the values nothing was developed against", () => {
+    const term = { count: 8, of: 16, ci95: [0.247, 0.753] };
+    const canary = { passed: false, by_category: { term: { occurrences: 50 } }, rates: { term }, held_out: { term: { count: 8, of: 9, ci95: [0.518, 0.997] } } };
+    render(createElement(GateTable, { gate: levelViews({ L1: { canary } }).gate ?? [], zeroLeak: false }));
+    expect(screen.getByText("unseen: 8 of 9 (51.8% to 99.7%)")).toBeTruthy();
+    expect(screen.getByText(/nothing in the tool was developed with in view/)).toBeTruthy();
+  });
+
+  it("counts the requests the guard blocked, whatever the reason", () => {
+    const blocked_by_code = { domain_term: { count: 7, share: 0.2 }, vault_identifier: { count: 2, share: 0.1 } };
+    const run = { arm: { dictionary: "none", label: "blind" }, levels: { L2: { exposure: { shares: {}, blocked_by_code } } } };
+    expect(leakageViews(run).exposure?.[0]?.blocked).toBe(9);
+  });
+
+  it("shows the attacks of a model only when one was run, and says when it is a baseline", () => {
+    const names = (e: Record<string, LevelLeak>) => levelViews(e).attacks?.map((a) => a.experiment);
+    expect(names({ L3: {} })).not.toContain("Names guessed");
+    const run = { provider: "offline", model: "public-name-frequencies" };
+    const levels = {
+      L3: { stitching: { graph: { call_edges: { recall: 0.25 } } }, "model-identifier": { exact: 0.1, run } },
+      L4: { stitching: { graph: null }, "model-identifier": { exact: null, run } },
+    };
+    const guessed = levelViews(levels).attacks?.find((a) => a.experiment === "Names guessed");
+    expect(guessed?.by_level).toEqual({ L3: 0.1, L4: null });
+    expect(guessed?.description).toContain("no model");
+    expect(levelViews(levels).attacks?.find((a) => a.experiment === "Call graph")?.by_level).toEqual({ L3: 0.25, L4: null });
+    const real = levelViews({ L3: { "model-identifier": { exact: 0.1, run: { provider: "lab", model: "lab-1" } } } });
+    expect(real.attacks?.find((a) => a.experiment === "Names guessed")?.description).toContain("The model lab-1 (lab)");
   });
 
   it("shows how much of the project left", () => {

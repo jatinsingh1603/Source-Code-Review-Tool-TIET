@@ -8,11 +8,13 @@ settings) and check the role of every new route.
 """
 
 import json
+import os
 import shutil
 import sys
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -898,6 +900,42 @@ def test_evaluation_run_reports_a_failed_canary_gate_as_its_own_outcome(
     assert body["leakage"]["results"]["arm"]["label"] == "blind", "the verdict is the blind one"
     assert body["leakage_supplied"]["results"]["arm"]["dictionary"] == "supplied"
     assert body["frontier"][0]["privacy_score"] == 82.0
+
+
+def test_a_stored_scan_never_stands_for_the_blind_run(tmp_path: Path) -> None:
+    from codekavach.server.routers import evaluation  # noqa: PLC0415
+
+    state: Any = SimpleNamespace(config=SimpleNamespace(data_dir=tmp_path))
+    reader: Any = SimpleNamespace(tenant_id="default")
+    run = {"provider": "offline", "model": "public-name-frequencies"}
+    level = {
+        "identifier": {"subword_rate": 0.2},
+        "stitching": {"coverage": 0.4, "graph": {"call_edges": {"recall": 0.3}}},
+        "model-identifier": {"exact": 0.01, "run": run},
+        "model-domain": {"status": "not_requested", "sector_top1": None},
+    }
+    # An operator may write ``eval leakage --scan`` into the folder after the benchmark run.
+    for number, arm in enumerate(("none", "supplied", "configured")):
+        place = tmp_path / "evaluation" / arm
+        place.mkdir(parents=True)
+        levels = {"L3": level} if arm == "none" else {}
+        file = place / "results.json"
+        file.write_text(
+            json.dumps({"kind": "leakage", "arm": {"dictionary": arm}, "levels": levels})
+        )
+        os.utime(file, (number + 1, number + 1))
+    found = evaluation.get_evaluation(state, reader)
+    assert found["leakage"]["results"]["arm"]["dictionary"] == "none"
+    assert found["attacks_arm"]["dictionary"] == "none"
+    attacks = {row["experiment"]: row for row in found["attacks"]}
+    assert attacks["call-graph"]["by_level"] == {"L3": 0.3}
+    assert attacks["model-identifier"]["by_level"] == {"L3": 0.01}
+    assert "no model" in attacks["model-identifier"]["description"]
+    assert "model-domain" not in attacks, "nobody was asked"
+    for arm in ("none", "supplied"):
+        shutil.rmtree(tmp_path / "evaluation" / arm)
+    only = evaluation.get_evaluation(state, reader)
+    assert only["leakage"]["results"]["arm"]["dictionary"] == "configured"
 
 
 # --- administration -------------------------------------------------------------------------

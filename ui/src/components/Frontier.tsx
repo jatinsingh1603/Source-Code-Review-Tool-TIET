@@ -134,6 +134,8 @@ export interface GateLevel {
   found: Record<string, number>;
   /** Leaked planted values of those in the code that was sent; missing for a stored scan. */
   rates?: Record<string, LeakRate>;
+  /** The same for the values made up when the run started, which the tool cannot have been built around. */
+  heldOut?: Record<string, LeakRate>;
   seq: number[];
 }
 

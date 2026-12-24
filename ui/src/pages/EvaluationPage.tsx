@@ -29,7 +29,13 @@ export function GateTable({ gate, zeroLeak, arm }: { gate: GateLevel[]; zeroLeak
   const incomplete = !failed && (zeroLeak === null || gate.some((g) => g.passed === null));
   const cell = (g: GateLevel, key: string) => {
     const rate = g.rates?.[key];
-    return rate ? rateText(rate) : (g.found[key] ?? "not checked");
+    const unseen = g.heldOut?.[key];
+    return (
+      <>
+        {rate ? rateText(rate) : (g.found[key] ?? "not checked")}
+        {unseen && <div className="xs faint">unseen: {rateText(unseen)}</div>}
+      </>
+    );
   };
   return (
     <section className="stack">
@@ -85,6 +91,7 @@ export function GateTable({ gate, zeroLeak, arm }: { gate: GateLevel[]; zeroLeak
             ? t("evaluationPage.gate_incomplete_explained")
             : t("evaluationPage.gate_explained")}
         {gate.some((g) => g.rates) && ` ${t("evaluationPage.gate_rates_explained")}`}
+        {gate.some((g) => g.heldOut) && ` ${t("evaluationPage.gate_held_out_explained")}`}
         {gate.some((g) => g.level === "L1" && (g.found.term ?? 0) > 0) && ` ${t("evaluationPage.gate_l1_terms")}`}
       </p>
     </section>
