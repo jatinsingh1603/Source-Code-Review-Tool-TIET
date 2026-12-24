@@ -23,7 +23,8 @@ machine can read command lines.
   the program looks first;
 * with a closed set of variables: ``PATH``, the locale, the time zone, the private directories, the
   proxy of ``privacy.egress.proxy_url``, what a vendor client needs, and the names in
-  ``command_allow_env``. CodeKavach's own variables are never among them;
+  ``command_allow_env``. CodeKavach's own variables, and any that holds a secret of its vault or
+  its integrations, are never among them;
 * in a process group of its own, which is ended when ``llm.timeout_seconds`` have passed or the
   output is larger than ``MAX_RESPONSE_BYTES``, in every case after the answer, and when the user
   interrupts a scan a second time. A process that leaves the group is not reached, and none is when
@@ -61,6 +62,7 @@ from codekavach.config.command_clients import (
 )
 from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
+from codekavach.config.validate import secret_variables
 from codekavach.core.log import get_logger
 from codekavach.core.models import TrustTier
 from codekavach.core.pipeline.signals import before_hard_exit
@@ -298,10 +300,11 @@ class CommandRunner:
         self, provider: ProviderSettings, directories: Mapping[str, Path]
     ) -> dict[str, str]:
         passed = _PASSED + (_PASSED_WINDOWS if sys.platform == "win32" else ())
+        held = secret_variables(self._settings) if provider.command_allow_env else frozenset()
         allowed = [
             name
             for name in provider.command_allow_env
-            if variable_problem(name, provider.command_client) is None
+            if variable_problem(name, provider.command_client) is None and name.upper() not in held
         ]
         environment = {name: os.environ[name] for name in (*passed, *allowed) if name in os.environ}
         home, tmp = str(directories["home"]), str(directories["tmp"])

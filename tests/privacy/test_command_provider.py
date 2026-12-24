@@ -145,6 +145,20 @@ def test_the_command_sees_a_closed_set_of_variables(
     assert not [value for value in PLANTED.values() if value in seen.values()]
 
 
+def test_a_secret_under_another_name_does_not_reach_the_command(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runner checks this again, for settings that did not come through the loader (I3)."""
+    monkeypatch.setenv("BANK_PASS", "planted-bank-passphrase")
+    tool = write_command(tmp_path / "bin", "tool", prints("answer"))
+    settings = configured({"command": [str(tool)], "command_allow_env": ["BANK_PASS"]})
+    vault = settings.privacy.vault.model_copy(update={"passphrase": "env:BANK_PASS"})
+    privacy = settings.privacy.model_copy(update={"vault": vault})
+    ask(settings.model_copy(update={"privacy": privacy}), tmp_path / "state")
+    (run,) = read_runs(tool.parent)
+    assert "planted-bank-passphrase" not in run["env"].values()
+
+
 def test_the_command_runs_in_an_empty_private_directory_that_is_deleted(tmp_path: Path) -> None:
     tool = write_command(
         tmp_path / "bin", "tool", "open('left', 'w').write(prompt)\n" + prints("answer")

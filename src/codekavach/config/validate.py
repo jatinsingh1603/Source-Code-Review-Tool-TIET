@@ -20,6 +20,7 @@ from codekavach.config.errors import (
     ConfigErrorCode,
     ConfigIssue,
 )
+from codekavach.config.introspect import flatten_leaves
 from codekavach.config.models.llm import (
     AUTO,
     ProviderKind,
@@ -233,6 +234,35 @@ def _request_rules(settings: Settings, out: _Collector) -> None:
                 )
 
 
+def secret_variables(settings: Settings) -> frozenset[str]:
+    """The variables that hold a secret of the vault, a code host, KMS or the report signature.
+
+    A provider's key is not among them: an operator may want a command to use the same one.
+    """
+    return frozenset(
+        value.removeprefix("env:").upper()
+        for key, value in flatten_leaves(settings.model_dump(mode="python")).items()
+        if isinstance(value, str) and value.startswith("env:") and not key.startswith("llm.")
+    )
+
+
+def _command_rules(settings: Settings, out: _Collector) -> None:
+    """No command is given a variable that holds a secret of CodeKavach, whatever its name."""
+    held: frozenset[str] | None = None
+    for name, provider in settings.llm.providers.items():
+        if not provider.command_allow_env:
+            continue
+        held = secret_variables(settings) if held is None else held
+        for variable in provider.command_allow_env:
+            if variable.upper() in held:
+                out.add(
+                    ConfigErrorCode.CK_CFG_003,
+                    f"llm.providers.{name}.command_allow_env",
+                    f"llm.providers.{name}.command_allow_env: {variable[:64]} holds a secret of "
+                    "CodeKavach and is never passed to a command",
+                )
+
+
 def _cost_rules(settings: Settings, out: _Collector) -> None:
     """A cost limit needs prices: without them nothing would ever reach it."""
     llm = settings.llm
@@ -398,6 +428,7 @@ def semantic_checks(
     _llm_rules(settings, out)
     _terms_rules(settings, out)
     _request_rules(settings, out)
+    _command_rules(settings, out)
     _cost_rules(settings, out)
     _privacy_rules(settings, out)
     _vault_rules(settings, out)

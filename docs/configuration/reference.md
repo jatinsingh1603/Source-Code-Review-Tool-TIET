@@ -276,7 +276,7 @@ Language models and their providers.
 | `llm.providers.*.api_version` | str \| unset | unset |  | restricted | API version (azure-openai). |
 | `llm.providers.*.cassette_dir` | path \| unset | unset |  | restricted | Directory of recorded responses (replay). |
 | `llm.providers.*.command` | list[str] \| unset | unset |  | restricted | Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then one string per argument; {model} stands for the model. No shell reads it. |
-| `llm.providers.*.command_allow_env` | list[str] | `[]` |  | restricted | Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of code hosts are refused. |
+| `llm.providers.*.command_allow_env` | list[str] | `[]` |  | restricted | Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). The variables of CodeKavach, those that hold a secret of its vault or integrations, and the tokens of code hosts are refused. |
 | `llm.providers.*.price_input_per_mtok` | float \| unset | unset |  | restricted | Your price for a million input tokens in US dollars; needed for cost limits. |
 | `llm.providers.*.price_output_per_mtok` | float \| unset | unset |  | restricted | Your price for a million output tokens in US dollars; needed for cost limits. |
 | `llm.providers.*.options` | table | `{}` |  | restricted | Adapter-specific options. |

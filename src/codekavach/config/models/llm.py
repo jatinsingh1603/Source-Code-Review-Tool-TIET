@@ -683,8 +683,8 @@ class ProviderSettings(SectionModel):
         default_factory=list,
         description=(
             "Variables of CodeKavach's environment that the command may see besides PATH, the "
-            "locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of "
-            "code hosts are refused."
+            "locale and the time zone (cli-bridge). The variables of CodeKavach, those that hold "
+            "a secret of its vault or integrations, and the tokens of code hosts are refused."
         ),
         json_schema_extra=restricted(),
     )

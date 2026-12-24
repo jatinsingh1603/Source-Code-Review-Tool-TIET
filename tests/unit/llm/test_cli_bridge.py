@@ -323,6 +323,17 @@ def test_auto_passes_a_command_over_until_it_is_allowed() -> None:
     assert on.select_provider()[0::2] == ("p", None)
 
 
+def test_a_variable_that_holds_a_secret_of_codekavach_is_refused_whatever_its_name() -> None:
+    document = {
+        "llm": {"providers": {"p": {**BRIDGE, "command_allow_env": ["BANK_PASS", "TOOL_KEY"]}}},
+        "privacy": {"vault": {"key_source": "passphrase", "passphrase": "env:BANK_PASS"}},
+    }
+    settings = Settings.model_validate(document)
+    found = semantic_checks(settings, {}, project_root=Path("/x"))
+    (issue,) = [i for i in found if i.key == "llm.providers.p.command_allow_env"]
+    assert "BANK_PASS holds a secret" in issue.message and "TOOL_KEY" not in issue.message
+
+
 def test_the_effort_a_client_does_not_have_is_an_error() -> None:
     def problems(entry: dict[str, Any], **llm: Any) -> list[str]:
         document = {
