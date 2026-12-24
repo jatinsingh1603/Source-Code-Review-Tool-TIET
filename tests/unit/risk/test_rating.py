@@ -287,3 +287,12 @@ def test_engine_rated_kinds_keep_the_engine_severity_and_a_matching_vector() -> 
 def test_malformed_severity_bands_are_rejected(bands: tuple[SeverityBand, ...]) -> None:
     with pytest.raises(ValueError, match="severity bands"):
         SeverityPolicy(bands=bands)
+
+
+def test_the_top25_rank_is_the_best_of_every_weakness_named() -> None:
+    # CWE-321 (a hard-coded key) is the narrower one and unranked; CWE-798 is number 22.
+    result = RatingEngine(KB).rate(RatingContext(cwe=(798, 321)), confidence=Confidence.HIGH)
+    assert result.entry is not None and result.entry.id == 321
+    assert result.to_risk().top25_rank == 22
+    unranked = RatingEngine(KB).rate(RatingContext(cwe=(321,)), confidence=Confidence.HIGH)
+    assert unranked.to_risk().top25_rank is None

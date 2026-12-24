@@ -51,6 +51,7 @@ class RatingResult:
     entry: CweEntry | None
     knowledge_base_version: str | None
     policy_source: str = "cvss4"
+    top25_rank: int | None = None  # the best rank among the finding's weaknesses
 
     @property
     def nomenclature(self) -> str:
@@ -78,7 +79,7 @@ class RatingResult:
             engine_severity=self.context.engine_severity,
             family=self.family.key if self.family else None,
             cwe_name=self.entry.name[:300] if self.entry else None,
-            top25_rank=self.entry.top25 if self.entry else None,
+            top25_rank=self.top25_rank,
             knowledge_base_version=self.knowledge_base_version,
         )
 
@@ -118,6 +119,8 @@ class RatingEngine:
             business_known=self.business_known,
         )
         cell = to_cell(owasp, cvss_score=score4, confidence=confidence)
+        known = [kb.entry(cwe) for cwe in context.cwe] if kb is not None else []
+        ranks = [item.top25 for item in known if item is not None and item.top25 is not None]
         draft = RatingResult(
             context=context,
             cvss4=cvss4,
@@ -134,6 +137,7 @@ class RatingEngine:
             entry=entry,
             knowledge_base_version=kb.catalogue_version if kb is not None else None,
             policy_source=self.policy.source,
+            top25_rank=min(ranks, default=None),
         )
         severity, steps = severity_from_rating(draft, self.policy)
         severity, downgraded = apply_model_downgrade(
