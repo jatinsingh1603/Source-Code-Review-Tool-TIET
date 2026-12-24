@@ -177,6 +177,20 @@ def json_strings(raw: str) -> str | None:
     return "\n".join(out)
 
 
+def _blank_json_breaks(raw: str) -> str:
+    r"""``raw`` JSON with its escaped line breaks and tabs as spaces; the length does not change.
+
+    A line of code that begins with ``connect(`` stands in the raw text as ``\nconnect(``, which
+    would read as the word ``nconnect``. A backslash that is itself escaped starts no break.
+    """
+    if "\\" not in raw:
+        return raw
+    text = raw.replace("\\\\", "\0\0")
+    for escape in ("\\n", "\\r", "\\t"):
+        text = text.replace(escape, "  ")
+    return text.replace("\0\0", "\\\\")
+
+
 @dataclass(slots=True)
 class BodyView:
     """The views of one body. Built once; scanners read the properties they need."""
@@ -186,11 +200,13 @@ class BodyView:
     _normal_raw: str | None = None
     _normal_strings: str | None = None
     _built: bool = False
+    _is_json: bool = False
 
     def _ensure(self) -> None:
         if self._built:
             return
         decoded = json_strings(self.raw)
+        self._is_json = decoded is not None
         self._strings = _unescape(decoded if decoded is not None else self.raw)
         self._built = True
 
@@ -203,9 +219,12 @@ class BodyView:
 
     @property
     def normal_raw(self) -> str:
-        """``normalise`` of the raw text."""
+        """``normalise`` of the raw text, without the escaped line breaks of a JSON body."""
         if self._normal_raw is None:
-            self._normal_raw = normalise(self.raw)
+            self._ensure()
+            self._normal_raw = normalise(
+                _blank_json_breaks(self.raw) if self._is_json else self.raw
+            )
         return self._normal_raw
 
     @property

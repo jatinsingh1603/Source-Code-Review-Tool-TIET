@@ -111,11 +111,12 @@ def scan(
     level: str = "L1",
     tasks: Sequence[str] = ("triage",),
     terms: Sequence[str] = (),
+    file: str = "app.py",
 ) -> Result:
     root = base / "project"
     root.mkdir(parents=True)
     (root / ".git").mkdir()
-    (root / "app.py").write_text(source, encoding="utf-8")
+    (root / file).write_text(source, encoding="utf-8")
     (root / "keys").mkdir()
     (root / "keys" / "held.py").write_text("x = 1\n", encoding="utf-8")
     env = {
@@ -295,3 +296,60 @@ def test_words_that_the_tool_uses_as_well_are_hidden_and_stop_no_review(
         assert not re.search("account|payload(?! L)|budget", text, re.IGNORECASE), text
     if level != "L4":
         assert all(f"codekavach_payload {level}" in text for text in result.sent)
+
+
+# Each file calls a public package in one function and has its name as a string in another.
+PACKAGES = {
+    "app.py": """import sqlite3
+from flask import request
+
+
+def kinds() -> list[str]:
+    eval(request.args["p"])
+    return ["sqlite3", "flask", "sqlite3.Connection"]
+
+
+def find(db: sqlite3.Connection) -> object:
+    return db.execute("SELECT * FROM t WHERE n = '" + request.args["q"] + "'")
+""",
+    "app.js": """const { exec } = require("child_process");
+const express = require("express");
+const app = express();
+app.get("/a", (req, res) => {
+  exec("tar " + req.query.p);
+  res.send(["express", "child_process"]);
+});
+""",
+    "A.java": """import java.sql.Connection;
+import javax.servlet.http.HttpServletRequest;
+class A {
+  void one(HttpServletRequest r) throws Exception {
+    String[] k = {"java", "servlet", "java.sql"};
+    Runtime.getRuntime().exec("tar " + r.getParameter("p") + k[0]);
+  }
+  void two(Connection c, HttpServletRequest r) throws Exception {
+    c.createStatement().executeQuery("SELECT * FROM t WHERE n = '" + r.getParameter("q") + "'");
+  }
+}
+""",
+    "A.cs": """using System.Data.SqlClient;
+using System.Diagnostics;
+class A : Controller {
+  public void One(string p) {
+    var k = new[] {"System", "Data", "Diagnostics"};
+    Process.Start("cmd", "/c " + Request.Query["p"]);
+  }
+  public void Two(SqlConnection c) {
+    new SqlCommand("SELECT * FROM t WHERE n = '" + Request.Query["q"] + "'", c).ExecuteReader();
+  }
+}
+""",
+}  # the programs under review
+
+
+@pytest.mark.parametrize("file", sorted(PACKAGES))
+def test_a_string_that_names_a_package_does_not_stop_the_code_that_uses_it(
+    file: str, tmp_path: Path
+) -> None:
+    result = scan(tmp_path, source=PACKAGES[file], level="L3", file=file)
+    assert result.sent and result.blocked == [] and result.codes == set()

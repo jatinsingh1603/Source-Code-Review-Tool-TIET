@@ -722,6 +722,16 @@ def _name_list(filename: str) -> frozenset[str]:
     )
 
 
+def platform_roots() -> frozenset[str]:
+    """The first segments Java, Kotlin and C# keep for their platforms (``java``, ``System``)."""
+    return _JAVA_PLATFORM.union(*_PLATFORM_ROOTS.values())
+
+
+def platform_namespaces() -> frozenset[str]:
+    """Packages of the Java platform and namespaces of .NET and ASP.NET Core."""
+    return _name_list("platform_namespaces.txt")
+
+
 def python_stdlib_names() -> frozenset[str]:
     """Top-level standard-library module names bundled with CodeKavach."""
     return _name_list("python_stdlib.txt")
@@ -1492,6 +1502,8 @@ __all__ = [
     "node_builtin_names",
     "php_builtin_names",
     "php_namespaces",
+    "platform_namespaces",
+    "platform_roots",
     "python_stdlib_names",
     "ruby_stdlib_names",
 ]

@@ -107,6 +107,15 @@ def test_the_view_of_a_body_is_decoded_once_per_body() -> None:
     assert view_of(body_of("abc")) is not view_of(body)
 
 
+def test_an_escaped_line_break_does_not_join_the_word_after_it() -> None:
+    """``conn`` is no part of the public name ``connect``, also at the start of a line."""
+    code = 'x = 1\nconnect()\n\tconnect()\nprint("\\nconnect")'
+    raw = view_of(body_of(code)).normal_raw
+    assert "nconnect" not in raw.replace("\\\\nconnect", "") and "tconnect" not in raw
+    assert vault_scanner("conn").scan(body_of("x = 1\nconnect()\n\tconnect()"), META) == ()
+    assert view_of(b"\\nconnect").normal_raw == "\\nconnect"  # not JSON: read as it is
+
+
 def test_an_invalid_utf8_body_is_decoded_with_replacement_and_still_scanned() -> None:
     scanner = vault_scanner(ORIGINAL)
     hits = scanner.scan(b"\xff\xfe " + ORIGINAL.encode(), META)
@@ -265,6 +274,34 @@ def test_an_l1_payload_is_still_checked_for_secrets_and_domain_terms() -> None:
     assert [hit.block_code for hit in secret] == ["residual_secret"]
     terms = bound(DomainTermScanner(), config=settings(domain_terms=["Phoenix Ledger"]))
     assert len(terms.scan(body_of("the Phoenix Ledger"), meta)) == 1
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "import os, sqlite3\nsqlite3.connect(path)",
+        "from sqlite3 import connect",
+        "const db = require('sqlite3'); sqlite3.open()",
+        "import java.sql.Connection;\njava.sql.Statement s;",
+        "using System.Data;\nSystem.Data.DataRow row;",
+        "use Illuminate\\Http\\Request;",
+        'import (\n\t"net/http"\n)\nhttp.Get(u)',
+    ],
+)
+def test_the_name_of_a_package_that_the_text_imports_is_not_the_clients(code: str) -> None:
+    originals = ("sqlite3", "java", "java.sql", "system", "data", "Illuminate", "http", "net/http")
+    scanner = vault_scanner(*originals, "sqlite3_ledger", "java.overdraft")
+    assert scanner.scan(body_of(code), META) == ()
+    for leak in ("sqlite3_ledger()", "java.overdraft", "x = 'sqlite3_ledger'"):
+        assert len(scanner.scan(body_of(code + "\n" + leak), META)) == 1, leak
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["sqlite3()", "x = 'a sqlite3'", "import overdraft.sqlite3", "import java.sql.overdraft"],
+)
+def test_the_name_of_a_package_that_the_text_does_not_import_is_a_hit(code: str) -> None:
+    assert len(vault_scanner("sqlite3", "overdraft").scan(body_of(code), META)) == 1
 
 
 def test_the_matcher_counts_word_patterns_by_run_and_phrases_by_text() -> None:

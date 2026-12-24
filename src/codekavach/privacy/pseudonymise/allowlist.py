@@ -33,6 +33,13 @@ from functools import cache
 from typing import TYPE_CHECKING, Final, Self
 
 from codekavach.core.models import Language
+from codekavach.parsing.imports import (
+    node_builtin_names,
+    platform_namespaces,
+    platform_roots,
+    python_stdlib_names,
+    ruby_stdlib_names,
+)
 from codekavach.parsing.spec import REGISTRY
 
 if TYPE_CHECKING:
@@ -54,6 +61,45 @@ _DATA_FILES: Final[Mapping[Language, str]] = {
 }
 _PACKAGE_KINDS: Final = frozenset({"stdlib", "third_party", "pseudo", "builtin"})
 _QUOTED_PATH: Final = re.compile(r"""(["'`])([\w@.-]+(?:/[\w@.~-]+)*)(?=\\?["'`])""")
+
+_DOTTED: Final = r"[\w$@-]+(?:(?:\.|/|\\+)[\w$-]+)*"
+_IMPORT: Final = re.compile(
+    r"(?:\b|(?<=\\n)|(?<=\\t))(?:import|from|using|use|require)"
+    r"(?:\s+(?:static|function|type))?[\s(\\\"'`]+"
+    rf"({_DOTTED}(?:\s*,\s*{_DOTTED})*)"
+)
+_SEPARATOR: Final = re.compile(r"[./\\]+")
+
+
+@cache
+def _standard_packages() -> frozenset[str]:
+    names = python_stdlib_names() | node_builtin_names() | ruby_stdlib_names()
+    names |= platform_namespaces() | platform_roots()
+    return frozenset(name.casefold() for name in names)
+
+
+def imported_public_words(text: str, packages: Collection[str]) -> frozenset[str]:
+    """The words of the public package names that ``text`` itself imports, for a survival check.
+
+    A payload keeps ``import sqlite3`` and ``sqlite3.connect(...)`` in clear. If the client also
+    has a string or a variable called ``sqlite3``, the check would take the package for it and
+    refuse every request that uses the package. In a text that imports a listed or a standard
+    package, the words of that package's name are therefore the package's; in any other text they
+    are still found. ``text`` and ``packages`` are in lower case. A path counts as far as it is
+    known: ``overdraft`` in ``import java.sql.overdraft`` is not among the words.
+    """
+    paths = [path.strip() for match in _IMPORT.finditer(text) for path in match.group(1).split(",")]
+    paths += [match.group(2) for match in _QUOTED_PATH.finditer(text) if "/" in match.group(2)]
+    found: set[str] = set()
+    standard = _standard_packages()
+    for path in dict.fromkeys(paths):
+        parts = _SEPARATOR.split(path)
+        for count in range(len(parts), 0, -1):
+            known = {separator.join(parts[:count]) for separator in "./\\"}
+            if known & standard or any(name in packages for name in known):
+                found.update(parts[:count])
+                break
+    return frozenset(word for part in found for word in re.findall(r"[\w$]+", part))
 
 
 def blank_public_specifiers(text: str, packages: Collection[str]) -> str:

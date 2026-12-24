@@ -374,6 +374,7 @@ def test_relative_specifiers_always_classify_internal(rest: str) -> None:
         "php_builtins.txt",
         "c_headers.txt",
         "cpp_headers.txt",
+        "platform_namespaces.txt",
     ],
 )
 def test_the_standard_library_lists_are_sorted_unique_non_empty_and_versioned(

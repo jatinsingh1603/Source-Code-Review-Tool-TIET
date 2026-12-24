@@ -1,0 +1,1 @@
+Privacy: a string or a variable of the code that has the name of a public package (`"sqlite3"`, `"express"`, `"System"`) no longer blocks the review of all code that imports the package, and a line break before a public name no longer hides that the name is public.

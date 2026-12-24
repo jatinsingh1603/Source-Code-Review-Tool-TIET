@@ -46,6 +46,10 @@ the client variable ``resolved`` does not match the stub label ``unresolved``.
 that is exactly one (``"github.com/labstack/echo"``) is not searched for the client name
 ``labstack``. The same word anywhere else in the body is.
 
+In a text that imports a public package, the words of that package's name are the package's
+(``imported_public_words``): a client string ``"sqlite3"`` does not block the code that calls
+``sqlite3.connect``. In a text that does not import it, the word is still a hit.
+
 **Levels.** The vault holds the names that L2 and L3 renamed, in this scan or an earlier scan of
 the same project. An L1 payload keeps names in clear by definition (ADR-0010), so it is not
 compared with the vault; the other scanners run at every level.
@@ -87,6 +91,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
     NoAllowlistError,
     PublicAllowlist,
     blank_public_specifiers,
+    imported_public_words,
 )
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import PseudonymKind
@@ -122,6 +127,7 @@ _TOOL_WORDS: Final = PAYLOAD_VOCABULARY | frozenset(
     for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
     for word in re.findall(r"[a-z_]{3,}", text)
 )
+_PATH_PATTERN: Final = re.compile(r"[\w$]+(?:[./\\][\w$]+)+")
 _BYTE_WORD: Final = re.compile(rb"[A-Za-z0-9_$]+")
 _OWN_WORDS: Final = frozenset(normalise(word) for word in _TOOL_WORDS)
 _CLOSED_WORDS: Final = ir_render.CLOSED_WORDS | route_map.CLOSED_WORDS
@@ -264,13 +270,17 @@ class OriginalMatcher:
     def __len__(self) -> int:
         return sum(len(part) for part in (self._words, self._other) if part is not None)
 
-    def scan(self, text: str) -> tuple[int, int]:
-        """``(count, first_offset)`` over ``text``; ``(0, -1)`` when nothing matches."""
+    def scan(self, text: str, imported: Collection[str] = ()) -> tuple[int, int]:
+        """``(count, first_offset)`` over ``text``; ``(0, -1)`` when nothing matches.
+
+        ``imported`` are the words of the public packages that ``text`` imports: they are not
+        searched, nor is a path that begins with one and holds public names only (``os.path``).
+        """
         count, first = 0, -1
         if self._words is not None:
             positions: dict[str, int] = {}
             for run, times in Counter(_words(text)).items():
-                if self._public_run is not None and self._public_run(run):
+                if run in imported or (self._public_run is not None and self._public_run(run)):
                     continue
                 whole_only = run in self._tool_words
                 for start, end, _index in self._words.finditer(run):
@@ -284,11 +294,22 @@ class OriginalMatcher:
                     if first < 0 or position + start < first:
                         first = position + start
         if self._other is not None:
-            for start, _end, _index in self._other.finditer(text):
+            for start, end, _index in self._other.finditer(text):
+                if imported and self._public_path(text[start:end], imported):
+                    continue
                 count += 1
                 if first < 0 or start < first:
                     first = start
         return count, first
+
+    def _public_path(self, matched: str, imported: Collection[str]) -> bool:
+        if _PATH_PATTERN.fullmatch(matched) is None:
+            return False
+        head, *rest = _WORD.findall(matched)
+        public = self._public_run
+        return head in imported and all(
+            word in imported or (public is not None and public(word)) for word in rest
+        )
 
 
 def _public_names(settings: Settings) -> tuple[list[PublicAllowlist], frozenset[str]]:
@@ -395,10 +416,18 @@ class VaultOriginalScanner:
         if LEVEL_PLANS[meta.level].names_retained:
             return ()
         count, first = _best(
-            matcher.scan(blank_public_specifiers(blank_security_strings(text), self._packages))
+            self._scan_text(matcher, text)
             for text in map(blank_own_placeholders, view_of(body).matching_texts())
         )
         return _hit(self.id, "vault_identifier", count, first) if count else ()
+
+    def _scan_text(self, matcher: OriginalMatcher, text: str) -> tuple[int, int]:
+        searched = blank_public_specifiers(blank_security_strings(text), self._packages)
+        found = matcher.scan(searched)
+        if not found[0]:
+            return found
+        imported = imported_public_words(text, self._packages)
+        return matcher.scan(searched, imported) if imported else found
 
 
 def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:
