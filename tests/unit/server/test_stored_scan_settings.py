@@ -2,13 +2,18 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 pytest.importorskip("fastapi")
 
-from codekavach.config import ConfigError
-from codekavach.server.results import ScanPaths, load_scan_settings, remember_provider
+from codekavach.config import ConfigError, load_settings
+from codekavach.config.snapshot import build_snapshot, write_snapshot
+from codekavach.core.store.layout import StateLayout
+from codekavach.server.results import ScanPaths, load_scan_settings, remember_provider, scan_env
+from codekavach.server.routers.scans import _scan_settings
 
 pytestmark = pytest.mark.unit
 
@@ -69,3 +74,29 @@ def test_nothing_is_remembered_about_a_configured_provider(tmp_path: Path) -> No
     paths = _stored(tmp_path, {"llm": {"default_provider": "mock"}})
     remember_provider(paths, load_scan_settings(paths, tmp_path / "home", "CK_TEST_PASS"))
     assert not paths.provider_json.exists()
+
+
+def test_a_report_names_the_address_the_scan_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A configured provider that was moved since the scan: its payloads went to the first host."""
+    entry = {"kind": "openai-compatible", "model": "m"}
+    paths = _stored(tmp_path, {"llm": {"default_provider": "lab", "providers": {"lab": entry}}})
+    monkeypatch.setenv("CODEKAVACH_LLM__PROVIDERS__LAB__BASE_URL", "https://one.example.test/v1")
+    monkeypatch.setenv(
+        "CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST", "one.example.test,two.example.test"
+    )
+    env = scan_env(tmp_path / "home", "CK_TEST_PASS")
+    stored = json.loads(paths.settings_json.read_text(encoding="utf-8"))
+    loaded = load_settings(target=paths.source, env=env, cli_overrides=stored)
+    core_id = "scan_01MAK4G5T7PG8A2MPHDJ8RS92F"
+    snapshot = StateLayout(paths.state_dir).snapshot_path(core_id)
+    snapshot.parent.mkdir(parents=True)
+    write_snapshot(build_snapshot(loaded, codekavach_version="0"), snapshot)
+    monkeypatch.setenv("CODEKAVACH_LLM__PROVIDERS__LAB__BASE_URL", "https://two.example.test/v1")
+    state: Any = SimpleNamespace(
+        config=SimpleNamespace(home_dir=tmp_path / "home"), passphrase_env="CK_TEST_PASS"
+    )
+    row: Any = SimpleNamespace(id="scn_moved", core_scan_id=core_id)
+    then = _scan_settings(state, row, paths)
+    assert then.llm.providers["lab"].host == "one.example.test"

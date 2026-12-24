@@ -479,6 +479,8 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
     check_formats(requested, registry)
 
     from codekavach.config.paths import resolve_state_dir, subdirectory_of  # noqa: PLC0415
+    from codekavach.config.snapshot import with_scanned_providers  # noqa: PLC0415
+    from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
     from codekavach.core.store.written import record_reports  # noqa: PLC0415
 
     state_dir = resolve_state_dir(loaded.project_root, settings.project.state_dir)
@@ -517,10 +519,11 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
         accept=accept_egress,
         project_root=loaded.project_root,
     )
+    then = with_scanned_providers(settings, StateLayout(state_dir).snapshot_path(str(stored.id)))
     document = build_document(
         stored,
         findings,
-        settings,
+        then,
         summarise(state_dir, str(stored.id), settings, zero_leak=leak),
         organisation=organisation,
         prepared_for=client,

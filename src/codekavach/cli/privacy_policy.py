@@ -142,6 +142,7 @@ def score_command(
     """Show the privacy score of a stored scan with every component and its kind."""
     from codekavach.cli.privacy import resolve_scan  # noqa: PLC0415
     from codekavach.config.paths import resolve_state_dir  # noqa: PLC0415
+    from codekavach.config.snapshot import with_scanned_providers  # noqa: PLC0415
     from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
     from codekavach.privacy.attestation import build_attestation  # noqa: PLC0415
     from codekavach.privacy.chain import NOT_CHECKED_TEXT  # noqa: PLC0415
@@ -152,7 +153,8 @@ def score_command(
     loaded = get_context(ctx).loaded
     state = StateLayout(resolve_state_dir(loaded.project_root, loaded.settings.project.state_dir))
     scan_id = resolve_scan(state, scan)
-    attestation = build_attestation(state, scan_id, cli_ctx.settings)
+    then = with_scanned_providers(cli_ctx.settings, state.snapshot_path(scan_id))
+    attestation = build_attestation(state, scan_id, then)
     data = attestation.to_api()
 
     def human(console: Any) -> None:

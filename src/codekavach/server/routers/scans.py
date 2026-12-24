@@ -26,7 +26,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codekavach.config.errors import ConfigError
+from codekavach.config.snapshot import with_scanned_providers
 from codekavach.core.log import get_logger
+from codekavach.core.store.layout import StateLayout
 from codekavach.ingest.sources.git import check_ref
 from codekavach.server import audit, notices
 from codekavach.server.auth.dependencies import (
@@ -310,7 +312,10 @@ def _scan_settings(state: ServerState, row: ScanRow, paths: ScanPaths) -> Any:
     with _cache_lock:
         settings = _settings_cache.get(row.id)
     if settings is None:
-        settings = load_scan_settings(paths, state.config.home_dir, state.passphrase_env)
+        settings = with_scanned_providers(
+            load_scan_settings(paths, state.config.home_dir, state.passphrase_env),
+            StateLayout(paths.state_dir).snapshot_path(str(row.core_scan_id)),
+        )
         with _cache_lock:
             _settings_cache[row.id] = settings
     return settings

@@ -16,6 +16,7 @@ from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.privacy.attestation import build_attestation
 from codekavach.report.model.build import build_report_document
 from codekavach.report.narrative.llm import request_model_summary
+from tests.support.cli import run_cli
 from tests.support.commands import read_runs, write_command
 from tests.support.context_scan import (
     PASSPHRASE_VARIABLE,
@@ -111,6 +112,38 @@ def test_the_attestation_says_what_a_command_can_do(
     for said in (shown, text):
         assert "runs a command on this machine" in said
         assert "cannot see or limit what that command sends" in said
+
+
+def test_a_report_written_later_names_the_recipient_of_the_scan(tmp_path: Path) -> None:
+    """The tier says who received the payloads; changing it afterwards changes no past scan."""
+    tool, root = write_command(tmp_path / "bin", "tool", ANSWER), write_project(tmp_path)
+    home = tmp_path / "home"
+    home.mkdir()
+
+    def configure(tier: str) -> None:
+        (home / "config.toml").write_text(
+            '[llm]\ntasks = ["triage"]\nverify = "off"\nallow_command_providers = true\n'
+            'default_provider = "tool"\n[llm.providers.tool]\nkind = "cli-bridge"\nmodel = "m"\n'
+            f'command = ["{tool}"]\ntrust_tier = "{tier}"\n'
+            '[privacy.vault]\nkey_source = "passphrase"\n'
+            f'passphrase = "env:{PASSPHRASE_VARIABLE}"\n',
+            encoding="utf-8",
+        )
+
+    env = {PASSPHRASE_VARIABLE: "synthetic passphrase for tests only"}
+    configure("public")
+    scanned = run_cli(["scan", str(root), "--accept-egress", "--no-input"], env=env, home=home)
+    assert len(read_runs(tool.parent)) == 1, scanned.stderr
+    configure("local")
+    out = tmp_path / "out"
+    options = ["--format", "json", "--output-dir", str(out)]
+    written = run_cli(["report", str(root), *options], env=env, home=home)
+    assert written.exit_code == 0, written.stderr
+    shown = json.loads((out / "report.json").read_text(encoding="utf-8"))["privacy_attestation"]
+    assert shown["provider_is_local"] is False
+    assert "whoever the command sends to" in shown["provider_terms"]
+    score = run_cli(["privacy", "score", str(root), "--json"], env=env, home=home)
+    assert score.json["data"]["provider_tier"] == "public"
 
 
 def test_the_summary_runs_no_program_of_the_project(

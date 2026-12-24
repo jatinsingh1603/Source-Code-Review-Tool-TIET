@@ -26,11 +26,12 @@ from enum import Enum
 from pathlib import Path, PurePath
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from codekavach.config.introspect import has_marker, keys_with_marker
 from codekavach.config.masking import mask_settings
 from codekavach.config.merge import is_union_key
+from codekavach.config.models.llm import ProviderSettings
 from codekavach.config.models.root import Settings
 from codekavach.config.plaintext import SECRET_KEY_NAME
 
@@ -203,3 +204,25 @@ def write_snapshot(snapshot: EffectiveConfigSnapshot, path: Path) -> None:
 def read_snapshot(path: Path) -> EffectiveConfigSnapshot:
     """Read a snapshot written by ``write_snapshot``."""
     return EffectiveConfigSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def with_scanned_providers(settings: Settings, path: Path) -> Settings:
+    """``settings`` with the providers of the scan whose snapshot is at ``path``.
+
+    For describing a stored scan only: an address, a trust tier or a variable may have changed
+    since, and the report must name who received the payloads of that scan. A provider the snapshot
+    does not hold in a readable form is described as it is configured now. The snapshot holds no
+    key, so a request must be made with ``settings`` itself.
+    """
+    try:
+        recorded = read_snapshot(path).settings["llm"]["providers"].items()
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):  # none, or not readable
+        return settings
+    providers = dict(settings.llm.providers)
+    for provider_id, entry in recorded:
+        try:
+            providers[provider_id] = ProviderSettings.model_validate(entry)
+        except ValidationError:
+            continue
+    llm = settings.llm.model_copy(update={"providers": providers})
+    return settings.model_copy(update={"llm": llm})

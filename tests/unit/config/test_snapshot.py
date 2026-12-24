@@ -24,6 +24,7 @@ from codekavach.config.snapshot import (
     canonical_json,
     read_snapshot,
     settings_fingerprint,
+    with_scanned_providers,
     write_snapshot,
 )
 from codekavach.core.models import PrivacyLevel
@@ -306,3 +307,23 @@ def test_sensitive_strings_never_serialised(
 
 def test_levels_are_values() -> None:
     assert b'"L4"' in canonical_json({"level": PrivacyLevel.L4})
+
+
+def test_a_stored_scan_keeps_the_providers_it_was_made_with(
+    config_sandbox: ConfigSandbox, tmp_path: Path
+) -> None:
+    path = tmp_path / "config-snapshot.json"
+    entry = '[llm.providers.lab]\nkind = "openai-compatible"\nmodel = "m"\nbase_url = "{}"\n'
+    config_sandbox.write_user(entry.format("https://llm.example.test/v1"))
+    write_snapshot(build_snapshot(config_sandbox.load(), codekavach_version="0"), path)
+    config_sandbox.write_user(entry.format("http://127.0.0.1:8000/v1"))
+    today = config_sandbox.load().settings
+    assert not today.llm.providers["lab"].is_remote
+    then = with_scanned_providers(today, path)
+    assert (then.llm.providers["lab"].host, then.llm.providers["lab"].is_remote) == (
+        "llm.example.test",
+        True,
+    )
+    assert with_scanned_providers(today, tmp_path / "gone") is today
+    path.write_text("{", encoding="utf-8")
+    assert with_scanned_providers(today, path) is today
