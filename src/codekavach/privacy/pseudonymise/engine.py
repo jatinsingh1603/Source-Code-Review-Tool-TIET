@@ -87,7 +87,7 @@ from codekavach.privacy.redact.redactor import RedactionResult
 from codekavach.privacy.slicing.elide import comment_prefix
 from codekavach.privacy.slicing.forms import StructuredForm, form_of
 
-PSEUDONYMISE_VERSION: Final = "e09.7"
+PSEUDONYMISE_VERSION: Final = "e09.8"
 """The version of the transformation. A change here invalidates cached verdicts, because a
 cached answer refers to the payload that a given version produced."""
 
@@ -244,12 +244,15 @@ class Pseudonymiser:
     def renamed_names(
         self, slice_: CodeSlice, text: str, terms: Sequence[tuple[int, int]] = ()
     ) -> tuple[tuple[tuple[int, int], ...], "NameFacts | None"]:
-        """The byte ranges of ``text`` that ``process`` replaces when it is given the second value.
+        """The byte ranges of ``text`` that need no placeholder, and what ``process`` must be given.
 
         ``text`` is the layout of ``slice_`` before its redaction and ``terms`` the byte ranges of
-        the business words in it. A public name that holds one of them is replaced as well: a
-        placeholder inside a name is not code. There are no ranges and no facts when the text does
-        not parse: then nothing may count on a name being replaced.
+        the business words in it. The ranges are the names that ``process`` replaces when it is
+        given the second value; a public name that holds a business word is one of them, because a
+        placeholder inside a name is not code. A keyword that only contains such a word (``port``
+        in ``import``) is among the ranges too and stays: it says nothing of the client. There are
+        no ranges and no facts when the text does not parse: then nothing may count on a name
+        being replaced.
 
         Raises:
             PseudonymError: the names cannot be read.
@@ -269,8 +272,11 @@ class Pseudonymiser:
             renamer = self._registry.get(slice_.language)
             hidden = renamer.public_names_at(parsed, classification, words)
             classification = classification.hiding(hidden)
-            ranges = tuple(renamer.replaced_ranges(parsed, classification, allowlist))
-            return ranges, NameFacts(hidden, project)
+            ranges = {
+                *renamer.replaced_ranges(parsed, classification, allowlist),
+                *renamer.keywords_around(parsed, words),
+            }
+            return tuple(sorted(ranges)), NameFacts(hidden, project)
         except PseudonymError:
             raise
         except Exception as exc:  # noqa: BLE001 - fail closed: every failure aborts the candidate

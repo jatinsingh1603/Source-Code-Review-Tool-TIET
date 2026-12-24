@@ -1,0 +1,1 @@
+Privacy: a listed business word that is only a part of a keyword (`port` in `import`, `name` in `namespace`) no longer keeps the code from review at L2 and L3. The keyword stays, as in every program, and the word is replaced everywhere else.

@@ -17,9 +17,10 @@ caller stores it before the payload may be sent.
 candidate was never reviewed. The same holds where a word is syntax and no name: a loop label, the
 tag of a heredoc, the path of an ``#include <...>``. Where the pseudonymiser replaces the whole
 word, the term is left to it, and a public name that holds a term is renamed like a name of the
-client; anywhere else (a string, a comment, a slice that does not parse) the placeholder is
-written as before. The egress guard searches the finished payload for every term, so a name that
-was not replaced after all blocks the request.
+client. A keyword that only contains a term (``port`` in ``import``) stays. Anywhere else (a string,
+a comment, a slice that does not parse) the placeholder is written as before. The egress guard
+searches the finished payload for every term, so a name that was not replaced after all blocks the
+request.
 
 **Suppression markers.** The level L1 keeps comments, and a ``codekavach:ignore`` comment holds the
 client's reason for accepting a finding. That is no part of the code and could steer the review, so

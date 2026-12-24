@@ -11,7 +11,8 @@ counts such terms and ``codekavach privacy terms check`` names them.
 
 A term is compared the way the detector matches it (``fold``): ``Http-Client`` is ``httpclient``.
 Only a term equal to a public name is reported. One that is a part of a public name (``quest`` in
-``request``) hides that name as well, but it is far more often a word of the business.
+``request``) hides that name as well, but it is far more often a word of the business; one that is a
+part of a keyword (``port`` in ``import``) costs nothing, because the keyword stays.
 """
 
 from typing import Final

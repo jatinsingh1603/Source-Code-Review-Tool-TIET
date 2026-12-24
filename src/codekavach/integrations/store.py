@@ -40,8 +40,8 @@ class StoredScan:
     ``unread_changed`` counts the source files of the change that nothing could be looked for in,
     and ``fail_on_unread`` is the setting about them. It and ``fail_on``, the severity threshold,
     are what the scan applied, not what the change under review words; ``fail_on`` is ``None`` in a
-    scan of an older version. ``change`` says what a change scan was compared with and ``suppressed_and_known`` who
-    suppressed what, why and until when, in the words of the reports.
+    scan of an older version. ``change`` says what a change scan was compared with and
+    ``suppressed_and_known`` who suppressed what, why and until when, in the words of the reports.
     """
 
     scan_id: str
@@ -138,8 +138,8 @@ def applied_fail_on(applied: str | None, settings: Any) -> str:
     """The severity threshold for the gate of a stored scan.
 
     ``applied`` is the one the scan was judged by. The project file that ``settings`` were read from
-    can be that of the change under review, which must not choose its own gate, so ``settings`` count
-    only for a scan of an older version, which did not record it.
+    can be that of the change under review, which must not choose its own gate, so ``settings``
+    count only for a scan of an older version, which did not record it.
     """
     value = settings.scan.fail_on if applied is None else applied
     return str(getattr(value, "value", value))

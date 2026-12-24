@@ -31,12 +31,14 @@ module replaces, so that ``privacy.sanitise`` leaves a business term there to it
 """
 
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from typing import Final
 
 from tree_sitter import Node
 
+from codekavach.core.models import Language
 from codekavach.parsing.imports import c_header_names, cpp_header_names
+from codekavach.parsing.spec import REGISTRY
 from codekavach.privacy.pseudonymise.escapes import hide_escapes
 from codekavach.privacy.pseudonymise.plan import EditReason, RenameEdit
 
@@ -79,6 +81,22 @@ _GRAMMAR_WORDS: Final = frozenset(
         "nullable", "line", "error", "undef", "ident", "include_next", "import",
     }
 )  # fmt: skip
+_DIRECTIVES: Final = frozenset({"define", "elifdef", "elifndef", "endif", "ifdef", "ifndef",
+                                "include"})  # fmt: skip
+# Words that a grammar reads as syntax and the language specification leaves out of its keywords.
+_MORE_KEYWORDS: Final[Mapping[Language, frozenset[str]]] = {
+    Language.C: _DIRECTIVES,
+    Language.CPP: _DIRECTIVES,
+    Language.CSHARP: frozenset({"define", "endif", "endregion", "nullable", "pragma", "region"}),
+    Language.TYPESCRIPT: frozenset(
+        {
+            "abstract", "accessor", "assert", "asserts", "boolean", "declare", "implements",
+            "infer", "interface", "keyof", "module", "namespace", "never", "number", "override",
+            "private", "protected", "public", "readonly", "satisfies", "string", "symbol",
+            "unknown",
+        }
+    ),
+}  # fmt: skip
 _PUBLIC_TAGS: Final = frozenset(
     {"CSS", "EOD", "EOF", "EOL", "EOM", "EOS", "EOT", "HTML", "JS", "JSON", "RUBY", "SH", "SQL",
      "TEXT", "TXT", "XML", "YAML"}
@@ -109,6 +127,11 @@ _PUBLIC_HEADERS: Final = frozenset(
         "ws2tcpip.h", "yaml.h", "zlib.h",
     }
 )  # fmt: skip
+
+
+def keywords_of(language: Language) -> frozenset[str]:
+    """The words of ``language`` that are syntax, whoever wrote the code."""
+    return REGISTRY.get(language).keywords | _MORE_KEYWORDS.get(language, frozenset())
 
 
 def _is_public_header(path: str) -> bool:

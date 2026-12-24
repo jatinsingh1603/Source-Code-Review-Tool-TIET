@@ -183,6 +183,15 @@ def test_a_code_finding_that_is_not_sent_is_reported_with_its_reason(refused: Re
             assert not re.search(r"return|import", text, re.IGNORECASE)
 
 
+def test_a_word_that_is_a_part_of_a_keyword_keeps_nothing_from_review(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """``port`` in ``import`` and ``turn`` in ``return``: the prepare stage and the guard agree."""
+    for result in _review(tmp_path_factory, PrivacyLevel.L3, ("port", "turn", "name", "face")):
+        code = {key for key, c in result.candidates.items() if c.kind is not CandidateKind.SECRET}
+        assert {str(verdict.candidate_id) for verdict in result.verdicts} == code
+
+
 def test_no_planted_text_is_in_the_ledger(reviewed: Reviewed) -> None:
     layout = StateLayout(reviewed.outcome.state_dir)
     reader = open_reader(layout, settings=reviewed.settings)

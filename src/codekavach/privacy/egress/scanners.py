@@ -102,6 +102,7 @@ from codekavach.privacy.pseudonymise.allowlist import (
 from codekavach.privacy.pseudonymise.evidence import blank_security_strings
 from codekavach.privacy.pseudonymise.generator import DISPLAY_KINDS, ROLE_SUFFIX, PseudonymKind
 from codekavach.privacy.pseudonymise.linemap import header_text
+from codekavach.privacy.pseudonymise.residue import keywords_of
 from codekavach.privacy.pseudonymise.structured import blank_public_words
 from codekavach.privacy.slicing.elide import elision_marker
 from codekavach.privacy.slicing.languages import SHAPES
@@ -144,6 +145,9 @@ _TOOL_WORDS: Final = PAYLOAD_VOCABULARY | frozenset(
 _PATH_PATTERN: Final = re.compile(r"\A[\w$]+(?:[./\\][\w$]+)+")
 _BYTE_WORD: Final = re.compile(rb"[A-Za-z0-9_$]+")
 _OWN_WORDS: Final = frozenset(normalise(word) for word in _TOOL_WORDS)
+_KEYWORDS: Final = frozenset(
+    normalise(word) for language in sorted(SHAPES) for word in keywords_of(language)
+)
 _CLOSED_WORDS: Final = ir_render.CLOSED_WORDS | route_map.CLOSED_WORDS
 
 
@@ -463,7 +467,7 @@ def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:
 
 
 def _not_ours(text: str, spans: list[TypedSpan], *, closed: bool) -> list[TypedSpan]:
-    """``spans`` without the terms inside a word that the tool itself wrote (``_TOOL_WORDS``)."""
+    """``spans`` without the terms inside a word of the tool (``_TOOL_WORDS``) or a keyword."""
     if not spans:
         return spans
     data = text.encode("utf-8")
@@ -481,7 +485,9 @@ def _not_ours(text: str, spans: list[TypedSpan], *, closed: bool) -> list[TypedS
         if closed and run.rstrip("0123456789").strip("_") in _CLOSED_WORDS:
             return True
         whole = (span.start_byte, span.end_byte) == (starts[at], ends[at])
-        return not whole and (run in _OWN_WORDS or _TOKEN.fullmatch(run) is not None)
+        return not whole and (
+            run in _OWN_WORDS or run in _KEYWORDS or _TOKEN.fullmatch(run) is not None
+        )
 
     return [span for span in spans if not ours(span)]
 
@@ -495,6 +501,9 @@ class DomainTermScanner:
     **The tool's own words.** A term that is only a part of a word the tool writes into a payload
     (``payload`` in the header, ``budget`` in a stub label, ``file`` in ``file_3``) is not the
     client's text there; a term that is the whole word is still a hit, as for ``OriginalMatcher``.
+    The same holds for a keyword of a programming language: ``port`` in ``import`` says nothing of
+    the client, and as a hit it kept every file with an import from review. The whole
+    word must be the keyword: ``imports`` and ``import_2`` are hits.
     At L4 the payload is a table or a list of facts made of closed vocabularies only, so there a
     whole word of them is not a hit either.
     """

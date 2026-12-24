@@ -5,6 +5,8 @@ path of an ``#include <...>``, a macro body, the tag of a Go field and a public 
 one, so the renamer replaces the word there. Every one of these slices used to be refused.
 """
 
+import re
+
 import pytest
 
 from codekavach.config.models.root import Settings
@@ -15,6 +17,7 @@ from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.terms import DomainTermDetector, fold
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
+from codekavach.privacy.pseudonymise.residue import keywords_of
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.sanitise import SanitiseError, Sanitiser
 from tests.support.factories import SCAN_ID, make_candidate
@@ -151,6 +154,36 @@ def test_a_macro_body_still_names_the_functions_of_the_file() -> None:
     name = text.split("int ")[1].split("(")[0]
     body = next(line for line in text.split("\n") if line.startswith("#define")).split(") ", 1)[1]
     assert body.startswith(f"{name}(")
+
+
+# A listed term that is a part of a keyword, and code of the client that holds it as well.
+IN_KEYWORDS = {
+    Language.PYTHON: ("port", "import os\n\n\ndef f(port, a):\n    return os.stat('port')"),
+    Language.JAVASCRIPT: ("port", 'import fs from "fs";\nconst portName = "a port";'),
+    Language.TYPESCRIPT: ("face", 'interface A { faceValue: string }\nconst a = "face";'),
+    Language.JAVA: ("face", 'interface A { }\nclass B { String faceValue = "face"; }'),
+    Language.KOTLIN: ("port", 'import java.io.File\nval portName = "port"'),
+    Language.C: ("turn", "int turnover(int a) { return a; } // turn"),
+    Language.CPP: (
+        "name",
+        "#define A 1\nnamespace a { template <typename T> T name(T b) { return b; } }",
+    ),
+    Language.CSHARP: ("name", 'namespace A { class B { string userName = "name"; } }'),
+    Language.GO: ("port", 'package a\n\nimport "os"\n\nvar portName = "port"'),
+    Language.PHP: ("name", "<?php\nnamespace A;\n$userName = 'name';"),
+    Language.RUBY: ("turn", "def f(turnover)\n  return 'turn'\nend"),
+}
+
+
+@pytest.mark.parametrize("language", sorted(IN_KEYWORDS))
+def test_a_keyword_that_only_contains_the_word_stays_and_the_word_goes(language: Language) -> None:
+    term, source = IN_KEYWORDS[language]
+    text = sent(language, (term,), source, PrivacyLevel.L3)
+    holders = {word for word in keywords_of(language) if term in word}
+    left = {word for word in re.findall(r"\w+", text) if term in word.lower()}
+    assert left
+    assert left <= holders
+    assert parse("payload", language, text).error_count == 0
 
 
 @pytest.mark.parametrize(

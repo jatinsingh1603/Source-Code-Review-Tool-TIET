@@ -430,6 +430,26 @@ def test_no_domain_terms_means_no_hit() -> None:
     assert bound(DomainTermScanner()).scan(body_of("anything at all"), META) == ()
 
 
+def test_a_term_inside_a_keyword_is_not_a_hit_and_anywhere_else_it_is() -> None:
+    """``port`` in ``import`` kept every file with an import from review."""
+    scanner = bound(DomainTermScanner(), config=settings(domain_terms=["port", "import_fee"]))
+    assert scanner.scan(body_of("import os\n\timport re\nexport { a };"), META) == ()
+    for text in (
+        "port",
+        "import port",
+        "imports",
+        "import_2",
+        "$import",
+        "\u0438import",
+        "import_fee",
+        "import fee",
+        "importfee",
+    ):
+        assert len(scanner.scan(body_of(text), META)) == 1, text
+    whole = bound(DomainTermScanner(), config=settings(domain_terms=["import"]))
+    assert len(whole.scan(body_of("import os"), META)) == 1
+
+
 def test_a_term_inside_a_word_of_the_tool_is_not_the_clients() -> None:
     config = settings(domain_terms=["payload", "budget", "file"])
     scanner = bound(DomainTermScanner(), config=config)

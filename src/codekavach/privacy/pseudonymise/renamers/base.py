@@ -67,6 +67,7 @@ from codekavach.privacy.pseudonymise.renamers.numbers import NUMBER_NODES, numbe
 from codekavach.privacy.pseudonymise.residue import (
     SPECIAL_LEAVES,
     SYNTAX_LEAVES,
+    keywords_of,
     residue_edits,
     syntax_ranges,
 )
@@ -331,6 +332,29 @@ class BaseRenamer:
             for start, end, name in standing
             if any(start <= first and last <= end for first, last in words)
         )
+
+    def keywords_around(
+        self, parsed: "ParsedFile", words: Sequence[tuple[int, int]]
+    ) -> list[tuple[int, int]]:
+        """The byte ranges of the keywords that hold one of ``words`` and are longer than it.
+
+        ``port`` in ``import`` is no word of the client: every program has it. The keyword stays,
+        and a word that is the whole keyword is not among them.
+        """
+        if not words or parsed.tree is None:
+            return []
+        keywords = keywords_of(parsed.language)
+        found: list[tuple[int, int]] = []
+        for start, end in words:
+            node = parsed.tree.root_node.descendant_for_byte_range(start, end)
+            if (
+                node is not None
+                and not (node.is_named or node.child_count)
+                and (node.start_byte, node.end_byte) != (start, end)
+                and (node.text or b"").decode("utf-8", errors="replace").lstrip("#") in keywords
+            ):
+                found.append((node.start_byte, node.end_byte))
+        return found
 
     def replaced_ranges(
         self,
