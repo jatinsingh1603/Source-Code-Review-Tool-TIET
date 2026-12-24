@@ -9,7 +9,7 @@ with the browser, unless the user asked to stay signed in; they then last as lon
 request that has no ``Authorization`` header is authenticated by the session cookie; when it changes
 state (any method but GET, HEAD and OPTIONS) it must also send ``X-CSRF-Token`` with the value for
 its session, which another site cannot read, or it is refused with ``403 csrf_failed``. A cookie
-that somebody else managed to set, from a neighbouring host name for example, is therefore of no use.
+that somebody else managed to set, from a neighbouring host name for example, is of no use then.
 The session is the same server-side token as a bearer login, so it expires and is revoked the
 same way: a role change or a revocation ends it at once, and logout clears both cookies.
 """

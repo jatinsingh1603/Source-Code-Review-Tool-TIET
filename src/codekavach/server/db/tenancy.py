@@ -10,6 +10,10 @@ and an account that belongs to another organisation only never acts in the defau
 written before tenancy existed have no tenant; they belong to the default tenant
 (``DEFAULT_TENANT``), the one every server creates on first start.
 
+Inside an organisation a project may be ``restricted``: its rows are then shown to its members, and
+to administrators and auditors, and answer 404 to everyone else. ``visible`` and ``where_visible``
+apply both rules, so whatever is read through them keeps to both.
+
 This is the application-level defence and it is always on. PostgreSQL row-level security
 (``enable_row_level_security``) is an optional second layer for a hosted deployment, never the
 only one.
@@ -20,7 +24,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any, Final, NewType
 
-from sqlalchemy import Connection, Engine, Select, delete, event, or_, select, text
+from sqlalchemy import Connection, Engine, Select, delete, event, false, or_, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from codekavach.server.db.models import (
@@ -29,6 +33,7 @@ from codekavach.server.db.models import (
     JobRow,
     Membership,
     Project,
+    ProjectMember,
     ReportArtefact,
     ScanRow,
     SettingRow,
@@ -99,17 +104,66 @@ def request_tenant(session: Session) -> TenantId | None:
     return TenantId(tenant)
 
 
+SEES_EVERY_PROJECT: Final = frozenset({"admin", "auditor"})
+"""The roles that see the restricted projects of their organisation without being a member."""
+
+
+def _hidden_projects(session: Session) -> Select[Any] | None:
+    """The restricted projects the caller is no member of; ``None`` when the caller sees all."""
+    principal = getattr(session.info["request"].state, "principal", None)
+    if getattr(principal, "role", None) in SEES_EVERY_PROJECT:
+        return None
+    mine = select(ProjectMember.project_id).where(
+        ProjectMember.user_id == getattr(principal, "user_id", "")
+    )
+    return select(Project.id).where(Project.restricted.is_(True), Project.id.not_in(mine))
+
+
+def _project_of(session: Session, row: Any) -> str | None:
+    if isinstance(row, Project):
+        return row.id
+    scan = session.get(ScanRow, row.scan_id) if hasattr(row, "scan_id") else row
+    return getattr(scan, "project_id", None)
+
+
+def may_see(session: Session, project: Project, user_id: str, role: str) -> bool:
+    """Whether a member of the project's organisation with ``role`` there may see ``project``."""
+    return (
+        not project.restricted
+        or role in SEES_EVERY_PROJECT
+        or session.get(ProjectMember, (project.id, user_id)) is not None
+    )
+
+
 def visible(session: Session, row: Any) -> bool:
     """Whether ``row`` may be shown to the request this session serves."""
     tenant = request_tenant(session)
-    return tenant is None or tenant_of(row) == tenant
+    if tenant is None:
+        return True
+    if tenant_of(row) != tenant:
+        return False
+    hidden, project_id = _hidden_projects(session), _project_of(session, row)
+    return (
+        hidden is None
+        or project_id is None
+        or session.scalar(hidden.where(Project.id == project_id)) is None
+    )
 
 
 def where_visible(session: Session, stmt: Select[Any], model: Any) -> Select[Any]:
-    """``stmt`` restricted to the request's tenant (unchanged outside a request)."""
+    """``stmt`` restricted to what the request may see (unchanged outside a request)."""
     tenant = request_tenant(session)
     if tenant is None:
         return stmt
+    hidden = _hidden_projects(session)
+    if hidden is not None:
+        if model is Project:
+            stmt = stmt.where(Project.id.not_in(hidden))
+        elif hasattr(model, "project_id"):
+            stmt = stmt.where(model.project_id.not_in(hidden))
+        elif hasattr(model, "scan_id"):
+            unseen = select(ScanRow.id).where(ScanRow.project_id.in_(hidden))
+            stmt = stmt.where(model.scan_id.not_in(unseen))
     column = model.tenant_id
     if tenant == DEFAULT_TENANT:
         return stmt.where(or_(column == tenant, column.is_(None)))
@@ -182,7 +236,20 @@ def add_member(session: Session, tenant: TenantId, user_id: str, role: str) -> M
 
 
 def drop_member(session: Session, membership: Membership) -> None:
-    """End ``membership``; leaving the default tenant also takes the account's role there."""
+    """End ``membership``, and with it that of the organisation's restricted projects.
+
+    Leaving the default tenant also takes the account's role there.
+    """
+    theirs = or_(
+        Project.tenant_id == membership.tenant_id,
+        Project.tenant_id.is_(None) if membership.tenant_id == DEFAULT_TENANT else false(),
+    )
+    session.execute(
+        delete(ProjectMember).where(
+            ProjectMember.user_id == membership.user_id,
+            ProjectMember.project_id.in_(select(Project.id).where(theirs)),
+        )
+    )
     if membership.tenant_id == DEFAULT_TENANT:
         user = session.get(User, membership.user_id)
         if user is not None:

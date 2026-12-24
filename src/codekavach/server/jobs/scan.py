@@ -976,7 +976,7 @@ def _render_reports(  # noqa: PLR0917 - the parts of one result
                 scan_json=paths.scan_json,
                 state_dir=paths.state_dir,
                 findings=findings,
-                settings=job.state.report_settings(settings),
+                settings=job.state.report_settings(settings, project.tenant_id),
                 out_dir=paths.reports,
                 zero_leak=zero_leak,
                 stem="report",

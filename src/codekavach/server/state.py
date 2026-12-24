@@ -44,7 +44,14 @@ from codekavach.server.config import (
     configured_admin_password,
 )
 from codekavach.server.db.engine import Database
-from codekavach.server.db.models import Membership, Project, ScanRow, SettingRow, User
+from codekavach.server.db.models import (
+    Membership,
+    Project,
+    ScanRow,
+    SettingRow,
+    Tenant,
+    User,
+)
 from codekavach.server.db.secrets import load_server_key
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
@@ -88,7 +95,20 @@ DEFAULT_SETTINGS: Final[dict[str, Any]] = {
     "send_by_default": True,
     "provider_key_refs": {},
 }
+
+
+def _of(key: str, tenant_id: str) -> str:
+    """The name of the setting ``key`` of one organisation; the default one has the plain name."""
+    return key if tenant_id == DEFAULT_TENANT else f"{key}:{tenant_id}"
+
+
 KEY_REFERENCE_PREFIXES: Final = ("env:", "file:", "keyring:")
+
+
+def _changed_now(tenant_id: str) -> SettingRow:
+    """The record that the report text of an organisation changed at this moment."""
+    now = {"at": datetime.now(UTC).isoformat()}
+    return SettingRow(key=_of(REPORT_TEXT_KEY, tenant_id), value=now)
 
 
 def new_id(prefix: str) -> str:
@@ -223,8 +243,7 @@ class ServerState:
                     raise ProviderIncompleteError(provider_id)
         with self.db.transaction() as session:
             if any(current[key] != before[key] for key in REPORT_TEXT):
-                now = {"at": datetime.now(UTC).isoformat()}
-                session.merge(SettingRow(key=REPORT_TEXT_KEY, value=now))
+                session.merge(_changed_now(DEFAULT_TENANT))
             row = session.get(SettingRow, SETTINGS_KEY)
             if row is None:
                 session.add(SettingRow(key=SETTINGS_KEY, value=current))
@@ -300,9 +319,40 @@ class ServerState:
             entries[provider_id] = entry
         return entries
 
-    def report_settings(self, settings: "Settings") -> "Settings":
-        """``settings`` with the organisation name, title and classification of the server."""
-        values = self.get_settings()
+    def report_text(self, tenant_id: str | None) -> dict[str, str]:
+        """The organisation name, title and classification printed on the reports of a tenant.
+
+        The default organisation's are part of the server settings. Another organisation has its
+        own, and until it saves them its reports carry its own name, never the operator's.
+        """
+        tenant = tenant_id or DEFAULT_TENANT
+        if tenant == DEFAULT_TENANT:
+            values = self.get_settings()
+            return {key: values[key] for key in REPORT_TEXT}
+        with self.db.transaction() as session:
+            organisation = session.get(Tenant, tenant)
+            row = session.get(SettingRow, _of("report_text", tenant))
+            saved = dict(row.value) if row is not None else {}
+            name = organisation.name if organisation is not None else ""
+        return {**{key: DEFAULT_SETTINGS[key] for key in REPORT_TEXT}, "org_name": name, **saved}
+
+    def put_report_text(self, tenant_id: str, values: dict[str, str]) -> dict[str, str]:
+        """Store what the reports of one organisation print; returns the complete text."""
+        values = {key: value for key, value in values.items() if key in REPORT_TEXT}
+        if tenant_id == DEFAULT_TENANT:
+            self.put_settings(values)
+            return self.report_text(tenant_id)
+        before = self.report_text(tenant_id)
+        after = {**before, **values}
+        with self.db.transaction() as session:
+            session.merge(SettingRow(key=_of("report_text", tenant_id), value=after))
+            if after != before:
+                session.merge(_changed_now(tenant_id))
+        return after
+
+    def report_settings(self, settings: "Settings", tenant_id: str | None) -> "Settings":
+        """``settings`` with the organisation name, title and classification of ``tenant_id``."""
+        values = self.report_text(tenant_id)
         reporting = settings.reporting.model_copy(
             update={
                 "title": values.get("report_title") or settings.reporting.title,
@@ -312,13 +362,15 @@ class ServerState:
         )
         return settings.model_copy(update={"reporting": reporting})
 
-    def reports_changed_at(self, triaged_at: datetime | None) -> datetime | None:
-        """When what a report of a scan prints last changed: its triage or the server's settings.
+    def reports_changed_at(
+        self, triaged_at: datetime | None, tenant_id: str | None
+    ) -> datetime | None:
+        """When what a report of a scan prints last changed: its triage or its organisation's text.
 
         ``triaged_at`` is the time of the last triage of the scan, if any.
         """
         with self.db.transaction() as session:
-            row = session.get(SettingRow, REPORT_TEXT_KEY)
+            row = session.get(SettingRow, _of(REPORT_TEXT_KEY, tenant_id or DEFAULT_TENANT))
             changed = datetime.fromisoformat(row.value["at"]) if row is not None else None
         return max((at for at in (triaged_at, changed) if at is not None), default=None)
 
@@ -432,6 +484,7 @@ class ServerState:
                     hint="run codekavach serve init-admin without --tenant",
                 )
             self._store_org_name(session)
+            self._outdate_reports_with_a_shared_text(session)
             seeded["sample_created"] = self.config.seed and self._add_sample_once(session)
         seeded["recovered_scans"] = self.runner.recover()
         seeded["retention"] = self.sweep_retention()
@@ -449,6 +502,16 @@ class ServerState:
             session.add(SettingRow(key=SETTINGS_KEY, value={"org_name": self.config.org_name}))
         else:
             row.value = {**row.value, "org_name": self.config.org_name}
+
+    def _outdate_reports_with_a_shared_text(self, session: "Session") -> None:
+        """Have the reports of the other organisations rendered again, once.
+
+        Earlier releases printed the server's organisation name on the reports of every
+        organisation, and those files are kept beside their scans.
+        """
+        for tenant_id in session.scalars(select(Tenant.id).where(Tenant.id != DEFAULT_TENANT)):
+            if session.get(SettingRow, _of(REPORT_TEXT_KEY, tenant_id)) is None:
+                session.add(_changed_now(tenant_id))
 
     def _add_sample_once(self, session: "Session") -> bool:
         """Add the sample project, unless this server had it before; whether it was added."""

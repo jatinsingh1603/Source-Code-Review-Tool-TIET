@@ -6,6 +6,7 @@ import { useSession } from "@/app/session";
 import { useDeleteProject, useProject, useProviders, useScans } from "@/api/queries";
 import { sortScans } from "@/lib/domain";
 import { fmtInt, fmtShort, languageLabel, scanLabel } from "@/lib/display";
+import { ProjectAccessCard } from "@/components/ProjectAccessCard";
 import { ScansTable } from "./OverviewPage";
 import {
   Button,
@@ -215,6 +216,7 @@ export function ProjectDetailPage() {
       </div>
       <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("listPages.scans")}</h2>
       <ScansTable scans={sortScans(scansQ.data ?? [])} providers={providers} loading={scansQ.isLoading} />
+      {id && p && <ProjectAccessCard projectId={id} />}
       <Dialog
         open={confirm}
         onClose={() => setConfirm(false)}

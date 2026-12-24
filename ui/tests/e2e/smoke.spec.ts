@@ -60,7 +60,7 @@ test("a link cannot put sample data on the address of a real server", async ({ p
 test("the session outlives a reload and a new tab, and no script can read it", async ({ page, context }) => {
   await signIn(page, "admin");
   await expect(page.getByRole("navigation")).toBeVisible();
-  const readable = await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }, document.cookie]));
+  const readable = await page.evaluate<string>("JSON.stringify([{ ...sessionStorage }, { ...localStorage }, document.cookie])");
   const session = (await context.cookies()).find((c) => c.name === "ck_session")!;
   expect(session.httpOnly).toBe(true);
   expect(session.expires).toBe(-1); // it ends with the browser: nobody asked to stay signed in
@@ -93,6 +93,6 @@ test("every page keeps to the content policy, and the report preview shows the r
   await expect(report.getByRole("heading").first()).toBeVisible({ timeout: 60_000 });
   // Its own styles apply, and the controls that need its script are not offered.
   await expect(report.locator("#ck-print")).toBeHidden();
-  expect(await report.locator(".topbar").evaluate((e) => getComputedStyle(e).position)).toBe("sticky");
+  await expect(report.locator(".topbar")).toHaveCSS("position", "sticky");
   expect(broken).toEqual([]);
 });

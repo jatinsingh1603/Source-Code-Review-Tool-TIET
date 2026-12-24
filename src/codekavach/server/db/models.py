@@ -92,6 +92,22 @@ class Project(ServerBase):
     protected_content: Mapped[bytes | None] = mapped_column(
         LargeBinary, default=None, deferred=True
     )
+    # Shown to its members, administrators and auditors only; NULL (an older row) means no.
+    restricted: Mapped[bool | None] = mapped_column(default=False)
+
+
+class ProjectMember(ServerBase):
+    """A user who may see one restricted project; what they may do there is their role's."""
+
+    __tablename__ = "project_members"
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class ScanRow(ServerBase):

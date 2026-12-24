@@ -1182,7 +1182,7 @@ def _report_source(
 ) -> _ReportSource:
     paths, core_id = _completed(row)
     # The time of the last change is read first: a change made after that leaves the report stale.
-    changed = state.reports_changed_at(as_utc(row.triage_updated_at))
+    changed = state.reports_changed_at(as_utc(row.triage_updated_at), row.tenant_id)
     return _ReportSource(
         paths=paths,
         core_id=core_id,
@@ -1190,7 +1190,9 @@ def _report_source(
             item.id: item.status
             for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == row.id))
         },
-        settings=audience.settings(state.report_settings(scan_results(state, row).settings)),
+        settings=audience.settings(
+            state.report_settings(scan_results(state, row).settings, row.tenant_id)
+        ),
         zero_leak=(row.privacy or {}).get("zero_leak"),
         project_name=_project_name(session, row),
         changed=changed,
@@ -1519,7 +1521,7 @@ def download_delta(
             current=(paths.scan_json, paths.state_dir, findings_of(row, paths, core_id)),
             baseline=(base_paths.scan_json, base_paths.state_dir,
                       findings_of(base_row, base_paths, base_core)),
-            settings=state.report_settings(results.settings),
+            settings=state.report_settings(results.settings, row.tenant_id),
             out=target,
             project_name=_project_name(session, row),
         )  # fmt: skip

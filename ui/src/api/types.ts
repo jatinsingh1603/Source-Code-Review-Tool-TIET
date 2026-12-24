@@ -149,6 +149,8 @@ export interface Project {
   id: string;
   name: string;
   description?: string | null;
+  /** Shown to its members, administrators and auditors only. */
+  restricted?: boolean;
   source: ProjectSource;
   created_at: string;
   updated_at?: string | null;
@@ -163,6 +165,13 @@ export interface ProjectCreate {
   name: string;
   description?: string;
   source: ProjectSource;
+  restricted?: boolean;
+}
+
+/** Who sees a project: everybody in the organisation, or its members (`GET /projects/{id}/members`). */
+export interface ProjectAccess {
+  restricted: boolean;
+  members: Member[];
 }
 
 /** A SARIF log of the client's own scanner, read by every scan of its project until it is removed. */
@@ -906,6 +915,13 @@ export interface ProviderFormOptions {
   allowed_hosts: string[];
   allowlist_key: string;
   key_refs: string[];
+}
+
+/** What the reports of one organisation print. */
+export interface ReportText {
+  org_name: string;
+  report_title: string;
+  classification: string;
 }
 
 export interface Settings {

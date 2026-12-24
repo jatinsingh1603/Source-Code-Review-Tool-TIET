@@ -19,6 +19,7 @@ import type {
   GithubSyncRequest,
   ProjectCreate,
   ScanCreate,
+  ReportText,
   Settings,
   UserCreate,
 } from "./types";
@@ -301,6 +302,15 @@ export function useSaveSettings() {
       // The network pill follows the default provider.
       void qc.invalidateQueries({ queryKey: qk.health });
     },
+  });
+}
+
+/** What the reports of the acting organisation print; its own administrator may change it. */
+export function useSaveReportText() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<ReportText>) => endpoints.saveReportText(body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.settings }),
   });
 }
 

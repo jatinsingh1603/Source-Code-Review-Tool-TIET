@@ -40,6 +40,8 @@ import type {
   SarifImport,
   Scan,
   ScanCreate,
+  ProjectAccess,
+  ReportText,
   Settings,
   Stats,
   User,
@@ -189,6 +191,10 @@ export const endpoints = {
   createProject: (body: ProjectCreate) => api.post<Project>("/projects", body),
   updateProject: (id: string, body: Partial<ProjectCreate>) =>
     api.patch<Project>(`/projects/${enc(id)}`, body),
+  projectAccess: (id: string) => api.get<ProjectAccess>(`/projects/${enc(id)}/members`),
+  setProjectAccess: (id: string, restricted: boolean) => api.put<ProjectAccess>(`/projects/${enc(id)}/access`, { restricted }),
+  addProjectMember: (id: string, user: string) => api.put<ProjectAccess>(`/projects/${enc(id)}/members/${enc(user)}`),
+  removeProjectMember: (id: string, user: string) => api.delete<ProjectAccess>(`/projects/${enc(id)}/members/${enc(user)}`),
   deleteProject: (id: string) => api.delete<void>(`/projects/${enc(id)}`),
 
   // scans
@@ -261,6 +267,7 @@ export const endpoints = {
   deleteProvider: (id: string) => api.delete<{ ok: boolean; keys_deleted: number }>(`/providers/definitions/${enc(id)}`),
   settings: () => api.get<Settings>("/settings"),
   saveSettings: (body: Partial<Settings>) => api.put<Settings>("/settings", body),
+  saveReportText: (body: Partial<ReportText>) => api.put<ReportText>("/settings/report", body),
   policy: () => api.get<Policy>("/policy"),
   savePolicy: (toml: string) => api.put<Policy>("/policy", { toml }),
 

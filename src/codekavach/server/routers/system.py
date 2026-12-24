@@ -44,7 +44,12 @@ from codekavach.server.provider_keys import described, load_server_settings, sta
 from codekavach.server.providers import list_providers
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SEVERITY_ORDER
-from codekavach.server.schemas import PolicyBody, ProviderTestBody, SettingsBody
+from codekavach.server.schemas import (
+    PolicyBody,
+    ProviderTestBody,
+    ReportTextBody,
+    SettingsBody,
+)
 from codekavach.server.state import ProviderIncompleteError, ServerState, local_review_overrides
 
 _log = get_logger("codekavach.server.system")
@@ -347,10 +352,11 @@ def get_trends(
 def get_settings(state: StateDep, principal: Principal = ReadDep) -> dict[str, Any]:
     """Server settings: default provider, model and privacy level, report organisation.
 
-    They apply to every organisation, so everyone may read them; where the server keeps its
-    provider keys (``provider_key_refs``) is shown to a server operator only.
+    The defaults of a scan apply to every organisation, so everyone may read them; what a report
+    prints (name, title, classification) is that of the acting organisation. Where the server keeps
+    its provider keys (``provider_key_refs``) is shown to a server operator only.
     """
-    values = state.get_settings()
+    values = {**state.get_settings(), **state.report_text(principal.tenant_id)}
     if not principal.operator:
         values.pop("provider_key_refs", None)
     return values
@@ -413,6 +419,21 @@ def _check_local_review(state: ServerState, values: dict[str, Any]) -> None:
         raise ApiError(400, "local_provider_refused",
                        issues[0].message if issues else "the configuration refuses it",
                        hint=issues[0].hint if issues else None) from None  # fmt: skip
+
+
+@router.put("/settings/report")
+def put_report_text(
+    body: ReportTextBody,
+    request: Request,
+    state: StateDep,
+    principal: Principal = Depends(require(Permission.users_admin)),
+) -> dict[str, Any]:
+    """Change what the reports of the acting organisation print (its administrator)."""
+    values = body.model_dump(exclude_none=True)
+    updated = state.put_report_text(principal.tenant_id, values)
+    audit.record(state.db, actor=principal.username, action="settings.update",
+                 client=client_of(request), detail={"fields": sorted(values)})  # fmt: skip
+    return updated
 
 
 def policy_path(state: ServerState) -> Path:

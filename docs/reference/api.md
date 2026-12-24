@@ -367,6 +367,12 @@ table holding the same numbers as the chart.
 | `GET /vault/{scan_id}/confirmation` | A | The token that destroying this scan's vault needs. |
 | `POST /vault/{scan_id}/destroy {confirm}` | A | Crypto-shred and delete the scan's mapping vault (`409 vault_destroy_refused` for a wrong token). |
 
+`GET /projects/{id}/members` (R): `{restricted, members: [{id, username, display_name, active, role}]}`.
+A restricted project is shown to its members and to the administrators and auditors of its tenant;
+for anybody else every route about it answers `404`. `PUT /projects/{id}/access {restricted}`,
+`PUT /projects/{id}/members/{user_id}` and `DELETE /projects/{id}/members/{user_id}` (`A`) change it
+and return the same body. `POST /projects` takes `restricted: true` and makes the caller a member.
+
 `GET /projects?limit=&cursor=` returns one page, newest first, with the next page's cursor in the
 `X-Next-Cursor` header (absent on the last page); without `limit` it returns every project. A
 feature whose back end is not part of the build answers `501 backend_unavailable`.
@@ -404,6 +410,11 @@ can have four report renders under way; a fifth answers `429 too_many_reports`.
 
 `P` is a server operator. `PUT /settings`, `PUT /policy`, `POST /evaluation/run` and
 `GET /system/health` need one as well. An admin of another tenant gets `403 operator_required`.
+
+`PUT /settings/report {org_name?, report_title?, classification?}` (`A`) sets what the reports of the
+caller's tenant print. Until a tenant sets them, its reports carry its own name and the default title
+and classification. For the default tenant the three are part of `PUT /settings` too; `GET /settings`
+shows each caller those of the tenant the request acts in.
 
 Every request acts in the caller's own tenant (the default one when they belong to it) unless it
 sends `X-CodeKavach-Tenant: <id>`, which only a member may send (`403 tenant_forbidden`). Rows of

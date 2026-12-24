@@ -43,9 +43,11 @@ from codekavach.server.db.models import (
     FindingRow,
     Membership,
     Project,
+    ProjectMember,
     ProviderCheck,
     SavedView,
     ScanRow,
+    SettingRow,
     Tenant,
     User,
     utcnow,
@@ -60,7 +62,7 @@ from codekavach.server.db.tenancy import (
 )
 from codekavach.server.rbac import SERVER_PERMISSIONS, Permission, Role, held
 from codekavach.server.results import ScanPaths
-from codekavach.server.state import ServerState
+from codekavach.server.state import SETTINGS_KEY, ServerState
 from tests.support.postgres import fresh_database
 from tests.unit.server.test_route_permissions import _api_routes, _guard
 
@@ -198,6 +200,8 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
     org = ensure_default_tenant(session) if column is None else session.get_one(Tenant, tenant)
     org.name = mark
     issue_api_token(session, admin, token_id=ids["token"], name=mark, ttl_days=None)
+    if column is None:  # what the reports of the default organisation print
+        session.merge(SettingRow(key=SETTINGS_KEY, value={"org_name": mark}))
     store_provider_key(session, tenant=org, provider_id=ids["provider"], api_key="sk-victim-key",
                        server_key=state.server_key())  # fmt: skip
     # A provider this organisation alone can use, because it alone saved a key for it.
@@ -392,7 +396,8 @@ def test_public_routes_answer_without_a_token_and_name_nobody(server: Server, ru
 
 # --- organisations --------------------------------------------------------------------------
 
-TABLES: Final = ("tenants", "users", "memberships", "api_tokens", "session_tokens", "projects",
+TABLES: Final = ("tenants", "users", "memberships", "project_members", "api_tokens",
+                 "session_tokens", "projects",
                  "scans", "findings", "finding_events", "saved_views", "report_artefacts",
                  "provider_configs", "provider_checks", "settings", "jobs")  # fmt: skip
 
@@ -515,6 +520,75 @@ def test_server_wide_answers_name_no_organisation(server: Server, rule: Rule) ->
     response = server.client.request(rule.method, _unknown(rule.path), headers=caller.headers)
     assert response.status_code not in {401, 403}
     assert not re.search("northwind|homestead|requested_by|provider_key_refs", response.text)
+
+
+# --- restricted projects ---------------------------------------------------------------------
+
+ABOUT_A_PROJECT: Final = [
+    name
+    for name, (rule, probe) in TENANT_PROBES.items()
+    if rule.permission != "users:admin" and "/views/" not in rule.path
+    and "{view}" not in str(probe) and "/orgs/" not in rule.path
+    and "{check_id}" not in rule.path
+]  # fmt: skip
+"""Every probe but those of accounts, saved views and provider checks: no project holds them."""
+
+
+@pytest.fixture
+def restricted(server: Server) -> Iterator[Server]:
+    """Northwind's project shown to its members only; two more people work there."""
+    with server.state.db.transaction() as session:
+        session.get_one(Project, "prj_northwind").restricted = True
+        for role in ("viewer", "developer"):
+            if session.get(User, f"usr_nw-{role}") is None:
+                user = _user(session, f"nw-{role}", tenant_nw=role)
+                headers = {"Authorization": f"Bearer {issue_token(session, user, 3600)}"}
+                server.callers[f"nw-{role}"] = Caller(headers, "tenant_nw", {})
+    yield server
+    with server.state.db.transaction() as session:
+        session.get_one(Project, "prj_northwind").restricted = False
+
+
+@pytest.mark.parametrize("role", ["viewer", "developer"])
+@pytest.mark.parametrize("name", ABOUT_A_PROJECT)
+def test_a_restricted_project_does_not_exist_for_a_colleague(
+    restricted: Server, name: str, role: str
+) -> None:
+    server, (rule, probe) = restricted, TENANT_PROBES[name]
+    ids = server.victims["northwind"]
+    before, files = _rows(server), _files(server, ids)
+    response = _request(server, server.callers[f"nw-{role}"], rule, probe,
+                        {**ids, "own_scan": ids["scan"], "case": f"nw-{role}"})  # fmt: skip
+    if _expects_refusal(rule, probe):
+        # 403 is the role's own limit, the same for every project; otherwise there is nothing.
+        limit = 404 if Permission(str(rule.permission)) in held(role) else 403
+        assert response.status_code == limit, response.text
+        assert _rows(server) == before
+    # The organisation is called northwind too, so its name alone is no trace of the project.
+    traces = [ids[key] for key in ("project", "scan", "finding")]
+    traces += ["northwind project", "northwind title", "src/northwind.py", "prov-northwind"]
+    assert not [trace for trace in traces if trace in response.text], response.text[:500]
+    assert _files(server, ids) == files
+
+
+@pytest.mark.parametrize("name", [n for n in ABOUT_A_PROJECT if n in SHOWN])
+def test_an_auditor_and_a_member_go_on_seeing_a_restricted_project(
+    restricted: Server, name: str
+) -> None:
+    server, (rule, probe) = restricted, TENANT_PROBES[name]
+    ids = server.victims["northwind"]
+    if Permission(str(rule.permission)) not in held("developer"):
+        return
+    with server.state.db.transaction() as session:
+        session.add(ProjectMember(project_id=ids["project"], user_id="usr_nw-developer"))
+    try:
+        response = _request(server, server.callers["nw-developer"], rule, probe, ids)
+        owner = _request(server, server.callers["northwind"], rule, probe, ids)
+        assert (response.status_code, "northwind" in response.text) == (200, True)
+        assert "northwind" in owner.text
+    finally:
+        with server.state.db.transaction() as session:
+            session.delete(session.get_one(ProjectMember, (ids["project"], "usr_nw-developer")))
 
 
 def test_the_seed_reaches_both_organisations(server: Server) -> None:

@@ -12,6 +12,7 @@ adds the derived fields of ``codekavach.server.insights``: baseline state, merge
 date, the model runs and the attack scenario and secure example the LLM tasks wrote.
 """
 
+from collections.abc import Iterable
 from datetime import date
 from pathlib import Path
 from typing import Any, Final
@@ -33,12 +34,13 @@ from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import (
     FindingEvent,
     FindingRow,
+    Membership,
     Project,
     SavedView,
     ScanRow,
     utcnow,
 )
-from codekavach.server.db.tenancy import visible
+from codekavach.server.db.tenancy import may_see, visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.finding_query import FindingFilters, latest_scan_ids, list_findings
 from codekavach.server.insights import (
@@ -286,12 +288,24 @@ def list_assignable(session: SessionDep, principal: Principal = TriageDep) -> li
     ]
 
 
-def _check_assignee(session: Session, principal: Principal, name: str | None) -> None:
-    """Refuse an assignee who could not act on the finding (empty means nobody)."""
-    if name and name not in {user.username for user in assignable_users(session, principal)}:
+def _check_assignee(
+    session: Session, principal: Principal, name: str | None, rows: Iterable[FindingRow]
+) -> None:
+    """Refuse an assignee who could not act on the findings (empty means nobody)."""
+    if not name:
+        return
+    named = [user for user in assignable_users(session, principal) if user.username == name]
+    if not named:
         raise ApiError(400, "unknown_assignee",
                        "the assignee is not an active reviewer of this organisation",
                        hint="GET /users/assignable lists the user names")  # fmt: skip
+    role = session.get_one(Membership, (principal.tenant_id, named[0].id)).role
+    for scan_id in {row.scan_id for row in rows}:
+        project = session.get_one(Project, session.get_one(ScanRow, scan_id).project_id)
+        if not may_see(session, project, named[0].id, role):
+            raise ApiError(400, "assignee_not_in_project",
+                           "the assignee is not a member of this restricted project",
+                           hint="an administrator can add them on the project's page")  # fmt: skip
 
 
 @router.post("/findings/bulk")
@@ -313,7 +327,6 @@ def bulk_triage(
         raise ApiError(400, "reason_required", "a bulk status change needs a reason",
                        hint="send it as comment")  # fmt: skip
     check_decision(body.status, body.risk_expires_on, body.comment)
-    _check_assignee(session, principal, body.assignee)
     ids = list(dict.fromkeys(body.ids))
     rows = {
         row.id: row for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(ids)))
@@ -321,6 +334,7 @@ def bulk_triage(
     missing = [fid for fid in ids if fid not in rows or not visible(session, rows[fid])]
     if missing:
         raise ApiError(404, "not_found", f"{len(missing)} of the findings were not found")
+    _check_assignee(session, principal, body.assignee, rows.values())
     changed = 0
     touched: set[str] = set()
     now = utcnow()
@@ -380,7 +394,7 @@ def patch_finding(
         raise ApiError(400, "empty_patch", "give a status, an assignee or a comment")
     check_decision(body.status, body.risk_expires_on, body.comment, current=row.status)
     if body.assignee != row.assignee:
-        _check_assignee(session, principal, body.assignee)
+        _check_assignee(session, principal, body.assignee, [row])
     previous = row.status
     action = "comment"
     if body.status is not None and body.status != row.status:

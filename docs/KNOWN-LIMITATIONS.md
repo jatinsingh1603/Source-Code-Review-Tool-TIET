@@ -173,13 +173,15 @@ Fixed since (2026-12-24): wrong passwords typed elsewhere no longer lock out an 
 has signed in from, and each further guess doubles the wait; a body over 1 MiB is refused outside the
 two upload routes, which take a file from signed-in callers only; a token in the address is not
 accepted; the API schema needs a sign-in; one person can have four report renders under way; repeated
-refusals are counted in the audit log instead of listed; the 404 of an unknown path has a request id.
+refusals are counted in the audit log instead of listed; the 404 of an unknown path has a request id;
+a project can be restricted to its members.
 
 Not fixed:
 
-- **No per-project access control (medium, by design).** A role is held in an organisation, and
-  organisations are separated from each other (ADR-0014). Inside one organisation every member, a
-  viewer included, reads every project, scan, finding (with its code excerpt), scan log and report.
+- **A project is open to its organisation unless it is restricted (by design).** Every member, a
+  viewer included, then reads its scans, findings (with their code excerpts), logs and reports. An
+  administrator restricts a project to its members on its page; administrators and auditors see it
+  all the same, and a role is the same in every project (ADR-0042).
 - **Settings and the privacy policy are server-wide (by design).** Every organisation can read
   them; only the default organisation's administrators change them, and an organisation has no
   policy of its own on the server.

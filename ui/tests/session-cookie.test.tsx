@@ -68,7 +68,7 @@ describe("the dashboard's session", () => {
     expect(JSON.parse(String(login.init.body))).toMatchObject({ remember: true, session: "cookie" });
     await waitFor(() => expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull());
     expect({ ...sessionStorage }).toEqual({});
-    expect({ ...localStorage }).toEqual({});
+    expect(Object.keys({ ...localStorage })).toEqual(["ck-prefs:asha"]); // how to show dates, no secret
   });
 
   it("is there again after a reload, with no token in any request", async () => {

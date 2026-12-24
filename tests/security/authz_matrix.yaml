@@ -55,7 +55,6 @@ self:
   - POST /api/v1/notifications/read
 
 server:
-  GET /api/v1/settings: read
   GET /api/v1/policy: read
   GET /api/v1/intake: read  # what a project may be read from, and why not; no rows
   GET /api/v1/policy/templates: read
@@ -88,6 +87,10 @@ tenant:
   GET /api/v1/trends:
     permission: read
     probes: [{}, {query: {project_id: "{project}"}}]
+  GET /api/v1/settings: {permission: read, probes: [{victim_sees: false}]}
+  PUT /api/v1/settings/report:
+    permission: users:admin
+    probes: [{body: {org_name: ours}, victim_sees: false}]
   GET /api/v1/providers: {permission: read, probes: [{}]}
   GET /api/v1/providers/selection: {permission: read, probes: [{victim_sees: false}]}
   GET /api/v1/providers/checks: {permission: read, probes: [{}]}
@@ -129,6 +132,12 @@ tenant:
   GET /api/v1/projects/{project_id}: {permission: read}
   PATCH /api/v1/projects/{project_id}: {permission: "project:write", probes: [{body: {name: taken}}]}
   DELETE /api/v1/projects/{project_id}: {permission: "project:write"}
+  GET /api/v1/projects/{project_id}/members: {permission: read}
+  PUT /api/v1/projects/{project_id}/access:
+    permission: users:admin
+    probes: [{body: {restricted: true}}]
+  PUT /api/v1/projects/{project_id}/members/{user_id}: {permission: "users:admin"}
+  DELETE /api/v1/projects/{project_id}/members/{user_id}: {permission: "users:admin"}
   GET /api/v1/projects/{project_id}/inventory: {permission: read}
   POST /api/v1/projects/{project_id}/upload: {permission: "project:write", probes: [{upload: true}]}
   GET /api/v1/projects/{project_id}/sarif: {permission: read}

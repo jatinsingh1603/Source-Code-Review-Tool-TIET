@@ -53,6 +53,13 @@ class ProjectCreate(_Body):
     name: str = Field(min_length=1, max_length=128)
     description: str | None = Field(default=None, max_length=4000)
     source: SourceBody
+    restricted: bool = False  # shown to its members, administrators and auditors only
+
+
+class ProjectAccessBody(_Body):
+    """``PUT /projects/{id}/access``."""
+
+    restricted: bool
 
 
 class ProjectUpdate(_Body):
@@ -127,6 +134,9 @@ class VaultDestroyBody(_Body):
     confirm: str = Field(min_length=1, max_length=128)
 
 
+PrintedText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
 class SettingsBody(BaseModel):
     """``PUT /settings`` (unknown keys are ignored)."""
 
@@ -144,6 +154,15 @@ class SettingsBody(BaseModel):
     classification: str | None = Field(default=None, max_length=64)
     send_by_default: bool | None = None
     provider_key_refs: dict[str, str] | None = None
+
+
+class ReportTextBody(_Body):
+    """``PUT /settings/report``: what the reports of the acting organisation print."""
+
+    # Empty means nobody: the reports then have no "Prepared by" line.
+    org_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    report_title: PrintedText | None = Field(default=None, max_length=200)
+    classification: PrintedText | None = Field(default=None, max_length=64)
 
 
 class ProviderTestBody(BaseModel):

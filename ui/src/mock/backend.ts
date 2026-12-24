@@ -570,6 +570,8 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       return delay(enrichProject(p), 300);
     }
     const p = state.projects.find((x) => x.id === b) ?? err(404, "not_found", "Project not found.");
+    if (c === "members" && method === "GET") return delay({ restricted: false, members: [] });
+    if (c === "access" || c === "members") err(501, "server_only", "Only a server keeps who may see a project.");
     if (c === "scans" && method === "POST") {
       requireRole("admin", "auditor", "developer");
       const sc = body as unknown as ScanCreate;
@@ -851,6 +853,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   if (a === "settings") {
     if (method === "PUT") {
       requireRole("admin");
+      if (b === "report") delete body.default_provider;
       state.settings = { ...state.settings, ...body } as Settings;
       audit(user.username, "settings.update");
     }

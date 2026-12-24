@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { useSession } from "@/app/session";
 import { useQueryClient } from "@tanstack/react-query";
-import { useOptional, useProviders, useSaveSettings, useSettings } from "@/api/queries";
+import { useOptional, useProviders, useSaveReportText, useSaveSettings, useSettings } from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
-import { PRIVACY_LEVELS, type LocalRouting, type PersonalToken, type PrivacyLevel, type Settings } from "@/api/types";
+import { PRIVACY_LEVELS, type LocalRouting, type PersonalToken, type PrivacyLevel, type ReportText, type Settings } from "@/api/types";
 import { roleLabel } from "@/lib/permissions";
 import { fmtDate, LEVEL_NAME } from "@/lib/display";
 import { atLeastAsStrict } from "@/lib/format";
@@ -52,7 +52,8 @@ export default function SettingsPage() {
   const [name, setName] = useState(user?.display_name ?? user?.full_name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const orgAdmin = can("settings:write");
-  const sections = useMemo(() => (orgAdmin ? [...SECTIONS, ORG_SECTION] : SECTIONS), [orgAdmin]);
+  const reportAdmin = can("users:admin");
+  const sections = useMemo(() => (orgAdmin || reportAdmin ? [...SECTIONS, ORG_SECTION] : SECTIONS), [orgAdmin, reportAdmin]);
   const [notif, setNotif] = useState<Record<string, boolean>>({});
   const [dirty, setDirty] = useState(false);
 
@@ -354,7 +355,7 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {orgAdmin && <OrgDefaults />}
+          {orgAdmin ? <OrgDefaults /> : reportAdmin && <ReportTextForm />}
         </div>
       </section>
     </Content>
@@ -418,6 +419,55 @@ function PasswordCard() {
       <div>
         <Button type="submit" loading={busy}>
           Change password
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What the reports of this organisation print, for its administrator who does not run the server. */
+function ReportTextForm() {
+  const settings = useSettings();
+  const save = useSaveReportText();
+  const toast = useToast();
+  const [form, setForm] = useState<ReportText | null>(null);
+  useEffect(() => {
+    if (settings.data) {
+      const { org_name, report_title = "", classification = "" } = settings.data;
+      setForm({ org_name, report_title, classification });
+    }
+  }, [settings.data]);
+  if (!form) return <Skeleton />;
+  const input = (key: keyof ReportText, maxLength: number, required: boolean) => (id: string, help: string | undefined) => (
+    <Input id={id} aria-describedby={help} required={required} maxLength={maxLength} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+  );
+  return (
+    <form
+      className="card stack"
+      id="organisation"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        try {
+          await save.mutateAsync(form);
+          toast.success(t("settingsPage.report_text_saved"));
+        } catch (err) {
+          toast.error(t("settingsPage.report_text_not_saved"), err instanceof Error ? err.message : undefined);
+        }
+      }}
+    >
+      <h2>{t("settingsPage.report_text")}</h2>
+      <Field label={t("settingsPage.organisation_name")} help={t("settingsPage.organisation_name_help")}>
+        {input("org_name", 200, false)}
+      </Field>
+      <div className="g g-2">
+        <Field label={t("settingsPage.report_title")}>{input("report_title", 200, true)}</Field>
+        <Field label={t("settingsPage.classification")} help={t("settingsPage.classification_help")}>
+          {input("classification", 64, true)}
+        </Field>
+      </div>
+      <div>
+        <Button type="submit" loading={save.isPending}>
+          {t("settingsPage.save_report_text")}
         </Button>
       </div>
     </form>

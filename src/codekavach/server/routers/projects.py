@@ -25,7 +25,7 @@ from sqlalchemy.orm import Session
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of, require
 from codekavach.server.db.engine import as_utc
-from codekavach.server.db.models import Project, ScanRow, utcnow
+from codekavach.server.db.models import Project, ProjectMember, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.github import resolved_reference
@@ -78,6 +78,7 @@ def project_json(session: Session, project: Project) -> dict[str, Any]:
         "id": project.id,
         "name": project.name,
         "description": project.description,
+        "restricted": bool(project.restricted),
         "source": {
             "type": project.source_type,
             "path": project.source_path,
@@ -238,13 +239,17 @@ def create_project(
         source_type=body.source.type,
         created_by=principal.user_id,
         tenant_id=principal.tenant_id,
+        restricted=body.restricted,
     )
     _apply_source(project, body.source)
     session.add(project)
     session.flush()
+    if body.restricted:  # whoever makes it goes on seeing it
+        session.add(ProjectMember(project_id=project.id, user_id=principal.user_id))
+        session.flush()
     audit.record(state.db, actor=principal.username, action="project.create",
                  resource=project.id, client=client_of(request),
-                 detail={"source": body.source.type})  # fmt: skip
+                 detail={"source": body.source.type, "restricted": body.restricted})  # fmt: skip
     return project_json(session, project)
 
 
