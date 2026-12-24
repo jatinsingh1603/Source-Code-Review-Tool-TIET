@@ -13,6 +13,8 @@ model can never talk a finding out of existence:
   that side's lines, and a CWE is kept only when every answer of that side named it. When they
   name none in common, the engine's CWE stands;
 * the representative answer, whose words are shown, is the most confident one of the winning side.
+  When it does not name the sanitiser a dismissal rests on, one that another answer of that side
+  names is kept, so that the evidence check still tests it.
 
 ``needs_second_look`` says which outcomes are worth one more request: a dismissal of a finding of
 medium or higher severity, a dismissal that contradicts a taint path without a sanitiser, and any
@@ -85,6 +87,7 @@ def _merged(side: Sequence[LLMVerdict], engine_cwe: Sequence[int]) -> LLMVerdict
     best = _representative(side)
     if len(side) == 1:
         return best
+    named = [item for item in side if item.claimed_sanitiser is not None]
     common = tuple(number for number in best.cwe if all(number in item.cwe for item in side))
     rest = sorted({line for item in side for line in item.cited_lines} - set(best.cited_lines))
     lines = (*best.cited_lines, *rest)[:MAX_CITED_LINES]
@@ -93,6 +96,9 @@ def _merged(side: Sequence[LLMVerdict], engine_cwe: Sequence[int]) -> LLMVerdict
             "cwe": common or tuple(engine_cwe)[:MAX_CWES],
             "cited_lines": tuple(sorted(lines)),
             "confidence": min((item.confidence for item in side), key=_ORDER.index),
+            # one answer that says what a dismissal rests on is enough to have it tested
+            "claimed_sanitiser": best.claimed_sanitiser
+            or (_representative(named).claimed_sanitiser if named else None),
         }
     )
 

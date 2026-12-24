@@ -231,3 +231,22 @@ def test_a_check_that_breaks_down_never_lets_a_dismissal_through(
     check = check_of(finding)
     assert check.problem == "check_failed" and check.dismissal_set_aside
     assert finding.provenance.llm_reviews[0].abstained
+
+
+def test_a_stage_that_breaks_down_never_lets_a_dismissal_through(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def broken(*_: object) -> None:
+        raise RuntimeError("synthetic")
+
+    answer = dismissal("shlex.quote", "shlex.quote(")
+    alone = scan(
+        monkeypatch, tmp_path / "alone", answer, source=PROTECTED, stages=(*VERIFIED[:5], "rate")
+    ).finding()
+    monkeypatch.setattr("codekavach.analysis.verify.stage.VerifyStage.run", broken)
+    done = scan(monkeypatch, tmp_path / "broken", answer, source=PROTECTED)
+    finding = done.finding()
+    assert "verify" in done.outcome.result.failed_stages()
+    assert (finding.confidence, finding.risk) == (alone.confidence, alone.risk)
+    check = check_of(finding)
+    assert check.problem == "check_failed" and check.dismissal_set_aside

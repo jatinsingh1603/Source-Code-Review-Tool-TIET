@@ -81,7 +81,7 @@ from codekavach.core.notices import (
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import LLM_OUTPUT_INVALID, guard_extra, guard_item
-from codekavach.core.pipeline.result import gaps
+from codekavach.core.pipeline.result import failed_stages, gaps
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
 from codekavach.core.store.usage import replace_notice, write_review
@@ -112,6 +112,7 @@ RATE_FAILED: Final = "rate_failed"
 NATIVE_ENGINES: Final = "codekavach"
 """The engine names of this product start with it; every other engine is a third party's."""
 OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
+VERIFY_STAGE: Final = "verify"
 MAX_SHOWN_EXAMPLE: Final = 3500  # with the longest guidance it still fits a finding's remediation
 
 
@@ -136,6 +137,17 @@ def _checks(ctx: RunContext) -> dict[str, EvidenceCheck]:
         return {}
     items = ctx.artefacts.get_list(keys.VERDICT_CHECKS, VerdictCheck)
     return {str(item.candidate_id): item.check for item in items}
+
+
+def _unchecked(verdict: RestoredVerdict | None) -> EvidenceCheck | None:
+    """What stands for the check of ``verdict`` when the verify stage broke down.
+
+    An error must not be a way to rank a finding lower, so a dismissal nobody could test is set
+    aside, as the stage itself does when the check of one answer fails.
+    """
+    if verdict is None or verdict.is_vulnerable is not False:
+        return None
+    return EvidenceCheck(rationale="unsupported", problem="check_failed", dismissal_set_aside=True)
 
 
 def remediation_text(verdict: RestoredVerdict, check: EvidenceCheck | None) -> str:
@@ -810,21 +822,24 @@ class RateStage:
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         verdicts = _restored(ctx)
         checks = _checks(ctx)
+        broken = VERIFY_STAGE in failed_stages(ctx.stage_runs())
         decisions = _decisions(ctx)
         cache: dict[str, RawCode | None] = {}
         rater = Rater(ctx.config)
         findings: list[Finding] = []
         for candidate in candidates:
             ctx.check_cancelled()
+            verdict = verdicts.get(str(candidate.id))
+            check = checks.get(str(candidate.id)) or (_unchecked(verdict) if broken else None)
             with guard_item(ctx, str(candidate.id), RATE_FAILED):
                 findings.append(
                     build_finding(
                         ctx,
                         candidate,
-                        verdicts.get(str(candidate.id)),
+                        verdict,
                         cache=cache,
                         rater=rater,
-                        check=checks.get(str(candidate.id)),
+                        check=check,
                         decision=decisions.get(str(candidate.id)),
                     )
                 )

@@ -117,6 +117,17 @@ def test_a_repeated_dismissal_stands_only_with_a_cited_line() -> None:
     assert refused.consensus.second_look == "unsupported"
 
 
+@pytest.mark.parametrize("names_it", [0, 1])
+def test_what_a_repeated_dismissal_rests_on_is_kept_whoever_named_it(names_it: int) -> None:
+    script = [answer(False, "medium"), answer(False, "medium")]
+    script[names_it] |= {"sanitiser": "fn_1", "sanitiser_line": 1}
+    script[1 - names_it]["confidence"] = "high"  # the answer whose words are shown names nothing
+    outcome, _, _ = review(script)
+    assert outcome.decision is False and outcome.verdict is not None
+    claim = outcome.verdict.claimed_sanitiser
+    assert claim is not None and (claim.name, claim.line) == ("fn_1", 1)
+
+
 def test_a_confident_confirmation_costs_one_request() -> None:
     outcome, session, _ = review([answer(True)])
     assert len(session.bodies) == 1 and outcome.decision is True

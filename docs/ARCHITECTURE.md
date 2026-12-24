@@ -270,7 +270,7 @@ With `authz` in `llm.tasks` the model is also asked about routes whose guard the
 
 **Is the flaw gone from the corrected code?** The rule that reported the finding runs on the example, in memory, under the limits of the analysis. The result is one of three sentences: the same rule no longer fires on this example, the same flaw is still present (the example is then left out), or it could not be checked, with the reason. No wording claims that a correction is right.
 
-The result is the artefact `verdicts.checks` and, on the finding, `provenance.llm_reviews[].check`. When the stage fails as a whole, the finding is rated as if it had not run.
+The result is the artefact `verdicts.checks` and, on the finding, `provenance.llm_reviews[].check`. When the stage fails as a whole, every dismissal is set aside and everything else is rated as if it had not run.
 
 ## 8. Risk rating and reporting
 

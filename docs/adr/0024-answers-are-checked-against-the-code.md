@@ -27,7 +27,7 @@ A dismissal lowers the confidence of a finding, and the finding moves down the l
 
 ## Decision outcome
 
-**The stage.** `verify` is in the default pipeline order after `restore`. It needs the candidates and reads the restored answers, the files and the disclosed slices. It publishes `verdicts.checks` and changes no answer. When it fails as a whole the scan goes on and the findings are rated without it. It is left out when `llm.enabled` is false. A person may skip it with `scan.skip_stages`; the configuration of a scanned project may not (ADR-0006).
+**The stage.** `verify` is in the default pipeline order after `restore`. It needs the candidates and reads the restored answers, the files and the disclosed slices. It publishes `verdicts.checks` and changes no answer. When it fails as a whole the scan goes on: every dismissal is then set aside, because an error must not be a way to rank a finding lower, and the rest is rated without it. It is left out when `llm.enabled` is false. A person may skip it with `scan.skip_stages`; the configuration of a scanned project may not (ADR-0006).
 
 **What the model is asked for.** The triage and review prompts have two more fields: the name of the sanitiser or guard that a dismissal rests on, and its line. The corrected code and its language are fields of their own instead of a part of the remediation text. An example that contains a stand-in the model was not given is dropped as a whole.
 
