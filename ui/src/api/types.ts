@@ -436,18 +436,27 @@ export interface FindingPatch {
   risk_expires_on?: string | null;
 }
 
-/** `POST /findings/bulk`: one status for up to 200 findings, all or nothing. */
+/** Somebody a finding may be assigned to (`GET /users/assignable`). */
+export interface AssignableUser {
+  username: string;
+  display_name: string;
+}
+
+/** `POST /findings/bulk`: one status (with a reason) or one assignee for up to 200 findings, all or nothing. */
 export interface BulkTriageBody {
   ids: string[];
-  status: FindingStatus;
-  comment: string;
+  status?: FindingStatus;
+  /** A user name; empty takes the assignment away. */
+  assignee?: string;
+  comment?: string;
   risk_expires_on?: string | null;
 }
 
 export interface BulkTriageResult {
   requested: number;
   changed: number;
-  status: FindingStatus;
+  status: FindingStatus | null;
+  assignee?: string | null;
 }
 
 export interface FindingHistoryEntry {

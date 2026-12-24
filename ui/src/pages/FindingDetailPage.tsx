@@ -9,6 +9,7 @@ import {
   useProviders,
   useReviewFinding,
   useSettings,
+  useAssignableUsers,
   useUsers,
 } from "@/api/queries";
 import {
@@ -170,7 +171,9 @@ export default function FindingDetailPage() {
     reviews.find((r) => r.ledger_seq !== null && r.ledger_seq !== undefined)?.ledger_seq ?? null;
   const ledger = useLedgerEntry(f?.scan_id, seq);
   const patch = usePatchFinding();
-  const users = useUsers().data;
+  const assignable = useAssignableUsers().data;
+  // An administrator's list also names people whose account is closed; the history may hold them.
+  const users: Person[] | undefined = useUsers().data ?? assignable;
   const { can } = useSession();
   const toast = useToast();
   const [dialog, setDialog] = useState<null | "assign" | "suppress" | "false_positive" | "sync">(null);
@@ -296,7 +299,7 @@ export default function FindingDetailPage() {
     taint.find((t) => t.kind === "sink" && t.path === f.evidence?.code?.path)?.line ?? loc?.line;
   const srcLine = taint.find((t) => t.kind === "source" && t.path === f.evidence?.code?.path)?.line;
   const assigneeName = f.assignee
-    ? users?.find((u) => u.username === f.assignee || u.id === f.assignee)?.display_name ||
+    ? users?.find((u) => u.username === f.assignee)?.display_name ||
       f.assignee
     : null;
 
@@ -870,11 +873,10 @@ export default function FindingDetailPage() {
       <AssignDialog
         open={dialog === "assign"}
         onClose={() => setDialog(null)}
-        users={users?.map((u) => ({ id: u.username, name: u.display_name || u.username })) ?? []}
         busy={patch.isPending}
         onAssign={(a) => {
           const who = users?.find((u) => u.username === a);
-          doPatch({ assignee: a }, `Assigned to ${who?.display_name || a}`);
+          doPatch({ assignee: a }, a ? `Assigned to ${who?.display_name || a}` : t("findingDetailPage.unassigned"));
           setDialog(null);
         }}
       />
@@ -921,10 +923,12 @@ function Pair({ k, children }: { k: string; children: ReactNode }) {
   );
 }
 
+type Person = { username: string; display_name?: string | null };
+
 /** A user's display name for a username or id in the history ("admin" → "Administrator"). */
-function personName(who: string | null | undefined, users?: { id: string; username: string; display_name?: string | null }[] | null): string {
+function personName(who: string | null | undefined, users?: Person[] | null): string {
   if (!who) return "someone";
-  const u = users?.find((x) => x.id === who || x.username === who);
+  const u = users?.find((x) => x.username === who);
   return u?.display_name || who;
 }
 
@@ -937,7 +941,7 @@ function describe(
     comment?: string | null;
     assignee?: string | null;
   },
-  users?: { id: string; username: string; display_name?: string | null }[] | null,
+  users?: Person[] | null,
 ): string {
   if (h.to_status && h.to_status !== h.from_status) {
     return `changed status ${h.from_status ? `from ${STATUS_LABEL[h.from_status as FindingStatus] ?? h.from_status} ` : ""}to ${STATUS_LABEL[h.to_status as FindingStatus] ?? h.to_status}`;
@@ -948,7 +952,7 @@ function describe(
     return h.assignee ? `kept the assignment to ${personName(h.assignee, users)}` : "kept the reviewer's decision";
   if (h.action === "assign") {
     if (h.assignee && h.assignee === h.actor) return "took this finding";
-    return `assigned to ${personName(h.assignee, users)}`;
+    return h.assignee ? `assigned to ${personName(h.assignee, users)}` : "took the assignment away";
   }
   if (h.action === "llm_review") return "asked the model";
   if (h.comment) return "commented";

@@ -31,7 +31,7 @@ from codekavach.server.db.tenancy import (
     memberships_of,
 )
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.rbac import Permission, held
+from codekavach.server.rbac import Permission, Role, held, permitted
 
 
 def user_json(user: User, *, role: str, tenant_id: str) -> dict[str, Any]:
@@ -85,6 +85,27 @@ def listed_json(session: Session, principal: Principal) -> list[dict[str, Any]]:
             continue
         rows.append(_account_json(user, rows_of, principal))
     return rows
+
+
+def assignable_users(session: Session, principal: Principal) -> list[User]:
+    """Who a finding of the acting organisation may be given to, by user name.
+
+    Its members whose account is active and whose role there may triage; nobody else could act on
+    the finding, or even open it.
+    """
+    roles = [role.value for role in Role if permitted(role.value, Permission.finding_triage)]
+    return list(
+        session.scalars(
+            select(User)
+            .join(Membership, Membership.user_id == User.id)
+            .where(
+                Membership.tenant_id == principal.tenant_id,
+                Membership.role.in_(roles),
+                User.active.is_(True),
+            )
+            .order_by(User.username)
+        )
+    )
 
 
 def account_json(session: Session, user: User, principal: Principal) -> dict[str, Any]:

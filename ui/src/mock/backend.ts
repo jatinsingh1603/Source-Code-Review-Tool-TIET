@@ -683,6 +683,13 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     }
   }
 
+  if (a === "findings" && b === "bulk") {
+    requireRole("admin", "auditor", "developer");
+    const { ids, ...patch } = body as { ids: string[] };
+    for (const id of ids) await handle("PATCH", `/findings/${id}`, { body: patch });
+    return { requested: ids.length, changed: ids.length };
+  }
+
   if (a === "findings" && b) {
     const all = allFindings();
     const f = all.find((x) => x.id === b) ?? err(404, "not_found", "Finding not found.");
@@ -761,6 +768,15 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       state.policy = toml;
     }
     return delay({ toml: state.policy, parsed: { policy: { default_level: "L3" } } });
+  }
+
+  if (a === "users" && b === "assignable") {
+    requireRole("admin", "auditor", "developer");
+    return delay(
+      state.users
+        .filter((u) => u.active !== false && u.role !== "viewer")
+        .map((u) => ({ username: u.username, display_name: u.display_name || u.username })),
+    );
   }
 
   if (a === "users") {

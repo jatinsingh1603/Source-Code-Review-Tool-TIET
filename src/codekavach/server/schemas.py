@@ -79,11 +79,14 @@ class FindingPatch(_Body):
 
 
 class BulkTriage(_Body):
-    """``POST /findings/bulk``: one status for up to 200 findings, with a reason."""
+    """``POST /findings/bulk``: one status, one assignee or both for up to 200 findings."""
 
     ids: list[str] = Field(min_length=1, max_length=200)
-    status: StatusName
-    comment: str = Field(default="", max_length=4000)  # empty is refused with reason_required
+    status: StatusName | None = None
+    # A user name of the organisation; empty takes the assignment away.
+    assignee: str | None = Field(default=None, max_length=64)
+    # Needed with a status: empty is then refused with reason_required.
+    comment: str = Field(default="", max_length=4000)
     risk_expires_on: date | None = None
 
 

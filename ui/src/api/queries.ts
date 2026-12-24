@@ -153,6 +153,12 @@ export const useUsers = () => {
   return useQuery({ queryKey: qk.users, queryFn: endpoints.users, retry: false, enabled: allowed });
 };
 
+/** Who a finding may be assigned to; only those who triage may ask. */
+export const useAssignableUsers = () => {
+  const allowed = useCan("findings:triage");
+  return useQuery({ queryKey: [...qk.users, "assignable"], queryFn: endpoints.assignableUsers, retry: false, enabled: allowed });
+};
+
 // ---- mutations -----------------------------------------------------------
 
 export function useCreateProject() {

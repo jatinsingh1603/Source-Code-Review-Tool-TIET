@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { t } from "@/i18n";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { qk, useFindings, useUsers } from "@/api/queries";
+import { qk, useAssignableUsers, useFindings } from "@/api/queries";
 import { endpoints, fetchReport, saveBlob } from "@/api/endpoints";
-import type { Finding, FindingPatch, SavedView, Severity } from "@/api/types";
+import type { BulkTriageBody, Finding, SavedView, Severity } from "@/api/types";
 import { useSelectedScan } from "@/app/useSelectedScan";
 import { useSession } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
@@ -168,7 +168,7 @@ export default function FindingsPage() {
   const olderScan = !!scan && !!newest && scan.status === "completed" && newest.id !== scan.id;
   const { user, can } = useSession();
   const { current } = useCurrentProject();
-  const users = useUsers().data;
+  const users = useAssignableUsers().data;
   const toast = useToast();
   const qc = useQueryClient();
   const [q, setQ] = useState(params.get("q") ?? "");
@@ -372,34 +372,25 @@ export default function FindingsPage() {
     { id: "all", label: "All", title: "Every finding of this scan, whatever its status" },
   ];
 
-  const patchAll = async (patch: FindingPatch, done: string) => {
+  const patchAll = async (patch: Omit<BulkTriageBody, "ids">, done: string) => {
     setBusy(true);
     const ids = [...selected];
     let failed = 0;
-    if (patch.status && patch.comment) {
-      // A status with a reason goes through the bulk route, which changes all
-      // of a chunk or none of it, so a triage is never left half done.
-      for (let i = 0; i < ids.length; i += BULK_CHUNK) {
-        const chunk = ids.slice(i, i + BULK_CHUNK);
-        try {
-          await endpoints.bulkTriage({
-            ids: chunk,
-            status: patch.status,
-            comment: patch.comment,
-            ...(patch.risk_expires_on ? { risk_expires_on: patch.risk_expires_on } : {}),
-          });
-        } catch {
-          failed += chunk.length;
-        }
+    let reason = "";
+    // The bulk route changes all of a chunk or none of it, so a triage is never left half done.
+    for (let i = 0; i < ids.length; i += BULK_CHUNK) {
+      const chunk = ids.slice(i, i + BULK_CHUNK);
+      try {
+        await endpoints.bulkTriage({ ids: chunk, ...patch });
+      } catch (e) {
+        failed += chunk.length;
+        reason = e instanceof Error ? ` ${e.message}` : "";
       }
-    } else {
-      const res = await Promise.allSettled(ids.map((id) => endpoints.patchFinding(id, patch)));
-      failed = res.filter((r) => r.status === "rejected").length;
     }
     setBusy(false);
     void qc.invalidateQueries({ queryKey: qk.findingsAll });
     void qc.invalidateQueries({ queryKey: qk.stats });
-    if (failed) toast.error("Some updates failed", `${ids.length - failed} updated, ${failed} failed.`);
+    if (failed) toast.error("Some updates failed", `${ids.length - failed} updated, ${failed} failed.${reason}`);
     else toast.success("Findings updated", `${ids.length} ${done}.`);
     setSelected(new Set());
     setDialog(null);
@@ -719,7 +710,7 @@ export default function FindingsPage() {
                       <td>
                         {f.assignee ? (
                           <span title={f.assignee}>
-                            <Avatar name={users?.find((u) => u.id === f.assignee || u.username === f.assignee)?.display_name ?? f.assignee} size="sm" />
+                            <Avatar name={users?.find((u) => u.username === f.assignee)?.display_name ?? f.assignee} size="sm" />
                           </span>
                         ) : (
                           <span className="faint sm">{t("findingsPage.unassigned")}</span>
@@ -775,11 +766,10 @@ export default function FindingsPage() {
       <AssignDialog
         open={dialog === "assign"}
         onClose={() => setDialog(null)}
-        users={users?.map((u) => ({ id: u.username, name: u.display_name || u.username })) ?? []}
         busy={busy}
         onAssign={(a) => {
           const name = users?.find((u) => u.username === a)?.display_name || a;
-          void patchAll({ assignee: a }, `assigned to ${name}`);
+          void patchAll({ assignee: a }, a ? `assigned to ${name}` : t("findingsPage.now_unassigned"));
         }}
       />
       {dialog === "suppress" && (
@@ -823,19 +813,22 @@ export default function FindingsPage() {
   );
 }
 
+/** Not a user name: the server allows no space in one. */
+const NOBODY = " ";
+
 export function AssignDialog({
   open,
   onClose,
-  users,
   busy,
   onAssign,
 }: {
   open: boolean;
   onClose: () => void;
-  users: { id: string; name: string }[];
   busy?: boolean;
+  /** Gets a user name, or an empty text to take the assignment away. */
   onAssign: (assignee: string) => void;
 }) {
+  const people = useAssignableUsers();
   const [v, setV] = useState("");
   return (
     <Dialog
@@ -847,27 +840,25 @@ export function AssignDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={!v.trim()} loading={busy} onClick={() => onAssign(v.trim())}>
-            Assign
+          <Button variant="primary" disabled={!v} loading={busy} onClick={() => onAssign(v === NOBODY ? "" : v)}>
+            {v === NOBODY ? t("findingsPage.unassign") : t("findingsPage.assign")}
           </Button>
         </>
       }
     >
-      <Field label={t("findingsPage.assignee")} help={users.length ? undefined : "Enter a username."}>
-        {(id, d) =>
-          users.length ? (
-            <select id={id} aria-describedby={d} className="inp" value={v} onChange={(e) => setV(e.target.value)}>
-              <option value="">{t("findingsPage.choose_a_person")}</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <Input id={id} aria-describedby={d} value={v} onChange={(e) => setV(e.target.value)} />
-          )
-        }
+      {people.isError && <ErrorBanner what={t("findingsPage.reviewers_not_loaded")} error={people.error} onRetry={() => void people.refetch()} />}
+      <Field label={t("findingsPage.assignee")} help={t("findingsPage.who_can_be_assigned")}>
+        {(id, d) => (
+          <select id={id} aria-describedby={d} className="inp" value={v} disabled={!people.data} onChange={(e) => setV(e.target.value)}>
+            <option value="">{people.isLoading ? t("findingsPage.loading_reviewers") : t("findingsPage.choose_a_person")}</option>
+            {(people.data ?? []).map((u) => (
+              <option key={u.username} value={u.username}>
+                {u.display_name === u.username ? u.username : `${u.display_name} (${u.username})`}
+              </option>
+            ))}
+            <option value={NOBODY}>{t("findingsPage.nobody")}</option>
+          </select>
+        )}
       </Field>
     </Dialog>
   );

@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from codekavach.server import audit
+from codekavach.server.accounts import assignable_users
 from codekavach.server.auth.dependencies import (
     Principal,
     SessionDep,
@@ -272,6 +273,23 @@ def check_decision(
         raise ApiError(400, "reason_required", "accepting a risk until a date needs a reason")
 
 
+@router.get("/users/assignable")
+def list_assignable(session: SessionDep, principal: Principal = TriageDep) -> list[dict[str, Any]]:
+    """The people a finding may be assigned to: user name and display name, nothing else."""
+    return [
+        {"username": user.username, "display_name": user.full_name or user.username}
+        for user in assignable_users(session, principal)
+    ]
+
+
+def _check_assignee(session: Session, principal: Principal, name: str | None) -> None:
+    """Refuse an assignee who could not act on the finding (empty means nobody)."""
+    if name and name not in {user.username for user in assignable_users(session, principal)}:
+        raise ApiError(400, "unknown_assignee",
+                       "the assignee is not an active reviewer of this organisation",
+                       hint="GET /users/assignable lists the user names")  # fmt: skip
+
+
 @router.post("/findings/bulk")
 def bulk_triage(
     body: BulkTriage,
@@ -280,15 +298,18 @@ def bulk_triage(
     session: SessionDep,
     principal: Principal = TriageDep,
 ) -> dict[str, Any]:
-    """Give up to 200 findings one status, with a reason; all or nothing.
+    """Give up to 200 findings one status, with a reason, or one assignee; all or nothing.
 
     An identifier that is unknown or belongs to another tenant fails the whole request with 404
     before anything changes, so a partial triage is never left behind.
     """
-    if not body.comment.strip():
+    if body.status is None and body.assignee is None:
+        raise ApiError(400, "empty_patch", "give a status or an assignee")
+    if body.status is not None and not body.comment.strip():
         raise ApiError(400, "reason_required", "a bulk status change needs a reason",
                        hint="send it as comment")  # fmt: skip
     check_decision(body.status, body.risk_expires_on, body.comment)
+    _check_assignee(session, principal, body.assignee)
     ids = list(dict.fromkeys(body.ids))
     rows = {
         row.id: row for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(ids)))
@@ -301,17 +322,27 @@ def bulk_triage(
     now = utcnow()
     for fid in ids:
         row = rows[fid]
-        # A finding that is accepted already takes the new end date with the new reason.
-        if row.status == body.status and row.risk_expires_on == body.risk_expires_on:
-            continue
         previous = row.status
-        row.status = body.status
-        row.risk_expires_on = body.risk_expires_on
+        # A finding that is accepted already takes the new end date with the new reason.
+        decided = body.status is not None and (row.status, row.risk_expires_on) != (
+            body.status,
+            body.risk_expires_on,
+        )
+        assigned = body.assignee is not None and body.assignee != (row.assignee or "")
+        if not decided and not assigned:
+            continue
+        if decided and body.status is not None:
+            row.status = body.status
+            row.risk_expires_on = body.risk_expires_on
+        if assigned:
+            row.assignee = body.assignee or None
         row.updated_at = now
-        session.add(FindingEvent(finding_id=fid, actor=principal.username, action="status",
-                                 from_status=previous, to_status=body.status,
-                                 assignee=row.assignee, comment=body.comment))  # fmt: skip
-        if body.status != previous:
+        session.add(FindingEvent(finding_id=fid, actor=principal.username,
+                                 action="status" if decided else "assign",
+                                 from_status=previous, to_status=row.status,
+                                 assignee=row.assignee, comment=body.comment or None),
+                    )  # fmt: skip
+        if row.status != previous:
             # Reports show the status only, so only a status change makes them stale.
             touched.add(row.scan_id)
         changed += 1
@@ -319,10 +350,13 @@ def bulk_triage(
         scan = session.get(ScanRow, scan_id)
         if scan is not None:
             scan.triage_updated_at = now
-    audit.record(state.db, actor=principal.username, action="finding.bulk_status",
+    audit.record(state.db, actor=principal.username,
+                 action="finding.bulk_status" if body.status is not None else "finding.bulk_assign",
                  resource=f"{len(ids)} findings", client=client_of(request),
-                 detail={"to": body.status, "changed": changed, "requested": len(ids)})  # fmt: skip
-    return {"requested": len(ids), "changed": changed, "status": body.status}
+                 detail={"to": body.status, "assignee": body.assignee, "changed": changed,
+                         "requested": len(ids)})  # fmt: skip
+    return {"requested": len(ids), "changed": changed, "status": body.status,
+            "assignee": body.assignee}  # fmt: skip
 
 
 @router.patch("/findings/{finding_id}")
@@ -341,6 +375,8 @@ def patch_finding(
     if body.status is None and body.comment is None and body.assignee is None:
         raise ApiError(400, "empty_patch", "give a status, an assignee or a comment")
     check_decision(body.status, body.risk_expires_on, body.comment, current=row.status)
+    if body.assignee != row.assignee:
+        _check_assignee(session, principal, body.assignee)
     previous = row.status
     action = "comment"
     if body.status is not None and body.status != row.status:

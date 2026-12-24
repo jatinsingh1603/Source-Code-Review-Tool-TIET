@@ -1,0 +1,1 @@
+Findings are assigned by choosing a reviewer from a list that everybody who triages can see, and the server refuses an assignee who does not exist, is disabled, may not triage or belongs to another organisation. Several findings are assigned in one step, and an assignment can be taken away.
