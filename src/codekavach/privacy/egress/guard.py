@@ -332,6 +332,20 @@ def mask_envelope_values(body: bytes, task: str | None) -> bytes:
     return re.sub(rf':( ?)"(?:{names})"'.encode(), rb':\1"null"', body)
 
 
+def _contains(body: bytes, part: bytes) -> bool:
+    """``part in body``, without preparing a search for a needle as long as the body.
+
+    The first bytes of the payload are found first and the rest is compared there. A text that
+    starts the same way in many places goes to the ordinary search, which stays linear.
+    """
+    at = -1
+    for _ in range(4):
+        at = body.find(part[:64], at + 1)
+        if at < 0 or body.startswith(part, at):
+            return at >= 0
+    return part in body
+
+
 def payload_in_body(body: bytes, meta: EgressMeta, payload_text: str | None) -> bool:
     """True when the body really contains the payload that ``meta.payload_hash`` names.
 
@@ -343,10 +357,11 @@ def payload_in_body(body: bytes, meta: EgressMeta, payload_text: str | None) -> 
     raw = payload_text.encode("utf-8")
     if sha256_hex(raw) != meta.payload_hash:
         return False
-    if raw in body:
+    if _contains(body, raw):
         return True
     for ensure_ascii in (False, True):
-        if json.dumps(payload_text, ensure_ascii=ensure_ascii)[1:-1].encode("utf-8") in body:
+        escaped = json.dumps(payload_text, ensure_ascii=ensure_ascii)[1:-1].encode("utf-8")
+        if _contains(body, escaped):
             return True
     return False
 

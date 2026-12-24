@@ -8,6 +8,7 @@ generated text. And the runner's handling of a prefilter that says no, or that r
 with a spy.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -238,3 +239,10 @@ def test_only_an_exact_false_skips_a_detector() -> None:
     answers: tuple[object, ...] = (None, 0, "", [])
     for answer in answers:
         assert run(Spy("spy.odd", answer)) == (1, 1)  # a plugin's slip never hides a value
+
+
+@given(st.text(alphabet="0123456789 ab\u0660\u0661-\n", max_size=40))
+def test_the_longest_number_counts_every_decimal_digit(text: str) -> None:
+    longest = max((len(run) for run in re.findall(r"\d+", text)), default=0)
+    assert TextFacts(text).longest_number == longest
+    assert Needs(digits=3).met(TextFacts(text)) == (longest >= 3)

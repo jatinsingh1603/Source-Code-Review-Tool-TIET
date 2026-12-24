@@ -102,6 +102,7 @@ SCANNER_IDS: Final = (
 )
 _PATH: Final = "request-body"
 _WORD: Final = re.compile(r"[\w$]+")
+_WORD_CHARS: Final = "".join(chr(n) if _WORD.fullmatch(chr(n)) else " " for n in range(128))
 _TOKEN: Final = re.compile(
     "(?:" + "|".join(kind.value for kind in PseudonymKind) + r")_[0-9]+(?:_[a-z]+)?"
 )
@@ -122,6 +123,11 @@ _PLACEHOLDER_WORDS: Final = frozenset(
     {kind.value.casefold() for kind in PlaceholderKind}
     | {word.casefold() for words in VOCABULARY.values() for word in words}
 )
+
+
+def _words(text: str) -> list[str]:
+    """``_WORD.findall(text)``; for a text of ASCII characters only, several times faster."""
+    return text.translate(_WORD_CHARS).split() if text.isascii() else _WORD.findall(text)
 
 
 def _hit(scanner_id: str, code: str, count: int, first: int) -> tuple[LeakHit, ...]:
@@ -261,7 +267,7 @@ class OriginalMatcher:
         count, first = 0, -1
         if self._words is not None:
             positions: dict[str, int] = {}
-            for run, times in Counter(_WORD.findall(text)).items():
+            for run, times in Counter(_words(text)).items():
                 if self._public_run is not None and self._public_run(run):
                     continue
                 whole_only = run in self._tool_words

@@ -53,7 +53,7 @@ _DATA_FILES: Final[Mapping[Language, str]] = {
     Language.CPP: "cpp.toml",
 }
 _PACKAGE_KINDS: Final = frozenset({"stdlib", "third_party", "pseudo", "builtin"})
-_QUOTED_PATH: Final = re.compile(r"""(?<=["'`])[\w@.-]+(?:/[\w@.~-]+)*(?=\\?["'`])""")
+_QUOTED_PATH: Final = re.compile(r"""(["'`])([\w@.-]+(?:/[\w@.~-]+)*)(?=\\?["'`])""")
 
 
 def blank_public_specifiers(text: str, packages: Collection[str]) -> str:
@@ -67,11 +67,12 @@ def blank_public_specifiers(text: str, packages: Collection[str]) -> str:
     hosts = public_hosts(packages)
 
     def blank(match: re.Match[str]) -> str:
-        parts = match.group(0).split("/")
+        quote, path = match.groups()
+        parts = path.split("/")
         for count in range(len(parts), 0, -1):
             known = "/".join(parts[:count])
             if known in packages or (count == 1 and len(parts) > 1 and known in hosts):
-                return " " * len(known) + match.group(0)[len(known) :]
+                return f"{quote}{' ' * len(known)}{path[len(known) :]}"
         return match.group(0)
 
     return _QUOTED_PATH.sub(blank, text)

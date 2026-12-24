@@ -578,36 +578,36 @@ def formats_for(locales: Collection[str]) -> tuple[PiiFormat, ...]:
 # assertions removed. A format without an entry needs nothing and always runs.
 # tests/unit/privacy/test_prefilter.py compares the spans with and without these conditions.
 NEEDS: Final[dict[str, Needs]] = {
-    "aadhaar_number": Needs(core=r"[2-9]\d{3}[ \-]?\d{4}[ \-]?\d{4}"),
-    "pan_number": Needs(core=r"\d{4}[A-Z]"),  # the tail of the pattern: it starts at a digit
+    "aadhaar_number": Needs(digits=4, core=r"[2-9]\d{3}[ \-]?\d{4}[ \-]?\d{4}"),
+    "pan_number": Needs(digits=4, core=r"\d{4}[A-Z]"),  # the tail of the pattern
     "ifsc_code": Needs(chars=("0",), core=r"[A-Z]{4}0[A-Z0-9]{6}"),
     "upi_id": Needs(chars=("@",)),
-    "indian_mobile": Needs(core=r"[6-9]\d{4}"),  # both alternatives start so
-    "gstin": Needs(core=r"\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]"),  # the tail of the pattern
+    "indian_mobile": Needs(digits=5, core=r"[6-9]\d{4}"),  # both alternatives start so
+    "gstin": Needs(digits=4, core=r"\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]"),  # the tail of the pattern
     "email": Needs(chars=("@",)),
     "phone_intl": Needs(core=r"\+[1-9](?:[ \-]?\d){6,14}"),
     "credit_card": Needs(core=r"\d(?:[ \-]?\d){12,18}"),
-    "iban": Needs(core=r"\d{2}(?:[ \-]?[A-Z0-9]{4}){2}"),  # the part after the country code
+    "iban": Needs(digits=2, core=r"\d{2}(?:[ \-]?[A-Z0-9]{4}){2}"),  # after the country code
     "ipv4": Needs(core=r"\d\.\d{1,3}\.\d{1,3}\.\d"),  # four octets: a digit, dot, ... dot, a digit
     "ipv6": Needs(core=r":[0-9A-Fa-f]{0,4}:"),  # two groups end in a colon
     "mac_address": Needs(core=r"[:\-][0-9A-Fa-f]{2}[:\-]"),  # a separator, two digits, the same
     "date_of_birth": Needs(words=("dob", "birth")),  # name_words: birth, birthdate, birthday, dob
     "passport_number": Needs(words=("passport",)),  # name_words: passport
-    "voter_id": Needs(words=("epic", "vote", "elect"), core=r"[A-Z]{3}\d{7}"),
+    "voter_id": Needs(words=("epic", "vote", "elect"), digits=7, core=r"[A-Z]{3}\d{7}"),
     "driving_licence": Needs(words=("dl", "driv", "licen"), core=r"[A-Z]{2}[ \-]?\d{2}"),
     "vehicle_registration": Needs(
         words=("vehicle", "reg", "rc", "rto", "plate", "car", "bike"), core=r"\d[ \-]?[A-Z]"
     ),
-    "abha_number": Needs(words=("abha", "abdm", "ndhm", "health"), core=r"\d{4}"),
-    "aadhaar_vid": Needs(words=("vid", "virtual", "aadha", "uidai"), core=r"\d{4}"),
-    "uan": Needs(words=("uan", "epf", "provident", "universal"), core=r"\d{4}"),
-    "tan_number": Needs(core=r"[A-Z]{4}\d{5}[A-Z]"),
-    "cin": Needs(core=r"[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}"),
+    "abha_number": Needs(words=("abha", "abdm", "ndhm", "health"), digits=4),
+    "aadhaar_vid": Needs(words=("vid", "virtual", "aadha", "uidai"), digits=4),
+    "uan": Needs(words=("uan", "epf", "provident", "universal"), digits=4),
+    "tan_number": Needs(digits=5, core=r"[A-Z]{4}\d{5}[A-Z]"),
+    "cin": Needs(digits=6, core=r"[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}"),
     "bank_account_number": Needs(core=r"\d(?:[ \-]?\d){8}"),
     "us_ssn": Needs(core=r"\d{3}[ .\-]?\d{2}[ .\-]?\d{4}"),
-    "uk_nino": Needs(core=r"\d{2} ?\d{2} ?\d{2} ?[A-Da-d]"),
+    "uk_nino": Needs(digits=2, core=r"\d{2} ?\d{2} ?\d{2} ?[A-Da-d]"),
     "nhs_number": Needs(words=("nhs",)),
-    "sg_nric": Needs(core=r"[STFGM]\d{7}[A-Z]"),
+    "sg_nric": Needs(digits=7, core=r"[STFGM]\d{7}[A-Z]"),
     "au_tfn": Needs(words=("tfn", "file")),
     "ca_sin": Needs(words=("sin", "insurance", "nas")),
     "br_cpf": Needs(core=r"\d{3}\.?\d{3}\.?\d{3}-?\d{2}"),

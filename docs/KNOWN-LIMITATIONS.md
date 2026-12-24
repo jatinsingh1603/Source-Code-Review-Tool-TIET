@@ -227,6 +227,10 @@ Not fixed:
   of the sample project (63 findings, 141 pages) needs about half a minute on a laptop, and somebody
   who asks for another scan's PDF meanwhile waits for it; the dashboard says so. Any role with
   `report:read` (a viewer included) can queue one render per scan and format.
+- **The PDF of a very large report takes minutes (low).** The PDF engine lays out about two pages
+  per finding at a constant speed. 500 findings took 405 s of processor time on a busy laptop, about
+  1,000 pages, against a budget of 25 s (`tests/perf/test_report_budget.py`), so that budget is not
+  met. The HTML report holds the same findings and took 1.7 s on the same machine.
 - **A viewer can read the privacy attestation but not the ledger (informational).** The
   attestation download needs `report:read`, the ledger pages need `privacy:read_ledger`; the
   attestation is the summary the report also prints.

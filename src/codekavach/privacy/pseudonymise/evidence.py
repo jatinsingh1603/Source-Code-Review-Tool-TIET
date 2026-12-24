@@ -31,7 +31,7 @@ SHORT_STRINGS_FILE: Final = "short_strings.toml"
 Where = Literal["any", "code", "unnamed", "network"]
 _MAX_PORT: Final = 65535
 _PORT_SUFFIX: Final = re.compile(r":(\d{1,5})$")
-_QUOTED: Final = re.compile(r"""(?<=["'`])[^"'`\\\n]{1,64}(?=\\?["'`])""")
+_QUOTED: Final = re.compile(r"""(["'`])([^"'`\\\n]{1,64})(?=\\?["'`])""")
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,9 +182,9 @@ def blank_security_strings(text: str) -> str:
     blanked: dict[str, str] = {}  # the same literal often stands many times
 
     def blank(match: re.Match[str]) -> str:
-        literal = match.group(0)
+        quote, literal = match.groups()
         if literal not in blanked:
             blanked[literal] = " " * len(literal) if is_security_string(literal) else literal
-        return blanked[literal]
+        return f"{quote}{blanked[literal]}"
 
     return _QUOTED.sub(blank, text)

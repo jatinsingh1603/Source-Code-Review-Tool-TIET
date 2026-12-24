@@ -28,16 +28,18 @@ from typing import Final
 from codekavach.privacy.detect.safe_regex import safe_compile
 
 _NO_FLAGS: Final = 0
+_ASCII_DIGITS: Final = "".join(chr(n) if chr(n).isdigit() else " " for n in range(128))
 
 
 class TextFacts:
     """The text of one detection and its lower-cased copy, made when first asked for."""
 
-    __slots__ = ("_lowered", "text")
+    __slots__ = ("_longest_number", "_lowered", "text")
 
     def __init__(self, text: str) -> None:
         self.text = text
         self._lowered: str | None = None
+        self._longest_number: int | None = None
 
     @property
     def lowered(self) -> str:
@@ -45,6 +47,18 @@ class TextFacts:
         if self._lowered is None:
             self._lowered = self.text.lower()
         return self._lowered
+
+    @property
+    def longest_number(self) -> int:
+        """The length of the longest run of decimal digits, 0 without any."""
+        if self._longest_number is None:
+            text = self.text
+            if text.isascii():  # the same runs, several times faster than the pattern
+                runs = text.translate(_ASCII_DIGITS).split()
+            else:
+                runs = _compiled(r"\d+").findall(text)
+            self._longest_number = max(map(len, runs), default=0)
+        return self._longest_number
 
     def has_any_word(self, words: Iterable[str]) -> bool:
         """True when the lower-cased text contains any of the lower-case ``words``."""
@@ -62,12 +76,14 @@ class Needs:
     """What a text must contain for a pattern to be able to match; the empty value needs nothing.
 
     ``chars`` must all occur; ``words`` (lower case) needs one of them in the lower-cased text;
-    ``core`` is a regular expression that must match somewhere (the pattern with its look-around
-    assertions removed, or a necessary part of it).
+    ``digits`` is how many digits the pattern needs side by side; ``core`` is a regular expression
+    that must match somewhere (the pattern with its look-around assertions removed, or a necessary
+    part of it).
     """
 
     chars: tuple[str, ...] = ()
     words: tuple[str, ...] = ()
+    digits: int = 0
     core: str = ""
 
     def met(self, facts: TextFacts) -> bool:
@@ -76,6 +92,7 @@ class Needs:
         return (
             all(char in text for char in self.chars)
             and (not self.words or facts.has_any_word(self.words))
+            and (not self.digits or facts.longest_number >= self.digits)
             and (not self.core or _compiled(self.core).search(text) is not None)
         )
 

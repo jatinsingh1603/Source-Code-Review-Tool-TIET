@@ -886,3 +886,13 @@ def test_masking_keys_never_removes_text_from_a_value(value: str) -> None:
     assert masked is not None
     assert json.loads(masked)["null"][0]["null"] == value
     assert guard_module.mask_envelope_keys(b"not json") is None
+
+
+@given(st.binary(max_size=40), st.lists(st.sampled_from([b"ab", b"a", b"b", b"abab"]), max_size=60))
+def test_containment_is_the_plain_question_also_for_repeated_beginnings(
+    noise: bytes, parts: list[bytes]
+) -> None:
+    body = b"".join(parts)
+    for part in (body[3:9], body[1:], b"ab" * 40, noise, b""):
+        for text in (body, noise + body, b"ab" * 45 + body):
+            assert guard_module._contains(text, part) == (part in text)

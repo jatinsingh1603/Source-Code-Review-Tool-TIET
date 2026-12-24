@@ -1,0 +1,1 @@
+The check of a request before it leaves costs about a third less processor time: the personal data patterns that need digits are skipped when the text has no number long enough, and words and quoted literals are found faster. What it finds is unchanged.

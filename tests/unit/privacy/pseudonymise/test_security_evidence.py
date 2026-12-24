@@ -14,8 +14,11 @@ from importlib import resources
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from codekavach.core.models import Language, PrivacyLevel
+from codekavach.privacy.pseudonymise.allowlist import blank_public_specifiers
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.evidence import (
     DATA_PACKAGE,
@@ -327,3 +330,16 @@ def test_where_a_number_stands_decides_whether_it_is_evidence(code: str, kept: b
     text = rename_text(Language.PYTHON, source).text
     numbers = set(re.findall(r"0o\d+|\d{2,}", source)) - {ANY_HOST}
     assert all((number in text) is kept for number in numbers), text
+
+
+@given(
+    st.lists(st.sampled_from(['"', "'", "\\", "\n", "/", " + ", "md5", "acme", "fs", "node:fs"]))
+)
+def test_blanking_touches_what_stands_right_after_a_quote_and_ends_at_one(parts: list[str]) -> None:
+    text = "".join(parts)
+    literal = re.compile(r"""(?<=["'`])[^"'`\\\n]{1,64}(?=\\?["'`])""")
+    path = re.compile(r"""(?<=["'`])[\w@.-]+(?:/[\w@.~-]+)*(?=\\?["'`])""")
+    words = literal.sub(lambda m: " " * len(m[0]) if is_security_string(m[0]) else m[0], text)
+    assert blank_security_strings(text) == words
+    imports = path.sub(lambda m: " " * len(m[0]) if m[0] in {"fs", "node:fs"} else m[0], text)
+    assert blank_public_specifiers(text, {"fs", "node:fs"}) == imports

@@ -13,6 +13,7 @@ from hypothesis import strategies as st
 from codekavach.config import Settings
 from codekavach.config.merge import deep_merge
 from codekavach.core.models import PrivacyLevel
+from codekavach.privacy.egress import scanners
 from codekavach.privacy.egress.guard import LeakScanner, ScannerRegistry
 from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.scanners import _TOOL_WORDS as TOOL_WORDS
@@ -560,3 +561,13 @@ def test_public_security_vocabulary_is_no_leak_where_it_is_a_whole_literal() -> 
     assert hits('hashlib.new("sha3_512")') == 0
     assert hits("sha3_512(param_1)") == 1
     assert hits('hashlib.new("ledger_row")') == 1
+
+
+@given(
+    st.text(
+        alphabet=st.one_of(st.characters(max_codepoint=127), st.sampled_from("éß\u2028٣")),
+        max_size=60,
+    )
+)
+def test_the_words_of_an_ascii_text_are_split_as_the_pattern_splits_them(text: str) -> None:
+    assert scanners._words(text) == scanners._WORD.findall(text)
