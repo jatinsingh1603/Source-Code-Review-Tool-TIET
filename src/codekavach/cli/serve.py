@@ -87,6 +87,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             ServerConfig,
         )
         from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
+        from codekavach.server.key_custody import KeyCustodyError  # noqa: PLC0415
     except ImportError as error:
         raise UsageError(
             f"the server needs the 'server' extra ({error.name} is missing); install it with "
@@ -125,6 +126,8 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         ) from None
     except RowLevelSecurityError as error:
         raise _row_level_security_refused(error) from None
+    except KeyCustodyError as error:
+        raise UsageError(str(error), code="server_key_custody") from None
     shown = "localhost" if host in {"127.0.0.1", "0.0.0.0"} else host  # noqa: S104 - display only
     ui = config.ui_dir if config.ui_dir is not None else "not built (API only)"
     typer.echo(
@@ -137,6 +140,7 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
                 f"  dashboard files: {ui}",
                 *_admin_lines(app.state.server),
                 *_sign_in_lines(config),
+                *_key_lines(config),
             ]
         ),
         err=True,
@@ -205,16 +209,31 @@ def _sign_in_lines(config: "ServerConfig") -> list[str]:
     return [f"  {name}: {state}" for name, state in states if state]
 
 
+def _key_lines(config: "ServerConfig") -> list[str]:
+    """A warning while a copy of the data directory carries the keys to it."""
+    from codekavach.server.key_custody import beside_data, remedy  # noqa: PLC0415
+
+    places = beside_data(config)
+    if not places:
+        return []
+    names = " and the ".join(place.label for place in places)
+    return [f"  keys:        WARNING the {names} lie in the data directory they protect;",
+            f"               {remedy(places)}"]  # fmt: skip
+
+
 def _run_worker(config: "ServerConfig") -> None:
     """Lease and run queued scans from the shared data directory until Ctrl+C."""
     from codekavach.server.db.tenancy import RowLevelSecurityError  # noqa: PLC0415
     from codekavach.server.jobs.worker import run_worker  # noqa: PLC0415
+    from codekavach.server.key_custody import KeyCustodyError  # noqa: PLC0415
     from codekavach.server.state import ServerState  # noqa: PLC0415
 
     try:
         state = ServerState(config)
     except RowLevelSecurityError as error:
         raise _row_level_security_refused(error) from None
+    except KeyCustodyError as error:
+        raise UsageError(str(error), code="server_key_custody") from None
     typer.echo(f"CodeKavach scan worker\n  data dir:    {config.data_dir}", err=True)
     try:
         ran = run_worker(state)

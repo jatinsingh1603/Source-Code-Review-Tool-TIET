@@ -3,8 +3,8 @@
 Owning epic: E32.
 
 Each tenant has its own random 256-bit data key. The data key is stored only wrapped (sealed) by
-the server key, which never enters the database: it comes from ``CODEKAVACH_SERVER_KEY`` (64 hex
-characters) or from ``data_dir/server.key`` (created on first use, mode 0600). A provider API key
+the server key (64 hex characters), which never enters the database: ``server.key_custody`` says
+where it comes from. A provider API key
 saved through the server is sealed with its tenant's data key and bound to the tenant and provider
 by the authenticated data, so a sealed value copied to another row or tenant does not open.
 
@@ -13,9 +13,7 @@ hex characters of its SHA-256).
 """
 
 import hashlib
-import os
 import secrets as random
-from collections.abc import Callable
 from typing import Final
 
 from cryptography.exceptions import InvalidTag
@@ -47,16 +45,6 @@ def parse_server_key(value: str) -> bytes:
     if len(key) != 32:
         raise SealError("the server key must be 64 hexadecimal characters")
     return key
-
-
-def load_server_key(secret_file: Callable[[str], str] | None = None) -> bytes:
-    """The server key from ``CODEKAVACH_SERVER_KEY``, else from the server's key file."""
-    preset = os.environ.get(SERVER_KEY_ENV)
-    if preset:
-        return parse_server_key(preset)
-    if secret_file is None:
-        raise SealError(f"set {SERVER_KEY_ENV} or start the server once to create server.key")
-    return parse_server_key(secret_file("server.key"))
 
 
 def seal(key: bytes, plaintext: bytes, *, binding: str) -> bytes:

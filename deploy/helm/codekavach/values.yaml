@@ -5,7 +5,8 @@
 #
 #   kubectl create secret generic codekavach-secrets \
 #     --from-literal=CODEKAVACH_ADMIN_PASSWORD='...' \
-#     --from-literal=CODEKAVACH_SERVER_VAULT_PASSPHRASE='...' \
+#     --from-literal=CODEKAVACH_SERVER_VAULT_PASSPHRASE="$(openssl rand -hex 32)" \
+#     --from-literal=CODEKAVACH_SERVER_KEY="$(openssl rand -hex 32)" \
 #     --from-literal=CODEKAVACH_AGENTROUTER_API_KEY='...'
 #   helm install codekavach deploy/helm/codekavach --set secrets.existingSecret=codekavach-secrets
 
@@ -31,8 +32,11 @@ secrets:
     # Optional: without it the server generates the first admin password in the data volume.
     - name: CODEKAVACH_ADMIN_PASSWORD
       optional: true
-    # Optional: without it the server generates a passphrase in the data volume.
+    # Without these two the server generates both keys in the data volume they protect, and warns.
+    # `CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS: "1"` under `env` makes it refuse to start instead.
     - name: CODEKAVACH_SERVER_VAULT_PASSPHRASE
+      optional: true
+    - name: CODEKAVACH_SERVER_KEY
       optional: true
     - name: CODEKAVACH_AGENTROUTER_API_KEY
       optional: true

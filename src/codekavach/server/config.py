@@ -183,6 +183,13 @@ class ServerConfig:
     row_level_security: bool = field(
         default_factory=lambda: os.environ.get(RLS_ENV, "") in {"1", "true", "yes"}
     )
+    # Refuse to start while the vault passphrase or the server key lies in ``data_dir``.
+    require_external_keys: bool = field(
+        default_factory=lambda: (
+            os.environ.get("CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS", "").strip().lower()
+            in {"1", "true", "yes"}
+        )
+    )
     sample_dir: Path | None = field(default_factory=sample_project_dir)
 
     def __post_init__(self) -> None:

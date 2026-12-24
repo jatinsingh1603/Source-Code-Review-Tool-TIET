@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any, Final
 from sqlalchemy import func, select
 
 from codekavach.core.log import get_logger
-from codekavach.server import audit
+from codekavach.server import audit, key_custody
 from codekavach.server.auth.passwords import (
     FORMER_DEFAULT_PASSWORD,
     generate_password,
@@ -52,7 +52,7 @@ from codekavach.server.db.models import (
     Tenant,
     User,
 )
-from codekavach.server.db.secrets import load_server_key
+from codekavach.server.db.secrets import parse_server_key
 from codekavach.server.db.tenancy import (
     DEFAULT_TENANT,
     add_member,
@@ -139,19 +139,13 @@ def local_review_overrides(values: dict[str, Any]) -> dict[str, Any]:
     return {"local_provider": chosen, "routing": values.get("local_routing") or "by_level"}
 
 
-def _passphrase_origin(config: ServerConfig) -> str:
+def _passphrase_origin(place: key_custody.KeyPlace) -> str:
     """Where the vault passphrase comes from, in words for the Admin page; never the value."""
-    preset = os.environ.get(VAULT_PASSPHRASE_ENV)
-    path = config.data_dir / "vault.passphrase"
-    if not preset:
-        return "passphrase (server-generated file, mode 0600)"
-    try:
-        from_file = path.is_file() and path.read_text(encoding="utf-8").strip() == preset.strip()
-    except OSError:
-        from_file = False
-    if from_file:
-        return "passphrase (server-generated file, mode 0600)"
-    return "passphrase (environment variable)"
+    return {
+        "generated": "passphrase (server-generated file, mode 0600)",
+        "environment": "passphrase (environment variable)",
+        "file": "passphrase (the operator's file)",
+    }[place.source]
 
 
 class ServerState:
@@ -163,11 +157,18 @@ class ServerState:
         from codekavach.server.jobs.worker import QueueRunner  # noqa: PLC0415
 
         self.config = config
+        key_custody.check(config)  # before anything is written
         config.prepare()
         self.passphrase_env = VAULT_PASSPHRASE_ENV
-        self.passphrase_origin = _passphrase_origin(config)
-        if not os.environ.get(VAULT_PASSPHRASE_ENV):
-            os.environ[VAULT_PASSPHRASE_ENV] = config.secret_file("vault.passphrase")
+        place = key_custody.vault_passphrase(config)
+        self.passphrase_origin = _passphrase_origin(place)
+        given = place.value() or os.environ.get(VAULT_PASSPHRASE_ENV)
+        os.environ[VAULT_PASSPHRASE_ENV] = given or config.secret_file(place.generated.name)
+        if places := key_custody.beside_data(config):
+            _log.warning(
+                "server_keys_beside_data", keys=[item.label for item in places],
+                hint=key_custody.remedy(places),
+            )  # fmt: skip
         self.db = Database(config.db_path, url=config.database_url)
         if config.row_level_security:
             enable_row_level_security(self.db.engine)
@@ -533,8 +534,9 @@ class ServerState:
         return True
 
     def server_key(self) -> bytes:
-        """The key that wraps every tenant's data key (environment, else ``server.key``)."""
-        return load_server_key(self.config.secret_file)
+        """The key that wraps every tenant's data key (the operator's, else ``server.key``)."""
+        given = key_custody.server_key(self.config).value()
+        return parse_server_key(given or self.config.secret_file(key_custody.SERVER_KEY_FILE))
 
     def own_report_signer(self) -> "ReportSigner":
         """The signer with the key this server made for itself (``report-signing.key``)."""

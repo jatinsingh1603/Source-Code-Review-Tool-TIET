@@ -1180,8 +1180,10 @@ def test_profile_preferences_and_notifications(
     assert not any(item["event"] == "scan_completed" for item in feed["items"])
 
 
-def test_openapi_lists_the_new_routes(server: tuple[TestClient, Any]) -> None:
-    paths = server[0].get("/api/openapi.json").json()["paths"]
+def test_openapi_lists_the_new_routes(
+    server: tuple[TestClient, Any], admin: dict[str, str]
+) -> None:
+    paths = server[0].get("/api/openapi.json", headers=admin).json()["paths"]
     for route in (
         "/api/v1/findings",
         "/api/v1/views",

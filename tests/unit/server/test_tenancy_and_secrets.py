@@ -16,7 +16,6 @@ from codekavach.server.db.models import AuditEvent, Project, ProviderConfig, Ser
 from codekavach.server.db.secrets import (
     SealError,
     describe,
-    load_server_key,
     open_provider_key,
     open_sealed,
     parse_server_key,
@@ -61,15 +60,11 @@ def test_seal_opens_only_with_the_same_key_and_binding() -> None:
         open_sealed(KEY, sealed[:-1] + bytes([sealed[-1] ^ 1]), binding="provider-key:t1:anthropic")
 
 
-def test_server_key_parsing_and_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    with pytest.raises(SealError):
-        parse_server_key("abc")
-    monkeypatch.setenv("CODEKAVACH_SERVER_KEY", KEY.hex())
-    assert load_server_key() == KEY
-    monkeypatch.delenv("CODEKAVACH_SERVER_KEY")
-    with pytest.raises(SealError):
-        load_server_key()
-    assert load_server_key(lambda name: "11" * 32) == bytes([0x11] * 32)
+def test_server_key_parsing() -> None:  # where it comes from: test_key_custody.py
+    for wrong in ("abc", "11" * 31, "zz" * 32, ""):
+        with pytest.raises(SealError):
+            parse_server_key(wrong)
+    assert parse_server_key(f" {KEY.hex()}\n") == KEY
 
 
 def test_provider_key_is_sealed_per_tenant(db: Database) -> None:

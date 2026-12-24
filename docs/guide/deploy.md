@@ -133,14 +133,27 @@ The server speaks plain HTTP. For anybody but yourself put a proxy with TLS in f
 
 Only a request from one of these addresses may say in `X-Forwarded-For` and `X-Forwarded-Proto` whom it stands for. Without the second variable the server takes the proxy for the client: everybody then shares one allowance of wrong passwords, and the audit log names the proxy. List the proxy only, never a network that clients are in: whoever is trusted can claim any address. The proxy must set the two headers itself instead of passing on what a client sent.
 
+### Keep the keys away from the data
+
+Two keys open what the server stores: the vault passphrase opens the pseudonym vaults of the scans, and the server key opens the provider keys saved on the dashboard. A server that is told nothing makes both and writes them into its data directory, `vault.passphrase` and `server.key`. That is enough to try the product. It also means that whoever copies the directory has the keys; the server says so at every start and under Admin, System.
+
+| Variable | Meaning |
+|---|---|
+| `CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE`, `CODEKAVACH_SERVER_KEY_FILE` | A file outside the data directory that holds the key, for example a mounted secret under `/run/secrets`. |
+| `CODEKAVACH_SERVER_VAULT_PASSPHRASE`, `CODEKAVACH_SERVER_KEY` | The key itself, when your secret store can only set variables. Compose takes the first from `CODEKAVACH_VAULT_PASSPHRASE` in `.env`. The server key is 64 hexadecimal characters. |
+| `CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS` | `1` makes the server refuse to start while either key lies in the data directory. Set it wherever client code is reviewed. |
+
+On a server that already runs, move the two files and name their new place; do not make new keys, or the vaults and saved provider keys of before no longer open.
+
 ### Backup and upgrade
 
 ```console
-$ docker run --rm -v codekavach_codekavach-data:/data -v "$PWD":/backup busybox tar czf /backup/codekavach-data.tgz -C /data .
+$ docker run --rm -v codekavach_codekavach-data:/data:ro -v "$PWD":/backup busybox tar czf /backup/codekavach-data.tgz --exclude=./vault.passphrase --exclude='./*.key' --exclude=./initial-admin-password -C /data .
+$ docker run --rm -v codekavach_codekavach-data:/data:ro -v "$PWD":/backup busybox sh -c 'umask 077; cd /data && tar czf /backup/codekavach-keys.tgz $(ls | grep -E "^vault[.]passphrase$|[.]key$")'
 $ git pull && docker compose up -d --build     # the volume is kept
 ```
 
-[Upgrading](../UPGRADING.md) says what happens to the data and how to go back. The backup holds vaults, ledgers and reports, which contain client code: store it with the classification of that code. It also holds the key that signs reports (`report-signing.key`); if that file is lost, the server makes another key and recipients need the new public key.
+[Upgrading](../UPGRADING.md) says what happens to the data and how to go back. The first archive holds vaults, ledgers and reports, which contain client code: store it with the classification of that code. The second holds the keys; store it in another place, such as your password safe, because the two together open everything. Without the keys a restored server cannot open its old vaults and saved provider keys. The second archive also holds the key that signs reports (`report-signing.key`); if that file is lost, the server makes another key and recipients need the new public key.
 
 ## Google sign-in
 
@@ -190,7 +203,8 @@ The chart [`deploy/helm/codekavach`](../../deploy/helm/codekavach) was linted an
 $ kubectl create namespace codekavach
 $ kubectl -n codekavach create secret generic codekavach-secrets \
     --from-literal=CODEKAVACH_ADMIN_PASSWORD='choose-one' \
-    --from-literal=CODEKAVACH_SERVER_VAULT_PASSPHRASE='choose-another' \
+    --from-literal=CODEKAVACH_SERVER_VAULT_PASSPHRASE="$(openssl rand -hex 32)" \
+    --from-literal=CODEKAVACH_SERVER_KEY="$(openssl rand -hex 32)" \
     --from-literal=CODEKAVACH_AGENTROUTER_API_KEY='...'
 $ helm install codekavach deploy/helm/codekavach -n codekavach \
     --set image.repository=registry.example/codekavach --set image.tag=0.1.0

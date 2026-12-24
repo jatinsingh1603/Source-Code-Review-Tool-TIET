@@ -114,7 +114,8 @@ class Repeats:
             (item["tenant_id"], outcome, who, item["client"]),
             _Window(ends=self._clock() + WINDOW_SECONDS, first=item),
         )
-        kind = (item["actor"], item["action"], item["resource"])
+        reason = (item.get("detail") or {}).get("reason")
+        kind = (item["actor"], item["action"], item["resource"], reason)
         if kind not in window.listed and len(window.listed) < LISTED_PER_WINDOW:
             window.listed.add(kind)
             return True

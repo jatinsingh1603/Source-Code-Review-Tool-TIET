@@ -127,12 +127,12 @@ Not fixed:
   too; name a key from a secret store to separate the two. The reader must get the public key by
   another route than the report. Reports rendered on the command line are not signed until a key
   is configured, and the attestation inside a PDF is covered only through the manifest.
-- **The server keeps the vault passphrase in a file next to the data (medium).** Without
-  `CODEKAVACH_VAULT_PASSPHRASE` in the environment, the server writes a random passphrase to
-  `<data_dir>/vault.passphrase` (mode 0600). A copy of the whole data directory therefore includes
-  the key to every vault and ledger in it; encryption at rest then protects only a copy of a
-  single scan's state directory. Set the variable from a secret store, or use the keyring or
-  key-management source, for a real deployment.
+- **A server that is given no keys keeps its own next to the data (medium, by default).** It writes
+  `vault.passphrase` and `server.key` (mode 0600) into the data directory, so that it starts without
+  preparation. A copy of the whole directory then opens every vault, ledger and saved provider key in
+  it. The server warns at each start and under Admin, System; the
+  [deployment guide](guide/deploy.md#keep-the-keys-away-from-the-data) says how to keep both
+  elsewhere and how to have the server refuse to start otherwise.
 - **Restoring an older copy of a vault file can repeat GCM nonces (low).** Record nonces are a
   per-vault prefix plus a counter stored in the vault header. The store refuses a counter lower
   than the number of records, but a whole-file rollback to an earlier snapshot is consistent, and

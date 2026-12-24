@@ -436,10 +436,10 @@ def test_the_account_role_follows_the_default_membership(old: Database) -> None:
 def test_reports_carry_the_text_of_their_own_organisation(
     client: TestClient, tmp_path: Path
 ) -> None:
-    from codekavach.config.models import Settings  # noqa: PLC0415
+    from codekavach.config import Settings  # noqa: PLC0415
 
     admin = _login(client, "admin", ADMIN)
-    acme = _org(client, admin, "Acme")
+    acme = _org(client, admin, "acme")
     lead = _account(client, admin, "lead")
     assert _member(client, admin, acme, lead, "admin") == 200
     in_acme = _in(_login(client, "lead"), acme)
@@ -453,7 +453,7 @@ def test_reports_carry_the_text_of_their_own_organisation(
         return reporting.auditor, reporting.title, reporting.classification
 
     assert printed(None) == printed(DEFAULT_TENANT) == tuple(ours.values())
-    assert printed(acme) == ("Acme", "Secure Source Code Review Report", "Confidential")
+    assert printed(acme) == ("acme", "Secure Source Code Review Report", "Confidential")
     assert "Operator" not in client.get(f"{API}/settings", headers=in_acme).text
 
     assert client.put(f"{API}/settings", json=ours, headers=in_acme).status_code == 403
@@ -461,8 +461,8 @@ def test_reports_carry_the_text_of_their_own_organisation(
     url = f"{API}/settings/report"
     assert client.put(url, json={"report_title": "  "}, headers=in_acme).status_code == 422
     saved = client.put(url, json={"report_title": "Acme review"}, headers=in_acme)
-    assert saved.json()["org_name"] == "Acme"
-    assert printed(acme) == ("Acme", "Acme review", "Confidential")
+    assert saved.json()["org_name"] == "acme"
+    assert printed(acme) == ("acme", "Acme review", "Confidential")
     assert printed(None) == tuple(ours.values())
     # Acme's rendered files are out of date now, the operator's are not.
     assert state.reports_changed_at(None, acme) is not None
@@ -475,7 +475,7 @@ def test_reports_an_older_release_rendered_for_another_organisation_are_out_of_d
     tmp_path: Path,
 ) -> None:
     with TestClient(create_app(_config(tmp_path))) as client:
-        acme = _org(client, _login(client, "admin", ADMIN), "Acme")
+        acme = _org(client, _login(client, "admin", ADMIN), "acme")
         assert client.app.state.server.reports_changed_at(None, acme) is None  # type: ignore[attr-defined]
     with TestClient(create_app(_config(tmp_path))) as client:
         state = client.app.state.server  # type: ignore[attr-defined]

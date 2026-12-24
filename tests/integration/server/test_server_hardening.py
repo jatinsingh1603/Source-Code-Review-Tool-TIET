@@ -172,6 +172,7 @@ def test_one_person_cannot_fill_the_queue_of_reports(tmp_path: Path) -> None:
         runner.shutdown()
 
 
+@pytest.mark.allow_hosts(["127.0.0.1"])
 def test_only_a_named_proxy_says_whom_a_request_stands_for(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -194,6 +195,7 @@ def test_only_a_named_proxy_says_whom_a_request_stands_for(
         thread = threading.Thread(target=running.run, daemon=True)
         thread.start()
         while not running.started:
+            assert thread.is_alive(), "the server did not start"
             thread.join(0.02)
         port = running.servers[0].sockets[0].getsockname()[1]
         answer = httpx.post(f"http://127.0.0.1:{port}{API}/auth/login", json=ADMIN, headers={

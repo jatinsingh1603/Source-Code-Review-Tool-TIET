@@ -74,8 +74,9 @@ it keeps tenants apart from each other and keeps secrets sealed.
   sealed with AES-256-GCM under its tenant's own data key, and bound to the tenant and provider,
   so a sealed value copied to another tenant's row does not open. The tenant data keys are stored
   only wrapped by the server key, which never enters the database: it comes from
-  `CODEKAVACH_SERVER_KEY` (64 hex characters) or from `server.key` in the data directory (created
-  on first start, mode 0600). No route ever returns a stored key; `GET /api/v1/providers/keys`
+  `CODEKAVACH_SERVER_KEY` (64 hex characters), from the file `CODEKAVACH_SERVER_KEY_FILE` names, or
+  from `server.key` in the data directory (created on first start, mode 0600). A hosted server sets
+  `CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS=1`, so that it does not start in the last case. No route ever returns a stored key; `GET /api/v1/providers/keys`
   says only whether one is stored. An operator who holds the server key can open them.
 
   A saved key is what that tenant's scans, finding reviews and provider tests send, and it wins

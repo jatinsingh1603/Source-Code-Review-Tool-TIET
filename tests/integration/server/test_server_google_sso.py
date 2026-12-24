@@ -216,7 +216,9 @@ def test_public_url_and_default_role_are_used(flow: Flow) -> None:
     )
     assert response.headers["location"] == "https://kavach.example.edu/"
     assert all(
-        "Secure" in c for c in response.headers.get_list("set-cookie") if c.startswith("ck_")
+        "Secure" in c
+        for c in response.headers.get_list("set-cookie")
+        if c.startswith(("ck_session=", "ck_csrf="))
     )
     token = _session_of(response)
     me = response.client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})

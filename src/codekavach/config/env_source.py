@@ -79,6 +79,7 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_SERVER_INVARIANTS_REPORT",
         "CODEKAVACH_SERVER_JOB_MODE",
         "CODEKAVACH_SERVER_KEY",
+        "CODEKAVACH_SERVER_KEY_FILE",
         "CODEKAVACH_SERVER_PROVIDER_KEY_REFS",
         "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY",
         "CODEKAVACH_SERVER_SAMPLE_PROJECT",
@@ -86,6 +87,8 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_SERVER_TRUSTED_PROXIES",
         "CODEKAVACH_SERVER_VAULT_KEY_REFS",
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE",
+        "CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE",
+        "CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS",
         # E22: the built-in ollama provider (OLLAMA_HOST holds its address)
         "CODEKAVACH_OLLAMA_MODEL",
         "CODEKAVACH_OLLAMA_TRUST_TIER",
@@ -175,6 +178,7 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         "CODEKAVACH_SERVER_INVARIANTS_REPORT": "Server: JUnit XML of the recorded privacy suite.",
         "CODEKAVACH_SERVER_JOB_MODE": "Server: run scans here (local) or in workers (queue).",
         "CODEKAVACH_SERVER_KEY": "Secret: 64 hex characters that wrap every tenant's data key.",
+        "CODEKAVACH_SERVER_KEY_FILE": "File that holds `CODEKAVACH_SERVER_KEY` instead.",
         "CODEKAVACH_SERVER_PROVIDER_KEY_REFS": (
             "Server: further secret references a provider key may name (comma-separated)."
         ),
@@ -189,6 +193,10 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
             "Server: the secret references a tenant's vault key may name (comma-separated)."
         ),
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE": "Secret: vault passphrase of the server.",
+        "CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE": "File that holds "
+        "`CODEKAVACH_SERVER_VAULT_PASSPHRASE` instead.",
+        "CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS": "`1`: refuse to start while the vault "
+        "passphrase or the server key lies in the data directory.",
         "CODEKAVACH_OLLAMA_MODEL": (
             "Model of the built-in ollama provider, which exists when OLLAMA_HOST is set too."
         ),

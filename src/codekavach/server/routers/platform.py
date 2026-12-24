@@ -29,6 +29,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 
 from codekavach.core.log import get_logger
+from codekavach.server import key_custody
 from codekavach.server.auth.dependencies import SessionDep, StateDep, require
 from codekavach.server.db.engine import as_utc
 from codekavach.server.db.models import Project, ScanRow
@@ -445,6 +446,17 @@ def system_health(state: StateDep, session: SessionDep) -> dict[str, Any]:
             "server:vault_key",
             "pass" if passphrase else "fail",
             "vault passphrase available" if passphrase else "no vault passphrase",
+        )
+    )
+    beside = key_custody.beside_data(config)
+    checks.append(
+        _check(
+            "server:key_custody",
+            "warn" if beside else "pass",
+            f"kept in the data directory they protect: {', '.join(item.label for item in beside)}"
+            if beside
+            else "the vault passphrase and the server key are kept outside the data directory",
+            remediation=key_custody.remedy(beside) if beside else None,
         )
     )
     ui = config.ui_dir is not None and (config.ui_dir / "index.html").is_file()

@@ -115,14 +115,15 @@ def test_the_password_file_goes_with_the_password_it_holds(tmp_path: Path) -> No
             other = User(id="usr_2", username="second", full_name="", role="viewer",
                          password_hash="", must_change_password=False)  # fmt: skip
             session.add(other)
+            session.add(User(id="usr_3", username="third", full_name="", role="viewer",
+                             password_hash="", must_change_password=False))  # fmt: skip
             session.flush()
             add_member(session, DEFAULT_TENANT, other.id, "admin")
+            add_member(session, DEFAULT_TENANT, "usr_3", "viewer")
             headers = {"Authorization": f"Bearer {issue_token(session, other, 600)}"}
             admin = session.scalars(select(User).where(User.username == "admin")).one().id
         body = {"password": NEW_PASSWORD}
-        assert (
-            client.patch(f"{API}/users/{other.id}", json=body, headers=headers).status_code == 200
-        )
+        assert client.patch(f"{API}/users/usr_3", json=body, headers=headers).status_code == 200
         assert path.exists(), "another account's password is not the one in the file"
         assert client.patch(f"{API}/users/{admin}", json=body, headers=headers).status_code == 200
         assert not path.exists()

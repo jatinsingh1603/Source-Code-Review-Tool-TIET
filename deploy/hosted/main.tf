@@ -49,6 +49,11 @@ variable "vault_passphrase_secret_arn" {
   type        = string
 }
 
+variable "server_key_secret_arn" {
+  description = "Secrets Manager secret holding CODEKAVACH_SERVER_KEY (64 hexadecimal characters)."
+  type        = string
+}
+
 provider "aws" {
   region = var.region
 }
@@ -121,10 +126,12 @@ resource "aws_ecs_task_definition" "server" {
       { name = "DO_NOT_TRACK", value = "1" },
       { name = "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE", value = "passphrase" },
       { name = "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE", value = "env:CODEKAVACH_SERVER_VAULT_PASSPHRASE" },
+      { name = "CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS", value = "1" },
     ]
     secrets = [
       { name = "CODEKAVACH_ADMIN_PASSWORD", valueFrom = var.admin_password_secret_arn },
       { name = "CODEKAVACH_SERVER_VAULT_PASSPHRASE", valueFrom = var.vault_passphrase_secret_arn },
+      { name = "CODEKAVACH_SERVER_KEY", valueFrom = var.server_key_secret_arn },
     ]
   }])
 }

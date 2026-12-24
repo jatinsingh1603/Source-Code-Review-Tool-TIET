@@ -1,0 +1,1 @@
+The vault passphrase and the server key can be read from files outside the data directory (`CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE`, `CODEKAVACH_SERVER_KEY_FILE`). The server warns while they lie beside the data they protect, and `CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS=1` makes it refuse to start.

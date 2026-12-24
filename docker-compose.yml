@@ -71,6 +71,14 @@ x-server-env: &server-env
   # Secret value read at run time: passphrase that derives the pseudonym vault key. Empty: the
   # server generates one in the data volume (/data/vault.passphrase, mode 0600) and keeps it.
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
+  # Secret value read at run time: 64 hex characters that seal the provider keys saved on the
+  # dashboard. Empty: the server generates them in the data volume (/data/server.key).
+  CODEKAVACH_SERVER_KEY: ${CODEKAVACH_SERVER_KEY:-}
+  # Plain values: files inside the container that hold those two instead (mounted secrets).
+  CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE: ${CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE:-}
+  CODEKAVACH_SERVER_KEY_FILE: ${CODEKAVACH_SERVER_KEY_FILE:-}
+  # Plain value: 1 refuses to start while either key lies in the data volume it protects.
+  CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS: ${CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS:-}
   # Plain value: the URL people open the dashboard at, behind a proxy.
   CODEKAVACH_PUBLIC_URL: ${CODEKAVACH_PUBLIC_URL:-}
   # Plain value: address or network of that proxy, as this container sees it (docs/guide/deploy.md).

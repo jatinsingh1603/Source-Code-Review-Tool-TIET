@@ -544,13 +544,16 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_SERVER_INVARIANTS_REPORT` | Server: JUnit XML of the recorded privacy suite. |
 | `CODEKAVACH_SERVER_JOB_MODE` | Server: run scans here (local) or in workers (queue). |
 | `CODEKAVACH_SERVER_KEY` | Secret: 64 hex characters that wrap every tenant's data key. |
+| `CODEKAVACH_SERVER_KEY_FILE` | File that holds `CODEKAVACH_SERVER_KEY` instead. |
 | `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Server: further secret references a provider key may name (comma-separated). |
+| `CODEKAVACH_SERVER_REQUIRE_EXTERNAL_KEYS` | `1`: refuse to start while the vault passphrase or the server key lies in the data directory. |
 | `CODEKAVACH_SERVER_ROW_LEVEL_SECURITY` | Server: PostgreSQL row-level security when true. |
 | `CODEKAVACH_SERVER_SAMPLE_PROJECT` | Server: 1 adds the KavachBank sample project, once. |
 | `CODEKAVACH_SERVER_SCAN_ISOLATION` | Server: run a queued scan in a thread or a process. |
 | `CODEKAVACH_SERVER_TRUSTED_PROXIES` | Server: addresses or networks of the reverse proxies whose X-Forwarded-For and X-Forwarded-Proto it believes (comma-separated). |
 | `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Server: the secret references a tenant's vault key may name (comma-separated). |
 | `CODEKAVACH_SERVER_VAULT_PASSPHRASE` | Secret: vault passphrase of the server. |
+| `CODEKAVACH_SERVER_VAULT_PASSPHRASE_FILE` | File that holds `CODEKAVACH_SERVER_VAULT_PASSPHRASE` instead. |
 | `CODEKAVACH_SKIP_PERF` | Test harness: skip the performance budget tests. |
 | `CODEKAVACH_TEST_NETWORK` | Test harness: allow tests marked network to open sockets. |
 | `CODEKAVACH_TRUST_PROJECT_CONFIG` | Trust restricted keys in the project configuration. |
