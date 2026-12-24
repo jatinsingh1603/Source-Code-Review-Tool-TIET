@@ -21,6 +21,7 @@ ON, OFF = "[scan]\nfail_on_unread = true\n", "[scan]\nfail_on_unread = false\n"
 FLAW = 'import os\n\n\ndef run(name):\n    os.system("ls " + name)\n'
 NUL = "# \0\n" + FLAW
 UNPARSED = FLAW + "# padding\n" * 220_000  # over parsing.max_source_bytes, under the ingest limit
+ERRORS = FLAW + "print 'a' % ) (\n" * 60  # the grammar gives up on it, and so do the rules
 UNREAD = FLAW + "# padding\n" * 520_000  # over the size limit of ingest
 
 
@@ -57,8 +58,21 @@ def set_base(root: Path, files: dict[str, str]) -> None:
         ("hidden.py", UNREAD),
         ("hidden.py", UNPARSED),
         ("/".join(["d"] * 70) + "/hidden.py", FLAW),
+        ("hidden.py", ERRORS),
+        ("hidden", "#!/usr/bin/env python3\n" + NUL),
+        ("hidden", "#!/usr/bin/env python3\n" + UNREAD),
+        ("hidden.yml", "services:\n  a:\n    privileged: true\n" + "# padding\n" * 110_000),
     ],
-    ids=["nul", "over-the-size-limit", "too-large-to-parse", "too-deep"],
+    ids=[
+        "nul",
+        "over-the-size-limit",
+        "too-large-to-parse",
+        "too-deep",
+        "syntax-errors",
+        "script-without-extension",
+        "large-script-without-extension",
+        "too-large-to-check",
+    ],
 )
 def test_a_file_that_nobody_can_read_fails_the_gate_of_the_base(
     repo: Path, path: str, text: str
@@ -70,6 +84,35 @@ def test_a_file_that_nobody_can_read_fails_the_gate_of_the_base(
     assert result.exit_code == 1
     assert "one source file that could not be read" in result.stdout
     assert scan(repo, "--fail-on", "none").exit_code == 1  # it is no finding with a severity
+
+
+@pytest.mark.parametrize(
+    ("target", "files"),
+    [("notes.txt", 1), ("other.js", 1), ("absent.py", 1), ("../away.py", 1), ("lib.py", 0)],
+)
+def test_a_link_with_the_name_of_a_source_file_must_lead_to_one(
+    repo: Path, target: str, files: int
+) -> None:
+    set_base(repo, {CONFIG: ON})
+    (repo / "hidden.py").symlink_to(target)
+    commit_files(repo, {"notes.txt": FLAW, "other.js": "let a = 1;\n", "lib.py": "x = 1\n"}, "c")
+    result = scan(repo)
+    assert (unread(result)["files"], result.exit_code) == (files, files), result.stderr
+
+
+SECRET = 'AWS = "AKIAIOSFODNN7EXAMPLE"\n'
+
+
+@pytest.mark.parametrize(
+    "padding", ["# " + ";" * 200 + "\n", "# " + "x" * 98 + "\n"], ids=["semicolons", "length"]
+)
+def test_padding_does_not_hide_a_secret(repo: Path, padding: str) -> None:
+    long = padding if ";" in padding else padding * 11_000  # over one million bytes
+    set_base(repo, {CONFIG: '[scan]\nfail_on = "low"\n'})
+    commit_files(repo, {"settings.py": SECRET + long}, "change")
+    result = scan(repo)
+    assert result.exit_code == 1, result.stderr
+    assert json.loads(result.stdout)["data"]["threshold"]["counted"] == 1
 
 
 def test_a_file_that_was_unreadable_before_is_not_part_of_the_change(repo: Path) -> None:

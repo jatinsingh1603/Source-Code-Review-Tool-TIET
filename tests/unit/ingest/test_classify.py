@@ -2,7 +2,9 @@
 
 import pytest
 
+from codekavach.core.models import Language
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
+from codekavach.ingest.models import SourceFile, is_bundle
 
 BINARY_CASES = [
     pytest.param(b"hello\x00world", True, id="nul-byte-present"),
@@ -73,3 +75,18 @@ VENDORED_CASES = [
 @pytest.mark.parametrize(("path", "expected"), VENDORED_CASES)
 def test_is_vendored(path: str, expected: bool) -> None:
     assert is_vendored(path) is expected
+
+
+@pytest.mark.parametrize(
+    ("path", "language", "expected"),
+    [("a.js", Language.JAVASCRIPT, True), ("a.py", Language.PYTHON, False)],
+)
+def test_only_a_script_or_a_page_is_a_minified_bundle(
+    path: str, language: Language, expected: bool
+) -> None:
+    file = SourceFile(
+        path=path, sha256="0" * 64, size_bytes=1, language=language, line_count=1,
+        encoding="utf-8", is_minified=True,
+    )  # fmt: skip
+    assert is_bundle(file) is expected
+    assert is_bundle(file.model_copy(update={"is_minified": False})) is False

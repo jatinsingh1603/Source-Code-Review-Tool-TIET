@@ -1,0 +1,1 @@
+Secrets and configuration checks: a file is no longer left out because a comment full of semicolons or a long line makes it look minified, or because it is larger than one million bytes. Neither was reported before. In a minified script only credentials of a known form are reported. A configuration file too large for its checks is named in the coverage notes.

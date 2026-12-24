@@ -3,7 +3,9 @@
 Dispatches each file by name and content to a checker (Dockerfile, docker-compose, Kubernetes,
 Terraform, GitHub Actions, application config) and publishes one ``misconfiguration`` candidate per
 issue as this stage's part of ``candidates.raw``. Every file is also checked for text addressed to a
-language model and for hidden or bidirectional Unicode (``directives``, E24-01). Messages are fixed
+language model and for hidden or bidirectional Unicode (``directives``, E24-01), but for minified
+scripts, whose character tables hold both. A configuration file over ``MAX_FILE_BYTES`` is a failed
+item: the parsers behind the checks are slow. Messages are fixed
 text: they never quote the file's values. ``engines.native.iac = false`` disables the stage.
 """
 
@@ -26,7 +28,7 @@ from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fie
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
-from codekavach.ingest.models import SourceFile
+from codekavach.ingest.models import SourceFile, is_bundle
 
 IAC_ENGINE: Final = "codekavach-iac"
 MAX_FILE_BYTES: Final = 1_000_000
@@ -101,7 +103,7 @@ class AnalyseIacStage:
     """Reviews Dockerfiles, compose files, manifests, Terraform, workflows and app config."""
 
     name = "analyse-iac"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.FILES})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE
@@ -116,7 +118,7 @@ class AnalyseIacStage:
         found: list[Candidate] = []
         for file in files:
             ctx.check_cancelled()
-            if file.is_vendored or file.is_minified or file.size_bytes > MAX_FILE_BYTES:
+            if file.is_vendored:
                 continue
             try:
                 text = (
@@ -127,7 +129,11 @@ class AnalyseIacStage:
             except (OSError, LookupError):
                 ctx.fail_item(f"file:{file.sha256[:16]}", "unreadable")
                 continue
-            for checker in checkers_for(file.path, text):
+            checkers = checkers_for(file.path, text)
+            if checkers and file.size_bytes > MAX_FILE_BYTES:
+                ctx.fail_item(f"file:{file.sha256[:16]}", "too_large")
+                checkers = []
+            for checker in checkers:
                 try:
                     issues = checker(text)
                 except Exception:  # noqa: BLE001 - a malformed file must not lose the others
@@ -137,7 +143,7 @@ class AnalyseIacStage:
                 found.extend(candidates_for(file.path, file.language, text, issues))
             directives = (
                 check_directives(file.path, file.language, text, globs=defence.instruction_globs)
-                if defence.injection_finding
+                if defence.injection_finding and not is_bundle(file)
                 else []
             )
             if directives:

@@ -265,18 +265,24 @@ def _left_out(ctx: RunContext) -> tuple[tuple[str, int], ...]:
     return tuple(sorted((key, count) for key, count in counts.items() if count))
 
 
-# What the parse stage says of a file that no analysis of the code looked at. The pattern rules
-# still read a file with many syntax errors, so that one is not among them.
-_NOT_LOOKED_AT: Final = frozenset(
-    {"unreadable", "too_large", "parse_timeout", "grammar_unavailable"}
-)
+# What a stage says of a whole file that it did not look at. A rule or a function that took too long
+# is no such file: the other rules and functions were looked at, and the coverage notes name it. Nor
+# is a configuration file one check could not read, as a template with placeholders.
+_NOT_LOOKED_AT: Final[Mapping[str, frozenset[str]]] = {
+    "parse": frozenset(
+        {"unreadable", "too_large", "parse_timeout", "grammar_unavailable", "too_many_errors"}
+    ),
+    "analyse-rules": frozenset({"unreadable", "too_large", "matcher_failed"}),
+    "analyse-secrets": frozenset({"unreadable", "detector_failed"}),
+    "analyse-iac": frozenset({"unreadable", "too_large"}),
+}
 
 
 def _changed_unread(ctx: RunContext, files: Sequence[SourceFile]) -> int:
     """How many source files of the change nothing looked at; also told to the readers of the scan.
 
-    Ingest names the files it could not read. A file may be small enough to be read and still too
-    large to be parsed, so the changed files that the parse stage gave up on count as well.
+    Ingest names the files it could not read. A file can be read and still be too large to parse or
+    no code the grammar knows, so a changed file that a stage gave up on as a whole counts as well.
     """
     if not ctx.artefacts.has(keys.CHANGE_SET):
         return 0
@@ -286,7 +292,7 @@ def _changed_unread(ctx: RunContext, files: Sequence[SourceFile]) -> int:
     failed = {
         item.item_id.partition(":")[2]
         for item in ctx.item_failures.snapshot()
-        if item.stage == "parse" and item.error_code in _NOT_LOOKED_AT
+        if item.error_code in _NOT_LOOKED_AT.get(item.stage, ())
     }
     touched = change.by_path()
     unread = {*change.unread} | {

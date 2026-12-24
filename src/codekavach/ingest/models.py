@@ -10,7 +10,7 @@ file's content in memory at once is the resource-exhaustion risk E06-01's perfor
 exists to avoid, so content is read again, once, by whichever later stage needs it.
 """
 
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from codekavach.core.models import DataClassification, KavachModel, Language, RepoPath
 
@@ -29,6 +29,18 @@ class SourceFile(KavachModel):
     is_generated: bool = False
     is_minified: bool = False
     is_vendored: bool = False
+
+
+_BUNDLED: Final = frozenset({Language.JAVASCRIPT, Language.HTML, Language.UNKNOWN})
+
+
+def is_bundle(file: SourceFile) -> bool:
+    """Whether ``file`` is a minified script, style sheet or page.
+
+    ``is_minified`` looks at the text alone, and a comment full of semicolons is enough for it. No
+    one ships minified Python or YAML, so there it says nothing.
+    """
+    return file.is_minified and file.language in _BUNDLED
 
 
 class FileInventory(KavachModel):

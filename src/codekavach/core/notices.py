@@ -102,8 +102,9 @@ def changed_not_read_notice(count: int, *, compared: bool = True) -> Notice:
     )
     return Notice(
         CHANGED_NOT_READ,
-        f"{said}: too large, too deep below the project, too slow to parse, binary content or an "
-        f"unknown text encoding. Nothing was looked for in {them}, so review {them} by hand.",
+        f"{said}: too large, too deep below the project, too slow to parse, too many syntax "
+        "errors, binary content, an unknown text encoding or a link to a file of another kind. "
+        f"Nothing was looked for in {them}, so review {them} by hand.",
     )
 
 

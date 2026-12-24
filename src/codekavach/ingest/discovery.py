@@ -23,7 +23,7 @@ from codekavach.core.store.written import is_written_report
 from codekavach.ingest.classify import is_binary, is_generated, is_minified, is_vendored
 from codekavach.ingest.encoding import UndecodableFileError, decode
 from codekavach.ingest.filters import IgnoreSet, ScanScope
-from codekavach.ingest.langdetect import detect_language, is_source_name
+from codekavach.ingest.langdetect import detect_language, is_source_name, unsupported_language
 from codekavach.ingest.limits import (
     MAX_PATH_LENGTH,
     IngestLimits,
@@ -50,8 +50,9 @@ class DiscoveryReport:
     the files outside the requested sub-projects, ``subprojects`` the kinds and directories
     detected, and ``submodules_not_scanned`` the submodule paths that are not checked out.
     ``unsupported`` counts the scanned source files of languages CodeKavach has no analysis for.
-    ``unread`` holds the paths of source files that were found and could not be read; it is not part
-    of the record, which holds counts. ``closed`` holds the directories that were not entered,
+    ``unread`` holds the paths of source files that were found and could not be read, with the
+    links that carry the name of one and lead to a file read as something else; it is not part of
+    the record, which holds counts. ``closed`` holds the directories that were not entered,
     because they lie too deep or cannot be opened: what is in them was not seen at all.
     """
 
@@ -72,10 +73,13 @@ class DiscoveryReport:
         """Count one more skipped candidate against ``reason``."""
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
 
-    def could_not_read(self, path: str, reason: SkipReason) -> None:
-        """Count ``path`` against ``reason``, and keep its name when it is a source file."""
+    def could_not_read(self, path: str, reason: SkipReason, head: bytes = b"") -> None:
+        """Count ``path`` against ``reason``, and keep its name when it is a source file.
+
+        ``head`` is the start of its content, which tells a script without an extension.
+        """
         self.record(reason)
-        if is_source_name(path):
+        if _is_source(path, head):
             self.unread.add(path)
 
     def in_closed_directory(self, path: str) -> bool:
@@ -96,6 +100,47 @@ class DiscoveryReport:
             "single_file": self.single_file,
             "unsupported": dict(sorted(self.unsupported.items())),
         }
+
+
+def _is_source(path: str, head: bytes) -> bool:
+    """Whether the name of a file, or the ``#!`` line that opens it, promises code to read."""
+    if is_source_name(path):
+        return True
+    script = head.startswith(b"#!") and "." not in path.rsplit("/", 1)[-1]
+    return script and (
+        detect_language(path, head) is not Language.UNKNOWN
+        or unsupported_language(path, head) is not None
+    )
+
+
+def _head(path: Path) -> bytes:
+    try:
+        with path.open("rb") as handle:
+            return handle.read(HEAD_SNIFF_BYTES)
+    except OSError:
+        return b""
+
+
+def _unread_links(
+    root: Path, links: Sequence[tuple[Path, str]], accepted: Sequence[tuple[Path, str]]
+) -> list[str]:
+    """The links with the name of a source file whose target is not scanned as that language.
+
+    The link itself is never followed. ``app.py -> notes.txt`` runs as Python and is read as text,
+    so nothing looks for a flaw in it; ``app.py -> lib/app.py`` needs nothing.
+    """
+    if not links:
+        return []
+    top, scanned = root.resolve(), {path for _, path in accepted}
+    unread = []
+    for link, name in links:
+        try:
+            target = link.resolve().relative_to(top).as_posix()
+        except (OSError, RuntimeError, ValueError):  # a loop, or a target outside the scan
+            target = ""
+        if target not in scanned or detect_language(target, b"") != detect_language(name, b""):
+            unread.append(name)
+    return unread
 
 
 def _is_symlink_like(entry: os.DirEntry[str]) -> bool:
@@ -128,6 +173,7 @@ def _walk(
 ) -> list[tuple[Path, str]]:
     """Every readable, non-excluded file path, as ``(absolute_path, posix_rel_path)`` pairs."""
     accepted: list[tuple[Path, str]] = []
+    links: list[tuple[Path, str]] = []
     stack: list[tuple[Path, int]] = [(root, 0)]
     while stack:
         directory, depth = stack.pop()
@@ -143,13 +189,14 @@ def _walk(
                 report.could_not_read(rel_path, SkipReason.UNREADABLE)
                 report.closed.add(rel_path)  # in case it is a directory
                 continue
-            if _is_symlink_like(entry):
-                if not limits.follow_symlinks:
-                    report.record(SkipReason.SYMLINK)
-                    continue
-                if not _within_root(Path(entry.path), root):
-                    report.record(SkipReason.SYMLINK)
-                    continue
+            if _is_symlink_like(entry) and not (
+                limits.follow_symlinks and _within_root(Path(entry.path), root)
+            ):
+                report.record(SkipReason.SYMLINK)
+                wanted = scope.admits(rel_path) and not ignores.matches(rel_path, is_dir=False)
+                if wanted and is_source_name(rel_path):
+                    links.append((Path(entry.path), rel_path))
+                continue
             is_dir = entry.is_dir(follow_symlinks=limits.follow_symlinks)
             if is_dir and own_output and Path(entry.path).resolve() in own_output:
                 report.record(SkipReason.EXCLUDED)
@@ -169,6 +216,7 @@ def _walk(
                 continue
             accepted.append((Path(entry.path), rel_path))
     accepted.sort(key=lambda pair: pair[1].encode("utf-8"))
+    report.unread.update(_unread_links(root, links, accepted))
     return accepted
 
 
@@ -184,7 +232,7 @@ def _read_source_file(
         report.could_not_read(rel_path, SkipReason.UNREADABLE)
         return None
     if size > limits.max_file_size_bytes:
-        report.could_not_read(rel_path, SkipReason.TOO_LARGE)
+        report.could_not_read(rel_path, SkipReason.TOO_LARGE, _head(path))
         return None
     try:
         data = path.read_bytes()
@@ -192,15 +240,16 @@ def _read_source_file(
         report.could_not_read(rel_path, SkipReason.UNREADABLE)
         return None
     if is_binary(data[:HEAD_SNIFF_BYTES]):
-        named_as_code = is_source_name(rel_path)
+        head = data[:HEAD_SNIFF_BYTES]
+        source = _is_source(rel_path, head)
         report.could_not_read(
-            rel_path, SkipReason.BINARY_SOURCE if named_as_code else SkipReason.BINARY
+            rel_path, SkipReason.BINARY_SOURCE if source else SkipReason.BINARY, head
         )
         return None
     try:
         text, encoding = decode(data, limits.legacy_encoding)
     except UndecodableFileError:
-        report.could_not_read(rel_path, SkipReason.UNDECODABLE)
+        report.could_not_read(rel_path, SkipReason.UNDECODABLE, data[:HEAD_SNIFF_BYTES])
         return None
     line_count = len(split_lines(text))
     sha256 = hashlib.sha256(data).hexdigest()

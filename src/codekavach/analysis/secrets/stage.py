@@ -9,6 +9,9 @@ identity for baselines).
 
 Verification-free: nothing here contacts a provider to test whether a credential is live.
 
+Every file that ingest read is searched, but for third-party directories. A minified script is full
+of strings that look random, so in one only the detectors that know what they found count.
+
 ``CODEKAVACH_SECRETS_HISTORY=1`` also scans the added lines of the repository's history
 (``history.py``). Candidates carry ``engine="codekavach-secrets"`` and ``rule_id="secret.<type>"``.
 """
@@ -27,14 +30,14 @@ from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fie
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
-from codekavach.ingest.models import SourceFile
+from codekavach.ingest.models import SourceFile, is_bundle
 from codekavach.privacy.detect.build import reporting_registry
 from codekavach.privacy.detect.registry import DetectorRegistry
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.detect.secrets.entropy import shannon_entropy
 
 SECRETS_ENGINE: Final = "codekavach-secrets"
-MAX_FILE_BYTES: Final = 1_000_000
+_ENTROPY: Final = "high_entropy_string"
 HISTORY_ENV: Final = "CODEKAVACH_SECRETS_HISTORY"
 _log = get_logger("codekavach.analysis.secrets")
 
@@ -265,7 +268,7 @@ class AnalyseSecretsStage:
     """Reports every detected hard-coded credential as a masked candidate."""
 
     name = "analyse-secrets"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.FILES})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE
@@ -282,7 +285,7 @@ class AnalyseSecretsStage:
         found: list[Candidate] = []
         for done, file in enumerate(files, start=1):
             ctx.check_cancelled()
-            if file.is_vendored or file.is_minified or file.size_bytes > MAX_FILE_BYTES:
+            if file.is_vendored:
                 continue
             try:
                 raw = (ctx.source_root / file.path).read_bytes()
@@ -298,6 +301,8 @@ class AnalyseSecretsStage:
                 _log.warning("secrets_file_failed", file=file.sha256[:16])
                 ctx.fail_item(f"file:{file.sha256[:16]}", "detector_failed")
                 continue
+            if is_bundle(file):
+                hits = [hit for hit in hits if hit.subtype != _ENTROPY]
             found.extend(candidates_for(file.path, file.language, hits))
             if done % 100 == 0:
                 ctx.emit_progress(done, len(files), "files")
