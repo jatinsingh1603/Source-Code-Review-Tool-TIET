@@ -47,7 +47,13 @@ from codekavach.server.auth.passwords import (
     password_problem,
     verify_password,
 )
-from codekavach.server.auth.sessions import clear_session_cookies, is_secure, set_session_cookies
+from codekavach.server.auth.sessions import (
+    clear_session_cookies,
+    is_secure,
+    renew_csrf_cookie,
+    session_token,
+    set_session_cookies,
+)
 from codekavach.server.auth.tokens import issue_token, revoke_token, revoke_user_tokens
 from codekavach.server.db.models import User, utcnow
 from codekavach.server.db.tenancy import TenantId, TenantMismatchError, add_member, scope_for
@@ -92,7 +98,11 @@ def too_many_attempts(wait: float) -> ApiError:
 def login(
     body: LoginBody, request: Request, response: Response, state: StateDep, session: SessionDep
 ) -> dict[str, Any]:
-    """Exchange a user name or e-mail address and a password for a token (and session cookies)."""
+    """Exchange a user name or e-mail address and a password for a token (and session cookies).
+
+    A browser asks for ``session: "cookie"``: the answer then leaves the token out, and only the
+    ``httponly`` cookie carries it.
+    """
     client = client_of(request)
     user = account_for(session, body.username)
     # Counted under the account, so that its user name and its e-mail address share one budget.
@@ -118,17 +128,24 @@ def login(
     if needs_rehash(user.password_hash):
         user.password_hash = hash_password(body.password)
     user.last_login = utcnow()
+    in_browser = body.session == "cookie"
+    if in_browser and (former := session_token(request)) is not None:
+        revoke_token(session, former)  # signing in again leaves no older session of this browser
     token = issue_token(session, user, state.config.token_ttl_seconds)
     state.login_throttle.succeeded(client, account)
     must_change = state.config.force_password_change and bool(user.must_change_password)
     if not must_change:  # otherwise the password in the file is needed until another one is set
         state.discard_initial_password(user)
     audit.record(state.db, actor=user.username, action="auth.login", client=client)
-    set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
-                        secure=is_secure(request))  # fmt: skip
+    set_session_cookies(
+        response,
+        token,
+        secure=is_secure(request),
+        ttl_seconds=state.config.token_ttl_seconds if body.remember else None,
+    )
     return {
-        "token": token,
-        "token_type": "bearer",
+        **({} if in_browser else {"token": token}),
+        "token_type": "cookie" if in_browser else "bearer",
         "expires_in": state.config.token_ttl_seconds,
         "must_change_password": must_change,
         "user": {
@@ -139,8 +156,11 @@ def login(
 
 
 @router.get("/auth/me")
-def me(principal: PrincipalDep, session: SessionDep) -> dict[str, Any]:
+def me(
+    request: Request, response: Response, principal: PrincipalDep, session: SessionDep
+) -> dict[str, Any]:
     """The current user."""
+    renew_csrf_cookie(request, response)
     user = session.get(User, principal.user_id)
     if user is None:
         raise ApiError(401, "invalid_token", "the user no longer exists")

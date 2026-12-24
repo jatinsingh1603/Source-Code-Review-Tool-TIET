@@ -41,9 +41,9 @@ from codekavach.server.vault_access import PassphraseHeader
 
 API_CSP: Final = "default-src 'none'; frame-ancestors 'none'"
 UI_CSP: Final = (
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-    "font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; "
-    "frame-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; "
+    "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 )
 # The API documentation page: its own bundled script, the schema of this server, nothing else.
 # Swagger UI sets style attributes from script and draws its icons from data: URLs.

@@ -9,8 +9,10 @@ make one. CORS is off unless origins are configured, or ``CODEKAVACH_DEV=1`` all
 server.
 """
 
+from base64 import b64encode
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from hashlib import sha256
 from pathlib import Path
 from typing import Final
 
@@ -31,19 +33,26 @@ _log = get_logger("codekavach.server.app")
 API_PREFIX: Final = "/api/v1"
 FOREVER: Final = "public, max-age=31536000, immutable"
 FRESH: Final = "no-cache"  # kept, but checked with the server at every use
+_NO_UI_STYLE: Final = (
+    "body{font-family:system-ui,sans-serif;max-width:44rem;margin:4rem auto;padding:0 1rem;"
+    "color:#1b2430;line-height:1.5}code{background:#eef1f5;padding:.1rem .3rem;border-radius:4px}"
+    "h1{font-size:1.6rem}"
+)
+NO_UI_CSP: Final = (
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; style-src "
+    f"'sha256-{b64encode(sha256(_NO_UI_STYLE.encode()).digest()).decode()}'"
+)
 NO_UI_PAGE: Final = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>CodeKavach server</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{font-family:system-ui,sans-serif;max-width:44rem;margin:4rem auto;padding:0 1rem;
-color:#1b2430;line-height:1.5}code{background:#eef1f5;padding:.1rem .3rem;border-radius:4px}
-h1{font-size:1.6rem}</style></head><body>
+<style>{style}</style></head><body>
 <h1>CodeKavach API server is running</h1>
 <p>The web dashboard has not been built, so only the REST API is available.</p>
 <p>Build it with <code>cd ui &amp;&amp; npm ci &amp;&amp; npm run build</code> and restart
 <code>codekavach serve</code>, or pass <code>--ui-dir</code>.</p>
 <p>API documentation: <a href="/api/docs">/api/docs</a> &middot; health:
 <a href="/api/v1/health">/api/v1/health</a></p>
-</body></html>"""
+</body></html>""".replace("{style}", _NO_UI_STYLE)
 
 
 def _api_router() -> APIRouter:
@@ -85,7 +94,7 @@ def _mount_ui(app: FastAPI, ui_dir: Path | None) -> None:
         if path.startswith("api/"):
             return JSONResponse(error_body(request, "not_found", "no such endpoint"), 404)
         if root is None:
-            return HTMLResponse(NO_UI_PAGE)
+            return HTMLResponse(NO_UI_PAGE, headers={"Content-Security-Policy": NO_UI_CSP})
         candidate = (root / path).resolve() if path else root / "index.html"
         if candidate.is_file() and (candidate == root or root in candidate.parents):
             # The build puts a hash of the content in the name of every file below assets/; any

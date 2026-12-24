@@ -100,14 +100,12 @@ describe("the upload request", () => {
     }
     vi.stubGlobal("XMLHttpRequest", FakeXhr);
     api.setMockHandler(null);
-    api.setToken("tok");
     document.cookie = "ck_csrf=c1";
     const control = new AbortController();
     const done = uploadArchive("p1", new File(["x"], "a.zip"), () => {}, control.signal);
     control.abort();
     await expect(done).rejects.toMatchObject({ name: "AbortError" });
-    expect(sent).toEqual({ headers: { Authorization: "Bearer tok", "X-CSRF-Token": "c1" }, aborted: true });
+    expect(sent).toEqual({ headers: { "X-CSRF-Token": "c1" }, aborted: true });
     document.cookie = "ck_csrf=; max-age=0";
-    api.setToken(null);
   });
 });

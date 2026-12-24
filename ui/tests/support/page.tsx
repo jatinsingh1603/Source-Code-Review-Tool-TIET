@@ -23,7 +23,7 @@ export async function serveApi(
   as: "admin" | "auditor" | "developer" | "viewer" = "admin",
 ): Promise<void> {
   calls.length = 0;
-  api.setToken(null);
+  api.forgetSession();
   const preview: MockHandler = installMockBackend(api);
   api.setMockHandler(async (method, path, opts) => {
     const key = `${method.toUpperCase()} ${path.split("?")[0]}`;
@@ -41,8 +41,7 @@ export async function serveApi(
     return preview(method, path, opts);
   });
   const password = as === "developer" ? "kavach-dev" : `kavach-${as}`;
-  const { token } = await api.post<{ token: string }>("/auth/login", { username: as, password });
-  api.setToken(token);
+  await api.post("/auth/login", { username: as, password });
 }
 
 /** Render one page inside the providers the app shell gives it, at `path`. */

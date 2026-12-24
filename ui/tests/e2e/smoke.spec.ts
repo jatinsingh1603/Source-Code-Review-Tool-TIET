@@ -56,3 +56,43 @@ test("a link cannot put sample data on the address of a real server", async ({ p
   await expect(page.getByText(/sample data/i)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Explore the preview" })).toHaveCount(0);
 });
+
+test("the session outlives a reload and a new tab, and no script can read it", async ({ page, context }) => {
+  await signIn(page, "admin");
+  await expect(page.getByRole("navigation")).toBeVisible();
+  const readable = await page.evaluate(() => JSON.stringify([{ ...sessionStorage }, { ...localStorage }, document.cookie]));
+  const session = (await context.cookies()).find((c) => c.name === "ck_session")!;
+  expect(session.httpOnly).toBe(true);
+  expect(session.expires).toBe(-1); // it ends with the browser: nobody asked to stay signed in
+  expect(readable).not.toContain(session.value);
+  await page.reload();
+  await expect(page.getByRole("navigation")).toBeVisible();
+  const second = await context.newPage();
+  await second.goto("/findings");
+  await expect(second.getByRole("navigation")).toBeVisible();
+  await second.getByRole("button", { name: /admin/i }).first().click();
+  await second.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("every page keeps to the content policy, and the report preview shows the report", async ({ page }) => {
+  const broken: string[] = [];
+  page.on("console", (m) => {
+    if (/content security policy|refused to/i.test(m.text())) broken.push(m.text());
+  });
+  await signIn(page, "admin");
+  await expect(page.getByRole("navigation")).toBeVisible();
+  for (const path of ["/", "/projects", "/findings", "/trends", "/scans", "/privacy", "/privacy/ledger", "/privacy/policy", "/providers", "/evaluation", "/admin", "/settings", "/integrations", "/how-it-works"]) {
+    await page.goto(path);
+    await expect(page.getByRole("navigation")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+  await page.goto("/reports");
+  await page.getByRole("button", { name: "Open full HTML report" }).click();
+  const report = page.frameLocator("iframe");
+  await expect(report.getByRole("heading").first()).toBeVisible({ timeout: 60_000 });
+  // Its own styles apply, and the controls that need its script are not offered.
+  await expect(report.locator("#ck-print")).toBeHidden();
+  expect(await report.locator(".topbar").evaluate((e) => getComputedStyle(e).position)).toBe("sticky");
+  expect(broken).toEqual([]);
+});

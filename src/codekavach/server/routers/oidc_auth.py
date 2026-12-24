@@ -5,7 +5,7 @@ Owning epic: E32.
 Without the ``CODEKAVACH_OIDC_*`` settings both routes answer 404. A completed sign-in links the
 issuer and subject to a local account (``oidc_identities``), creating the account with the default
 role on first sign-in when the e-mail domain is allowed, and issues the same session token as a
-password login, handed to the dashboard in the URL fragment. Each failure redirects to the login
+password login, in the session cookie. Each failure redirects to the login
 page with its reason code only, and is audited.
 """
 
@@ -144,14 +144,13 @@ def _sign_in(
 
 @router.get("/auth/oidc/callback")
 def oidc_callback(request: Request, state: StateDep, session: SessionDep) -> RedirectResponse:
-    """Finish the sign-in and return to the dashboard with a session token in the fragment."""
+    """Finish the sign-in and return to the dashboard, signed in by the session cookie."""
     provider = _provider(request, state)
     base = _base(provider.config, request)
     try:
         token = _sign_in(request, state, session, provider)
-        response = RedirectResponse(f"{base}/login#sso_token={token}", status_code=302)
-        set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
-                            secure=base.startswith("https://"))  # fmt: skip
+        response = RedirectResponse(f"{base}/", status_code=302)
+        set_session_cookies(response, token, secure=base.startswith("https://"))
     except SsoError as error:
         audit.record(state.db, actor="oidc", action="auth.login", outcome="failed",
                      client=client_of(request),

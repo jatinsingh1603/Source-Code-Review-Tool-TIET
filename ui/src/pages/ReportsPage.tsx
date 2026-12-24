@@ -6,7 +6,7 @@ import { useCurrentProject } from "@/app/project-context";
 import { useFollowScanProject } from "@/app/useSelectedScan";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useFindings, usePrivacy, useReports, useScan, useScans, useSettings } from "@/api/queries";
-import { downloadApiFile, endpoints, fetchReport, saveBlob, type Audience } from "@/api/endpoints";
+import { downloadApiFile, endpoints, fetchReport, reportPreviewUrl, saveBlob, type Audience } from "@/api/endpoints";
 import { formatName, progressText } from "@/lib/reportProgress";
 import type { Finding, Scan, Severity } from "@/api/types";
 import { isFullScan, isOpen, sevCounts, sortScans } from "@/lib/domain";
@@ -149,11 +149,7 @@ export default function ReportsPage() {
   const openHtml = async () => {
     if (!scanId) return;
     try {
-      const { blob } = await fetchReport(scanId, "html", undefined, audience);
-      // The sandbox blocks the report's scripts anyway; dropping them keeps the console clean.
-      // Without its script the report's Expand all, Theme and Print buttons do nothing, so hide them.
-      const hide = "<style>#ck-expand,#ck-theme,#ck-print{display:none}</style>";
-      setPreview((await blob.text()).replace(/<script\b[\s\S]*?<\/script>/gi, "").replace(/<\/head>/i, `${hide}</head>`));
+      setPreview(await reportPreviewUrl(scanId, "html", audience));
     } catch (e) {
       toast.error("Preview failed", e instanceof Error ? e.message : undefined);
     }
@@ -367,7 +363,7 @@ export default function ReportsPage() {
       )}
       <Dialog open={preview !== null} onClose={() => setPreview(null)} title={t("reportsPage.html_report")} size="lg" description={t("reportsPage.shown_in_a_sandbox_without")}>
         {preview !== null && (
-          <iframe title={t("reportsPage.html_report_preview")} sandbox="" srcDoc={preview} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)", borderRadius: 6 }} />
+          <iframe title={t("reportsPage.html_report_preview")} sandbox="" src={preview} style={{ width: "100%", height: "70vh", border: "1px solid var(--border)", borderRadius: 6 }} />
         )}
       </Dialog>
     </Content>

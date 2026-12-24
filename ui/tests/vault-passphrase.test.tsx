@@ -31,7 +31,6 @@ describe("ApiClient with an organisation's own vault passphrase", () => {
   it("asks once for requests refused together, asks again when wrong, and forgets at sign-out", async () => {
     const { seen, fetchImpl } = sealedServer();
     const client = new ApiClient(fetchImpl, null);
-    client.setToken("tok");
     const answers = ["not the passphrase", SECRET];
     const ask = vi.fn(async () => answers.shift() ?? null);
     client.onVaultPassphraseNeeded(ask);
@@ -39,7 +38,7 @@ describe("ApiClient with an organisation's own vault passphrase", () => {
     expect(ask.mock.calls).toEqual([[{ starting: false, wrong: false }], [{ starting: false, wrong: true }]]);
     await client.get("/scans/s/ledger/3");
     expect(ask).toHaveBeenCalledTimes(2);
-    client.setToken(null);
+    client.forgetSession();
     await expect(client.post("/projects/p/scans", {})).rejects.toMatchObject({ code: "vault_passphrase_required" });
     expect(ask).toHaveBeenLastCalledWith({ starting: true, wrong: false });
     expect(seen.at(-1)).toBeUndefined();

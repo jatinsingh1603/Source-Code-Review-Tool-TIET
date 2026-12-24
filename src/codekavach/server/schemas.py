@@ -33,6 +33,9 @@ class LoginBody(_Body):
 
     username: str = Field(min_length=1, max_length=256)  # or the account's e-mail address
     password: str = Field(min_length=1, max_length=256)
+    remember: bool = False  # keep the cookies when the browser closes, until the token expires
+    # "cookie": the answer leaves the token out, so that no script in a browser ever holds it.
+    session: Literal["token", "cookie"] = "token"
 
 
 class SourceBody(_Body):

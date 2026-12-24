@@ -42,6 +42,14 @@ def _sso(**changes: Any) -> google.GoogleSso:
     return google.GoogleSso(client_id=CLIENT_ID, client_secret="test-secret-value", **changes)
 
 
+def _session_of(response: Any) -> str:
+    """The session token of a completed sign-in, which only the httponly cookie carries."""
+    cookies = response.headers.get_list("set-cookie")
+    (cookie,) = [each for each in cookies if each.startswith("ck_session=")]
+    assert "HttpOnly" in cookie and "max-age" not in cookie.lower()  # it ends with the browser
+    return str(cookie.split(";")[0].partition("=")[2])
+
+
 def _id_token(claims: Mapping[str, Any]) -> str:
     def part(value: Any) -> str:
         return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
@@ -182,11 +190,11 @@ def test_happy_path_creates_a_viewer_and_issues_a_session_token(flow: Flow) -> N
     response = flow()
     assert response.status_code == 302
     location = response.headers["location"]
-    assert location.startswith(f"{BASE}/login#sso_token=")
+    assert location == f"{BASE}/", "the address carries nothing of the session"
     assert "?" not in location
     assert response.seen["callback"] == f"{BASE}/api/v1/auth/google/callback"
     assert response.seen["code"] == "the-code"
-    token = location.split("#sso_token=")[1]
+    token = _session_of(response)
     me = response.client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
     body = me.json()
@@ -206,8 +214,11 @@ def test_public_url_and_default_role_are_used(flow: Flow) -> None:
     assert response.query["redirect_uri"][0] == (
         "https://kavach.example.edu/api/v1/auth/google/callback"
     )
-    assert response.headers["location"].startswith("https://kavach.example.edu/login#sso_token=")
-    token = response.headers["location"].split("#sso_token=")[1]
+    assert response.headers["location"] == "https://kavach.example.edu/"
+    assert all(
+        "Secure" in c for c in response.headers.get_list("set-cookie") if c.startswith("ck_")
+    )
+    token = _session_of(response)
     me = response.client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.json()["role"] == "developer"
 
@@ -257,7 +268,7 @@ def test_disallowed_domain_is_refused_and_allowed_one_passes(flow: Flow) -> None
     refused = flow(_sso(allowed_domains=("thapar.edu",)))
     assert refused.headers["location"] == f"{BASE}/login?sso_error=not_allowed"
     allowed = flow(_sso(allowed_domains=("example.edu",)), hd="example.edu")
-    assert "#sso_token=" in allowed.headers["location"]
+    assert _session_of(allowed)
 
 
 def test_a_personal_account_under_a_listed_domain_is_refused(flow: Flow) -> None:
@@ -265,7 +276,7 @@ def test_a_personal_account_under_a_listed_domain_is_refused(flow: Flow) -> None
     personal = flow(_sso(allowed_domains=("example.edu",)))
     assert personal.headers["location"] == f"{BASE}/login?sso_error=not_allowed"
     named = flow(_sso(allowed_emails=("asha@example.edu",)))
-    assert "#sso_token=" in named.headers["location"]
+    assert _session_of(named)
     gmail = _sso(allowed_domains=("gmail.com",))
     assert gmail.admits("asha@gmail.com", "") and not gmail.admits("asha@example.edu", "x.edu")
 
@@ -290,7 +301,7 @@ def test_existing_user_keeps_their_role(flow: Flow, tmp_path: Any) -> None:
         client.patch(f"{API}/users/{user_id}", json={"role": "auditor"}, headers=headers)
     ).status_code == 200
     second = flow()
-    token = second.headers["location"].split("#sso_token=")[1]
+    token = _session_of(second)
     me = second.client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.json()["role"] == "auditor"
 
@@ -333,7 +344,7 @@ def test_a_local_account_in_another_case_is_reused_not_duplicated(
         )
         assert created.status_code in {200, 201}, created.text
     response = flow()
-    token = response.headers["location"].split("#sso_token=")[1]
+    token = _session_of(response)
     me = response.client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.json()["username"] == "Asha@Example.edu"
     assert me.json()["role"] == "developer"
@@ -349,8 +360,8 @@ def test_failed_callbacks_are_rate_limited_per_client_and_successes_are_free(flo
     assert failing.again().headers["location"].endswith("sso_error=token")
     assert failing.again().headers["location"] == f"{BASE}/login?sso_error=rate_limited"
     passing = flow(attempts=1)
-    assert "#sso_token=" in passing.headers["location"]
-    assert "#sso_token=" in passing.again().headers["location"]
+    assert _session_of(passing)
+    assert _session_of(passing.again())
 
 
 def test_a_disabled_account_cannot_sign_in_with_google(flow: Flow) -> None:
@@ -366,7 +377,7 @@ def test_a_disabled_account_cannot_sign_in_with_google(flow: Flow) -> None:
 def test_sign_ins_and_refusals_are_audited_without_the_code_or_tokens(flow: Flow) -> None:
     flow(email_verified=False)
     done = flow()
-    token = done.headers["location"].split("#sso_token=")[1]
+    token = _session_of(done)
     entries = done.client.get(f"{API}/audit", headers=_admin_headers(done.client)).json()
     text = json.dumps(entries)
     assert '"method": "google"' in text and "unverified" in text and "user.create" in text

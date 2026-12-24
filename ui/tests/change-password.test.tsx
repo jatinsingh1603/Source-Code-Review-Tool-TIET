@@ -15,8 +15,7 @@ const OWN = "chosen-by-meera-1"; // pragma: allowlist secret
 async function signInWithATemporaryPassword(): Promise<void> {
   await serveApi();
   await api.post("/users", { username: "meera", password: FIRST, role: "developer", email: "Meera@x.org" });
-  const { token } = await api.post<{ token: string }>("/auth/login", { username: "meera@X.org", password: FIRST });
-  api.setToken(token);
+  await api.post("/auth/login", { username: "meera@X.org", password: FIRST });
 }
 
 describe("A password somebody else chose", () => {
@@ -73,14 +72,15 @@ describe("A password somebody else chose", () => {
       </RequireAuth>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
-    await waitFor(() => expect(api.getToken()).toBeNull());
+    await waitFor(() => expect(calls).toContain("POST /auth/logout"));
+    await expect(endpoints.me()).rejects.toMatchObject({ status: 401 });
   });
 });
 
 describe("Sign-in", () => {
   it("names both ways to say who you are when the details are wrong", async () => {
     await serveApi();
-    api.setToken(null);
+    await endpoints.logout();
     renderPage(<LoginPage />, "/login", "/login");
     type("Email or username", "meera@x.org");
     type("Password", "not-the-password");

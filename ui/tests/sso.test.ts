@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { consumeSsoToken, decodeGoogleCredential, ssoErrorMessage } from "@/lib/sso";
-
-const TOKEN = "ckt_abcDEF0123456789-_abcDEF0123456789";
+import { describe, expect, it } from "vitest";
+import { decodeGoogleCredential, ssoErrorMessage } from "@/lib/sso";
 
 function b64url(value: unknown): string {
   return btoa(unescape(encodeURIComponent(JSON.stringify(value))))
@@ -9,41 +7,6 @@ function b64url(value: unknown): string {
     .replace(/\//g, "_")
     .replace(/=+$/, "");
 }
-
-describe("consumeSsoToken", () => {
-  it("returns the token from the fragment and clears the fragment", () => {
-    const replaceState = vi.fn();
-    const token = consumeSsoToken({ hash: `#sso_token=${TOKEN}`, pathname: "/login", search: "" }, { replaceState });
-    expect(token).toBe(TOKEN);
-    expect(replaceState).toHaveBeenCalledWith(null, "", "/login");
-  });
-
-  it("keeps the query string when it clears the fragment", () => {
-    const replaceState = vi.fn();
-    consumeSsoToken({ hash: `#sso_token=${TOKEN}`, pathname: "/base/login", search: "?x=1" }, { replaceState });
-    expect(replaceState).toHaveBeenCalledWith(null, "", "/base/login?x=1");
-  });
-
-  it("leaves other fragments alone", () => {
-    const replaceState = vi.fn();
-    expect(consumeSsoToken({ hash: "#section", pathname: "/login", search: "" }, { replaceState })).toBeNull();
-    expect(consumeSsoToken({ hash: "", pathname: "/login", search: "" }, { replaceState })).toBeNull();
-    expect(replaceState).not.toHaveBeenCalled();
-  });
-
-  it("drops a malformed token but still clears the fragment", () => {
-    const replaceState = vi.fn();
-    const hash = "#sso_token=<script>alert(1)</script>";
-    expect(consumeSsoToken({ hash, pathname: "/login", search: "" }, { replaceState })).toBeNull();
-    expect(replaceState).toHaveBeenCalledTimes(1);
-  });
-
-  it("never reads a token from the query string", () => {
-    const replaceState = vi.fn();
-    const loc = { hash: "", pathname: "/login", search: `?sso_token=${TOKEN}` };
-    expect(consumeSsoToken(loc, { replaceState })).toBeNull();
-  });
-});
 
 describe("ssoErrorMessage", () => {
   it("is null without the parameter", () => {

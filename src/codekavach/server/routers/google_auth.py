@@ -4,8 +4,8 @@ Owning epic: E32.
 
 Without ``CODEKAVACH_GOOGLE_CLIENT_ID`` and ``CODEKAVACH_GOOGLE_CLIENT_SECRET`` the two Google
 routes answer 404 and ``/auth/providers`` says the provider is off. A completed sign-in issues the
-same session token as a password login and hands it to the dashboard in the URL fragment, which
-browsers do not send to servers or write to access logs. Failures redirect to the login page with
+same session token as a password login, in the session cookie only: the address the browser returns
+to carries nothing of it. Failures redirect to the login page with
 a short code and no detail.
 """
 
@@ -136,14 +136,13 @@ def _sign_in(
 
 @router.get("/auth/google/callback")
 def google_callback(request: Request, state: StateDep, session: SessionDep) -> RedirectResponse:
-    """Finish the sign-in and return to the dashboard with a session token in the fragment."""
+    """Finish the sign-in and return to the dashboard, signed in by the session cookie."""
     config = _config(state)
     base = _base(config, request)
     try:
         token = _sign_in(request, state, session, config, base)
-        response = RedirectResponse(f"{base}/login#sso_token={token}", status_code=302)
-        set_session_cookies(response, token, ttl_seconds=state.config.token_ttl_seconds,
-                            secure=base.startswith("https://"))  # fmt: skip
+        response = RedirectResponse(f"{base}/", status_code=302)
+        set_session_cookies(response, token, secure=base.startswith("https://"))
     except google.SsoError as error:
         audit.record(state.db, actor="google", action="auth.login", outcome="failed",
                      client=client_of(request),

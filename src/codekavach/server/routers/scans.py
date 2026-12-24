@@ -1269,13 +1269,15 @@ def report_link(
     state: StateDep,
     session: SessionDep,
     audience: Audience = Audience.TECHNICAL,
+    inline: bool = False,
     principal: Any = ReportDep,
 ) -> dict[str, Any] | JSONResponse:
     """A download link for the report that works once, without a token, for five minutes.
 
     The link is signed (HMAC-SHA256 over the tenant, the artefact and the expiry) with a key kept
     in the server's data directory; the report's path and SHA-256 are recorded as an artefact. A
-    report that is still being rendered answers 202, as its download does.
+    report that is still being rendered answers 202, as its download does. With ``inline`` the link
+    shows the report in a frame of the dashboard instead of saving it.
     """
     row = get_scan_row(session, scan_id)
     target = _report_target(state, session, row, fmt, _wait_seconds(request), audience,
@@ -1302,7 +1304,8 @@ def report_link(
         "artefact_id": artefact.id,
         "sha256": artefact.sha256,
         "expires_at": expires,
-        "url": f"/api/v1/reports/{artefact.id}/download?exp={expires}&sig={signature}",
+        "url": f"/api/v1/reports/{artefact.id}/download?exp={expires}&sig={signature}"
+        + ("&inline=true" if inline else ""),
     }
 
 
@@ -1325,6 +1328,7 @@ def download_by_link(
     request: Request,
     state: StateDep,
     session: SessionDep,
+    inline: bool = False,
 ) -> FileResponse:
     """Download through a signed link: once, before it expires, unchanged since it was signed.
 
@@ -1368,6 +1372,8 @@ def download_by_link(
         target,
         media_type=MEDIA_TYPES.get(artefact.format, "application/octet-stream"),
         filename=f"codekavach-{row.id}{kind}.{target.name.split('.', 1)[-1]}",
+        content_disposition_type="inline" if inline else "attachment",
+        headers=SHOWN_IN_THE_DASHBOARD if inline else None,
     )
 
 
@@ -1465,12 +1471,17 @@ def _report_response(
         content_disposition_type="inline" if inline else "attachment",
     )
     if inline:
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
-            "font-src data:; frame-ancestors 'self'"
-        )
-        response.headers["X-Frame-Options"] = "SAMEORIGIN"
+        response.headers.update(SHOWN_IN_THE_DASHBOARD)
     return response
+
+
+SHOWN_IN_THE_DASHBOARD: Final = {
+    # A report shows text of the scanned code. Displayed on the dashboard's own origin it gets an
+    # origin of its own (sandbox), runs no script and loads nothing.
+    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; "
+    "img-src data:; font-src data:; frame-ancestors 'self'",
+    "X-Frame-Options": "SAMEORIGIN",
+}
 
 
 @router.get("/scans/{scan_id}/delta")

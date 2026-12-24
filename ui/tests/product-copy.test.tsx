@@ -67,7 +67,6 @@ function login() {
 describe("Login", () => {
   it("offers only what the server has: a local account", () => {
     api.setMockHandler(null);
-    api.setToken(null);
     login();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
     // One organisation and local accounts: no tenant choice, no single sign-on, no preview entry.
@@ -78,8 +77,8 @@ describe("Login", () => {
   });
 
   it("opens the hosted preview from its own button and labels the sample data", () => {
+    sessionStorage.clear();
     installMockBackend(api);
-    api.setToken(null);
     login();
     expect(screen.getByRole("button", { name: "Explore the preview" })).toBeTruthy();
     expect(screen.getByRole("note").textContent).toMatch(/sample data/i);

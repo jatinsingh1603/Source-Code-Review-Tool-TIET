@@ -1,5 +1,6 @@
 """``/api/docs`` works with no network: bundled assets, a strict CSP and no external reference."""
 
+import base64
 import hashlib
 import importlib.util
 import re
@@ -15,7 +16,7 @@ pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient
 
 from codekavach.server.api_docs import ASSETS_DIR, PAGE
-from codekavach.server.app import create_app
+from codekavach.server.app import NO_UI_CSP, NO_UI_PAGE, create_app
 from codekavach.server.config import ServerConfig
 from codekavach.server.middleware import API_CSP, DOCS_CSP, UI_CSP
 from tests.support.server import ADMIN, ADMIN_PASSWORD
@@ -81,14 +82,13 @@ def test_every_page_of_the_server_has_a_policy_that_names_only_this_origin(
 ) -> None:
     assert client.get("/api/docs").headers["content-security-policy"] == DOCS_CSP
     assert client.get("/api/openapi.json").headers["content-security-policy"] == API_CSP
-    assert client.get("/").headers["content-security-policy"] == UI_CSP
+    assert client.get("/").headers["content-security-policy"] == NO_UI_CSP
     for policy in (UI_CSP, DOCS_CSP):
         directives = {}
         for part in policy.split(";"):
             name, *sources = part.split()
             directives[name] = sources
-            allowed = {"'self'", "'none'", "'unsafe-inline'", "data:", "blob:"}
-            assert set(sources) <= allowed, part
+            assert set(sources) <= {"'self'", "'none'", "'unsafe-inline'", "data:", "blob:"}, part
         assert directives["script-src"] == ["'self'"]
 
 
@@ -104,3 +104,9 @@ def test_the_schema_is_for_signed_in_people(client: TestClient) -> None:
 def test_redoc_is_gone_rather_than_loaded_from_a_cdn(client: TestClient) -> None:
     assert client.get("/api/redoc").status_code == 404
     assert client.get("/api/docs/oauth2-redirect").status_code == 404
+
+
+def test_the_page_without_a_dashboard_may_use_its_own_style_only() -> None:
+    style = NO_UI_PAGE.split("<style>")[1].split("</style>")[0]
+    digest = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    assert f"style-src 'sha256-{digest}'" in NO_UI_CSP and "unsafe" not in NO_UI_CSP

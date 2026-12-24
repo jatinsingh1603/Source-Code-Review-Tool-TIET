@@ -1,12 +1,11 @@
 /**
- * Share the sign-in between this browser's open dashboard tabs.
+ * Keep this browser's open dashboard tabs in step when somebody signs in or out.
  *
- * The token lives in sessionStorage, which a tab opened with Ctrl+click or "Open in new tab"
- * does not inherit, so every finding opened in a new tab asked for the password again. A new
- * tab without a token now asks the open tabs for theirs over a same-origin BroadcastChannel,
- * and signing out in one tab signs out the others. Closing every tab still ends the session.
+ * The session is a cookie, which every tab shares, so a new tab is signed in already. What the
+ * other tabs cannot see is that it changed: they are told over a same-origin BroadcastChannel.
+ * No message carries anything of the session itself.
  */
-export type TabMessage = { type: "ask" } | { type: "token"; token: string; organisation?: string | null } | { type: "signed-out" };
+export type TabMessage = { type: "signed-in" } | { type: "signed-out" };
 
 const CHANNEL = "codekavach-session";
 
@@ -36,10 +35,7 @@ export function openTabChannel(onMessage: (m: TabMessage) => void): { post: (m: 
 }
 
 /**
- * Why the sign-in page is showing: another tab signed out, or the server refused the token
+ * Why the sign-in page is showing: another tab signed out, or the server ended the session
  * (expired or revoked). Router state cannot carry this: the auth guard redirects first.
  */
 export const signOutNotice = { elsewhere: false, expired: false };
-
-/** How long a new tab waits for an open tab to answer before showing the sign-in page. */
-export const ASK_TIMEOUT_MS = 250;

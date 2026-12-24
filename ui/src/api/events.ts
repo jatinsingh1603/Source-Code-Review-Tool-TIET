@@ -1,7 +1,7 @@
 /**
  * Server-sent events for a running scan (`GET /scans/{id}/events`).
  *
- * `EventSource` cannot send an Authorization header, so the stream is read
+ * `EventSource` cannot name the organisation in a header, so the stream is read
  * with `fetch` and parsed here. The reader resumes with `Last-Event-ID` and
  * reconnects with exponential backoff. After three consecutive failures it
  * reports `fallback`, reads the event log (`GET /scans/{id}/log`) every five
@@ -158,7 +158,7 @@ export function subscribeScanEvents(scanId: string, opts: SubscribeOptions): () 
     // While the log is being read instead, an attempt to stream again is not worth a new notice.
     if (failures < maxFailures) onState(failures === 0 ? "connecting" : "reconnecting");
     controller = new AbortController();
-    const headers: Record<string, string> = { Accept: "text/event-stream", ...api.authHeaders() };
+    const headers: Record<string, string> = { Accept: "text/event-stream", ...api.scopeHeaders() };
     if (lastId !== undefined) headers["Last-Event-ID"] = lastId;
     let finished = false;
     // The server sends a comment every 15 seconds; a connection silent for longer is dead.

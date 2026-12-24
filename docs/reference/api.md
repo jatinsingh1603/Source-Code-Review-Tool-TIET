@@ -329,12 +329,17 @@ the ledger entries. A rate, `privacy_score` or `leakage_score` that was not meas
 ## Browser sessions
 
 `POST /auth/login` and a completed Google or OpenID Connect sign-in also set two cookies:
-`ck_session` (the session token; `HttpOnly`, `SameSite=Lax`, `Secure` over https) and `ck_csrf`
-(readable by the dashboard). A request without an `Authorization` header is signed in by
-`ck_session`; one that changes state (any method but GET, HEAD, OPTIONS) must also send
-`X-CSRF-Token` equal to `ck_csrf`, or it gets `403 csrf_failed`. `POST /auth/logout` clears both.
-The session is the same server-side token as a bearer login, so a role change or revocation ends
-it at once.
+`ck_session` (the session token; `HttpOnly`, `SameSite=Lax`, `Secure` when the request or
+`CODEKAVACH_PUBLIC_URL` is https) and `ck_csrf` (readable by the dashboard, computed from the token).
+Both end with the browser; with `remember: true` in the login they last as long as the token (12
+hours). A request without an `Authorization` header is signed in by `ck_session`; one that changes
+state (any method but GET, HEAD, OPTIONS) must also send `X-CSRF-Token` with the value of `ck_csrf`,
+or it gets `403 csrf_failed`. `POST /auth/logout` clears both. The session is the same server-side
+token as a bearer login, so a role change or revocation ends it at once.
+
+A browser sends `session: "cookie"` with the login: the answer then has no `token`, and only the
+`HttpOnly` cookie carries it. The dashboard does this and keeps nothing of the session in the
+browser's storage; the login also ends the session this browser had before.
 
 ## Trends
 
@@ -432,7 +437,7 @@ issuer vouches for. Optional: `CODEKAVACH_OIDC_DEFAULT_ROLE` (default
 |-------|------|---------|
 | `GET /auth/providers` | public | `{google: {enabled}, oidc: {enabled, name, login}}`. |
 | `GET /auth/oidc/login` | public | Redirect to the issuer: authorisation code with PKCE (S256), `state` and `nonce`. |
-| `GET /auth/oidc/callback` | public | Checks the state, exchanges the code, verifies the ID token's signature against the issuer's keys (RS256, RS384, RS512, ES256) and its issuer, audience, expiry (60 s skew) and nonce, links the issuer and subject to an account, and returns to `/login#sso_token=...`. A failure returns to `/login?sso_error=<reason>&sso=oidc` with one of `state`, `denied`, `discovery`, `exchange`, `signature`, `issuer`, `audience`, `expired`, `nonce_missing`, `nonce_mismatch`, `token`, `unverified`, `not_allowed`, `rate_limited`, `disabled`, and is audited. |
+| `GET /auth/oidc/callback` | public | Checks the state, exchanges the code, verifies the ID token's signature against the issuer's keys (RS256, RS384, RS512, ES256) and its issuer, audience, expiry (60 s skew) and nonce, links the issuer and subject to an account, sets the session cookies and returns to `/`. A failure returns to `/login?sso_error=<reason>&sso=oidc` with one of `state`, `denied`, `discovery`, `exchange`, `signature`, `issuer`, `audience`, `expired`, `nonce_missing`, `nonce_mismatch`, `token`, `unverified`, `not_allowed`, `rate_limited`, `disabled`, and is audited. |
 
 ## Not implemented
 

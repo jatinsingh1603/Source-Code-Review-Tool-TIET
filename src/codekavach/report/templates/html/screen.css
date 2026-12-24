@@ -33,6 +33,10 @@ details.finding > summary::-webkit-details-marker { display: none; }
   .topbar, .toolbar, .noprint, .banner { display: none !important; }
   details.finding > .fbody { display: block; }
 }
+/* Controls that need the report's script, which a sandboxed preview does not run. */
+@media (scripting: none) {
+  #ck-expand, #ck-theme, #ck-print, .toolbar { display: none; }
+}
 .ck-chart .ink { fill: var(--ink); }
 .ck-chart .mut { fill: var(--muted); }
 /* Just above that width (a 720 px preview pane), long file paths in the findings summary wrap instead of widening the page. */

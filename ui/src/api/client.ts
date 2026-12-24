@@ -1,8 +1,9 @@
 /**
  * Thin typed wrapper over `fetch` for the CodeKavach REST API.
  *
- * - Bearer token authentication (held in memory and in sessionStorage so a
- *   reload keeps the session, while closing the tab ends it).
+ * - The session is the server's httponly cookie, which no script can read: the
+ *   dashboard never holds the token itself. The `ck_csrf` cookie beside it says
+ *   that somebody is signed in, and goes back as a header with every change.
  * - Error envelopes (`{detail}`, `{error:{code,message}}`, `{message}`) are
  *   mapped to a typed `ApiError`.
  * - 401 triggers the registered unauthorised handler (route to login);
@@ -18,7 +19,8 @@ import { isMockMode } from "@/lib/env";
 import { forbiddenText } from "@/lib/permissions";
 
 export const API_PREFIX = "/api/v1";
-const TOKEN_KEY = "ck-token";
+/** Earlier releases kept the session token in the browser's storage under this name. */
+const FORMER_TOKEN_KEY = "ck-token";
 const ORGANISATION_KEY = "ck-organisation";
 
 export class ApiError extends Error {
@@ -193,16 +195,16 @@ export type MockHandler = (method: string, path: string, opts: RequestOptions) =
 
 type FetchLike = typeof fetch;
 
-function remembered(key: string): string | null {
+/** The storage every tab shares and that outlasts the browser, where there is one. */
+function sharedStorage(): Storage | null {
   try {
-    return globalThis.localStorage?.getItem(key) ?? null;
+    return globalThis.localStorage ?? null;
   } catch {
     return null;
   }
 }
 
 export class ApiClient {
-  private token: string | null = null;
   private organisation: string | null = null;
   private organisationLostHandler: (() => void) | null = null;
   private unauthorisedHandler: (() => void) | null = null;
@@ -217,10 +219,11 @@ export class ApiClient {
     private readonly storage: Storage | null = safeSessionStorage(),
   ) {
     try {
-      this.token = this.storage?.getItem(TOKEN_KEY) ?? remembered(TOKEN_KEY);
-      this.organisation = this.storage?.getItem(ORGANISATION_KEY) ?? remembered(ORGANISATION_KEY);
+      this.storage?.removeItem(FORMER_TOKEN_KEY);
+      sharedStorage()?.removeItem(FORMER_TOKEN_KEY);
+      this.organisation = this.storage?.getItem(ORGANISATION_KEY) ?? sharedStorage()?.getItem(ORGANISATION_KEY) ?? null;
     } catch {
-      this.token = null;
+      this.organisation = null;
     }
   }
 
@@ -232,22 +235,17 @@ export class ApiClient {
     return this.mock !== null;
   }
 
-  getToken(): string | null {
-    return this.token;
+  /**
+   * Whether it is worth asking the server who is signed in. Without the cookie nobody is; the
+   * preview keeps its own account and is always asked.
+   */
+  mayBeSignedIn(): boolean {
+    return this.isMock || csrfToken() !== null;
   }
 
-  /** Store the session token; `remember` also keeps it across browser restarts ("Remember this device"). */
-  setToken(token: string | null, remember = false): void {
-    this.token = token;
-    if (!token) this.setOrganisation(null);
-    try {
-      if (token) this.storage?.setItem(TOKEN_KEY, token);
-      else this.storage?.removeItem(TOKEN_KEY);
-      if (token && remember) globalThis.localStorage?.setItem(TOKEN_KEY, token);
-      if (!token) globalThis.localStorage?.removeItem(TOKEN_KEY);
-    } catch {
-      /* storage unavailable: keep the token in memory only */
-    }
+  /** The session is over: forget the organisation and the passphrase that belonged to it. */
+  forgetSession(): void {
+    this.setOrganisation(null);
   }
 
   /** The organisation every request names, or null for the account's own. */
@@ -260,11 +258,11 @@ export class ApiClient {
     this.organisation = id;
     this.vaultPassphrase = null;
     try {
-      if (id) this.storage?.setItem(ORGANISATION_KEY, id);
-      else this.storage?.removeItem(ORGANISATION_KEY);
-      // Beside a remembered sign-in, so that the next browser start opens the same organisation.
-      if (id && remembered(TOKEN_KEY)) globalThis.localStorage?.setItem(ORGANISATION_KEY, id);
-      if (!id) globalThis.localStorage?.removeItem(ORGANISATION_KEY);
+      // This tab keeps its own choice; a new tab and the next browser start take the latest one.
+      for (const place of [this.storage, sharedStorage()]) {
+        if (id) place?.setItem(ORGANISATION_KEY, id);
+        else place?.removeItem(ORGANISATION_KEY);
+      }
     } catch {
       /* storage unavailable: keep the choice in memory only */
     }
@@ -308,17 +306,15 @@ export class ApiClient {
     return `${API_PREFIX}${path}${s ? `?${s}` : ""}`;
   }
 
-  authHeaders(): Record<string, string> {
-    return {
-      ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-      ...(this.organisation ? { "X-CodeKavach-Tenant": this.organisation } : {}),
-    };
+  /** Headers of every request, also of those not sent through `request` (the event stream). */
+  scopeHeaders(): Record<string, string> {
+    return this.organisation ? { "X-CodeKavach-Tenant": this.organisation } : {};
   }
 
   /** Headers of a request that changes something and is not sent through `request` (uploads). */
   changeHeaders(): Record<string, string> {
     const csrf = csrfToken();
-    return { ...this.authHeaders(), ...(csrf ? { "X-CSRF-Token": csrf } : {}) };
+    return { ...this.scopeHeaders(), ...(csrf ? { "X-CSRF-Token": csrf } : {}) };
   }
 
   async request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
@@ -349,9 +345,8 @@ export class ApiClient {
         throw e;
       }
     }
-    const headers: Record<string, string> = { Accept: "application/json", ...this.authHeaders() };
-    // The server's browser session (an httponly cookie) needs the double-submit CSRF token on
-    // every request that changes state; a bearer token does not, but sending it does no harm.
+    const headers: Record<string, string> = { Accept: "application/json", ...this.scopeHeaders() };
+    // Another site can make the browser send the session cookie, but cannot read this one.
     const csrf = UNSAFE_METHODS.has(method.toUpperCase()) ? csrfToken() : null;
     if (csrf) headers["X-CSRF-Token"] = csrf;
     if (this.vaultPassphrase !== null) headers["X-CodeKavach-Vault-Passphrase"] = base64Utf8(this.vaultPassphrase);
@@ -402,7 +397,7 @@ export class ApiClient {
 
   private handleUnauthorised(path: string): void {
     if (path.startsWith("/auth/login")) return;
-    this.setToken(null);
+    this.forgetSession();
     this.unauthorisedHandler?.();
   }
 

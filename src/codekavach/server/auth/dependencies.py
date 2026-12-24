@@ -5,7 +5,8 @@ Owning epic: E32.
 ``require(permission)`` is the single authorisation dependency: it authenticates the bearer token
 (``Authorization: Bearer ck_...``) or the session cookie, resolves the organisation the caller acts
 in and their role there, checks that role against the matrix in ``rbac`` and writes a ``denied``
-audit event when it lacks the permission. A permission over the whole server is held in the default organisation only.
+audit event when it lacks the permission. A permission over the whole server is held in the default
+organisation only.
 """
 
 from collections.abc import Callable, Iterator

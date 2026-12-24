@@ -50,8 +50,9 @@ def test_sign_in_links_the_identity_and_refuses_a_bad_state(tmp_path: Path) -> N
         done = client.get(
             f"{API}/auth/oidc/callback", params={"state": query["state"][0], "code": "the-code"}
         )
-        assert "#sso_token=" in done.headers["location"], done.headers["location"]
-        session_token = done.headers["location"].split("#sso_token=")[1]
+        assert urlparse(done.headers["location"]).path == "/", done.headers["location"]
+        assert not urlparse(done.headers["location"]).fragment
+        session_token = client.cookies["ck_session"]
         me = client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {session_token}"})
         assert me.status_code == 200 and me.json()["username"] == "asha@example.org"
         assert me.json()["role"] == "viewer"

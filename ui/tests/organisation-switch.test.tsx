@@ -24,7 +24,6 @@ describe("the organisation a request names", () => {
   it("goes with every request, download, upload and event stream, and ends with the session", async () => {
     const send = vi.fn(async () => json([]));
     const client = new ApiClient(send as unknown as typeof fetch, null);
-    client.setToken("tok");
     await client.get("/projects");
     expect(sentTenant(send.mock.calls[0]!)).toBeUndefined();
     client.setOrganisation("tenant_acme");
@@ -32,8 +31,8 @@ describe("the organisation a request names", () => {
     await client.post("/scans/s1/sync");
     expect(send.mock.calls.slice(1).map(sentTenant)).toEqual(["tenant_acme", "tenant_acme"]);
     expect(client.changeHeaders()["X-CodeKavach-Tenant"]).toBe("tenant_acme");
-    client.setToken(null);
-    expect(client.authHeaders()).toEqual({});
+    client.forgetSession();
+    expect(client.scopeHeaders()).toEqual({});
   });
 
   it("is on the live scan stream too", async () => {

@@ -162,7 +162,7 @@ Sign-in is on only when the client ID and the client secret are set and somebody
 
 Role mapping: a person's first sign-in creates a local account whose user name is their e-mail address, with the default role and no local password. An administrator changes the role under Admin, Users and roles; later sign-ins keep it. A local account whose user name is already that e-mail address is reused with its role. Disabling the account blocks Google sign-in too. Every sign-in, refusal and created account is in the audit log.
 
-The flow is OpenID Connect authorisation code with PKCE, `state` and `nonce`; the dashboard receives the same session token as a password login, in the URL fragment. The server calls `oauth2.googleapis.com` once per sign-in and the browser visits `accounts.google.com`. That is identity traffic: it carries a person's name and e-mail address, never source code, does not go through the egress transport and is not written to the egress ledger, which records only what is sent to an LLM provider. The `airgapped` profile cannot reach Google, so leave the variables empty there.
+The flow is OpenID Connect authorisation code with PKCE, `state` and `nonce`; the browser receives the same session cookie as at a password login. The server calls `oauth2.googleapis.com` once per sign-in and the browser visits `accounts.google.com`. That is identity traffic: it carries a person's name and e-mail address, never source code, does not go through the egress transport and is not written to the egress ledger, which records only what is sent to an LLM provider. The `airgapped` profile cannot reach Google, so leave the variables empty there.
 
 ## OpenID Connect sign-in
 

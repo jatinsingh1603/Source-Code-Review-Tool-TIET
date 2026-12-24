@@ -16,6 +16,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from codekavach.cli.errors import BackendUnavailableError
 from codekavach.core.log import get_logger
+from codekavach.server.auth.sessions import clear_session_cookies
 
 _log = get_logger("codekavach.server.errors")
 
@@ -64,11 +65,14 @@ def install_handlers(app: FastAPI) -> None:
         headers = dict(error.headers or {})
         if error.status == 401:
             headers["WWW-Authenticate"] = "Bearer"
-        return JSONResponse(
+        response = JSONResponse(
             error_body(request, error.code, error.message, error.hint),
             status_code=error.status,
             headers=headers,
         )
+        if error.code == "invalid_token" and "authorization" not in request.headers:
+            clear_session_cookies(response)  # they open nothing any more
+        return response
 
     @app.exception_handler(BackendUnavailableError)
     async def _backend(request: Request, error: BackendUnavailableError) -> JSONResponse:

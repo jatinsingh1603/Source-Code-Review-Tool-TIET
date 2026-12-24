@@ -2,8 +2,7 @@
  * Google sign-in helpers.
  *
  * Real server: `GET /api/v1/auth/google/login` runs the OpenID Connect flow and
- * returns the browser to `/login#sso_token=<session token>` (a fragment, so the
- * token is never sent to a server or written to an access log), or to
+ * returns the browser to the dashboard with the session cookie set, or to
  * `/login?sso_error=<code>` when the sign-in failed.
  *
  * Hosted preview: with `VITE_GOOGLE_CLIENT_ID` set at build time the login
@@ -18,25 +17,6 @@ export const GOOGLE_CLIENT_ID: string = String(import.meta.env.VITE_GOOGLE_CLIEN
 export const GOOGLE_LOGIN_PATH = "/api/v1/auth/google/login";
 
 export const GSI_SCRIPT_URL = "https://accounts.google.com/gsi/client";
-
-type LocationLike = Pick<Location, "hash" | "pathname" | "search">;
-type HistoryLike = Pick<History, "replaceState">;
-
-/**
- * The session token a completed Google sign-in left in the URL fragment, or
- * null. The fragment is removed from the address bar and the history entry so
- * the token cannot be bookmarked, shared or read back later.
- */
-export function consumeSsoToken(
-  loc: LocationLike = window.location,
-  history: HistoryLike = window.history,
-): string | null {
-  const hash = loc.hash.startsWith("#") ? loc.hash.slice(1) : loc.hash;
-  if (!hash.includes("sso_token=")) return null;
-  const token = new URLSearchParams(hash).get("sso_token");
-  history.replaceState(null, "", `${loc.pathname}${loc.search}`);
-  return token && /^[A-Za-z0-9._~-]{16,512}$/.test(token) ? token : null;
-}
 
 const SSO_ERRORS: Record<string, string> = {
   state: "The Google sign-in expired or was started in another window. Try again.",

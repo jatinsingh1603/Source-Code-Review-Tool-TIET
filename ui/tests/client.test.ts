@@ -37,14 +37,14 @@ describe("parseErrorEnvelope", () => {
 });
 
 describe("ApiClient", () => {
-  it("sends the bearer token and JSON body", async () => {
+  it("sends JSON with the browser's cookies and no token of its own", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(200, { ok: true }));
     const c = new ApiClient(fetchImpl as unknown as typeof fetch, null);
-    c.setToken("tok");
     await c.post("/projects", { name: "x" });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/v1/projects");
-    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(init.credentials).toBe("same-origin");
+    expect(Object.keys(init.headers as Record<string, string>)).not.toContain("Authorization");
     expect(init.body).toBe(JSON.stringify({ name: "x" }));
   });
 
@@ -61,14 +61,14 @@ describe("ApiClient", () => {
     await expect(c.get("/scans/x")).rejects.toMatchObject({ status: 404, code: "not_found", message: "Scan not found." });
   });
 
-  it("clears the token and calls the handler on 401", async () => {
+  it("forgets the organisation and calls the handler on 401", async () => {
     const c = new ApiClient((async () => jsonResponse(401, { detail: "expired" })) as unknown as typeof fetch, null);
-    c.setToken("tok");
+    c.setOrganisation("tenant_acme");
     const onUnauth = vi.fn();
     c.onUnauthorised(onUnauth);
     await expect(c.get("/auth/me")).rejects.toBeInstanceOf(ApiError);
     expect(onUnauth).toHaveBeenCalledOnce();
-    expect(c.getToken()).toBeNull();
+    expect(c.getOrganisation()).toBeNull();
   });
 
   it("does not treat a failed login as an expired session", async () => {

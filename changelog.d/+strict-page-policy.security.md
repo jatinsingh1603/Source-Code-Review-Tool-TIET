@@ -1,0 +1,1 @@
+The dashboard's content security policy allows no inline styles and no other host, the report preview is shown in a sandbox with a policy of its own, and a new release is picked up without clearing the browser's cache.

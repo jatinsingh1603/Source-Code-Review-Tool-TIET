@@ -159,8 +159,8 @@ export default function LoginPage() {
           </div>
           <div className="row between">
             <label className="swrow">
-              <input type="checkbox" className="chk" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Remember
-              this device
+              <input type="checkbox" className="chk" checked={remember} onChange={(e) => setRemember(e.target.checked)} />{" "}
+              {t("loginPage.stay_signed_in")}
             </label>
             <span className="sm faint" title={t("loginPage.ask_an_administrator_to_reset")}>
               Forgot password? Ask an admin.

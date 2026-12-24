@@ -13,13 +13,14 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import { ASK_TIMEOUT_MS, openTabChannel, signOutNotice } from "@/app/tab-sync";
+import { openTabChannel, signOutNotice } from "@/app/tab-sync";
 import type { User } from "@/api/types";
 import { minimumRoleFor, permissionsFor, roleLabel, type Permission } from "@/lib/permissions";
 import { loadPrefsFor } from "@/lib/prefs";
 import { routerPath } from "@/lib/env";
-import { consumeSsoToken, type GoogleProfile } from "@/lib/sso";
-import { Content, Empty, Skeleton } from "@/components/ui";
+import type { GoogleProfile } from "@/lib/sso";
+import { t } from "@/i18n";
+import { Content, Empty, Skeleton, useToast } from "@/components/ui";
 import ChangePasswordPage from "@/pages/ChangePasswordPage";
 
 interface Session {
@@ -46,19 +47,6 @@ function withPrefs(user: User | null): Promise<void> {
   return loadPrefsFor(user?.username ?? null, () => endpoints.myPreferences());
 }
 
-/**
- * A Google sign-in on the server ends at /login#sso_token=<token>: keep the token exactly as a
- * password login does (this tab only) and drop it from the address bar before anything renders.
- */
-function adoptSsoToken(): void {
-  if (api.isMock || typeof window === "undefined") return;
-  const token = consumeSsoToken();
-  if (!token) return;
-  api.setToken(token);
-  signOutNotice.elsewhere = false;
-  signOutNotice.expired = false;
-}
-
 /** Who is signed in. When their chosen organisation has ended the client drops it, so ask again. */
 async function currentUser(): Promise<User> {
   try {
@@ -74,35 +62,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // Counts the changes of organisation. Everything below is built anew for each, so no page,
   // form or selection of one organisation is left on screen, or sent, in another.
   const [entered, setEntered] = useState(0);
-  // Without a token of its own, a tab first asks the other open tabs (see tab-sync.ts).
-  const [loading, setLoading] = useState<boolean>(() => {
-    adoptSsoToken();
-    return !api.isMock || api.getToken() !== null;
-  });
+  const [loading, setLoading] = useState<boolean>(() => api.mayBeSignedIn());
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const toast = useToast();
   const signedIn = useRef(false);
   signedIn.current = user !== null;
   const tabs = useRef<ReturnType<typeof openTabChannel> | null>(null);
 
   useEffect(() => {
     const channel = openTabChannel((m) => {
-      if (m.type === "ask") {
-        const token = api.getToken();
-        if (token) channel.post({ type: "token", token, organisation: api.getOrganisation() });
-      } else if (m.type === "token") {
-        if (api.getToken()) return;
-        api.setToken(m.token);
-        api.setOrganisation(m.organisation ?? null);
+      if (m.type === "signed-in") {
+        // Perhaps as somebody else: take over the account the cookie now stands for.
         currentUser()
           .then(async (u) => {
             await withPrefs(u);
+            qc.clear();
+            signOutNotice.elsewhere = false;
+            signOutNotice.expired = false;
             setUser(u);
+            setEntered((n) => n + 1);
           })
-          .catch(() => api.setToken(null))
-          .finally(() => setLoading(false));
-      } else if (m.type === "signed-out" && api.getToken()) {
-        api.setToken(null);
+          .catch(() => undefined);
+      } else if (signedIn.current) {
+        api.forgetSession();
         signOutNotice.elsewhere = true;
         setUser(null);
         qc.clear();
@@ -144,18 +127,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [navigate, qc]);
 
   useEffect(() => {
-    if (!api.getToken()) {
-      if (api.isMock) {
-        setLoading(false);
-        return;
-      }
-      tabs.current?.post({ type: "ask" });
-      // No open tab answered: show the sign-in page.
-      const t = window.setTimeout(() => {
-        if (!api.getToken()) setLoading(false);
-      }, ASK_TIMEOUT_MS);
-      return () => window.clearTimeout(t);
-    }
+    if (!api.mayBeSignedIn()) return;
     let live = true;
     currentUser()
       .then(async (u) => {
@@ -170,10 +142,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (username: string, password: string, remember = false) => {
-    const res = await endpoints.login(username, password);
-    api.setToken(res.token, remember);
+    const res = await endpoints.login(username, password, remember);
     signOutNotice.elsewhere = false;
     signOutNotice.expired = false;
+    tabs.current?.post({ type: "signed-in" });
     await withPrefs(res.user);
     setUser(res.user);
     return res.user;
@@ -181,7 +153,6 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const loginWithGooglePreview = useCallback(async (profile: GoogleProfile) => {
     const res = await endpoints.googlePreviewLogin(profile);
-    api.setToken(res.token);
     signOutNotice.elsewhere = false;
     signOutNotice.expired = false;
     await withPrefs(res.user);
@@ -192,16 +163,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await endpoints.logout();
-    } catch {
-      /* the token is dropped locally either way */
+    } catch (e) {
+      // Already over counts as signed out. Otherwise the cookie still opens the account, and
+      // showing the sign-in page would only pretend that it does not.
+      if (!(e instanceof ApiError && e.status === 401)) {
+        toast.error(t("shell.not_signed_out"), e instanceof Error ? e.message : undefined);
+        return;
+      }
     }
-    api.setToken(null);
+    api.forgetSession();
     tabs.current?.post({ type: "signed-out" });
     void withPrefs(null);
     setUser(null);
     qc.clear();
     navigate("/login", { replace: true });
-  }, [navigate, qc]);
+  }, [navigate, qc, toast]);
 
   const switchOrganisation = useCallback(
     async (id: string) => {

@@ -1,0 +1,1 @@
+The dashboard keeps its session in a cookie that scripts cannot read and nothing of it in the browser's storage; single sign-on no longer returns the token in the address, and "Stay signed in" decides whether the cookie outlasts the browser.

@@ -165,8 +165,9 @@ export const endpoints = {
   deleteView: (id: string) => api.delete<void>(`/views/${enc(id)}`),
 
   // auth
-  login: (username: string, password: string) =>
-    api.post<LoginResponse>("/auth/login", { username, password }),
+  /** `session: "cookie"`: the answer names the user, and only the cookie carries the token. */
+  login: (username: string, password: string, remember = false) =>
+    api.post<LoginResponse>("/auth/login", { username, password, remember, session: "cookie" }),
   me: () => api.get<User>("/auth/me"),
   /** Extra sign-in providers the server has switched on (null on a server without the route). */
   authProviders: () =>
@@ -377,6 +378,22 @@ export async function fetchReport(
   const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
   const filename = m?.[1] ? decodeURIComponent(m[1]) : `codekavach-${scanId}.${fmt === "md" ? "md" : fmt}`;
   return { blob, filename };
+}
+
+/**
+ * The address of a report for a sandboxed frame of the dashboard. A frame cannot name the
+ * organisation in a header, so it opens a signed link, which works once and shows the report with a
+ * content policy of its own.
+ */
+export async function reportPreviewUrl(scanId: string, fmt: string, audience: Audience = "technical"): Promise<string> {
+  for (;;) {
+    const answer = await api.request<{ url: string } | ReportProgress>("POST", `/scans/${enc(scanId)}/reports/${enc(fmt)}/link`, {
+      query: { ...forAudience(audience), inline: true },
+      wait: REPORT_WAIT_SECONDS,
+    });
+    if ("url" in answer) return answer.url;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
 }
 
 /** Download any authenticated API file (ledger JSONL, verification report, attestation). */

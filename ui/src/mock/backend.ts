@@ -45,7 +45,6 @@ const zero = (): Record<Severity, number> => ({ critical: 0, high: 0, medium: 0,
 
 interface State {
   users: (User & { password: string })[];
-  tokens: Map<string, string>;
   projects: Project[];
   scans: Scan[];
   sarif: Record<string, SarifImport[]>;
@@ -161,7 +160,6 @@ function seed(): State {
   ];
   const state: State = {
     users,
-    tokens: new Map(),
     projects,
     scans: [],
     sarif: {},
@@ -274,15 +272,33 @@ function delay<T>(v: T, ms = 120 + Math.random() * 180): Promise<T> {
   return new Promise((r) => setTimeout(() => r(structuredClone(v)), ms));
 }
 
-let currentToken: () => string | null = () => null;
+/** The account the preview is signed in as; kept for this tab so that a reload stays signed in. */
+const PREVIEW_ACCOUNT_KEY = "ck-preview-account";
+let currentAccount: string | null = null;
+
+function signInPreview(id: string | null): void {
+  currentAccount = id;
+  try {
+    if (id) sessionStorage.setItem(PREVIEW_ACCOUNT_KEY, id);
+    else sessionStorage.removeItem(PREVIEW_ACCOUNT_KEY);
+  } catch {
+    /* no storage: a reload starts at the sign-in page */
+  }
+}
+
+function keptPreviewAccount(): string | null {
+  try {
+    return sessionStorage.getItem(PREVIEW_ACCOUNT_KEY);
+  } catch {
+    return null;
+  }
+}
 
 /** Role of a visitor who enters the hosted preview with Google: the whole sample dashboard. */
 const GOOGLE_PREVIEW_ROLE: User["role"] = "admin";
 
 function me(): User & { password: string } {
-  const t = currentToken();
-  const uid = t ? state.tokens.get(t) : undefined;
-  const u = state.users.find((x) => x.id === uid);
+  const u = state.users.find((x) => x.id === currentAccount);
   if (!u) err(401, "unauthorised", "Your session has ended. Please sign in again.");
   return u;
 }
@@ -477,11 +493,10 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       await delay(null, 400);
       err(401, "invalid_credentials", "The username or password is not correct.");
     }
-    const token = `mock-${hashish(u.id + now(), 24)}`;
-    state.tokens.set(token, u.id);
+    signInPreview(u.id);
     u.last_login = iso(now());
     audit(u.username, "auth.login");
-    return delay({ token, user: publicUser(u) }, 350);
+    return delay({ user: publicUser(u) }, 350);
   }
 
   if (a === "auth" && b === "providers" && method === "GET") return delay({ google: { enabled: false } });
@@ -496,10 +511,9 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       u = { id: `u-${hashish(email, 6)}`, username: email, display_name: String(body.name ?? "").slice(0, 128) || email, email, role: GOOGLE_PREVIEW_ROLE, active: true, created_at: iso(now()), last_login: null, password: `sso-${hashish(email + now(), 24)}` };
       state.users.push(u);
     }
-    const token = `mock-${hashish(u.id + now(), 24)}`;
-    state.tokens.set(token, u.id);
+    signInPreview(u.id);
     u.last_login = iso(now());
-    return delay({ token, user: publicUser(u) }, 200);
+    return delay({ user: publicUser(u) }, 200);
   }
 
   const user = me();
@@ -519,6 +533,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     return delay({ ok: true, revoked: 0 });
   }
   if (a === "auth" && b === "logout") {
+    signInPreview(null);
     return delay(null);
   }
   if (user.must_change_password && !(a === "me" && (!b || b === "preferences") && method === "GET"))
@@ -704,6 +719,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
         });
       }
       if (["pdf", "docx", "xlsx"].includes(d)) err(501, "server_only", SERVER_ONLY_REPORT);
+      if (seg[4] === "link") return delay({ url: URL.createObjectURL(reportBlob(scan, d)) }, 400);
       return delay(reportBlob(scan, d), 400);
     }
     if (c === "delta") {
@@ -953,10 +969,9 @@ function previewProvider(d: ProviderDefinition): ProviderInfo {
 
 export function installMockBackend(client: ApiClient): MockHandler {
   state = seed();
-  currentToken = () => client.getToken();
-  // A token from a previous mock session in this tab maps to the admin user.
-  const existing = client.getToken();
-  if (existing?.startsWith("mock-")) state.tokens.set(existing, "u-admin");
+  // An account that was made in the preview (a user, a Google visitor) is gone after a reload.
+  const kept = keptPreviewAccount();
+  currentAccount = kept === null || state.users.some((u) => u.id === kept) ? kept : "u-admin";
   const handler: MockHandler = (method, path, opts) => handle(method.toUpperCase(), path, opts);
   client.setMockHandler(handler);
   setMockStream((scanId, emitFn) => {
