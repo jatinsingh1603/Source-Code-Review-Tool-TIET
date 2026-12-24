@@ -58,6 +58,8 @@ from codekavach.analysis.taint.state import (
 )
 from codekavach.analysis.taint.strings import (
     ANY_CONTEXT,
+    FIXED_HOST,
+    SAME_SITE,
     TEXT_CLEARS,
     TEXT_OPERATIONS,
     TEXT_STYLES,
@@ -188,6 +190,7 @@ class _Run:
     blocked: set[tuple[int, int]] = field(default_factory=set)
     max_depth: int = MAX_DEPTH
     validators: dict[str, frozenset[str]] = field(default_factory=dict)
+    tested: dict[str, frozenset[str]] = field(default_factory=dict)
     whole_requests: set[str] = field(default_factory=set)
     objects: Mapping[str, RequestObject] = field(default_factory=dict)
     library: Mapping[str, str] = field(default_factory=dict)
@@ -349,11 +352,11 @@ def _solve(run: _Run) -> dict[int, TaintState]:
 
 
 def _incoming(predecessors: tuple[int, ...], out: dict[int, TaintState]) -> TaintState:
-    state = TaintState()
+    state: TaintState | None = None
     for pred in predecessors:
         if pred in out:
-            state = state.join(out[pred])
-    return state
+            state = out[pred].copy() if state is None else state.join(out[pred])
+    return state if state is not None else TaintState()
 
 
 # --- transfer functions ----------------------------------------------------------------------
@@ -439,6 +442,10 @@ def _guard(run: _Run, stmt: Branch, state: TaintState) -> None:
         validated = _validated(run, stmt, state)
         if validated and _bails_out(run, stmt):
             state.clear_origins(validated, frozenset({ANY_CONTEXT}))
+            tested = (
+                run.tested.get(place.text, frozenset()) for place in places_in(stmt.condition)
+            )
+            state.checked = state.checked.union(*tested)
 
 
 def _validated(run: _Run, stmt: Branch, state: TaintState) -> frozenset[str]:
@@ -472,9 +479,16 @@ def _bails_out(run: _Run, stmt: Branch) -> bool:
         last = block.stmts[-1]
         if isinstance(last, Raise):
             return True
-        if isinstance(last, Return) and (last.value is None or isinstance(last.value, Const)):
+        if isinstance(last, Return) and (last.value is None or _constant(last.value)):
             return True
     return False
+
+
+def _constant(expr: Expr) -> bool:
+    """Whether an expression holds nothing the program computes (``None``, ``[]``)."""
+    if isinstance(expr, Op):
+        return expr.style == "collection" and all(map(_constant, expr.operands))
+    return isinstance(expr, Const)
 
 
 def _unknown(run: _Run, stmt: Unknown, state: TaintState) -> None:
@@ -506,7 +520,14 @@ def _eval(run: _Run, expr: Expr, location: Location, state: TaintState) -> Facts
     if operation_of(expr) is None:  # a comparison yields a boolean
         return {}
     facts = merge(*(_eval(run, operand, location, state) for operand in expr.operands))
-    return with_cleared(facts, TEXT_CLEARS) if facts and expr.style in TEXT_STYLES else facts
+    return _as_text(expr, facts) if facts and expr.style in TEXT_STYLES else facts
+
+
+def _as_text(expr: Op, facts: Facts) -> Facts:
+    """The facts of text put together from values that hold ``facts``."""
+    first = expr.operands[0]
+    fixed = isinstance(first, Const) and SAME_SITE.match(first.shape or "") is not None
+    return with_cleared(facts, TEXT_CLEARS | {FIXED_HOST} if fixed else TEXT_CLEARS)
 
 
 def _source_of(run: _Run, place: Place) -> CatalogueEntry | None:
@@ -556,7 +577,10 @@ def _read(run: _Run, place: Place, location: Location, state: TaintState) -> Fac
     if entry is not None:
         # the catalogue names this exact request value: it replaces the whole-request seed
         facts = {o: f for o, f in facts.items() if o not in run.whole_requests}
-        facts = merge(facts, _source_fact(entry, location, place.text))
+        found = _source_fact(entry, location, place.text)
+        if place.text in state.checked:
+            found = with_cleared(found, frozenset({ANY_CONTEXT}))
+        facts = merge(facts, found)
     return facts
 
 
@@ -651,6 +675,9 @@ def _note_validator(run: _Run, call: Call, method: str, args: list[Facts]) -> No
         tested = frozenset().union(*(facts.keys() for facts in args))
         if tested:
             run.validators[call.result.text] = tested
+            run.tested[call.result.text] = frozenset(
+                arg.text for arg in call.args if isinstance(arg, Place) and arg.steps
+            )
 
 
 def _mutate_receiver(  # noqa: PLR0917
@@ -681,8 +708,9 @@ def _result(run: _Run, call: Call, method: str, inputs: Facts) -> Facts:
         covers = frozenset(sanitiser.covers)
         note = f"sanitiser {method}"
         return with_step(inputs, Step(TaintRole.SANITISER, where, note[:120], covers))
+    symbol = call.callee.symbol
     bare = call.receiver is None and (
-        call.callee.symbol is None or call.callee.symbol.startswith(("builtins.", "globalThis."))
+        symbol is None or symbol == method or symbol.startswith(("builtins.", "globalThis."))
     )
     words = run.binding.words
     narrowing = words.conversions.get(method) if bare else None
@@ -892,9 +920,7 @@ def _record_reach(  # noqa: PLR0917 - the pieces of one flow
 ) -> None:
     """Record a flow for every tainted origin that reaches a sink inside the callee, once."""
     for origin, fact in sorted(facts.items()):
-        if reach.sink.context is not None and (
-            reach.sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
-        ):
+        if _harmless(reach.sink, fact):
             continue
         seen_key = (origin, where, reach.key)
         if seen_key in run.seen:
@@ -995,6 +1021,18 @@ def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
             state.write(target.extend(ANY_INDEX, run.settings.max_access_path), stepped)
 
 
+def _harmless(sink: SinkMatch, fact: Fact) -> bool:
+    """Whether what happened to a value on its way makes it harmless in ``sink``.
+
+    No conversion of text suits a sink without a context, which runs its argument as code, but a
+    number and a value of an allow-list are harmless there too.
+    """
+    cleared = fact.cleared
+    if ANY_CONTEXT in cleared or (sink.kind == "redirect" and FIXED_HOST in cleared):
+        return True
+    return sink.context in cleared if sink.context is not None else NUMBER.clears <= cleared
+
+
 def _record(
     run: _Run,
     call: Call,
@@ -1009,9 +1047,7 @@ def _record(
             continue  # a function of the project is judged by its own body, not by its method name
         for index, facts in _sink_inputs(run, call, sink, args, kwargs, state):
             for origin, fact in sorted(facts.items()):
-                if sink.context is not None and (
-                    sink.context in fact.cleared or ANY_CONTEXT in fact.cleared
-                ):
+                if _harmless(sink, fact):
                     continue
                 where = f"{call.location.start_line}:{call.location.start_col}"
                 key = (origin, where, f"{sink.kind}:{index}")

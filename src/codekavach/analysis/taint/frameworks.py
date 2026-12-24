@@ -83,6 +83,10 @@ INJECTED_NAMES: Final = frozenset(
 )  # fmt: skip
 """Parameters that by convention hold a framework object when nothing else is said about them.
 ``self`` is the task itself in a Celery task with ``bind=True``."""
+SCALARS: Final = frozenset(
+    {"string", "int", "float", "bool", "array", "mixed", "iterable", "null", "false", "true"}
+)
+"""The types of PHP that are no class."""
 MAX_DEPENDENCIES: Final = 8  # most dependencies followed one below the other
 MAX_UNWRAP: Final = 4
 MAX_ROUTE: Final = 2048  # a longer route text is not read for its parameters
@@ -781,7 +785,7 @@ def _injected(param: IRParam, rules: EntrySeeds) -> bool:
     if rules.decorators and not marked <= set(rules.decorators):
         return True
     declared = {name.rsplit(".", 1)[-1] for name in type_names(param.annotation or "")}
-    if not declared.isdisjoint(rules.skip_types):
+    if not declared.isdisjoint(rules.skip_types) or (rules.scalars and not declared <= SCALARS):
         return True
     marks = set(_CALL_NAME.findall(param.default or "")[:1])
     if _is_annotated(param.annotation):

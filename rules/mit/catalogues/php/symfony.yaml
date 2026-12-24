@@ -1,0 +1,122 @@
+id: php.symfony
+language: php
+framework: symfony
+entry_points:
+  - {id: php.symfony.route, type: http_handler, pattern: "@$ROUTE(...)\n$M(...) { ... }", names: {ROUTE: [Route]}, seeds: {params: all, scalars: true, converts: true}}
+sources:
+  - {id: php.source.symfony.request-query, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.query}
+  - {id: php.source.symfony.request-request, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.request}
+  - {id: php.source.symfony.request-attributes, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.attributes}
+  - {id: php.source.symfony.request-get, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.get}
+  - {id: php.source.symfony.request-get-payload, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.getPayload}
+  - {id: php.source.symfony.request-get-query-string, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.getQueryString}
+  - {id: php.source.symfony.request-get-request-uri, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.getRequestUri}
+  - {id: php.source.symfony.request-get-path-info, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.getPathInfo}
+  - {id: php.source.symfony.request-get-uri, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.getUri}
+  - {id: php.source.symfony.request-to-array, type: http_param, symbol: Symfony.Component.HttpFoundation.Request.toArray}
+  - {id: php.source.symfony.request-headers, type: http_header, symbol: Symfony.Component.HttpFoundation.Request.headers}
+  - {id: php.source.symfony.request-get-host, type: http_header, symbol: Symfony.Component.HttpFoundation.Request.getHost}
+  - {id: php.source.symfony.request-get-user-info, type: http_header, symbol: Symfony.Component.HttpFoundation.Request.getUserInfo}
+  - {id: php.source.symfony.request-cookies, type: http_cookie, symbol: Symfony.Component.HttpFoundation.Request.cookies}
+  - {id: php.source.symfony.request-files, type: http_upload, symbol: Symfony.Component.HttpFoundation.Request.files}
+  - {id: php.source.symfony.request-get-content, type: http_body, symbol: Symfony.Component.HttpFoundation.Request.getContent}
+  - {id: php.source.symfony.uploaded-file-original-name, type: http_upload, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getClientOriginalName}
+  - {id: php.source.symfony.uploaded-file-original-extension, type: http_upload, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getClientOriginalExtension}
+  - {id: php.source.symfony.console-argument, type: cli, symbol: Symfony.Component.Console.Input.InputInterface.getArgument, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.symfony.console-option, type: cli, symbol: Symfony.Component.Console.Input.InputInterface.getOption, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.psr.request-get-query-params, type: http_param, symbol: Psr.Http.Message.ServerRequestInterface.getQueryParams}
+  - {id: php.source.psr.request-get-parsed-body, type: http_param, symbol: Psr.Http.Message.ServerRequestInterface.getParsedBody}
+  - {id: php.source.psr.request-get-attribute, type: http_param, symbol: Psr.Http.Message.ServerRequestInterface.getAttribute}
+  - {id: php.source.psr.request-get-attributes, type: http_param, symbol: Psr.Http.Message.ServerRequestInterface.getAttributes}
+  - {id: php.source.psr.request-get-uri, type: http_param, symbol: Psr.Http.Message.ServerRequestInterface.getUri}
+  - {id: php.source.psr.request-get-header, type: http_header, symbol: Psr.Http.Message.ServerRequestInterface.getHeader}
+  - {id: php.source.psr.request-get-header-line, type: http_header, symbol: Psr.Http.Message.ServerRequestInterface.getHeaderLine}
+  - {id: php.source.psr.request-get-headers, type: http_header, symbol: Psr.Http.Message.ServerRequestInterface.getHeaders}
+  - {id: php.source.psr.request-get-server-params, type: http_header, symbol: Psr.Http.Message.ServerRequestInterface.getServerParams}
+  - {id: php.source.psr.request-get-cookie-params, type: http_cookie, symbol: Psr.Http.Message.ServerRequestInterface.getCookieParams}
+  - {id: php.source.psr.request-get-uploaded-files, type: http_upload, symbol: Psr.Http.Message.ServerRequestInterface.getUploadedFiles}
+  - {id: php.source.psr.request-get-body, type: http_body, symbol: Psr.Http.Message.ServerRequestInterface.getBody}
+  - {id: php.source.psr.uploaded-file-client-filename, type: http_upload, symbol: Psr.Http.Message.UploadedFileInterface.getClientFilename}
+sinks:
+  - {id: php.sink.sql.doctrine-dbal-execute-query, symbol: Doctrine.DBAL.Connection.executeQuery, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-execute-statement, symbol: Doctrine.DBAL.Connection.executeStatement, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-execute-update, symbol: Doctrine.DBAL.Connection.executeUpdate, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-query, symbol: Doctrine.DBAL.Connection.query, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-exec, symbol: Doctrine.DBAL.Connection.exec, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-prepare, symbol: Doctrine.DBAL.Connection.prepare, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-all-associative, symbol: Doctrine.DBAL.Connection.fetchAllAssociative, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-associative, symbol: Doctrine.DBAL.Connection.fetchAssociative, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-one, symbol: Doctrine.DBAL.Connection.fetchOne, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-all-numeric, symbol: Doctrine.DBAL.Connection.fetchAllNumeric, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-numeric, symbol: Doctrine.DBAL.Connection.fetchNumeric, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-first-column, symbol: Doctrine.DBAL.Connection.fetchFirstColumn, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-all, symbol: Doctrine.DBAL.Connection.fetchAll, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-assoc, symbol: Doctrine.DBAL.Connection.fetchAssoc, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-column, symbol: Doctrine.DBAL.Connection.fetchColumn, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-fetch-all-key-value, symbol: Doctrine.DBAL.Connection.fetchAllKeyValue, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-iterate-associative, symbol: Doctrine.DBAL.Connection.iterateAssociative, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-manager-create-query, symbol: Doctrine.ORM.EntityManagerInterface.createQuery, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-manager-create-native-query, symbol: Doctrine.ORM.EntityManagerInterface.createNativeQuery, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-entity-manager-create-query, symbol: Doctrine.ORM.EntityManager.createQuery, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-entity-manager-create-native-query, symbol: Doctrine.ORM.EntityManager.createNativeQuery, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-where, symbol: Doctrine.ORM.QueryBuilder.where, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-and-where, symbol: Doctrine.ORM.QueryBuilder.andWhere, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-or-where, symbol: Doctrine.ORM.QueryBuilder.orWhere, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-having, symbol: Doctrine.ORM.QueryBuilder.having, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-and-having, symbol: Doctrine.ORM.QueryBuilder.andHaving, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-or-having, symbol: Doctrine.ORM.QueryBuilder.orHaving, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-order-by, symbol: Doctrine.ORM.QueryBuilder.orderBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-add-order-by, symbol: Doctrine.ORM.QueryBuilder.addOrderBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-group-by, symbol: Doctrine.ORM.QueryBuilder.groupBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-add-group-by, symbol: Doctrine.ORM.QueryBuilder.addGroupBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-select, symbol: Doctrine.ORM.QueryBuilder.select, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-orm-builder-add-select, symbol: Doctrine.ORM.QueryBuilder.addSelect, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-where, symbol: Doctrine.DBAL.Query.QueryBuilder.where, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-and-where, symbol: Doctrine.DBAL.Query.QueryBuilder.andWhere, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-or-where, symbol: Doctrine.DBAL.Query.QueryBuilder.orWhere, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-having, symbol: Doctrine.DBAL.Query.QueryBuilder.having, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-and-having, symbol: Doctrine.DBAL.Query.QueryBuilder.andHaving, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-or-having, symbol: Doctrine.DBAL.Query.QueryBuilder.orHaving, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-order-by, symbol: Doctrine.DBAL.Query.QueryBuilder.orderBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-add-order-by, symbol: Doctrine.DBAL.Query.QueryBuilder.addOrderBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-group-by, symbol: Doctrine.DBAL.Query.QueryBuilder.groupBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-add-group-by, symbol: Doctrine.DBAL.Query.QueryBuilder.addGroupBy, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-select, symbol: Doctrine.DBAL.Query.QueryBuilder.select, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.doctrine-dbal-builder-add-select, symbol: Doctrine.DBAL.Query.QueryBuilder.addSelect, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.redirect.symfony-controller-redirect, symbol: Symfony.Bundle.FrameworkBundle.Controller.AbstractController.redirect, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.path.symfony-controller-file, symbol: Symfony.Bundle.FrameworkBundle.Controller.AbstractController.file, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.redirect.symfony-redirect-response, symbol: Symfony.Component.HttpFoundation.RedirectResponse, arg: 0, context: url}
+  - {id: php.sink.html.symfony-response, symbol: Symfony.Component.HttpFoundation.Response, arg: 0, context: html}
+  - {id: php.sink.html.symfony-response-set-content, symbol: Symfony.Component.HttpFoundation.Response.setContent, arg: 0, context: html, needs_type: true}
+  - {id: php.sink.path.symfony-binary-file-response, symbol: Symfony.Component.HttpFoundation.BinaryFileResponse, arg: 0, context: path}
+  - {id: php.sink.shell.symfony-process, symbol: Symfony.Component.Process.Process, arg: 0, context: shell}
+  - {id: php.sink.shell.symfony-process-from-shell-commandline, symbol: Symfony.Component.Process.Process.fromShellCommandline, arg: 0, context: shell}
+  - {id: php.sink.template.twig-create-template, symbol: Twig.Environment.createTemplate, arg: 0, context: template}
+  - {id: php.sink.http.symfony-client-request, symbol: Symfony.Contracts.HttpClient.HttpClientInterface.request, arg: 1, context: url, needs_type: true}
+  - {id: php.sink.html.psr-stream-write, symbol: Psr.Http.Message.ResponseInterface.getBody.write, arg: 0, context: html, needs_type: true}
+  - {id: php.sink.path.symfony-filesystem-remove, symbol: Symfony.Component.Filesystem.Filesystem.remove, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.symfony-filesystem-mkdir, symbol: Symfony.Component.Filesystem.Filesystem.mkdir, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.symfony-filesystem-touch, symbol: Symfony.Component.Filesystem.Filesystem.touch, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.symfony-filesystem-dump-file, symbol: Symfony.Component.Filesystem.Filesystem.dumpFile, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.symfony-filesystem-append-to-file, symbol: Symfony.Component.Filesystem.Filesystem.appendToFile, arg: 0, context: path, needs_type: true}
+sanitisers:
+  - {id: php.sanitiser.doctrine-orm-rows, symbol: Doctrine.ORM.QueryBuilder.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-dbal-rows, symbol: Doctrine.DBAL.Query.QueryBuilder.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-repository-rows, symbol: Doctrine.ORM.EntityRepository.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-service-repository-rows, symbol: Doctrine.Bundle.DoctrineBundle.Repository.ServiceEntityRepository.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-manager-find, symbol: Doctrine.ORM.EntityManagerInterface.find, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-entity-manager-find, symbol: Doctrine.ORM.EntityManager.find, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-real-path, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getRealPath, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-pathname, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getPathname, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-path, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getPath, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-size, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getSize, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-mime-type, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getMimeType, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-filename, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getFilename, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-guess-extension, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.guessExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-guess-client-extension, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.guessClientExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-error, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getError, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-is-valid, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.isValid, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-basename, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getBasename, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.symfony-uploaded-file-get-extension, symbol: Symfony.Component.HttpFoundation.File.UploadedFile.getExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.doctrine-dbal-quote, symbol: Doctrine.DBAL.Connection.quote, covers: [sql]}
+  - {id: php.sanitiser.doctrine-dbal-quote-identifier, symbol: Doctrine.DBAL.Connection.quoteIdentifier, covers: [sql]}

@@ -48,6 +48,8 @@ TYPED: Final = frozenset({"java", "csharp", "go", "php"})
 """Languages whose symbols name the class of the receiver."""
 ANY_PACKAGE: Final = "*."
 """How a symbol starts when the file does not settle the package of its type."""
+ANY_MEMBER: Final = "*"
+"""How the symbol of a source ends that stands for the members of a class."""
 CAPITALISED_MODULES: Final = frozenset({"ElementTree"})  # not classes, despite their names
 QUERY_KINDS: Final = frozenset({"sql", "nosql"})
 """Sink kinds matched by method name on an object that another file of the project exports."""
@@ -243,14 +245,15 @@ class Binding:
             return None
         key = (held, "".join(steps))
         if key not in self._place_sources:
-            text = held + steps[0]
+            member = steps[0][1:]
+            named = [(e, name, held + steps[0]) for e, name in self._members.get(member, ())]
+            named += [  # ``$request->name``: every member but a few is what the client sent
+                (e, name, f"{held}.{ANY_MEMBER}")
+                for e, name in self._members.get(ANY_MEMBER, ())
+                if member not in e.skip_keys
+            ]
             self._place_sources[key] = next(
-                (
-                    entry
-                    for entry, name in self._members.get(steps[0][1:], ())
-                    if self._names(name, text)
-                ),
-                None,
+                (entry for entry, name, text in named if self._names(name, text)), None
             )
         return self._place_sources[key]
 
@@ -305,7 +308,8 @@ class Binding:
             exact = self._call_matches(name, symbol, text, call.receiver is not None)
             if exact is False and entry.needs_type:
                 continue
-            if exact is None and kind in QUERY_KINDS and _head(text) in self.internal:
+            by_name = kind in QUERY_KINDS and _head(text) in self.internal and not self.typed
+            if exact is None and by_name:
                 exact = self._call_matches(name, None, text, call.receiver is not None)
             if exact or (exact is not None and known is None):
                 found[kind] = SinkMatch(entry, kind, entry.context, entry.arg, exact)
@@ -339,6 +343,11 @@ class Binding:
         for entry, name in self._by_name(self.sanitisers, symbol, text):
             if self._call_matches(name, symbol, text, call.receiver is not None) is True:
                 return entry
+        if self.typed and symbol is not None:  # an entry for every method of a class
+            whole = f"{symbol.rpartition('.')[0]}.{ANY_MEMBER}"
+            for entry, name in self.sanitisers.get(ANY_MEMBER, ()):
+                if self._names(name, whole):
+                    return entry
         return None
 
     def names_one_of(self, call: Call, names: Collection[str]) -> bool:
@@ -370,7 +379,7 @@ class Binding:
     ) -> bool | None:
         """True for a resolved or global match, False for a method-name match, None for none."""
         parts = name.split(".")
-        owner = parts[-2] if len(parts) >= 3 else ""
+        owner = parts[-2] if len(parts) >= (2 if self.typed else 3) else ""
         class_method = owner[:1].isupper() and owner not in CAPITALISED_MODULES
         if symbol is not None and self.typed:
             return True if self._names(name, symbol) else None

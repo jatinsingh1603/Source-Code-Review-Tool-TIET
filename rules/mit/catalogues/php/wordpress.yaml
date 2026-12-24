@@ -1,0 +1,35 @@
+id: php.wordpress
+language: php
+framework: wordpress
+sources:
+  - {id: php.source.wordpress.rest-request-get-param, type: http_param, symbol: WP_REST_Request.get_param}
+  - {id: php.source.wordpress.rest-request-get-params, type: http_param, symbol: WP_REST_Request.get_params}
+  - {id: php.source.wordpress.rest-request-get-json-params, type: http_body, symbol: WP_REST_Request.get_json_params}
+  - {id: php.source.wordpress.get-query-var, type: http_param, symbol: get_query_var}
+sinks:
+  - {id: php.sink.sql.wpdb-query, symbol: wpdb.query, arg: 0, context: sql}
+  - {id: php.sink.sql.wpdb-get-results, symbol: wpdb.get_results, arg: 0, context: sql}
+  - {id: php.sink.sql.wpdb-get-var, symbol: wpdb.get_var, arg: 0, context: sql}
+  - {id: php.sink.sql.wpdb-get-row, symbol: wpdb.get_row, arg: 0, context: sql}
+  - {id: php.sink.sql.wpdb-get-col, symbol: wpdb.get_col, arg: 0, context: sql}
+  - {id: php.sink.sql.wpdb-prepare, symbol: wpdb.prepare, arg: 0, context: sql}
+  - {id: php.sink.http.wp-remote-get, symbol: wp_remote_get, arg: 0, context: url}
+  - {id: php.sink.http.wp-remote-post, symbol: wp_remote_post, arg: 0, context: url}
+  - {id: php.sink.http.wp-remote-request, symbol: wp_remote_request, arg: 0, context: url}
+  - {id: php.sink.http.wp-remote-head, symbol: wp_remote_head, arg: 0, context: url}
+  - {id: php.sink.redirect.wp-redirect, symbol: wp_redirect, arg: 0, context: url}
+  - {id: php.sink.deserialise.maybe-unserialize, symbol: maybe_unserialize, arg: 0, context: deserialisation}
+sanitisers:
+  - {id: php.sanitiser.esc-html, symbol: esc_html, covers: [html, html_attr]}
+  - {id: php.sanitiser.esc-attr, symbol: esc_attr, covers: [html, html_attr]}
+  - {id: php.sanitiser.esc-url, symbol: esc_url, covers: [url, html, html_attr]}
+  - {id: php.sanitiser.esc-url-raw, symbol: esc_url_raw, covers: [url]}
+  - {id: php.sanitiser.esc-js, symbol: esc_js, covers: [js, html, html_attr]}
+  - {id: php.sanitiser.esc-textarea, symbol: esc_textarea, covers: [html, html_attr]}
+  - {id: php.sanitiser.esc-sql, symbol: esc_sql, covers: [sql]}
+  - {id: php.sanitiser.wp-kses, symbol: wp_kses, covers: [html]}
+  - {id: php.sanitiser.wp-kses-post, symbol: wp_kses_post, covers: [html]}
+  - {id: php.sanitiser.sanitize-text-field, symbol: sanitize_text_field, covers: [html]}
+  - {id: php.sanitiser.sanitize-key, symbol: sanitize_key, covers: [html, html_attr, sql, path, shell]}
+  - {id: php.sanitiser.sanitize-file-name, symbol: sanitize_file_name, covers: [path]}
+  - {id: php.sanitiser.wp-safe-redirect, symbol: wp_validate_redirect, covers: [url]}

@@ -373,11 +373,23 @@ class ProjectIndex:
 
     def callee(self, call: Call, path: str, function: IRFunction) -> Entity | None:
         """The function or class the callee expression of ``call`` names."""
+        if self._is_library_function(call, path):
+            return None  # a closure held by ``$trim`` is not what ``trim(...)`` runs
         entity = self._named(call, path, function)
         if entity is None or entity.kind != "instance":
             return entity
         method = self.method(entity.path, entity.name, "__call__")  # an object that is called
         return None if method is None else replace(method, via="instance")
+
+    def _is_library_function(self, call: Call, path: str) -> bool:
+        """Whether PHP runs one of its own functions, which ``settle`` has made sure of."""
+        symbol = call.callee.symbol
+        return (
+            symbol is not None
+            and "." not in symbol
+            and self.modules[path].language == "php"
+            and not call.callee.text.startswith("new ")
+        )
 
     def _named(self, call: Call, path: str, function: IRFunction) -> Entity | None:
         text = call.callee.text.removeprefix("new ")
@@ -836,6 +848,8 @@ class ProjectIndex:
             found = self._member_of(key, parts[split:], path, seen)
             if found is not None:
                 return found
+        if module.language == "php" and len(parts) == 1:  # a function of no namespace
+            return self._member_of(("php", ""), parts, path, seen)
         if module.language == "csharp":  # a ``global using`` of another file can explain it
             known = self._named_classes.get(("csharp", parts[0]), [])
             if len(known) == 1:
@@ -975,15 +989,22 @@ class ProjectIndex:
                     found.add(f"{named.callee.text}={named.callee.symbol}")
                 stmts.append(stmt if named is None else named)
             blocks.append(block.model_copy(update={"stmts": tuple(stmts)}))
+        held = tuple(  # a form request of the project is a request of the framework
+            (name, self._library_type_of(written, path) or written)
+            for name, written in function.library_types
+        )
+        found |= {f"{name}:{written}" for name, written in set(held) - set(function.library_types)}
         if not found:
             return function
         self._settled_names[(path, function.qualname)] = frozenset(found)
-        return function.model_copy(update={"blocks": tuple(blocks)})
+        return function.model_copy(update={"blocks": tuple(blocks), "library_types": held})
 
     def _with_symbol(self, call: Call, path: str, function: IRFunction) -> Call | None:
         """``call`` with the library method it runs, if only other files say which."""
         receiver = call.receiver
-        if receiver is None or call.callee.symbol is not None or receiver.base.startswith("$"):
+        if call.callee.symbol is not None:
+            return self._with_library_base(call, path, function)
+        if receiver is None or receiver.base.startswith("$"):
             return None
         parts = parts_of(receiver)
         held = None if parts is None else self._library_type(parts, path, function)
@@ -992,6 +1013,55 @@ class ProjectIndex:
             return None
         callee = call.callee.model_copy(update={"symbol": f"{held}.{method}"[:512]})
         return call.model_copy(update={"callee": callee})
+
+    def _with_library_base(self, call: Call, path: str, function: IRFunction) -> Call | None:
+        """``call`` with the method a class of the project inherits from a library class.
+
+        ``User::whereRaw(...)`` runs a method of Eloquent, because no class of the project between
+        ``User`` and ``Model`` has one of that name. A function of the project is no library
+        function that happens to have its name.
+        """
+        owner, dot, method = str(call.callee.symbol).rpartition(".")
+        named = None
+        if dot:
+            base = self._library_type_of(owner, path, method)
+            if base is None:
+                return None
+            named = f"{base}.{method}"[:512]
+        else:
+            own = (
+                self._named(call, path, function) if self._is_library_function(call, path) else None
+            )
+            if own is None or "." in own.name:
+                return None
+        callee = call.callee.model_copy(update={"symbol": named})
+        return call.model_copy(update={"callee": callee})
+
+    def _library_type_of(self, owner: str, path: str, method: str = "") -> str | None:
+        """The library class behind the project class ``owner``, unless it has ``method`` itself."""
+        if (self.modules[path].language, _simple(owner)) not in self._named_classes:
+            return None
+        names = names_in(owner.removeprefix("*."))
+        entity = None if names is None else self._in_module(names, path, set())
+        if entity is None or entity.kind != "class":
+            return None
+        if method and self.method(entity.path, entity.name, method) is not None:
+            return None
+        return self.library_base(entity.path, entity.name)
+
+    def library_base(self, path: str, name: str) -> str | None:
+        """The library class the project class ``name`` extends, itself or through its bases."""
+        for where, item in self.lineage(path, name):
+            for text in item.bases:
+                names = names_in(text.partition("<")[0])
+                if names is None or self._in_module(names, where, set()) is not None:
+                    continue
+                head, rest = names[0], names[1:]
+                target = dict(self.modules[where].aliases).get(head)
+                if target is not None:
+                    return ".".join((target, *rest))
+                return ".".join(names) if rest else f"*.{head}"
+        return None
 
     def _library_type(self, parts: Parts, path: str, function: IRFunction) -> str | None:
         """The library class of a field, or of a variable of the package in Go."""
@@ -1176,6 +1246,11 @@ class ProjectIndex:
 def _package_of(module: IRModule) -> str:
     """The package of a file: its folder in Go, what it declares elsewhere."""
     return posixpath.dirname(module.path) if module.language == "go" else module.package
+
+
+def _simple(name: str) -> str:
+    """The last segment of a dotted name."""
+    return name.rpartition(".")[2]
 
 
 def _ends(name: str) -> tuple[str, str]:

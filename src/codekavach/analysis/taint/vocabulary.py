@@ -202,7 +202,80 @@ GO: Final = _typed(
 )
 
 
-_VOCABULARIES: Final[Mapping[str, Vocabulary]] = MappingProxyType({"go": GO, "java": JAVA})
+PHP: Final = _typed(
+    strings=_named(
+        format="sprintf vsprintf date_format format",
+        join="implode join",
+        concat="concat",
+        replace=(
+            "str_replace str_ireplace substr_replace preg_replace preg_replace_callback "
+            "mb_ereg_replace strtr replace replaceMatches"
+        ),
+        strip="trim ltrim rtrim chop nl2br wordwrap stripslashes stripcslashes strip_tags",
+        case=(
+            "strtolower strtoupper ucfirst ucwords lcfirst mb_strtolower mb_strtoupper "
+            "mb_convert_case lower upper"
+        ),
+        slice=(
+            "substr mb_substr mb_strcut strstr stristr strrchr mb_strstr before after dirname "
+            "pathinfo"
+        ),
+        split="explode str_split mb_str_split preg_split",
+        pad="str_pad",
+        repeat="str_repeat",
+        convert=(
+            "strval strrev iconv mb_convert_encoding utf8_encode utf8_decode addslashes quotemeta "
+            "preg_quote toString __toString"
+        ),
+        serialise="serialize json_encode http_build_query var_export print_r",
+        encode=(
+            "base64_encode base64_decode urlencode urldecode rawurlencode rawurldecode hex2bin "
+            "json_decode html_entity_decode htmlspecialchars_decode gzuncompress gzinflate "
+            "gzdecode convert_uudecode str_rot13 parse_url unserialize"
+        ),
+    ),
+    reads=(
+        "get input all first last toArray only except validated getContents getContent value data "
+        "offsetGet read getClientOriginalName getClientOriginalExtension getClientFilename "
+        "getArrayCopy keys values fetch"
+    ),
+    parsers="json_decode unserialize",
+    validators=(
+        "in_array array_key_exists array_search __contains__ __getitem__ ctype_digit ctype_alpha "
+        "ctype_alnum ctype_xdigit is_numeric is_int is_integer is_float is_bool"
+    ),
+    mutators="add push put set append prepend attach merge setAttribute offsetSet",
+    numbers=(
+        "int float bool integer double boolean false true null void DateTime DateTimeImmutable "
+        "DateTimeInterface Carbon CarbonImmutable CarbonInterface"
+    ),
+    conversions=(
+        "intval floatval doubleval boolval absint number_format count sizeof strlen mb_strlen "
+        "strpos stripos strrpos mb_strpos mb_stripos substr_count strcmp strcasecmp strncmp "
+        "strncasecmp isset empty is_null is_string is_array is_object is_file is_dir is_callable "
+        "is_a is_subclass_of file_exists is_readable is_writable filesize filemtime time mktime "
+        "strtotime checkdate abs floor ceil round intdiv array_sum rand mt_rand random_int crc32 "
+        "ip2long ord preg_match preg_match_all method_exists class_exists function_exists "
+        "property_exists defined str_contains str_starts_with str_ends_with password_verify "
+        "hash_equals password_hash md5 sha1 md5_file sha1_file hash hash_file hash_hmac bin2hex "
+        "dechex uniqid gettype get_class get_debug_type array_push file_get_contents file readfile "
+        "shell_exec exec system passthru file_put_contents"
+    ),
+    carriers=(
+        "array_merge array_merge_recursive array_replace array_values array_keys array_slice "
+        "array_splice array_filter array_map array_unique array_reverse array_combine "
+        "array_column array_chunk array_fill_keys array_flip array_diff array_diff_key "
+        "array_intersect array_intersect_key array_pop array_shift array_pad array_reduce "
+        "current reset end next prev key max min compact iterator_to_array func_get_args collect "
+        "str fgets stream_get_contents ArrayObject ArrayIterator SplFileInfo "
+        "Illuminate.Support.Str.of Illuminate.Support.Arr.get Illuminate.Support.Collection.make"
+    ),
+    getters=("get",),
+)
+
+_VOCABULARIES: Final[Mapping[str, Vocabulary]] = MappingProxyType(
+    {"go": GO, "java": JAVA, "php": PHP}
+)
 
 
 def vocabulary_of(language: str) -> Vocabulary:
@@ -210,4 +283,4 @@ def vocabulary_of(language: str) -> Vocabulary:
     return _VOCABULARIES.get(language, DYNAMIC)
 
 
-__all__ = ["DYNAMIC", "GO", "JAVA", "NUMBER", "Vocabulary", "vocabulary_of"]
+__all__ = ["DYNAMIC", "GO", "JAVA", "NUMBER", "PHP", "Vocabulary", "vocabulary_of"]

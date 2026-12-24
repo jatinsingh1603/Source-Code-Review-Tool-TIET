@@ -1,0 +1,194 @@
+id: php.laravel
+language: php
+framework: laravel
+entry_points:
+  - {id: php.laravel.route, type: http_handler, pattern: "Route.$VERB($P, $H)", names: {VERB: [get, post, put, patch, delete, options, any]}, seeds: {params: all, scalars: true, converts: true}}
+  - {id: php.laravel.route-match, type: http_handler, pattern: "Route.match($VERBS, $P, $H)", seeds: {params: all, scalars: true, converts: true}}
+sources:
+  - {id: php.source.laravel.request-input, type: http_param, symbol: Illuminate.Http.Request.input}
+  - {id: php.source.laravel.request-get, type: http_param, symbol: Illuminate.Http.Request.get}
+  - {id: php.source.laravel.request-query, type: http_param, symbol: Illuminate.Http.Request.query}
+  - {id: php.source.laravel.request-post, type: http_param, symbol: Illuminate.Http.Request.post}
+  - {id: php.source.laravel.request-all, type: http_param, symbol: Illuminate.Http.Request.all}
+  - {id: php.source.laravel.request-only, type: http_param, symbol: Illuminate.Http.Request.only}
+  - {id: php.source.laravel.request-except, type: http_param, symbol: Illuminate.Http.Request.except}
+  - {id: php.source.laravel.request-string, type: http_param, symbol: Illuminate.Http.Request.string}
+  - {id: php.source.laravel.request-str, type: http_param, symbol: Illuminate.Http.Request.str}
+  - {id: php.source.laravel.request-json, type: http_param, symbol: Illuminate.Http.Request.json}
+  - {id: php.source.laravel.request-collect, type: http_param, symbol: Illuminate.Http.Request.collect}
+  - {id: php.source.laravel.request-validated, type: http_param, symbol: Illuminate.Http.Request.validated}
+  - {id: php.source.laravel.request-safe, type: http_param, symbol: Illuminate.Http.Request.safe}
+  - {id: php.source.laravel.request-validate, type: http_param, symbol: Illuminate.Http.Request.validate}
+  - {id: php.source.laravel.request-route, type: http_param, symbol: Illuminate.Http.Request.route}
+  - {id: php.source.laravel.request-path, type: http_param, symbol: Illuminate.Http.Request.path}
+  - {id: php.source.laravel.request-url, type: http_param, symbol: Illuminate.Http.Request.url}
+  - {id: php.source.laravel.request-full-url, type: http_param, symbol: Illuminate.Http.Request.fullUrl}
+  - {id: php.source.laravel.request-get-request-uri, type: http_param, symbol: Illuminate.Http.Request.getRequestUri}
+  - {id: php.source.laravel.request-get-query-string, type: http_param, symbol: Illuminate.Http.Request.getQueryString}
+  - {id: php.source.laravel.request-segment, type: http_param, symbol: Illuminate.Http.Request.segment}
+  - {id: php.source.laravel.request-segments, type: http_param, symbol: Illuminate.Http.Request.segments}
+  - {id: php.source.laravel.request-old, type: http_param, symbol: Illuminate.Http.Request.old}
+  - {id: php.source.laravel.request-header, type: http_header, symbol: Illuminate.Http.Request.header}
+  - {id: php.source.laravel.request-user-agent, type: http_header, symbol: Illuminate.Http.Request.userAgent}
+  - {id: php.source.laravel.request-bearer-token, type: http_header, symbol: Illuminate.Http.Request.bearerToken}
+  - {id: php.source.laravel.request-cookie, type: http_cookie, symbol: Illuminate.Http.Request.cookie}
+  - {id: php.source.laravel.request-file, type: http_upload, symbol: Illuminate.Http.Request.file}
+  - {id: php.source.laravel.request-all-files, type: http_upload, symbol: Illuminate.Http.Request.allFiles}
+  - {id: php.source.laravel.request-get-content, type: http_body, symbol: Illuminate.Http.Request.getContent}
+  - {id: php.source.laravel.request-member, type: http_param, symbol: Illuminate.Http.Request.*, skip_keys: [attributes, server, session, user, route, query, request, headers, cookies, files]}
+  - {id: php.source.laravel.form-request-input, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.input}
+  - {id: php.source.laravel.form-request-get, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.get}
+  - {id: php.source.laravel.form-request-query, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.query}
+  - {id: php.source.laravel.form-request-post, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.post}
+  - {id: php.source.laravel.form-request-all, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.all}
+  - {id: php.source.laravel.form-request-only, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.only}
+  - {id: php.source.laravel.form-request-except, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.except}
+  - {id: php.source.laravel.form-request-string, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.string}
+  - {id: php.source.laravel.form-request-str, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.str}
+  - {id: php.source.laravel.form-request-json, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.json}
+  - {id: php.source.laravel.form-request-collect, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.collect}
+  - {id: php.source.laravel.form-request-validated, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.validated}
+  - {id: php.source.laravel.form-request-safe, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.safe}
+  - {id: php.source.laravel.form-request-validate, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.validate}
+  - {id: php.source.laravel.form-request-route, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.route}
+  - {id: php.source.laravel.form-request-path, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.path}
+  - {id: php.source.laravel.form-request-url, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.url}
+  - {id: php.source.laravel.form-request-full-url, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.fullUrl}
+  - {id: php.source.laravel.form-request-get-request-uri, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.getRequestUri}
+  - {id: php.source.laravel.form-request-get-query-string, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.getQueryString}
+  - {id: php.source.laravel.form-request-segment, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.segment}
+  - {id: php.source.laravel.form-request-segments, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.segments}
+  - {id: php.source.laravel.form-request-old, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.old}
+  - {id: php.source.laravel.form-request-header, type: http_header, symbol: Illuminate.Foundation.Http.FormRequest.header}
+  - {id: php.source.laravel.form-request-user-agent, type: http_header, symbol: Illuminate.Foundation.Http.FormRequest.userAgent}
+  - {id: php.source.laravel.form-request-bearer-token, type: http_header, symbol: Illuminate.Foundation.Http.FormRequest.bearerToken}
+  - {id: php.source.laravel.form-request-cookie, type: http_cookie, symbol: Illuminate.Foundation.Http.FormRequest.cookie}
+  - {id: php.source.laravel.form-request-file, type: http_upload, symbol: Illuminate.Foundation.Http.FormRequest.file}
+  - {id: php.source.laravel.form-request-all-files, type: http_upload, symbol: Illuminate.Foundation.Http.FormRequest.allFiles}
+  - {id: php.source.laravel.form-request-get-content, type: http_body, symbol: Illuminate.Foundation.Http.FormRequest.getContent}
+  - {id: php.source.laravel.form-request-member, type: http_param, symbol: Illuminate.Foundation.Http.FormRequest.*, skip_keys: [attributes, server, session, user, route, query, request, headers, cookies, files]}
+  - {id: php.source.laravel.facade-request-input, type: http_param, symbol: Illuminate.Support.Facades.Request.input}
+  - {id: php.source.laravel.facade-request-get, type: http_param, symbol: Illuminate.Support.Facades.Request.get}
+  - {id: php.source.laravel.facade-request-query, type: http_param, symbol: Illuminate.Support.Facades.Request.query}
+  - {id: php.source.laravel.facade-request-post, type: http_param, symbol: Illuminate.Support.Facades.Request.post}
+  - {id: php.source.laravel.facade-request-all, type: http_param, symbol: Illuminate.Support.Facades.Request.all}
+  - {id: php.source.laravel.facade-request-only, type: http_param, symbol: Illuminate.Support.Facades.Request.only}
+  - {id: php.source.laravel.facade-request-except, type: http_param, symbol: Illuminate.Support.Facades.Request.except}
+  - {id: php.source.laravel.facade-request-json, type: http_param, symbol: Illuminate.Support.Facades.Request.json}
+  - {id: php.source.laravel.facade-request-validate, type: http_param, symbol: Illuminate.Support.Facades.Request.validate}
+  - {id: php.source.laravel.request-helper, type: http_param, symbol: request.value}
+  - {id: php.source.laravel.facade-input-get, type: http_param, symbol: Illuminate.Support.Facades.Input.get}
+  - {id: php.source.laravel.facade-cookie-get, type: http_cookie, symbol: Illuminate.Support.Facades.Cookie.get}
+  - {id: php.source.laravel.uploaded-file-original-name, type: http_upload, symbol: Illuminate.Http.UploadedFile.getClientOriginalName}
+  - {id: php.source.laravel.uploaded-file-original-extension, type: http_upload, symbol: Illuminate.Http.UploadedFile.getClientOriginalExtension}
+sinks:
+  - {id: php.sink.sql.laravel-db-select, symbol: Illuminate.Support.Facades.DB.select, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-select-one, symbol: Illuminate.Support.Facades.DB.selectOne, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-insert, symbol: Illuminate.Support.Facades.DB.insert, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-update, symbol: Illuminate.Support.Facades.DB.update, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-delete, symbol: Illuminate.Support.Facades.DB.delete, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-statement, symbol: Illuminate.Support.Facades.DB.statement, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-unprepared, symbol: Illuminate.Support.Facades.DB.unprepared, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-affecting-statement, symbol: Illuminate.Support.Facades.DB.affectingStatement, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-raw, symbol: Illuminate.Support.Facades.DB.raw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-db-scalar, symbol: Illuminate.Support.Facades.DB.scalar, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-select, symbol: Illuminate.Database.Connection.select, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-select-one, symbol: Illuminate.Database.Connection.selectOne, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-insert, symbol: Illuminate.Database.Connection.insert, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-update, symbol: Illuminate.Database.Connection.update, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-delete, symbol: Illuminate.Database.Connection.delete, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-statement, symbol: Illuminate.Database.Connection.statement, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-unprepared, symbol: Illuminate.Database.Connection.unprepared, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-affecting-statement, symbol: Illuminate.Database.Connection.affectingStatement, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-raw, symbol: Illuminate.Database.Connection.raw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-connection-scalar, symbol: Illuminate.Database.Connection.scalar, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-where-raw, symbol: Illuminate.Database.Query.Builder.whereRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-where-raw, symbol: Illuminate.Database.Eloquent.Model.whereRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-or-where-raw, symbol: Illuminate.Database.Query.Builder.orWhereRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-or-where-raw, symbol: Illuminate.Database.Eloquent.Model.orWhereRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-select-raw, symbol: Illuminate.Database.Query.Builder.selectRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-select-raw, symbol: Illuminate.Database.Eloquent.Model.selectRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-order-by-raw, symbol: Illuminate.Database.Query.Builder.orderByRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-order-by-raw, symbol: Illuminate.Database.Eloquent.Model.orderByRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-having-raw, symbol: Illuminate.Database.Query.Builder.havingRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-having-raw, symbol: Illuminate.Database.Eloquent.Model.havingRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-builder-or-having-raw, symbol: Illuminate.Database.Query.Builder.orHavingRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-builder-group-by-raw, symbol: Illuminate.Database.Query.Builder.groupByRaw, arg: 0, context: sql}
+  - {id: php.sink.sql.laravel-model-group-by-raw, symbol: Illuminate.Database.Eloquent.Model.groupByRaw, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.laravel-expression, symbol: Illuminate.Database.Query.Expression, arg: 0, context: sql}
+  - {id: php.sink.redirect.laravel-redirect, symbol: redirect, arg: 0, context: url}
+  - {id: php.sink.redirect.laravel-redirector-to, symbol: Illuminate.Routing.Redirector.to, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.redirect.laravel-redirector-away, symbol: Illuminate.Routing.Redirector.away, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.redirect.laravel-facade-to, symbol: Illuminate.Support.Facades.Redirect.to, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.redirect.laravel-facade-away, symbol: Illuminate.Support.Facades.Redirect.away, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.redirect.laravel-response, symbol: Illuminate.Http.RedirectResponse, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.html.laravel-response, symbol: response, arg: 0, context: html}
+  - {id: php.sink.html.laravel-response-make, symbol: Illuminate.Contracts.Routing.ResponseFactory.make, arg: 0, context: html, needs_type: true}
+  - {id: php.sink.html.laravel-facade-response-make, symbol: Illuminate.Support.Facades.Response.make, arg: 0, context: html, needs_type: true}
+  - {id: php.sink.html.laravel-http-response, symbol: Illuminate.Http.Response, arg: 0, context: html, needs_type: true}
+  - {id: php.sink.html.laravel-html-string, symbol: Illuminate.Support.HtmlString, arg: 0, context: html}
+  - {id: php.sink.path.laravel-response-download, symbol: Illuminate.Contracts.Routing.ResponseFactory.download, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-response-file, symbol: Illuminate.Contracts.Routing.ResponseFactory.file, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-response-download, symbol: Illuminate.Support.Facades.Response.download, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.template.laravel-blade-render, symbol: Illuminate.Support.Facades.Blade.render, arg: 0, context: template, needs_type: true}
+  - {id: php.sink.shell.laravel-process-run, symbol: Illuminate.Support.Facades.Process.run, arg: 0, context: shell, needs_type: true}
+  - {id: php.sink.shell.laravel-process-start, symbol: Illuminate.Support.Facades.Process.start, arg: 0, context: shell, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-get, symbol: Illuminate.Support.Facades.File.get, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-put, symbol: Illuminate.Support.Facades.File.put, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-delete, symbol: Illuminate.Support.Facades.File.delete, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-delete-directory, symbol: Illuminate.Support.Facades.File.deleteDirectory, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-exists, symbol: Illuminate.Support.Facades.File.exists, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-make-directory, symbol: Illuminate.Support.Facades.File.makeDirectory, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.path.laravel-facade-file-append, symbol: Illuminate.Support.Facades.File.append, arg: 0, context: path, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-get, symbol: Illuminate.Support.Facades.Http.get, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-head, symbol: Illuminate.Support.Facades.Http.head, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-post, symbol: Illuminate.Support.Facades.Http.post, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-put, symbol: Illuminate.Support.Facades.Http.put, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-patch, symbol: Illuminate.Support.Facades.Http.patch, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.laravel-facade-http-delete, symbol: Illuminate.Support.Facades.Http.delete, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-get, symbol: GuzzleHttp.Client.get, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-post, symbol: GuzzleHttp.Client.post, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-put, symbol: GuzzleHttp.Client.put, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-patch, symbol: GuzzleHttp.Client.patch, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-delete, symbol: GuzzleHttp.Client.delete, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-head, symbol: GuzzleHttp.Client.head, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-get-async, symbol: GuzzleHttp.Client.getAsync, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-post-async, symbol: GuzzleHttp.Client.postAsync, arg: 0, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-request, symbol: GuzzleHttp.Client.request, arg: 1, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-client-request-async, symbol: GuzzleHttp.Client.requestAsync, arg: 1, context: url, needs_type: true}
+  - {id: php.sink.http.guzzle-request, symbol: GuzzleHttp.Psr7.Request, arg: 1, context: url, needs_type: true}
+sanitisers:
+  - {id: php.sanitiser.laravel-e, symbol: e, covers: [html, html_attr]}
+  - {id: php.sanitiser.laravel-connection-escape, symbol: Illuminate.Database.Connection.escape, covers: [sql]}
+  - {id: php.sanitiser.laravel-facade-db-escape, symbol: Illuminate.Support.Facades.DB.escape, covers: [sql]}
+  - {id: php.sanitiser.laravel-storage-get, symbol: Illuminate.Support.Facades.Storage.get, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-file-get, symbol: Illuminate.Support.Facades.File.get, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-query-rows, symbol: Illuminate.Database.Query.Builder.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-eloquent-rows, symbol: Illuminate.Database.Eloquent.Builder.*, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-find, symbol: Illuminate.Database.Eloquent.Model.find, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-find-or-fail, symbol: Illuminate.Database.Eloquent.Model.findOrFail, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-find-many, symbol: Illuminate.Database.Eloquent.Model.findMany, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-first-where, symbol: Illuminate.Database.Eloquent.Model.firstWhere, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-where, symbol: Illuminate.Database.Eloquent.Model.where, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-where-in, symbol: Illuminate.Database.Eloquent.Model.whereIn, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-query, symbol: Illuminate.Database.Eloquent.Model.query, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-model-with, symbol: Illuminate.Database.Eloquent.Model.with, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-real-path, symbol: Illuminate.Http.UploadedFile.getRealPath, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-pathname, symbol: Illuminate.Http.UploadedFile.getPathname, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-path, symbol: Illuminate.Http.UploadedFile.getPath, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-size, symbol: Illuminate.Http.UploadedFile.getSize, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-mime-type, symbol: Illuminate.Http.UploadedFile.getMimeType, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-filename, symbol: Illuminate.Http.UploadedFile.getFilename, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-guess-extension, symbol: Illuminate.Http.UploadedFile.guessExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-guess-client-extension, symbol: Illuminate.Http.UploadedFile.guessClientExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-error, symbol: Illuminate.Http.UploadedFile.getError, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-is-valid, symbol: Illuminate.Http.UploadedFile.isValid, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-basename, symbol: Illuminate.Http.UploadedFile.getBasename, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-get-extension, symbol: Illuminate.Http.UploadedFile.getExtension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-path, symbol: Illuminate.Http.UploadedFile.path, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-extension, symbol: Illuminate.Http.UploadedFile.extension, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-hash-name, symbol: Illuminate.Http.UploadedFile.hashName, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-store, symbol: Illuminate.Http.UploadedFile.store, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-store-as, symbol: Illuminate.Http.UploadedFile.storeAs, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-uploaded-file-store-publicly, symbol: Illuminate.Http.UploadedFile.storePublicly, covers: [html, html_attr, js, css, url, sql, nosql, shell, path, ldap, xpath, xml, header, log, template, deserialisation]}
+  - {id: php.sanitiser.laravel-str-slug, symbol: Illuminate.Support.Str.slug, covers: [sql, path, html, html_attr, shell, url]}

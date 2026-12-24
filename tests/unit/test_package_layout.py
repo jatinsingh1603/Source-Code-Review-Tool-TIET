@@ -220,6 +220,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.analysis.taint.lower.go",
         "codekavach.analysis.taint.lower.java",
         "codekavach.analysis.taint.lower.javascript",
+        "codekavach.analysis.taint.lower.php",
         "codekavach.analysis.taint.lower.typed",
         "codekavach.analysis.taint.lower.python",
         "codekavach.analysis.taint.lower.registry",

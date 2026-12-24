@@ -179,10 +179,13 @@ class TaintState:
     """Facts per place at one program point. Entries are replaced, never edited in place."""
 
     entries: dict[str, tuple[Place, Facts]] = field(default_factory=dict)
+    checked: frozenset[str] = frozenset()
+    """Members of a request (``req.query.sort``) an allow-list test vouched for on every way here:
+    each read of one is a new source, so clearing the facts of the tested read is not enough."""
 
     def copy(self) -> "TaintState":
         """A state sharing its (immutable by convention) entries."""
-        return TaintState(dict(self.entries))
+        return TaintState(dict(self.entries), self.checked)
 
     def read(self, place: Place) -> Facts:
         """The facts of every stored place that can denote the same storage as ``place``."""
@@ -228,6 +231,8 @@ class TaintState:
     def write(self, place: Place, facts: Facts) -> None:
         """Store ``facts`` at ``place``: a strong write replaces it and the paths below it."""
         key = place.text
+        if self.checked:
+            self.checked = frozenset(name for name in self.checked if not name.startswith(key))
         if place.strong():
             for name in [
                 name
@@ -276,11 +281,14 @@ class TaintState:
             if existing is entry and len(facts) <= MAX_ORIGINS:
                 continue
             joined[name] = (place, merge(existing[1], facts) if existing else facts)
-        return TaintState(joined)
+        return TaintState(joined, self.checked & other.checked)
 
     def __eq__(self, other: object) -> bool:
-        return isinstance(other, TaintState) and {
-            name: facts for name, (_, facts) in self.entries.items()
-        } == {name: facts for name, (_, facts) in other.entries.items()}
+        return (
+            isinstance(other, TaintState)
+            and self.checked == other.checked
+            and {name: facts for name, (_, facts) in self.entries.items()}
+            == {name: facts for name, (_, facts) in other.entries.items()}
+        )
 
     __hash__ = None  # type: ignore[assignment]

@@ -142,7 +142,10 @@ harmless as a whole, because the library binds its values, and only text is dang
 (``where("a = " + x)`` and not ``where({a: x})``). A sanitiser with ``binds`` is a method
 that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
 that argument. The
-``covers`` of a source are the contexts in which the value is harmless as it arrives.
+``covers`` of a source are the contexts in which the value is harmless as it arrives. The symbol
+of a source may end in ``.*``: every member of an object of that class but the ``skip_keys``
+(``$request->name`` of Laravel). That of a sanitiser may too: every method of the class, such as
+one that gives rows of the database.
 
 An entry whose last but one segment is a class also matches a call of that method on an object
 whose type is not known. With ``needs_type`` it does not, which suits a static method
@@ -163,7 +166,7 @@ whose type is not known. With ``needs_type`` it does not, which suits a static m
 | `seeds` | `EntrySeeds | None` | no | For an entry point, the parameters that hold outside data (see `EntrySeeds`). |
 | `kwargs` | `tuple[str, ...]` | no | Keyword arguments of a sink that are dangerous, besides the one at `arg`. |
 | `keys` | `tuple[str, ...]` | no | For a sink that also takes an object, the only keys whose values are dangerous, such as `text`. |
-| `skip_keys` | `tuple[str, ...]` | no | Keys of an object argument, at any depth, whose values are harmless, such as `$eq`. |
+| `skip_keys` | `tuple[str, ...]` | no | Keys of an object argument, at any depth, whose values are harmless, such as `$eq`. For a source whose symbol ends in `.*`, the members that are not outside data. |
 | `text_keys` | `tuple[str, ...]` | no | Keys of an object argument whose value is a script, such as `$where`. |
 | `text_only` | `bool` | no | True for a sink whose argument is dangerous as text and harmless as an object literal. |
 | `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
@@ -181,6 +184,8 @@ mark a parameter the framework fills. ``converts`` says that the framework conve
 its annotated type before the call, so an ``int`` parameter holds a number. ``decorators`` are
 the decorators under which a parameter still holds outside data, such as ``Valid``: when any are
 listed, a parameter with another one (``@AuthenticationPrincipal user``) is the framework's.
+With ``scalars`` a parameter whose type is a class is the framework's too: it injects services
+and database records, and only text, numbers and arrays come from the route.
 
 ``object`` is the name the source entries use for the request object (``request``, ``req``,
 ``ctx``), so that a handler may call it something else. It is the first parameter, or the one
@@ -195,6 +200,7 @@ method, such as the ``kwargs`` of a Django view.
 | `skip_types` | `tuple[str, ...]` | no | Annotations of parameters the framework fills itself, such as `Request`. |
 | `skip_defaults` | `tuple[str, ...]` | no | Default calls that mark an injected parameter, such as `Depends`. |
 | `decorators` | `tuple[str, ...]` | no | Decorators that leave a parameter outside data, such as `Valid`; when any are listed, a parameter with another one is filled by the framework. |
+| `scalars` | `bool` | no | True when the framework fills every parameter whose declared type is a class, so only text, numbers and arrays hold outside data. |
 | `converts` | `bool` | no | True when the framework converts a value to its annotated type before the call. |
 | `object` | `str` | no | Name the source entries use for the request object, such as `req`; the handler may name it differently. |
 | `object_types` | `tuple[str, ...]` | no | Annotations that mark the request object; without any it is the first parameter. |

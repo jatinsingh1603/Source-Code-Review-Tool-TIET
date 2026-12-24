@@ -37,6 +37,8 @@ Data-flow analysis covered Python, JavaScript and TypeScript. There a sink is fo
 
 **Declared numbers are harmless.** The compiler or the framework makes sure that an `int`, a `UUID` or a date holds one, so its text cannot carry an injection or leave a folder.
 
+**PHP declares less.** A property without a type takes the one of its `@var` comment or of the value the constructor stores in it, an array is followed by the keys that are written out, and a function whose arguments decide what it does (`curl_setopt`, `filter_var`, `unserialize`) gets the name of what it does in that call. A class of the project that extends a class of a library counts as that class, so a Laravel form request is a request. Because Laravel makes every member of a request a field of it, a catalogue symbol may end in `.*`; it is confined to sources and sanitisers, and the public names given to the pseudonymiser are those of the class alone.
+
 ### Consequences (positive, negative, neutral)
 
 - Positive: flows are followed from a controller through a service and an interface to the query, in files that are not compiled and may not compile.

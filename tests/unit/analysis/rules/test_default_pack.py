@@ -7,7 +7,13 @@ import pytest
 
 from codekavach.analysis.rules import coverage
 from codekavach.analysis.rules.loader import load_catalogue, load_pack, scan_pack
-from codekavach.analysis.rules.pack import CatalogueKind, RulePack, public_names
+from codekavach.analysis.rules.pack import (
+    Catalogue,
+    CatalogueEntry,
+    CatalogueKind,
+    RulePack,
+    public_names,
+)
 from codekavach.analysis.rules.testing import run_rule_tests
 from codekavach.analysis.rules.validate import validate_rules
 
@@ -326,11 +332,139 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         "text",
         "time",
     }  # PHP, Ruby, C, C#, Kotlin catalogues (E15-05)
+    known_roots |= {
+        "DOMDocument",
+        "DOMXPath",
+        "Doctrine",
+        "GuzzleHttp",
+        "Illuminate",
+        "Psr",
+        "SQLite3",
+        "SimpleXMLElement",
+        "SoapClient",
+        "SplFileObject",
+        "Symfony",
+        "Twig",
+        "WP_REST_Request",
+        "XMLReader",
+        "ZipArchive",
+        "_ENV",
+        "_FILES",
+        "_SERVER",
+        "apache_request_headers",
+        "assert",
+        "base64_encode",
+        "call_user_func",
+        "call_user_func_array",
+        "chmod",
+        "copy",
+        "create_function",
+        "curl_setopt",
+        "e",
+        "echo",
+        "esc_attr",
+        "esc_html",
+        "esc_js",
+        "esc_sql",
+        "esc_textarea",
+        "esc_url",
+        "esc_url_raw",
+        "escapeshellcmd",
+        "exit",
+        "file",
+        "file_put_contents",
+        "filter_input",
+        "fsockopen",
+        "get_headers",
+        "get_query_var",
+        "getallheaders",
+        "getopt",
+        "glob",
+        "header",
+        "highlight_file",
+        "htmlentities",
+        "http_build_query",
+        "json_encode",
+        "ldap_escape",
+        "ldap_list",
+        "ldap_search",
+        "mail",
+        "maybe_unserialize",
+        "mkdir",
+        "move_uploaded_file",
+        "mysql_query",
+        "mysql_real_escape_string",
+        "mysqli",
+        "mysqli_multi_query",
+        "mysqli_prepare",
+        "mysqli_real_escape_string",
+        "mysqli_real_query",
+        "oci_parse",
+        "odbc_exec",
+        "opendir",
+        "parse_ini_file",
+        "pcntl_exec",
+        "pg_escape_identifier",
+        "pg_escape_literal",
+        "pg_escape_string",
+        "pg_prepare",
+        "pg_query",
+        "pg_query_params",
+        "pg_send_query",
+        "print",
+        "printf",
+        "proc_open",
+        "rawurlencode",
+        "readfile",
+        "readline",
+        "redirect",
+        "request",
+        "rename",
+        "response",
+        "rmdir",
+        "sanitize_file_name",
+        "sanitize_key",
+        "sanitize_text_field",
+        "scandir",
+        "show_source",
+        "simplexml_load_file",
+        "simplexml_load_string",
+        "sqlsrv_query",
+        "strip_tags",
+        "symlink",
+        "touch",
+        "urlencode",
+        "vprintf",
+        "wp_kses",
+        "wp_kses_post",
+        "wp_redirect",
+        "wp_remote_get",
+        "wp_remote_head",
+        "wp_remote_post",
+        "wp_remote_request",
+        "wp_validate_redirect",
+        "wpdb",
+        "yaml_parse",
+    }  # the functions and classes of PHP, Laravel, Symfony, Doctrine and WordPress (E17-02)
     for name in names:
         assert shape.match(name), name
         assert name.split(".")[0] in known_roots, name
     kinds = {entry.kind for catalogue in loaded for entry in catalogue.items() if entry.symbol}
     assert kinds <= {CatalogueKind.SOURCE, CatalogueKind.SINK, CatalogueKind.SANITISER}
+
+
+def test_an_entry_for_every_member_of_a_class_makes_only_the_class_public() -> None:
+    entries = [
+        {"id": "php.source.a", "symbol": "Illuminate.Http.Request.*"},
+        {"id": "php.source.b", "symbol": "_GET"},
+    ]
+    shape = {"id": "php.x", "language": "php", "framework": "x"}
+    catalogue = Catalogue.model_validate({**shape, "sources": entries})
+    assert public_names([catalogue]) == ("Illuminate.Http.Request", "_GET")
+    with pytest.raises(ValueError, match="only a source or a sanitiser"):
+        Catalogue.model_validate({**shape, "sinks": entries[:1]})
+    with pytest.raises(ValueError, match="dotted name"):
+        CatalogueEntry.model_validate({"id": "php.sink.a", "kind": "sink", "symbol": "PDO.*"})
 
 
 def test_a_sanitiser_covers_only_contexts_in_the_vocabulary(catalogues: list[Path]) -> None:

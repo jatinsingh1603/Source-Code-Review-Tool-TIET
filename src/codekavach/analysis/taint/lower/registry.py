@@ -13,7 +13,7 @@ from codekavach.analysis.taint.lowering import (
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language
 
-PENDING = (Language.PHP, Language.CSHARP)
+PENDING = (Language.CSHARP,)
 
 
 def _stub(language: Language) -> "type[object]":
@@ -28,6 +28,7 @@ def register_all() -> None:
     from codekavach.analysis.taint.lower.go import GoLowering  # noqa: PLC0415
     from codekavach.analysis.taint.lower.java import JavaLowering  # noqa: PLC0415
     from codekavach.analysis.taint.lower.javascript import JavaScriptLowering  # noqa: PLC0415
+    from codekavach.analysis.taint.lower.php import PhpLowering  # noqa: PLC0415
     from codekavach.analysis.taint.lower.python import PythonLowering  # noqa: PLC0415
 
     register_lowering(Language.PYTHON, PythonLowering)
@@ -35,5 +36,6 @@ def register_all() -> None:
     register_lowering(Language.TYPESCRIPT, lambda s: JavaScriptLowering(s, Language.TYPESCRIPT))
     register_lowering(Language.JAVA, JavaLowering)
     register_lowering(Language.GO, GoLowering)
+    register_lowering(Language.PHP, PhpLowering)
     for language in PENDING:
         register_lowering(language, _stub(language))  # type: ignore[arg-type]

@@ -63,6 +63,8 @@ class EntrySeeds(_RuleModel):
     its annotated type before the call, so an ``int`` parameter holds a number. ``decorators`` are
     the decorators under which a parameter still holds outside data, such as ``Valid``: when any are
     listed, a parameter with another one (``@AuthenticationPrincipal user``) is the framework's.
+    With ``scalars`` a parameter whose type is a class is the framework's too: it injects services
+    and database records, and only text, numbers and arrays come from the route.
 
     ``object`` is the name the source entries use for the request object (``request``, ``req``,
     ``ctx``), so that a handler may call it something else. It is the first parameter, or the one
@@ -76,6 +78,7 @@ class EntrySeeds(_RuleModel):
     skip_types: tuple[str, ...] = Field(default=(), max_length=64)
     skip_defaults: tuple[str, ...] = Field(default=(), max_length=64)
     decorators: tuple[str, ...] = Field(default=(), max_length=64)
+    scalars: bool = False
     converts: bool = False
     object: str = Field(default="", max_length=64)
     object_types: tuple[str, ...] = Field(default=(), max_length=16)
@@ -104,7 +107,10 @@ class CatalogueEntry(_RuleModel):
     (``where("a = " + x)`` and not ``where({a: x})``). A sanitiser with ``binds`` is a method
     that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
     that argument. The
-    ``covers`` of a source are the contexts in which the value is harmless as it arrives.
+    ``covers`` of a source are the contexts in which the value is harmless as it arrives. The symbol
+    of a source may end in ``.*``: every member of an object of that class but the ``skip_keys``
+    (``$request->name`` of Laravel). That of a sanitiser may too: every method of the class, such as
+    one that gives rows of the database.
 
     An entry whose last but one segment is a class also matches a call of that method on an object
     whose type is not known. With ``needs_type`` it does not, which suits a static method
@@ -135,7 +141,10 @@ class CatalogueEntry(_RuleModel):
     def _check(self) -> Self:
         if (self.symbol is None) == (self.pattern is None):
             raise ValueError("an entry names its code with exactly one of symbol and pattern")
-        if self.symbol is not None and not _SYMBOL.fullmatch(self.symbol):
+        name = self.symbol
+        if name is not None and self.kind in {None, "source", "sanitiser"}:
+            name = name.removesuffix(".*")  # every member of a class but those of ``skip_keys``
+        if name is not None and not _SYMBOL.fullmatch(name):
             raise ValueError("a symbol is a dotted name such as os.path.join")
         if self.context is not None and self.context not in CONTEXTS:
             raise ValueError("context is outside the closed vocabulary")
@@ -160,6 +169,13 @@ class Catalogue(_RuleModel):
     sinks: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
     sanitisers: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
     entries: tuple[CatalogueEntry, ...] = Field(default=(), max_length=2000)
+
+    @model_validator(mode="after")
+    def _check_symbols(self) -> Self:
+        for entry in (*self.entry_points, *self.sinks):
+            if entry.symbol is not None and entry.symbol.endswith(".*"):
+                raise ValueError("only a source or a sanitiser may name every member of a class")
+        return self
 
     def items(self) -> tuple[CatalogueEntry, ...]:
         """Every entry, with ``kind`` taken from its section when the entry gives none."""
@@ -219,13 +235,13 @@ def public_names(catalogues: tuple[Catalogue, ...] | list[Catalogue]) -> tuple[s
     These are the names the pseudonymiser's public allow-list keeps in clear (ARCHITECTURE
     section 6.2 step 4), so that sources, sinks and sanitisers stay recognisable in a sanitised
     payload. An operator who adds a private catalogue adds the same names through
-    ``privacy.public_allowlist_extra``.
+    ``privacy.public_allowlist_extra``. An entry for all members of a class gives the class alone.
     """
     wanted = {CatalogueKind.SOURCE, CatalogueKind.SINK, CatalogueKind.SANITISER}
     return tuple(
         sorted(
             {
-                entry.symbol
+                entry.symbol.removesuffix(".*")
                 for catalogue in catalogues
                 for entry in catalogue.items()
                 if entry.symbol is not None and entry.kind in wanted

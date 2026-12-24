@@ -79,3 +79,28 @@ def test_a_go_handler_is_known_by_the_types_of_its_parameters() -> None:
         "show": "go.echo.handler",
         "routes.<callback1>": "go.http.handler",
     }
+
+
+def test_a_php_controller_is_known_by_its_base_class_its_attribute_or_a_route() -> None:
+    code = (
+        "<?php\nnamespace App\\Http\\Controllers;\nuse App\\Http\\Order;\n"
+        "class Page extends Controller {\n"
+        "  public function show(string $a, ?int $b, Order $c, $d, array $e) {}\n"
+        "  protected function help(string $a) {}\n  public static function __callStatic($a) {}\n}\n"
+        "class Plain {\n  #[Route('/x')]\n  public function list(string $a) {}\n"
+        "  public function other(string $a) {}\n}\n"
+        "class Shop {\n  function store(string $a) {}\n  function __invoke(string $a) {}\n"
+        "  function find(string $a) {}\n  function rest(string $a) {}\n}\n"
+        "Route::post('/a', [Shop::class, 'store']);\nRoute::get('/b', Shop::class);\n"
+        "Route::match(['get'], '/c', [Shop::class, 'find']);\n"
+    )
+    found = _entries(code, Language.PHP, "app/Http/Controllers/Page.php")
+    assert {name: entry.entry_id for name, entry in found.items()} == {
+        "Page.show": "php.controller.action",
+        "Plain.list": "php.symfony.route",
+        "Shop.store": "php.laravel.route",
+        "Shop.__invoke": "php.laravel.route",
+        "Shop.find": "php.laravel.route-match",
+    }
+    seeds = found["Page.show"].seeds  # a class comes from the container or the database
+    assert {"a", "d", "e"} <= set(seeds) <= {"a", "b", "d", "e"}

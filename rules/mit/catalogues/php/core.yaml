@@ -1,29 +1,131 @@
 id: php.core
 language: php
 framework: core
+entry_points:
+  - {id: php.controller.action, type: http_handler, pattern: "class $C extends $BASE { $ACTION(...) { ... } }", names: {BASE: [Controller, BaseController, AbstractController, ResourceController]}, seeds: {params: all, scalars: true, converts: true}}
 sources:
-  - {id: php.source.get, type: http, symbol: _GET}
-  - {id: php.source.post, type: http, symbol: _POST}
-  - {id: php.source.request, type: http, symbol: _REQUEST}
-  - {id: php.source.cookie, type: http, symbol: _COOKIE}
-  - {id: php.source.argv, type: cli, symbol: argv}
+  - {id: php.source.get, type: http_param, symbol: _GET}
+  - {id: php.source.post, type: http_param, symbol: _POST}
+  - {id: php.source.request, type: http_param, symbol: _REQUEST}
+  - {id: php.source.cookie, type: http_cookie, symbol: _COOKIE}
+  - {id: php.source.files, type: http_upload, symbol: _FILES}
+  - {id: php.source.server, type: http_header, symbol: _SERVER}
+  - {id: php.source.input-stream, type: http_body, symbol: file_get_contents.input}
+  - {id: php.source.filter-input, type: http_param, symbol: filter_input}
+  - {id: php.source.filter-input-escaped, type: http_param, symbol: filter_input.escaped, covers: [html, html_attr]}
+  - {id: php.source.getallheaders, type: http_header, symbol: getallheaders}
+  - {id: php.source.apache-request-headers, type: http_header, symbol: apache_request_headers}
+  - {id: php.source.argv, type: cli, symbol: argv, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.getopt, type: cli, symbol: getopt, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.readline, type: cli, symbol: readline, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.getenv, type: environment, symbol: getenv, covers: [html, html_attr, js, header, url, log]}
+  - {id: php.source.env, type: environment, symbol: _ENV, covers: [html, html_attr, js, header, url, log]}
 sinks:
   - {id: php.sink.shell.system, symbol: system, arg: 0, context: shell}
   - {id: php.sink.shell.exec, symbol: exec, arg: 0, context: shell}
   - {id: php.sink.shell.shell-exec, symbol: shell_exec, arg: 0, context: shell}
   - {id: php.sink.shell.passthru, symbol: passthru, arg: 0, context: shell}
   - {id: php.sink.shell.popen, symbol: popen, arg: 0, context: shell}
+  - {id: php.sink.shell.proc-open, symbol: proc_open, arg: 0, context: shell}
+  - {id: php.sink.shell.pcntl-exec, symbol: pcntl_exec, arg: 0, context: shell}
+  - {id: php.sink.shell.mail-parameters, symbol: mail, arg: 4, context: shell}
   - {id: php.sink.code.eval, symbol: eval, arg: 0}
+  - {id: php.sink.code.assert, symbol: assert, arg: 0}
+  - {id: php.sink.code.create-function, symbol: create_function, arg: 1}
+  - {id: php.sink.code.call-user-func, symbol: call_user_func, arg: 0}
+  - {id: php.sink.code.call-user-func-array, symbol: call_user_func_array, arg: 0}
   - {id: php.sink.deserialise.unserialize, symbol: unserialize, arg: 0, context: deserialisation}
+  - {id: php.sink.deserialise.yaml-parse, symbol: yaml_parse, arg: 0, context: deserialisation}
   - {id: php.sink.path.include, symbol: include, arg: 0, context: path}
   - {id: php.sink.path.file-get-contents, symbol: file_get_contents, arg: 0, context: path}
+  - {id: php.sink.path.file-put-contents, symbol: file_put_contents, arg: 0, context: path}
   - {id: php.sink.path.fopen, symbol: fopen, arg: 0, context: path}
+  - {id: php.sink.path.file, symbol: file, arg: 0, context: path}
+  - {id: php.sink.path.readfile, symbol: readfile, arg: 0, context: path}
   - {id: php.sink.path.unlink, symbol: unlink, arg: 0, context: path}
+  - {id: php.sink.path.rmdir, symbol: rmdir, arg: 0, context: path}
+  - {id: php.sink.path.mkdir, symbol: mkdir, arg: 0, context: path}
+  - {id: php.sink.path.opendir, symbol: opendir, arg: 0, context: path}
+  - {id: php.sink.path.scandir, symbol: scandir, arg: 0, context: path}
+  - {id: php.sink.path.glob, symbol: glob, arg: 0, context: path}
+  - {id: php.sink.path.touch, symbol: touch, arg: 0, context: path}
+  - {id: php.sink.path.chmod, symbol: chmod, arg: 0, context: path}
+  - {id: php.sink.path.parse-ini-file, symbol: parse_ini_file, arg: 0, context: path}
+  - {id: php.sink.path.highlight-file, symbol: highlight_file, arg: 0, context: path}
+  - {id: php.sink.path.show-source, symbol: show_source, arg: 0, context: path}
+  - {id: php.sink.path.copy, symbol: copy, arg: 0, context: path}
+  - {id: php.sink.path.rename, symbol: rename, arg: 0, context: path}
+  - {id: php.sink.path.symlink, symbol: symlink, arg: 0, context: path}
+  - {id: php.sink.path.splfileobject, symbol: SplFileObject, arg: 0, context: path}
+  - {id: php.sink.path.copy-target, symbol: copy, arg: 1, context: path}
+  - {id: php.sink.path.rename-target, symbol: rename, arg: 1, context: path}
+  - {id: php.sink.path.move-uploaded-file, symbol: move_uploaded_file, arg: 1, context: path}
+  - {id: php.sink.path.ziparchive-extract-to, symbol: ZipArchive.extractTo, arg: 0, context: path}
+  - {id: php.sink.path.ziparchive-open, symbol: ZipArchive.open, arg: 0, context: path, needs_type: true}
   - {id: php.sink.http.curl-init, symbol: curl_init, arg: 0, context: url}
+  - {id: php.sink.http.get-headers, symbol: get_headers, arg: 0, context: url}
+  - {id: php.sink.http.fsockopen, symbol: fsockopen, arg: 0, context: url}
+  - {id: php.sink.http.soapclient, symbol: SoapClient, arg: 0, context: url}
+  - {id: php.sink.http.curl-setopt, symbol: curl_setopt, arg: 2, context: url}
   - {id: php.sink.sql.mysqli-query, symbol: mysqli_query, arg: 1, context: sql}
+  - {id: php.sink.sql.mysqli-multi-query, symbol: mysqli_multi_query, arg: 1, context: sql}
+  - {id: php.sink.sql.mysqli-real-query, symbol: mysqli_real_query, arg: 1, context: sql}
+  - {id: php.sink.sql.mysqli-prepare, symbol: mysqli_prepare, arg: 1, context: sql}
+  - {id: php.sink.sql.mysqli-object-query, symbol: mysqli.query, arg: 0, context: sql}
+  - {id: php.sink.sql.mysqli-object-multi-query, symbol: mysqli.multi_query, arg: 0, context: sql}
+  - {id: php.sink.sql.mysqli-object-real-query, symbol: mysqli.real_query, arg: 0, context: sql}
+  - {id: php.sink.sql.mysqli-object-prepare, symbol: mysqli.prepare, arg: 0, context: sql}
   - {id: php.sink.sql.pdo-query, symbol: PDO.query, arg: 0, context: sql}
+  - {id: php.sink.sql.pdo-exec, symbol: PDO.exec, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.pdo-prepare, symbol: PDO.prepare, arg: 0, context: sql}
+  - {id: php.sink.sql.pg-query, symbol: pg_query, arg: 1, context: sql}
+  - {id: php.sink.sql.pg-query-default, symbol: pg_query.default, arg: 0, context: sql}
+  - {id: php.sink.sql.pg-send-query, symbol: pg_send_query, arg: 1, context: sql}
+  - {id: php.sink.sql.pg-query-params, symbol: pg_query_params, arg: 1, context: sql}
+  - {id: php.sink.sql.pg-prepare, symbol: pg_prepare, arg: 2, context: sql}
+  - {id: php.sink.sql.mysql-query, symbol: mysql_query, arg: 0, context: sql}
+  - {id: php.sink.sql.sqlsrv-query, symbol: sqlsrv_query, arg: 1, context: sql}
+  - {id: php.sink.sql.odbc-exec, symbol: odbc_exec, arg: 1, context: sql}
+  - {id: php.sink.sql.oci-parse, symbol: oci_parse, arg: 1, context: sql}
+  - {id: php.sink.sql.sqlite3-query, symbol: SQLite3.query, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.sqlite3-exec, symbol: SQLite3.exec, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.sql.sqlite3-query-single, symbol: SQLite3.querySingle, arg: 0, context: sql}
+  - {id: php.sink.sql.sqlite3-prepare, symbol: SQLite3.prepare, arg: 0, context: sql, needs_type: true}
+  - {id: php.sink.html.echo, symbol: echo, context: html}
+  - {id: php.sink.html.print, symbol: print, context: html}
+  - {id: php.sink.html.exit, symbol: exit, context: html}
+  - {id: php.sink.html.printf, symbol: printf, context: html}
+  - {id: php.sink.html.vprintf, symbol: vprintf, context: html}
+  - {id: php.sink.redirect.location, symbol: header, arg: 0, context: url}
+  - {id: php.sink.xml.simplexml-load-string, symbol: simplexml_load_string, arg: 0, context: xml}
+  - {id: php.sink.xml.simplexml-load-file, symbol: simplexml_load_file, arg: 0, context: xml}
+  - {id: php.sink.xml.domdocument-load-xml, symbol: DOMDocument.loadXML, arg: 0, context: xml}
+  - {id: php.sink.xml.domdocument-load, symbol: DOMDocument.load, arg: 0, context: xml, needs_type: true}
+  - {id: php.sink.xml.xmlreader-xml, symbol: XMLReader.XML, arg: 0, context: xml, needs_type: true}
+  - {id: php.sink.xpath.domxpath-query, symbol: DOMXPath.query, arg: 0, context: xpath, needs_type: true}
+  - {id: php.sink.xpath.domxpath-evaluate, symbol: DOMXPath.evaluate, arg: 0, context: xpath, needs_type: true}
+  - {id: php.sink.xpath.simplexml-xpath, symbol: SimpleXMLElement.xpath, arg: 0, context: xpath}
+  - {id: php.sink.ldap.search, symbol: ldap_search, arg: 2, context: ldap}
+  - {id: php.sink.ldap.list, symbol: ldap_list, arg: 2, context: ldap}
 sanitisers:
   - {id: php.sanitiser.escapeshellarg, symbol: escapeshellarg, covers: [shell]}
+  - {id: php.sanitiser.escapeshellcmd, symbol: escapeshellcmd, covers: [shell]}
   - {id: php.sanitiser.htmlspecialchars, symbol: htmlspecialchars, covers: [html, html_attr]}
+  - {id: php.sanitiser.htmlentities, symbol: htmlentities, covers: [html, html_attr]}
+  - {id: php.sanitiser.strip-tags, symbol: strip_tags, covers: [html]}
   - {id: php.sanitiser.basename, symbol: basename, covers: [path]}
-  - {id: php.sanitiser.intval, symbol: intval, covers: [sql, shell, path]}
+  - {id: php.sanitiser.mysqli-real-escape-string, symbol: mysqli_real_escape_string, covers: [sql]}
+  - {id: php.sanitiser.mysqli-object-real-escape-string, symbol: mysqli.real_escape_string, covers: [sql]}
+  - {id: php.sanitiser.mysqli-escape-string, symbol: mysqli.escape_string, covers: [sql]}
+  - {id: php.sanitiser.mysql-real-escape-string, symbol: mysql_real_escape_string, covers: [sql]}
+  - {id: php.sanitiser.pdo-quote, symbol: PDO.quote, covers: [sql]}
+  - {id: php.sanitiser.pg-escape-string, symbol: pg_escape_string, covers: [sql]}
+  - {id: php.sanitiser.pg-escape-literal, symbol: pg_escape_literal, covers: [sql]}
+  - {id: php.sanitiser.pg-escape-identifier, symbol: pg_escape_identifier, covers: [sql]}
+  - {id: php.sanitiser.sqlite3-escape-string, symbol: SQLite3.escapeString, covers: [sql]}
+  - {id: php.sanitiser.urlencode, symbol: urlencode, covers: [url, html, html_attr, path]}
+  - {id: php.sanitiser.rawurlencode, symbol: rawurlencode, covers: [url, html, html_attr, path]}
+  - {id: php.sanitiser.http-build-query, symbol: http_build_query, covers: [url, html, html_attr]}
+  - {id: php.sanitiser.base64-encode, symbol: base64_encode, covers: [url, html, html_attr, shell, sql]}
+  - {id: php.sanitiser.json-encode, symbol: json_encode, covers: [js, html]}
+  - {id: php.sanitiser.ldap-escape, symbol: ldap_escape, covers: [ldap]}

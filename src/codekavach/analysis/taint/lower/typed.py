@@ -58,7 +58,7 @@ from codekavach.analysis.taint.lower.common import (
 )
 from codekavach.analysis.taint.vocabulary import vocabulary_of
 from codekavach.config.models.taint import TaintSettings
-from codekavach.core.models import Language
+from codekavach.core.models import Language, Location
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
@@ -480,8 +480,24 @@ class TypedLowerer:
         return Place(base=name)
 
     def arguments(self, nodes: Sequence[Node]) -> tuple[Expr, ...]:
-        """The arguments of a call, in order."""
-        return tuple(self.argument(node) for node in nodes if node.type not in self.trivia)
+        """The arguments of a call, in order, without those given by name."""
+        return tuple(
+            self.argument(node)
+            for node in nodes
+            if node.type not in self.trivia and not self.argument_name(node)
+        )
+
+    def keywords(self, nodes: Sequence[Node]) -> tuple[tuple[str, Expr], ...]:
+        """The arguments of a call that are given by name."""
+        return tuple(
+            (name[:MAX_TEXT], self.argument(node))
+            for node in nodes
+            if node.type not in self.trivia and (name := self.argument_name(node))
+        )
+
+    def argument_name(self, node: Node) -> str:
+        """The name an argument is given by (``f(limit: 3)``), or an empty string."""
+        return ""
 
     def call(self, node: Node, shape: Shape, dest: Place | None) -> Expr:
         """A call of a method, a function of a package or a function without an object."""
@@ -503,11 +519,14 @@ class TypedLowerer:
             args = tuple(self.element_argument(a, receiver) for a in shape.args)
         else:
             args = self.arguments(shape.args)
+        named = self.keywords(shape.args)
         symbol, args = self.rewrite(symbol, shape, args, receiver)
         if receiver is not None and self.is_fluent(shape):
             self.emit_call(node, text, args, receiver=receiver, symbol=symbol, discard=True)
             return receiver
-        result = self.emit_call(node, text, args, receiver=receiver, dest=dest, symbol=symbol)
+        result = self.emit_call(
+            node, text, args, receiver=receiver, dest=dest, symbol=symbol, kwargs=named
+        )
         return self.after_call(node, shape, result)
 
     def super_type(self) -> str:
@@ -547,10 +566,18 @@ class TypedLowerer:
                 result=result,
                 receiver=receiver,
                 handler=self.b.handler,
-                location=self.ctx.loc(node),
+                location=self.place_in_chain(node),
             )
         )
         return result if result is not None else const_of("none")
+
+    def place_in_chain(self, node: Node) -> Location:
+        """Where a call is: from its method name on when the chain began on an earlier line."""
+        held = node.child_by_field_name("function") or node
+        name = held.child_by_field_name("name") or held.child_by_field_name("field")
+        if name is None or name.start_point.row <= node.start_point.row:
+            return self.ctx.loc(node)
+        return self.ctx.span(name.start_byte, node.end_byte)
 
     def construct(self, node: Node, shape: Shape, dest: Place | None) -> Expr:
         """``new Name(...)``."""
@@ -558,7 +585,8 @@ class TypedLowerer:
         name = shape.name.partition("<")[0].strip()
         symbol = self.qualify(name) if name else None
         symbol, args = self.rewrite(symbol, shape, args, None)
-        return self.emit_call(node, f"new {name}", args, dest=dest, symbol=symbol)
+        named = self.keywords(shape.args)
+        return self.emit_call(node, f"new {name}", args, dest=dest, symbol=symbol, kwargs=named)
 
     def subscript(self, node: Node, shape: Shape, dest: Place | None) -> Expr:
         """``base[index]``: a call to ``base.__getitem__``, as in the other lowerings."""
@@ -656,9 +684,13 @@ class TypedLowerer:
         if not names:
             return self.argument(node)
         for name in names:
-            element = any_index(receiver, self.ctx)
+            element = self.any_element(receiver)
             self.b.emit(Assign(target=Place(base=name), value=element, location=self.ctx.loc(node)))
         return self.lambda_value(node, elements=names)
+
+    def any_element(self, place: Place) -> Place:
+        """Any element of a collection."""
+        return any_index(place, self.ctx)
 
     def lambda_names(self, node: Node) -> tuple[str, ...]:
         """The parameters of ``node`` when it is a function written as a value."""

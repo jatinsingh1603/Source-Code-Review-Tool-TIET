@@ -65,7 +65,9 @@ A flow through one of these is missed, so the absence of a taint finding is not 
 * in the languages with declared types, what reflection, an annotation processor or a generated
   class adds (a Lombok accessor is followed as a getter, a mapper that is generated at build time is
   not), and the text of a query that an annotation or an XML mapping holds;
-* the request message of a gRPC method, which no source or entry point of the catalogues names.
+* the request message of a gRPC method, which no source or entry point of the catalogues names;
+* in PHP, a variable that one file sets and another uses after `include`, variable variables,
+  `extract`, `$GLOBALS`, a method whose name is computed, and what a Blade or Twig template prints.
 
 A call on an object of which only an interface, an abstract class or a base class is declared is
 followed into every class of the project that implements or extends it, and into those that fit a
@@ -73,6 +75,12 @@ Python `Protocol` by the names and parameters of its methods. Which of them runs
 program is put together, so such a flow is marked uncertain; in the languages with declared
 types the only implementation in the project is taken to be the one that runs. At most 32 implementations are
 followed for one call; with more, the call also counts as one of an unknown function.
+
+An array of PHP is followed by its keys when they are written out (`$row['name']`); one key that is
+computed stands for all of them. What a query builder, a Laravel model or a Doctrine repository
+returns counts as rows of the database, not as the values that selected them, so stored attacks are
+not reported. `json_encode` is taken to make text harmless in a page, which holds for its default
+flags. A redirect to text that begins with a path or with a full host name is taken to stay there.
 
 The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
 `typeof`, a value formatted by `pg-format`, a click option with a numeric type, and one entry of a

@@ -128,12 +128,16 @@ class Context:
 
     def loc(self, node: Node) -> Location:
         """The location of ``node``, built once per span."""
-        key = (node.start_byte, node.end_byte)
+        return self.span(node.start_byte, node.end_byte)
+
+    def span(self, start: int, end: int) -> Location:
+        """The location of the text between two offsets, built once per span."""
+        key = (start, end)
         found = self._locations.get(key)
         if found is None:
             index = self.parsed.line_index
             assert index is not None  # noqa: S101 - a parsed tree always has its line index
-            found = index.location(self.parsed.path, node.start_byte, node.end_byte)
+            found = index.location(self.parsed.path, start, end)
             self._locations[key] = found
         return found
 

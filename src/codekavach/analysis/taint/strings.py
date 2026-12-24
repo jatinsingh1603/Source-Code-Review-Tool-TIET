@@ -103,6 +103,15 @@ READ_METHODS: Final[dict[str, str]] = {
 TEXT_CLEARS: Final = frozenset({"nosql"})
 """What it means that a value is text: an operator such as ``{"$ne": null}`` needs an object."""
 
+FIXED_HOST: Final = "fixed_host"
+"""What it means that a text begins with the address it leads to: a redirect stays on that site."""
+
+SAME_SITE: Final = re.compile(
+    r"(?:location:\s*)?(?:/[^/\\]|https?://[^/?#]+[/?#]|[\w./-]*\.(?:php|html?)\b|[?#])",
+    re.IGNORECASE,
+)
+"""How a text begins that names its host, or that is a path on the host it is sent from."""
+
 TEXT_STYLES: Final = frozenset({*STRING_STYLES, "binary", "unary"})
 """Operator styles whose result is text or a number whatever the operands were."""
 

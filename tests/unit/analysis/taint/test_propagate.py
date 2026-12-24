@@ -383,3 +383,43 @@ def test_any_assignment_chain_from_source_to_sink_yields_one_bounded_path(length
 def test_a_handler_is_analysed_when_the_try_body_has_no_call(language: Language, code: str) -> None:
     flows = flows_of(code, language)
     assert [flow.sink.kind for _, flow in flows], "the flow inside the handler is found"
+
+
+@pytest.mark.parametrize(
+    ("target", "count"),
+    [
+        ('"/orders/" + q', 0),
+        ('"https://shop.example/" + q', 0),
+        ('f"/orders/{q}"', 0),
+        ('"/" + q', 1),
+        ('"https://" + q', 1),
+        ('"https://shop.example" + q', 1),
+        ('q + "/orders/"', 1),
+    ],
+)
+def test_a_redirect_with_a_fixed_host_stays_on_the_site(target: str, count: int) -> None:
+    code = (
+        "import flask\ndef view():\n    q = flask.request.args['q']\n"
+        f"    target = {target}\n    return flask.redirect(target)\n"
+    )
+    assert len(flows_of(code)) == count
+
+
+def test_a_listed_value_is_harmless_as_code_and_escaped_text_is_not() -> None:
+    code = "import flask, html\ndef view():\n    q = flask.request.args['q']\n{}    eval(q)\n"
+    assert len(flows_of(code.format(""))) == 1
+    assert len(flows_of(code.format("    q = html.escape(q)\n"))) == 1
+    assert flows_of(code.format("    if q not in ALLOWED:\n        return None\n")) == []
+
+
+def test_a_member_of_the_request_checked_against_a_list_is_harmless_wherever_it_is_read() -> None:
+    code = (
+        "const cp = require('child_process');\nconst ok = ['a', 'b'];\n"
+        "function h(req, res) {{\n  {}\n  cp.exec('run ' + req.query.kind);\n}}\n"
+    )
+    check = "if (!ok.includes(req.query.kind)) {{ return; }}".format()
+    assert len(flows_of(code.format(""), Language.JAVASCRIPT)) == 1
+    assert flows_of(code.format(check), Language.JAVASCRIPT) == []
+    assert len(flows_of(code.format(f"if (x) {{ {check} }}"), Language.JAVASCRIPT)) == 1
+    other = check.replace("kind", "size")
+    assert len(flows_of(code.format(other), Language.JAVASCRIPT)) == 1
