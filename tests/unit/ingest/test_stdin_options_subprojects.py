@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.config.models.ingest import IngestSettings
-from codekavach.core.models import Language
+from codekavach.core.models import ChangeSet, FileChange, Language
 from codekavach.ingest.limits import IngestLimits, LimitExceededError, LimitKind
 from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions, OptionsError
@@ -131,8 +131,10 @@ def test_the_defaults_have_an_empty_mapping_and_round_trip() -> None:
 
 
 def test_a_diff_that_changed_nothing_is_not_the_same_as_no_diff() -> None:
-    nothing = IngestOptions(diff_since="main", diff_paths=())
-    assert nothing.to_mapping()["diff_paths"] == []
+    nothing = IngestOptions(
+        diff_since="main", diff_change=ChangeSet(base="main", kind="files"), diff_files_only=True
+    )
+    assert nothing.to_mapping()["diff_change"] == {"base": "main", "kind": "files"}
     assert IngestOptions.from_mapping(nothing.to_mapping()) == nothing
 
 
@@ -143,7 +145,12 @@ def test_options_round_trip_through_the_mapping() -> None:
         git_credential="env:T",
         stdin_filename="a.py",
         diff_since="main",
-        diff_paths=("a.py", "b/c.py"),
+        diff_files_only=True,
+        diff_change=ChangeSet(
+            base="main",
+            kind="files",
+            files=(FileChange(path="a.py", lines=((1, 2),)), FileChange(path="b/c.py")),
+        ),
         include_deleted=True,
         subprojects=("a", "b/c"),
     )
@@ -163,8 +170,11 @@ def test_options_round_trip_through_the_mapping() -> None:
         {"subprojects": "a"},
         {"subprojects": [1]},
         {"ref": "x" * 5000},
-        {"diff_paths": ["a.py"]},  # says nothing about the base
-        {"diff_since": "main", "diff_paths": "a.py"},
+        {"diff_change": {"base": "main", "kind": "files"}},  # says nothing about the base
+        {"diff_files_only": True},
+        {"diff_since": "main", "diff_change": "a.py"},
+        {"diff_since": "main", "diff_change": {"base": "main"}},  # not resolved
+        {"diff_since": "main", "diff_change": {"base": "main", "kind": "files", "x": "xxxx"}},
     ],
 )
 def test_a_malformed_options_mapping_is_refused_without_echoing_values(raw: object) -> None:

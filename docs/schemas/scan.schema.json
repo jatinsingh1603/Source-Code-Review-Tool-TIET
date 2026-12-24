@@ -1,5 +1,16 @@
 {
   "$defs": {
+    "ChangeState": {
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0028).",
+      "enum": [
+        "introduced",
+        "exposed",
+        "existing",
+        "unknown"
+      ],
+      "title": "ChangeState",
+      "type": "string"
+    },
     "EgressTotals": {
       "additionalProperties": false,
       "description": "Totals over the egress ledger entries of one scan.",
@@ -159,6 +170,25 @@
             "type": "string"
           },
           "title": "Analyses Failed",
+          "type": "array"
+        },
+        "by_change": {
+          "default": [],
+          "description": "Findings of a change scan by what the change did; empty for any other scan.",
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "$ref": "#/$defs/ChangeState"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "By Change",
           "type": "array"
         },
         "by_language": {

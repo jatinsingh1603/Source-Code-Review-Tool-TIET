@@ -16,9 +16,11 @@ from typing import ClassVar, Literal, Self
 from pydantic import Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel, VersionedModel
+from codekavach.core.models.change import FindingDecision
 from codekavach.core.models.check import EvidenceCheck
 from codekavach.core.models.enums import (
     CandidateKind,
+    ChangeState,
     Confidence,
     ContextKind,
     DetectionOrigin,
@@ -293,6 +295,21 @@ class Finding(VersionedModel):
     cvss31_vector: str | None = None
     cvss31_score: float | None = Field(default=None, ge=0.0, le=10.0)
     risk: RiskRating | None = None
+    change: ChangeState | None = Field(
+        default=None,
+        description=(
+            "What the change under review has to do with it: introduced, exposed, existing, or "
+            "unknown when the base could not be asked. Null when the scan was not compared with a "
+            "base, and in findings stored before this was kept."
+        ),
+    )
+    decision: FindingDecision | None = Field(
+        default=None,
+        description=(
+            "The suppression or baseline entry that names the finding, with who approved it, why "
+            "and until when, whether or not it is in effect."
+        ),
+    )
 
     @field_validator("cvss31_vector")
     @classmethod

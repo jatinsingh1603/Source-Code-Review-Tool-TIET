@@ -43,7 +43,7 @@ def test_the_entry_point_resolves_into_the_default_order_without_manual_ordering
     info = registry.stage_infos()["ingest"]
     assert info.requires == frozenset({keys.TARGET})
     assert info.provides == frozenset(
-        {keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.INVENTORY}
+        {keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.CHANGE_SET, keys.INVENTORY}
     )
 
 

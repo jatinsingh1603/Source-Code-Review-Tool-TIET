@@ -12,6 +12,17 @@
       "title": "CandidateKind",
       "type": "string"
     },
+    "ChangeState": {
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0028).",
+      "enum": [
+        "introduced",
+        "exposed",
+        "existing",
+        "unknown"
+      ],
+      "title": "ChangeState",
+      "type": "string"
+    },
     "Confidence": {
       "description": "Confidence in a candidate or verdict, in ascending order.",
       "enum": [
@@ -229,6 +240,18 @@
   "additionalProperties": false,
   "description": "A possible weakness reported by an engine, rule or detector.",
   "properties": {
+    "change": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChangeState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the change under review has to do with it; null when the scan was not compared with a base."
+    },
     "cwe": {
       "default": [],
       "items": {

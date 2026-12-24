@@ -6,12 +6,14 @@ most trusted analyser (taint with a path, then access control and rules, then th
 the others are folded into it: their engines and rule ids are listed in
 ``aggregate.also_reported_by``
 and the kept candidate's confidence rises one step when two or more distinct engines agree.
+In a change scan it takes the strongest state of the change that any of them has.
 Secret and misconfiguration candidates are never folded into code findings of another kind.
 """
 
 from typing import Final
 
 from codekavach.core.models import Candidate, Confidence
+from codekavach.core.models.change import strongest
 from codekavach.core.models.enums import CandidateKind
 
 LINE_WINDOW: Final = 2
@@ -67,7 +69,10 @@ def correlate(candidates: list[Candidate]) -> list[Candidate]:
         properties += (("aggregate.also_reported_by", ",".join(listed)[:500]),)
         engines = {candidate.engine} | {c.engine for c in extra}
         confidence = _bump(candidate.engine_confidence) if len(engines) > 1 else None
-        update: dict[str, object] = {"properties": properties}
+        update: dict[str, object] = {
+            "properties": properties,
+            "change": strongest((candidate.change, *(c.change for c in extra))),
+        }
         if confidence is not None and (
             candidate.engine_confidence is None or confidence > candidate.engine_confidence
         ):

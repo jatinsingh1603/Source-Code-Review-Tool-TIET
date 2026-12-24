@@ -26,7 +26,12 @@ def _relative(key: str, value: str) -> str:
 
 
 class AggregateSettings(SectionModel):
-    """Where the accepted-findings baseline and the suppression rules live."""
+    """Where the accepted-findings baseline and the suppression rules live, and what they may do.
+
+    A project file that nobody trusted may not set any of it (``config.trust``), because the
+    project is what is being reviewed. The organisation policy can switch the four limits on for
+    every run (section ``findings`` of the policy).
+    """
 
     baseline_file: str = Field(
         default=".codekavach/baseline.json",
@@ -39,6 +44,34 @@ class AggregateSettings(SectionModel):
         default=".codekavach/suppressions.yaml",
         description=(
             "Suppression rules, relative to the project root; every rule needs a justification."
+        ),
+    )
+    forbid_wildcard_suppression: bool = Field(
+        default=False,
+        description=(
+            "Do not honour a suppression whose rule is a pattern (`*`, `python.*`) or an inline "
+            "marker that names no rule."
+        ),
+    )
+    forbid_inline_suppression: bool = Field(
+        default=False,
+        description="Do not honour `codekavach:ignore` markers inside the code.",
+    )
+    max_suppression_days: (
+        Annotated[int, in_range(1, 3650, "aggregate.max_suppression_days")] | None
+    ) = Field(
+        default=None,
+        description=(
+            "Longest time from today a suppression may still last; one that ends later, or never, "
+            "is not honoured. Unset means no limit."
+        ),
+        json_schema_extra=bounds(1, 3650),
+    )
+    forbid_project_baseline: bool = Field(
+        default=False,
+        description=(
+            "Do not honour the baseline file of the project; the one an operator names with "
+            "CODEKAVACH_BASELINE still counts."
         ),
     )
 

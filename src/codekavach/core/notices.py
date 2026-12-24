@@ -22,6 +22,20 @@ NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
 ENGINE_NOTE: Final = "engine_note"
+IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
+BASE_UNKNOWN: Final = "base_unknown"
+BASE_INCOMPLETE: Final = "base_incomplete"
+_BASE_REASONS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "base_not_found": (
+            "it could not be found; a shallow clone needs the commit (fetch-depth: 0 in GitHub "
+            "Actions)"
+        ),
+        "base_not_available": "only the names of the changed files are known",
+        "base_too_large": "it is larger than the limits of the [ingest] settings",
+        "base_failed": "its analysis failed",
+    }
+)
 
 _NO_PROVIDER: Final = "no provider is configured and enabled"
 _FALLBACK_REASONS: Final[Mapping[str, str]] = MappingProxyType(
@@ -49,6 +63,35 @@ class Notice:
 def engine_notice(engine: str, sentence: str) -> Notice:
     """What an external engine did not look at, and why."""
     return Notice(f"{ENGINE_NOTE}.{engine}", sentence)
+
+
+def ignore_rules_notice(count: int) -> Notice:
+    """The change under review alters the ignore rules, and what the scan made of that."""
+    files = "one file" if count == 1 else f"{count} files"
+    return Notice(
+        IGNORE_RULES_CHANGED,
+        f"This change alters an ignore file that would hide {files} from the scan. They were read "
+        "as if the ignore files were those of the base.",
+    )
+
+
+def base_unknown_notice(reason: str) -> Notice:
+    """The change was not compared with its base; ``reason`` is the code of the analysis."""
+    why = _BASE_REASONS.get(reason, "it could not be read")
+    return Notice(
+        BASE_UNKNOWN,
+        f"The base of this change was not analysed: {why}. Every finding therefore counts as part "
+        "of the change.",
+    )
+
+
+def base_incomplete_notice(names: Sequence[str]) -> Notice:
+    """Some analysers gave no result for the base; ``names`` are engine and stage ids."""
+    return Notice(
+        BASE_INCOMPLETE,
+        f"{', '.join(names)} gave no result for the base of this change, so what they found "
+        "counts as part of the change.",
+    )
 
 
 def is_engine_notice(notice: Notice) -> bool:

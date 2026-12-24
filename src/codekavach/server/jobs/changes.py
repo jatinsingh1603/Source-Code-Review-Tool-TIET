@@ -16,7 +16,9 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from codekavach.core.models import ChangeSet, FileChange
 from codekavach.ingest.diff import diff_against_ref, previous_hashes
+from codekavach.ingest.options import IngestOptions
 from codekavach.server.jobs.workspace import COPY_IGNORE, IntakeError
 
 _CHUNK = 1024 * 1024
@@ -32,7 +34,15 @@ class Changes:
 
     def ingest_options(self) -> dict[str, object]:
         """The options that make the ingest stage read these files only."""
-        return {"diff_since": self.base, "diff_paths": list(self.changed)}
+        change = ChangeSet(
+            base=self.base,
+            kind="files",
+            files_only=True,
+            files=tuple(FileChange(path=path) for path in self.changed),
+        )
+        return IngestOptions(
+            diff_since=self.base, diff_files_only=True, diff_change=change
+        ).to_mapping()
 
     def words(self, base: str) -> str:
         """The sentence for the scan log; ``base`` is how the person knows the base."""

@@ -12,7 +12,13 @@ from typing import Any, ClassVar, Self
 from pydantic import Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, VersionedModel
-from codekavach.core.models.enums import CandidateKind, Confidence, Language, Severity
+from codekavach.core.models.enums import (
+    CandidateKind,
+    ChangeState,
+    Confidence,
+    Language,
+    Severity,
+)
 from codekavach.core.models.fingerprint import FingerprintBasis, shorter_path_fingerprints
 from codekavach.core.models.ids import CandidateIdField, new_candidate_id
 from codekavach.core.models.location import Location
@@ -67,6 +73,13 @@ class Candidate(VersionedModel):
         description=(
             "Engine-specific key and value pairs; local only. For secret candidates they must "
             "never contain the secret value."
+        ),
+    )
+    change: ChangeState | None = Field(
+        default=None,
+        description=(
+            "What the change under review has to do with it; null when the scan was not compared "
+            "with a base."
         ),
     )
 

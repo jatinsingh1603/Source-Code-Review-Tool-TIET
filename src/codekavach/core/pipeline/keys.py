@@ -12,6 +12,7 @@ Key                    Constant                Produced by                 Notes
 ``files``              ``FILES``               ingest (E06)                raw code
 ``languages``          ``LANGUAGES``           ingest (E06)
 ``ingest.coverage``    ``INGEST_COVERAGE``     ingest (E06-03)             counts and notes
+``ingest.change_set``  ``CHANGE_SET``          ingest (ADR-0028)           base and changed lines
 ``scan.inventory``     ``INVENTORY``           ingest (E06-02)             totals and git revision
 ``ast``                ``AST``                 parse (E07)                 transient, raw code
 ``symbols``            ``SYMBOLS``             parse (E07)                 raw code
@@ -20,8 +21,10 @@ Key                    Constant                Produced by                 Notes
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``taint.reachable``    ``REACHABLE``           analyse-taint (issue 247)   raw code
 ``authz.map``          ``AUTHZ_MAP``           analyse-authz (E17)         raw code, local only
+``analysis.base``      ``BASE_ANALYSIS``       analyse-base (ADR-0028)     raw, never sent
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
+``aggregate.decisions`` ``DECISIONS``          aggregate (ADR-0029)        raw, never sent
 ``slices``             ``SLICES``              privacy-prepare (E13-02)    raw code
 ``payloads.sanitised`` ``PAYLOADS_SANITISED``  privacy-prepare (E25)       sanitised
 ``discovery.plan``     ``DISCOVERY_PLAN``      privacy-prepare (247)       raw code
@@ -65,6 +68,11 @@ FILES: Final = "files"
 LANGUAGES: Final = "languages"
 INGEST_COVERAGE: Final = "ingest.coverage"
 INVENTORY: Final = "scan.inventory"
+# A change scan: what differs from the base, what the analysers found in the base, and which
+# suppressions and baseline entries met a candidate, with the words that justify them.
+CHANGE_SET: Final = "ingest.change_set"
+BASE_ANALYSIS: Final = "analysis.base"
+DECISIONS: Final = "aggregate.decisions"
 AST: Final = "ast"
 SYMBOLS: Final = "symbols"
 CALL_GRAPH: Final = "callgraph"
@@ -121,6 +129,9 @@ RAW_CODE_KEYS: Final = frozenset(
     {
         FILES,
         INVENTORY,  # a branch name can name a client or a ticket
+        CHANGE_SET,
+        BASE_ANALYSIS,
+        DECISIONS,  # a justification is written by a person, in words
         AST,
         SYMBOLS,
         CALL_GRAPH,

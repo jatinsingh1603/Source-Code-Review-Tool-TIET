@@ -75,6 +75,9 @@ NOT_REVIEWED_LABELS: dict[str, str] = {
         "a detector that privacy.detect requires is not available on this host, so nothing was sent"
     ),
     "privacy_pseudonymise_failed": "pseudonymisation failed, so nothing was sent (fail closed)",
+    "existed_before_change": "not reviewed: existed before this change",
+    "finding_suppressed": "not reviewed: suppressed, with the justification given in the report",
+    "finding_in_baseline": "not reviewed: accepted as known in the baseline",
     "llm_review_limit": "over the per-scan review limit, ranked out by severity (llm.defence)",
     "llm_payload_too_long": "the code slice was longer than llm.defence.max_payload_lines",
     "llm_budget_exhausted": "a limit of llm.budget was reached before these were sent",

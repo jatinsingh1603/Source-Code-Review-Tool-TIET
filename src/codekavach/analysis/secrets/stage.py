@@ -80,6 +80,11 @@ _HIGH_SUBTYPES: Final = frozenset(
 _PUBLIC_SUBTYPES: Final = frozenset({"razorpay_key_id"})
 
 
+def searches_history(settings: Settings) -> bool:
+    """Whether a scan also reads the added lines of past commits."""
+    return settings.secrets.history or os.environ.get(HISTORY_ENV) == "1"
+
+
 def mask_preview(value: str) -> str:
     """A preview that cannot reconstruct ``value``: two leading characters and the length."""
     if len(value) < 12:
@@ -294,7 +299,7 @@ class AnalyseSecretsStage:
             found.extend(candidates_for(file.path, file.language, hits))
             if done % 100 == 0:
                 ctx.emit_progress(done, len(files), "files")
-        if ctx.config.secrets.history or os.environ.get(HISTORY_ENV) == "1":
+        if searches_history(ctx.config):
             from codekavach.analysis.secrets.history import scan_history  # noqa: PLC0415
 
             found.extend(

@@ -31,10 +31,11 @@ The stages of [ARCHITECTURE section 4](../ARCHITECTURE.md#4-pipeline), with the 
 
 | Stage | Reads | Writes |
 |-------|-------|--------|
-| `ingest` | the scan target and configuration | `Project`, `Scan` |
+| `ingest` | the scan target and configuration | `Project`, `Scan`, `ChangeSet` |
 | `parse` | source files | syntax trees (no core model) |
 | `analyse` | syntax trees | `Candidate` with `Location` and `TaintPath` |
-| `aggregate` | `Candidate` | deduplicated `Candidate` with fingerprint and correlation key |
+| `analyse-base` | `ChangeSet` | `BaseAnalysis`: what the analysers find in the base of a change |
+| `aggregate` | `Candidate`, `ChangeSet`, `BaseAnalysis` | deduplicated `Candidate` with fingerprint, correlation key and `ChangeState`; `AggregateDecisions` |
 | `privacy-prepare` | `Candidate`, source files | `CodeSlice`, then `SanitisedPayload` (the mapping goes to the vault) |
 | `llm-review` | `SanitisedPayload` | `LLMVerdict`, and one `EgressRecord` per request |
 | `restore` | `LLMVerdict`, `CodeSlice`, the vault | `Finding` with `Evidence` and `Provenance` |
@@ -92,7 +93,7 @@ Invariant I2 (`docs/ARCHITECTURE.md` section 6.3) says that `codekavach.llm` acc
 2. **Import contract (E02-28).** The import-linter contract `i2-llm-no-raw-code` in `.importlinter` forbids direct imports from `codekavach.llm` of:
    - the raw-code packages;
    - the vault;
-   - the raw-data model modules (`slice`, `evidence`, `candidate`, `finding`, `location`, `taint`, `scan`, `fingerprint`).
+   - the raw-data model modules (`slice`, `evidence`, `candidate`, `change`, `finding`, `location`, `taint`, `scan`, `fingerprint`).
 
    Indirect imports are allowed on purpose, because `codekavach.core.models` and the egress guard legitimately reach those modules.
 3. **Static AST guard (E02-28).** `tests/privacy/test_i2_static_guard.py`, with the rules in `tests/privacy/_i2_guard.py`, parses every file under `src/` and fails the build with `path:line: I2 violation: <rule>` when one of these rules is broken:

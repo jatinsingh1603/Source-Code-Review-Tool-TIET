@@ -179,5 +179,7 @@
   "first_seen_scan_id": null,
   "cvss31_vector": null,
   "cvss31_score": null,
-  "risk": null
+  "risk": null,
+  "change": null,
+  "decision": null
 }

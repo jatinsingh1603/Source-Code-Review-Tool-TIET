@@ -108,7 +108,9 @@ def test_a_git_url_is_cloned_scanned_and_diffed_against_a_tag(tmp_path: Path) ->
     full = scan(tmp_path, remote.as_uri())
     assert full.scan.status is ScanStatus.COMPLETED
     assert files_of(full) == sorted(SOURCES)
-    narrowed = scan(tmp_path, remote.as_uri(), options={"diff_since": "v1"})
+    narrowed = scan(
+        tmp_path, remote.as_uri(), options={"diff_since": "v1", "diff_files_only": True}
+    )
     assert files_of(narrowed) == ["lib/util.py"]
     coverage = store_of(narrowed).get_json(keys.INGEST_COVERAGE)
     assert isinstance(coverage, dict)
@@ -140,9 +142,14 @@ def test_a_git_ref_and_a_scan_id_select_the_same_files_for_the_same_change(tmp_p
     git(repo, "tag", "v1")
     baseline = scan(tmp_path, str(repo))
     commit_files(repo, {"lib/util.py": "def helper(value):\n    return value * 2\n"}, "change")
-    by_ref = scan(tmp_path, str(repo), options={"diff_since": "v1"})
-    by_scan = scan(tmp_path, str(repo), options={"diff_since": str(baseline.scan.id)})
+    by_ref = scan(tmp_path, str(repo), options={"diff_since": "v1", "diff_files_only": True})
+    since = str(baseline.scan.id)
+    by_scan = scan(tmp_path, str(repo), options={"diff_since": since, "diff_files_only": True})
     assert files_of(by_ref) == files_of(by_scan) == ["lib/util.py"]
+    assert by_ref.scan.partial and by_scan.scan.partial
+    whole = scan(tmp_path, str(repo), options={"diff_since": "v1"})
+    assert files_of(whole) == sorted(SOURCES)
+    assert not whole.scan.partial
 
 
 def test_no_socket_is_opened_for_an_archive_or_a_local_path(

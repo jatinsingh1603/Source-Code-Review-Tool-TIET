@@ -24,7 +24,7 @@ engine installed afterwards. Each engine's candidates are cached on their own by
 
 import tempfile
 from collections.abc import Callable, Sequence
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from codekavach.analysis.engines.base import EngineAdapter, EngineProbe, EngineRun
@@ -123,7 +123,7 @@ class AnalyseEnginesStage:
             else scratch / "run"
         )
         try:
-            views = _views(ctx, adapters, scratch)
+            views = _views(ctx, adapters, scratch, files)
             runs = run_all(
                 adapters,
                 ctx,
@@ -177,9 +177,17 @@ def _exclusions(ctx: RunContext, *, build_inputs: bool = False) -> Exclusions:
     return Exclusions(ctx.config, ctx.source_root, project, build_inputs=build_inputs)
 
 
-def _views(ctx: RunContext, adapters: Sequence[EngineAdapter], scratch: Path) -> dict[str, Path]:
-    """The read-only copy of the source for each engine id, one copy per kind of engine."""
+def _views(
+    ctx: RunContext, adapters: Sequence[EngineAdapter], scratch: Path, files: Sequence[SourceFile]
+) -> dict[str, Path]:
+    """The read-only copy of the source for each engine id, one copy per kind of engine.
+
+    A file that discovery read is never hidden: in a change scan it reads files that only the
+    ignore rules of the change itself would hide.
+    """
     views: dict[str, Path] = {}
+    shown = {file.path for file in files}
+    shown |= {parent.as_posix() for path in shown for parent in PurePosixPath(path).parents}
     for build_inputs in (False, True):
         group = [a for a in adapters if a.spec.sees_build_inputs is build_inputs]
         if not group:
@@ -191,7 +199,7 @@ def _views(ctx: RunContext, adapters: Sequence[EngineAdapter], scratch: Path) ->
             into=into,
             leave_out=ctx.own_output,
             own_reports=ctx.own_reports,
-            excluded=_exclusions(ctx, build_inputs=build_inputs).hides,
+            excluded=_hides(_exclusions(ctx, build_inputs=build_inputs), shown),
         )
         for adapter in group:
             hidden = neutralise_repo_config(view, adapter.spec)
@@ -199,6 +207,10 @@ def _views(ctx: RunContext, adapters: Sequence[EngineAdapter], scratch: Path) ->
                 _log.info("engine_config_hidden", engine=adapter.spec.id, count=len(hidden))
             views[adapter.spec.id] = view
     return views
+
+
+def _hides(rules: Exclusions, shown: set[str]) -> Callable[[str, bool], bool]:
+    return lambda path, is_dir: path not in shown and rules.hides(path, is_dir)
 
 
 def _reviewed(ctx: RunContext, files: Sequence[SourceFile]) -> Callable[[str], bool]:
@@ -213,7 +225,7 @@ def _reviewed(ctx: RunContext, files: Sequence[SourceFile]) -> Callable[[str], b
     record = ctx.artefacts.get_json(key) if ctx.artefacts.has(key) else None
     narrowed = isinstance(record, dict) and any(record.get(name) for name in _NARROWED)
     kept = {file.path for file in files}
-    return lambda path: rules.admits(path) and (not narrowed or path in kept)
+    return lambda path: path in kept or (not narrowed and rules.admits(path))
 
 
 def _degraded(candidate: Candidate) -> bool:

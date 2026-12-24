@@ -21,6 +21,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.egress import EgressRecord
 from codekavach.core.models.enums import (
+    ChangeState,
     EgressOutcome,
     FindingStatus,
     Language,
@@ -128,6 +129,10 @@ class ScanSummary(KavachModel):
     findings_total: int = Field(ge=0)
     by_severity: tuple[tuple[Severity, int], ...]
     by_status: tuple[tuple[FindingStatus, int], ...]
+    by_change: tuple[tuple[ChangeState, int], ...] = Field(
+        default=(),
+        description="Findings of a change scan by what the change did; empty for any other scan.",
+    )
     by_language: tuple[tuple[Language, int], ...] = ()
     top_cwes: tuple[tuple[int, int], ...] = Field(default=(), max_length=TOP_CWE_LIMIT)
     risk_matrix: tuple[tuple[int, int, int], ...] = ()
@@ -220,6 +225,7 @@ class ScanSummary(KavachModel):
             sum(count for _, count in self.by_severity),
             sum(count for _, count in self.by_status),
             sum(count for _, _, count in self.risk_matrix),
+            sum(count for _, count in self.by_change) if self.by_change else self.findings_total,
         )
         if any(total != self.findings_total for total in sums):
             raise ValueError("findings_total must equal the severity, status and matrix sums")
@@ -257,6 +263,7 @@ class ScanSummary(KavachModel):
         items = list(findings)
         severities = Counter(finding.severity for finding in items)
         statuses = Counter(finding.status for finding in items)
+        changes = Counter(f.change for f in items if f.change is not None)
         languages = Counter(finding.language for finding in items)
         cwes = Counter(f.primary_cwe for f in items if f.primary_cwe is not None)
         matrix = Counter((f.likelihood.level, f.impact.level) for f in items)
@@ -271,6 +278,9 @@ class ScanSummary(KavachModel):
             findings_total=len(items),
             by_severity=tuple((severity, severities[severity]) for severity in SEVERITY_ORDER),
             by_status=tuple((status, statuses[status]) for status in STATUS_ORDER),
+            by_change=tuple(
+                (state, changes[state]) for state in ChangeState if any(changes.values())
+            ),
             by_language=tuple(
                 sorted(languages.items(), key=lambda pair: (-pair[1], pair[0].value))
             ),

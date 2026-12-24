@@ -24,6 +24,7 @@ database modules are imported only then, and no transaction stays open while the
 
 import contextlib
 import dataclasses
+import functools
 import importlib.metadata
 import json
 import re
@@ -84,6 +85,7 @@ from codekavach.core.pipeline.resume import (
     write_checkpoint,
 )
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.pipeline.second_tree import analyse_second_tree
 from codekavach.core.pipeline.signals import cancel_on_signals
 from codekavach.core.plugins.registry import PluginRegistry, registry_from_environment
 from codekavach.core.store.admin import CacheAdmin
@@ -201,7 +203,7 @@ def minimal_summary(store: ArtefactStore, duration_seconds: float) -> ScanSummar
 
 _COMMIT: Final = re.compile(GIT_COMMIT_PATTERN)
 _MAX_BRANCH: Final = 255
-_NARROWING_OPTIONS: Final = ("diff_since", "subprojects")
+_NARROWING_OPTIONS: Final = ("diff_files_only", "subprojects")
 
 
 def _revision(store: ArtefactStore) -> dict[str, str | bool | None]:
@@ -449,6 +451,15 @@ def run_scan(
     )
     ctx = dataclasses.replace(
         ctx,
+        analyse_tree=functools.partial(
+            analyse_second_tree,
+            plan,
+            lambda: Orchestrator(
+                use_cache=cache_on,
+                version=codekavach_version(),
+                memo=layout if store is None else None,
+            ),
+        ),
         manifest_provider=lambda: manifest_inputs.build(
             ctx.run_log.snapshot(), status="running", finished_at=None, result=None,
             tool_versions=orchestrator.tool_versions(),

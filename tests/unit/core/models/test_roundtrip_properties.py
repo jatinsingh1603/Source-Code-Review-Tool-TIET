@@ -45,6 +45,15 @@ from codekavach.core.models import (
 )
 from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.change import (
+    AggregateDecisions,
+    BaseAnalysis,
+    BaseCandidate,
+    CandidateDecision,
+    ChangeSet,
+    FileChange,
+    FindingDecision,
+)
 from codekavach.core.models.check import (
     EXAMPLE_REASON_WORDS,
     PROBLEM_WORDS,
@@ -122,6 +131,25 @@ CONSENSUS = st.builds(
     second_look=st.sampled_from([None, "agreed", "disagreed", "unsupported", "unanswered"]),
 )
 
+FILE_CHANGES = st.builds(
+    FileChange,
+    path=st.sampled_from(["app/db.py", "app/views.py"]),
+    previous_path=st.none() | st.just("app/old.py"),
+    lines=st.none() | st.just(()) | st.just(((1, 4), (9, 9))),
+    removed_after=st.just(()) | st.just((0, 7)),
+)
+DECISIONS = st.builds(
+    FindingDecision,
+    state=st.sampled_from(["suppressed", "known", "proposed", "refused"]),
+    source=st.sampled_from(["inline", "file", "baseline", "operator_baseline"]),
+    rule=st.text(max_size=20),
+    justification=st.text(max_size=50),
+    approved_by=st.none() | st.text(max_size=20),
+    expires=st.none() | st.dates(),
+    file=st.just(".codekavach/suppressions.yaml"),
+    line=st.none() | st.integers(1, 500),
+    reason=st.none() | st.text(max_size=50),
+)
 MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     Location: s.locations(),
     CodeRegion: s.regions(),
@@ -285,6 +313,58 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
         matrix_label=st.sampled_from(["Low", "Medium", "High"]),
         severity_source=st.sampled_from(["cvss4", "engine"]),
         top25_rank=st.none() | st.integers(1, 25),
+    ),
+    FileChange: FILE_CHANGES,
+    ChangeSet: st.builds(
+        ChangeSet,
+        base=st.none() | st.just("main"),
+        kind=st.none() | st.sampled_from(["commit", "tree", "scan", "files"]),
+        commit=st.none() | st.from_regex(r"[0-9a-f]{40}", fullmatch=True),
+        files_only=st.booleans(),
+        files=st.lists(FILE_CHANGES, max_size=3).map(tuple),
+        deleted=st.just(("old/gone.py",)),
+        tree=st.none(),
+    ),
+    BaseAnalysis: st.builds(
+        BaseAnalysis,
+        compared=st.booleans(),
+        reason=st.none() | st.just("base_not_found"),
+        same_tool=st.booleans(),
+        candidates=st.lists(
+            st.builds(
+                BaseCandidate,
+                engine=st.just("codekavach-rules"),
+                rule_id=st.just("python.sqli"),
+                fingerprint=st.from_regex(r"ckfp1:[0-9a-f]{32}", fullmatch=True),
+                path=st.none() | st.just("app/db.py"),
+                symbol=st.none() | st.just("load"),
+                snippet_hash=st.none() | st.from_regex(r"[0-9a-f]{64}", fullmatch=True),
+                flow=st.none() | st.from_regex(r"[0-9a-f]{64}", fullmatch=True),
+                silenced_inline=st.booleans(),
+            ),
+            max_size=2,
+        ).map(tuple),
+        unknown_engines=st.just(("opengrep",)),
+        rule_files=st.sampled_from(["compared", "unchanged", "outside", "unknown"]),
+        suppressions=st.none() | st.text(max_size=50),
+        baseline=st.none() | st.text(max_size=50),
+    ),
+    FindingDecision: DECISIONS,
+    AggregateDecisions: st.builds(
+        AggregateDecisions,
+        decisions=st.lists(
+            st.builds(
+                CandidateDecision,
+                candidate_id=st.just("cand_01ARYZ6S410000000000000001"),
+                fingerprint=st.from_regex(r"ckfp1:[0-9a-f]{32}", fullmatch=True),
+                decision=DECISIONS,
+            ),
+            max_size=2,
+        ).map(tuple),
+        problems=st.lists(st.text(max_size=40), max_size=2).map(tuple),
+        unjustified=st.just((("app/db.py", 3),)),
+        rule_digests=st.just((("suppressions", ""),)),
+        new=st.integers(0, 9),
     ),
     FingerprintBasis: st.builds(
         FingerprintBasis,

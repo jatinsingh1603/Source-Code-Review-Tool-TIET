@@ -32,6 +32,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
+from codekavach.core.models.change import AggregateDecisions, FindingDecision
 from codekavach.core.models.check import EvidenceCheck, VerdictCheck
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
@@ -463,10 +464,13 @@ def build_finding(
     cache: dict[str, RawCode | None],
     rater: Rater | None = None,
     check: EvidenceCheck | None = None,
+    decision: FindingDecision | None = None,
 ) -> Finding:
     """One finding from ``candidate`` and, when it has a usable answer, its restored verdict.
 
-    A dismissal that ``check`` set aside counts as an answer without a verdict.
+    A dismissal that ``check`` set aside counts as an answer without a verdict. ``decision`` is the
+    suppression or baseline entry that names it; the finding stays, and its status says whether the
+    entry is in effect.
     """
     rater = rater or Rater(ctx.config)
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
@@ -535,7 +539,13 @@ def build_finding(
         remediation=((remediation_text(usable, check) if usable else "") or notes.remediation)[
             :8000
         ],
-        status=FindingStatus.OPEN,
+        status=(
+            FindingStatus.SUPPRESSED
+            if decision is not None and decision.in_effect
+            else FindingStatus.OPEN
+        ),
+        change=candidate.change,
+        decision=decision,
         provenance=Provenance(
             origin=DetectionOrigin.DETERMINISTIC,
             scan_id=ScanId(ctx.scan_id),
@@ -563,11 +573,19 @@ def build_finding(
     )
 
 
+def _decisions(ctx: RunContext) -> dict[str, FindingDecision]:
+    """What a suppression or the baseline says about a candidate, by its id."""
+    if not ctx.artefacts.has(keys.DECISIONS):
+        return {}
+    found = ctx.artefacts.get(keys.DECISIONS, AggregateDecisions)
+    return {str(item.candidate_id): item.decision for item in found.decisions}
+
+
 class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "4"
+    version = "5"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {
@@ -579,6 +597,7 @@ class RateStage:
             keys.TAINT_COVERAGE,
             keys.RULES_COVERAGE,
             keys.INGEST_COVERAGE,
+            keys.DECISIONS,
         }
     )
     provides = frozenset({keys.FINDINGS, keys.SCAN_SUMMARY})
@@ -591,6 +610,7 @@ class RateStage:
         candidates = ctx.artefacts.get_list(keys.CANDIDATES, Candidate)
         verdicts = _restored(ctx)
         checks = _checks(ctx)
+        decisions = _decisions(ctx)
         cache: dict[str, RawCode | None] = {}
         rater = Rater(ctx.config)
         findings: list[Finding] = []
@@ -605,6 +625,7 @@ class RateStage:
                         cache=cache,
                         rater=rater,
                         check=checks.get(str(candidate.id)),
+                        decision=decisions.get(str(candidate.id)),
                     )
                 )
         findings.sort(key=Finding.sort_key)

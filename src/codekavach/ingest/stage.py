@@ -16,10 +16,14 @@ counts only (never a path, because the event bus feeds terminals, logs and the s
 **Sources that own their root** (git, archive, standard input) are materialised into
 ``<state>/work/<scan-id>`` (mode ``0700``), which is registered on ``ctx.scan_root`` so that every
 later stage reads files from it (``ctx.source_root``) and the runner removes it when the scan ends
-(unless ``--keep-state``). **Narrowing** (``--subproject``, ``--diff-since``) is applied after
-``discover``; a third artefact, ``ingest.coverage``, records what was left out and why. A base that
-cannot be resolved scans everything and warns (``diff_base_unresolved``); a requested sub-project
-that matches nothing fails the stage, because an empty scan reads as a clean one.
+(unless ``--keep-state``). **Narrowing** (``--subproject``, ``--diff-files-only``) is applied after
+``discover``; a third artefact, ``ingest.coverage``, records what was left out and why. A requested
+sub-project that matches nothing fails the stage, because an empty scan reads as a clean one.
+
+**A change** (``--diff-since``) is described in ``ingest.change_set``: the base and the changed
+lines. The whole tree stays in ``files``, because a change can break code it does not touch; only
+``--diff-files-only`` leaves the unchanged files out. A base that cannot be resolved warns
+(``diff_base_unresolved``) and every finding then counts as one of the change.
 
 **The revision.** ``scan.inventory`` carries the totals of the scanned files and the commit, branch
 and dirty flag of the repository they came from; the runner copies them into the ``Scan`` record
@@ -31,22 +35,25 @@ archive holds a ``.git`` directory, because nothing shows that its files belong 
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Final
 
 from codekavach.config.models.ingest import DEFAULT_REPORT_DIR
-from codekavach.core.models import Language
+from codekavach.core.models import ChangeSet, Language
+from codekavach.core.notices import ignore_rules_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.usage import add_notices
 from codekavach.core.store.written import is_written_report
-from codekavach.ingest.diff import DiffResult, resolve_diff
+from codekavach.ingest.base_tree import BaseTreeError, base_names, export_base
+from codekavach.ingest.diff import change_set
 from codekavach.ingest.discovery import DiscoveryReport, build_inventory, discover
-from codekavach.ingest.filters import globs_root
+from codekavach.ingest.filters import CODEKAVACH_IGNORE_FILE, GITIGNORE_FILE, globs_root
 from codekavach.ingest.gitmeta import (
     GitMetadata,
     find_repository,
@@ -125,37 +132,91 @@ def _working_root(ctx: RunContext) -> tuple[Path, Path]:
     return holder / "tree", holder
 
 
+def _hidden_by_change(
+    ctx: RunContext,
+    root: Path,
+    files: Sequence[SourceFile],
+    change: ChangeSet,
+    find: Callable[..., list[SourceFile]],
+) -> list[SourceFile]:
+    """The files that only the ignore rules of the change itself keep out of the scan.
+
+    A pull request that adds a file and a rule that ignores it would otherwise pass unread. A file
+    neither the base nor the change holds (new build output that is ignored now) stays out.
+    """
+    named = (*change.by_path(), *change.deleted, *(f.previous_path or "" for f in change.files))
+    if not any(_is_ignore_file(path) for path in named):
+        return []
+    limits = IngestLimits.from_settings(effective_ingest(ctx.config))
+    known = set(change.by_path())
+    with tempfile.TemporaryDirectory(prefix="codekavach-ignore-") as scratch:
+        if change.kind == "commit" and change.commit is not None:
+            rules = Path(scratch) / "rules"
+            try:
+                known |= base_names(root, change.commit, limits)
+                export_base(root, change.commit, rules, limits=limits, wanted=_is_ignore_file)
+            except BaseTreeError as error:
+                ctx.warn(error.code)
+                rules.mkdir(parents=True, exist_ok=True)  # no rule at all hides nothing
+        elif change.kind == "tree" and change.tree is not None:
+            rules = Path(change.tree)
+            known |= {path for path in named if (rules / path).is_file()}
+        else:
+            return []
+        seen = {file.path for file in files}
+        found = [
+            file
+            for file in find(root, report=DiscoveryReport(), ignore_root=rules)
+            if file.path not in seen
+            and (file.path in known or (change.tree and (rules / file.path).is_file()))
+        ]
+    if found and ctx.state_dir is not None:
+        add_notices(ctx.state_dir, ctx.scan_id, [ignore_rules_notice(len(found))])
+    return found
+
+
+def _is_ignore_file(path: str) -> bool:
+    return path == CODEKAVACH_IGNORE_FILE or path.rsplit("/", 1)[-1] == GITIGNORE_FILE
+
+
 def _narrow(
     ctx: RunContext,
     root: Path,
     files: list[SourceFile],
     options: IngestOptions,
     report: DiscoveryReport,
-) -> list[SourceFile]:
-    """Apply ``--subproject`` then ``--diff-since``, recording what each left out."""
+    *,
+    find: Callable[..., list[SourceFile]],
+) -> tuple[list[SourceFile], ChangeSet]:
+    """Apply ``--subproject`` and ``--diff-files-only``, recording what each left out."""
+    change = ChangeSet()
+    if options.diff_since is not None:
+        # What the caller compared, or what this stage finds while it still has both sides.
+        change = options.diff_change or change_set(
+            root, options.diff_since, files, state_dir=ctx.state_dir
+        )
+        if more := _hidden_by_change(ctx, root, files, change, find):
+            files = sorted([*files, *more], key=lambda f: f.path.encode("utf-8"))
     report.subprojects = tuple((s.path, s.kind) for s in detect_subprojects(root, files))
     kept = files
     if options.subprojects:
         kept = select_subprojects(files, options.subprojects)
         report.subproject_excluded = len(files) - len(kept)
-    if options.diff_since is not None:
-        if options.diff_paths is not None:  # compared by the caller, who still had both sides
-            diff: DiffResult | None = DiffResult(
-                base=options.diff_since, changed=frozenset(options.diff_paths), deleted=frozenset()
-            )
-        else:
-            diff = resolve_diff(root, options.diff_since, files, state_dir=ctx.state_dir)
-        if diff is None:
-            report.diff_unresolved = True
-            ctx.warn("diff_base_unresolved")
-        else:
-            before = len(kept)
-            kept = [f for f in kept if f.path in diff.changed]
-            report.diff_base = options.diff_since
-            report.diff_excluded = before - len(kept)
-            if options.include_deleted:
-                report.diff_deleted = len(diff.deleted)
-    return kept
+    if options.diff_since is None:
+        return kept, change
+    if not change.resolved:
+        report.diff_unresolved = True
+        ctx.warn("diff_base_unresolved")
+        return kept, change
+    report.diff_base = options.diff_since
+    if options.include_deleted:
+        report.diff_deleted = len(change.deleted)
+    if options.diff_files_only or change.kind == "files":
+        before, paths = len(kept), change.by_path()
+        kept = [f for f in kept if f.path in paths]
+        report.diff_excluded = before - len(kept)
+        change = change.model_copy(update={"files_only": True})
+    return kept, change
 
 
 def _materialise(ctx: RunContext, source: Source, target: str, limits: IngestLimits) -> Path:
@@ -216,9 +277,11 @@ class IngestStage:
     """Discovers, filters and classifies the files of the scan target."""
 
     name = "ingest"
-    version = "3"
+    version = "4"
     requires = frozenset({keys.TARGET})
-    provides = frozenset({keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.INVENTORY})
+    provides = frozenset(
+        {keys.FILES, keys.LANGUAGES, keys.INGEST_COVERAGE, keys.CHANGE_SET, keys.INVENTORY}
+    )
     category = StageCategory.INGEST
 
     def run(self, ctx: RunContext) -> None:
@@ -253,7 +316,10 @@ class IngestStage:
         report.submodules_not_scanned = unfetched_submodules(root)
         if report.submodules_not_scanned:
             ctx.warn("submodules_not_scanned")
-        files = _narrow(ctx, root, files, options, report)
+        project = globs_root(root, ctx.project_root, ctx.state_dir)
+        files, change = _narrow(
+            ctx, root, files, options, report, find=partial(find, project_root=project)
+        )
         report.unsupported = dict(
             Counter(
                 name
@@ -271,6 +337,7 @@ class IngestStage:
         ctx.artefacts.put(keys.FILES, files)
         ctx.artefacts.put(keys.LANGUAGES, languages)
         ctx.artefacts.put(keys.INGEST_COVERAGE, report.as_record())
+        ctx.artefacts.put(keys.CHANGE_SET, change)
         ctx.artefacts.put(keys.INVENTORY, _inventory(files, revision))
 
 

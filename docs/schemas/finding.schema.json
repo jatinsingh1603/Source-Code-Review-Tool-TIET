@@ -22,6 +22,17 @@
       "title": "CandidateKind",
       "type": "string"
     },
+    "ChangeState": {
+      "description": "What a change has to do with a finding, decided by comparing with the base (ADR-0028).",
+      "enum": [
+        "introduced",
+        "exposed",
+        "existing",
+        "unknown"
+      ],
+      "title": "ChangeState",
+      "type": "string"
+    },
     "Confidence": {
       "description": "Confidence in a candidate or verdict, in ascending order.",
       "enum": [
@@ -331,6 +342,112 @@
       ],
       "title": "EvidenceRole",
       "type": "string"
+    },
+    "FindingDecision": {
+      "additionalProperties": false,
+      "description": "A suppression or baseline entry that names a finding, and whether it is in effect.\n\n``suppressed`` and ``known`` are in effect: the finding is shown and the gate does not count\nit. ``proposed`` was added by the change under review and ``refused`` breaks a rule of the\norganisation: the finding counts as if the entry did not exist.",
+      "properties": {
+        "approved_by": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who the entry names as having approved it.",
+          "title": "Approved By"
+        },
+        "expires": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires"
+        },
+        "file": {
+          "default": "",
+          "description": "Where the entry is written.",
+          "maxLength": 4096,
+          "title": "File",
+          "type": "string"
+        },
+        "justification": {
+          "default": "",
+          "maxLength": 2000,
+          "title": "Justification",
+          "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why an entry is not in effect.",
+          "title": "Reason"
+        },
+        "rule": {
+          "default": "",
+          "description": "The rule pattern of the entry.",
+          "maxLength": 512,
+          "title": "Rule",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "inline",
+            "file",
+            "baseline",
+            "operator_baseline"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "suppressed",
+            "known",
+            "proposed",
+            "refused"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "source"
+      ],
+      "title": "FindingDecision",
+      "type": "object"
     },
     "FindingStatus": {
       "description": "Lifecycle status of a finding (unordered; transitions are defined in E02-16).",
@@ -1355,6 +1472,18 @@
   "additionalProperties": false,
   "description": "The final, restored and rated result for one weakness.",
   "properties": {
+    "change": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChangeState"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the change under review has to do with it: introduced, exposed, existing, or unknown when the base could not be asked. Null when the scan was not compared with a base, and in findings stored before this was kept."
+    },
     "compliance": {
       "default": [],
       "items": {
@@ -1444,6 +1573,18 @@
       },
       "title": "Cwe",
       "type": "array"
+    },
+    "decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FindingDecision"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The suppression or baseline entry that names the finding, with who approved it, why and until when, whether or not it is in effect."
     },
     "description": {
       "default": "",

@@ -75,6 +75,7 @@ from codekavach.core.pipeline.policy import (
 from codekavach.core.pipeline.result import PipelineResult, StageOutcome, StageRun
 from codekavach.core.pipeline.stage import FailurePolicy, Stage, StageInfo
 from codekavach.core.store.base import ArtefactError, ArtefactRef
+from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.scoped import StageScopedStore, UndeclaredAccessError
 
 INITIAL = "<initial>"
@@ -150,10 +151,12 @@ class Orchestrator:
         use_cache: bool = True,
         refresh: Collection[str] = (),
         version: str = "0",
+        memo: StateLayout | None = None,
     ) -> None:
         self._clock = clock
         self._monotonic = monotonic
         self._cache = cache
+        self._memo_layout = memo if memo is not None else cache.layout if cache else None
         self._use_cache = use_cache
         self._refresh = tuple(refresh)
         self._version = version
@@ -202,12 +205,14 @@ class Orchestrator:
     def _memo_for(self, info: StageInfo, ctx: RunContext) -> ItemMemo:
         """The item memo of one stage run (E04-22): on disk with the cache, else a null memo.
 
+        ``memo`` of the constructor gives the memo without the stage cache.
+
         A salt-dependent stage gets a salt-separated key space (I5); the salt is not stored.
         """
-        if not self._use_cache or self._cache is None:
+        if not self._use_cache or self._memo_layout is None:
             return NullMemo()
         salt_fp = ctx.scan_salt.fingerprint() if info.salt_dependent else None
-        return DiskItemMemo(self._cache.layout, salt_fp=salt_fp)
+        return DiskItemMemo(self._memo_layout, salt_fp=salt_fp)
 
     def _collect_memo(self, memo: ItemMemo) -> None:
         stats = memo.stats()

@@ -14,7 +14,8 @@ The exit code is decided once, after the result is rendered, by ``final_exit_cod
 4 over 3 over 1 over 0. The severity gate counts findings whose status is ``open`` or
 ``confirmed`` and compares their final severity with ``scan.fail_on``. It reads status and
 severity only, never an LLM verdict: a deterministic finding is not waved through because a model
-disagreed (ARCHITECTURE section 7). ``--strict-privacy`` turns a guard refusal into exit 3; the
+disagreed (ARCHITECTURE section 7). In a change scan (``--diff-since``) it also reads what the
+change did, and leaves out what the base has too (``--gate new``, ADR-0028). ``--strict-privacy`` turns a guard refusal into exit 3; the
 refusal itself is fail-closed with or without the flag (I4).
 """
 
@@ -63,6 +64,13 @@ SEVERITIES = ("critical", "high", "medium", "low", "info")
 LOCAL_KINDS = frozenset({"mock", "replay"})
 # Values of FindingStatus counted by the severity gate (compared by value, no model import).
 COUNTED_STATUSES = frozenset({"open", "confirmed"})
+
+
+class GateMode(StrEnum):
+    """Accepted values of ``--gate``."""
+
+    new = "new"
+    all = "all"
 
 
 def maybe_show_first_run_notice(ctx: typer.Context) -> None:
@@ -131,6 +139,8 @@ class CliScanResult:
     not_prepared: "dict[str, int]" = field(default_factory=dict)
     # Optional detectors that were asked for and not used: (name, why), from the disclosure record.
     detector_gaps: tuple[tuple[str, str], ...] = ()
+    # What a change scan was compared with, as it was asked for; ``None`` for any other scan.
+    change_base: str | None = None
 
 
 @dataclass(frozen=True)
@@ -141,7 +151,9 @@ class ThresholdResult:
     threshold: "Severity | Literal['none']"
     counted_at_or_above: int
     worst: "Severity | None"
-    not_counted: int = 0
+    not_counted: int = 0  # by its status: suppressed, accepted, false positive or fixed
+    gate: Literal["new", "all"] = "all"
+    existing: int = 0  # not counted because the base has them too
 
     @property
     def fail_on(self) -> str:
@@ -150,22 +162,39 @@ class ThresholdResult:
 
 
 def evaluate_threshold(
-    findings: "Iterable[Finding]", fail_on: "Severity | Literal['none']"
+    findings: "Iterable[Finding]",
+    fail_on: "Severity | Literal['none']",
+    gate: Literal["new", "all"] = "all",
 ) -> ThresholdResult:
     """Whether the counted findings reach ``fail_on``.
 
     Counted findings have status ``open`` or ``confirmed``; ``false_positive``, ``accepted_risk``,
     ``suppressed`` and ``fixed`` never trigger the gate. ``worst`` is the highest severity among
-    the counted findings. ``none`` disables the gate.
+    the counted findings. ``none`` disables the gate. With the gate ``new`` a finding that the base
+    of the change has too is left out; one whose state is unknown counts.
     """
     items = list(findings)
-    counted = [f.severity for f in items if str(f.status.value) in COUNTED_STATUSES]
-    not_counted = len(items) - len(counted)
+    live = [f for f in items if str(f.status.value) in COUNTED_STATUSES]
+    counted = [f.severity for f in live if gate == "all" or f.change is None or f.change.counts]
+    not_counted, existing = len(items) - len(live), len(live) - len(counted)
     worst = max(counted, default=None)
     if fail_on == "none":
-        return ThresholdResult(False, "none", 0, worst, not_counted)
+        return ThresholdResult(False, "none", 0, worst, not_counted, gate, existing)
     at_or_above = sum(1 for severity in counted if severity >= fail_on)
-    return ThresholdResult(at_or_above > 0, fail_on, at_or_above, worst, not_counted)
+    return ThresholdResult(
+        at_or_above > 0, fail_on, at_or_above, worst, not_counted, gate, existing
+    )
+
+
+def gate_of(gate: GateMode | None, diff_since: str | None) -> Literal["new", "all"]:
+    """The findings that count: those of the change in a change scan, else all of them."""
+    if gate is None:
+        return "all" if diff_since is None else "new"
+    if gate is GateMode.new and diff_since is None:
+        raise UsageError(
+            "--gate new needs the base of the change: --diff-since", code="gate_without_base"
+        )
+    return "new" if gate is GateMode.new else "all"
 
 
 def final_exit_code(
@@ -203,6 +232,7 @@ def ingest_options_from_flags(
     git_credential: str | None,
     stdin_filename: str | None,
     diff_since: str | None,
+    diff_files_only: bool,
     include_deleted: bool,
     subprojects: tuple[str, ...],
 ) -> dict[str, object]:
@@ -226,6 +256,8 @@ def ingest_options_from_flags(
             raise UsageError("--stdin-filename applies to the target '-'", code="stdin_misuse")
         if ref is not None:
             check_ref(ref)
+        if diff_files_only and diff_since is None:
+            raise UsageError("--diff-files-only needs --diff-since", code="diff_misuse")
         for item in subprojects:
             normalise_selection(item)
         return IngestOptions(
@@ -234,6 +266,7 @@ def ingest_options_from_flags(
             git_credential=git_credential,
             stdin_filename=stdin_filename,
             diff_since=diff_since,
+            diff_files_only=diff_files_only,
             include_deleted=include_deleted,
             subprojects=subprojects,
         ).to_mapping()
@@ -364,7 +397,14 @@ def _report_files(outcome: Any) -> tuple[Path, ...]:
 
 
 def _findings(outcome: Any) -> "tuple[Finding, ...]":
-    """The findings of the scan, or none when no stage produced a readable ``findings`` list."""
+    """The findings of the scan, or none when no stage produced a ``findings`` list.
+
+    Raises:
+        InternalError: the scan counted findings that cannot be read. The gate must not pass
+            because it has nothing to count.
+    """
+    summary = outcome.scan.summary
+    expected = summary.findings_total if summary is not None else 0
     try:
         from codekavach.core.models.finding import Finding  # noqa: PLC0415
         from codekavach.core.pipeline.keys import FINDINGS  # noqa: PLC0415
@@ -372,11 +412,30 @@ def _findings(outcome: Any) -> "tuple[Finding, ...]":
         from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
 
         store = OnDiskArtefactStore.open_existing(StateLayout(outcome.state_dir), outcome.scan.id)
-        if not store.has(FINDINGS):
-            return ()
-        return tuple(store.get_list(FINDINGS, Finding))
-    except Exception:  # noqa: BLE001 - without findings the gate has nothing to count
-        return ()
+        found = tuple(store.get_list(FINDINGS, Finding)) if store.has(FINDINGS) else ()
+    except Exception:  # noqa: BLE001 - decided below: only a scan without findings may have none
+        found = ()
+    if len(found) < expected:
+        raise InternalError(
+            f"the scan has {expected} finding(s) and its records hold {len(found)}, so the "
+            "severity gate cannot be applied",
+            code="findings_unreadable",
+        )
+    return found
+
+
+def _change_base(outcome: Any) -> str | None:
+    """What a change scan was compared with, from its records."""
+    try:
+        from codekavach.core.models import ChangeSet  # noqa: PLC0415
+        from codekavach.core.pipeline.keys import CHANGE_SET  # noqa: PLC0415
+        from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
+        from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
+
+        store = OnDiskArtefactStore.open_existing(StateLayout(outcome.state_dir), outcome.scan.id)
+        return store.get(CHANGE_SET, ChangeSet).base if store.has(CHANGE_SET) else None
+    except Exception:  # noqa: BLE001 - the findings carry the states that matter
+        return None
 
 
 def to_cli_result(outcome: Any) -> CliScanResult:
@@ -398,6 +457,7 @@ def to_cli_result(outcome: Any) -> CliScanResult:
         llm_usage=_llm_usage(Path(outcome.state_dir), str(scan.id)),
         not_prepared=_not_prepared(getattr(result, "item_failures", ())),
         detector_gaps=_detector_gaps(outcome),
+        change_base=_change_base(outcome),
     )
 
 
@@ -543,6 +603,20 @@ def _counts(summary: "ScanSummary | None") -> dict[str, int]:
     return counts
 
 
+def change_counts(findings: "Iterable[Finding]") -> dict[str, int]:
+    """How many findings of a change scan are introduced, exposed, existing or unknown."""
+    from codekavach.core.models.enums import ChangeState  # noqa: PLC0415
+
+    counted = Counter(f.change for f in findings if f.change is not None)
+    return {state.value: counted[state] for state in ChangeState}
+
+
+def decision_counts(findings: "Iterable[Finding]") -> dict[str, int]:
+    """How many findings a suppression or the baseline names, by what came of it."""
+    counted = Counter(f.decision.state for f in findings if f.decision is not None)
+    return {state: counted[state] for state in ("suppressed", "known", "proposed", "refused")}
+
+
 def scan_data(
     result: CliScanResult,
     *,
@@ -558,7 +632,14 @@ def scan_data(
             "fail_on": threshold.fail_on,
             "exceeded": threshold.exceeded,
             "counted": threshold.counted_at_or_above,
+            "gate": threshold.gate,
         },
+        "change": (
+            None
+            if result.change_base is None
+            else {"base": result.change_base, **change_counts(result.findings)}
+        ),
+        "decisions": decision_counts(result.findings),
         "scan_id": result.scan_id,
         "target": target,
         "privacy_level": privacy_level,
@@ -601,6 +682,39 @@ def threshold_lines(threshold: ThresholdResult) -> list[str]:
     return lines
 
 
+def change_lines(result: CliScanResult, threshold: ThresholdResult) -> list[str]:
+    """The lines of the human summary about the change and about suppressions."""
+    lines: list[str] = []
+    counts, decided = change_counts(result.findings), decision_counts(result.findings)
+    if result.change_base is not None and any(counts.values()):
+        old = "" if threshold.gate == "all" else " (not counted)"
+        lines.append(
+            f"change since {result.change_base}: {counts['introduced']} introduced, "
+            f"{counts['exposed']} exposed elsewhere, {counts['existing']} existed before{old}"
+        )
+        if counts["unknown"]:
+            lines.append(
+                f"{counts['unknown']} finding(s) could not be compared with the base and count as "
+                "part of the change"
+            )
+    if decided["suppressed"] or decided["known"]:
+        lines.append(
+            f"{decided['suppressed']} finding(s) suppressed and {decided['known']} known from the "
+            "baseline; the report lists them with the reason"
+        )
+    if decided["proposed"]:
+        lines.append(
+            f"this change tries to suppress {decided['proposed']} finding(s); they still count "
+            "until the suppression is part of the base"
+        )
+    if decided["refused"]:
+        lines.append(
+            f"{decided['refused']} finding(s) have a suppression that the organisation policy does "
+            "not allow; they still count"
+        )
+    return lines
+
+
 def _renderer(
     result: CliScanResult, provider: ProviderChoice, privacy_level: str, threshold: ThresholdResult
 ) -> Callable[[Console], None]:
@@ -616,6 +730,8 @@ def _renderer(
         console.print(table)
         console.print(f"findings: {sum(counts.values())}", markup=False)
         for line in threshold_lines(threshold):
+            console.print(line, markup=False, soft_wrap=True)
+        for line in change_lines(result, threshold):
             console.print(line, markup=False, soft_wrap=True)
         where = "remote" if provider.remote else "local"
         name = f"{provider.id} ({where})" if provider.id else "none (LLM disabled)"
@@ -798,7 +914,25 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         typer.Option(
             "--diff-since",
             metavar="REF_OR_SCAN_ID",
-            help="Scan only files changed since a git ref or an earlier scan.",
+            help="Report what changed since a git ref or an earlier scan: the whole tree is "
+            "analysed, and only findings the change introduced or exposed count.",
+        ),
+    ] = None,
+    diff_files_only: Annotated[
+        bool,
+        typer.Option(
+            "--diff-files-only",
+            help="With --diff-since, read the changed files only. Faster, but blind to what the "
+            "change does to the other files.",
+        ),
+    ] = False,
+    gate: Annotated[
+        GateMode | None,
+        typer.Option(
+            "--gate",
+            case_sensitive=False,
+            help="Findings that --fail-on counts: new (introduced or exposed by the change) or "
+            "all. Default: new with --diff-since, otherwise all.",
         ),
     ] = None,
     include_deleted: Annotated[
@@ -846,9 +980,11 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         git_credential=git_credential,
         stdin_filename=stdin_filename,
         diff_since=diff_since,
+        diff_files_only=diff_files_only,
         include_deleted=include_deleted,
         subprojects=tuple(subproject or ()),
     )
+    counted = gate_of(gate, diff_since)
     local = check_target(target)
     if local is not None:
         with_target(ctx, local if local.is_dir() else local.parent)
@@ -900,7 +1036,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         keep_work=keep_state,
     )
     level = str(cli_ctx.privacy_level.value)
-    threshold = evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on)
+    threshold = evaluate_threshold(result.findings, cli_ctx.settings.scan.fail_on, counted)
     _warnings(out, result, cli_ctx.settings)
     out.result(
         scan_data(

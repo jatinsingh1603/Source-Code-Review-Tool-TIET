@@ -18,6 +18,10 @@ candidate was never reviewed. Where the pseudonymiser replaces the whole name, t
 it; anywhere else (a string, a public name, a slice that does not parse) the placeholder is
 written as before. The egress guard searches the finished payload for every term, so a name that
 was not replaced after all blocks the request.
+
+**Suppression markers.** The level L1 keeps comments, and a ``codekavach:ignore`` comment holds the
+client's reason for accepting a finding. That is no part of the code and could steer the review, so
+the marker and its text are cut from the slice at every level.
 """
 
 import re
@@ -50,6 +54,20 @@ from codekavach.privacy.redact.redactor import Redactor
 
 _RENAMED: Final = frozenset({PrivacyLevel.L2, PrivacyLevel.L3})
 _WORD: Final = re.compile(TERM_WORD.encode("ascii"))
+
+
+_MARKER: Final = re.compile(
+    r"codekavach:ignore.*?(?=[ \t]*(?:\*/|-->)?[ \t]*$)", re.IGNORECASE | re.MULTILINE
+)
+
+
+def without_markers(slice_: CodeSlice) -> CodeSlice:
+    """``slice_`` without the text of its suppression markers; every line stays where it is."""
+    segments = tuple(
+        segment.model_copy(update={"text": RawCode(_MARKER.sub("", segment.text.expose()))})
+        for segment in slice_.segments
+    )
+    return slice_.model_copy(update={"segments": segments})
 
 
 def _in_names(data: bytes, span: TypedSpan, names: Sequence[tuple[int, int]]) -> bool:
@@ -112,6 +130,7 @@ class Sanitiser:
         Raises:
             SanitiseError: a step failed; nothing of the slice may be sent.
         """
+        slice_ = without_markers(slice_)
         try:
             layout = self.engine.layout(slice_, level)
             spans = detect_all(

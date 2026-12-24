@@ -12,7 +12,7 @@ import dataclasses
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from codekavach.config import Settings
 from codekavach.core.pipeline.budget import Budget
@@ -32,6 +32,7 @@ from codekavach.core.store.written import written_reports
 
 if TYPE_CHECKING:
     from codekavach.core.pipeline.manifest import ScanManifest
+    from codekavach.core.pipeline.second_tree import SecondTree
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +80,15 @@ class ScanRoot:
             cleanup()
 
 
+class AnalyseTree(Protocol):
+    """Runs the deterministic stages of the scan over another directory (ADR-0028)."""
+
+    def __call__(
+        self, ctx: "RunContext", *, project_root: Path, target: Path, state_dir: Path
+    ) -> "SecondTree":
+        """What the ingest, parse and analyse stages give for ``target``."""
+
+
 @dataclass(frozen=True, slots=True)
 class RunContext:
     """Everything a stage may use during a scan."""
@@ -101,6 +111,7 @@ class RunContext:
     memo: ItemMemo = field(default_factory=NullMemo)
     scan_root: ScanRoot = field(default_factory=ScanRoot)
     policy_file: Path | None = None
+    analyse_tree: AnalyseTree | None = None
 
     @property
     def source_root(self) -> Path:

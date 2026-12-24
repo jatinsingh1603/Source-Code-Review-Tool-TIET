@@ -51,6 +51,11 @@ for a secret, a dependency or a configuration finding, which has no code to send
 on-demand review of one finding. Neither changes what one payload contains: every candidate's slice
 is still prepared, guarded and sent on its own.
 
+**Settled findings.** A candidate that a suppression or the baseline settles, and in a change scan
+one the base has too, is not prepared: no slice, no mapping, no payload and no ledger entry. It
+keeps its deterministic result and is recorded with ``finding_suppressed``, ``finding_in_baseline``
+or ``existed_before_change``. Discovery then looks at functions the change alters only.
+
 The original slices are published under ``slices`` (raw code, never readable by an LLM stage) so
 that the restore stage and ``privacy inspect`` can show them beside the payloads.
 """
@@ -66,7 +71,14 @@ from weakref import WeakValueDictionary
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
-from codekavach.core.models import Candidate, ContextRequest, Language
+from codekavach.core.models import (
+    AggregateDecisions,
+    Candidate,
+    ChangeSet,
+    ChangeState,
+    ContextRequest,
+    Language,
+)
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import (
@@ -161,6 +173,10 @@ DETECTOR_UNAVAILABLE: Final = "privacy_detector_unavailable"
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
 VAULT_FAILED: Final = "privacy_vault_failed"
 REVIEW_LIMIT: Final = "llm_review_limit"
+# Findings that are settled before a review: nothing is prepared, so nothing can be sent.
+BEFORE_CHANGE: Final = "existed_before_change"
+SUPPRESSED: Final = "finding_suppressed"
+KNOWN: Final = "finding_in_baseline"
 # CWE families in review priority when engines agree on severity: code and command execution,
 # injection and deserialisation first, then credentials, access control, crypto and the rest.
 _CWE_PRIORITY: Final = (
@@ -223,6 +239,62 @@ def _cwe_rank(cwes: tuple[int, ...]) -> int:
         if any(int(number) in family for number in cwes):
             return position
     return len(_CWE_PRIORITY)
+
+
+def _settled(ctx: RunContext, candidates: Iterable[Candidate]) -> dict[str, str]:
+    """Why a candidate needs no review, by its id: old, suppressed or in the baseline.
+
+    A suppression that the change itself adds, or that a rule forbids, settles nothing.
+    """
+    decided = (
+        ctx.artefacts.get(keys.DECISIONS, AggregateDecisions).in_effect()
+        if ctx.artefacts.has(keys.DECISIONS)
+        else {}
+    )
+    reasons: dict[str, str] = {}
+    for candidate in candidates:
+        decision = decided.get(str(candidate.id))
+        if decision is not None:
+            reasons[str(candidate.id)] = KNOWN if decision.state == "known" else SUPPRESSED
+        elif candidate.change is ChangeState.EXISTING:
+            reasons[str(candidate.id)] = BEFORE_CHANGE
+    return reasons
+
+
+def _to_review(ctx: RunContext, candidates: list[Candidate]) -> list[Candidate]:
+    """The candidates to prepare; every other one is recorded with why it needs no review.
+
+    With ``llm.review_only``, the on-demand review of chosen findings, those and no others.
+    """
+    only = frozenset(ctx.config.llm.review_only)
+    if only:
+        return [
+            c for c in candidates if not only.isdisjoint((c.fingerprint, *c.earlier_fingerprints))
+        ]
+    settled = _settled(ctx, candidates)
+    for candidate_id, reason in settled.items():
+        ctx.fail_item(candidate_id, reason)
+    return [c for c in candidates if str(c.id) not in settled]
+
+
+def _altered(
+    ctx: RunContext, functions: Iterable[ReachableFunction]
+) -> Iterable[ReachableFunction]:
+    """The functions discovery may choose from: those the change alters, in a change scan."""
+    change = (
+        ctx.artefacts.get(keys.CHANGE_SET, ChangeSet)
+        if ctx.artefacts.has(keys.CHANGE_SET)
+        else ChangeSet()
+    )
+    if not change.resolved:
+        return functions
+    files = change.by_path()
+    return [
+        function
+        for function in functions
+        if (file := files.get(function.location.path)) is not None
+        and file.alters(function.location.start_line, function.location.end_line)
+    ]
 
 
 def _hint(candidate: Candidate) -> ReviewHint:
@@ -500,7 +572,9 @@ class PrivacyPrepareStage:
     name = "privacy-prepare"
     version = "1"
     requires = frozenset({keys.CANDIDATES, keys.FILES, keys.SYMBOLS, keys.AST})
-    optional_requires = frozenset({keys.CALL_GRAPH, keys.REACHABLE})
+    optional_requires = frozenset(
+        {keys.CALL_GRAPH, keys.REACHABLE, keys.CHANGE_SET, keys.DECISIONS}
+    )
     provides = frozenset(
         {
             keys.PAYLOADS_SANITISED,
@@ -564,6 +638,8 @@ class PrivacyPrepareStage:
         denominators = Denominators(
             files=counted_files, symbols=counted_symbols, lines=counted_lines
         )
+        found = candidates
+        candidates = _to_review(ctx, found)
         reviewed = [path for c in candidates for path in {loc.path for loc in c.locations}]
         mined = _mined_words(ctx, ast, symbols, files, reviewed)  # type: ignore[arg-type]
         detectors = scan_detectors(ctx, index, files, mined=mined)
@@ -623,13 +699,6 @@ class PrivacyPrepareStage:
                 salt=ctx.scan_salt,
                 scan_id=str(ctx.scan_id),
             )
-            only = frozenset(ctx.config.llm.review_only)
-            if only:  # the on-demand review of chosen findings: the others are not reviewed
-                candidates = [
-                    c
-                    for c in candidates
-                    if not only.isdisjoint((c.fingerprint, *c.earlier_fingerprints))
-                ]
             resolved = []
             for candidate in candidates:
                 decision = policy.resolve_candidate(
@@ -722,7 +791,7 @@ class PrivacyPrepareStage:
             extra = _Discovery(
                 self._plan(
                     ctx,
-                    candidates,
+                    found,  # a function with an old or suppressed finding is not shown either
                     index,
                     policy,
                     tier,
@@ -889,7 +958,7 @@ class PrivacyPrepareStage:
 
         found = plan_discovery(
             index,
-            ctx.artefacts.get_list(keys.REACHABLE, ReachableFunction),
+            _altered(ctx, ctx.artefacts.get_list(keys.REACHABLE, ReachableFunction)),
             candidates,
             limit=ctx.config.llm.discovery_room(reviewed),
             allowed=lambda path: sendable(decide(path)),

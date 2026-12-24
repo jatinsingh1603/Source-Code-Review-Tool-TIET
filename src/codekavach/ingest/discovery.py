@@ -204,6 +204,7 @@ def discover(
     own_output: Sequence[Path] = (),
     own_reports: Mapping[Path, str] = MappingProxyType({}),
     project_root: Path | None = None,
+    ignore_root: Path | None = None,
 ) -> list[SourceFile]:
     """Discover every readable, non-excluded text file under ``root``, sorted by path.
 
@@ -215,6 +216,7 @@ def discover(
     because a report of the last scan holds hashes and evidence that would be reported as new
     findings. Other files beside a report are the client's and are read. ``project_root`` is where
     the globs of ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
+    ``ignore_root`` is the tree whose ignore files count, when they are not those of ``root``.
 
     Raises:
         LimitExceededError: the limit on the number of files or on their total size was exceeded
@@ -222,7 +224,7 @@ def discover(
     """
     ingest = effective_ingest(settings)
     limits = IngestLimits.from_settings(ingest)
-    ignores = IgnoreSet.from_root(root, ingest)
+    ignores = IgnoreSet.from_root(ignore_root or root, ingest)
     scope = ScanScope(settings, root, project_root)
     report = report if report is not None else DiscoveryReport()
     candidates = _walk(root, limits, ignores, report, scope, own_output=_below(root, own_output))

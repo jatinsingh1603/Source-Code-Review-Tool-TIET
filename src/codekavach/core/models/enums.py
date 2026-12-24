@@ -159,6 +159,20 @@ class PrivacyLevel(_RankedStrEnum):
         return self is PrivacyLevel.L4
 
 
+class ChangeState(StrEnum):
+    """What a change has to do with a finding, decided by comparing with the base (ADR-0028)."""
+
+    INTRODUCED = "introduced"  # not in the base, and a line of it was added or rewritten
+    EXPOSED = "exposed"  # not in the base, though its own lines are unchanged
+    EXISTING = "existing"  # the base has it as well
+    UNKNOWN = "unknown"  # the base could not be asked
+
+    @property
+    def counts(self) -> bool:
+        """Whether ``--gate new`` counts it: everything the base is not known to have."""
+        return self is not ChangeState.EXISTING
+
+
 class FindingStatus(StrEnum):
     """Lifecycle status of a finding (unordered; transitions are defined in E02-16)."""
 

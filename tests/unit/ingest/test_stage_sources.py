@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from codekavach.config.models.root import Settings
+from codekavach.core.models import ChangeSet, FileChange
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.events import WarningRaised
@@ -62,9 +63,13 @@ def warnings_of(bus: CollectingBus) -> list[str]:
 def test_files_the_caller_compared_are_scanned_without_asking_git(tmp_path: Path) -> None:
     """The tree holds no history, so the stage could not have resolved the base itself."""
     root = make_tree(PROJECT)
-    chosen = ("src/app.py", "gone.py")
+    chosen = ChangeSet(
+        base="main",
+        kind="files",
+        files=(FileChange(path="src/app.py"), FileChange(path="gone.py")),
+    )
     store, bus, _ = run_stage(
-        str(root), tmp_path / "s", project_root=root, diff_since="main", diff_paths=chosen
+        str(root), tmp_path / "s", project_root=root, diff_since="main", diff_change=chosen
     )
     assert paths_of(store) == ["src/app.py"]
     assert "diff_base_unresolved" not in warnings_of(bus)
@@ -197,7 +202,7 @@ def previous_scan(state: Path, scan_id: str, files: list[SourceFile]) -> None:
     OnDiskArtefactStore(StateLayout(state), scan_id).put(keys.FILES, files)
 
 
-def test_diff_since_a_previous_scan_keeps_only_the_changed_files(tmp_path: Path) -> None:
+def test_diff_files_only_keeps_only_the_files_changed_since_a_scan(tmp_path: Path) -> None:
     root = make_tree(PROJECT)
     state = tmp_path / "state"
     first, _, _ = run_stage(str(root), state)
@@ -206,7 +211,9 @@ def test_diff_since_a_previous_scan_keeps_only_the_changed_files(tmp_path: Path)
     (root / "src" / "app.py").write_text("print(2)\n", encoding="utf-8")
     (root / "src" / "new.py").write_text("print(3)\n", encoding="utf-8")
     (root / "docs" / "guide.md").unlink()
-    store, _, _ = run_stage(str(root), state, diff_since=before_id, include_deleted=True)
+    store, _, _ = run_stage(
+        str(root), state, diff_since=before_id, diff_files_only=True, include_deleted=True
+    )
     assert paths_of(store) == ["src/app.py", "src/new.py"]
     coverage: Any = store.get_json(keys.INGEST_COVERAGE)
     assert coverage["diff_base"] == before_id
@@ -221,10 +228,31 @@ def test_deleted_files_are_counted_only_when_asked(tmp_path: Path) -> None:
     before_id = "scan_" + "0" * 25 + "2"
     previous_scan(state, before_id, first.get_list(keys.FILES, SourceFile))
     (root / "docs" / "guide.md").unlink()
-    store, _, _ = run_stage(str(root), state, diff_since=before_id)
+    store, _, _ = run_stage(str(root), state, diff_since=before_id, diff_files_only=True)
     coverage: Any = store.get_json(keys.INGEST_COVERAGE)
     assert coverage["diff_deleted"] == 0
     assert paths_of(store) == []
+
+
+def test_a_change_scan_keeps_every_file_and_describes_the_change(tmp_path: Path) -> None:
+    root = make_tree(PROJECT)
+    state = tmp_path / "state"
+    first, _, _ = run_stage(str(root), state)
+    before_id = "scan_" + "0" * 25 + "4"
+    previous_scan(state, before_id, first.get_list(keys.FILES, SourceFile))
+    (root / "src" / "app.py").write_text("print(2)\n", encoding="utf-8")
+    (root / "docs" / "guide.md").unlink()
+    store, _, _ = run_stage(str(root), state, diff_since=before_id)
+    assert paths_of(store) == sorted(set(PROJECT) - {"docs/guide.md"})
+    change = store.get(keys.CHANGE_SET, ChangeSet)
+    assert (change.base, change.kind, change.files_only) == (before_id, "scan", False)
+    assert [file.path for file in change.files] == ["src/app.py"]
+    assert change.deleted == ("docs/guide.md",)
+
+
+def test_a_scan_without_a_base_publishes_an_empty_change(tmp_path: Path) -> None:
+    store, _, _ = run_stage(str(make_tree(PROJECT)), tmp_path / "state")
+    assert store.get(keys.CHANGE_SET, ChangeSet) == ChangeSet()
 
 
 @pytest.mark.parametrize("since", ["no-such-ref", "scan_" + "0" * 25 + "9", "--evil"])
@@ -246,7 +274,9 @@ def test_subprojects_and_diff_compose(tmp_path: Path) -> None:
     previous_scan(state, before_id, first.get_list(keys.FILES, SourceFile))
     (root / "web" / "index.js").write_text("var y;\n", encoding="utf-8")
     (root / "src" / "app.py").write_text("print(9)\n", encoding="utf-8")
-    store, _, _ = run_stage(str(root), state, diff_since=before_id, subprojects=("web",))
+    store, _, _ = run_stage(
+        str(root), state, diff_since=before_id, diff_files_only=True, subprojects=("web",)
+    )
     assert paths_of(store) == ["web/index.js"]
 
 

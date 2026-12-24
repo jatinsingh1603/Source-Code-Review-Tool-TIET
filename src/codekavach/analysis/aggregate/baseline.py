@@ -24,17 +24,28 @@ FROM_PROJECT: Final = "project"
 DEFAULT_RELATIVE: Final = Path(".codekavach") / "baseline.json"
 
 
-def load_baseline(path: Path) -> dict[str, dict[str, str]]:
-    """Fingerprint to entry; an empty mapping when the file is absent or unreadable."""
+def parse_baseline(text: str) -> dict[str, dict[str, str]]:
+    """Fingerprint to entry, from the text of a baseline file.
+
+    Raises:
+        ValueError: the text is no baseline.
+    """
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
-        entries = document.get("entries", [])
+        entries = json.loads(text)["entries"]
         return {
             str(e["fingerprint"]): {k: str(v) for k, v in e.items()}
             for e in entries
             if isinstance(e, dict) and "fingerprint" in e
         }
-    except (OSError, ValueError, AttributeError):
+    except (ValueError, KeyError, TypeError, RecursionError):
+        raise ValueError("not a baseline file") from None
+
+
+def load_baseline(path: Path) -> dict[str, dict[str, str]]:
+    """Fingerprint to entry; an empty mapping when the file is absent or unreadable."""
+    try:
+        return parse_baseline(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return {}
 
 
