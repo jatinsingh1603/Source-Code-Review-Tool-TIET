@@ -13,6 +13,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 RoleName = Literal["admin", "auditor", "developer", "viewer"]
 LevelName = Literal["L0", "L1", "L2", "L3", "L4"]
+WireName = Literal[
+    "openai-chat",
+    "openai-responses",
+    "anthropic-messages",
+    "gemini-generate-content",
+    "ollama-chat",
+    "azure-openai",
+]
 StatusName = Literal["open", "confirmed", "false_positive", "accepted_risk", "fixed"]
 
 
@@ -122,6 +130,48 @@ class ProviderTestBody(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     model: str | None = Field(default=None, max_length=128)
+
+
+class ProviderTermsBody(_Body):
+    """What the operator read about a provider's handling of payloads."""
+
+    operator: str = Field(min_length=1, max_length=120)
+    hosting: Literal["self", "vendor", "aggregator"] = "vendor"
+    retention_days: int | None = Field(default=None, ge=0, le=36_500)  # None: not known
+    training: Literal["no", "depends", "unknown"] = "unknown"
+    note: str | None = Field(default=None, max_length=600)
+    docs_url: str | None = Field(default=None, max_length=500, pattern=r"^https://[!-~]+$")
+    checked: date | None = None
+
+
+class ProviderDefinitionBody(_Body):
+    """``POST /providers/definitions`` and ``PUT /providers/definitions/{id}``.
+
+    Either ``preset`` (a hosted service at its own address) or ``wire`` and ``endpoint``.
+    """
+
+    preset: str | None = Field(default=None, max_length=32)
+    wire: WireName | None = None
+    endpoint: str | None = Field(default=None, max_length=500, pattern=r"^https?://")
+    allow_insecure_http: bool = False
+    azure_deployment: str | None = Field(default=None, max_length=128, pattern=r"^[\w.-]+$")
+    api_version: str | None = Field(default=None, max_length=32, pattern=r"^[\w.-]+$")
+    model: str = Field(max_length=128, pattern=r"^[A-Za-z0-9][\w.:/@-]*$")
+    enabled: bool = True
+    # A reference, ``none``, or unset for the variable that belongs to this provider.
+    key: str | None = Field(default=None, max_length=512)
+    trust_tier: Literal["local", "private", "public"] = "public"
+    zero_retention: bool = False
+    terms: ProviderTermsBody | None = None
+    price_input_per_mtok: float | None = Field(default=None, ge=0, le=100_000)
+    price_output_per_mtok: float | None = Field(default=None, ge=0, le=100_000)
+    max_output_tokens: int | None = Field(default=None, ge=64, le=65_536)
+
+
+class NewProviderBody(ProviderDefinitionBody):
+    """``POST /providers/definitions``."""
+
+    id: str = Field(min_length=1, max_length=32)
 
 
 class PolicyBody(_Body):

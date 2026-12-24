@@ -692,6 +692,11 @@ export interface ProviderInfo {
   retention_note?: string;
   terms?: { operator: string | null; aggregator: boolean; verified: boolean | null; docs_url: string | null; checked: string | null };
   key_ref_status?: { ref: string; state: string; present: boolean }[];
+  /** False when an operator switched it off. */
+  enabled?: boolean;
+  zero_retention?: boolean;
+  /** The operator's rate card in US dollars per million tokens. */
+  prices?: { input_per_mtok: number; output_per_mtok: number } | null;
   /** The organisation saved a key of its own for this provider; `error` when it does not open. */
   sealed_key?: "set" | "error" | null;
 }
@@ -704,6 +709,108 @@ export interface ProviderTestResult {
   message: string;
   /** What to change, when the check failed for a reason the server knows. */
   hint?: string | null;
+  /** The stored check, which leads to its egress ledger entries. */
+  check_id?: string;
+  at?: string;
+}
+
+export interface ConformanceCheck {
+  id: string;
+  status: "passed" | "failed" | "skipped";
+  reason: string | null;
+}
+
+/** A stored health check or conformance run of the organisation. */
+export interface ProviderCheck {
+  id: string;
+  provider: string;
+  kind: "health" | "conformance";
+  ok: boolean;
+  at: string;
+  by: string;
+  model: string | null;
+  latency_ms: number | null;
+  message?: string;
+  hint?: string | null;
+  passed?: number;
+  failed?: number;
+  skipped?: number;
+  checks?: ConformanceCheck[];
+}
+
+/** One egress ledger entry of a check; the payload is the constant synthetic text. */
+export interface CheckLedgerEntry {
+  seq: number;
+  at: string;
+  provider: string;
+  model: string;
+  outcome: string;
+  block_code: string | null;
+  level: string;
+  tokens_prompt: number;
+  tokens_completion: number | null;
+  payload_hash: string;
+  entry_hash: string;
+  prev_hash: string;
+  payload: string | null;
+}
+
+/** Which provider a scan uses, as the server would choose it now. */
+export interface ProviderSelection {
+  default: { provider: string; name: string; reason: string | null };
+  auto: {
+    provider: string;
+    name: string;
+    fallback: string | null;
+    tried: { provider: string; name: string; state: "chosen" | "usable" | "skipped"; reason: string | null }[];
+  };
+  allow_remote: boolean;
+  require_zero_retention: boolean;
+}
+
+export interface ProviderTerms {
+  operator: string;
+  hosting: "self" | "vendor" | "aggregator";
+  retention_days?: number | null;
+  training: "no" | "depends" | "unknown";
+  note?: string | null;
+  docs_url?: string | null;
+  checked?: string | null;
+}
+
+/** What an operator writes about a provider: a hosted service, or a protocol and an address. */
+export interface ProviderDefinitionBody {
+  preset?: string | null;
+  wire?: string | null;
+  endpoint?: string | null;
+  allow_insecure_http?: boolean;
+  azure_deployment?: string | null;
+  api_version?: string | null;
+  model: string;
+  enabled: boolean;
+  key?: string | null;
+  trust_tier: "local" | "private" | "public";
+  zero_retention: boolean;
+  terms?: ProviderTerms | null;
+  price_input_per_mtok?: number | null;
+  price_output_per_mtok?: number | null;
+  max_output_tokens?: number | null;
+}
+
+export interface ProviderDefinition extends ProviderDefinitionBody {
+  id: string;
+  in_use: boolean;
+  key_variable: string;
+  updated_at: string | null;
+  updated_by: string | null;
+}
+
+export interface ProviderFormOptions {
+  presets: { id: string; name: string; endpoint: string; model: string | null; key_refs: string[] }[];
+  wires: { id: string; keyless: boolean }[];
+  allowed_hosts: string[];
+  allowlist_key: string;
+  key_refs: string[];
 }
 
 export interface Settings {
@@ -893,7 +1000,7 @@ export interface Inventory {
 export interface ProviderUsage {
   month: string;
   source?: string;
-  usage: { provider: string; month: string; models?: string[]; requests: number; input_tokens: number; output_tokens: number; blocked?: number; recorded?: number; scans?: number }[];
+  usage: { provider: string; month: string; models?: string[]; requests: number; input_tokens: number; output_tokens: number; blocked?: number; recorded?: number; scans?: number; /** At the rate card configured now; null without one. */ cost_usd?: number | null }[];
 }
 
 export interface SystemHealth {

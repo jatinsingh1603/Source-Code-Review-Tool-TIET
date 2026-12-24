@@ -24,6 +24,7 @@ from codekavach.config import Settings
 from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, BudgetSettings
 from codekavach.config.paths import ensure_state_dir, user_config_dir
+from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.notices import CLIENT_NOT_ACCEPTED
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.llm.lifecycle import ManagedSession
@@ -131,13 +132,17 @@ def probe_state_dir(env: dict[str, str] | None = None) -> Path:
 
 @contextmanager
 def _session(
-    settings: Settings, consent: ConsentDecision | None, state_dir: Path, project_root: Path | None
+    settings: Settings,
+    consent: ConsentDecision | None,
+    state_dir: Path,
+    project_root: Path | None,
+    scan_id: str,
 ) -> Iterator[EgressSession]:
     with EgressSession(
         settings=settings,
         state_dir=state_dir,
         vault=_NoOriginals(),
-        scan_id=probe_scan_id(),
+        scan_id=scan_id,
         consent=consent,
         project_root=project_root,
     ) as session:
@@ -160,11 +165,12 @@ def _in_clear(settings: Settings) -> Settings:
     return settings.model_copy(update={"privacy": privacy})
 
 
-def _dispatch(
+def _dispatch(  # noqa: PLR0917 - one exchange's context
     settings: Settings,
     consent: ConsentDecision | None,
     state_dir: Path | None,
     project_root: Path | None,
+    scan_id: str,
     send: Callable[[EgressSession], Dispatch],
 ) -> Dispatch:
     """Run ``send`` in a session on the project's ledger, or on the probe ledger.
@@ -174,11 +180,12 @@ def _dispatch(
     """
     if state_dir is not None:
         try:
-            with _session(settings, consent, state_dir, project_root) as session:
+            with _session(settings, consent, state_dir, project_root, scan_id) as session:
                 return send(session)
         except LedgerError:
             pass
-    with _session(_in_clear(settings), consent, probe_state_dir(), project_root) as session:
+    fallback = probe_state_dir()
+    with _session(_in_clear(settings), consent, fallback, project_root, scan_id) as session:
         return send(session)
 
 
@@ -206,8 +213,13 @@ def exchange_probe(
     state_dir: Path | None = None,
     project_root: Path | None = None,
     limits: BudgetSettings | None = None,
+    payload: SanitisedPayload | None = None,
+    scan_id: str | None = None,
 ) -> ProbeExchange:
     """Send the constant probe payload to ``provider_id`` through the egress session.
+
+    ``payload`` is another constant of ``codekavach.privacy.egress.probe``. ``scan_id`` is the id
+    the ledger entries are written under, for a caller that shows them afterwards.
 
     Raises:
         ProviderError: the provider is not configured or its adapter cannot be built.
@@ -218,7 +230,7 @@ def exchange_probe(
     chosen = model or settings.llm.model or configured.model
     provider = build_provider(provider_id, configured, model=chosen, llm=settings.llm)
     task = TriageTask()
-    payload = probe_payload()
+    payload = payload or probe_payload()
     request = provider.prepare(task, payload)
     static = task.static_text(payload)
     effective = _with_timeout(settings, timeout)
@@ -241,7 +253,9 @@ def exchange_probe(
             static_text=static,
         )
 
-    result = _dispatch(effective, consent, state_dir, project_root, send)
+    result = _dispatch(
+        effective, consent, state_dir, project_root, scan_id or probe_scan_id(), send
+    )
     latency = round((time.monotonic() - started) * 1000)
     return ProbeExchange(provider, request, result, latency)
 
@@ -257,6 +271,7 @@ def probe_provider(
     state_dir: Path | None = None,
     project_root: Path | None = None,
     limits: BudgetSettings | None = None,
+    scan_id: str | None = None,
 ) -> ProbeOutcome:
     """Send the constant probe to ``provider_id`` and report what happened.
 
@@ -278,10 +293,19 @@ def probe_provider(
             state_dir=state_dir,
             project_root=project_root,
             limits=limits,
+            scan_id=scan_id,
         )
     except ProviderError as error:
         reason = "unauthorised" if error.reason == "api_key_not_available" else "bad_response"
         return ProbeOutcome(False, provider_id, kind, chosen, reason_code=reason)
+    return outcome_of(sent, provider_id, settings, structured=structured)
+
+
+def outcome_of(
+    sent: ProbeExchange, provider_id: str, settings: Settings, *, structured: bool = False
+) -> ProbeOutcome:
+    """What one exchange says about ``provider_id``, in reason codes and counts."""
+    kind = settings.llm.providers[provider_id].kind.value
     provider, request, result, latency = sent.provider, sent.request, sent.result, sent.latency_ms
     seq = result.ledger_seq
     if result.kind == "blocked" or result.error_kind == "refused":

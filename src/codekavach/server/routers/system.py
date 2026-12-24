@@ -22,7 +22,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import func, select
 
 import codekavach
+from codekavach.config import ConfigError
 from codekavach.core.log import get_logger
+from codekavach.llm.budget import Prices, prices_for
 from codekavach.server import audit
 from codekavach.server.auth.dependencies import (
     Principal,
@@ -37,8 +39,9 @@ from codekavach.server.db.tenancy import DEFAULT_TENANT, visible, where_visible
 from codekavach.server.errors import ApiError, not_found
 from codekavach.server.insights import also_reported_by, merged_engines, mttr, trends, whole_project
 from codekavach.server.key_refs import KeyRefNotAllowedError, public_ref
-from codekavach.server.provider_keys import described, load_server_settings, opened, states
-from codekavach.server.providers import list_providers, test_provider
+from codekavach.server.provider_checks import check_health
+from codekavach.server.provider_keys import described, load_server_settings, states
+from codekavach.server.providers import list_providers
 from codekavach.server.rbac import Permission
 from codekavach.server.results import SEVERITY_ORDER
 from codekavach.server.schemas import PolicyBody, ProviderTestBody, SettingsBody
@@ -497,11 +500,33 @@ def _scan_usage(state: ServerState, row: ScanRow) -> list[dict[str, Any]]:
     return rows
 
 
-@router.get("/providers/usage", dependencies=[Depends(require(Permission.ledger_read))])
+def _rate_cards(state: ServerState, tenant_id: str) -> dict[str, Prices]:
+    """The prices of each provider as configured now; none when the configuration is invalid."""
+    try:
+        configured = _server_settings(state, tenant_id).llm.providers
+    except ConfigError:
+        return {}
+    return {name: prices_for(provider) for name, provider in configured.items()}
+
+
+def _cost(prices: Prices | None, counter: Counter[str]) -> float | None:
+    if prices is None:
+        return None
+    cost = prices.cost(counter["input_tokens"], counter["output_tokens"])
+    return None if cost is None else round(cost, 4)
+
+
+@router.get("/providers/usage")
 def provider_usage(
-    state: StateDep, session: SessionDep, month: str | None = None
+    state: StateDep,
+    session: SessionDep,
+    month: str | None = None,
+    principal: Principal = Depends(require(Permission.ledger_read)),
 ) -> dict[str, Any]:
-    """Requests and tokens per provider and month, from the organisation's egress ledgers."""
+    """Requests, tokens and cost per provider and month, from the organisation's egress ledgers.
+
+    ``cost_usd`` applies the prices configured now and is null for a provider without them.
+    """
     if month is not None and not re.fullmatch(r"\d{4}-\d{2}", month):
         raise ApiError(400, "invalid_month", "give the month as YYYY-MM")
     totals: dict[tuple[str, str], Counter[str]] = {}
@@ -517,6 +542,7 @@ def provider_usage(
                 counter[name] += int(item.get(name, 0))
             counter["scans"] += 1
             models.setdefault(key, set()).add(str(item["model"]))
+    cards = _rate_cards(state, principal.tenant_id)
     return {
         "month": month,
         "source": "egress ledgers of the completed scans; tokens are estimates when the "
@@ -524,7 +550,8 @@ def provider_usage(
         "usage": [
             {"provider": provider, "month": item_month, "models": sorted(models[(provider,
              item_month)]), **{name: counter.get(name, 0) for name in (
-                "requests", "input_tokens", "output_tokens", "blocked", "recorded", "scans")}}
+                "requests", "input_tokens", "output_tokens", "blocked", "recorded", "scans")},
+             "cost_usd": _cost(cards.get(provider), counter)}
             for (provider, item_month), counter in sorted(totals.items())
         ],
     }  # fmt: skip
@@ -541,9 +568,8 @@ def provider_test(
 ) -> dict[str, Any]:
     """Probe a provider with a constant synthetic payload: reachability, latency and model."""
     chosen = (body.model if body is not None else None) or model
-    with opened(state, principal.tenant_id, state.provider_overrides()) as live:
-        settings = load_server_settings(state, live)
-        result = test_provider(provider_id, settings, chosen, state.config.home_dir / "probes")
+    result = check_health(state, tenant_id=principal.tenant_id, provider_id=provider_id,
+                          model=chosen, actor=principal.username)  # fmt: skip
     audit.record(state.db, actor=principal.username, action="provider.test",
                  resource=provider_id, client=client_of(request),
                  outcome="allowed" if result["ok"] else "failed")  # fmt: skip

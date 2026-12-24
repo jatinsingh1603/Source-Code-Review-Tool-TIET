@@ -19,7 +19,7 @@ from codekavach.core.log import get_logger
 
 if TYPE_CHECKING:
     from codekavach.config import Settings
-    from codekavach.config.models.llm import ProviderSettings
+    from codekavach.config.models.llm import LLMSettings, ProviderSettings
 
 _log = get_logger("codekavach.server.providers")
 
@@ -114,6 +114,12 @@ def _capabilities(adapter: Any) -> dict[str, Any]:
     return result
 
 
+def _prices(provider: "ProviderSettings") -> dict[str, float] | None:
+    """The operator's rate card, in US dollars per million tokens."""
+    found = provider.prices
+    return None if found is None else {"input_per_mtok": found[0], "output_per_mtok": found[1]}
+
+
 def _endpoint_hint(
     provider_id: str, provider: "ProviderSettings", settings: "Settings"
 ) -> str | None:
@@ -164,9 +170,8 @@ def list_providers(
         for ref in refs:
             found = key_state(ref)
             states.append({"ref": ref, "state": found, "present": found == "set"})
-        configured = provider_id in enabled and (
-            own_key == "set" if own_key else not refs or any(item["present"] for item in states)
-        )
+        has_key = own_key == "set" if own_key else not refs or any(i["present"] for i in states)
+        configured = provider_id in enabled and provider.enabled and has_key
         model = provider.model or settings.llm.model
         adapter = adapters.get(kind)
         note, terms = describe_provider(provider_id, provider, settings)
@@ -196,6 +201,8 @@ def list_providers(
                 "min_level": str(settings.privacy.floor_for_tier(
                     provider.effective_trust_tier).value),
                 "capabilities": _capabilities(adapter),
+                "zero_retention": provider.retains_nothing,
+                "prices": _prices(provider),
                 "retention_note": note,
                 "terms": terms,
             }
@@ -203,10 +210,77 @@ def list_providers(
     return rows
 
 
+def _reason(llm: "LLMSettings", provider_id: str) -> str | None:
+    """Why a scan that names ``provider_id`` could not use it, or ``None`` when it can."""
+    from codekavach.config.models.llm import key_available  # noqa: PLC0415
+
+    provider = llm.providers.get(provider_id)
+    if provider is None:
+        return "provider_not_configured"
+    rules = (
+        (not provider.enabled, "disabled"),
+        (not llm.permits_command(provider), "command_providers_not_allowed"),
+        (provider.is_remote and not llm.allow_remote, "remote_not_allowed"),
+        (
+            llm.require_zero_retention and not provider.retains_nothing,
+            "zero_retention_required",
+        ),
+        (not key_available(provider), "no_key_available"),
+    )
+    return next((reason for applies, reason in rules if applies), None)
+
+
+def selection(settings: "Settings", default: str | None) -> dict[str, Any]:
+    """Which provider a scan uses, worked out by the same code that chooses it for a scan.
+
+    ``default`` is what a scan uses that names no provider. ``auto`` lists the providers it tries,
+    in order, each ``chosen``, ``usable`` or ``skipped`` with a reason code; ``fallback`` says why
+    it ends at the offline provider when none can be used.
+    """
+    from codekavach.config.models.llm import (  # noqa: PLC0415
+        AUTO,
+        BUILTIN_PROVIDERS,
+        MOCK,
+    )
+
+    llm = settings.llm.model_copy(update={"default_provider": AUTO})
+    chosen, _provider, fallback = llm.select_provider()
+    skipped = dict(llm.passed_over())
+    tried = []
+    for provider_id, provider in llm.providers.items():
+        kind = provider.kind.value
+        implicit = provider_id in BUILTIN_PROVIDERS and provider.preset == provider_id
+        if kind in {"mock", "replay"} or not provider.enabled or implicit:
+            continue
+        reason = skipped.get(provider_id)
+        state = "chosen" if provider_id == chosen else "skipped" if reason else "usable"
+        tried.append({"provider": provider_id, "name": NAMES.get(provider_id, provider_id),
+                      "state": state, "reason": reason})  # fmt: skip
+    named = default or MOCK
+    return {
+        "default": {
+            "provider": named,
+            "name": NAMES.get(named, named),
+            "reason": fallback if named == AUTO else _reason(llm, named),
+        },
+        "auto": {"provider": chosen, "name": NAMES.get(chosen, chosen), "fallback": fallback,
+                 "tried": tried},
+        "allow_remote": llm.allow_remote,
+        "require_zero_retention": llm.require_zero_retention,
+    }  # fmt: skip
+
+
 def test_provider(
-    provider_id: str, settings: "Settings", model: str | None, state_dir: Path | None = None
+    provider_id: str,
+    settings: "Settings",
+    model: str | None,
+    state_dir: Path | None = None,
+    ledger_id: str | None = None,
 ) -> dict[str, Any]:
-    """Probe ``provider_id``: ``{ok, latency_ms, model, message, hint}``."""
+    """Probe ``provider_id``: ``{ok, latency_ms, model, message, hint}``.
+
+    The ledger entries of the probe are written under ``ledger_id`` when one is given.
+    """
     provider = settings.llm.providers.get(provider_id)
     if provider is None:
         return {"ok": False, "latency_ms": 0, "model": model, "message": "provider_not_configured"}
@@ -219,6 +293,8 @@ def test_provider(
     except ImportError:
         return {"ok": False, "latency_ms": 0, "model": chosen, "message": "backend_unavailable"}
     offered: dict[str, Any] = {"model": chosen, "timeout": 60.0, "structured": False}
+    if ledger_id is not None:
+        offered["scan_id"] = ledger_id
     if state_dir is not None:
         state_dir.mkdir(parents=True, exist_ok=True)
         offered["state_dir"] = state_dir

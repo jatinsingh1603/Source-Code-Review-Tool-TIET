@@ -57,6 +57,7 @@ def _api_router() -> APIRouter:
         platform,
         privacy,
         projects,
+        providers,
         sarif,
         scans,
         system,
@@ -64,6 +65,7 @@ def _api_router() -> APIRouter:
 
     router = APIRouter(prefix=API_PREFIX)
     modules = (
+        providers,  # first: /providers/definitions/{id} before /providers/{id}/key
         system, platform, privacy, evaluation, auth, google_auth, admin, me, projects, scans,
         findings, finding_review, oidc_auth, sarif,
     )  # fmt: skip

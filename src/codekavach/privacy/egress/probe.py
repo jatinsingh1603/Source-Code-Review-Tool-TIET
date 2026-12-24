@@ -21,6 +21,14 @@ PROBE_SNIPPET: Final = (
     "    value = request.args.get('q')\n"
     "    return 'Hello, ' + escape(value)\n"
 )
+# The same shape in the stand-in names a scan sends, for the round-trip check of a conformance run:
+# an answer may name only what is in here.
+STAND_IN_SNIPPET: Final = (
+    "def fn_1(param_1):\n"
+    "    var_1 = param_1.args.get('q')\n"
+    "    var_2 = fn_2(var_1)\n"
+    "    return cls_1.execute('SELECT 1 WHERE q = ' + var_2)\n"
+)
 PROBE_RULE: Final = "CK-PROBE-001"
 
 
@@ -29,14 +37,23 @@ def probe_scan_id() -> str:
     return new_scan_id()
 
 
-def probe_payload() -> SanitisedPayload:
-    """A fresh payload around ``PROBE_SNIPPET``; its hash is constant, its ids are new."""
+def _payload(snippet: str, cwe: int, sink_family: str) -> SanitisedPayload:
     return SanitisedPayload(
         id=new_payload_id(),
         candidate_id=new_candidate_id(),
         slice_id=None,
-        text=SanitisedText(PROBE_SNIPPET),
+        text=SanitisedText(snippet),
         level=PrivacyLevel.L4,
-        payload_hash=sha256_hex(PROBE_SNIPPET),
-        facts=PayloadFacts(rule=PROBE_RULE, cwe=(79,), sink_family="xss", strategy="probe"),
+        payload_hash=sha256_hex(snippet),
+        facts=PayloadFacts(rule=PROBE_RULE, cwe=(cwe,), sink_family=sink_family, strategy="probe"),
     )
+
+
+def probe_payload() -> SanitisedPayload:
+    """A fresh payload around ``PROBE_SNIPPET``; its hash is constant, its ids are new."""
+    return _payload(PROBE_SNIPPET, 79, "xss")
+
+
+def stand_in_payload() -> SanitisedPayload:
+    """A fresh payload around ``STAND_IN_SNIPPET``, whose names are pseudonyms already."""
+    return _payload(STAND_IN_SNIPPET, 89, "sql")

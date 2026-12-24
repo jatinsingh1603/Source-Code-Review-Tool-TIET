@@ -1,10 +1,22 @@
 import { useMemo, useState } from "react";
 import { t } from "@/i18n";
-import { useOptional, useProviders, useScans, useSettings, useTestProvider } from "@/api/queries";
+import {
+  useOptional,
+  useProviderChecks,
+  useProviderDefinitions,
+  useProviders,
+  useScans,
+  useSettings,
+  useTestProvider,
+} from "@/api/queries";
 import { endpoints } from "@/api/endpoints";
-import type { ProviderInfo, ProviderTestResult } from "@/api/types";
+import type { ProviderCheck, ProviderDefinition, ProviderInfo, ProviderTestResult } from "@/api/types";
 import { useSession } from "@/app/session";
-import { fmtInt } from "@/lib/display";
+import { fmtInt, fmtLong } from "@/lib/display";
+import { CheckLedgerDialog } from "@/components/CheckLedgerDialog";
+import { ConformanceTable } from "@/components/ConformanceTable";
+import { ProviderDialog } from "@/components/ProviderDialog";
+import { SelectionRules } from "@/components/SelectionRules";
 import { Button, Content, Empty, ErrorBanner, PageHeader, Skeleton, StatusDot, useToast } from "@/components/ui";
 
 const CAP_LABEL: Record<string, string> = {
@@ -28,6 +40,15 @@ function caps(p: ProviderInfo): string[] {
     .map(([k]) => CAP_LABEL[k]!);
 }
 
+/** What the provider costs: nothing, your hardware, your rate card, or not known yet. */
+function cost(p: ProviderInfo): string {
+  if (p.kind === "mock" || p.kind === "replay") return t("providersPage.cost_none");
+  if (p.prices) {
+    return t("providersPage.rate_card", { input: p.prices.input_per_mtok, output: p.prices.output_per_mtok });
+  }
+  return p.local ? t("providersPage.cost_your_hardware") : t("providersPage.no_rate_card");
+}
+
 /** Providers (SCREENS.md §14): configured LLM providers, health and usage. */
 export default function ProvidersPage() {
   const q = useProviders();
@@ -36,6 +57,17 @@ export default function ProvidersPage() {
   const test = useTestProvider();
   const toast = useToast();
   const { can } = useSession();
+  const operator = can("settings:write");
+  const checks = useProviderChecks().data;
+  const definitions = useProviderDefinitions(operator).data;
+  // Without a card of their own these could not be changed or deleted.
+  const unused = (definitions ?? []).filter((d) => !d.in_use);
+  const [editing, setEditing] = useState<ProviderDefinition | "new" | null>(null);
+  const [ledgerOf, setLedgerOf] = useState<ProviderCheck | null>(null);
+  const lastHealth = useMemo(
+    () => new Map((checks ?? []).filter((c) => c.kind === "health").map((c) => [c.provider, c])),
+    [checks],
+  );
   const [health, setHealth] = useState<Record<string, ProviderTestResult | "running">>({});
 
   const runAll = async () => {
@@ -83,6 +115,11 @@ export default function ProvidersPage() {
             >
               Run health checks
             </Button>
+            {operator && (
+              <Button variant="primary" onClick={() => setEditing("new")}>
+                {t("providersPage.add_provider")}
+              </Button>
+            )}
           </>
         }
       />
@@ -95,7 +132,17 @@ export default function ProvidersPage() {
               </div>
             ))
           : (q.data ?? []).map((p) => {
-              const h = health[p.id];
+              const stored = lastHealth.get(p.id);
+              const h: ProviderTestResult | "running" | undefined =
+                health[p.id] ??
+                (stored && {
+                  ok: stored.ok,
+                  latency_ms: stored.latency_ms ?? 0,
+                  model: stored.model ?? "",
+                  message: stored.message ?? "",
+                  hint: stored.hint,
+                });
+              const definition = definitions?.find((d) => d.id === p.id && d.in_use);
               const st =
                 h === "running"
                   ? { tone: "acc" as const, label: "Checking" }
@@ -103,9 +150,11 @@ export default function ProvidersPage() {
                     ? h.ok
                       ? { tone: "ok" as const, label: `Healthy · ${h.latency_ms} ms` }
                       : { tone: "warn" as const, label: "Unreachable" }
-                    : !p.configured
-                      ? { tone: "bad" as const, label: p.sealed_key === "error" ? "Key unreadable" : p.key_refs?.length ? "Key missing" : "Not configured" }
-                      : { tone: "neutral" as const, label: "Not checked" };
+                    : p.enabled === false
+                      ? { tone: "neutral" as const, label: t("providersPage.switched_off") }
+                      : !p.configured
+                        ? { tone: "bad" as const, label: p.sealed_key === "error" ? "Key unreadable" : p.key_refs?.length ? "Key missing" : "Not configured" }
+                        : { tone: "neutral" as const, label: "Not checked" };
               return (
                 <div key={p.id} className="card stack">
                   <div className="row between">
@@ -185,50 +234,51 @@ export default function ProvidersPage() {
                       </>
                     )}
                     <dt>{t("providersPage.cost")}</dt>
-                    <dd className={p.local ? undefined : "faint"}>{p.kind === "mock" || p.kind === "replay" ? "None" : p.local ? "Your hardware" : "Not tracked in this build"}</dd>
+                    <dd className={p.local || p.prices ? undefined : "faint"}>{cost(p)}</dd>
+                    {stored && (
+                      <>
+                        <dt>{t("providersPage.last_check")}</dt>
+                        <dd>
+                          {t("providersPage.checked_by", { time: fmtLong(stored.at), user: stored.by })}{" "}
+                          {can("privacy:read") && (
+                            <button type="button" className="more" onClick={() => setLedgerOf(stored)}>
+                              {t("providersPage.ledger_entry")}
+                            </button>
+                          )}
+                        </dd>
+                      </>
+                    )}
                   </dl>
+                  {definition && (
+                    <div className="row">
+                      <Button size="sm" aria-label={t("providersPage.edit_named", { name: p.name })} onClick={() => setEditing(definition)}>
+                        {t("providersPage.edit")}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               );
             })}
       </section>
+      {unused.length > 0 && (
+        <section className="card stack" aria-label={t("providersPage.unused_title")}>
+          <div>
+            <h2>{t("providersPage.unused_title")}</h2>
+            <p className="sub">{t("providersPage.unused_help")}</p>
+          </div>
+          {unused.map((d) => (
+            <div key={d.id} className="row between">
+              <span className="mono sm">{d.id}</span>
+              <Button size="sm" aria-label={t("providersPage.edit_named", { name: d.id })} onClick={() => setEditing(d)}>
+                {t("providersPage.edit")}
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="g g-2">
-        <div className="card">
-          <div className="card-h">
-            <div>
-              <h2>{t("providersPage.auto_selection_rules")}</h2>
-              <p className="sub">{t("providersPage.evaluated_top_to_bottom_for")}</p>
-            </div>
-          </div>
-          <div className="tbl-wrap" style={{ border: 0 }}>
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>{t("providersPage.when")}</th>
-                  <th>{t("providersPage.use")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td className="mono">1</td>
-                  <td className="sm">{t("providersPage.level_is_l0")}</td>
-                  <td className="sm">{t("providersPage.no_model_local_engines_only")}</td>
-                </tr>
-                <tr>
-                  <td className="mono">2</td>
-                  <td className="sm">{t("providersPage.level_below_the_provider_s")}</td>
-                  <td className="sm">{t("providersPage.not_allowed_choose_a_stricter")}</td>
-                </tr>
-                <tr>
-                  <td className="mono">3</td>
-                  <td className="sm">{t("providersPage.otherwise")}</td>
-                  <td className="sm">{q.data?.find((p) => p.id === settings?.default_provider)?.name ?? "Default provider"}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <SelectionRules />
         <div className="card">
           <div className="card-h">
             <div>
@@ -259,6 +309,9 @@ export default function ProvidersPage() {
                       </span>
                       <span className="mono">
                         {fmtInt(u.input_tokens)} · {fmtInt(u.output_tokens)}
+                        {u.cost_usd !== null && u.cost_usd !== undefined && (
+                          <span className="faint"> · {t("providersPage.usd", { amount: u.cost_usd.toFixed(2) })}</span>
+                        )}
                       </span>
                     </div>
                     <div className="tokbar">
@@ -287,22 +340,20 @@ export default function ProvidersPage() {
             </div>
           )}
           <p className="xs faint" style={{ marginTop: 12 }}>
-            This build does not track provider costs; the token counts come from the egress ledger.
+            {t("providersPage.where_costs_come_from")}
           </p>
         </div>
       </section>
 
-      <section className="stack">
-        <div className="row">
-          <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("providersPage.conformance_tests")}</h2>
-          <span className="xs faint">{t("providersPage.schema_refusal_handling_pseudonym_round")}</span>
-        </div>
-        <div className="card">
-          <Empty title={t("providersPage.no_conformance_results_on_this")}>
-            Run <span className="mono">{t("providersPage.codekavach_providers_help")}</span> to test a provider from the command line.
-          </Empty>
-        </div>
-      </section>
+      <ConformanceTable providers={q.data ?? []} onLedger={setLedgerOf} />
+      {editing && <ProviderDialog definition={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {ledgerOf && (
+        <CheckLedgerDialog
+          check={ledgerOf}
+          name={q.data?.find((p) => p.id === ledgerOf.provider)?.name ?? ledgerOf.provider}
+          onClose={() => setLedgerOf(null)}
+        />
+      )}
     </Content>
   );
 }

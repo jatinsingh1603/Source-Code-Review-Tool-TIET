@@ -73,6 +73,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0028](0028-access-control-is-analysed-on-its-own.md) | Who may call a route is decided from the guards of the whole project | Proposed | 2026-12-24 | | #235 |
 | [0029](0029-a-change-cannot-silence-its-own-findings.md) | A change cannot silence its own findings | Proposed | 2026-12-24 | | #240 |
 | [0030](0030-a-change-is-judged-by-its-base.md) | A change is judged by its base | Proposed | 2026-12-24 | | #240, #276 |
+| [0031](0031-providers-added-on-the-dashboard.md) | A provider added on the dashboard stays inside the machine's allow-list | Proposed | 2026-12-24 | | #273 |
 
 ### Amendment records
 

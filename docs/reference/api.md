@@ -169,9 +169,10 @@ records and ledger entries are gone answers `409 scan_records_missing`.
 | `scope.scan_ids` | The scans counted. |
 
 `GET /providers/usage?month=YYYY-MM` (L): `{month, source, usage: [{provider, month, models,
-requests, input_tokens, output_tokens, blocked, recorded, scans}]}` summed from the egress
-ledgers of completed scans (cached per scan in its workspace). Token counts are the ledger's,
-estimated where the provider reported none.
+requests, input_tokens, output_tokens, blocked, recorded, scans, cost_usd}]}` summed from
+the egress ledgers of completed scans (cached per scan in its workspace). Token counts are the
+ledger's, estimated where the provider reported none. `cost_usd` applies the prices configured now
+and is null for a provider without them.
 
 ## Engines, inventory, health and invariants
 
@@ -243,7 +244,36 @@ such a provider lists no key reference, because none is used), and `key_ref_stat
 `state` is `set`, `not-set`, `backend-unavailable` or `error`; only references and their state
 are returned, not key values. Anyone but a server operator reads the variables that this page documents
 for the provider; any other reference (a file, a keyring entry, a variable of the operator's choosing)
-is shown as `set by the operator`.
+is shown as `set by the operator`. `enabled`, `zero_retention` and `prices`
+(`{input_per_mtok, output_per_mtok}` in US dollars, or null) are those of the configuration.
+
+| Method and path | Role | Response |
+|---|---|---|
+| `GET /providers/selection` | R | Which provider a scan would use now: `default` (`{provider, name, reason}`, for a scan that names none), `auto` (`{provider, name, fallback, tried: [{provider, name, state, reason}]}`, where `state` is `chosen`, `usable` or `skipped`), `allow_remote`, `require_zero_retention`. |
+| `GET /providers/checks` | R | The last health check and the last conformance run of each provider, for the caller's organisation: `[{id, provider, kind, ok, at, by, model, latency_ms, ...}]`. |
+| `GET /providers/checks/{id}/ledger` | L | The egress ledger entries of one check: `[{seq, at, outcome, block_code, level, tokens_prompt, tokens_completion, payload_hash, entry_hash, prev_hash, payload}]`. The payload is the constant synthetic text. |
+| `POST /providers/{id}/test` | T | The health check. Also returns `check_id`. |
+| `POST /providers/{id}/conformance` | T | Ask two constant questions, at most four requests, and measure the answers: `{passed, failed, skipped, checks: [{id, status, reason}]}`. |
+| `GET /providers/definitions`, `GET /providers/definitions/options` | O | The providers added on the dashboard; the services, protocols, hosts and key references a definition may name. |
+| `POST /providers/definitions` | O | Add a provider for every organisation: `{id, preset}` or `{id, wire, endpoint}`, with `model`, and optionally `key`, `trust_tier`, `zero_retention`, `terms`, `price_input_per_mtok`, `price_output_per_mtok`, `max_output_tokens`, `enabled`, `allow_insecure_http`, `azure_deployment`, `api_version`. |
+| `PUT /providers/definitions/{id}`, `DELETE /providers/definitions/{id}` | O | Replace or delete one; `keys_deleted` counts the organisations' keys that went with it. |
+
+T is `provider:test` (developer and above); O is a server operator. `wire` is `openai-chat`,
+`openai-responses`, `anthropic-messages`, `gemini-generate-content`, `ollama-chat` or `azure-openai`.
+`key` is an `env:`, `file:` or `keyring:` reference that the server allows, or `none`; left out, it is
+the variable `CODEKAVACH_PROVIDER_<ID>_API_KEY`. The host of `endpoint` must be on
+`privacy.egress.provider_host_allowlist`, else `400 endpoint_not_allowed` with a hint that names the
+host ([ADR-0031](../adr/0031-providers-added-on-the-dashboard.md)). A provider that is the server's
+default is neither deleted nor switched off (`409 provider_in_use`).
+
+| Conformance check | Passes when |
+|---|---|
+| `consent` | without consent the guard sends nothing to it (skipped for a local provider) |
+| `answers` | it accepts the request a scan sends |
+| `schema` | its answer has the shape that was asked for |
+| `fail_closed` | its own answer, cut in half, is refused |
+| `stand_ins` | its answer names no stand-in and cites no line that was not sent (skipped when it names nothing) |
+| `usage` | it reports the tokens it used (skipped when it does not) |
 
 ## Evaluation
 
@@ -382,9 +412,7 @@ These answer `501` with `{"error": {"code": "not_implemented"}}`:
 
 - `GET /auth/sso`: SAML sign-in. OpenID Connect sign-in is at `/auth/oidc/login` (see below).
 
-Not provided at all (no route): an anonymous demo session (the demo signs in with a local
-account), finding statuses beyond the five triage statuses ("In progress", "Triage"), SARIF
-import, a payload preview at other privacy levels, report history and the report builder, GitHub
-integration status and switches, VS Code and MCP status, adding a provider from the dashboard,
-provider auto-selection rules, conformance results and rate cards, vault rotation and purge from
-the dashboard, and `llm.temperature`.
+Not provided at all (no route): finding statuses beyond the five triage statuses ("In progress",
+"Triage"), a payload preview at a level at which no scan of the project covered the finding,
+switches for the GitHub integration, the status of VS Code and MCP clients, and rotation of a
+vault key.

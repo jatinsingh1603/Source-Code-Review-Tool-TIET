@@ -226,6 +226,14 @@ def _field_lines(
         yield f"# {_key(name)} = {_inline(defaults[name])}"
 
 
+def _entry_prose(entry: type[BaseModel] | None, prefix: str = "") -> Iterator[str]:
+    """One line per key of an example's entry, the keys of its own tables included."""
+    for name, field in entry.model_fields.items() if entry else ():
+        if field.description:
+            yield _prose(f"{prefix}{name}: {field.description}")
+        yield from _entry_prose(_model(field.annotation), f"{prefix}{name}.")
+
+
 def _example(name: str, field: FieldInfo, path: tuple[str, ...]) -> Iterator[str]:
     dotted = ".".join((*path, name))
     yield ""
@@ -234,10 +242,7 @@ def _example(name: str, field: FieldInfo, path: tuple[str, ...]) -> Iterator[str
     yield f"{EXAMPLE_BEGIN}{dotted}"
     if field.description:
         yield _prose(field.description)
-    entry = _entry_model(field.annotation)
-    for entry_name, entry_field in entry.model_fields.items() if entry else ():
-        if entry_field.description:
-            yield _prose(f"{entry_name}: {entry_field.description}")
+    yield from _entry_prose(_entry_model(field.annotation))
     yield from EXAMPLE_BLOCKS[dotted].rstrip("\n").split("\n")
     yield EXAMPLE_END
 

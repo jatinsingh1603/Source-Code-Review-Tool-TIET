@@ -41,6 +41,12 @@ export class ApiError extends Error {
     this.detail = detail;
     this.retryAfter = retryAfter;
   }
+
+  /** What the server says to change, when it knows (`error.hint` of its envelope). */
+  get hint(): string | null {
+    const error = (this.detail as { error?: { hint?: unknown } } | null | undefined)?.error;
+    return typeof error?.hint === "string" ? error.hint : null;
+  }
 }
 
 /** Turn any server error body into `{code, message}`. */

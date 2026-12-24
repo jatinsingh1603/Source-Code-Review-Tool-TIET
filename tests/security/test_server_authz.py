@@ -43,6 +43,7 @@ from codekavach.server.db.models import (
     FindingRow,
     Membership,
     Project,
+    ProviderCheck,
     SavedView,
     ScanRow,
     Tenant,
@@ -163,7 +164,8 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
     session.flush()
     ids = {"mark": mark, "org": tenant, "user": admin.id, "member": member.id,
            "project": f"prj_{mark}", "scan": f"scn_{mark}", "finding": f"fnd_{mark}",
-           "view": f"view_{mark}", "token": f"tok_{mark}", "provider": f"prov-{mark}"}  # fmt: skip
+           "view": f"view_{mark}", "token": f"tok_{mark}", "provider": f"prov-{mark}",
+           "check": f"chk_{mark}"}  # fmt: skip
     workspace = state.config.scans_dir / ids["scan"]
     paths = ScanPaths(workspace)
     paths.source.mkdir(parents=True)
@@ -201,6 +203,9 @@ def _seed(state: ServerState, session: Session, tenant: str, mark: str) -> dict[
     # A provider this organisation alone can use, because it alone saved a key for it.
     store_provider_key(session, tenant=org, provider_id="gemini", api_key="sk-victim-key",
                        server_key=state.server_key(), model=mark)  # fmt: skip
+    session.add(ProviderCheck(id=ids["check"], tenant_id=org.id, provider_id="gemini", ok=True,
+                              kind="health", result={"model": mark}, ledger_id=f"probe_{mark}",
+                              actor=admin.username))  # fmt: skip
     state.hub.log(ids["scan"]).append("log", {"level": "info", "message": mark})
     audit.record(state.db, actor=admin.username, action="project.create",
                  resource=ids["project"], tenant_id=column)  # fmt: skip
@@ -389,7 +394,7 @@ def test_public_routes_answer_without_a_token_and_name_nobody(server: Server, ru
 
 TABLES: Final = ("tenants", "users", "memberships", "api_tokens", "session_tokens", "projects",
                  "scans", "findings", "finding_events", "saved_views", "report_artefacts",
-                 "provider_configs", "settings", "jobs")  # fmt: skip
+                 "provider_configs", "provider_checks", "settings", "jobs")  # fmt: skip
 
 
 def _rows(server: Server) -> dict[str, list[str]]:
@@ -424,7 +429,7 @@ def _request(server: Server, caller: Caller, rule: Rule, probe: dict[str, Any],
     path = {"project_id": "{project}", "scan_id": "{scan}", "finding_id": "{finding}",
             "user_id": "{user}", "token_id": "{token}", "view_id": "{view}",
             "tenant_id": "{org}", "provider_id": "{provider}", "seq": "1", "fmt": "html",
-            "tool": "semgrep",
+            "tool": "semgrep", "check_id": "{check}",
             **(probe.get("path") or {})}  # fmt: skip
     url = _fill(re.sub(r"\{(\w+)\}", lambda m: str(path[m[1]]), rule.path), ids)
     options: dict[str, Any] = {"params": _fill(probe.get("query") or {}, ids)}

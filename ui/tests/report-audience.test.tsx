@@ -26,8 +26,8 @@ describe("the audience of a report", () => {
     });
     renderPage(<ReportsPage />, `/reports?scan=${scan.id}`);
     await screen.findByText("Detailed findings");
-    expect(screen.getByRole("button", { name: "Technical" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "SARIF" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Technical" })).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "SARIF" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Executive" }));
     await waitFor(() => expect(screen.queryByText("Detailed findings")).toBeNull());

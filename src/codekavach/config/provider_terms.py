@@ -16,14 +16,12 @@ the report all take their sentence from here.
 
 import fnmatch
 import os
-from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Final, Literal
-from urllib.parse import urlsplit
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 
 from codekavach.config.constants import MAX_CONFIG_BYTES
 from codekavach.config.errors import ConfigError, ConfigErrorCode
@@ -37,6 +35,7 @@ from codekavach.config.models.llm import (
     is_loopback_host,
 )
 from codekavach.config.models.root import Settings
+from codekavach.config.models.terms import ProviderTerms, TermsEntry
 from codekavach.config.toml_source import read_bounded_text
 from codekavach.core.models import TrustTier
 from codekavach.core.models.egress import RetentionBasis
@@ -46,47 +45,8 @@ TERMS_FILE_KEY: Final = "llm.provider_terms_file"
 NOT_VERIFIED: Final = "Terms not verified"
 _OFFLINE: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 
-Unknown = Literal["unknown"]
 
-
-class _Entry(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
-
-
-class ProviderTerms(_Entry):
-    """What one provider's own page said on the day it was read."""
-
-    operator: str = Field(min_length=1, max_length=120)
-    hosting: Literal["offline", "self", "vendor", "aggregator", "depends"]
-    hosts: tuple[str, ...] = ()
-    retention_days: int | Literal["depends"] | Unknown = "unknown"
-    training: Literal["no", "depends"] | Unknown = "unknown"
-    zero_retention: Literal["agreement", "self-service", "depends", "not-found"] | Unknown = (
-        "unknown"
-    )
-    zero_retention_exclusions: tuple[str, ...] = ()
-    note: str = Field(default="", max_length=600)
-    docs_url: str | None = Field(default=None, max_length=500)
-    checked: date | None = None
-
-    @model_validator(mode="after")
-    def _facts_have_a_date(self) -> "ProviderTerms":
-        facts = (self.retention_days, self.training, self.zero_retention)
-        if self.checked is None and any(fact != "unknown" for fact in facts):
-            raise ValueError("terms need the date they were checked")
-        if self.docs_url is not None and urlsplit(self.docs_url).scheme != "https":
-            raise ValueError("docs_url must be an https address")
-        if isinstance(self.retention_days, int) and self.retention_days < 0:
-            raise ValueError("retention_days must not be negative")
-        return self
-
-    @property
-    def aggregator(self) -> bool:
-        """Whether the provider passes payloads on to the vendor of the model."""
-        return self.hosting == "aggregator"
-
-
-class TermsDocument(_Entry):
+class TermsDocument(TermsEntry):
     """A terms file: entries by kind, by preset and, in an operator's file, by provider id."""
 
     schema_version: Literal[1]
@@ -190,11 +150,14 @@ def terms_of(
 ) -> ProviderTerms | None:
     """The terms that apply to ``provider``, or ``None`` when nobody has read any.
 
-    In order: the operator's entry for this provider id; an entry (the operator's first) that names
+    In order: the terms written on the provider itself (``llm.providers.<id>.terms``); the
+    operator's entry for this provider id; an entry (the operator's first) that names
     the host; the operator's entry for the kind; the shipped entry of a kind that names no hosts.
     An operator's entry that names no hosts replaces the shipped one for the hosts that one names.
     A kind whose entry names hosts is not used for another host.
     """
+    if provider.terms is not None:
+        return provider.terms
     documents = [item for item in (overrides, shipped_terms()) if item is not None]
     if overrides is not None and provider_id in overrides.providers:
         return overrides.providers[provider_id]
@@ -404,13 +367,11 @@ def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:
 
 
 def intermediary_without_tier(settings: Settings) -> list[str]:
-    """Providers the operator's file calls intermediaries and that count as local by address.
+    """Providers whose terms call them intermediaries and that count as local by address.
 
     An intermediary passes payloads on, so a loopback address says nothing about where they end.
     """
     overrides = overrides_of(settings)
-    if overrides is None:
-        return []
     return [
         provider_id
         for provider_id, provider in settings.llm.providers.items()
@@ -418,6 +379,7 @@ def intermediary_without_tier(settings: Settings) -> list[str]:
         and provider.trust_tier is None
         and provider.kind not in _OFFLINE | AGGREGATOR_KINDS
         and is_loopback_host(provider.host)
+        and (overrides is not None or provider.terms is not None)
         and (terms := terms_of(provider_id, provider, overrides)) is not None
         and terms.aggregator
     ]

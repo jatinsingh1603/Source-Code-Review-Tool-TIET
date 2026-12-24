@@ -63,6 +63,7 @@ from codekavach.config.models.base import (
     restricted,
     volatile,
 )
+from codekavach.config.models.terms import ProviderTerms
 from codekavach.core.models import TrustTier
 
 UNKNOWN_PROVIDER = "[CK-CFG-030]"
@@ -511,8 +512,8 @@ def builtin_hint(provider_id: str) -> str | None:
     )
 
 
-def _preset_key_ref(ref: str) -> str:
-    """A preset's ``env:NAME`` key reference, or ``file:PATH`` when only ``NAME_FILE`` is set.
+def key_ref_or_file(ref: str) -> str:
+    """An ``env:NAME`` key reference as it is, or ``file:PATH`` when only ``NAME_FILE`` is set.
 
     ``NAME_FILE`` names a file holding the key (the container secret-file convention), so a key
     never has to be exported into the environment.
@@ -656,6 +657,14 @@ class ProviderSettings(SectionModel):
         ),
         json_schema_extra=restricted(),
     )
+    terms: ProviderTerms | None = Field(
+        default=None,
+        description=(
+            "What this provider keeps and does with payloads, as you read it in your contract or "
+            "on its page. Replaces what the release and llm.provider_terms_file say."
+        ),
+        json_schema_extra=restricted(),
+    )
     region: str | None = Field(default=None, description="Cloud region (bedrock).")
     aws_profile: str | None = Field(
         default=None,
@@ -714,7 +723,7 @@ class ProviderSettings(SectionModel):
         if preset.model is not None:
             merged["model"] = preset.model
         if preset.api_key is not None:
-            merged["api_key"] = _preset_key_ref(preset.api_key)
+            merged["api_key"] = key_ref_or_file(preset.api_key)
         if preset.command:
             merged["command"] = list(preset.command)
         merged.update({key: item for key, item in value.items() if item is not None})

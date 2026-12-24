@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "22bbd2c0e13d9ddd244533160a583e783bbb32d30f4594e2eae3af49eee22eaf",
+  "fingerprint": "929f58171400c7a34f82eb8490bd18c380fefa22ec64a5f219b6ad4dd15c4f88",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -661,6 +661,12 @@
       "source": null
     },
     "llm.providers.mock.region": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.terms": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1882,6 +1888,7 @@
           "price_input_per_mtok": null,
           "price_output_per_mtok": null,
           "region": null,
+          "terms": null,
           "trust_tier": null,
           "zero_retention": false
         }

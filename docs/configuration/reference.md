@@ -282,6 +282,16 @@ Language models and their providers.
 | `llm.providers.*.api_key` | secret reference \| unset | unset |  | restricted | Secret reference to the API key. |
 | `llm.providers.*.trust_tier` | local \| private \| public \| unset | unset |  | restricted | Trust tier; derived from the kind and host when unset. |
 | `llm.providers.*.zero_retention` | bool | `false` |  | restricted | Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention. |
+| `llm.providers.*.terms.operator` | str | required |  | restricted | Who runs the service, as reports name it. |
+| `llm.providers.*.terms.hosting` | offline \| self \| vendor \| aggregator \| depends | required |  | restricted | Who holds the payloads; an aggregator passes them on to another vendor. |
+| `llm.providers.*.terms.hosts` | list[str] | `[]` |  | restricted | Hosts the entry applies to (terms file only). |
+| `llm.providers.*.terms.retention_days` | int \| depends \| unknown | `"unknown"` |  | restricted | Days that requests and answers are kept. |
+| `llm.providers.*.terms.training` | no \| depends \| unknown | `"unknown"` |  | restricted | Whether the provider trains on what it is sent. |
+| `llm.providers.*.terms.zero_retention` | agreement \| self-service \| depends \| not-found \| unknown | `"unknown"` |  | restricted | How zero retention can be had. |
+| `llm.providers.*.terms.zero_retention_exclusions` | list[str] | `[]` |  | restricted | What a zero-retention agreement does not cover. |
+| `llm.providers.*.terms.note` | str | `""` |  | restricted | One further sentence. |
+| `llm.providers.*.terms.docs_url` | str \| unset | unset |  | restricted | The page the facts were read from (https). |
+| `llm.providers.*.terms.checked` | date \| unset | unset |  | restricted | The day the page was read; needed to state any fact. |
 | `llm.providers.*.region` | str \| unset | unset |  | restricted | Cloud region (bedrock). |
 | `llm.providers.*.aws_profile` | str \| unset | unset |  | restricted | AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables. |
 | `llm.providers.*.azure_deployment` | str \| unset | unset |  | restricted | Deployment name (azure-openai). |

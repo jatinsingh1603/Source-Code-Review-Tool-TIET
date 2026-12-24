@@ -251,7 +251,9 @@ class ServerState:
         before = dict(current)
         current.update({key: value for key, value in values.items() if key in DEFAULT_SETTINGS})
         if refs:
-            usable = self._referenced_providers(current)
+            from codekavach.server.provider_definitions import entries  # noqa: PLC0415
+
+            usable = self._referenced_providers(current, entries(self))
             for provider_id in values["provider_key_refs"]:
                 if provider_id not in usable:
                     raise ProviderIncompleteError(provider_id)
@@ -267,9 +269,10 @@ class ServerState:
         return current
 
     def provider_overrides(self) -> dict[str, Any]:
-        """Configuration overrides that add the built-in provider presets and key references.
+        """Configuration overrides that add the providers and key references of the server.
 
-        The ``agentrouter`` preset is always offered; a key reference stored in the settings
+        The ``agentrouter`` preset is always offered, and so are the providers an operator added
+        on the dashboard (``provider_definitions``); a key reference stored in the settings
         (``provider_key_refs``) is applied to its provider when that provider is complete
         (``_referenced_providers``). Only references are stored.
         """
@@ -277,18 +280,24 @@ class ServerState:
             from codekavach.config.models.llm import AGENTROUTER  # noqa: PLC0415
         except ImportError:
             return {}
-        providers: dict[str, Any] = {AGENTROUTER: {"preset": AGENTROUTER}}
-        for provider_id, entry in self._referenced_providers(self.get_settings()).items():
+        from codekavach.server.provider_definitions import entries  # noqa: PLC0415
+
+        added = entries(self)
+        providers: dict[str, Any] = {AGENTROUTER: {"preset": AGENTROUTER}, **added}
+        for provider_id, entry in self._referenced_providers(self.get_settings(), added).items():
             providers.setdefault(provider_id, {}).update(entry)
         return {"llm": {"providers": providers}}
 
-    def _referenced_providers(self, values: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    def _referenced_providers(
+        self, values: dict[str, Any], added: dict[str, dict[str, Any]]
+    ) -> dict[str, dict[str, Any]]:
         """The configuration entry of each provider that ``provider_key_refs`` names a key for.
 
-        A provider the operator configured keeps its definition and takes the reference. Any other
-        comes from its preset, with the default model when it is the default provider. One that
-        still lacks a model or an address is left out: a single incomplete entry makes the whole
-        configuration invalid, and no scan of any organisation would start.
+        A provider the operator configured, or ``added`` on the dashboard, keeps its definition
+        and takes the reference. Any other comes from its preset, with the default model when it
+        is the default provider. One that still lacks a model or an address is left out: a single
+        incomplete entry makes the whole configuration invalid, and no scan of any organisation
+        would start.
         """
         from codekavach.config import ConfigError  # noqa: PLC0415
         from codekavach.config.models.llm import (  # noqa: PLC0415
@@ -306,7 +315,8 @@ class ServerState:
             if provider_id != AGENTROUTER:  # its preset is complete, and always offered
                 if configured is None:
                     try:
-                        configured = load_server_settings(self, {}).llm.providers
+                        overrides = {"llm": {"providers": added}} if added else {}
+                        configured = load_server_settings(self, overrides).llm.providers
                     except ConfigError:
                         configured = {}  # reported by the routes that need the configuration
                 if provider_id not in configured:

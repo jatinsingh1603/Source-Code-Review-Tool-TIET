@@ -2577,6 +2577,19 @@
           "description": "Cloud region (bedrock).",
           "title": "Region"
         },
+        "terms": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderTerms"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What this provider keeps and does with payloads, as you read it in your contract or on its page. Replaces what the release and llm.provider_terms_file say.",
+          "x-ck-restricted": true
+        },
         "trust_tier": {
           "anyOf": [
             {
@@ -2602,6 +2615,146 @@
         "kind"
       ],
       "title": "ProviderSettings",
+      "type": "object"
+    },
+    "ProviderTerms": {
+      "additionalProperties": false,
+      "description": "What one provider's own page said on the day it was read.",
+      "properties": {
+        "checked": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The day the page was read; needed to state any fact.",
+          "title": "Checked"
+        },
+        "docs_url": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The page the facts were read from (https).",
+          "title": "Docs Url"
+        },
+        "hosting": {
+          "description": "Who holds the payloads; an aggregator passes them on to another vendor.",
+          "enum": [
+            "offline",
+            "self",
+            "vendor",
+            "aggregator",
+            "depends"
+          ],
+          "title": "Hosting",
+          "type": "string"
+        },
+        "hosts": {
+          "default": [],
+          "description": "Hosts the entry applies to (terms file only).",
+          "items": {
+            "type": "string"
+          },
+          "title": "Hosts",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "description": "One further sentence.",
+          "maxLength": 600,
+          "title": "Note",
+          "type": "string"
+        },
+        "operator": {
+          "description": "Who runs the service, as reports name it.",
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Operator",
+          "type": "string"
+        },
+        "retention_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "const": "depends",
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ],
+          "default": "unknown",
+          "description": "Days that requests and answers are kept.",
+          "title": "Retention Days"
+        },
+        "training": {
+          "anyOf": [
+            {
+              "enum": [
+                "no",
+                "depends"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ],
+          "default": "unknown",
+          "description": "Whether the provider trains on what it is sent.",
+          "title": "Training"
+        },
+        "zero_retention": {
+          "anyOf": [
+            {
+              "enum": [
+                "agreement",
+                "self-service",
+                "depends",
+                "not-found"
+              ],
+              "type": "string"
+            },
+            {
+              "const": "unknown",
+              "type": "string"
+            }
+          ],
+          "default": "unknown",
+          "description": "How zero retention can be had.",
+          "title": "Zero Retention"
+        },
+        "zero_retention_exclusions": {
+          "default": [],
+          "description": "What a zero-retention agreement does not cover.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Zero Retention Exclusions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "operator",
+        "hosting"
+      ],
+      "title": "ProviderTerms",
       "type": "object"
     },
     "PseudonymSettings": {

@@ -31,6 +31,16 @@ model = "openai/gpt-oss-120b"
 
 In the dashboard: **Providers**, **Run health checks** (each configured provider is tested; one without its key is skipped and shows **Key missing**).
 
+### Adding a provider on the dashboard
+
+A server operator can add one under **Providers**, **+ Add provider**. Choose a hosted service, which keeps its own address, or a request protocol and the address of your gateway or model server. The host must be on `privacy.egress.provider_host_allowlist` in the server's configuration; the form lists the hosts that are.
+
+- **Key.** Each organisation saves its own under **Admin**, or the operator sets `CODEKAVACH_PROVIDER_<ID>_API_KEY` on the server. When the address of a provider changes, saved keys are deleted, so that no key goes to a host it was not saved for.
+- **Terms.** Say who runs the service and what you read about retention and training, with the date. The consent question, the attestation and the reports then say it too. In a configuration file the same facts go under `[llm.providers.<id>.terms]`.
+- **Prices.** With both prices set, the page shows what the tokens of a month cost.
+
+**Run** under **Conformance** asks the provider two fixed questions about made-up code and says how it answered: whether the answer had the right shape, whether it named only what was sent, and whether half an answer is refused. **Ledger entry** shows what was sent. The table **Provider selection** says which provider a scan would use now, and why others are passed over.
+
 ## Local providers (nothing leaves the machine)
 
 | Id | Address | Use |

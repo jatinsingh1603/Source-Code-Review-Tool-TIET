@@ -160,6 +160,7 @@
         "price_input_per_mtok": null,
         "price_output_per_mtok": null,
         "region": null,
+        "terms": null,
         "trust_tier": null,
         "zero_retention": false
       }

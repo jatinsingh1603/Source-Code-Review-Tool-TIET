@@ -12,9 +12,10 @@ Values are never printed: environment variables often hold credentials (CWE-532)
 
 import difflib
 import json
+import re
 from collections.abc import Mapping
 from types import MappingProxyType, NoneType, UnionType
-from typing import Annotated, Any, Union, get_args, get_origin
+from typing import Annotated, Any, Final, Union, get_args, get_origin
 
 from pydantic import BaseModel
 
@@ -95,6 +96,9 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_UPDATE_SNAPSHOTS",
     }
 )
+# The key of a provider that was added on the dashboard: CODEKAVACH_PROVIDER_<ID>_API_KEY, or the
+# same name with _FILE (``codekavach.server.provider_definitions``).
+PROVIDER_KEY_VARIABLE: Final = re.compile(r"CODEKAVACH_PROVIDER_[A-Z0-9_]+_API_KEY(?:_FILE)?")
 # One line per reserved variable, for the generated reference (E03-40); a test keeps the two in
 # step, so a new variable needs a meaning here.
 RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
@@ -345,7 +349,7 @@ def env_layer(
             continue
         raw = env[name]
         if ENV_NESTED_DELIMITER not in name:
-            if name not in RESERVED_ENV:
+            if name not in RESERVED_ENV and not PROVIDER_KEY_VARIABLE.fullmatch(name):
                 hint = _hint(name, sorted(RESERVED_ENV)) or _hint(name, _known_variables())
                 hint = f"{hint} {SETTINGS_FORM_HINT}" if hint else SETTINGS_FORM_HINT
                 warnings.append(

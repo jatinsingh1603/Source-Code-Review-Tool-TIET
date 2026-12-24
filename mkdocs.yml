@@ -295,3 +295,4 @@ nav:
           - "ADR-0028: access control is analysed on its own": adr/0028-access-control-is-analysed-on-its-own.md
           - "ADR-0029: a change cannot silence its own findings": adr/0029-a-change-cannot-silence-its-own-findings.md
           - "ADR-0030: a change is judged by its base": adr/0030-a-change-is-judged-by-its-base.md
+          - "ADR-0031: a provider added on the dashboard stays inside the machine's allow-list": adr/0031-providers-added-on-the-dashboard.md

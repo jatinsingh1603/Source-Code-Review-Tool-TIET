@@ -150,6 +150,13 @@ export const useReports = (scanId: string | undefined, audience: Audience = "tec
   });
 
 export const useProviders = () => useQuery({ queryKey: qk.providers, queryFn: endpoints.providers });
+/** The last health check and conformance run of each provider. */
+export const useProviderChecks = () =>
+  useQuery({ queryKey: ["provider-checks"], queryFn: endpoints.providerChecks, retry: false });
+export const useProviderSelection = () =>
+  useQuery({ queryKey: ["provider-selection"], queryFn: endpoints.providerSelection, retry: false });
+export const useProviderDefinitions = (enabled: boolean) =>
+  useQuery({ queryKey: ["provider-definitions"], queryFn: endpoints.providerDefinitions, enabled, retry: false });
 export const useSettings = () => useQuery({ queryKey: qk.settings, queryFn: endpoints.settings });
 export const usePolicy = () => useQuery({ queryKey: qk.policy, queryFn: endpoints.policy, retry: false });
 /** The user list is admin-only on the server; other roles get no list (no assignee names). */
@@ -273,8 +280,10 @@ export function useVerifyLedger() {
 }
 
 export function useTestProvider() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, model }: { id: string; model?: string }) => endpoints.testProvider(id, model),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["provider-checks"] }),
   });
 }
 

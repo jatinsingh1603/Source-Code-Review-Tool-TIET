@@ -15,6 +15,8 @@ import type {
   LedgerEntry,
   PrivacyLevel,
   Project,
+  ProviderCheck,
+  ProviderDefinition,
   ProviderInfo,
   Scan,
   ScanCreate,
@@ -52,6 +54,8 @@ interface State {
   settings: Settings;
   /** Saved provider keys of the preview: which provider, never the key. */
   sealedKeys: SealedKey[];
+  definitions: ProviderDefinition[];
+  checks: ProviderCheck[];
   policy: string;
   live: Map<string, { events: ScanEvent[]; listeners: Set<(e: ScanEvent) => void> }>;
   /** Newest first, like GET /audit. */
@@ -164,6 +168,8 @@ function seed(): State {
     ledgers: new Map(),
     settings: { default_provider: "agentrouter", default_model: "deepseek-v4.1-flash", default_privacy_level: "L3", org_name: "Example Bank" },
     sealedKeys: [],
+    definitions: [],
+    checks: [],
     policy: DEFAULT_POLICY,
     live: new Map(),
     audit: [],
@@ -736,7 +742,42 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
   }
 
   if (a === "providers") {
-    if (!b) return delay(PROVIDERS.map((p) => (state.sealedKeys.some((k) => k.provider_id === p.id) ? { ...p, sealed_key: "set" as const } : p)));
+    const known: ProviderInfo[] = [...PROVIDERS, ...state.definitions.map(previewProvider)];
+    if (b === "definitions") {
+      requireRole("admin");
+      if (c === "options") return delay(PREVIEW_PROVIDER_OPTIONS);
+      if (method === "GET") return delay(state.definitions);
+      const id = method === "POST" ? String(body.id) : c!;
+      const others = state.definitions.filter((d) => d.id !== id);
+      const exists = others.length < state.definitions.length;
+      if (method === "POST" && (exists || PROVIDERS.some((p) => p.id === id))) err(409, "provider_exists", `There is a provider ${id} already.`);
+      if (method !== "POST" && !exists) err(404, "not_found", "provider definition not found");
+      audit(user.username, `provider.${method === "POST" ? "create" : method === "PUT" ? "update" : "delete"}`, id);
+      if (method === "DELETE") {
+        state.definitions = others;
+        return delay({ ok: true, keys_deleted: 0 });
+      }
+      const saved = { ...body, id, in_use: true, key_variable: `CODEKAVACH_PROVIDER_${id.toUpperCase()}_API_KEY`, updated_at: iso(now()), updated_by: user.username } as ProviderDefinition;
+      state.definitions = [...others, saved];
+      return delay({ ...saved, keys_deleted: 0 });
+    }
+    if (b === "selection") {
+      const usable = known.find((p) => p.configured && p.kind !== "mock" && p.kind !== "replay");
+      const chosen = known.find((p) => p.id === state.settings.default_provider);
+      return delay({
+        default: { provider: state.settings.default_provider, name: chosen?.name ?? state.settings.default_provider, reason: chosen?.configured ? null : "no_key_available" },
+        auto: {
+          provider: usable?.id ?? "mock",
+          name: usable?.name ?? "Mock",
+          fallback: usable ? null : "no_provider_configured",
+          tried: usable ? [{ provider: usable.id, name: usable.name, state: "chosen" as const, reason: null }] : [],
+        },
+        allow_remote: true,
+        require_zero_retention: false,
+      });
+    }
+    if (b === "checks") return c ? delay([]) : delay(state.checks);
+    if (!b) return delay(known.map((p) => (state.sealedKeys.some((k) => k.provider_id === p.id) ? { ...p, sealed_key: "set" as const } : p)));
     if (b === "keys") {
       requireRole("admin");
       return delay(c === "targets" ? KEY_TARGETS : state.sealedKeys);
@@ -757,7 +798,7 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
       return delay(saved);
     }
     if (c === "test") {
-      const p = PROVIDERS.find((x) => x.id === b) ?? err(404, "not_found", "Provider not found.");
+      const p = known.find((x) => x.id === b) ?? err(404, "not_found", "Provider not found.");
       if (!p.configured) return delay({ ok: false, latency_ms: 0, model: p.default_model, message: `Provider is not configured: no ${p.name} endpoint answered.` }, 600);
       return delay({ ok: true, latency_ms: p.local ? 12 : 3870 + Math.round(Math.random() * 600), model: (body.model as string) || p.default_model, message: "Structured-output probe answered correctly; probe recorded in the egress ledger." }, p.local ? 300 : 1800);
     }
@@ -853,6 +894,33 @@ function reportBlob(scan: Scan, fmt: string): Blob {
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+}
+
+const PREVIEW_PROVIDER_OPTIONS = {
+  presets: [{ id: "groq", name: "Groq", endpoint: "https://api.groq.com/openai/v1", model: null, key_refs: ["env:GROQ_API_KEY"] }],
+  wires: [
+    { id: "openai-chat", keyless: true },
+    { id: "anthropic-messages", keyless: false },
+  ],
+  allowed_hosts: ["llm.example.org"],
+  allowlist_key: "privacy.egress.provider_host_allowlist",
+  key_refs: [],
+};
+
+function previewProvider(d: ProviderDefinition): ProviderInfo {
+  return {
+    id: d.id,
+    name: d.id,
+    kind: "openai-compatible",
+    models: [d.model],
+    local: d.trust_tier === "local",
+    configured: d.enabled && d.key === "none",
+    enabled: d.enabled,
+    default_model: d.model,
+    trust_tier: d.trust_tier,
+    endpoint: d.endpoint,
+    key_refs: d.key === "none" ? [] : [d.key ?? `env:${d.key_variable}`],
+  };
 }
 
 export function installMockBackend(client: ApiClient): MockHandler {
