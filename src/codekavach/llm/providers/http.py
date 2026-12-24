@@ -8,7 +8,8 @@ it, and adds the authentication and fixed headers. It never sends: the ``Prepare
 the egress session, which runs the guard, writes the ledger and hands it to the transport (I1).
 No module here imports a network library.
 
-**Bodies are canonical JSON** (sorted keys, compact separators) so that the same payload gives the
+**Bodies are canonical JSON** (sorted keys, compact separators, the fields of the answer schema in
+their own order) so that the same payload gives the
 same bytes, the golden-file tests compare them byte for byte, and the schema text the task reports
 as static occurs in the body exactly as the task serialises it.
 
@@ -30,7 +31,6 @@ context window (``options.context_window`` overrides the adapter's figure); too 
 answer the task needs is ``PromptTooLarge``.
 """
 
-import json
 from collections.abc import Mapping
 from dataclasses import replace
 from types import MappingProxyType
@@ -57,6 +57,7 @@ from codekavach.llm.providers.base import (
     parse_response,
 )
 from codekavach.llm.providers.request import RequestSettings, estimate_tokens
+from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
 
 SYSTEM_PROMPT: Final = (
@@ -80,7 +81,7 @@ _LIMIT_FIELDS: Final = frozenset({"max_tokens", "max_completion_tokens"})
 
 def schema_text(task: ReviewTask) -> str:
     """The answer schema as the task reports it in its static text, for use inside a string."""
-    return json.dumps(task.output_schema(), sort_keys=True, separators=(",", ":"))
+    return canonical_text(task.output_schema())
 
 
 def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = None) -> str:
@@ -97,8 +98,8 @@ def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = Non
 
 
 def canonical_json(document: Mapping[str, Any]) -> bytes:
-    """The body bytes: sorted keys, compact separators, UTF-8."""
-    return json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    """The body bytes: sorted keys, but an answer's fields in their order; compact, UTF-8."""
+    return canonical_text(document).encode("utf-8")
 
 
 def render(task: ReviewTask, payload: SanitisedPayload) -> tuple[str, str]:

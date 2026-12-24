@@ -28,7 +28,6 @@ prefix stays free of client text. The example bank's hash and the limit then joi
 so switching examples on or off changes the response cache key.
 """
 
-import json
 import re
 from typing import Final, Literal
 
@@ -42,6 +41,7 @@ from codekavach.llm.defence.spotlight import NONCE_BYTES, choose_delimiters
 from codekavach.llm.prompts.fewshot import examples_block, load_bank, select_examples
 from codekavach.llm.prompts.loader import PromptTemplate, latest_version, load_prompt
 from codekavach.llm.schema.abstract import fact_lines
+from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.schema.tasks import parse_answer, schema_for
 from codekavach.llm.schema.triage import ParsedAnswer, as_named_by
 from codekavach.llm.tasks.base import CandidateFacts
@@ -360,8 +360,7 @@ class TemplatedTask:
         pieces.extend((NOTICE_TAIL, CANARY_LINE, CLOSING_NOTICE.strip()))
         pieces.extend(text.strip() for text in CHALLENGES.values())
         pieces.extend(  # as either kind of server is sent it
-            json.dumps(self.output_schema(limits=limits), sort_keys=True, separators=(",", ":"))
-            for limits in (False, True)
+            canonical_text(self.output_schema(limits=limits)) for limits in (False, True)
         )
         pieces.extend(text.strip() for text in re.split(r"\{\w+\}", SUGGESTION))
         if not self.material_is_facts:

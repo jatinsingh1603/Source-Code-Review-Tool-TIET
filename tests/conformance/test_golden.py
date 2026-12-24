@@ -63,6 +63,16 @@ def test_the_request_body_is_unchanged(kind: str) -> None:
     assert_matches_golden(body_of(request) + "\n", GOLDEN / f"{kind}.{suffix}")
 
 
+@pytest.mark.parametrize("kind", NETWORK_KINDS)
+def test_the_schema_asks_for_the_explanation_before_the_verdict(kind: str) -> None:
+    """A server that turns the schema into a grammar makes the model answer in this order."""
+    body = body_of(adapter(kind).prepare(TASK, probe_payload())).replace("\\", "")
+    fields = ["explanation", "is_vulnerable", "confidence", "cited_lines"]
+    assert next(iter(TASK.output_schema()["properties"])) == fields[0]  # type: ignore[call-overload]
+    places = [body.index(f'"{name}":{{') for name in fields]
+    assert places == sorted(places)
+
+
 def _strings(value: object) -> list[str]:
     if isinstance(value, str):
         return [value]

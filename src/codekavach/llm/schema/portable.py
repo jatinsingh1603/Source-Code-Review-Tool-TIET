@@ -10,8 +10,13 @@ is validated against the Pydantic model afterwards, bounds included, whatever th
 Ollama is the exception (``enforced``): its grammar holds a model to an array length and to a
 numeric bound. A small local model often breaks one that only the description states, and the whole
 answer is then rejected.
+
+``canonical_text`` writes a schema, or a request body around one. The order of the answer's fields
+is part of what a schema says: a server that compiles it into a grammar makes the model write the
+fields in that order, and the answer schemas put the explanation before the verdict.
 """
 
+import json
 from typing import Any, Final
 
 UNSUPPORTED: Final = frozenset(
@@ -68,3 +73,21 @@ def strip_unsupported(node: Any, *, state_limits: bool = False, enforced: bool =
                 strip_unsupported(schema, state_limits=state_limits, enforced=enforced)
         else:
             strip_unsupported(value, state_limits=state_limits, enforced=enforced)
+
+
+def _ordered(node: Any, *, fields: bool = False) -> Any:
+    if isinstance(node, dict):
+        names = list(node) if fields else sorted(node)
+        return {name: _ordered(node[name], fields=not fields and name == "properties")
+                for name in names}  # fmt: skip
+    if isinstance(node, list | tuple):
+        return [_ordered(item) for item in node]
+    return node
+
+
+def canonical_text(document: Any) -> str:
+    """``document`` as compact JSON with sorted keys, but the fields of an answer in their order.
+
+    The same document gives the same text, because the field order comes from the answer models.
+    """
+    return json.dumps(_ordered(document), separators=(",", ":"))

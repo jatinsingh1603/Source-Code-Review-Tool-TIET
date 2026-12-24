@@ -28,6 +28,7 @@ from codekavach.config import Settings
 from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, ProviderKind
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
+from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.base import ReviewTask
 
@@ -809,4 +810,4 @@ def chat_body(
         document["reasoning_effort"] = reasoning_effort
     if extra:
         document.update(extra)
-    return json.dumps(document, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return canonical_text(document).encode("utf-8")
