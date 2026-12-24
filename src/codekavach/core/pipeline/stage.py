@@ -82,7 +82,9 @@ CATEGORY_DEFAULTS: Mapping[StageCategory | None, tuple[FailurePolicy, bool, bool
         }
     )
 )
-_PROTECTED = frozenset({StageCategory.PRIVACY, StageCategory.LLM, StageCategory.RESTORE, None})
+PROTECTED_CATEGORIES = frozenset(
+    {StageCategory.PRIVACY, StageCategory.LLM, StageCategory.RESTORE, None}
+)
 _NEVER_CACHED = frozenset({StageCategory.SYNC, StageCategory.INGEST})
 _STRICT_POLICIES = frozenset({FailurePolicy.FAIL_CLOSED, FailurePolicy.ABORT_SCAN})
 
@@ -133,7 +135,7 @@ def _check_weakening(
     salt_dependent: bool | None,
 ) -> None:
     """Rule 4: protected categories keep fail-closed, uncached, salt-dependent defaults."""
-    if category in _PROTECTED:
+    if category in PROTECTED_CATEGORIES:
         if policy is not None and policy not in _STRICT_POLICIES:
             raise StageDeclarationError(
                 name, f"failure_policy {policy} would weaken the fail-closed default"

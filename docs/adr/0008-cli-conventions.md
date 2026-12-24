@@ -31,7 +31,7 @@
 
 **D2 Entry point.** The console script targets `codekavach.cli.app:main`, which returns an integer. Click runs with `standalone_mode=False`, so one function (`run`) decides the exit code. Rationale: a single place maps every outcome and exception to the contract of D3.
 
-**D3 Exit codes.** 0: completed, nothing at or above the threshold. 1: the command completed and what it checks has problems at or above the threshold (scan findings, a failed `doctor` check, a failed `providers test`, warnings under `config validate --strict`). 2: the command cannot be carried out as invoked (usage, invalid configuration, missing input, a back end not in this build). 3: a privacy control refused (consent absent, a guard refusal that aborts the command, a failed ledger integrity or term check, a locked vault). 4: a defect or unexpected failure. 130: cancelled. Precedence is 4 over 3 over 1 over 0. Rationale: a pipeline can tell "found problems" from "could not run" from "refused for privacy reasons" without parsing text.
+**D3 Exit codes.** 0: completed, nothing at or above the threshold. 1: the command completed and what it checks has problems at or above the threshold (scan findings, a failed `doctor` check, a failed `providers test`, warnings under `config validate --strict`). 2: the command cannot be carried out as invoked (usage, invalid configuration, missing input, an incomplete installation). 3: a privacy control refused (consent absent, a guard refusal that aborts the command, a failed ledger integrity or term check, a locked vault). 4: a defect or unexpected failure. 130: cancelled. Precedence is 4 over 3 over 1 over 0. Rationale: a pipeline can tell "found problems" from "could not run" from "refused for privacy reasons" without parsing text.
 
 **D4 Error rendering.** An unexpected exception prints its type only. The message and the traceback need `--debug`. Rationale: both can quote client code or credentials, and CI logs may be stored outside the client's environment.
 
@@ -43,7 +43,7 @@
 
 **D8 Consent.** Remote egress requires a per-user consent record (`<user config dir>/consent.json`), an explicit `--accept-egress`, or `CODEKAVACH_ACCEPT_EGRESS=1` for CI, which is an explicit operator action outside the repository. Configuration files cannot grant consent, because the scanned repository's own `codekavach.toml` is untrusted input. The egress guard requires the consent decision from every caller, not only from the CLI. Rationale: the party that approves sending code out must be the operator, not the code being scanned.
 
-**D9 Optional back ends.** Commands reach later epics through `load_backend`. A missing back end is exit 2 with code `backend_unavailable`; commands do not simulate results. Rationale: a simulated result in an audit tool is worse than a clear refusal.
+**D9 Back ends by name.** Commands reach other packages through `load_backend`. Every name it is given has to exist (`tests/unit/cli/test_backends_resolve.py`), so no released command waits for later code. A back end that is missing all the same is exit 2 with code `backend_unavailable`; commands do not simulate results. Rationale: a simulated result in an audit tool is worse than a clear refusal.
 
 ### Consequences (positive, negative, neutral)
 

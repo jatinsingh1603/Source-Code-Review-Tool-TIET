@@ -7,7 +7,10 @@ header, so one name gets one pseudonym in every scan of the project: stable pseu
 caches, reproducible experiments (I5). The cost is that a provider can link the requests of
 different scans of the project (metric M8 of docs/research/INSIGHTS.md section 4.3).
 
-``scan`` mode returns a salt derived from the project salt and the scan id. Scans cannot be linked
+``scan`` mode returns a salt derived from the project salt and the scan id; it is what the command
+line gives a scan, so an interrupted one can be resumed under its own salt (I5) without storing it.
+It exists for as long as the project salt does: whoever can open the vault can compute it, also for
+a scan whose mappings ``privacy.vault.retention_days`` removed. Scans cannot be linked
 by their pseudonyms, but pseudonyms, caches and comparisons no longer carry over from scan to scan.
 ``privacy.pseudonym.link_mode = per_request`` goes one step further, at the cost of cache hits and
 of reasoning across slices. None of the three is claimed to be safe; the leakage harness measures
@@ -25,11 +28,10 @@ from typing import Final, Literal
 
 from codekavach.config import Settings
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.privacy.vault.change import VAULT_DIR_NAME, VAULT_FILE_NAME
 from codekavach.privacy.vault.keys import KeySource, SecretBytes
 from codekavach.privacy.vault.store import Vault
 
-VAULT_DIR_NAME: Final = "vault"
-VAULT_FILE_NAME: Final = "vault.db"
 _SCAN_LABEL: Final = b"ck-scan-salt-v1\x00"
 
 
@@ -47,8 +49,12 @@ def get_or_create_salt(
     key: SecretBytes | None = None,
     prompt: Callable[[], str] | None = None,
     env: Mapping[str, str] | None = None,
+    create: bool = True,
 ) -> ScanSalt:
-    """The salt for a scan: the project's own, or one derived from it and ``scan_id``."""
+    """The salt for a scan: the project's own, or one derived from it and ``scan_id``.
+
+    ``create=False`` makes no vault, so it never returns a salt that did not exist before.
+    """
     if mode not in ("project", "scan"):
         raise ValueError("salt mode is 'project' or 'scan'")
     with Vault(
@@ -58,6 +64,7 @@ def get_or_create_salt(
         settings=settings,
         prompt=prompt,
         env=env,
+        create=create,
     ) as vault:
         project = vault.salt()
     if mode == "project":

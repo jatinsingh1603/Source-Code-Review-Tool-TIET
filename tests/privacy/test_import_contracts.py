@@ -193,11 +193,13 @@ def test_record_locality_lists_every_package() -> None:
     } - {"codekavach.privacy.__init__"}
     # privacy.stages is the composition point: it opens the vault for the prepare stage and builds
     # the egress session for llm-review, which cannot import the vault itself (E13-02).
+    # privacy.vault_admin rotates and destroys a vault together with the ledger beside it.
     exempt = {
         "codekavach.privacy",
         "codekavach.privacy.vault",
         "codekavach.privacy.restore",
         "codekavach.privacy.stages",
+        "codekavach.privacy.vault_admin",
     }
     parser = configparser.ConfigParser()
     parser.read(CONFIG, encoding="utf-8")

@@ -46,9 +46,11 @@ Chain entries are never deleted.
 
 **Keys.** The payloads are sealed under a random data key, which is wrapped by the master key from
 ``codekavach.privacy.vault.keys`` (the same key sources as the vault, one key-management story).
-The header stores only the wrapped data key. ``privacy.egress.encrypt_at_rest`` is passed as
-``encrypt_at_rest``; when it is false the bodies are readable on disk and that is the operator's
-choice.
+The header stores only the wrapped data key. ``LedgerKeyChange`` wraps it again when the key of the
+vault is rotated, so one passphrase or key keeps opening both. The data key stays: the bodies and
+the sealed head are evidence and are not written again. ``privacy.egress.encrypt_at_rest`` is
+passed as ``encrypt_at_rest``; when it is false the bodies are readable on disk and that is the
+operator's choice.
 
 **Logging.** Nothing in this module logs or puts into an exception message any payload byte, any
 payload text or any original value; errors name sequence numbers, reason codes and hashes only.
@@ -101,6 +103,7 @@ from codekavach.privacy.egress.seal import (
     SealedHead,
     SealState,
 )
+from codekavach.privacy.vault.change import Account, Seal, copy_path, fsync_directory, settle_state
 from codekavach.privacy.vault.crypto import (
     NONCE_BYTES,
     RecordCipher,
@@ -122,7 +125,9 @@ __all__ = [
     "EgressDraft",
     "LedgerError",
     "LedgerIntegrityError",
+    "LedgerKeyChange",
     "LedgerKeyError",
+    "LedgerLockedError",
     "LedgerReader",
     "LedgerWriter",
     "PayloadIssue",
@@ -182,6 +187,10 @@ class LedgerIntegrityError(LedgerError):
 
 class LedgerKeyError(LedgerError):
     """The payload key is unavailable here or does not open this ledger."""
+
+
+class LedgerLockedError(VaultError):
+    """The key of the vault cannot be rotated, because the ledger that shares it does not open."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,6 +269,12 @@ class _Header:
     kdf: dict[str, Any] | None
     wrapped: bytes | None
     sealed: bool = False  # the chain has a sealed head
+    key_id: str | None = None  # names the keyring entry after a rotation; else the ledger id does
+
+    @property
+    def account(self) -> str:
+        """The keyring entry of the master key."""
+        return f"ledger-{self.key_id or self.ledger_id}"
 
     @classmethod
     def from_json(cls, data: object) -> "_Header":
@@ -282,7 +297,10 @@ class _Header:
             sealed = version == SEALED_VERSION
             if sealed and not encrypted:
                 raise ValueError
-            return cls(ledger_id, encrypted, key_source, kdf, wrapped, sealed)
+            key_id = data.get("key_id")
+            if key_id is not None and not _LEDGER_ID.match(str(key_id)):
+                raise ValueError
+            return cls(ledger_id, encrypted, key_source, kdf, wrapped, sealed, key_id)
         except (KeyError, TypeError, ValueError):
             raise LedgerIntegrityError("the ledger header is invalid") from None
 
@@ -295,6 +313,8 @@ class _Header:
             "kdf": self.kdf,
             "wrapped_data_key": None if self.wrapped is None else self.wrapped.hex(),
         }
+        if self.key_id is not None:
+            document["key_id"] = self.key_id
         return json.dumps(document, sort_keys=True).encode("utf-8")
 
 
@@ -391,10 +411,6 @@ def _key_bytes(key: SecretStr) -> SecretBytes:
 
 def _candidate(value: str | None) -> CandidateId | None:
     return None if value is None else CandidateId(value)
-
-
-def _account(ledger_id: str) -> str:
-    return f"ledger-{ledger_id}"
 
 
 def _open_lock_file(path: Path) -> int:
@@ -617,6 +633,16 @@ class LedgerReader:
         self._prompt = prompt
         self._env = env
         self._cipher: RecordCipher | None = None
+        self._next_id = ""
+        self._moved_key = False
+        self._settle()
+
+    def _settle(self) -> None:
+        """Finish a key rotation that was interrupted between the vault and this ledger."""
+        try:
+            settle_state(self._layout.root)
+        except VaultError as error:
+            raise LedgerKeyError(str(error)) from None
 
     def __repr__(self) -> str:
         return "LedgerReader(<state directory>)"
@@ -644,7 +670,7 @@ class LedgerReader:
                 source,
                 settings=self._settings,
                 prompt=self._prompt,
-                account=_account(header.ledger_id),
+                account=header.account,
                 kdf=kdf,
                 env=self._env,
                 create=False,
@@ -652,29 +678,26 @@ class LedgerReader:
         except (ValueError, VaultError) as error:
             raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
 
-    def _unwrap(self, header: _Header) -> RecordCipher:
+    def _data_key(self, header: _Header) -> bytes:
         if header.wrapped is None:
             raise LedgerIntegrityError("the ledger header holds no wrapped data key")
         if self._key is None and header.key_source == KeySource.KMS.value:
             # The service seals the data key itself, as it does the vault's: there is no master key.
             try:
-                return RecordCipher(
-                    load_kms_source(self._settings, self._env).unwrap(header.wrapped)
-                )
+                return load_kms_source(self._settings, self._env).unwrap(header.wrapped)
             except (ValueError, VaultError) as error:
                 raise LedgerKeyError(str(error) or "the ledger key is unavailable") from None
         master = self._master_key(header)
         try:
-            data_key = unwrap_data_key(master.reveal(), header.wrapped)
+            return unwrap_data_key(master.reveal(), header.wrapped)
         except VaultError:
             raise LedgerKeyError("the key does not open this ledger") from None
-        return RecordCipher(data_key)
 
     def _cipher_for(self, header: _Header | None) -> RecordCipher | None:
         if header is None or not header.encrypted:
             return None
         if self._cipher is None:
-            self._cipher = self._unwrap(header)
+            self._cipher = RecordCipher(self._data_key(header))
         return self._cipher
 
     # --- the chain ------------------------------------------------------------------------
@@ -1086,7 +1109,7 @@ class LedgerWriter(LedgerReader):
                         chosen,
                         settings=self._settings,
                         prompt=self._prompt,
-                        account=_account(ledger_id),
+                        account=f"ledger-{ledger_id}",
                         kdf=kdf,
                         env=self._env,
                         create=True,
@@ -1156,7 +1179,8 @@ class LedgerWriter(LedgerReader):
         if self._read_head() is None:
             seq, entry_hash = (0, "") if last is None else (last.seq, last.entry_hash)
             self._write_head(header, seq, entry_hash, keyed_from=seq + 1)
-        header = replace(header, sealed=True)
+        # From the file, not from memory: its key may have been rotated since this writer opened it.
+        header = replace(self._load_header() or header, sealed=True)
         atomic_write_bytes(self._header_path, header.to_json())
         self._header_value = header
         _LOG.info("ledger_sealed", entries=report.entries)
@@ -1325,6 +1349,88 @@ class LedgerWriter(LedgerReader):
                 pruned += 1
         _LOG.info("ledger_pruned", bodies=pruned)
         return pruned
+
+
+class LedgerKeyChange(LedgerReader):
+    """Moves the ledger of a state directory to the new master key of the vault beside it.
+
+    A ``Companion`` of ``vault.lifecycle.rotate_key``: it writes the next header beside the one in
+    use, and the journal of the vault puts both in place or neither. A ledger that is absent, not
+    encrypted or written with a key its caller supplied has nothing to move.
+    """
+
+    @classmethod
+    def of(
+        cls,
+        state_dir: Path,
+        *,
+        settings: Settings | None = None,
+        prompt: Callable[[], str] | None = None,
+        env: Mapping[str, str] | None = None,
+    ) -> "LedgerKeyChange":
+        """The ledger of ``state_dir``; the arguments supply the key in use."""
+        layout = _layout_of(state_dir, create=False)
+        return cls(layout, settings=settings, prompt=prompt, env=env)
+
+    @property
+    def moved(self) -> bool:
+        """Whether a new header was written."""
+        return self._moved_key
+
+    def __repr__(self) -> str:
+        return "LedgerKeyChange(<state directory>)"
+
+    def _settle(self) -> None:
+        """Nothing: the rotation this belongs to holds the vault and has finished the last one."""
+
+    def _movable(self) -> _Header | None:
+        header = self._load_header()
+        if header is None or not header.encrypted or header.key_source == "caller":
+            return None
+        return header
+
+    @contextlib.contextmanager
+    def held(self) -> Iterator[None]:
+        """Keep appends out until the rotation is done."""
+        if self._movable() is None:
+            yield
+            return
+        with FileLock(self._dir / LOCK_FILE):
+            self._next_id = secrets.token_hex(8)
+            yield
+
+    def accounts(self, target: KeySource) -> tuple[tuple[Account, ...], tuple[Account, ...]]:
+        """The keyring entry the new header will name, and the one the old header names."""
+        header = self._movable()
+        if header is None:
+            return (), ()
+        fresh = ((target.value, f"ledger-{self._next_id}"),) if target is KeySource.KEYRING else ()
+        stored = header.key_source in {KeySource.KEYRING.value, KeySource.EPHEMERAL.value}
+        unused = stored and (bool(fresh) or header.key_source != target.value)
+        return fresh, ((header.key_source, header.account),) if unused else ()
+
+    def prepare(self, target: KeySource, seal: Seal) -> None:
+        """Write the header with the data key sealed under the new master key.
+
+        Raises:
+            VaultError: the key in use does not open this ledger.
+        """
+        header = self._movable()
+        if header is None:
+            return
+        key_id = self._next_id if target is KeySource.KEYRING else None
+        moved = replace(header, key_source=target.value, key_id=key_id)
+        try:
+            data_key = self._data_key(header)
+        except LedgerKeyError:
+            raise LedgerLockedError(
+                "the egress ledger beside the vault does not open with the key in use"
+            ) from None
+        wrapped, kdf = seal(data_key, moved.account)
+        moved = replace(moved, wrapped=wrapped, kdf=None if kdf is None else json.loads(kdf))
+        atomic_write_bytes(copy_path(self._header_path), moved.to_json())
+        fsync_directory(self._dir)
+        self._moved_key = True
 
 
 def _layout_of(state_dir: Path | StateLayout, *, create: bool) -> StateLayout:

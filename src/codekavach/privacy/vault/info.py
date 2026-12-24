@@ -24,6 +24,7 @@ from typing import Final
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
+from codekavach.privacy.vault.change import in_use
 from codekavach.privacy.vault.errors import VaultError
 from codekavach.privacy.vault.keys import KeySource, KmsClient, load_kms_source
 from codekavach.privacy.vault.salt import vault_path
@@ -99,10 +100,11 @@ def vault_info(
         VaultError: there is no vault under ``state_dir``, or the file is not a vault.
     """
     path = vault_path(state_dir)
-    header = read_header(path)
-    if header is None:
-        raise VaultError("there is no vault in this state directory")
-    records, scans, rotations = count_rows(path)
+    with in_use(path):
+        header = read_header(path)
+        if header is None:
+            raise VaultError("there is no vault in this state directory")
+        records, scans, rotations = count_rows(path)
     available: bool | None = None
     if probe:
         available = _probe(header, settings=settings, prompt=prompt, env=env, kms=kms)

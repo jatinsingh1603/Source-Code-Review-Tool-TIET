@@ -55,6 +55,7 @@ from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.store.layout import FILE_MODE, secure_mkdir
 from codekavach.privacy.pseudonymise.generator import PSEUDONYM_SHAPE, PseudonymKind
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
+from codekavach.privacy.vault.change import COPY_SUFFIX, Hold, use
 from codekavach.privacy.vault.crypto import (
     COUNTER_LIMIT,
     KEY_BYTES,
@@ -289,12 +290,13 @@ def unlock_data_key(
     return unwrap_data_key(master.reveal(), header.wrapped_key)
 
 
-ORPHAN_SUFFIX: Final = ".rotating"
+ORPHAN_SUFFIX: Final = COPY_SUFFIX
 
 
 def clean_orphans(path: Path) -> None:
-    """Remove the temporary file of a rotation that was interrupted (E10-03).
+    """Remove the temporary file a rotation of an earlier release left behind (E10-03).
 
+    A rotation of this release writes a journal, and ``change.settle`` finishes or undoes it.
     A rotation holds the database write lock from its start to the rename, so when the lock can be
     taken at once nobody is rotating and a leftover file is an orphan. The vault itself is never
     touched: a rotation only ever renames a finished copy over it.
@@ -353,15 +355,23 @@ class Vault:
             self._source = KeySource(key_source)
         except ValueError:
             raise VaultError("unknown vault key source") from None
-        clean_orphans(self._path)
-        header = self._read_header()
-        master: SecretBytes | None = None
-        if header is None:
-            if not create:
-                raise VaultError("there is no vault at this path")
-            header, master = self._create()
-        self._check_header(header)
-        self._cipher = RecordCipher(self._unwrap(header, master))
+        # Held until ``close``: nobody rotates or destroys a vault that is open.
+        self._hold: Hold | None = use(self._path)
+        try:
+            clean_orphans(self._path)
+            header = self._read_header()
+            master: SecretBytes | None = None
+            if header is None:
+                if not create:
+                    raise VaultError("there is no vault at this path")
+                header, master = self._create()
+                self._hold.release()  # the directory of the lock may be as new as the vault
+                self._hold = use(self._path)
+            self._check_header(header)
+            self._cipher = RecordCipher(self._unwrap(header, master))
+        except BaseException:
+            self._hold.release()
+            raise
         _LOG.info(
             "vault_opened", key_source=header.key_source, format_version=header.format_version
         )
@@ -389,6 +399,9 @@ class Vault:
         """Drop the key references; later calls raise ``VaultKeyError``."""
         self._cipher.close()
         self._key = None
+        if self._hold is not None:
+            self._hold.release()
+            self._hold = None
 
     # --- opening and creating -------------------------------------------------------------
 
@@ -475,10 +488,13 @@ class Vault:
 
     @contextlib.contextmanager
     def _write(self) -> Iterator[sqlite3.Connection]:
+        if not self._path.is_file():
+            raise VaultError("the vault was removed while it was open")
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
             try:
+                self._check_key(connection)
                 yield connection
             except BaseException:
                 connection.execute("ROLLBACK")
@@ -486,6 +502,16 @@ class Vault:
             connection.execute("COMMIT")
         finally:
             connection.close()
+
+    def _check_key(self, connection: sqlite3.Connection) -> None:
+        """Refuse to write under a data key the file no longer has.
+
+        ``change`` keeps a rotation out while a vault is open; where a file system has no locks,
+        this does. The nonce prefix is new with every data key.
+        """
+        row = connection.execute("SELECT nonce_prefix FROM header WHERE id = 1").fetchone()
+        if row is None or bytes(row[0]) != self._prefix:
+            raise VaultError("the vault was encrypted again while it was open; open it again")
 
     def _counter(self, connection: sqlite3.Connection) -> int:
         """The last nonce number handed out; refuses a counter that has gone backwards."""

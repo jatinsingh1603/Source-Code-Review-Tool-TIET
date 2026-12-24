@@ -236,7 +236,7 @@ def test_l2_takes_the_same_path_as_l3() -> None:
 
 
 def test_l4_is_a_visible_seam_that_names_its_epic() -> None:
-    with pytest.raises(NotImplementedError, match="E27"):
+    with pytest.raises(PseudonymError, match="abstract facts"):
         run(PY, level=PrivacyLevel.L4)
 
 

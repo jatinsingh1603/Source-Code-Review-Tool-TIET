@@ -86,7 +86,8 @@ src/codekavach/
     pseudonymise/      identifier classifier, per-language renamers, literal and comment handling
     slicing/           slice strategies and stub generation
     ir/                abstract IR for L4
-    vault/             encrypted mapping vault; lifecycle (status, key rotation, destroy, retention) and the optional key-management source
+    vault/             encrypted mapping vault; lifecycle (status, key rotation, destroy, retention), the journal of a key change (ADR-0045) and the optional key-management source
+    vault_admin.py     status, rotation and destruction of a vault together with the ledger beside it, for the CLI and the server
     restore/           de-pseudonymisation of model output, slice-to-file line mapping
     assistant_view.py  what a coding assistant may be told about a finding, by tier
     egress/            guard (pre-flight leak checks), ledger (hash chain), seal (the ledger's sealed head), answers (the seal and the scope of cached answers), assistant_answers (the record of what coding assistants were told), transport (the only way out)
@@ -202,7 +203,7 @@ Policy resolves the effective level per file path and per provider trust tier. T
 - **I5 Determinism.** With the same scan salt, the same input yields the same pseudonyms, so responses can be cached and experiments reproduced.
 - **I6 Completeness.** Property-based tests assert that no vault key (original identifier, literal or secret) of length four or more appears in any ledger payload, except names on the public allowlist.
 
-**Vault lifecycle (E10-03).** `vault_info` reports from the unencrypted header and table counts and does not unlock the vault. `rotate_key` re-seals the data key under a new master key (header only), or also replaces the data key and re-encrypts every record; both write a copy and rename it over the original, so an interrupted rotation leaves the original openable. `destroy` removes the vault file and its key entry and requires a confirmation token; once the key is gone the data is unreadable, but copies of the file or of a service-held key outside this machine are not reached, and the result says so. `privacy.vault.retention_days` deletes the mappings of older scans when a scan starts (before the vault is opened for the new scan), so the pseudonyms of a deleted scan cannot be restored and a report of that scan can no longer be de-pseudonymised; the header and the scan salt are kept. The key-management key source is the one non-LLM network path of the vault, granted by [ADR-0003 exception](adr/ADR-0003-exception-kms.md); it is off by default and refused in the `airgapped` profile.
+**Vault lifecycle (E10-03).** `vault_info` reports from the unencrypted header and table counts and does not unlock the vault. `rotate_key` re-seals the data key under a new master key (header only), or also replaces the data key and re-encrypts every record; both work on copies. The egress ledger is sealed under the same key source, so `privacy.vault_admin` moves its key in the same change. A journal beside the vault says how far a change got; whoever opens the vault or the ledger next finishes it or takes it back, so one key opens both ([ADR-0045](adr/0045-a-change-of-the-vault-key-is-journalled.md)). `destroy` removes the vault file and its key entry and requires a confirmation token; once the key is gone the data is unreadable, but copies of the file or of a service-held key outside this machine are not reached, and the result says so. `privacy.vault.retention_days` deletes the mappings of older scans when a scan starts (before the vault is opened for the new scan), so the pseudonyms of a deleted scan cannot be restored and a report of that scan can no longer be de-pseudonymised; the header and the scan salt are kept. The key-management key source is the one non-LLM network path of the vault, granted by [ADR-0003 exception](adr/ADR-0003-exception-kms.md); it is off by default and refused in the `airgapped` profile.
 
 ### 6.4 Threat model (summary; full version in `docs/THREAT_MODEL.md`)
 
@@ -289,7 +290,7 @@ Integrations that wrap the CLI rely on its exit codes and its JSON output. Both 
 |---|---|---|
 | 0 | `OK` | Completed; nothing at or above the threshold |
 | 1 | `FINDINGS` | Completed; what the command checks has problems at or above the threshold |
-| 2 | `USAGE` | Cannot be carried out as invoked: usage, configuration, input, or a back end not in this build |
+| 2 | `USAGE` | Cannot be carried out as invoked: usage, configuration, input, or an incomplete installation |
 | 3 | `PRIVACY_BLOCK` | A privacy control refused the operation |
 | 4 | `INTERNAL` | Defect or unexpected failure |
 | 130 | `CANCELLED` | Interrupted by the user |

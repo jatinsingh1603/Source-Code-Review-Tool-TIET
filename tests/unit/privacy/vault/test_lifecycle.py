@@ -297,24 +297,24 @@ def test_the_rotation_history_names_sources_and_never_keys(state: Path) -> None:
     assert OTHER_KEY.reveal() not in raw
 
 
-def test_a_crash_between_flush_and_rename_leaves_the_original_openable(state: Path) -> None:
+def test_a_failure_before_the_decision_leaves_the_original_openable(state: Path) -> None:
+    """``test_change`` kills the process at every step; this is Ctrl-C inside a living one."""
     creds = first_set(KeySource.EPHEMERAL)
     make_vault(state, creds)
     original = vault_path(state).read_bytes()
 
     def crash() -> None:
-        raise KeyboardInterrupt  # stands for a kill between fsync and rename
+        raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
         rotate_key(
             state, key=KEY, new_key=OTHER_KEY, new_backend="ephemeral", _before_replace=crash
         )
     orphan = vault_path(state).with_name(vault_path(state).name + ORPHAN_SUFFIX)
-    assert orphan.exists()
-    assert vault_path(state).read_bytes() == original
-    with open_vault(state, creds) as vault:  # opening cleans the orphan up
-        assert vault.lookup("fn_1", scan_id="scan_0") == "alpha_name"
     assert not orphan.exists()
+    assert vault_path(state).read_bytes() == original
+    with open_vault(state, creds) as vault:
+        assert vault.lookup("fn_1", scan_id="scan_0") == "alpha_name"
     assert table(state, "SELECT COUNT(*) FROM records") == [(6,)]
 
 
@@ -499,7 +499,7 @@ class TestDestroy:
             return real(source, account)
 
         monkeypatch.setattr(
-            "codekavach.privacy.vault.lifecycle.forget_master_key", snapshot_then_forget
+            "codekavach.privacy.vault.change.forget_master_key", snapshot_then_forget
         )
         destroy(state, confirm=confirmation_token(state))
         assert copy.exists()

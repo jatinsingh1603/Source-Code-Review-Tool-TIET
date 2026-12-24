@@ -5,26 +5,28 @@ none of them reads a mapping value out of the vault, prints one or exports one.
 
 **Rotation (``rotate_key``).** The envelope keeps one data key that seals every record and a master
 key (or a key-management service) that seals only the data key, so changing the master key
-rewrites one header field and leaves every ciphertext as it is. The rotation is a header
-operation on a *copy*: it takes the write lock, copies the database with SQLite's backup API into
-``vault.db.rotating``, changes the header of the copy, fsyncs it and renames it over the original.
-Until the rename the original is untouched, so a failure or a kill at any point leaves a vault that
-opens with the old key; the leftover copy is removed by the next open (``store.clean_orphans``).
-The old key stops working because the header it opened is gone, not because it was erased. Each
-rotation is recorded in the ``rotations`` table with a timestamp and the old and new key-source
-names, never key material.
+rewrites one header field and leaves every ciphertext as it is. The rotation is made on a *copy*:
+it takes the write lock, copies the database with SQLite's backup API into ``vault.db.rotating``,
+changes the header of the copy and flushes it. What is sealed under the same key source beside the
+vault (the egress ledger) is prepared the same way by a ``Companion``. Then the journal of
+``change`` is switched to ``committed`` and the copies replace the originals. An interruption before
+that switch leaves everything on the old key, one after it is finished by the next use; no
+interruption leaves the vault on one key and the ledger on another. The old key stops working
+because the header it opened is gone, not because it was erased. Each rotation is recorded in the
+``rotations`` table with a timestamp and the old and new key-source names, never key material.
 
 With ``new_data_key=True`` the data key itself is replaced: every record is opened and sealed again
 under a new key, with a new nonce prefix and a counter that restarts from one, in one transaction
 on the copy. That is the expensive option, and it is the one to use after a suspected compromise of
 the data key. The decrypted values live in local variables for the length of one row.
 
-A scan must not run while a vault is rotated. The rotation refuses when it cannot take the write
-lock at once, and refuses to rename if the file changed under it.
+A scan must not run while a vault is rotated. The rotation refuses while anything has the vault open
+and when it cannot take the write lock at once, and refuses to replace a file that changed under it.
 
 **Destruction (``destroy``).** Crypto-shredding followed by deletion: the sealed data key (and the
 sealed salt) are overwritten with random bytes and flushed, so every record becomes unreadable
-whatever copies of the ciphertext exist; then the keyring entry and the files are deleted. What it
+whatever copies of the ciphertext exist; then the keyring entry and the files are deleted. The
+decision is in the journal first, so an interrupted destruction is finished by the next use. What it
 cannot promise is that no copy of the *old* header exists: a snapshot, a backup, a journal or a
 copy-on-write file system may keep blocks. ``DestroyResult.caveats`` says so, and callers print it
 as it is. A key held by an external key-management service is not deleted by this code.
@@ -41,15 +43,30 @@ import contextlib
 import json
 import os
 import sqlite3
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.timeutil import utc_now
+from codekavach.privacy.vault import change
+from codekavach.privacy.vault.change import (
+    Account,
+    Change,
+    ChangePendingError,
+    Seal,
+    VaultBusyError,
+    alone,
+    copy_path,
+    fsync_directory,
+    fsync_file,
+    in_use,
+    sidecars,
+    write_change,
+)
 from codekavach.privacy.vault.crypto import (
     RecordCipher,
     build_nonce,
@@ -66,17 +83,14 @@ from codekavach.privacy.vault.keys import (
     KmsClient,
     ScryptParams,
     SecretBytes,
-    forget_master_key,
     load_kms_source,
     resolve_master_key,
 )
 from codekavach.privacy.vault.salt import vault_path
 from codekavach.privacy.vault.store import (
     LIFECYCLE_SCHEMA,
-    ORPHAN_SUFFIX,
     SALT_AAD,
     VaultHeader,
-    clean_orphans,
     connect,
     read_header,
     unlock_data_key,
@@ -101,6 +115,7 @@ class RotationResult:
     data_key_rotated: bool
     records_reencrypted: int
     rotated_at: str
+    old_key_removed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,32 +146,6 @@ def _require(path: Path) -> VaultHeader:
     return header
 
 
-def _sidecars(path: Path) -> list[Path]:
-    return [path.with_name(path.name + suffix) for suffix in ("-wal", "-shm", "-journal")]
-
-
-def _fsync_file(path: Path) -> None:
-    flags = os.O_RDWR | getattr(os, "O_BINARY", 0)
-    descriptor = os.open(path, flags)
-    try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
-def _fsync_directory(path: Path) -> None:
-    """Flush the directory entry of a rename; a platform that cannot open a directory skips it."""
-    try:
-        descriptor = os.open(path.parent, os.O_RDONLY)
-    except OSError:
-        return
-    try:
-        with contextlib.suppress(OSError):
-            os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-
-
 def _signature(path: Path) -> tuple[int, int, int]:
     """Size and modification time of the database and the size of its log."""
     stat = path.stat()
@@ -166,10 +155,52 @@ def _signature(path: Path) -> tuple[int, int, int]:
 
 def confirmation_token(state_dir: Path) -> str:
     """The token ``destroy`` requires: it names this vault, so it cannot be a constant."""
-    return CONFIRM_PREFIX + _require(vault_path(state_dir)).vault_id
+    path = vault_path(state_dir)
+    with in_use(path):
+        return CONFIRM_PREFIX + _require(path).vault_id
 
 
 # --- rotation -------------------------------------------------------------------------------
+
+
+class Companion(Protocol):
+    """Something else sealed under the vault's key source, which has to change with it."""
+
+    def held(self) -> contextlib.AbstractContextManager[None]:
+        """Keep its writers out until the change is made."""
+        ...
+
+    def accounts(self, target: KeySource) -> tuple[tuple[Account, ...], tuple[Account, ...]]:
+        """The stored keys it will have made and those it will have given up; changes nothing."""
+        ...
+
+    def prepare(self, target: KeySource, seal: Seal) -> None:
+        """Write its next version to ``change.copy_path``; the original stays as it is."""
+        ...
+
+
+def _sealer(
+    target: KeySource,
+    *,
+    settings: Settings | None,
+    env: Mapping[str, str] | None,
+    prompt: Callable[[], str] | None,
+    key: SecretBytes | None,
+    kms: KmsClient | None,
+) -> Seal:
+    def seal(data_key: bytes, account: str) -> tuple[bytes, str | None]:
+        if target is KeySource.KMS:
+            return (kms or load_kms_source(settings, env)).wrap(data_key), None
+        kdf = ScryptParams.fresh() if target is KeySource.PASSPHRASE else None
+        master = key or resolve_master_key(
+            target, settings=settings, prompt=prompt, account=account, kdf=kdf, env=env
+        )
+        return (
+            wrap_data_key(master.reveal(), data_key),
+            None if kdf is None else json.dumps(kdf.to_json()),
+        )
+
+    return seal
 
 
 def rotate_key(
@@ -185,80 +216,126 @@ def rotate_key(
     new_key: SecretBytes | None = None,
     kms: KmsClient | None = None,
     new_kms: KmsClient | None = None,
+    companions: Sequence[Companion] = (),
     _before_replace: Callable[[], None] | None = None,
 ) -> RotationResult:
     """Re-seal the vault's data key under a new master key, optionally replacing the data key.
 
     ``new_backend`` is the key source to move to (``keyring``, ``passphrase``, ``kms``); ``None``
     keeps the source and makes a new key of it (a new passphrase, a new keyring key). The current
-    key is resolved from ``settings``, ``prompt`` or ``key``; a new passphrase comes from
-    ``new_prompt`` (or ``settings``), a new keyring key is made, and a new key-management key is
-    ``new_kms``. ``_before_replace`` is a test seam called after the copy is flushed and before
-    it replaces the original.
+    key is resolved from ``settings``, ``prompt`` or ``key``. A new passphrase comes from
+    ``new_prompt``, and only without one from ``settings`` (which then name the current one too); a
+    new keyring key is made, and a new key-management key is ``new_kms``. ``companions`` change
+    with the vault or not at all. ``_before_replace`` is a test seam called after the copy is
+    flushed and before the change is committed.
 
     Raises:
-        VaultError: the vault is busy or missing, a key cannot be resolved, or the file changed.
+        ChangePendingError: the rotation is decided, and the next use of the vault finishes it.
+        VaultError: the vault is busy or missing, a key cannot be resolved, or the file changed;
+            everything still opens with the old key.
     """
     path = vault_path(state_dir)
-    header = _require(path)
-    clean_orphans(path)
-    old = KeySource(header.key_source)
-    try:
-        target = KeySource(new_backend) if new_backend else old
-    except ValueError:
-        raise VaultError("unknown vault key source") from None
-    current = unlock_data_key(
-        header,
-        source=old,
-        key=key,
-        settings=settings,
-        prompt=prompt,
-        env=env,
-        kms=(lambda: kms or load_kms_source(settings, env)) if old is KeySource.KMS else None,
-    )
-    final_key = make_data_key() if new_data_key else current
-    vault_id = os.urandom(8).hex() if target is KeySource.KEYRING else header.vault_id
-    kdf = ScryptParams.fresh() if target is KeySource.PASSPHRASE else None
-    if target is KeySource.KMS:
-        wrapped = (new_kms or kms or load_kms_source(settings, env)).wrap(final_key)
-    else:
-        master = new_key or resolve_master_key(
-            target,
+    _require(path)
+    with alone(path), contextlib.ExitStack() as held:
+        change.finish(path)
+        change.discard_copies(path)  # of a release without a journal
+        for companion in companions:
+            held.enter_context(companion.held())
+        header = _require(path)
+        old = KeySource(header.key_source)
+        try:
+            target = KeySource(new_backend) if new_backend else old
+        except ValueError:
+            raise VaultError("unknown vault key source") from None
+        current = unlock_data_key(
+            header,
+            source=old,
+            key=key,
             settings=settings,
-            prompt=new_prompt or prompt,
-            account=f"vault-{vault_id}",
-            kdf=kdf,
+            prompt=prompt,
             env=env,
+            kms=(lambda: kms or load_kms_source(settings, env)) if old is KeySource.KMS else None,
         )
-        wrapped = wrap_data_key(master.reveal(), final_key)
-    stamp = utc_now().isoformat()
-    temporary = path.with_name(path.name + ORPHAN_SUFFIX)
-    try:
-        reencrypted = _rewrite(
-            path,
-            temporary,
-            header=header,
-            updates={
-                "key_source": target.value,
-                "kdf": None if kdf is None else json.dumps(kdf.to_json()),
-                "wrapped_key": wrapped,
-                "vault_id": vault_id,
-                "rotated_at": stamp,
-            },
-            history=(stamp, old.value, target.value, new_data_key),
-            reseal=(current, final_key) if new_data_key else None,
-            before_replace=_before_replace,
+        final_key = make_data_key() if new_data_key else current
+        vault_id = os.urandom(8).hex() if target is KeySource.KEYRING else header.vault_id
+        seal = _sealer(
+            target,
+            # A passphrase named in the settings is the current one: it must not win over the new.
+            settings=None if new_prompt and target is KeySource.PASSPHRASE else settings,
+            env=env,
+            prompt=new_prompt or prompt,
+            key=new_key,
+            kms=new_kms or kms,
         )
-    except BaseException:
-        if target is KeySource.KEYRING and vault_id != header.vault_id:
-            forget_master_key(target, f"vault-{vault_id}")  # the key of a header never written
-        raise
-    if old is KeySource.KEYRING or old is KeySource.EPHEMERAL:
-        account = f"vault-{header.vault_id}"
-        if target is not old or vault_id != header.vault_id:
-            forget_master_key(old, account)
+        fresh, retired = _accounts(header, old, target, vault_id)
+        for companion in companions:
+            made, given_up = companion.accounts(target)
+            fresh, retired = (*fresh, *made), (*retired, *given_up)
+        stamp = utc_now().isoformat()
+        write_change(path, Change("preparing", header.vault_id, fresh, retired))
+        change.reached("preparing")
+        try:
+            wrapped, kdf = seal(final_key, f"vault-{vault_id}")
+            change.reached("key-stored")
+            reencrypted = _rewrite(
+                path,
+                copy_path(path),
+                header=header,
+                updates={
+                    "key_source": target.value,
+                    "kdf": kdf,
+                    "wrapped_key": wrapped,
+                    "vault_id": vault_id,
+                    "rotated_at": stamp,
+                },
+                history=(stamp, old.value, target.value, new_data_key),
+                reseal=(current, final_key) if new_data_key else None,
+                prepare=lambda: _prepare(companions, target, seal),
+                before_replace=_before_replace,
+            )
+            write_change(path, Change("committed", header.vault_id, fresh, retired))
+            change.reached("committed")
+            done = change.finish(path)
+        except BaseException as error:
+            _recover(path, error)
+            raise
     _LOG.info("vault_rotated", old_source=old.value, new_source=target.value, data_key=new_data_key)
-    return RotationResult(old.value, target.value, new_data_key, reencrypted, stamp)
+    removed = done is not None and done.keys_removed
+    return RotationResult(old.value, target.value, new_data_key, reencrypted, stamp, removed)
+
+
+def _prepare(companions: Sequence[Companion], target: KeySource, seal: Seal) -> None:
+    change.reached("vault-copied")
+    for companion in companions:
+        companion.prepare(target, seal)
+    change.reached("ledger-copied")
+
+
+def _accounts(
+    header: VaultHeader, old: KeySource, target: KeySource, vault_id: str
+) -> tuple[tuple[Account, ...], tuple[Account, ...]]:
+    """The keyring entries of the vault that a rotation makes and those it leaves unused."""
+    fresh = ((target.value, f"vault-{vault_id}"),) if target is KeySource.KEYRING else ()
+    stored = old in {KeySource.KEYRING, KeySource.EPHEMERAL}
+    unused = stored and (target is not old or vault_id != header.vault_id)
+    return fresh, ((old.value, f"vault-{header.vault_id}"),) if unused else ()
+
+
+def _recover(path: Path, error: BaseException) -> None:
+    """After a failure: undo what was only prepared, or say that a decided change is pending."""
+    try:
+        journal = change.read_change(path)
+        decided = journal is not None and journal.state != "preparing"
+        if not decided:
+            change.finish(path)
+            return
+    except (VaultError, OSError, sqlite3.Error):
+        return  # the journal stays, and the next use of the vault undoes the preparation
+    if isinstance(error, Exception):
+        raise ChangePendingError(
+            "the change of the vault is decided but was interrupted; "
+            "the next use of the vault finishes it"
+        ) from None
 
 
 def _rewrite(
@@ -269,9 +346,13 @@ def _rewrite(
     updates: Mapping[str, object],
     history: tuple[str, str, str, bool],
     reseal: tuple[bytes, bytes] | None,
+    prepare: Callable[[], None],
     before_replace: Callable[[], None] | None,
 ) -> int:
-    """Copy ``path`` to ``temporary``, change the header there and rename it over ``path``."""
+    """Copy ``path`` to ``temporary`` and change the header there; ``path`` stays as it is.
+
+    ``prepare`` runs while the vault is still held. The caller replaces the original.
+    """
     guard = sqlite3.connect(path, timeout=0, isolation_level=None)
     try:
         try:
@@ -280,9 +361,8 @@ def _rewrite(
             guard.execute("PRAGMA wal_checkpoint(TRUNCATE)")
             guard.execute("BEGIN IMMEDIATE")
         except sqlite3.OperationalError:
-            raise VaultError("the vault is in use; stop the scan and try again") from None
+            raise VaultBusyError("the vault is in use; stop the scan and try again") from None
         before = _signature(path)
-        _remove(temporary)
         _make_private(temporary)
         copy = sqlite3.connect(temporary, isolation_level=None)
         reader = sqlite3.connect(path, isolation_level=None)
@@ -293,33 +373,24 @@ def _rewrite(
         finally:
             reader.close()
             copy.close()
-        _fsync_file(temporary)
-    except BaseException:
+        if any(item.exists() and item.stat().st_size for item in sidecars(temporary)):
+            raise VaultError("the copy of the vault could not be completed")
+        change.remove(sidecars(temporary))
+        fsync_file(temporary)
+        fsync_directory(path.parent)
+        prepare()
+    finally:
         guard.close()
-        _remove(temporary)
-        raise
-    guard.close()
-    for sidecar in _sidecars(path):
-        if sidecar.exists() and sidecar.stat().st_size == 0:
-            _remove(sidecar)
     if _signature(path) != before:
-        _remove(temporary)
         raise VaultError("the vault changed while it was being rotated; try again")
     if before_replace is not None:
         before_replace()
-    temporary.replace(path)
-    _fsync_directory(path)
     return count
 
 
 def _make_private(path: Path) -> None:
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     os.close(os.open(path, flags, 0o600))
-
-
-def _remove(path: Path) -> None:
-    with contextlib.suppress(OSError):
-        path.unlink()
 
 
 def _change_header(
@@ -413,32 +484,33 @@ def destroy(
 
     Raises:
         DestroyRefusedError: no token, or the token of another vault; nothing was changed.
+        ChangePendingError: the destruction is decided, and the next use of the vault finishes it.
+        VaultError: the vault is missing or in use; nothing was changed.
     """
     path = vault_path(state_dir)
-    header = _require(path)
-    if confirm is None or confirm != CONFIRM_PREFIX + header.vault_id:
-        raise DestroyRefusedError("destroying a vault needs its confirmation token")
-    connection = connect(path)
-    try:
-        records = int(connection.execute("SELECT COUNT(*) FROM records").fetchone()[0])
-        scans = int(connection.execute("SELECT COUNT(DISTINCT scan_id) FROM records").fetchone()[0])
-        connection.execute("BEGIN IMMEDIATE")
-        connection.execute(
-            "UPDATE header SET wrapped_key = randomblob(length(wrapped_key)), "
-            "salt_ciphertext = CASE WHEN salt_ciphertext IS NULL THEN NULL "
-            "ELSE randomblob(length(salt_ciphertext)) END WHERE id = 1"
-        )
-        connection.execute("COMMIT")
-        connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    finally:
-        connection.close()
-    _fsync_file(path)
-    forgot = forget_master_key(header.key_source, f"vault-{header.vault_id}")
-    removed = 0
-    for target in (path, *_sidecars(path), path.with_name(path.name + ORPHAN_SUFFIX)):
-        if target.exists():
-            _remove(target)
-            removed += 1
+    _require(path)
+    with alone(path):
+        change.finish(path)
+        header = _require(path)
+        if confirm is None or confirm != CONFIRM_PREFIX + header.vault_id:
+            raise DestroyRefusedError("destroying a vault needs its confirmation token")
+        connection = connect(path)
+        try:
+            count = "SELECT COUNT(*), COUNT(DISTINCT scan_id) FROM records"
+            records, scans = connection.execute(count).fetchone()
+        finally:
+            connection.close()
+        account = (header.key_source, f"vault-{header.vault_id}")
+        write_change(path, Change("destroying", header.vault_id, retired=(account,)))
+        change.reached("destroying")
+        try:
+            done = change.finish(path)
+        except (OSError, sqlite3.Error):
+            raise ChangePendingError(
+                "the destruction of the vault was interrupted; the next use finishes it"
+            ) from None
+    forgot = done is not None and done.keys_removed
+    removed = 0 if done is None else done.files_removed
     _LOG.info("vault_destroyed", key_source=header.key_source, records=records)
     return DestroyResult(records, scans, forgot, removed, _caveats(header.key_source, forgot))
 
@@ -481,9 +553,13 @@ def apply_retention(
     if days is None or not path.is_file():
         _LOG.info("vault_retention_skipped", configured=days is not None)
         return RetentionResult(days, 0, 0, 0)
-    if read_header(path) is None:
-        return RetentionResult(days, 0, 0, 0)
-    cutoff = (now or datetime.now(tz=UTC)) - timedelta(days=days)
+    with in_use(path):
+        if read_header(path) is None:
+            return RetentionResult(days, 0, 0, 0)
+        return _expire(path, days, (now or datetime.now(tz=UTC)) - timedelta(days=days))
+
+
+def _expire(path: Path, days: int, cutoff: datetime) -> RetentionResult:
     connection = connect(path)
     scans_removed = records_removed = 0
     try:

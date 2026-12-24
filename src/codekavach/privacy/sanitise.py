@@ -229,7 +229,7 @@ class Sanitiser:
                 generator=generator,
                 facts=facts,
             )
-        except (PseudonymError, NotImplementedError):
+        except PseudonymError:
             raise SanitiseError(PRIVACY_PSEUDONYMISE_FAILED) from None
         try:
             payload = result.payload.model_copy(update={"facts": facts_of(candidate, slice_)})

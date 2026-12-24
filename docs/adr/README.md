@@ -85,6 +85,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0041](0041-the-action-runs-on-the-runner.md) | The GitHub Action runs on the runner and not in a container | Proposed | 2026-12-24 | | #276 |
 | [0042](0042-restricted-projects.md) | A project can be restricted to its members | Accepted | 2026-12-24 | | #290 |
 | [0044](0044-a-change-is-checked-before-the-commit.md) | A change is checked before the commit | Proposed | 2026-12-24 | | #290 |
+| [0045](0045-a-change-of-the-vault-key-is-journalled.md) | A change of the vault key is journalled | Proposed | 2026-12-24 | | #213 (E10-03) |
 
 ### Amendment records
 

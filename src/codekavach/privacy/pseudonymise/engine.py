@@ -14,8 +14,8 @@ holds no client data.
 
 Levels. L1 replaces only values: the redacted text is the payload and nothing is classified or
 renamed. L2 and L3 take the full path, and a configuration file or SQL, which has no syntax tree
-here, the word by word path of ``structured``. L4 sends no code and is delivered by epic E27, so it
-raises ``NotImplementedError``; L0 sends nothing, so it raises ``PseudonymError``.
+here, the word by word path of ``structured``. L4 sends facts and no code
+(``privacy.facts``) and L0 sends nothing, so both raise ``PseudonymError``.
 
 Failure. Any exception from a step is raised as ``PseudonymError`` with the type of the failure
 and no text, and no partial payload is ever returned (invariant I4). There is no path that
@@ -209,14 +209,12 @@ class Pseudonymiser:
 
         Raises:
             PseudonymError: any step failed; the message names the step and no text.
-            NotImplementedError: the level is L4, which epic E27 delivers.
+            PseudonymError: the level is L4, whose payload ``privacy.facts`` makes without code.
         """
         if level is PrivacyLevel.L0:
             raise PseudonymError("nothing is sent at L0, so there is no payload")
         if level is PrivacyLevel.L4:
-            raise NotImplementedError(
-                "L4 sends abstract facts and no code; it is delivered by epic E27 (issue E27-01)"
-            )
+            raise PseudonymError("L4 sends abstract facts, so there is no code to pseudonymise")
         try:
             with use_policy(self._literals):
                 result = self._process(

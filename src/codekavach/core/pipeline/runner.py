@@ -77,6 +77,7 @@ from codekavach.core.pipeline.resume import (
     LATEST,
     Checkpoint,
     CheckpointStatus,
+    ResumeMismatchError,
     completed_stages,
     find_resumable,
     load_checkpoint,
@@ -87,6 +88,7 @@ from codekavach.core.pipeline.resume import (
 from codekavach.core.pipeline.salt import ScanSalt
 from codekavach.core.pipeline.second_tree import analyse_second_tree
 from codekavach.core.pipeline.signals import cancel_on_signals
+from codekavach.core.pipeline.stage import PROTECTED_CATEGORIES
 from codekavach.core.plugins.registry import PluginRegistry, registry_from_environment
 from codekavach.core.store.admin import CacheAdmin
 from codekavach.core.store.artefacts import OnDiskArtefactStore
@@ -316,7 +318,7 @@ def run_scan(
     loaded: LoadedConfig,
     target: str,
     *,
-    salt: ScanSalt,
+    salt: ScanSalt | Callable[[str], ScanSalt],
     registry: PluginRegistry | None = None,
     bus: EventBus | None = None,
     cancellation: CancellationToken | None = None,
@@ -339,6 +341,11 @@ def run_scan(
     protected_store: ProtectedStoreRef | None = None,
 ) -> ScanOutcome:
     """Run one scan of ``target`` with the loaded configuration.
+
+    ``salt`` is the salt of the pseudonyms, or what returns it for a scan id. A callable is asked
+    once, after the target, the plan and the checkpoint were found good, and only by a plan with a
+    privacy, LLM or restore stage: no other stage makes a pseudonym, so a scan without a model
+    neither needs a vault for its salt nor is refused a resume over it.
 
     ``use_cache`` (default ``scan.cache``) lets unchanged cacheable stages be served from the
     stage cache (E04-21); ``refresh`` names stages or groups that must run anyway. Records are
@@ -379,8 +386,18 @@ def run_scan(
     plan = _checked_plan(registry, settings, skip, until, refresh)
     layout = _prepare_state(loaded)
     settings_fp = settings_fingerprint(settings)
-    resumed = _resumed_checkpoint(layout, resume, settings_fp, salt, target)
-    scan_id = resumed.scan_id if resumed is not None else scan_id or new_scan_id()
+    if resume is not None:
+        scan_id = _resumable_id(layout, resume)
+    scan_id = scan_id or new_scan_id()
+    pseudonyms = any(plan.infos[name].category in PROTECTED_CATEGORIES for name in plan.order)
+    used = pseudonyms or isinstance(salt, ScanSalt)
+    if not isinstance(salt, ScanSalt):
+        salt = salt(scan_id) if pseudonyms else ScanSalt.generate()
+    resumed = (
+        None
+        if resume is None
+        else _resumed_checkpoint(layout, scan_id, settings_fp, salt if used else None, target)
+    )
     artefacts = store if store is not None else OnDiskArtefactStore(layout, scan_id)
     if resumed is not None:
         _discard_unfinished(plan, artefacts, resumed)
@@ -651,19 +668,33 @@ _CHECKPOINT_STATUS: Mapping[str, CheckpointStatus] = {
 }
 
 
-def _resumed_checkpoint(
-    layout: StateLayout, resume: str | None, settings_fp: str, salt: ScanSalt, target: str
-) -> Checkpoint | None:
-    """The verified checkpoint of the scan to continue, or ``None`` for a new scan."""
-    if resume is None:
-        return None
+def _resumable_id(layout: StateLayout, resume: str) -> str:
+    """The id of the interrupted scan that ``resume`` names.
+
+    Raises:
+        ResumeMismatchError: there is none, or it has finished. This is known without its salt.
+    """
     scan_id = find_resumable(layout) if resume == LATEST else resume
+    checkpoint = load_checkpoint(layout, scan_id) if scan_id is not None else None
+    if scan_id is None or checkpoint is None:
+        raise ResumeMismatchError(scan_id or LATEST, "checkpoint")
+    if checkpoint.status == "completed":
+        raise ResumeMismatchError(scan_id, "status")
+    return scan_id
+
+
+def _resumed_checkpoint(
+    layout: StateLayout, scan_id: str, settings_fp: str, salt: ScanSalt | None, target: str
+) -> Checkpoint:
+    """The verified checkpoint of the scan to continue; ``salt`` is ``None`` when none is used."""
+    checkpoint = load_checkpoint(layout, scan_id)
+    own = "" if checkpoint is None else checkpoint.salt_fingerprint
     return verify_resume(
-        load_checkpoint(layout, scan_id) if scan_id is not None else None,
-        scan_id=scan_id or LATEST,
+        checkpoint,
+        scan_id=scan_id,
         codekavach_version=codekavach_version(),
         settings_fingerprint=settings_fp,
-        salt_fingerprint=salt.fingerprint(),
+        salt_fingerprint=own if salt is None else salt.fingerprint(),
         target=target,
     )
 
