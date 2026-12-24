@@ -1,0 +1,17 @@
+{
+  "body": {
+    "content": {
+      "affected_assets": [
+        "application data",
+        "user accounts"
+      ],
+      "analysis": "Mock analysis d0d2de647c6a: attacker-influenced data reaches the sink.",
+      "attack_scenario": "Mock scenario: the attacker sends crafted input.",
+      "exploit_preconditions": "Mock: the entry point is reachable by an untrusted caller.",
+      "impact": "Mock impact: an attacker could read or modify data handled by this code.",
+      "severity": "critical"
+    }
+  },
+  "payload_hash": "d0d2de647c6af279af8444b32d9f1e006ac824a6c3ace5f10c0ba8996c2e513f",
+  "status": 200
+}

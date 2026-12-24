@@ -21,6 +21,7 @@ RationaleProblem = Literal[
     "sanitiser_off_path",
     "sanitiser_wrong_kind",
     "sanitiser_unproven",
+    "operation_not_shown",
     "check_failed",
 ]
 ExampleStatus = Literal["no_longer_fires", "still_present", "not_checked"]
@@ -44,6 +45,10 @@ PROBLEM_WORDS: Final[dict[RationaleProblem, str]] = {
     "sanitiser_wrong_kind": "the check it names does not protect against this kind of flaw",
     "sanitiser_unproven": (
         "nothing shows that the check it names makes the value safe or rejects a bad one"
+    ),
+    "operation_not_shown": (
+        "the flaw is something missing, and the model was not shown every step of the function "
+        "that goes on without it"
     ),
     "check_failed": "it could not be checked because of an error",
 }
@@ -83,7 +88,13 @@ class EvidenceCheck(KavachModel):
     sanitiser: str = Field(
         default="", max_length=512, description="The sanitiser or guard the dismissal names."
     )
-    sanitiser_location: Location | None = None
+    sanitiser_location: Location | None = Field(
+        default=None,
+        description=(
+            "Where the named sanitiser or guard is; with operation_not_shown, the first step of "
+            "the function that the model was not shown."
+        ),
+    )
     example: ExampleStatus | None = Field(
         default=None,
         description=(

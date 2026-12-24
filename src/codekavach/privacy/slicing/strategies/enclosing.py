@@ -9,12 +9,19 @@ ranges are merged into one segment. Code that sits outside any function (module 
 configuration file, a template) is cut as a window of whole top-level statements around the
 location, its size derived from the budget.
 
+A finding about a route can name two more things (``core.absence``): the function that answers it,
+which is taken in full like the function of a location, and routes that have the check this one
+misses, of which only the decorators, the registration and the signature are taken. What stands
+around the registration of such a route is shown without the bodies of its functions, too: a guard
+for the whole router matters, what the next route does is not in question.
+
 When the result is over budget it is shrunk in a fixed order, a table and not a heuristic, so the
 same input always shrinks the same way (invariant I5):
 
 1. drop the import segments;
-2. halve the window around module-level code until it reaches the candidate's own statement;
-3. elide the interior of the largest unit (function, or top-level statement) that can still be
+2. drop the routes that are only there for comparison;
+3. halve the window around module-level code until it reaches the candidate's own statement;
+4. elide the interior of the largest unit (function, or top-level statement) that can still be
    cut, then the next largest, and so on.
 
 The lines of the candidate itself, the signature of the enclosing function and every compound
@@ -26,10 +33,12 @@ used; the cut is undone, and if even the uncut slice does not parse the strategy
 """
 
 import hashlib
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 
 from tree_sitter import Node
 
+from codekavach.core.absence import guarded_of, handler_of
 from codekavach.core.log import get_logger
 from codekavach.core.models import (
     Candidate,
@@ -59,11 +68,14 @@ from codekavach.privacy.slicing.cutting import (
     trim_blank,
 )
 from codekavach.privacy.slicing.index import ParseIndex
+from codekavach.privacy.slicing.languages import shape_of
 from codekavach.privacy.slicing.shape import (
     SUPPORTED,
     Lines,
     body_of,
     closer_line,
+    first,
+    is_a,
     is_function_of,
     kept_lines,
     node_for_lines,
@@ -105,6 +117,7 @@ class _Flags:
 
     imports: bool
     window: int
+    examples: bool = True
     elided: frozenset[int] = frozenset()
     refused: frozenset[int] = frozenset()
 
@@ -139,13 +152,19 @@ class _Job:
     units: list[_Unit]
     primary: Location
     language: Language
+    examples: tuple[Range, ...] = ()
+    outline: bool = False  # module-level code around a route: its neighbours without their bodies
 
     def ranges(self, flags: _Flags) -> list[Range]:
         ranges: list[Range] = []
         taken: dict[str, list[Lines]] = {}
+        if flags.examples:
+            ranges.extend(self.examples)
+            for example in self.examples:
+                taken.setdefault(example.path, []).append(example.lines)
         for number, unit in enumerate(self.units):
             file = self.parsed.parsed_of(unit.path)
-            for lines in _code(unit, flags, number, file):
+            for lines in self._code(unit, flags, number, file):
                 ranges.append(Range(unit.path, lines, "code"))
                 taken.setdefault(unit.path, []).append(lines)
             if unit.node is not None:
@@ -188,14 +207,31 @@ class _Job:
             )
         return segments
 
+    def _code(self, unit: _Unit, flags: _Flags, number: int, file: ParsedFile) -> list[Lines]:
+        node = unit.node
+        if number in flags.elided and node is not None:
+            return _elided(unit, file)
+        if unit.function is not None or node is None:
+            return [unit.anchor]
+        if self.outline:
+            return _outlined(self.parsed, unit, file, flags.window)
+        return [_window(unit, flags.window)]
+
     def coherent(self, segments: list[SliceSegment]) -> bool:
         """Whether every file's slice parses with no more errors than the whole file has."""
         return is_coherent(self.parsed, segments, self.language)
+
+    @property
+    def coherent_at_first(self) -> bool:
+        """Whether the slice parses before anything is cut to fit the budget."""
+        return self.coherent(self.segments(_Flags(imports=True, window=_MAX_WINDOW)))
 
     def shrink(self, flags: _Flags) -> _Flags | None:
         """The next state of the shrink table, or ``None`` when nothing is left to cut."""
         if flags.imports:
             return replace(flags, imports=False)
+        if flags.examples and self.examples:
+            return replace(flags, examples=False)
         windows = any(u.function is None and u.node is not None for u in self.units)
         if flags.window > 0 and windows:
             return replace(flags, window=flags.window // 2)
@@ -231,7 +267,7 @@ class EnclosingFunctionStrategy:
             raise SlicingError(reason)
         language = supported_language(parsed, primary.path)
         units = _units(parsed, candidate)
-        job = _Job(parsed, units, primary, language)
+        job = _job(parsed, candidate, units, language)
         labels = numbered_labels(sorted({unit.path for unit in units}))
         flags = _Flags(imports=True, window=_window_for(budget))
         truncated = False
@@ -272,6 +308,19 @@ class EnclosingFunctionStrategy:
             flags, truncated = step, True
 
 
+def _job(parsed: ParseIndex, candidate: Candidate, units: list[_Unit], language: Language) -> _Job:
+    """What to cut, with the short forms of other routes as far as the slice parses with them."""
+    plain = _Job(parsed, units, candidate.locations[0], language)
+    examples = _examples(parsed, candidate)
+    about_route = handler_of(candidate) is not None
+    forms = [
+        replace(plain, examples=examples, outline=about_route),
+        replace(plain, examples=examples),
+        replace(plain, outline=about_route),
+    ]
+    return next((form for form in forms if form != plain and form.coherent_at_first), plain)
+
+
 def _units(parsed: ParseIndex, candidate: Candidate) -> list[_Unit]:
     units: list[_Unit] = []
     for number, location in enumerate(candidate.locations):
@@ -284,7 +333,66 @@ def _units(parsed: ParseIndex, candidate: Candidate) -> list[_Unit]:
         if file.tree is None or file.language not in SUPPORTED:
             continue
         units.append(_unit(parsed, file, location, primary=number == 0))
+    handler = handler_of(candidate)
+    language = parsed.language_of(candidate.locations[0].path)
+    if handler is not None and _readable(parsed, handler.path, language):
+        unit = _unit(parsed, parsed.parsed_of(handler.path), handler, primary=False)
+        known = {(each.path, each.function.full.start_line) for each in units if each.function}
+        if unit.function and (unit.path, unit.function.full.start_line) not in known:
+            units.append(unit)
     return units
+
+
+def _readable(parsed: ParseIndex, path: str, language: Language) -> bool:
+    """Whether a file that only adds to a slice in ``language`` may be sent and can be cut."""
+    if parsed.is_excluded(path)[0] or not parsed.has_parsed(path):
+        return False
+    file = parsed.parsed_of(path)
+    return file.tree is not None and file.language is language and language in SUPPORTED
+
+
+def _examples(parsed: ParseIndex, candidate: Candidate) -> tuple[Range, ...]:
+    """What shows that other routes have the check: decorators, registration and signature."""
+    found: list[Range] = []
+    language = parsed.language_of(candidate.locations[0].path)
+    for location in guarded_of(candidate):
+        if not _readable(parsed, location.path, language):
+            continue
+        file = parsed.parsed_of(location.path)
+        unit = _unit(parsed, file, location, primary=False)
+        if unit.node is None:
+            continue
+        shown = _header(unit, file)
+        found += [Range(unit.path, lines, "code") for lines in shown]
+        found += [Range(unit.path, c, "context") for c in context_ranges(file, unit.node)]
+    return tuple(found)
+
+
+def _header(unit: _Unit, file: ParsedFile) -> list[Lines]:
+    """A route without the body of its handler, whether that is a function or inline."""
+    node, whole, signature = unit.node, unit.anchor, unit.signature
+    assert node is not None  # noqa: S101 - callers pass units with a node
+    if signature is None:
+        shape = shape_of(file.language)
+        inline = [each for each in _within(node) if is_a(each, shape.functions)]
+        body = body_of(inline[-1], file.language) if inline else None
+        if inline and body is not None:
+            node, signature = inline[-1], Lines(whole.start, max(whole.start, first(body)))
+    if signature is None:
+        return [whole]
+    body = body_of(node, file.language)
+    closing = closer_line(body, file.language) if body is not None else None
+    if closing is None:
+        return [signature]
+    return runs({*range(signature.start, signature.end + 1), *range(closing.start, whole.end + 1)})
+
+
+def _within(node: Node) -> Iterator[Node]:
+    """The nodes of a statement in source order, without what is inside its functions."""
+    yield node
+    for child in node.children:
+        if child.type not in {"statement_block", "block"}:
+            yield from _within(child)
 
 
 def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: bool) -> _Unit:
@@ -319,15 +427,6 @@ def _unit(parsed: ParseIndex, file: ParsedFile, location: Location, *, primary: 
     return _Unit(location.path, location, member, statement, None, span(member), None)
 
 
-def _code(unit: _Unit, flags: _Flags, number: int, file: ParsedFile) -> list[Lines]:
-    node = unit.node
-    if number in flags.elided and node is not None:
-        return _elided(unit, file)
-    if unit.function is None and node is not None:
-        return [_window(unit, flags.window)]
-    return [unit.anchor]
-
-
 # --- helpers ----------------------------------------------------------------------------------
 
 
@@ -351,6 +450,24 @@ def _window(unit: _Unit, size: int) -> Lines:
             start = min(start, sibling_lines.start)
             end = max(end, sibling_lines.end)
     return Lines(start, end)
+
+
+def _outlined(parsed: ParseIndex, unit: _Unit, file: ParsedFile, size: int) -> list[Lines]:
+    """``_window`` with every statement but the unit's own without the body of its function."""
+    whole = _window(unit, size)
+    node = unit.node
+    siblings = node.parent.named_children if node is not None and node.parent is not None else []
+    kept = set(range(whole.start, whole.end + 1))
+    for sibling in siblings:
+        lines = span(sibling)
+        if sibling == node or not (whole.start <= lines.start and lines.end <= whole.end):
+            continue
+        place = Location(path=unit.path, start_line=lines.start, end_line=lines.start)
+        other = _unit(parsed, file, place, primary=False)
+        if other.node is not None and other.anchor == lines:
+            shown = {n for part in _header(other, file) for n in range(part.start, part.end + 1)}
+            kept -= set(range(lines.start, lines.end + 1)) - shown
+    return runs(kept | set(range(unit.anchor.start, unit.anchor.end + 1)))
 
 
 def _elided(unit: _Unit, file: ParsedFile) -> list[Lines]:

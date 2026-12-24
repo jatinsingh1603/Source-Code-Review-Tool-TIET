@@ -10,6 +10,10 @@ the lines the model was shown. A sanitiser is good when all of this is true:
 3. it is right for this flaw: a catalogue entry says it covers the context of the call, or it can
    reject the value (it raises, or it decides a branch of which one side never gets to the call).
 
+A finding that says something is missing (``core.absence``) can be dismissed only by who saw the
+whole function: when a call in it, or a use of one of its parameters, was not among the lines the
+model was shown, the dismissal has no support, whatever it cites.
+
 What cannot be decided (a language the taint engine does not lower, a flaw that is not a data flow)
 is ``not_checked``, and the answer then counts as it did before this check existed. What is decided
 against the answer names the first thing that was wrong.
@@ -27,9 +31,12 @@ from codekavach.analysis.taint.stage import LANGUAGES, TAINT_ENGINE
 from codekavach.analysis.taint.strings import ANY_CONTEXT, NARROWING, last_segment
 from codekavach.analysis.verify.code import CodeFile, ScanCode
 from codekavach.analysis.verify.flow import FunctionFlow
+from codekavach.core.absence import handler_of, rests_on_absence
 from codekavach.core.models import Candidate, Location
 from codekavach.core.models.check import RationaleProblem, RationaleStatus
 from codekavach.core.models.text import split_lines
+from codekavach.parsing import REGISTRY
+from codekavach.parsing.spec import NodeKind
 from codekavach.privacy.restore.models import RestoredVerdict
 
 Shown = Mapping[str, frozenset[int]]
@@ -106,9 +113,48 @@ def check_rationale(
     lost = any(claim.section == "cited_lines" for claim in verdict.dropped_claims)
     if lost and not verdict.cited_locations:
         return Rationale("unsupported", "line_not_shown")
+    if verdict.is_vulnerable is False and rests_on_absence(candidate):
+        hidden = _first_hidden(candidate, shown, code)
+        if hidden is not None:
+            return Rationale("unsupported", "operation_not_shown", location=hidden)
     if verdict.is_vulnerable is False and verdict.sanitiser is not None:
         return _check_sanitiser(verdict, candidate, shown, code)
     return Rationale("supported" if verdict.cited_locations else "not_checked")
+
+
+def _first_hidden(candidate: Candidate, shown: Shown, code: ScanCode) -> Location | None:
+    """The first call or use of a parameter, in the functions of the finding, nobody was shown."""
+    for place in (candidate.primary_location, handler_of(candidate)):
+        file = None if place is None else code.file(place.path)
+        around = None if place is None or file is None else file.function_at(place)
+        if place is None or file is None or around is None:
+            continue
+        seen = shown.get(place.path, frozenset())
+        for line in sorted(_acting_lines(file, around) - seen):
+            return Location(path=place.path, start_line=line, end_line=line)
+    return None
+
+
+def _acting_lines(file: CodeFile, around: Location) -> set[int]:
+    """The lines of a function on which something is called or a parameter is used."""
+    kinds = REGISTRY.get(file.language).node_kinds()
+    calls = kinds.get(NodeKind.CALL, frozenset())
+    lines: set[int] = set()
+    pending = [] if file.parsed.tree is None else [file.parsed.tree.root_node]
+    while pending:
+        node = pending.pop()
+        first, last = node.start_point[0] + 1, node.end_point[0] + 1
+        if last < around.start_line or first > around.end_line:
+            continue
+        if node.is_named and node.type in calls and around.start_line <= first:
+            lines.add(first)
+        pending.extend(node.children)
+    return lines | {
+        symbol.location.start_line
+        for symbol in file.table.symbols
+        if symbol.kind == "parameter"
+        and around.start_line <= symbol.location.start_line <= around.end_line
+    }
 
 
 def _check_sanitiser(

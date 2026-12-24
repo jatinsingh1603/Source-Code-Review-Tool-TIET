@@ -15,7 +15,13 @@ elision marker; segments of different files are separated by a blank line.
 from collections.abc import Callable, Iterable, Sequence
 
 from codekavach.core.models import Language, SliceSegment, Stub
-from codekavach.privacy.slicing.elide import ModeTracker, comment_prefix, elision_marker, opening
+from codekavach.privacy.slicing.elide import (
+    ModeTracker,
+    comment_prefix,
+    elision_marker,
+    ends_open,
+    opening,
+)
 
 Labels = Callable[[str], str]
 
@@ -49,6 +55,8 @@ def file_text(
         text = segment.text.expose()
         lines.extend((*mode.before_segment(text, segment.region.start_line), text))
         previous_end = segment.region.end_line
+    if lines and ends_open(lines[-1], language):
+        lines.append(marker)
     return "\n".join(lines)
 
 

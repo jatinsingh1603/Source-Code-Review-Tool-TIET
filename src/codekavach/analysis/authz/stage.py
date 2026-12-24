@@ -15,9 +15,10 @@ from typing import Final
 from codekavach.analysis.authz.decide import Issue, assess, issues_of, map_of
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import RulePack
-from codekavach.analysis.taint.load import LoadedFile, load_project
+from codekavach.analysis.taint.load import LoadedProject, load_project
+from codekavach.core.absence import places_of
 from codekavach.core.log import get_logger
-from codekavach.core.models import Candidate
+from codekavach.core.models import Candidate, Location
 from codekavach.core.models.access import AccessMap
 from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.pipeline import keys
@@ -28,9 +29,9 @@ AUTHZ_ENGINE: Final = "codekavach-authz"
 _log = get_logger("codekavach.analysis.authz")
 
 
-def candidates_for(issues: Sequence[Issue], files: Sequence[LoadedFile]) -> list[Candidate]:
+def candidates_for(issues: Sequence[Issue], project: LoadedProject) -> list[Candidate]:
     """One candidate for each issue, identified by its rule and the text at its place."""
-    by_path = {item.module.path: item for item in files}
+    by_path = {item.module.path: item for item in project.files}
     parts = [
         FingerprintParts(
             engine=AUTHZ_ENGINE,
@@ -59,16 +60,26 @@ def candidates_for(issues: Sequence[Issue], files: Sequence[LoadedFile]) -> list
             kind=issue.kind,
             language=by_path[issue.location.path].file.language,
             message=issue.message,
+            properties=places_of(_handler(issue, project), issue.guarded),
         )
         for issue, identity in zip(issues, fingerprint_fields(parts), strict=True)
     ]
+
+
+def _handler(issue: Issue, project: LoadedProject) -> Location | None:
+    """Where the function stands that answers the route, for whoever has to read it whole."""
+    function = project.index.functions.get(issue.handler) if issue.handler is not None else None
+    if issue.handler is None or function is None or function.location is None:
+        return None
+    line = function.location.start_line
+    return Location(path=issue.handler[0], start_line=line, end_line=line)
 
 
 class AnalyseAuthzStage:
     """Access control of Python, JavaScript and TypeScript web applications."""
 
     name = "analyse-authz"
-    version = "2"  # 2: a row says which files it was read from
+    version = "3"  # 3: a finding names the handler and routes that have the check
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     # after the taint stage, which hands its project over
     optional_requires = frozenset({keys.AST, keys.TAINT_COVERAGE})
@@ -91,7 +102,7 @@ class AnalyseAuthzStage:
         ctx.check_cancelled()
         catalogues = tuple(catalogue for pack in packs for catalogue in pack.catalogues)
         found = assess(project, catalogues, ctx.config.analysis.authz.public_routes)
-        candidates = candidates_for(issues_of(found), project.files)
+        candidates = candidates_for(issues_of(found), project)
         ctx.emit_progress(len(found), len(found), "routes")
         self._publish(ctx, map_of(found), candidates)
 

@@ -42,7 +42,15 @@ from typing import Final, Literal
 from tree_sitter import Node
 
 from codekavach.core.log import get_logger
-from codekavach.core.models import Language, Location, RawCode, SliceSegment, Stub, StubReason
+from codekavach.core.models import (
+    Language,
+    Location,
+    RawCode,
+    RepoPath,
+    SliceSegment,
+    Stub,
+    StubReason,
+)
 from codekavach.parsing import parse
 from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.imports import DefaultImportResolver, ImportRef
@@ -155,6 +163,51 @@ _DEFAULT_FIELDS: Final = {
     "object_assignment_pattern": "right",
 }
 _STRINGS: Final = frozenset({"string", "template_string", "concatenated_string"})
+# How a statement for a database begins, whatever quotes and prefixes stand before it.
+_READS_DATA: Final = re.compile(r"[a-zA-Z@$]{0,3}[\"'`]{1,3}\s*(?:SELECT|WITH)\s", re.IGNORECASE)
+_CHANGES_DATA: Final = re.compile(
+    r"[a-zA-Z@$]{0,3}[\"'`]{1,3}\s*(?:INSERT\s+(?:OR\s+\w+\s+)?INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM"
+    r"|REPLACE\s+INTO|MERGE\s+INTO|TRUNCATE\s|DROP\s|ALTER\s)",
+    re.IGNORECASE,
+)
+# Published names of database clients that say by themselves that stored data changes.
+_CHANGING_CALLS: Final = frozenset(
+    {
+        "commit",
+        "bulk_create",
+        "bulk_update",
+        "get_or_create",
+        "update_or_create",
+        "bulk_save_objects",
+        "bulkCreate",
+        "bulkWrite",
+        "bulk_write",
+        "insert_one",
+        "insert_many",
+        "update_one",
+        "update_many",
+        "replace_one",
+        "delete_one",
+        "delete_many",
+        "insertOne",
+        "insertMany",
+        "updateOne",
+        "updateMany",
+        "replaceOne",
+        "deleteOne",
+        "deleteMany",
+        "findOneAndUpdate",
+        "findOneAndDelete",
+        "findOneAndReplace",
+        "findByIdAndUpdate",
+        "findByIdAndDelete",
+        "find_one_and_update",
+        "find_one_and_delete",
+        "find_one_and_replace",
+        "createMany",
+        "upsert",
+    }
+)
 _SELF_NAMES: Final = frozenset({"self", "cls", "this"})
 _NOT_PARAMETERS: Final = frozenset(
     {"keyword_separator", "positional_separator", "comment", "type_annotation"}
@@ -163,7 +216,8 @@ _CLAUSE: Final = re.compile(
     r"^(?:effects_unknown|returns_value|returns_nothing"
     r"|argument_\d+_flows_to_return|no_argument_flows_to_return"
     r"|no_sanitiser|calls_allowlisted_sanitiser_[A-Za-z_$][\w$]*"
-    r"|calls_[a-z]+_sink|may_raise|derived_(?:syntactic|taint))$"
+    r"|calls_[a-z]+_sink|reads_stored_data|changes_stored_data|may_raise"
+    r"|derived_(?:syntactic|taint))$"
 )
 
 # How many arguments a summary may name and still be known to the vault scanner word for word.
@@ -196,6 +250,8 @@ PAYLOAD_VOCABULARY: Final[frozenset[str]] = frozenset(
             for table in (*_SINK_CALLS.values(), *_SINK_HEADS.values())
             for family in table.values()
         ),
+        "reads_stored_data",
+        "changes_stored_data",
         "may_raise",
         "derived_syntactic",
         "derived_taint",
@@ -225,6 +281,8 @@ class EffectSummary:
     flows_to_return: tuple[int, ...] = ()
     sanitiser: str | None = None
     sink_families: tuple[str, ...] = ()
+    reads_data: bool = False
+    changes_data: bool = False
     raises: bool = False
     source: SummarySource = "syntactic"
     known: bool = True
@@ -246,8 +304,12 @@ class EffectSummary:
                 else "no_sanitiser"
             )
             out.extend(f"calls_{family}_sink" for family in self.sink_families)
-            if self.raises:
-                out.append("may_raise")
+        if self.reads_data:
+            out.append("reads_stored_data")
+        if self.changes_data:
+            out.append("changes_stored_data")
+        if self.known and self.raises:
+            out.append("may_raise")
         out.append(f"derived_{self.source}")
         return tuple(out)
 
@@ -546,11 +608,13 @@ def effect_summary(node: Node, language: Language, *, drop_receiver: bool = Fals
     """The syntactic effect summary of a function node (see the module docstring).
 
     Only Python, JavaScript and TypeScript bodies are read. For another language the summary says
-    that the effects are unknown, which the model is told to take as it stands.
+    that the effects are unknown, which the model is told to take as it stands. Whether stored data
+    is read or changed is said for every language: it is what a missing check would have protected.
     """
     body = node.child_by_field_name("body")
+    reads, changes = _stored_data(node, language)
     if body is None or language in DECLARED:
-        return EffectSummary(known=False)
+        return EffectSummary(known=False, reads_data=reads, changes_data=changes)
     facts = _scan_body(body, shape_of(language))
     returns_value = bool(facts.returned) or facts.yields
     if body.type != "statement_block" and language is not Language.PYTHON:
@@ -566,8 +630,33 @@ def effect_summary(node: Node, language: Language, *, drop_receiver: bool = Fals
         flows_to_return=_flows(parameters, facts) if returns_value else (),
         sanitiser=sanitiser,
         sink_families=tuple(families),
+        reads_data=reads,
+        changes_data=changes,
         raises=facts.raises,
     )
+
+
+def _stored_data(node: Node, language: Language) -> tuple[bool, bool]:
+    """Whether the text of a function reads stored data, and whether it changes it.
+
+    Read from the statements it sends to a database and from the published names that write to one.
+    A function called from this one is not followed.
+    """
+    reads = changes = False
+    calls = SHAPES[language].calls if language in SHAPES else _CALLS
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if current.is_named and "string" in current.type:
+            text = (current.text or b"").decode("utf-8", errors="replace")
+            reads = reads or _READS_DATA.match(text) is not None
+            changes = changes or _CHANGES_DATA.match(text) is not None
+        elif is_a(current, calls):
+            name = _callee_name_node(current, language)
+            called = "" if name is None else (name.text or b"").decode("utf-8", errors="replace")
+            changes = changes or called in _CHANGING_CALLS
+        stack.extend(current.children)
+    return reads, changes
 
 
 # --- building one stub ------------------------------------------------------------------------
@@ -809,6 +898,25 @@ def _external_origin(table: SymbolTable, symbol: Symbol) -> bool:
     return origin in {"stdlib", "third_party"}
 
 
+def _imported_member(symbol: Symbol, parsed: ParseIndex) -> tuple[RepoPath, FunctionRange] | None:
+    """The function of the project that ``symbol`` calls as a member of an imported module."""
+    path, line = symbol.location.path, symbol.location.start_line
+    language = parsed.parsed_of(path).language
+    if language in DECLARED or language not in SUPPORTED:
+        return None
+    for call in _calls_of(parsed, path, language):
+        name = _callee_name_node(call, language)
+        if name is None or first(name) != line or (name.text or b"").decode() != symbol.name:
+            continue
+        target = _call_target(call)
+        owner = None if target is None else target.child_by_field_name("object")
+        if owner is not None and owner.type == "identifier":
+            found = parsed.member_of_import((owner.text or b"").decode(), symbol.name, path)
+            if found is not None:
+                return found
+    return None
+
+
 def _callee_stub(
     symbol: Symbol,
     parsed: ParseIndex,
@@ -816,7 +924,7 @@ def _callee_stub(
     tally: _Tally,
 ) -> Stub | None:
     path = symbol.location.path
-    found = parsed.definition_of(symbol.name, path)
+    found = _imported_member(symbol, parsed) or parsed.definition_of(symbol.name, path)
     if found is not None:
         where, function = found
         excluded, _ = parsed.is_excluded(where)
@@ -869,7 +977,8 @@ def _function_stubs(
     classifiers = _Classifiers(parsed, allowlist)
     distinct: dict[tuple[str | None, str, StubReason], Stub] = {}
     for symbol in sorted(callees, key=lambda s: (s.name, s.location.path, s.location.start_line)):
-        if classifiers.is_public(symbol):
+        # ``accounts.close`` is the project's own function, however common its name is
+        if classifiers.is_public(symbol) and _imported_member(symbol, parsed) is None:
             tally.public += 1
             continue
         stub = _callee_stub(symbol, parsed, segments, tally)

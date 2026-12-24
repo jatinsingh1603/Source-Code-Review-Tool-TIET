@@ -285,6 +285,7 @@
                 "sanitiser_off_path",
                 "sanitiser_wrong_kind",
                 "sanitiser_unproven",
+                "operation_not_shown",
                 "check_failed"
               ],
               "type": "string"
@@ -324,7 +325,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Where the named sanitiser or guard is; with operation_not_shown, the first step of the function that the model was not shown."
         }
       },
       "title": "EvidenceCheck",

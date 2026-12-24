@@ -3,9 +3,9 @@
 Owning epic: E25.
 
 L1 and L2 send code without minimisation (``docs/adr/0010-privacy-level-semantics.md``): the unit is
-every file the candidate touches, in full, with blank lines trimmed at the edges. Nothing is cut,
-so the result parses exactly as the file does, and callees defined in another file are still
-summarised as stubs.
+every file the candidate touches, in full, with blank lines trimmed at the edges; for a finding
+about a route that includes the file of its handler. Nothing is cut, so the result parses exactly
+as the file does, and callees defined in another file are still summarised as stubs.
 
 A file that is never sent, vendored, generated or minified is refused at once, like every other
 strategy. When the files do not fit ``privacy.slice.max_tokens`` the strategy refuses with the
@@ -14,6 +14,7 @@ slice records ``fallback_reason = "over_budget"``, so a report can say how many 
 were whole files and how many were cut down to fit.
 """
 
+from codekavach.core.absence import handler_of
 from codekavach.core.models import (
     Candidate,
     CodeRegion,
@@ -37,7 +38,8 @@ from codekavach.privacy.slicing.stubs import StubStats, build_stubs, fit_stubs
 def _paths(candidate: Candidate, parsed: ParseIndex) -> list[str]:
     """The distinct files of the candidate that may be sent and were parsed, primary first."""
     seen: list[str] = []
-    for location in candidate.locations:
+    handler = handler_of(candidate)
+    for location in (*candidate.locations, *([] if handler is None else [handler])):
         path = location.path
         if path in seen or parsed.is_excluded(path)[0] or not parsed.has_parsed(path):
             continue

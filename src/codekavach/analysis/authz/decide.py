@@ -21,19 +21,21 @@ compare anything with.
 
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from codekavach.analysis.authz.extract import Extractor
 from codekavach.analysis.authz.flow import Flows
 from codekavach.analysis.authz.guards import Guards, LibraryGuards
-from codekavach.analysis.authz.model import Assessed, Judgement
+from codekavach.analysis.authz.model import Assessed, Judgement, Route
 from codekavach.analysis.authz.ownership import Ownership
 from codekavach.analysis.authz.values import Values
 from codekavach.analysis.rules.pack import Catalogue
 from codekavach.analysis.rules.routes import for_administrators, listed, public_reason
 from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.load import LoadedProject
+from codekavach.analysis.taint.project import FunctionKey
+from codekavach.core.absence import MAX_GUARDED
 from codekavach.core.models import Confidence, Location, Severity
 from codekavach.core.models.access import AccessMap, Endpoint, RouteGuard
 from codekavach.core.models.enums import CandidateKind
@@ -61,6 +63,8 @@ class Issue:
     kind: CandidateKind
     location: Location
     message: str
+    handler: FunctionKey | None = None  # what answers the route
+    guarded: tuple[Location, ...] = ()  # routes of the same kind that do have the check
 
 
 def assess(
@@ -186,7 +190,27 @@ def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]
                         "checks who is calling.",
                     )
                 )
-    return issues
+    routes = {item.route.location: item.route for item in reversed(found)}
+    return [
+        replace(
+            issue,
+            handler=routes[issue.location].handler,
+            guarded=_examples(found, routes[issue.location]),
+        )
+        for issue in issues
+    ]
+
+
+def _examples(found: Sequence[Assessed], route: Route) -> tuple[Location, ...]:
+    """The guarded routes nearest to ``route``: of its file, and before others of its group."""
+    near = [
+        (item.route.group != route.group, abs(place.start_line - route.location.start_line), place)
+        for item in found
+        if item.protection == "guarded"
+        and (place := item.route.location).path == route.location.path
+    ]
+    ordered = sorted(near, key=lambda each: (each[0], each[1], each[2].start_line))
+    return tuple(dict.fromkeys(place for _, _, place in ordered))[:MAX_GUARDED]
 
 
 def _ownerless(item: Assessed) -> list[Issue]:
@@ -208,6 +232,7 @@ def _ownerless(item: Assessed) -> list[Issue]:
             CandidateKind.VULNERABILITY if guarded else CandidateKind.HOTSPOT,
             missing.location,
             message if guarded else f"{message} The route has no check of the caller either.",
+            handler=item.route.handler,
         )
         for missing in item.missing
     ]

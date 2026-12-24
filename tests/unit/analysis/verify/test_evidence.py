@@ -1,11 +1,16 @@
 """A dismissal counts only when what it rests on is in the code, on the path, and fits (#247)."""
 
+from pathlib import Path
+
 import pytest
 
 from codekavach.analysis.verify.evidence import names_in
+from codekavach.core.models import Language, Location
 from codekavach.core.models.check import RationaleProblem
+from codekavach.core.pipeline import keys
 from codekavach.privacy.restore.models import DroppedClaim
-from tests.support.evidence_scan import Analysed
+from tests.support.evidence_scan import Analysed, analysed
+from tests.support.factories import make_candidate
 
 CASES: list[tuple[str, str, str, str, RationaleProblem | None]] = [
     # the finding, the file, the name the model gives, the line it cites, what is wrong with it
@@ -131,3 +136,46 @@ def test_a_flaw_that_is_no_data_flow_has_no_path_to_check(project: Analysed) -> 
 )
 def test_the_name_is_read_from_what_the_model_wrote(said: str, names: tuple[str, ...]) -> None:
     assert names_in(said) == names
+
+
+ROUTES = """\
+from flask import Flask, jsonify, request
+
+import ledger
+
+app = Flask(__name__)
+
+
+@app.route("/books/<book_id>/close", methods=["POST"])
+def close_book(book_id):
+    conn = ledger.connect()
+    ledger.close(conn, book_id)
+    return jsonify(status="closed")
+"""
+
+
+@pytest.mark.parametrize(
+    ("cwe", "shown", "problem"),
+    [
+        (862, (1, 10), "operation_not_shown"),  # up to the connection: what is closed is missing
+        (862, (1, 13), None),
+        (311, (1, 10), "operation_not_shown"),
+        (89, (1, 10), None),  # a query that is wrong is wrong on its own line
+    ],
+)
+def test_nothing_missing_is_dismissed_by_who_did_not_see_the_operation(
+    tmp_path: Path, cwe: int, shown: tuple[int, int], problem: str | None
+) -> None:
+    project = analysed(tmp_path, {"app.py": ROUTES})
+    place = Location(path="app.py", start_line=9, end_line=9)
+    candidate = make_candidate(
+        locations=(place,), cwe=(cwe,), language=Language.PYTHON, taint_path=None
+    )
+    project.ctx.artefacts.put(keys.CANDIDATES, [candidate])
+    check = project.check(candidate, shown=shown)
+    assert (check.problem, check.dismissal_set_aside) == (problem, problem is not None)
+    if problem is not None:
+        assert check.sanitiser_location == project.line("app.py", "ledger.close(")
+        assert "was not shown every step of the function" in check.rationale_text
+    # a confirmation does not need the rest: the flaw is what the model did see
+    assert project.check(candidate, vulnerable=True, shown=shown).problem is None

@@ -8,6 +8,7 @@ const PROBLEMS: Record<string, () => string> = {
   sanitiser_off_path: () => t("evidenceNote.sanitiser_off_path"),
   sanitiser_wrong_kind: () => t("evidenceNote.sanitiser_wrong_kind"),
   sanitiser_unproven: () => t("evidenceNote.sanitiser_unproven"),
+  operation_not_shown: () => t("evidenceNote.operation_not_shown"),
   check_failed: () => t("evidenceNote.check_failed"),
 };
 
@@ -18,10 +19,14 @@ const PROBLEMS: Record<string, () => string> = {
 export function EvidenceNote({ check }: { check: EvidenceCheck | null | undefined }) {
   if (!check || check.rationale === "not_checked") return null;
   const place = check.sanitiser_location;
-  const named = check.sanitiser ? (
+  const named = check.sanitiser || place ? (
     <>
-      {" "}
-      <code>{check.sanitiser}</code>
+      {check.sanitiser ? (
+        <>
+          {" "}
+          <code>{check.sanitiser}</code>
+        </>
+      ) : null}
       {place ? (
         <span className="mono xs faint">
           {" "}

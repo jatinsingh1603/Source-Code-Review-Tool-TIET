@@ -104,10 +104,12 @@ class Analysed:
             restore_stats=NO_STATS,
         )
 
-    def slice_of(self, candidate: Candidate) -> CodeSlice:
-        """The whole file of the candidate as the disclosed slice."""
+    def slice_of(self, candidate: Candidate, shown: tuple[int, int] | None = None) -> CodeSlice:
+        """The lines ``shown`` of the candidate's file, or all of it, as the disclosed slice."""
         path = candidate.primary_location.path
         text = (self.root / path).read_text(encoding="utf-8").rstrip("\n")
+        first, last = shown or (1, text.count("\n") + 1)
+        text = "\n".join(text.split("\n")[first - 1 : last])
         return CodeSlice(
             id=new_slice_id(),
             candidate_id=candidate.id,
@@ -116,7 +118,7 @@ class Analysed:
             segments=(
                 SliceSegment(
                     path=path,
-                    region=CodeRegion(start_line=1, end_line=text.count("\n") + 1),
+                    region=CodeRegion(start_line=first, end_line=first + text.count("\n")),
                     text=RawCode(text),
                     role=SegmentRole.PRIMARY,
                 ),
@@ -124,11 +126,13 @@ class Analysed:
             token_estimate=1,
         )
 
-    def check(self, candidate: Candidate, **answer: Any) -> EvidenceCheck:
-        """What the stage says about one answer."""
+    def check(
+        self, candidate: Candidate, *, shown: tuple[int, int] | None = None, **answer: Any
+    ) -> EvidenceCheck:
+        """What the stage says about one answer to someone who saw the lines ``shown``."""
         store = self.ctx.artefacts
         store.put(keys.VERDICTS_RESTORED, [self.answer(candidate, **answer)])
-        store.put(keys.SLICES, [self.slice_of(candidate)])
+        store.put(keys.SLICES, [self.slice_of(candidate, shown)])
         VerifyStage().run(self.ctx.for_stage("verify"))
         (only,) = store.get_list(keys.VERDICT_CHECKS, VerdictCheck)
         assert only.candidate_id == candidate.id

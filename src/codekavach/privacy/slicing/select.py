@@ -11,6 +11,12 @@ slice built by the window because no path was available is a materially weaker i
 report's methodology can then state how many findings were triaged on a path slice versus a
 window (docs/research/INSIGHTS.md section 8.1).
 
+A finding that says something is missing (``core.absence``: no check of the caller, no encryption,
+no validation) gets no backward slice. The statements its line depends on leave out what the
+function goes on to do, and a model that does not see that dismisses the finding. It gets the whole
+function, the route's handler when that is another one, and the first lines of routes that have the
+check.
+
 A refusal for a reason that no other strategy can cure (a never-send, vendored, generated or
 minified file, an unsupported language) is raised at once: a smaller window of a file the policy
 does not send is still a file the policy does not send.
@@ -26,6 +32,7 @@ is cut for discovery by ``HotspotStrategy`` and has no chain.
 from typing import Protocol
 
 from codekavach.config import Settings
+from codekavach.core.absence import rests_on_absence
 from codekavach.core.models import Candidate, CandidateKind, CodeSlice, SliceStrategy
 from codekavach.privacy.slicing.base import NotApplicableError, SlicingError
 from codekavach.privacy.slicing.budget import SliceBudget
@@ -106,7 +113,10 @@ class StrategySelector:
             return HotspotStrategy().build_with_stats(candidate, parsed, budget=budget)
         skipped: str | None = None
         failure: SlicingError | None = None
+        whole = rests_on_absence(candidate)
         for name in self._chain:
+            if whole and name is SliceStrategy.BACKWARD_SLICE:
+                continue
             try:
                 slice_, stats = self._strategies[name].build_with_stats(
                     candidate, parsed, budget=budget

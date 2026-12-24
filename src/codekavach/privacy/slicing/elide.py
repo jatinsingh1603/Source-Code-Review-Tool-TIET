@@ -64,6 +64,15 @@ def elision_marker(language: Language) -> str:
         raise ValueError(f"no elision marker for language {language.value!r}") from None
 
 
+def ends_open(text: str, language: Language) -> bool:
+    """Whether ``text`` ends with a header whose body was left out.
+
+    With braces the closing line follows. A Python function that is shown by its signature alone
+    would read as an empty one at the end of a file, so the marker has to say that it is not.
+    """
+    return language is Language.PYTHON and text.rstrip().endswith(":")
+
+
 def supported(language: Language) -> bool:
     """Whether slices of ``language`` can be assembled."""
     return language in _BY_LANGUAGE

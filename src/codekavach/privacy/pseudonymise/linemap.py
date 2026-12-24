@@ -25,7 +25,13 @@ from codekavach.core.models import CodeSlice, Language, LineMapEntry, PrivacyLev
 from codekavach.core.models.text import split_lines
 from codekavach.privacy.errors import PseudonymError
 from codekavach.privacy.slicing.assemble import numbered_labels
-from codekavach.privacy.slicing.elide import ModeTracker, comment_prefix, elision_marker, opening
+from codekavach.privacy.slicing.elide import (
+    ModeTracker,
+    comment_prefix,
+    elision_marker,
+    ends_open,
+    opening,
+)
 
 _FRAMED_LEVEL: Final = PrivacyLevel.L3
 
@@ -128,6 +134,8 @@ def layout_of(slice_: CodeSlice, level: PrivacyLevel, *, framed: bool = True) ->
                     )
                 )
             previous_end = segment.region.end_line
+        if ends_open(lines[-1].text, language):
+            lines.append(LayoutLine(LineKind.ELISION, marker, path=path))
     stubs = sorted(slice_.stubs, key=lambda stub: (stub.path or "", stub.line or 0, stub.symbol))
     if stubs:
         if lines:

@@ -21,6 +21,23 @@ describe("EvidenceNote", () => {
     expect(note.textContent).toContain("shlex.quote app/views.py:9");
   });
 
+  it("names the first step of the function that the model was not shown", () => {
+    render(
+      <EvidenceNote
+        check={{
+          rationale: "unsupported",
+          problem: "operation_not_shown",
+          dismissal_set_aside: true,
+          sanitiser: "",
+          sanitiser_location: { path: "api/accounts.py", start_line: 42 },
+        }}
+      />,
+    );
+    const note = screen.getByRole("note");
+    expect(note.textContent).toContain("was not shown every step of the function");
+    expect(note.textContent).toContain("did not see: api/accounts.py:42");
+  });
+
   it("marks a confirmation whose reason does not hold without setting anything aside", () => {
     render(<EvidenceNote check={{ rationale: "unsupported", problem: "line_not_shown" }} />);
     expect(screen.getByRole("note").textContent).toMatch(/^Rationale not supported\./);

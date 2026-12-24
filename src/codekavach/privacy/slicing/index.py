@@ -294,6 +294,37 @@ class ParseIndex:
                 return found[0]
         return None
 
+    def member_of_import(
+        self, receiver: str, name: str, from_path: RepoPath
+    ) -> tuple[RepoPath, FunctionRange] | None:
+        """Where ``receiver.name(...)`` is defined when ``receiver`` is a module of the project.
+
+        A module that no import rule knows as the project's own (``import accounts`` in a service
+        that is started from its own directory) counts only when its file is next to ``from_path``:
+        a file elsewhere may share its name with a package.
+        """
+        for ref in self.symbols_of(from_path).imports:
+            if ref.bound != receiver:
+                continue
+            within = _module_suffix(ref.module)
+            taken = ref.imported if ref.imported not in {None, "*", "default"} else None
+            suffix = "/".join(part for part in (within, taken) if part)  # ``from app import db``
+            here = from_path.rpartition("/")[0]
+            beside = f"{here}/{suffix}" if here else suffix
+            paths = [path for path in self._files if suffix and _is_module(path, suffix)]
+            near = [path for path in paths if path.rsplit(".", 1)[0] == beside]
+            paths = near or (paths if ref.origin == "internal" else [])
+            found = [
+                (path, function)
+                for path in sorted(paths)
+                if path in self._ast
+                for function in self.function_ranges_of(path)
+                if function.qualified_name == name
+            ]
+            if len(found) == 1:
+                return found[0]
+        return None
+
 
 _SCRIPT_EXTENSIONS: Final = (".d.ts", ".tsx", ".ts", ".jsx", ".js", ".mjs", ".cjs", ".mts", ".cts")
 

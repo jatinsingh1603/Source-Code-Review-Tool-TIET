@@ -97,7 +97,7 @@ class VerifyStage:
     """Checks what every restored answer rests on, and the code it proposes."""
 
     name = "verify"
-    version = "1"
+    version = "2"  # 2: a dismissal of something missing needs the whole function
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {
