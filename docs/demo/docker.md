@@ -14,6 +14,8 @@ Image: `ghcr.io/jatinsingh1603/codekavach` (tags `<version>` and `latest` for a 
 
 ## One-command demo (from the published image)
 
+The tag `latest` appears with the first release, which has not been made yet. Until then add `--build` to `scripts/demo-docker.sh`, or use `./setup.sh`: both build the image from the checkout.
+
 Needs Docker with Compose v2 and `curl`. No clone of the full toolchain is needed beyond this repository (for the compose files).
 
 ```bash
@@ -55,7 +57,7 @@ What the audience will see (checked on 14 Nov against a fresh `docker compose up
 
 ## Handover commands for the Thapar team
 
-Without cloning anything:
+Without cloning anything, once a release has been published:
 
 ```bash
 docker run --rm -p 127.0.0.1:8080:8080 -v codekavach-data:/data \
@@ -103,7 +105,7 @@ docker compose --profile airgapped up -d
 
 Without `CODEKAVACH_AIRGAPPED_LEVEL` that server stays at level L0 and asks no model. The services and the reasons are in [`deploy.md`](../guide/deploy.md#no-network-at-all-profile-airgapped).
 
-In a truly offline site, load the image from a file: on a connected machine `docker save ghcr.io/jatinsingh1603/codekavach:latest | gzip > codekavach.tar.gz`, move it, then `docker load < codekavach.tar.gz`. Do the same for `ollama/ollama` and `caddy`, and pull the model into the `ollama-models` volume beforehand.
+In a truly offline site, load the image from a file: on a connected machine `docker save codekavach:local | gzip > codekavach.tar.gz`, move it, then `docker load < codekavach.tar.gz`. Do the same for `ollama/ollama` and `caddy`, and pull the model into the `ollama-models` volume beforehand.
 
 ## Troubleshooting
 

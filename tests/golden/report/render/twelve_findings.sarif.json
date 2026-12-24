@@ -7,7 +7,7 @@
         "driver": {
           "name": "CodeKavach",
           "version": "0.1.0.dev0",
-          "semanticVersion": "0.1.0",
+          "semanticVersion": "0.1.0-dev.0",
           "informationUri": "https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET",
           "rules": [
             {
