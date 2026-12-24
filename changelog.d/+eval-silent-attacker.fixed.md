@@ -1,0 +1,1 @@
+A model attacker that could not be reached was scored as one that recovered nothing. Such an attack now has the status `no_answer` and no figures, an attack with some answers missing is marked as a lower bound with the reasons, and an attacker that fails three times in a row is not asked again. The wording of the attacks shows placeholders as the tool writes them.

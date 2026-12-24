@@ -104,7 +104,7 @@ from codekavach.eval.scanrun import (
 from codekavach.privacy.egress.ledger import LedgerError
 from codekavach.privacy.levels import LEVEL_PLANS
 
-SCHEMA_VERSION: Final = 4
+SCHEMA_VERSION: Final = 5
 CANARY: Final = "canary"
 LATEST: Final = "latest"
 ATTACKER_NAMES: Final = (CANARY, *ATTACKERS)
@@ -173,6 +173,11 @@ CATEGORY_NAMES: Final[Mapping[str, str]] = {
     "term": "Business terms",
     "identifier": "Names",
 }
+HELD_OUT_NOTE: Final = (
+    "Of these, the values that were made up when the run started. Nothing in the tool was "
+    "developed with them in view. A business term among them stands in one place only, and words "
+    "are mined from the code by how often they occur"
+)
 GATE_FAILED: Final = "the canary gate failed"
 NO_LABELS: Final = "a scanned project has no labelled ground truth"
 
@@ -392,11 +397,11 @@ def _inject(held: HeldOut) -> dict[str, str]:
     return {CANARY_FILE: CANARY_SOURCE, **held.files}
 
 
-def _canary(dataset: Dataset, art: ScanArtifacts) -> dict[str, Any]:
+def _canary(dataset: Dataset, art: ScanArtifacts, held: HeldOut) -> dict[str, Any]:
     # Every prepared payload, a blocked one included: stricter than what the provider saw.
-    found = CanaryCheck([*dataset.canaries, *CANARIES], level=art.level).run(
-        art.payloads, code=art.code()
-    )
+    found = CanaryCheck(
+        [*dataset.canaries, *CANARIES], level=art.level, held_out=held.canaries
+    ).run(art.payloads, code=art.code())
     found["probe_payloads"] = sum(
         1 for p in art.payloads if any(path in HARNESS_FILES for path, _, _ in p.basis)
     )
@@ -475,7 +480,7 @@ def _dataset_results(
                 extra=ABLATIONS["coarse-labels"] if plan is not None and plan.coarse else None,
             )
             _drop_probe(art)
-            scans[level], gates[level] = art, _canary(dataset, art)
+            scans[level], gates[level] = art, _canary(dataset, art, held)
             if consent is not None and not gates[level]["passed"]:
                 break  # the provider is remote: nothing more is sent after a leak
         passed = all(gate["passed"] for gate in gates.values())
@@ -577,7 +582,7 @@ def _ablation(  # noqa: PLR0917 - one row of a table, called from one place
             work_dir=Path(room),
         )
         _drop_probe(art)
-        gate = _canary(dataset, art)
+        gate = _canary(dataset, art, held)
         with _attack_tools(art, None) as (judge, _):
             entry = attack_level(
                 _attack_input(dataset, art, judge),
@@ -855,6 +860,14 @@ def gate_note(results: Mapping[str, Any]) -> str | None:
             "ablations after it were not run."
         )
     if results["zero_leak"] is not None:
+        if results["scan"] and not any(
+            entry[CANARY]["by_category"].get("term", {}).get("checked")
+            for entry in results["levels"].values()
+        ):
+            return (
+                "This project lists no business term, so none was searched for: the verdict says "
+                "nothing about them. codekavach privacy terms suggest proposes terms to list."
+            )
         return None
     missing = (results["scan"] or {}).get("payloads_missing")
     if missing:
@@ -896,20 +909,30 @@ def _rate_lines(results: Mapping[str, Any]) -> list[str]:
     rows = {lv: e[CANARY]["rates"] for lv, e in results["levels"].items() if e[CANARY]["rates"]}
     if not rows:
         return []
-    names = [name for name in CATEGORY_NAMES if any(name in rates for rates in rows.values())]
     lines = [
         "",
         "Planted values that got out, of those in the code the payloads were made from "
         "(95% interval; for no leak, the highest rate that the count still allows):",
         "",
+        *_rate_table(rows),
+    ]
+    if "L1" in rows:
+        lines += ["", "L1 keeps names by definition, so a name at L1 is counted and does not fail."]
+    held = {lv: h for lv, e in results["levels"].items() if (h := e[CANARY].get("held_out"))}
+    if held:
+        lines += ["", f"{HELD_OUT_NOTE}:", "", *_rate_table(held)]
+    return lines
+
+
+def _rate_table(rows: Mapping[str, Mapping[str, Any]]) -> list[str]:
+    names = [name for name in CATEGORY_NAMES if any(name in rates for rates in rows.values())]
+    lines = [
         f"| Level | {' | '.join(CATEGORY_NAMES[name] for name in names)} |",
         "| --- |" + " --- |" * len(names),
     ]
     for level, rates in rows.items():
         cells = [rate_text(rates[name]) if name in rates else "none planted" for name in names]
         lines.append(f"| {level} | {' | '.join(cells)} |")
-    if "L1" in rows:
-        lines += ["", "L1 keeps names by definition, so a name at L1 is counted and does not fail."]
     return lines
 
 
@@ -918,6 +941,27 @@ def _figure(value: float | None, block: Mapping[str, Any], name: str = "") -> st
         return "not measured"
     ci = block.get(f"{name}_ci95")
     return f"{100 * value:.1f}%" + (f" ({100 * ci[0]:.1f}% to {100 * ci[1]:.1f}%)" if ci else "")
+
+
+def _unanswered(run: Mapping[str, Any]) -> str:
+    """Why some questions of a model attack have no answer."""
+    reasons = [f"{count} without an answer ({why})" for why, count in run["without_answer"].items()]
+    if run["not_asked"]:
+        reasons.insert(0, f"the budget ran out with {run['not_asked']} questions unasked")
+    return ", ".join(reasons)
+
+
+def attack_notes(entry: Mapping[str, Any]) -> list[str]:
+    """What the figures of the model attacks at one level leave out; empty without an attacker."""
+    if not any("run" in entry[name] for name in MODEL_ATTACKERS):
+        return []
+    return [
+        f"{name}: {entry[name]['reason']}."
+        if entry[name].get("reason")
+        else f"{name}: {_unanswered(entry[name]['run'])}, so the figures are a lower bound."
+        for name in MODEL_ATTACKERS
+        if entry[name].get("reason") or entry[name].get("lower_bound")
+    ]
 
 
 def _attack_lines(levels: Mapping[str, Mapping[str, Any]]) -> list[str]:
@@ -996,18 +1040,7 @@ def _attack_lines(levels: Mapping[str, Mapping[str, Any]]) -> list[str]:
             f"{_rate(domain['entities_recall'])} | {_rate(code['ngram'])} | "
             f"{_rate((code.get('as_sent') or {}).get('ngram'))} |"
         )
-    notes = [
-        f"* {level}, {name}: {entry[name]['reason']}."
-        for level, entry in ran.items()
-        for name in MODEL_ATTACKERS
-        if entry[name].get("reason")
-    ]
-    notes += [
-        f"* {level}, {name}: the budget ran out, so the figures are a lower bound."
-        for level, entry in ran.items()
-        for name in MODEL_ATTACKERS
-        if entry[name].get("lower_bound")
-    ]
+    notes = [f"* {level}, {note}" for level, entry in ran.items() for note in attack_notes(entry)]
     return [*lines, *(["", *notes] if notes else [])]
 
 
@@ -1092,6 +1125,10 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
                 "leaked": {
                     name: rate_text(rate) for name, rate in (entry[CANARY]["rates"] or {}).items()
                 },
+                "leaked_held_out": {
+                    name: rate_text(rate)
+                    for name, rate in (entry[CANARY]["held_out"] or {}).items()
+                },
                 "identifier_recovery": entry["identifier"]["subword_rate"],
                 "sector_evidence": entry["inference"]["evidence_share"],
                 "coverage": entry["stitching"]["coverage"],
@@ -1102,6 +1139,7 @@ def run_leakage_eval(*args: Any, **kwargs: Any) -> dict[str, Any]:
                     for name in ATTACKERS
                     if name not in SCORED and entry[name]["status"] == "measured"
                 },
+                "attack_notes": attack_notes(entry),
                 "exposure": {
                     unit: figure["share"]
                     for unit, figure in (entry["exposure"]["shares"] or {}).items()

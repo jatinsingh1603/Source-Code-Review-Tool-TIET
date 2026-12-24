@@ -73,9 +73,14 @@ def test_a_rubric_that_is_not_filled_in_gives_no_score(rubric: Any) -> None:
     assert result["rubric"]["score"] is None and result["rubric"]["not_judged"] == 2
 
 
-@pytest.mark.parametrize("guess", [None, {"sector": "banking", "entities": [1], "summary": 3}])
-def test_an_answer_of_another_form_scores_nothing(guess: Any) -> None:
-    result, questions = attack(guess=guess)
+def test_no_readable_answer_is_no_figure() -> None:
+    result, questions = attack(guess=None)
+    assert result["status"] == "no_answer" and result["sector_top1"] is None
+    assert not [question for question in questions if question.name == "judge"]
+
+
+def test_an_answer_of_another_form_scores_nothing() -> None:
+    result, questions = attack(guess={"sector": "banking", "entities": [1], "summary": 3})
     assert result["sector_top1"] == 0.0 and result["entities_recall"] == 0.0
     assert not [question for question in questions if question.name == "judge"]
 

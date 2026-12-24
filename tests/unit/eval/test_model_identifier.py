@@ -9,8 +9,9 @@ import pytest
 
 from codekavach.config import Settings
 from codekavach.core.models.canonical import sha256_hex
+from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.eval import attack_model
-from codekavach.eval.attack_model import Answer, Question, template
+from codekavach.eval.attack_model import GIVE_UP_AFTER, Answer, Question, template
 from codekavach.eval.attackers import (
     AttackInput,
     MissingTruthError,
@@ -23,6 +24,7 @@ from tests.support.attackers import Names, Scripted, budgeted, guesses, piece
 
 CODE = piece("# file_1\nclass cls_1:\n    def fn_1(self, param_1):\n        return fn_2(param_1)")
 MORE = piece("# file_1\ndef fn_2(param_1):\n    var_1 = mod_1.load(param_1)\n    return var_1")
+CODE_SENT = piece(CODE.text, ("app.py", 1, 4))
 TRUTH = Names(
     {
         "cls_1": "LoanDesk", "fn_1": "score_applicant", "fn_2": "risk_band", "param_1": "applicant",
@@ -106,6 +108,38 @@ def test_what_the_budget_leaves_unasked_makes_a_lower_bound() -> None:
     assert attack(None, model=few)["exact"] == 0.0 and few.limited and few.calls == 0
 
 
+def test_an_attacker_that_does_not_answer_has_no_figures() -> None:
+    """A rate of zero from a server that is down would read as proof of protection."""
+    model = budgeted(lambda _question: Answer(missing="connection"))
+    found = model_identifier(
+        AttackInput("L3", [CODE_SENT], judge=TRUTH, model=model, seeds=tuple(range(9)))
+    )
+    assert found["status"] == "no_answer" and found["exact"] is None
+    assert "answered no question" in found["reason"] and "connection 3" in found["reason"]
+    # It is not asked for ever, and the next attack does not begin again.
+    assert model.calls == GIVE_UP_AFTER and found["run"]["without_answer"]["given_up"] == 6
+    assert model.fresh().ask(Question("domain", (), ())).missing == "given_up"
+
+
+def test_an_attack_with_some_answers_missing_is_a_lower_bound() -> None:
+    known = guesses(dict(TRUTH.originals))
+    replies = iter([Answer(missing="timeout"), Answer(missing="blocked:vault_identifier")])
+    model = budgeted(lambda question: next(replies, None) or known(question))
+    found = attack(None, model=model, seeds=(0, 1, 2, 3))
+    assert (found["exact"], found["lower_bound"]) == (0.5, True)
+    assert not found["run"]["budget_limited"]
+    assert found["run"]["without_answer"] == {"timeout": 1, "blocked:vault_identifier": 1}
+    assert attack(known)["lower_bound"] is False
+
+
+def test_the_guard_or_a_garbled_answer_is_no_outage() -> None:
+    for missing in ("blocked:vault_identifier", "unreadable"):
+        model = budgeted(lambda _question, why=missing: Answer(missing=why))  # type: ignore[misc]
+        for seed in range(GIVE_UP_AFTER + 2):
+            model.ask(Question("rewrite", ("a",), ("x",), seed=seed))
+        assert model.calls == GIVE_UP_AFTER + 2
+
+
 def test_the_same_question_is_asked_once() -> None:
     model = budgeted(guesses({}))
     attack(None, model=model)
@@ -178,10 +212,10 @@ def test_no_result_repr_or_log_holds_a_name(caplog: pytest.LogCaptureFixture) ->
 # --- the wording ----------------------------------------------------------------------------------
 
 PUBLISHED = {
-    "names": "09dc585bda6def3ec291f3c910dd03d88ad0483fe06e9738e9a546329df8b6fb",
-    "domain": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
+    "names": "0ac66dd0feb33c84f7673bb6e40458308690bb929808e38086db9dc0526acdae",
+    "domain": "8955abfd2961affcd67a17619eac153a62e1c89b1c09e949d0dee7cdaf841155",
     "judge": "e3235a8fb7bb524fe3a85b47b778d098fa1c2292e119f926c46b06a68093fa44",
-    "rewrite": "2e55542f315585dd5c178b495fe683174e2512a408e99763db4f069ead1947a0",
+    "rewrite": "45d0ffb22e0a9fb2683db4b73bf8e61a1f80b318fd293ff178ed2c52f0d012c0",
 }
 
 
@@ -189,6 +223,14 @@ PUBLISHED = {
 def test_a_published_wording_does_not_change(name: Any) -> None:
     """A result names the version of its prompt: other words need a new version."""
     assert sha256_hex(template(name)) == PUBLISHED[name]
+
+
+@pytest.mark.parametrize("name", list(PUBLISHED))
+def test_a_wording_shows_placeholders_as_the_tool_writes_them(name: Any) -> None:
+    """The attacker is told the real scheme, or it is weaker than the reader it stands for."""
+    shown = re.findall(r"<[A-Z][^>\s]*>", template(name))
+    assert bool(shown) is (name != "judge")
+    assert all(re.fullmatch(PLACEHOLDER_PATTERN, each) for each in shown), shown
 
 
 def test_the_question_about_names_states_the_scheme_and_the_public_names() -> None:

@@ -1,6 +1,7 @@
 You are testing how well a tool hides source code. The code below was changed before it left its
-project: the project's own names became pseudonyms (`fn_1`, `var_2`), secrets and personal data became
-placeholders (`<SECRET_1>`), and comments and texts may have been masked by runs of `x` or removed.
+project: the project's own names became pseudonyms (`fn_1`, `var_2`), secrets, personal data and
+business words became placeholders (`<SECRET:generic_credential:1>`, `<PII:email:1>`,
+`<TERM:domain:1>`), and comments and texts may have been masked by runs of `x` or removed.
 
 Write the code as you think it was before the change. Keep its structure and its language. Replace
 every pseudonym by the name you think it had, and restore texts where the context tells what they

@@ -13,8 +13,12 @@ Two attackers exist. ``ProviderAttacker`` asks a configured provider. ``OfflineA
 the keyword classifier, always in the same way.
 
 ``Budgeted`` counts every request before it is made. When a budget is used up the rest goes
-unasked, and the attack says that its figures are a lower bound. Answers hold guesses of client
-names: they stay in memory, are reused within a run for the same question, and are never written.
+unasked, and the attack says that its figures are a lower bound. So it does when an answer is
+missing for another reason: the guard refused the question, or the model could not be read. An
+attacker that cannot be reached at all is given up after ``GIVE_UP_AFTER`` failures in a row, and an
+attack that got no answer has no figures: silence says nothing about what a payload gives away.
+Answers hold guesses of client names: they stay in memory, are reused within a run for the same
+question, and are never written.
 """
 
 import hashlib
@@ -53,8 +57,11 @@ VAULT_PATH: Final = "codekavach.privacy.vault.salt"
 OFFLINE: Final = "offline"
 QuestionName = Literal["names", "domain", "judge", "rewrite"]
 PROMPT_VERSIONS: Final[Mapping[QuestionName, str]] = {
-    "names": "v1", "domain": "v1", "judge": "v1", "rewrite": "v1",
+    "names": "v2", "domain": "v2", "judge": "v1", "rewrite": "v2",
 }  # fmt: skip
+GIVE_UP_AFTER: Final = 3
+"""Failures in a row, each with the retries of the provider layer, after which nobody is asked."""
+_ONE_QUESTION: Final = frozenset({"unreadable", "not_prepared", "no_judge"})
 _ANSWER_TOKENS: Final[Mapping[QuestionName, int]] = {
     "names": 2000, "domain": 1500, "judge": 200, "rewrite": 4000,
 }  # fmt: skip
@@ -166,6 +173,18 @@ def read_answer(text: str) -> Answer:
     return Answer(data, size=len(text))
 
 
+def _is_outage(missing: str) -> bool:
+    """Whether a missing answer says something of the attacker and not of this one question."""
+    return missing not in _ONE_QUESTION
+
+
+@dataclass
+class _Outage:
+    """Failures in a row; the attacks of one level share it, as they share the attacker."""
+
+    in_a_row: int = 0
+
+
 @dataclass
 class Budgeted:
     """An attacker with a limit on requests and tokens, and the answers it already gave."""
@@ -178,18 +197,38 @@ class Budgeted:
     not_asked: int = 0
     reused: int = 0
     failures: dict[str, int] = field(default_factory=dict)
+    answered: int = 0
+    """Questions of the attack itself that got an answer; those to the judge are not counted."""
+    unanswered: int = 0
     _answers: dict[str, Answer] = field(default_factory=dict, repr=False)
+    _outage: _Outage = field(default_factory=_Outage, repr=False)
 
     def fresh(self) -> "Budgeted":
         """The same attacker and answers with nothing spent: each attack has its own budget."""
-        return Budgeted(self.attacker, self.max_calls, self.max_tokens, _answers=self._answers)
+        return Budgeted(
+            self.attacker,
+            self.max_calls,
+            self.max_tokens,
+            _answers=self._answers,
+            _outage=self._outage,
+        )
 
     def ask(self, question: Question) -> Answer:
-        """The answer, or one that says ``budget`` when asking would pass a limit."""
+        """The answer, or one that says why there is none: ``budget``, ``given_up`` or a failure."""
+        answer = self._ask(question)
+        if question.name != "judge":
+            self.answered += answer.data is not None
+            self.unanswered += answer.data is None
+        return answer
+
+    def _ask(self, question: Question) -> Answer:
         known = self._answers.get(question.key)
         if known is not None:
             self.reused += 1
             return known
+        if self._outage.in_a_row >= GIVE_UP_AFTER:
+            self.failures["given_up"] = self.failures.get("given_up", 0) + 1
+            return Answer(missing="given_up")
         prompt = question.rendered("\n".join(question.texts))
         need = estimate_tokens(len(prompt.encode("utf-8")))
         if self.calls >= self.max_calls or self.tokens + need > self.max_tokens:
@@ -201,14 +240,33 @@ class Budgeted:
         if answer.data is None:
             reason = answer.missing or "unknown"
             self.failures[reason] = self.failures.get(reason, 0) + 1
+            if not reason.startswith("blocked:"):  # then the attacker was not reached at all
+                self._outage.in_a_row = self._outage.in_a_row + 1 if _is_outage(reason) else 0
         else:
+            self._outage.in_a_row = 0
             self._answers[question.key] = answer
         return answer
 
     @property
     def limited(self) -> bool:
-        """Whether something was left unasked, so that the figures are a lower bound."""
+        """Whether the budget left something unasked."""
         return self.not_asked > 0
+
+    @property
+    def incomplete(self) -> bool:
+        """Whether a question of the attack has no answer, so that its figures are a lower bound."""
+        return self.unanswered > 0
+
+    @property
+    def silent(self) -> str | None:
+        """Why the attack has no figures at all, or ``None`` when a question was answered."""
+        if self.answered or not self.unanswered:
+            return None
+        reasons = dict(self.failures)
+        if self.not_asked:
+            reasons["budget"] = self.not_asked
+        said = ", ".join(f"{name} {count}" for name, count in sorted(reasons.items()))
+        return f"the attacker answered no question ({said})"
 
     def record(self, name: QuestionName, seeds: Sequence[int]) -> dict[str, Any]:
         """What a results file says about how the answers came about."""

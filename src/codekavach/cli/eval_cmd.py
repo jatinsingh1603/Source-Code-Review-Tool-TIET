@@ -228,9 +228,14 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
     }
     levels = report.get("levels") or []
     _table(console, levels, columns)
-    leaked = [{"level": row["level"], **row["leaked"]} for row in levels if row.get("leaked")]
-    if leaked:
-        console.print("planted values that got out, of those in the code used:", markup=False)
+    for key, title in (
+        ("leaked", "planted values that got out, of those in the code used:"),
+        ("leaked_held_out", "of these, the values made up when the run started:"),
+    ):
+        leaked = [{"level": row["level"], **row[key]} for row in levels if row.get(key)]
+        if not leaked:
+            continue
+        console.print(title, markup=False)
         _table(
             console,
             leaked,
@@ -255,6 +260,9 @@ def _show_leakage(console: Console, report: dict[str, Any], out: str | None) -> 
             attacks,
             {"level": "Level", "attack": "Attack", "measure": "Measure", "value": "Value"},
         )
+    for row in levels:
+        for note in row.get("attack_notes") or []:
+            console.print(f"{row['level']}: {note}", markup=False)
     volume = [
         {
             "level": row["level"],

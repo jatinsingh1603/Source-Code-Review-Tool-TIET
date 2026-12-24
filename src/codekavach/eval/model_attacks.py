@@ -181,7 +181,7 @@ def attack_names(
         },
         "no_privacy_anchor": "1.0 by construction: with the names in clear a reader has them all",
         "one_guess_advantage": one_guess_advantage(result["exact"], lowest["exact"]),
-        "lower_bound": model.limited,
+        "lower_bound": model.incomplete,
         "run": model.record("names", seeds),
     }
 
@@ -244,7 +244,7 @@ def attack_domain(
         "sector_top1": labels["sector"]["top1"],
         "entities_recall": mean(hits["entities"]),
         "rubric": _rubric(points, judged, model),
-        "lower_bound": model.limited,
+        "lower_bound": model.incomplete,
         "run": model.record("domain", seeds),
     }
 
@@ -303,7 +303,7 @@ def attack_code(
         "rewrite": {name: mean(rewritten[name]) for name in COMPONENTS},
         "as_sent": {name: mean(sent[name]) for name in COMPONENTS},
         "ngram": mean(rewritten["ngram"]),
-        "lower_bound": model.limited,
+        "lower_bound": model.incomplete,
         "run": model.record("rewrite", seeds),
     }
 

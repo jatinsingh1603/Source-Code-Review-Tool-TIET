@@ -71,9 +71,9 @@ Datasets are read from local directories; nothing is downloaded. What is scanned
 
 A stored scan has the arm `configured`: the terms the project itself lists. The detection and technique runs use the supplied arm; they measure the review, not what gets out.
 
-**The rates.** For each level and each category (secrets, personal data, business terms, names) the report gives how many planted values got out, out of those in the code the payloads were made from, with the exact 95 percent interval. A count of zero is printed with the highest rate it still allows: 0 of 12 does not rule out 26 percent.
+**The rates.** For each level and each category (secrets, personal data, business terms, names) the report gives how many planted values got out, out of those in the code the payloads were made from, with the exact 95 percent interval. A count of zero is printed with the highest rate it still allows: 0 of 12 does not rule out 26 percent. The **held-out** values have the same rates once more on their own. The values of a bundled dataset are in the repository, and the detectors and the list of ordinary words were developed with them in view, so the second table is the one to trust for code the tool has never seen.
 
-**The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, business terms (also with their words joined another way, as in `festivalBonus`) and, from L2 up, original identifiers (ignoring case). In the blind arm it fails at L1 on any code that has a business term in a comment, a text or a name: L1 replaces secrets, personal data and *listed* terms, and nothing else. Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
+**The canary gate runs first.** It searches every payload for what must never leave: secrets (exact), personal data, business terms (also with their words joined another way, as in `festivalBonus`) and, from L2 up, original identifiers (ignoring case). At L1 comments, texts and names stay. Only secrets, personal data, *listed* terms and the words [mined](../reference/detection-extras.md#business-words) from the code are replaced. Mining goes by how often a word occurs, so in the blind arm the gate fails at L1 on code with a business term that stands in one place. Values under four characters are not searched. At L1 names are visible by design, so identifier hits are counted there and do not fail. For a stored scan the gate runs the scanners of the egress guard again over what was sent. When it fails, at any level or in an ablation:
 
 - no attacker and no further ablation runs, and no score is given;
 - with a remote provider no further level is sent, and the report lists the levels that were not run;
@@ -102,14 +102,14 @@ An attack with nothing to measure says why and gives no rate. At L4 a payload ho
 
 The other attackers stand beside the score and do not change it.
 
-**Attacks by a model.** They send recorded payloads a second time, to be read by an adversary, over the same guard, ledger and transport as a review. A local provider needs nothing more. A remote one is refused unless `eval.allow_remote_attacker` is set in your own configuration (a project file cannot set it), the dataset is synthetic or registered public code, and you consent to it. `--attacker-seeds` repeats each attack (3 times by default); `eval.attacker_max_calls` and `eval.attacker_max_tokens` limit it, and a run that hits a limit is reported as a lower bound.
+**Attacks by a model.** They send recorded payloads a second time, to be read by an adversary, over the same guard, ledger and transport as a review. A local provider needs nothing more. A remote one is refused unless `eval.allow_remote_attacker` is set in your own configuration (a project file cannot set it), the dataset is synthetic or registered public code, and you consent to it. `--attacker-seeds` repeats each attack (3 times by default); `eval.attacker_max_calls` and `eval.attacker_max_tokens` limit it, and a run that hits a limit, or lacks an answer for another reason, is reported as a lower bound. An attacker that answered nothing has no figures.
 
 ```bash
 codekavach eval leakage --dataset kavachbank --attacker-provider offline --out out/   # no model, no network
 codekavach eval leakage --dataset kavachbank --attacker-provider my-local-model --out out/
 ```
 
-**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, the literal settings and the five structure perturbations. That is one more scan of the dataset each; `--no-ablations` leaves them out. A setting that an organisation policy locks is listed as not run.
+**Frontier and ablations.** Each level is reported with the detection F1 of the same scan, so the cost of privacy in utility is visible. Ablations run at L3, one setting changed at a time: sink-window slices, per-request pseudonyms, role hints, exact and coarse placeholder labels, the literal settings and the five structure perturbations. A variant that shows more than your configuration does is not run when real code would go to a remote provider. That is one more scan of the dataset each; `--no-ablations` leaves them out. A setting that an organisation policy locks is listed as not run.
 
 ## Names in somebody else's code
 

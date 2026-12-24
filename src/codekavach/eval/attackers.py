@@ -143,7 +143,7 @@ class MissingTruthError(EvaluationError):
 
 
 def not_measured(status: str, reason: str, *rates: str) -> dict[str, Any]:
-    """An attack without a result: ``not_applicable``, ``not_requested`` or ``not_run``."""
+    """An attack without a result: not applicable, requested, run or answered."""
     return {"status": status, "reason": reason, **dict.fromkeys(rates)}
 
 
@@ -429,6 +429,18 @@ def _why_no_model(attack: AttackInput, *, clear: bool = False) -> str | None:
     return None
 
 
+def _answered(name: str, model: Budgeted, found: dict[str, Any]) -> dict[str, Any]:
+    """``found``, or no figures when the attacker answered nothing.
+
+    A name counts as not recovered when a model that answers did not name it. When no question was
+    answered nobody tried, and a rate of zero would read as proof of protection.
+    """
+    why = model.silent
+    if why is None:
+        return found
+    return {**not_measured("no_answer", why, *RATES[name]), "run": found["run"]}
+
+
 def model_identifier(attack: AttackInput) -> dict[str, Any]:
     """The names a model recovers from the pseudonyms of the payloads."""
     rates = RATES["model-identifier"]
@@ -446,7 +458,9 @@ def model_identifier(attack: AttackInput) -> dict[str, Any]:
         public=_public(attack.settings),
         words=lambda text: set(_IDENT.findall(_PLACEHOLDER.sub(" ", payload_body(text)))),
     )
-    return found or not_measured("not_applicable", "the payloads hold no pseudonym", *rates)
+    if found is None:
+        return not_measured("not_applicable", "the payloads hold no pseudonym", *rates)
+    return _answered("model-identifier", attack.model, found)
 
 
 def model_domain(attack: AttackInput) -> dict[str, Any]:
@@ -458,7 +472,8 @@ def model_domain(attack: AttackInput) -> dict[str, Any]:
         return not_measured("not_applicable", why, *rates)
     if attack.domain is None:
         return not_measured("not_applicable", _LACKING["domain"], *rates)
-    return attack_domain(attack.payloads, attack.domain, attack.model, seeds=attack.seeds)
+    found = attack_domain(attack.payloads, attack.domain, attack.model, seeds=attack.seeds)
+    return _answered("model-domain", attack.model, found)
 
 
 def model_reconstruction(attack: AttackInput) -> dict[str, Any]:
@@ -481,7 +496,9 @@ def model_reconstruction(attack: AttackInput) -> dict[str, Any]:
         return "\n".join(parts), None if language is Language.UNKNOWN else language
 
     found = attack_code(attack.payloads, original, payload_body, attack.model, seeds=attack.seeds)
-    return found or not_measured("not_applicable", _LACKING["sources"], *rates)
+    if found is None:
+        return not_measured("not_applicable", _LACKING["sources"], *rates)
+    return _answered("model-reconstruction", attack.model, found)
 
 
 def keyword_sectors(texts: Sequence[str]) -> list[str]:

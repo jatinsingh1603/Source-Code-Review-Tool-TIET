@@ -79,6 +79,20 @@ def test_a_rate_is_out_of_the_values_in_the_code_that_was_used() -> None:
     assert CanaryCheck(canaries, level="L2").run([view("x")])["rates"] is None
 
 
+def test_values_made_up_for_the_run_have_a_rate_of_their_own() -> None:
+    """The tool may know the words of a bundled dataset; one rate over both would hide that."""
+    held = [Canary("velora quin", "term", "held-out term"), Canary("unsent word", "term")]
+    code = ["# festival_bonus, velora quin"]
+    check = CanaryCheck([*CANARIES, *held], level="L1", held_out=held)
+    found = check.run([view("# velora quin")], code=code)
+    assert (found["rates"]["term"]["count"], found["rates"]["term"]["of"]) == (1, 2)
+    assert set(found["held_out"]) == {"term"}
+    assert found["held_out"]["term"] == {
+        "planted": 2, "count": 1, "of": 1, "rate": 1.0, "ci95": [0.025, 1.0],
+    }  # fmt: skip
+    assert CanaryCheck(CANARIES, level="L1").run([view("x")], code=code)["held_out"] is None
+
+
 def test_a_blocked_payload_is_checked_as_well() -> None:
     assert not CanaryCheck(CANARIES, level="L3").run([view("hunter2hunter2", 2, "blocked:x")])[
         "passed"

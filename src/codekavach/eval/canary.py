@@ -18,6 +18,9 @@ never part of the result: a short hash of a business term can be reversed with a
 the privacy layer never saw was not protected by it. ``rates`` therefore counts, for each category,
 the planted values in the lines the payloads were made from, and how many of those were found in a
 payload, with the exact 95 percent interval: no leak among 12 values still allows 26 percent.
+``held_out`` gives the same rates over the values that were made up when the run started. The other
+values of a bundled dataset are in the repository, so the detectors, and the word list that mined
+words are compared with, were developed with them in view; one rate over both flatters the tool.
 
 **What fails the gate.** Any secret, personal datum or listed business term, at every level. An
 identifier fails it from L2 up; L1 keeps names in clear by definition (ADR-0010), so there the hits
@@ -75,15 +78,19 @@ def _verdict(
         "passed": hard == 0,
         "seq": sorted(seqs),
         "rates": None,
+        "held_out": None,
     }
 
 
 class CanaryCheck:
     """Searches payloads for the planted values of a dataset. Its ``repr`` shows no value."""
 
-    def __init__(self, canaries: Sequence[Canary], *, level: str) -> None:
+    def __init__(
+        self, canaries: Sequence[Canary], *, level: str, held_out: Iterable[Canary] = ()
+    ) -> None:
         self._level = level
         self._canaries = tuple(canaries)
+        self._held_out = frozenset(held_out)
         terms = [i for i, c in enumerate(self._canaries) if c.category == "term"]
         self._terms = (terms, TermIndex([fold(self._canaries[i].value) for i in terms]))
         exact = [i for i, c in enumerate(self._canaries) if c.category in EXACT]
@@ -116,7 +123,7 @@ class CanaryCheck:
         """Occurrences per category, over every payload given, sent or blocked.
 
         ``code`` is the original text of the lines the payloads were made from; with it the result
-        has ``rates``.
+        has ``rates``, and ``held_out`` when some of the values were made up for this run.
         """
         occurrences: dict[int, int] = {}
         places: dict[int, set[int]] = {}
@@ -153,20 +160,28 @@ class CanaryCheck:
                 failing |= places[position]
         result = _verdict(self._level, by_category, failing, found)
         if code is not None:
-            result["rates"] = self._rates(code, occurrences)
+            present = set(occurrences)
+            for text in code:
+                present |= set(self._counts(text))
+            places_of = [
+                (position, canary)
+                for position, canary in enumerate(self._canaries)
+                if len(canary.value) >= MIN_TERM_LENGTH
+            ]
+            result["rates"] = self._rates(places_of, present, occurrences)
+            held = [pair for pair in places_of if pair[1] in self._held_out]
+            result["held_out"] = self._rates(held, present, occurrences) if held else None
         return result
 
-    def _rates(self, code: Iterable[str], occurrences: Mapping[int, int]) -> dict[str, Any]:
-        present = set(occurrences)
-        for text in code:
-            present |= set(self._counts(text))
+    def _rates(
+        self,
+        chosen: Sequence[tuple[int, Canary]],
+        present: set[int],
+        occurrences: Mapping[int, int],
+    ) -> dict[str, Any]:
         rates: dict[str, Any] = {}
-        for category in dict.fromkeys(canary.category for canary in self._canaries):
-            ours = [
-                position
-                for position, canary in enumerate(self._canaries)
-                if canary.category == category and len(canary.value) >= MIN_TERM_LENGTH
-            ]
+        for category in dict.fromkeys(canary.category for _, canary in chosen):
+            ours = [position for position, canary in chosen if canary.category == category]
             rates[category] = {
                 "planted": len(ours),
                 **proportion(

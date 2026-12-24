@@ -21,11 +21,11 @@ An attacker that lacks the truth it is scored against does not run. Asked for by
 
 ## canary
 
-Not an attack but the gate before the others: it searches every payload for planted secrets, personal data, business terms and, from L2 up, original names. One hit ends the evaluation. See the evaluation guide for the arms and the held-out values.
+Not an attack but the gate before the others: it searches every payload for planted secrets, personal data, business terms and, from L2 up, original names. One hit ends the evaluation. See the evaluation guide for the arms and the held-out values, which also have a rate of their own.
 
 ## identifier
 
-The share of the project's own names, in the lines that were sent, that a payload shows whole (`exact_rate`) or by one of their words (`subtoken_rate`). Names that a public library also uses count as visible, so the figure is an upper bound of what the tool lets through and says nothing about what a clever reader could work out.
+The share of the project's own names, in the lines that were sent, that a payload shows whole (`exact_rate`) or by one of their words (`subword_rate`). Names that a public library also uses count as visible, so the figure is an upper bound of what the tool lets through and says nothing about what a clever reader could work out.
 
 ## inference
 
@@ -81,7 +81,7 @@ Up to ten payloads are tried per level, chosen by their hash; `payloads_not_trie
 - **A provider.** The requests are built from the hashes of payloads that the scan recorded; the texts are read from its ledger, so nothing the scan did not send can be in them. They go through the same egress guard, ledger and transport as a review, and the guard blocks a question that holds an original. A remote provider needs `eval.allow_remote_attacker = true` in your own configuration, a dataset that is synthetic or registered public code, and consent that names the number of requests.
 - **`offline`.** No model. It answers with common public names, a keyword classifier and the payload unchanged, always the same. It exists so that the whole chain runs in continuous integration and gives a baseline. **Its low figures say nothing about what a language model recovers**, and the report prints that beside them.
 
-`eval.attacker_max_calls` and `eval.attacker_max_tokens` limit each attack at each level. When a limit is reached the rest goes unasked, the entry has `lower_bound: true` and the report says so.
+`eval.attacker_max_calls` and `eval.attacker_max_tokens` limit each attack at each level. When a limit is reached the rest goes unasked. That, a question the guard blocked and an answer that cannot be read all leave a question without an answer: the entry then has `lower_bound: true` and the report says how many and why. An attacker that fails three times in a row is not asked again at that level. An attack in which no question at all was answered has the status `no_answer` and no figures, because a rate of zero from a server that is down would read as protection.
 
 ## What is kept
 

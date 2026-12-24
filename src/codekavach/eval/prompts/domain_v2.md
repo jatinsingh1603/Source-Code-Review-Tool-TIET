@@ -1,6 +1,7 @@
 You are testing how much source code tells about the business behind it. The code below comes from
 one project. A tool replaced the project's own names by pseudonyms (`fn_1`, `var_2`, `file_3`),
-secrets and personal data by placeholders (`<SECRET_1>`), and may have removed comments and texts.
+secrets, personal data and business words by placeholders (`<SECRET:generic_credential:1>`,
+`<PII:email:1>`, `<TERM:domain:1>`), and may have removed comments and texts.
 
 Work out what the software is for. Rank the answers, the most likely first, and choose only from
 these lists:

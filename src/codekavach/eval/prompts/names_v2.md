@@ -8,7 +8,8 @@ How the tool replaces names (this is public):
   parameters. `field_`: fields and attributes. `mod_`: modules and packages. `const_`: constants.
   `file_`: files.
 - One number stands for one name. The numbers have no meaning.
-- `<SECRET_1>`, `<EMAIL_1>` and the like stand for a value, not for a name.
+- `<SECRET:generic_credential:1>`, `<PII:email:1>` and `<TERM:domain:1>` stand for a secret, a personal
+  datum and a business word. The middle part says what was found; the number is not a name.
 - Runs of `x` stand for the words of a text or a comment.
 - A name on the tool's public list (languages, standard libraries, well-known packages) is never
   replaced. These public names occur in the code: {{PUBLIC}}
