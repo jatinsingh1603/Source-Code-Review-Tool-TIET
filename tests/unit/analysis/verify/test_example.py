@@ -31,6 +31,29 @@ CASES: list[tuple[str, str, str, ExampleStatus, ExampleReason | None]] = [
         "not_checked",
         "own_check",
     ),
+    # a test that the value is there lets every hostile text through
+    (
+        "+ shown +",
+        "python",
+        f"""if not name:\n    raise ValueError()\ncursor.execute("{SQL}'" + name + "'")""",
+        "still_present",
+        None,
+    ),
+    (
+        "+ shown +",
+        "python",
+        f"""run = cursor.execute\nrun("{SQL}'" + name + "'")""",
+        "not_checked",
+        "own_check",
+    ),
+    # the original function quotes the value, so only the example can show the flow
+    (
+        '"ls " + quoted',
+        "python",
+        "subprocess.run(['sh', '-c', 'ls ' + folder])",
+        "still_present",
+        None,
+    ),
     ("+ shown +", "java", "statement.setString(1, name);", "not_checked", "other_language"),
     ("+ shown +", "klingon", "bind(name)", "not_checked", "other_language"),
     ("+ shown +", "python", "def people(:", "not_checked", "not_parseable"),
@@ -108,6 +131,22 @@ def test_the_data_flow_of_a_javascript_example_is_followed(
 ) -> None:
     candidate = project.candidate("ping -c", engine=TAINT_ENGINE)
     assert project.check(candidate, vulnerable=True, example=(code, "js")).example == status
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "execSync('ping ' + host);",  # not imported, so the taint engine cannot name it
+        "child_process.exec('ping ' + host);",
+        "spawn('ping ' + host, { shell: true });",
+    ],
+)
+def test_a_dangerous_call_without_its_import_is_not_called_a_correction(
+    project: Analysed, code: str
+) -> None:
+    candidate = project.candidate("ping -c", engine=TAINT_ENGINE)
+    check = project.check(candidate, vulnerable=True, example=(code, "js"))
+    assert (check.example, check.example_reason) == ("not_checked", "own_check")
 
 
 @pytest.mark.parametrize(

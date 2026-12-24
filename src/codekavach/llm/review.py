@@ -1385,6 +1385,10 @@ def verdict_of(answer: ReviewAnswer) -> LLMVerdict:
 def _example(code: str, language: str) -> SecureExample | None:
     """The corrected code of an answer, kept apart from the prose so that it can be checked."""
     body = scrub_code(code).strip("\n").rstrip()
+    lines = body.split("\n")
+    if len(lines) > 2 and lines[0].startswith("```") and lines[-1].strip() == "```":
+        # a Markdown block around the code, although only the code was asked for
+        body, language = "\n".join(lines[1:-1]), language.strip() or lines[0].strip("` ")[:20]
     if not body.strip():
         return None
     return SecureExample(code=body, language=language.strip())

@@ -836,3 +836,13 @@ def test_the_review_mode_and_limit_settings() -> None:
         preset = ProviderSettings.model_validate({"preset": name, "model": "m"})
         assert default.effective_review_limit(preset) is None, name
     assert LLMSettings(review_limit=3).effective_review_limit(plain) == 3
+
+
+def test_a_markdown_block_around_the_corrected_code_is_taken_off() -> None:
+    from codekavach.llm.review import _example  # noqa: PLC0415
+
+    fenced = _example("```python\nsafe_call(x)\n```", "")
+    assert fenced is not None and (fenced.code, fenced.language) == ("safe_call(x)", "python")
+    inner = _example('note = """\n```\n"""', "python")
+    assert inner is not None and inner.code.startswith("note")
+    assert _example("```\n\n```", "python") is None

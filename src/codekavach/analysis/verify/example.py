@@ -25,12 +25,17 @@ from typing import Final, NamedTuple
 
 from codekavach.analysis.rules.builtin import default_registry
 from codekavach.analysis.rules.matcher import Matcher
-from codekavach.analysis.taint.catalogue import LANGUAGE_FAMILY, SINK_CLASSES, Binding
-from codekavach.analysis.taint.defuse import reads_of
+from codekavach.analysis.taint.catalogue import (
+    LANGUAGE_FAMILY,
+    SINK_CLASSES,
+    Binding,
+    sink_kind,
+)
+from codekavach.analysis.taint.defuse import Site, reads_of
 from codekavach.analysis.taint.interproc import compute_summaries, make_lookup
 from codekavach.analysis.taint.ir import Call, IRFunction, IRModule, Op
 from codekavach.analysis.taint.lowering import get_lowering
-from codekavach.analysis.taint.project import ProjectIndex
+from codekavach.analysis.taint.project import ProjectIndex, calls_of
 from codekavach.analysis.taint.propagate import (
     Budget,
     BudgetExceededError,
@@ -43,6 +48,8 @@ from codekavach.analysis.taint.state import TaintState
 from codekavach.analysis.taint.strings import last_segment
 from codekavach.analysis.verify.code import CodeFile, ScanCode
 from codekavach.analysis.verify.evidence import contexts_of, kinds_of
+from codekavach.analysis.verify.flow import FunctionFlow
+from codekavach.analysis.verify.guards import Reader
 from codekavach.config.models.root import Settings
 from codekavach.core.models import Candidate, Language, Location
 from codekavach.core.models.check import ExampleReason, ExampleStatus
@@ -284,21 +291,77 @@ class ExampleChecker:
         kinds = _same_weakness(kinds_of(candidate))
         before = self._lowered(original)
         flows, tainted = self._propagate(before, original, kinds, known=None)
-        if not flows:
-            if by_taint:
-                raise _UncheckedError("no_baseline")
-            return "no_longer_fires"  # the rule itself was silent; this pass has nothing to add
+        if by_taint and not flows:
+            raise _UncheckedError("no_baseline")
         ours = {name for function in before.functions for name in _names(function)}
         after = self._lowered(text)
+        binding = self._binding(after)
         found, _ = self._propagate(after, text, kinds, known=ours - tainted)
         if any(
-            not (flow.uncertain or flow.guards or _as_arguments(after, text, flow))
+            not (
+                flow.uncertain or _guarded(after, flow, binding) or _as_arguments(after, text, flow)
+            )
             for flow in found
         ):
             return "still_present"
-        if found and by_taint:  # through a check of its own, or without a shell
+        if by_taint and (  # through a check of its own, without a shell, or by another name
+            found or self._unbound(after, text, kinds, ours) or self._fires_for(text, kinds)
+        ):
             raise _UncheckedError("own_check")
         return "no_longer_fires"
+
+    def _unbound(
+        self, module: IRModule, text: _Text, kinds: frozenset[str], ours: set[str]
+    ) -> bool:
+        """Whether a call has the name of a dangerous one and nothing says what it is.
+
+        ``execSync(command)`` without its import is no sink to the taint engine. That is a gap in
+        the example, and not a reason to say that the flaw is gone.
+        """
+        known = ours | {name for name, _ in module.aliases}
+        known |= {item.bound for item in module.imports if item.bound}
+        known |= {item.name for item in module.functions}
+        known |= {item.name for item in module.classes}
+        family = LANGUAGE_FAMILY.get(module.language, module.language)
+        listed = {
+            entry.symbol
+            for catalogue in self._code.catalogues
+            if catalogue.language == family
+            for entry in catalogue.items()
+            if entry.symbol is not None and sink_kind(entry) in kinds
+        }
+        members = {last_segment(symbol) for symbol in listed}
+        for function in module.functions:
+            for call in calls_of(function):
+                name = call.callee.text
+                head = name.partition(".")[0]
+                if head in known or call.callee.symbol or not text.holds(call.location.start_line):
+                    continue
+                if (name in members if call.receiver is None else name in listed) and any(
+                    not _CONSTANT.match(place.base) for place in reads_of(call)
+                ):
+                    return True
+        return False
+
+    def _fires_for(self, text: _Text, kinds: frozenset[str]) -> bool:
+        """Whether a built-in rule for the same weakness reports the code of ``text``."""
+        wanted = {cwe for kind in kinds for cwe in SINK_CLASSES[kind].cwe}
+        table = self._code.table_of(text.parsed)
+        return any(
+            wanted.intersection(found.cwe) and text.holds(found.primary_location.start_line)
+            for generator in self._builtin.for_language(text.parsed.language)
+            for found in generator.generate(text.parsed, table)
+        )
+
+    def _binding(self, module: IRModule) -> Binding:
+        index = ProjectIndex()
+        index.add(module)
+        return Binding(
+            self._code.catalogues,
+            module.aliases,
+            module.language,
+            packages=self._code.packages | index.packages(),
+        )
 
     def _lowered(self, text: _Text) -> IRModule:
         table = self._code.table_of(text.parsed)
@@ -318,12 +381,7 @@ class ExampleChecker:
         """
         index = ProjectIndex()
         index.add(module)
-        binding = Binding(
-            self._code.catalogues,
-            module.aliases,
-            module.language,
-            packages=self._code.packages | index.packages(),
-        )
+        binding = self._binding(module)
         lookup = make_lookup(
             index, compute_summaries(index, lambda _: binding, self._taint), module.path
         )
@@ -396,6 +454,34 @@ def _names(function: IRFunction) -> Iterable[str]:
             for place in reads_of(stmt)
         ),
     }
+
+
+def _guarded(module: IRModule, flow: FlowWitness, binding: Binding) -> bool:
+    """Whether a test in front of the call says what the value is (``guards.py``).
+
+    ``if not name: return`` lets every hostile text through, so the flaw is still there.
+    """
+    if not flow.guards:
+        return False
+    place = flow.sink_location
+    for function in module.functions:
+        sites = [
+            Site(block.id, index)
+            for block in function.blocks
+            for index, stmt in enumerate(block.stmts)
+            if isinstance(stmt, Call)
+            and (stmt.location.start_line, stmt.location.start_col)
+            == (place.start_line, place.start_col)
+        ]
+        if sites:
+            view = FunctionFlow(function, sites)
+            return any(
+                Reader(binding.words, view, gate.site).tells(
+                    gate.branch.condition, holds=gate.holds
+                )
+                for gate, _ in view.gates
+            )
+    return True  # the call is not in the text itself: nobody can say
 
 
 def _as_arguments(module: IRModule, text: _Text, flow: FlowWitness) -> bool:
