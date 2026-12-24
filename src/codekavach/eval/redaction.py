@@ -217,9 +217,11 @@ def sanitise(sample: Sample, level: str, controls: RunControls) -> Outcome:
                 settings=loaded.settings,
             )
             payloads = list(corpus)
-        ready = [payload for payload in payloads if payload.outcome != "blocked"]
+        # A payload that the guard refused did not leave: it is neither a leak nor a success.
+        ready = [payload for payload in payloads if not payload.blocked]
         if not ready:
-            codes = [failure.error_code for failure in outcome.result.item_failures]
+            codes = [payload.outcome.partition(":")[2] for payload in payloads]
+            codes += [failure.error_code for failure in outcome.result.item_failures]
             return Outcome(blocked=codes[0] if codes else "not_reviewed")
         return Outcome(
             "\n".join(_PLACEHOLDER.sub(" ", payload_body(p.text)) for p in ready),

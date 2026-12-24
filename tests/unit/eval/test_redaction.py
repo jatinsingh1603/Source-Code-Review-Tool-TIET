@@ -21,8 +21,11 @@ from codekavach.eval.redaction import (
     leak_of,
     redaction_markdown,
     run_redaction,
+    sanitise,
     score,
 )
+from codekavach.privacy.egress.models import LeakHit
+from codekavach.privacy.egress.scanners import DomainTermScanner
 
 PYTHON = '''# Tern Platform - Kestrel internal
 def _sync_ledger(record_id):
@@ -244,6 +247,35 @@ def test_the_run_goes_through_the_product_and_sends_nothing(
     shown = summary + (out / "results.json").read_text() + caplog.text
     for marks in MARKS.values():
         assert not [value for _, value in marks if value in shown]
+
+
+def test_a_sample_the_guard_refuses_is_blocked_and_no_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing left, so its marks were neither leaked nor protected."""
+    one = Sample("s", PYTHON, tuple(Mark(kind, text) for kind, text in MARKS[PYTHON]))
+    monkeypatch.setattr(
+        DomainTermScanner,
+        "scan",
+        lambda *_a: (
+            LeakHit(scanner_id="domain_term", block_code="domain_term", count=1, first_offset=0),
+        ),
+    )
+    outcome = sanitise(one, "L1", controls(tmp_path))
+    assert (outcome.blocked, outcome.outgoing) == ("domain_term", "")
+    found = score([one], [outcome])
+    assert found["blocked"]["count"] == 1 and found["combined"]["rate"] is None
+
+
+def test_a_key_with_the_name_of_a_placeholder_is_reviewed(tmp_path: Path) -> None:
+    """``<PII:email:1>`` is the tool's own word, not the key ``email`` that was renamed."""
+    code = """def build_contact(name):
+    row = {"email": "kim.tern@acme-corp.io", "name": name}
+    return row["email"]
+"""
+    outcome = sanitise(sample(code, "kim.tern@acme-corp.io"), "L2", controls(tmp_path))
+    assert outcome.blocked is None and "email" not in outcome.outgoing
+    assert "build_contact" not in outcome.outgoing and "acme" not in outcome.outgoing
 
 
 def test_a_configuration_with_terms_is_refused(placed: Path, tmp_path: Path) -> None:
