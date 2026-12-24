@@ -70,7 +70,8 @@ def test_dockerfile_pins_and_installs() -> None:
     from_lines = [line for line in text.splitlines() if line.startswith("FROM ")]
     assert from_lines
     assert all("@sha256:" in line for line in from_lines)
-    assert re.search(r"COPY --from=ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+ /uv /uvx /bin/", text)
+    uv = r"COPY --from=ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+@sha256:[0-9a-f]{64} /uv /uvx /bin/"
+    assert re.search(uv, text)
     assert not re.search(r"(curl|wget)[^\n|]*\|\s*(ba|z)?sh", text)
     assert "--no-install-recommends" in text
     assert "rm -rf /var/lib/apt/lists/*" in text

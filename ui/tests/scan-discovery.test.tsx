@@ -28,7 +28,7 @@ describe("issues the model suggested where no rule fired", () => {
     await card({ planned: 5, reviewed: 4, note: "They are not findings.", dropped: 2, items: [item, { ...item, line: 40, finding_id: "fnd_1" }] });
     expect(await screen.findByText("They are not findings.")).toBeTruthy();
     expect(screen.getByText("The model answered about 4 of the 5 functions chosen for it.")).toBeTruthy();
-    expect(screen.getByText(/was not in the code the model was shown: 2\./)).toBeTruthy();
+    expect(screen.getByText(/was not in what the model was shown: 2\./)).toBeTruthy();
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]!.textContent).toContain("app/web.py:12");

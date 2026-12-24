@@ -139,12 +139,5 @@ export const router = createBrowserRouter(
   {
     // "/" for `codekavach serve`; the hosted preview lives under /Source-Code-Review-Tool-TIET/.
     basename: BASE_PATH || "/",
-    future: {
-      v7_relativeSplatPath: true,
-      v7_fetcherPersist: true,
-      v7_normalizeFormMethod: true,
-      v7_partialHydration: true,
-      v7_skipActionErrorRevalidation: true,
-    },
   },
 );

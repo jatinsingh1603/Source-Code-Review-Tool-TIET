@@ -44,8 +44,8 @@ name found on an absolute PATH entry outside the workspace, or an absolute path 
 ```bash
 cd extensions/vscode
 npm install
-npm run typecheck && npm run build
-npx @vscode/vsce package --no-dependencies   # produces codekavach-0.1.0.vsix (not committed)
+npm run typecheck
+npm run package   # builds, then produces codekavach-0.1.0.vsix (not committed)
 ```
 
 Install the file with `code --install-extension codekavach-0.1.0.vsix`.

@@ -225,6 +225,7 @@ REVIEWED_OFFLINE = frozenset(
         "webencodings",
         "xlsxwriter",
         "xmltodict",  # SBOM validation, development only
+        "zizmor",  # workflow audit, run with --offline, development only
         "zopfli",
     )
 )

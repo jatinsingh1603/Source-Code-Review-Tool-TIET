@@ -50,7 +50,7 @@ export function renderPage(page: ReactElement, path = "/", pattern = "*") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={[path]}>
         <ToastProvider>
           <SessionProvider>
             <ProjectProvider>

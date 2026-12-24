@@ -53,7 +53,7 @@ describe("product wording", () => {
 function login() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={["/login"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter initialEntries={["/login"]}>
         <ToastProvider>
           <SessionProvider>
             <LoginPage />

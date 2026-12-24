@@ -11,7 +11,7 @@ describe("Integrations", () => {
   it("offers no control that does nothing and lists nothing that does not exist", () => {
     const { container } = render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter>
           <ToastProvider>
             <SessionProvider>
               <ProjectProvider>

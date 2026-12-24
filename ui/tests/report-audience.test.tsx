@@ -29,7 +29,7 @@ describe("the audience of a report", () => {
     expect((await screen.findByRole("button", { name: "Technical" })).getAttribute("aria-pressed")).toBe("true");
     expect(await screen.findByRole("button", { name: "SARIF" })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Executive" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Executive" }));
     await waitFor(() => expect(screen.queryByText("Detailed findings")).toBeNull());
     await screen.findByText("Remediation roadmap", { selector: "li" });
     // The data exports are the same for every reader.
