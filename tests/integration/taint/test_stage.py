@@ -60,7 +60,7 @@ def test_the_stage_contract() -> None:
     assert AnalyseTaintStage.name == "analyse-taint"
     assert AnalyseTaintStage.requires == frozenset({keys.FILES, keys.SYMBOLS})
     assert AnalyseTaintStage.provides == frozenset(
-        {keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE}
+        {keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE, keys.TAINT_EFFECTS}
     )
     assert AnalyseTaintStage.optional_requires == frozenset({keys.AST, keys.CALL_GRAPH})
 

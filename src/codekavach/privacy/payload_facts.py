@@ -56,7 +56,7 @@ _ENGINE_RULE_IDS: Final = {
     "eslint-security": re.compile(r"security/detect(?:-[a-z]+)+"),
 }
 CUSTOM_RULE: Final = "custom-rule"
-_SINK_CLAUSE: Final = re.compile(r"calls_([a-z]+)_sink")
+_SINK_CLAUSE: Final = re.compile(r"(?:calls|argument_\d+_reaches)_([a-z]+)_sink")
 
 
 @cache

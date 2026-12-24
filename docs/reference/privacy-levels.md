@@ -90,6 +90,15 @@ Stand-ins hide names. The layout, the order of statements and the pattern of sma
 - Nothing is changed where the meaning could change: in a loop or a handler of errors (helpers), below a preprocessor conditional, or where a declared type would convert a value.
 - A payload in another language, a configuration file and SQL are sent without the change. The scan warns, and the attestation says how many payloads there were and in which languages.
 
+## What is said about a function whose code is not sent
+
+When the code shown calls a function that is not part of the payload, the payload holds its signature with stand-ins and one comment about what it does. The comment is made of a fixed list of words and of argument numbers, counted from 0:
+
+- `returns_value`, `argument_1_flows_to_return`, `calls_sql_sink`, `may_raise`, `reads_stored_data` and the like come from the text of that function. The comment then ends with `derived_syntactic`.
+- `argument_1_reaches_sql_sink` and `returns_outside_data` come from the data flow analysis, which also follows the calls the function makes. The comment then ends with `derived_taint`.
+
+A function in a file that must not be sent is not mentioned at all. When the answer of the data flow analysis may rest on such a file, only what the text of the function itself shows is said.
+
 ## Roles behind a stand-in
 
 With `privacy.pseudonym.role_hints` (restricted, off by default) a stand-in carries the part its name plays in the finding, as the local analysis found it: `var_3_tainted`. The prompt then says what the words mean. At L1 names are in clear and at L4 no name is shown, so there is nothing to mark.

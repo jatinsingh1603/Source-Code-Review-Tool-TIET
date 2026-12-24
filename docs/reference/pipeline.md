@@ -143,6 +143,7 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `rules.coverage` | `analyse-rules` | The languages of the scan at least one pattern rule looked at. |
 | `taint.coverage` | `analyse-taint` | Counts of the calls `taint.unknown_callee = "block"` made clean and of the functions left out of the analysis across calls; `rate` copies them into the scan summary and the report states them. |
 | `taint.reachable` | `analyse-taint` | Raw code: the project functions an entry point reaches; empty unless discovery is on. |
+| `taint.effects` | `analyse-taint` | Raw code: which argument of a function comes back from it or reaches a dangerous call; the stub of a callee states it. Empty when no model is asked. |
 | `authz.map` | `analyse-authz` | Raw code: every web route found, what guards it and whether the record it names is compared with the caller. An LLM stage may not read it and no integration gets it. |
 | `discovery.plan` | `privacy-prepare` | Raw code: the functions no rule flagged that discovery chose for the model. |
 | `discovery.payloads` | `privacy-prepare` | Transient; the sanitised slices of the plan. An LLM stage may read it, like `payloads.sanitised`. |

@@ -23,6 +23,7 @@ from codekavach.core.models import (
     SliceSegment,
     StubReason,
 )
+from codekavach.core.models.effects import FunctionEffects
 from codekavach.parsing import parse
 from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.models import ParsedFile
@@ -43,6 +44,7 @@ from codekavach.privacy.slicing.stubs import (
     make_stubs,
     parameter_names,
     signature_of,
+    with_taint,
 )
 from tests.support.rename import rename_text
 from tests.support.slicing import candidate_at, make_index
@@ -363,6 +365,8 @@ def test_every_summary_follows_the_grammar_and_asserts_no_safety() -> None:
         EffectSummary(known=False),
         EffectSummary(returns_value=True, flows_to_return=(0, 2), sanitiser="escape", raises=True),
         EffectSummary(sink_families=("eval", "sql"), source="taint"),
+        EffectSummary(known=False, reaches=((0, "sql"),), source="taint"),
+        EffectSummary(returns_value=True, returns_outside_data=True, source="taint"),
     ]
     for summary in combos:
         line = summary.render()
@@ -370,6 +374,42 @@ def test_every_summary_follows_the_grammar_and_asserts_no_safety() -> None:
         assert not re.search(r"\b(safe|secure|sanitised|clean|validated)\b", line)
     assert not is_valid_summary("returns_value; input is safe; derived_syntactic")
     assert not is_valid_summary("returns_value; no_sanitiser")
+
+
+def test_what_the_taint_analysis_found_is_added_to_what_the_text_says() -> None:
+    found = FunctionEffects(
+        path="m.py",
+        name="f",
+        start_line=1,
+        end_line=2,
+        returns_arguments=(1,),
+        reaches=((0, "file"), (0, "sql"), (2, "eval"), (3, "log"), (4, "xml")),
+    )
+    text = EffectSummary(returns_value=True, flows_to_return=(0,), raises=True)
+    assert with_taint(text, None) is text
+    assert with_taint(text, found).render() == (
+        "returns_value; argument_0_flows_to_return; argument_1_flows_to_return; no_sanitiser; "
+        "argument_0_reaches_file_sink; argument_0_reaches_sql_sink; argument_2_reaches_eval_sink; "
+        "argument_3_reaches_log_sink; may_raise; derived_taint"
+    )
+    # A language whose bodies are not read here: only what was found is said, and nothing is denied.
+    unread = with_taint(EffectSummary(known=False), found).render()
+    assert unread.startswith("argument_1_flows_to_return; argument_0_reaches_file_sink")
+    assert "effects_unknown" not in unread and "no_" not in unread
+    assert "calls_sql_sink" not in unread
+
+
+def test_an_argument_beyond_the_vocabulary_is_not_named() -> None:
+    far = FunctionEffects(
+        path="m.py",
+        name="f",
+        start_line=1,
+        end_line=2,
+        returns_arguments=(64,),
+        reaches=((64, "sql"),),
+    )
+    text = EffectSummary()
+    assert with_taint(text, far) is text
 
 
 def test_every_summary_line_in_every_fixture_golden_is_valid() -> None:

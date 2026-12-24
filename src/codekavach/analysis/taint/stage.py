@@ -24,6 +24,9 @@ When discovery is on (``llm.tasks`` names ``discover``) the stage also publishes
 ``taint.reachable``, the functions an entry point of the project reaches (``reach.py``); the list is
 empty otherwise.
 
+``taint.effects`` holds what the summaries say about the arguments of a function (``effects.py``);
+the stub of a callee states it.
+
 ``engines.native.taint = false`` makes the stage publish an empty part and analyse nothing.
 ``taint.explain`` writes the explain dump under the scan state directory only (``explain.py``).
 """
@@ -36,9 +39,11 @@ from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
 from codekavach.analysis.taint.cache import catalogue_digest
 from codekavach.analysis.taint.catalogue import Binding
+from codekavach.analysis.taint.effects import effects_of
 from codekavach.analysis.taint.explain import Trace, write_dump, write_summary_dump
 from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.interproc import (
+    FunctionKey,
     ProjectIndex,
     SummaryCache,
     call_graph,
@@ -62,6 +67,7 @@ from codekavach.analysis.taint.propagate import (
     propagate_bound,
 )
 from codekavach.analysis.taint.reach import reachable_functions
+from codekavach.analysis.taint.summary import FunctionSummary
 from codekavach.core.log import get_logger
 from codekavach.core.models import (
     Candidate,
@@ -70,6 +76,7 @@ from codekavach.core.models import (
     Location,
 )
 from codekavach.core.models.discovery import ReachableFunction
+from codekavach.core.models.effects import TaintEffects
 from codekavach.core.models.enums import CandidateKind
 from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.summary import TaintCoverage
@@ -231,7 +238,9 @@ class AnalyseTaintStage:
     version = "11"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
-    provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE})
+    provides = frozenset(
+        {keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE, keys.TAINT_EFFECTS}
+    )
     category = StageCategory.ANALYSE
     # The catalogues come from the rule packs on disk; lowering and summaries stay in the memo.
     cacheable = False
@@ -246,6 +255,7 @@ class AnalyseTaintStage:
             ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, [])
             ctx.artefacts.put(keys.TAINT_COVERAGE, TaintCoverage())
             ctx.artefacts.put(keys.REACHABLE, [])
+            ctx.artefacts.put(keys.TAINT_EFFECTS, TaintEffects())
             return
         catalogues = self._catalogues(ctx)
         project = load_project(ctx)
@@ -302,6 +312,7 @@ class AnalyseTaintStage:
             write_summary_dump(ctx.state_dir, call_graph(index), summaries)
         entries = EntryPoints(catalogues, index, packages, summaries)
         ctx.artefacts.put(keys.REACHABLE, self._reachable(ctx, index, entries))
+        ctx.artefacts.put(keys.TAINT_EFFECTS, self._effects(ctx, index, summaries))
         lines_by_path = {item.module.path: item.lines for item in loaded}
         found: list[tuple[LoadedFile, IRFunction, int, FlowWitness]] = []
         calls_blocked = 0
@@ -348,6 +359,19 @@ class AnalyseTaintStage:
             functions_unsummarised=unsummarised,
             functions_skipped=skipped,
         )
+
+    @staticmethod
+    def _effects(
+        ctx: RunContext, index: ProjectIndex, summaries: Mapping[FunctionKey, FunctionSummary]
+    ) -> TaintEffects:
+        """What the stubs of a payload may say about a callee; nothing when no model is asked."""
+        if not ctx.config.llm.enabled:
+            return TaintEffects()
+        try:
+            return effects_of(index, summaries)
+        except Exception:  # noqa: BLE001 - a stub is extra; the analysis must not fail for it
+            _log.warning("taint_effects_failed")
+            return TaintEffects()
 
     @staticmethod
     def _reachable(

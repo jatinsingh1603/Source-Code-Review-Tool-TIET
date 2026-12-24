@@ -1,7 +1,6 @@
 """Signature-only stubs for the callees, class fields and imports a slice uses but does not hold.
 
-Owning epic: E11. MVP; the taint engine later supplies stronger summaries through
-``EffectSummary.source``.
+Owning epic: E11.
 
 ``make_stubs(callees, parsed)`` turns the callee occurrences of a slice into ``Stub`` objects: the
 normalised signature of the definition, one comment line with the reason it is a stub, and one
@@ -16,8 +15,11 @@ that has not been through redaction, so the builder never copies anything it can
   signature is rebuilt from the header only;
 * every default value is replaced by ``...``, including a default nested in a destructured
   parameter, and so is every string literal inside the header (an annotation can hold one);
-* the effect summary is syntactic and says so (``derived_syntactic``); it reports what the text
-  of the function does and never claims that anything is sanitised or safe;
+* the effect summary says where it comes from. ``derived_syntactic`` reports what the text of the
+  function does. ``derived_taint`` adds what the taint analysis found by following its calls: which
+  argument comes back, which reaches a dangerous call, and whether outside data is returned. Both
+  are argument numbers and words of a closed list, and neither claims that anything is sanitised or
+  safe;
 * a callee on the public allowlist gets no stub (it is recognisable by name; the count is kept in
   ``StubStats.omitted_public``), and a callee defined in a file the policy never sends, or in a
   vendored, generated or minified file, gets no stub either (``omitted_excluded``): the documented
@@ -37,7 +39,7 @@ from collections import deque
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
-from typing import Final, Literal
+from typing import Final, Literal, get_args
 
 from tree_sitter import Node
 
@@ -51,6 +53,7 @@ from codekavach.core.models import (
     Stub,
     StubReason,
 )
+from codekavach.core.models.effects import FunctionEffects, SinkFamily
 from codekavach.parsing import parse
 from codekavach.parsing.functions import FunctionRange
 from codekavach.parsing.imports import DefaultImportResolver, ImportRef
@@ -215,6 +218,7 @@ _NOT_PARAMETERS: Final = frozenset(
 _CLAUSE: Final = re.compile(
     r"^(?:effects_unknown|returns_value|returns_nothing"
     r"|argument_\d+_flows_to_return|no_argument_flows_to_return"
+    r"|returns_outside_data|argument_\d+_reaches_[a-z]+_sink"
     r"|no_sanitiser|calls_allowlisted_sanitiser_[A-Za-z_$][\w$]*"
     r"|calls_[a-z]+_sink|reads_stored_data|changes_stored_data|may_raise"
     r"|derived_(?:syntactic|taint))$"
@@ -222,6 +226,8 @@ _CLAUSE: Final = re.compile(
 
 # How many arguments a summary may name and still be known to the vault scanner word for word.
 _MAX_ARGUMENTS: Final = 64
+# Relations with a dangerous call that one summary names; more would only repeat the point.
+MAX_REACHES: Final = 4
 
 # Every word this module writes into a payload on its own account: the reason labels, the static
 # marker and the fixed grammar of the effect summary. Each clause and each label is one long word
@@ -239,6 +245,12 @@ PAYLOAD_VOCABULARY: Final[frozenset[str]] = frozenset(
         "returns_nothing",
         *(f"argument_{index}_flows_to_return" for index in range(_MAX_ARGUMENTS)),
         "no_argument_flows_to_return",
+        "returns_outside_data",
+        *(
+            f"argument_{index}_reaches_{family}_sink"
+            for index in range(_MAX_ARGUMENTS)
+            for family in get_args(SinkFamily)
+        ),
         "no_sanitiser",
         *(
             f"calls_allowlisted_sanitiser_{name}"
@@ -273,14 +285,17 @@ class EffectSummary:
     """What the text of a function does, in a fixed grammar (see ``render``).
 
     ``source`` is ``"syntactic"`` for the analysis in this module and ``"taint"`` when the taint
-    engine supplies the summary. ``known`` is false when there is no body to read (a callee in a
-    third-party package, or one that cannot be resolved).
+    engine adds to it (``with_taint``). ``known`` is false when there is no body to read (a callee
+    in a third-party package, or one that cannot be resolved), or one in a language this module
+    does not read.
     """
 
     returns_value: bool = False
     flows_to_return: tuple[int, ...] = ()
     sanitiser: str | None = None
     sink_families: tuple[str, ...] = ()
+    returns_outside_data: bool = False
+    reaches: tuple[tuple[int, SinkFamily], ...] = ()
     reads_data: bool = False
     changes_data: bool = False
     raises: bool = False
@@ -291,7 +306,9 @@ class EffectSummary:
         """The clauses of the summary, in grammar order."""
         out: list[str] = []
         if not self.known:
-            out.append("effects_unknown")
+            out += [f"argument_{index}_flows_to_return" for index in self.flows_to_return]
+            if self.source == "syntactic":
+                out.append("effects_unknown")
         else:
             out.append("returns_value" if self.returns_value else "returns_nothing")
             if self.returns_value:
@@ -304,6 +321,9 @@ class EffectSummary:
                 else "no_sanitiser"
             )
             out.extend(f"calls_{family}_sink" for family in self.sink_families)
+        if self.returns_outside_data:
+            out.append("returns_outside_data")
+        out.extend(f"argument_{index}_reaches_{family}_sink" for index, family in self.reaches)
         if self.reads_data:
             out.append("reads_stored_data")
         if self.changes_data:
@@ -316,6 +336,25 @@ class EffectSummary:
     def render(self) -> str:
         """One line: the clauses joined by ``"; "``."""
         return "; ".join(self.clauses())
+
+
+def with_taint(summary: EffectSummary, found: FunctionEffects | None) -> EffectSummary:
+    """``summary`` with what the taint analysis found; what the text says stays."""
+    if found is None:
+        return summary
+    named = (*found.returns_arguments, *(index for index, _ in found.reaches))
+    if max(named, default=0) >= _MAX_ARGUMENTS:
+        return summary  # an argument the vocabulary has no word for: say nothing that lacks it
+    flows = {*summary.flows_to_return, *found.returns_arguments}
+    returned = found.returns_arguments or found.returns_outside_data
+    return replace(
+        summary,
+        returns_value=summary.returns_value or bool(returned),
+        flows_to_return=tuple(sorted(flows)),
+        returns_outside_data=found.returns_outside_data,
+        reaches=found.reaches[:MAX_REACHES],
+        source="taint",
+    )
 
 
 def is_valid_summary(line: str) -> bool:
@@ -690,7 +729,10 @@ def function_stub(
     if node is None:
         return None
     signature = signature_of(file, node, function.symbol_name)
-    summary = effect_summary(node, file.language, drop_receiver=function.kind == "method")
+    summary = with_taint(
+        effect_summary(node, file.language, drop_receiver=function.kind == "method"),
+        parsed.effects_of(path, function),
+    )
     label = REASON_LABELS[reason]
     if file.language is not Language.PYTHON and any(c.type == "static" for c in node.children):
         label += " (static)"

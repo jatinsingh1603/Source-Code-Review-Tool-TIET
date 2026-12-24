@@ -142,16 +142,18 @@ def bundled_baseline() -> Baseline:
 
 def eligible_words(name: str) -> Iterable[str]:
     """The lower-case alphabetic sub-words of ``name`` that are long enough to be terms."""
-    for piece in split_subtokens(name):
+    return _eligible(split_subtokens(name))
+
+
+def _eligible(pieces: Iterable[str]) -> Iterable[str]:
+    for piece in pieces:
         word = piece.lower()
         if len(word) >= MIN_TERM_LENGTH and word.isalpha():
             yield word
 
 
-def _all_words(name: str) -> int:
-    return sum(
-        1 for piece in split_subtokens(name) if len(piece) >= MIN_WORD_LENGTH and piece.isalpha()
-    )
+def _all_words(pieces: Iterable[str]) -> int:
+    return sum(1 for piece in pieces if len(piece) >= MIN_WORD_LENGTH and piece.isalpha())
 
 
 @dataclass(slots=True)
@@ -165,8 +167,9 @@ class _Tally:
     total: int = 0
 
     def add(self, name: str, kind: str, path: str) -> None:
-        self.total += _all_words(name)
-        words = list(eligible_words(name))
+        pieces = split_subtokens(name)  # once: the split is most of the cost of mining
+        self.total += _all_words(pieces)
+        words = list(_eligible(pieces))
         for word in words:
             self.counts[word] += 1
             self.kinds[word][kind] += 1

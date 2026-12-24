@@ -46,6 +46,7 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
     assert set(info.optional_requires) == {
         keys.CALL_GRAPH,
         keys.REACHABLE,
+        keys.TAINT_EFFECTS,
         keys.CHANGE_SET,
         keys.DECISIONS,
         keys.AUTHZ_MAP,

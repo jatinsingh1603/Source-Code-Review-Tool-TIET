@@ -106,6 +106,7 @@ from codekavach.core.models import (
 from codekavach.core.models.access import AccessMap, AskedRoutes
 from codekavach.core.models.disclosure import NOT_PERTURBED, ROLE_HINTS, DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
+from codekavach.core.models.effects import TaintEffects
 from codekavach.core.models.enums import (
     CandidateKind,
     Confidence,
@@ -497,6 +498,13 @@ def _values(protection: Protection | None) -> ValueMatcher | None:
     return None if protection is None else protection.value_matcher()
 
 
+def _effects(ctx: RunContext) -> TaintEffects:
+    """What the taint analysis says about the functions of the project, if it ran."""
+    if not ctx.artefacts.has(keys.TAINT_EFFECTS):
+        return TaintEffects()
+    return ctx.artefacts.get(keys.TAINT_EFFECTS, TaintEffects)
+
+
 def _role_source(ctx: RunContext, index: ParseIndex) -> RoleSource:
     def parsed(path: str) -> ParsedFile | None:
         try:
@@ -801,6 +809,7 @@ class PrivacyPrepareStage:
         {
             keys.CALL_GRAPH,
             keys.REACHABLE,
+            keys.TAINT_EFFECTS,
             keys.CHANGE_SET,
             keys.DECISIONS,
             keys.AUTHZ_MAP,
@@ -873,6 +882,7 @@ class PrivacyPrepareStage:
             callgraph=callgraph,
             never_send=policy.is_never_send,
             read_structured=_reader(ctx),
+            effects=_effects(ctx),
         )
         egress = ctx.config.privacy.egress
         provider_id, _ = ctx.config.llm.selected_provider()

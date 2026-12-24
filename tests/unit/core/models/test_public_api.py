@@ -19,7 +19,16 @@ ARCHITECTURE_MODELS = (
 REFERENCE = Path(__file__).resolve().parents[4] / "docs" / "reference" / "domain-model.md"
 # KavachModel subclasses defined in the package that are deliberately not re-exported.
 PRIVATE: frozenset[str] = frozenset(
-    {"BaseCandidate", "CandidateDecision", "DisclosureRows", "PayloadStub", "TaintCoverage"}
+    {
+        "BaseCandidate",
+        "CandidateDecision",
+        "DisclosureRows",
+        "FileCalls",
+        "FunctionEffects",
+        "PayloadStub",
+        "TaintCoverage",
+        "TaintEffects",
+    }
 )
 BASES = frozenset({KavachModel, VersionedModel})
 NETWORK_AND_PROCESS = ("socket", "ssl", "http", "urllib", "requests", "httpx", "aiohttp")

@@ -23,6 +23,7 @@ from tree_sitter import Node
 
 from codekavach.config import Settings
 from codekavach.core.models import Language, Location, RawCode, RepoPath
+from codekavach.core.models.effects import FunctionEffects, TaintEffects
 from codekavach.ingest.models import SourceFile
 from codekavach.parsing.callgraph import module_ids
 from codekavach.parsing.functions import FunctionRange, function_ranges
@@ -66,6 +67,7 @@ class ParseIndex:
         callgraph: Any = None,
         never_send: NeverSend | None = None,
         read_structured: ReadText | None = None,
+        effects: TaintEffects | None = None,
     ) -> None:
         self._files = files
         self._ast = ast
@@ -78,6 +80,12 @@ class ParseIndex:
         self._defuse: dict[str, DefUseIndex] = {}
         self._calls: dict[str, list[Node]] = {}
         self._modules: dict[str, str | None] = {}
+        effects = effects or TaintEffects()
+        self._effects: dict[tuple[str, str], list[FunctionEffects]] = {}
+        for each in effects.functions:
+            self._effects.setdefault((each.path, each.name), []).append(each)
+        self._calls_into = {each.path: each.calls for each in effects.files}
+        self._behind: dict[str, frozenset[str]] = {}
 
     def withholding(self, never_send: NeverSend) -> Self:
         """This index with ``never_send`` added to what is excluded; the caches are shared.
@@ -117,6 +125,35 @@ class ParseIndex:
             if path in self._ast:
                 symbols += len(self.function_ranges_of(path))
         return files, symbols, lines
+
+    def effects_of(self, path: str, function: FunctionRange) -> FunctionEffects | None:
+        """What the taint analysis found about ``function`` of ``path``, if it may be told.
+
+        A relation can rest on code that the function calls. When a file that must not be sent may
+        be part of that code there is no answer, because it would tell what that file does.
+        """
+        line = function.header.start_line
+        found = [
+            each
+            for each in self._effects.get((path, function.symbol_name), ())
+            if each.start_line <= line <= each.end_line
+        ]
+        if not found or any(self.is_excluded(other)[0] for other in self._files_behind(path)):
+            return None
+        return max(found, key=lambda each: each.start_line)  # the innermost of its name
+
+    def _files_behind(self, path: str) -> frozenset[str]:
+        """``path`` and every file whose functions run when one of ``path`` is called."""
+        known = self._behind.get(path)
+        if known is None:
+            seen, left = {path}, [path]
+            while left:
+                for other in self._calls_into.get(left.pop(), ()):
+                    if other not in seen:
+                        seen.add(other)
+                        left.append(other)
+            known = self._behind[path] = frozenset(seen)
+        return known
 
     def line_count_of(self, path: str) -> int:
         """Lines of ``path`` according to the inventory; ``0`` for a path the scan did not see."""

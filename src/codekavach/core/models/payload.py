@@ -120,7 +120,7 @@ class LineMapEntry(KavachModel):
 _FACT_WORD = r"^[a-z0-9][a-z0-9_.-]{0,63}$"
 _RULE_ID = r"^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$"
 MAX_STUB_SUMMARIES = 16
-MAX_SUMMARY_LENGTH = 160
+MAX_SUMMARY_LENGTH = 320
 
 
 class PayloadFacts(KavachModel):

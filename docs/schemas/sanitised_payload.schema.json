@@ -90,7 +90,7 @@
         "stub_summaries": {
           "default": [],
           "items": {
-            "maxLength": 160,
+            "maxLength": 320,
             "type": "string"
           },
           "maxItems": 16,

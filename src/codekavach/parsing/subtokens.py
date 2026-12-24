@@ -20,6 +20,7 @@ The rules, applied left to right:
 """
 
 from enum import Enum, auto
+from typing import Final
 
 
 class _Class(Enum):
@@ -37,13 +38,17 @@ def _classify(char: str) -> _Class:
     return _Class.OTHER
 
 
+# Nearly every character of a name is ASCII, and a repository has millions of them.
+_ASCII: Final = {chr(code): _classify(chr(code)) for code in range(128)}
+
+
 def split_subtokens(name: str) -> tuple[str, ...]:
     """The sub-words of ``name`` in order, with their original case.
 
     ``accountIDForKYC_2`` gives ``("account", "ID", "For", "KYC", "2")`` and ``__init__`` gives
     ``("init",)``.
     """
-    classes = [_classify(char) for char in name]
+    classes = [_ASCII.get(char) or _classify(char) for char in name]
     pieces: list[str] = []
     start: int | None = None
     for index, kind in enumerate(classes):

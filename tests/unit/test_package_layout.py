@@ -364,6 +364,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.privacy.term_check",
         "codekavach.privacy.detect.prefilter",
         "codekavach.core.models.disclosure",
+        "codekavach.core.models.effects",
         "codekavach.report.model.document",
         "codekavach.report.model.build",
         "codekavach.report.model.annex",
@@ -612,6 +613,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
 ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
     {
         "codekavach.analysis.taint.reach",
+        "codekavach.analysis.taint.effects",
         "codekavach.analysis.verify.code",
         "codekavach.analysis.verify.evidence",
         "codekavach.analysis.verify.example",

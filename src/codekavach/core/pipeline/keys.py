@@ -20,6 +20,7 @@ Key                    Constant                Produced by                 Notes
 ``rules.coverage``     ``RULES_COVERAGE``      analyse-rules (E16)         language names
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``taint.reachable``    ``REACHABLE``           analyse-taint (issue 247)   raw code
+``taint.effects``      ``TAINT_EFFECTS``       analyse-taint (E17-03)      raw code
 ``authz.map``          ``AUTHZ_MAP``           analyse-authz (E17)         raw code, local only
 ``analysis.base``      ``BASE_ANALYSIS``       analyse-base (ADR-0030)     raw, never sent
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
@@ -85,6 +86,7 @@ TAINT_COVERAGE: Final = "taint.coverage"
 # to show the model where no rule fired, and what the model suggested about them. Kept apart from
 # the candidates and the verdicts, so a suggestion can never be read as a finding.
 REACHABLE: Final = "taint.reachable"
+TAINT_EFFECTS: Final = "taint.effects"
 DISCOVERY_PLAN: Final = "discovery.plan"
 DISCOVERY_PAYLOADS: Final = "discovery.payloads"
 DISCOVERY_RAW: Final = "discovery.raw"
@@ -144,6 +146,7 @@ RAW_CODE_KEYS: Final = frozenset(
         SYMBOLS,
         CALL_GRAPH,
         REACHABLE,
+        TAINT_EFFECTS,
         AUTHZ_MAP,
         AUTHZ_ASKED,
         DISCOVERY_PLAN,
