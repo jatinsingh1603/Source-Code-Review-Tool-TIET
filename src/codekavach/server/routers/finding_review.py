@@ -32,7 +32,7 @@ from codekavach.server.auth.dependencies import SessionDep, StateDep, client_of,
 from codekavach.server.db.models import FindingEvent, FindingRow, ScanRow, utcnow
 from codekavach.server.db.tenancy import visible
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.provider_keys import opened
+from codekavach.server.provider_keys import check_offered, opened
 from codekavach.server.rbac import Permission
 from codekavach.server.results import (
     ScanPaths,
@@ -137,10 +137,12 @@ def review_finding(
         raise ApiError(409, "scan_not_completed", "the finding's scan has not completed")
     body = body or ReviewBody()
     defaults = state.get_settings()
-    provider = (
+    provider = check_offered(
+        state,
+        scan.tenant_id,
         body.provider
         or (scan.provider if scan.provider not in {"", "none"} else None)
-        or str(defaults.get("default_provider") or "mock")
+        or str(defaults.get("default_provider") or "mock"),
     )
     model = body.model or (scan.model if provider == scan.provider else None)
     paths = ScanPaths(Path(scan.workspace))

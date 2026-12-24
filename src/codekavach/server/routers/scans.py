@@ -46,7 +46,7 @@ from codekavach.server.events import stream
 from codekavach.server.finding_query import FindingFilters, list_findings
 from codekavach.server.insights import whole_project
 from codekavach.server.jobs.reports import ReportTask
-from codekavach.server.provider_keys import holds_key
+from codekavach.server.provider_keys import check_offered, holds_key
 from codekavach.server.rbac import Permission
 from codekavach.server.reports import (
     ALIASES,
@@ -249,6 +249,7 @@ def start_scan(
         raise ApiError(400, "invalid_level", f"unknown privacy level {level}")
     if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,64}", provider):
         raise ApiError(400, "invalid_provider", "the provider id is not valid")
+    check_offered(state, project.tenant_id, provider)
     passphrase = passphrase_to_start(
         session.get(Tenant, project.tenant_id or DEFAULT_TENANT), state.config
     )

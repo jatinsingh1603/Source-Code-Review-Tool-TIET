@@ -201,6 +201,31 @@ def test_scans_reviews_and_tests_carry_the_key_of_their_own_organisation(
     assert keys._held == {"withheld": None}  # nothing but the reference that never resolves
 
 
+def test_only_an_operator_makes_a_preset_usable_with_the_key_of_the_server(
+    client: TestClient, endpoint: Endpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Naming a preset is a choice of recipient, so who may start a scan cannot make it (#242)."""
+    admin = _admin(client)
+    monkeypatch.setenv("OPENAI_API_KEY", OPERATOR_KEY)
+    url = f"{API}/projects/{_project(client, admin)}/scans"
+    for name in ("openai", "lmstudio", "agentrouter_codex", "nothing"):
+        body = {"provider": name, "model": "m", "privacy_level": "L3", "send": True}
+        refused = client.post(url, json=body, headers=admin)
+        assert (refused.status_code, refused.json()["error"]["code"]) == (400, "provider_unknown")
+    done = _scan(client, admin, "mock")
+    found = client.get(f"{API}/scans/{done['id']}/findings", headers=admin).json()
+    row = (found["items"] if isinstance(found, dict) else found)[0]
+    review = {"provider": "openai", "model": "m"}
+    refused = client.post(f"{API}/findings/{row['id']}/review", json=review, headers=admin)
+    assert (refused.status_code, refused.json()["error"]["code"]) == (400, "provider_unknown")
+    assert endpoint.seen == []
+
+    chosen = {"default_provider": "openai", "default_model": "m"}
+    assert client.put(f"{API}/settings", json=chosen, headers=admin).status_code == 200
+    assert _scan(client, admin, "openai")["status"] == "completed"
+    assert endpoint.keys() == {OPERATOR_KEY}
+
+
 def test_a_saved_key_makes_a_provider_usable_and_deleting_it_ends_that(
     client: TestClient, endpoint: Endpoint
 ) -> None:

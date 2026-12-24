@@ -32,6 +32,7 @@ from codekavach.core.log import get_logger
 from codekavach.server.db.models import ProviderConfig, Tenant
 from codekavach.server.db.secrets import SealError, open_provider_key
 from codekavach.server.db.tenancy import DEFAULT_TENANT
+from codekavach.server.errors import ApiError
 from codekavach.server.results import scan_env
 
 if TYPE_CHECKING:
@@ -160,6 +161,37 @@ def states(state: "ServerState", tenant_id: str) -> dict[str, str]:
         name: "set" if _open(state, tenant_id, name) else "error"
         for name, _model in _rows(state, tenant_id)
     }
+
+
+def check_offered(state: "ServerState", tenant_id: str | None, provider_id: str) -> str:
+    """``provider_id``, unless neither the operator nor the organisation chose that provider.
+
+    Any preset works by its name on the command line, where the person who names it holds the key.
+    Here the name comes from whoever may start a scan and the key from the server's environment, so
+    a preset counts only when it is configured, the organisation saved a key for it, or an operator
+    made it the server's default provider.
+
+    Raises:
+        ApiError: 400 ``provider_unknown``.
+    """
+    from codekavach.config import ConfigError  # noqa: PLC0415
+    from codekavach.config.models.llm import AUTO, BUILTIN_PROVIDERS  # noqa: PLC0415
+
+    default = state.get_settings().get("default_provider")
+    if provider_id in {"", "none", AUTO, "mock", default, *BUILTIN_PROVIDERS}:
+        return provider_id
+    try:
+        offered = load_server_settings(state, described(state, tenant_id or DEFAULT_TENANT))
+    except ConfigError:
+        return provider_id  # nothing runs on an invalid configuration; the job reports it
+    if provider_id not in offered.llm.providers:
+        raise ApiError(
+            400,
+            "provider_unknown",
+            f"provider {provider_id} is not configured on this server",
+            hint="GET /providers lists the ones you can use",
+        )
+    return provider_id
 
 
 def holds_key(session: Session, tenant_id: str | None, provider_id: str) -> bool:
