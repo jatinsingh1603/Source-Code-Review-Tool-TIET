@@ -7,7 +7,7 @@ test("two organisations show their own projects only", async ({ page }) => {
   await page.getByLabel(/^password$/i).fill("seeded-admin-password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).not.toHaveURL(/\/login/);
-  await page.goto("/admin/settings");
+  await page.goto("/admin/orgs");
   await page.getByLabel("Name", { exact: true }).fill(slug);
   await page.getByLabel("Short name").fill(slug);
   await page.getByRole("button", { name: "Add organisation" }).click();

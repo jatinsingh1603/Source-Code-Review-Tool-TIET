@@ -34,6 +34,13 @@ describe("Admin for an organisation that does not run the server", () => {
     expect(screen.queryByRole("button", { name: "Add organisation" })).toBeNull();
   });
 
+  it("opens the first section for an address that names none", async () => {
+    await serveApi({ "GET /auth/me": lead, "GET /me": lead, "GET /users": [lead], "GET /retention": retention });
+    renderPage(<RequireAuth><AdminPage /></RequireAuth>, "/admin/nothing", "/admin/:tab?");
+    expect(await screen.findByLabelText("Role of lead", {}, { timeout: 10_000 })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Users and roles" }).getAttribute("aria-selected")).toBe("true");
+  });
+
   it("does not let the operator set a role held in another organisation", async () => {
     const root = { ...lead, id: "usr_root", username: "root", tenant_id: "tenant_default", operator: true };
     const me = { ...root, permissions: [...root.permissions, "settings:write"] };

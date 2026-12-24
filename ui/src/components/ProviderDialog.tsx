@@ -15,6 +15,9 @@ const WIRE_LABEL: Record<string, () => string> = {
   "azure-openai": () => t("providerForm.wire_azure"),
 };
 
+/** Two fields side by side in the width of a dialog, one below the other on a phone. */
+const PAIR = { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 240px), 1fr))", gap: 12 };
+
 type KeyChoice = "own" | "none" | "reference";
 
 interface Form {
@@ -208,7 +211,7 @@ function Service({ form, set, options, fixedId }: Part & { options: ProviderForm
   const hosts = options.allowed_hosts;
   return (
     <>
-      <div className="g g-2">
+      <div className="g" style={PAIR}>
         <Field label={t("providerForm.id")} help={t("providerForm.id_help")} required>
           {(i, d) => (
             <Input id={i} aria-describedby={d} mono maxLength={32} disabled={fixedId !== undefined} value={form.id} onChange={(e) => set("id", e.target.value)} />
@@ -253,7 +256,7 @@ function Service({ form, set, options, fixedId }: Part & { options: ProviderForm
         </Field>
       )}
       {form.service === "wire:azure-openai" && (
-        <div className="g g-2">
+        <div className="g" style={PAIR}>
           <Field label={t("providerForm.azure_deployment")}>
             {(i) => <Input id={i} mono value={form.deployment} onChange={(e) => set("deployment", e.target.value)} />}
           </Field>
@@ -262,7 +265,7 @@ function Service({ form, set, options, fixedId }: Part & { options: ProviderForm
           </Field>
         </div>
       )}
-      <div className="g g-2">
+      <div className="g" style={PAIR}>
         <Field label={t("providerForm.model")} help={t("providerForm.model_help")} required>
           {(i, d) => <Input id={i} aria-describedby={d} mono maxLength={128} value={form.model} onChange={(e) => set("model", e.target.value)} />}
         </Field>
@@ -283,7 +286,7 @@ function Key({ form, set, options, id }: Part & { options: ProviderFormOptions; 
     ? preset.key_refs.map((r) => r.replace(/^env:/, "")).join(", ")
     : `CODEKAVACH_PROVIDER_${(id || "ID").toUpperCase()}_API_KEY`;
   return (
-    <div className="g g-2">
+    <div className="g" style={PAIR}>
       <Field label={t("providerForm.key")} help={form.key === "own" ? t("providerForm.key_own_help", { variable }) : undefined}>
         {(i, d) => (
           <Select id={i} aria-describedby={d} value={form.key} onChange={(e) => set("key", e.target.value as KeyChoice)}>
@@ -315,7 +318,7 @@ function Trust({ form, set, preset }: Part & { preset: boolean }) {
   return (
     <>
       {!preset && (
-        <div className="g g-2">
+        <div className="g" style={PAIR}>
           <Field label={t("providerForm.trust_tier")} help={t("providerForm.trust_tier_help")}>
             {(i, d) => (
               <Select id={i} aria-describedby={d} value={form.tier} onChange={(e) => set("tier", e.target.value as Form["tier"])}>
@@ -331,7 +334,7 @@ function Trust({ form, set, preset }: Part & { preset: boolean }) {
         </div>
       )}
       <Toggle checked={form.zeroRetention} onChange={(v) => set("zeroRetention", v)} label={t("providerForm.zero_retention")} description={t("providerForm.zero_retention_help")} />
-      <div className="g g-2">
+      <div className="g" style={PAIR}>
         <Field label={t("providerForm.price_in")}>
           {(i) => <Input id={i} type="number" min={0} step="any" value={form.priceIn} onChange={(e) => set("priceIn", e.target.value)} />}
         </Field>
@@ -343,7 +346,7 @@ function Trust({ form, set, preset }: Part & { preset: boolean }) {
         {(i, d) => <Input id={i} aria-describedby={d} maxLength={120} value={form.operator} onChange={(e) => set("operator", e.target.value)} />}
       </Field>
       {form.operator.trim() !== "" && (
-        <div className="g g-2">
+        <div className="g" style={PAIR}>
           <Field label={t("providerForm.hosting")}>
             {(i) => (
               <Select id={i} value={form.hosting} onChange={(e) => set("hosting", e.target.value as Form["hosting"])}>

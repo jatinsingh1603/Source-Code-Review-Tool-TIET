@@ -56,6 +56,7 @@ export default function AdminPage() {
     hideProvider: true,
   });
   if (!isAdmin && tab !== "audit") return <Navigate to="/admin/audit" replace />;
+  if (!TABS.some((x) => x.id === tab)) return <Navigate to="/admin" replace />;
   return (
     <Content>
       <PageHeader

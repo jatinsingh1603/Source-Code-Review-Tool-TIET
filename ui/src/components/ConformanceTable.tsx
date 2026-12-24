@@ -81,7 +81,7 @@ export function ConformanceTable({ providers, onLedger }: { providers: ProviderI
                       {c ? fmtLong(c.at) : t("conformance.never")}
                       {c && can("privacy:read") && (
                         <div>
-                          <button type="button" className="more" onClick={() => onLedger(c)}>
+                          <button type="button" className="more linkbtn" onClick={() => onLedger(c)}>
                             {t("conformance.ledger")}
                           </button>
                         </div>

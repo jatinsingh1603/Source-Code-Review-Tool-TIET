@@ -18,6 +18,8 @@ export default defineConfig({
     command: `uv run --project .. python ../tools/seed_demo_server.py --port ${PORT} --ui-dir dist`,
     url: `http://127.0.0.1:${PORT}/api/v1/healthz`,
     timeout: 180_000,
+    // providers.spec.ts runs a model server on this machine and adds it as a provider.
+    env: { CODEKAVACH_PRIVACY__EGRESS__PROVIDER_HOST_ALLOWLIST: '["127.0.0.1"]' },
     reuseExistingServer: !process.env.CI,
   },
 });

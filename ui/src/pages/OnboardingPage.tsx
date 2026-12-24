@@ -303,7 +303,7 @@ export default function OnboardingPage() {
                 {type === "path" && (
                   <div className="fld">
                     <label htmlFor="ob-path">{t("onboardingPage.folder")}</label>
-                    <input id="ob-path" className="inp mono" maxLength={4096} value={path} placeholder={t("onboardingPage.srv_repos_kavachbank_core")} onChange={(e) => setPath(e.target.value)} />
+                    <input id="ob-path" className="inp mono" maxLength={4096} value={path} placeholder={t("onboardingPage.folder_example")} onChange={(e) => setPath(e.target.value)} />
                   </div>
                 )}
                 {type === "git" && (

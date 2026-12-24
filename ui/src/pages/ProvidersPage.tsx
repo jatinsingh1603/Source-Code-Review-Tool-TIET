@@ -241,7 +241,7 @@ export default function ProvidersPage() {
                         <dd>
                           {t("providersPage.checked_by", { time: fmtLong(stored.at), user: stored.by })}{" "}
                           {can("privacy:read") && (
-                            <button type="button" className="more" onClick={() => setLedgerOf(stored)}>
+                            <button type="button" className="more linkbtn" onClick={() => setLedgerOf(stored)}>
                               {t("providersPage.ledger_entry")}
                             </button>
                           )}

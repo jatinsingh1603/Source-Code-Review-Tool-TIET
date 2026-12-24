@@ -412,7 +412,7 @@
   "onboardingPage.share": "Share",
   "onboardingPage.source": "Source",
   "onboardingPage.sources_not_loaded": "The project sources could not be loaded.",
-  "onboardingPage.srv_repos_kavachbank_core": "/srv/repos/kavachbank-core",
+  "onboardingPage.folder_example": "/srv/repos/my-service",
   "onboardingPage.support": "Support",
   "onboardingPage.the_code_is_read_in": "The code is read in place on the server. Nothing is sent anywhere until you start a scan.",
   "onboardingPage.upload_cancelled": "Upload cancelled",
