@@ -266,7 +266,9 @@ def _plan(
         def guarded(item: IssueContent) -> str | None:
             return issue_sync.guard_content(item, options.protected)
 
-        outcome = sync_advisories(client, repo, items, dry_run=dry_run, guard=guarded)
+        outcome = sync_advisories(
+            client, repo, items, dry_run=dry_run, guard=guarded, findings=findings
+        )
         advisories = {"created": outcome.created, "updated": outcome.updated}
         if outcome.reason:
             advisories["fallback"] = outcome.reason
@@ -277,6 +279,7 @@ def _plan(
     existing: dict[str, dict[str, Any]] = {}
     if client is not None:
         existing = issue_sync.fetch_existing(client, repo, options.prefix)
+        issue_sync.adopt_earlier(findings, existing)
     state = load_state(state_dir, scan_id, repo)
     _trust_state(client, repo, state, existing, items)
     if options.parent_issue:

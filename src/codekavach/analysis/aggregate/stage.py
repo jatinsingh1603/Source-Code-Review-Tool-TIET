@@ -15,18 +15,22 @@ nothing downstream can run without ``candidates``.
 import contextlib
 import json
 import os
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from codekavach.analysis.aggregate import baseline as baseline_file
 from codekavach.analysis.aggregate import suppress
 from codekavach.analysis.aggregate.correlate import correlate
 from codekavach.analysis.aggregate.delta import compute_delta
+from codekavach.config.paths import subdirectory_of
 from codekavach.core.models import Candidate
+from codekavach.core.models.errors import FingerprintInputError
+from codekavach.core.models.fingerprint import rebase
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.layout import atomic_write_bytes
+from codekavach.ingest.filters import globs_root
 
 
 def aggregate(candidates: Iterable[Candidate]) -> list[Candidate]:
@@ -40,14 +44,57 @@ def aggregate(candidates: Iterable[Candidate]) -> list[Candidate]:
     )
 
 
+def scanned_directory(ctx: RunContext) -> str:
+    """The scanned directory as a path from the project root; empty for the root itself.
+
+    Also empty for a clone, an unpacked archive and standard input: their files are not the
+    project's.
+    """
+    root, project = Path(ctx.source_root), Path(ctx.project_root)
+    if globs_root(root, project, ctx.state_dir) is None:
+        return ""
+    return subdirectory_of(root, project) or ""
+
+
+def from_project_root(candidate: Candidate, directory: str) -> Candidate:
+    """``candidate`` with its fingerprint computed for its path from the project root.
+
+    A candidate whose fingerprint does not follow from its basis (an engine plugin made its own)
+    keeps it, and then has no basis.
+    """
+    basis = candidate.fingerprint_basis
+    if basis is None:
+        return candidate
+    if basis.fingerprint(candidate.engine, candidate.rule_id) != candidate.fingerprint:
+        return candidate.model_copy(update={"fingerprint_basis": None})
+    if not directory:
+        return candidate
+    try:
+        fingerprint, moved = rebase(basis, candidate.engine, candidate.rule_id, directory)
+    except FingerprintInputError:  # a directory name no repository path can hold
+        return candidate.model_copy(update={"fingerprint_basis": None})
+    return candidate.model_copy(update={"fingerprint": fingerprint, "fingerprint_basis": moved})
+
+
+def _in_directory(entry: Mapping[str, str], directory: str) -> bool:
+    """Whether a baseline entry lies in the scanned directory, so that its absence means fixed."""
+    return not directory or entry.get("path", "").startswith(f"{directory}/")
+
+
 class AggregateStage:
-    """Deduplicates and orders the raw candidates of every analyser."""
+    """Deduplicates and orders the raw candidates of every analyser.
+
+    Never served from the stage cache: it reads the baseline, the suppressions file and the
+    environment, which are no declared inputs. A cached result would ignore a baseline created or
+    a suppression withdrawn since the last scan.
+    """
 
     name = "aggregate"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.CANDIDATES_RAW})
     provides = frozenset({keys.CANDIDATES})
     category = StageCategory.AGGREGATE
+    cacheable = False
 
     def run(self, ctx: RunContext) -> None:
         """Publish ``candidates``.
@@ -60,7 +107,11 @@ class AggregateStage:
         ``CODEKAVACH_BASELINE_UPDATE=1`` to record the current candidates as the new baseline.
         """
         parts = ctx.artefacts.get_parts(keys.CANDIDATES_RAW, Candidate)
-        merged = aggregate(candidate for name in sorted(parts) for candidate in parts[name])
+        directory = scanned_directory(ctx)
+        merged = [
+            from_project_root(candidate, directory)
+            for candidate in aggregate(c for name in sorted(parts) for c in parts[name])
+        ]
         raw_count = len(merged)
         merged = sorted(
             correlate(merged),
@@ -74,11 +125,18 @@ class AggregateStage:
             os.environ.get("CODEKAVACH_BASELINE") or root / ctx.config.aggregate.baseline_file
         )
         known = baseline_file.load_baseline(baseline_path)
-        delta = compute_delta(known, (c.fingerprint for c in merged)) if known else None
+        entries = {c.fingerprint: baseline_file.known_as(c, known, directory) for c in merged}
+        # An entry counts under its own fingerprint, which an older version may have written, and
+        # only when this scan read its directory: elsewhere its absence says nothing.
+        matched = {entry for entry in entries.values() if entry is not None}
+        within = {fp for fp, e in known.items() if fp in matched or _in_directory(e, directory)}
+        delta = (
+            compute_delta(within, (entry or fp for fp, entry in entries.items())) if known else None
+        )
         if os.environ.get("CODEKAVACH_BASELINE_UPDATE") == "1":
             baseline_file.write_baseline(baseline_path, merged)
         elif known:
-            merged = [c for c in merged if c.fingerprint not in known]
+            merged = [c for c in merged if entries[c.fingerprint] is None]
         ctx.artefacts.put(keys.CANDIDATES, merged)
         if ctx.state_dir is not None:
             report = {

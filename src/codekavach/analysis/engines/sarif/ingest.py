@@ -62,7 +62,7 @@ from codekavach.core.models.fingerprint import (
     MAX_SNIPPET_LINES,
     SARIF_PARTIAL_FINGERPRINT_KEY,
     FingerprintParts,
-    fingerprint_batch,
+    fingerprint_fields,
     snippet_hash,
 )
 from codekavach.core.models.location import Location
@@ -389,13 +389,13 @@ def ingest_sarif(
             item = _convert(result, run, index, identity, ctx)
             if item is not None:
                 pending.append(item)
-    fingerprints = fingerprint_batch([item.parts for item in pending])
+    identities = fingerprint_fields([item.parts for item in pending])
     candidates = [
         Candidate.create(
             **item.fields,
-            fingerprint=fingerprint,
+            **identity,
         )
-        for item, fingerprint in zip(pending, fingerprints, strict=True)
+        for item, identity in zip(pending, identities, strict=True)
     ]
     if ctx.skipped:
         _log.warning("sarif_results_skipped", engine=engine_id, reasons=dict(ctx.skipped))

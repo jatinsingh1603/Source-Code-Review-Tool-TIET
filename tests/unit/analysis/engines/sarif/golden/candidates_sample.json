@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:3a0592f915ee22e587194be81f70d5e6",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/main/java/Accounts.java",
+      "snippet_hash": "fd78d0e2f1d98a3d4b61ec15686d18d8365a754b1e85bce51cc7bb09d7b4a0b2",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "java",
@@ -72,6 +78,12 @@
     "engine_severity": "medium",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:213c21acd565df5d62bf93669be3a8be",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/util.py",
+      "snippet_hash": "849bd12042b1682e819b68cf119edf59ded1980b4e63651b2f7d5e003c596142",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "python",
@@ -117,6 +129,12 @@
     "engine_severity": "high",
     "engine_version": "3.4.5",
     "fingerprint": "ckfp1:c9d0eab4170faca82a9932230ba78f76",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "web/page.js",
+      "snippet_hash": "032a2c4208183a5dfff8540c117f11d759de6a605ec03bcb181ff4ce268d304f",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "javascript",

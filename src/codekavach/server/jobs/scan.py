@@ -20,7 +20,7 @@ import json
 import shutil
 import traceback
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -690,6 +690,8 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     state = job.state
     env = scan_env(state.config.home_dir, state.passphrase_env)
     loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
+    # The copy is a project of its own, even when the data directory lies in a repository.
+    loaded = replace(loaded, project_root=paths.source)
     llm = loaded.settings.llm
     consent = None
     remote = False

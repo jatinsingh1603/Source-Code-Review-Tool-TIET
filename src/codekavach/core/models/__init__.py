@@ -74,6 +74,7 @@ from codekavach.core.models.finding import (
     RiskRating,
 )
 from codekavach.core.models.fingerprint import (
+    FingerprintBasis,
     FingerprintParts,
     compute_correlation_key,
     compute_fingerprint,
@@ -207,6 +208,7 @@ __all__ = [
     "FindingId",
     "FindingIdField",
     "FindingStatus",
+    "FingerprintBasis",
     "FingerprintInputError",
     "FingerprintParts",
     "HighlightRange",

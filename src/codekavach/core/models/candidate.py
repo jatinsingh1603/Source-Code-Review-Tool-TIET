@@ -13,6 +13,7 @@ from pydantic import Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, VersionedModel
 from codekavach.core.models.enums import CandidateKind, Confidence, Language, Severity
+from codekavach.core.models.fingerprint import FingerprintBasis, shorter_path_fingerprints
 from codekavach.core.models.ids import CandidateIdField, new_candidate_id
 from codekavach.core.models.location import Location
 from codekavach.core.models.taint import TaintPath
@@ -41,6 +42,13 @@ class Candidate(VersionedModel):
     taint_path: TaintPath | None = None
     engine_severity: Severity | None = None
     fingerprint: str = Field(pattern=FINGERPRINT_PATTERN)
+    fingerprint_basis: FingerprintBasis | None = Field(
+        default=None,
+        description=(
+            "What the fingerprint was computed from; null when an engine plugin gave none, and "
+            "then the fingerprint holds for the scanned directory only."
+        ),
+    )
     kind: CandidateKind = CandidateKind.VULNERABILITY
     language: Language = Language.UNKNOWN
     message: str = Field(
@@ -116,6 +124,14 @@ class Candidate(VersionedModel):
     def primary_cwe(self) -> int | None:
         """The first CWE, or None."""
         return self.cwe[0] if self.cwe else None
+
+    @property
+    def earlier_fingerprints(self) -> tuple[str, ...]:
+        """What older versions called this when they scanned only a directory of the project."""
+        if self.fingerprint_basis is None:
+            return ()
+        found = shorter_path_fingerprints(self.fingerprint_basis, self.engine, self.rule_id)
+        return tuple(found.values())
 
     @property
     def files(self) -> tuple[str, ...]:

@@ -55,7 +55,7 @@ from codekavach.analysis.sca.versions import parseable, sort_key
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location, Severity
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -226,7 +226,7 @@ def build_candidates(  # noqa: PLR0915
         for _, location, purl in built
     ]
     out: list[tuple[tuple[int, int, float, float], Candidate]] = []
-    for (group, location, _), fingerprint in zip(built, fingerprint_batch(parts), strict=True):
+    for (group, location, _), identity in zip(built, fingerprint_fields(parts), strict=True):
         first = group[0]
         dep = first.dependency
         symbols = tuple(dict.fromkeys(x for m in group for x in m.symbols))
@@ -319,7 +319,7 @@ def build_candidates(  # noqa: PLR0915
                     locations=(location,),
                     engine_severity=severity,
                     engine_confidence=confidence,
-                    fingerprint=fingerprint,
+                    **identity,
                     kind=CandidateKind.DEPENDENCY,
                     language=Language.UNKNOWN,
                     message=_message(first, group, reach_note, signal_note),
@@ -362,7 +362,7 @@ class AnalyseScaStage:
     """Dependency inventory, SBOM and advisory matching, entirely offline (E19)."""
 
     name = "analyse-sca"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.FILES})
     optional_requires = frozenset({keys.SYMBOLS, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, sca_keys.DEPENDENCIES, sca_keys.SBOM})

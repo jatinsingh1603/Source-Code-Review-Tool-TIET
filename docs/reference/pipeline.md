@@ -355,7 +355,7 @@ A stale `candidates` artefact would hide findings, so a cacheable stage meets th
 2. its `version` is bumped whenever its logic changes;
 3. it does not depend on wall-clock time, randomness or environment variables.
 
-Only `parse`, `analyse`, `aggregate` and `rate` stages are cacheable by default. A transient input (a parse tree) has no digest; the key of the stage that produced it stands in, and when that stage has no key the consumer is not cacheable in that run.
+Only `parse`, `analyse`, `aggregate` and `rate` stages are cacheable by default. The built-in `aggregate` stage turns it off, because it reads the baseline, the suppressions file and the environment. A transient input (a parse tree) has no digest; the key of the stage that produced it stands in, and when that stage has no key the consumer is not cacheable in that run.
 
 ### The item memo
 

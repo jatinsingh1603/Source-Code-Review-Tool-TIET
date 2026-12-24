@@ -137,6 +137,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -180,6 +181,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000001",
       "fingerprint": "ckfp1:00000000000000000000000000000001",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -317,6 +319,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -345,6 +348,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000010",
       "fingerprint": "ckfp1:0000000000000000000000000000000a",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [],
       "impact": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
@@ -465,10 +469,12 @@
       "detected_by": [
         "osv:GHSA-x84v-xcm2-53pg"
       ],
+      "earlier_fingerprints": [],
       "engine": "osv",
       "evidence": [],
       "finding_id": "find_01ARYZ6S410000000000000011",
       "fingerprint": "ckfp1:0000000000000000000000000000000b",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [],
       "impact": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
@@ -594,6 +600,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -637,6 +644,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000002",
       "fingerprint": "ckfp1:00000000000000000000000000000002",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -778,6 +786,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -821,6 +830,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000003",
       "fingerprint": "ckfp1:00000000000000000000000000000003",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -964,6 +974,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1007,6 +1018,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000004",
       "fingerprint": "ckfp1:00000000000000000000000000000004",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -1146,6 +1158,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1189,6 +1202,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000005",
       "fingerprint": "ckfp1:00000000000000000000000000000005",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -1331,6 +1345,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1374,6 +1389,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000006",
       "fingerprint": "ckfp1:00000000000000000000000000000006",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -1519,6 +1535,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1562,6 +1579,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000012",
       "fingerprint": "ckfp1:0000000000000000000000000000000c",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -1703,6 +1721,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1746,6 +1765,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000007",
       "fingerprint": "ckfp1:00000000000000000000000000000007",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -1887,6 +1907,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -1930,6 +1951,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000008",
       "fingerprint": "ckfp1:00000000000000000000000000000008",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {
@@ -2069,6 +2091,7 @@
       "detected_by": [
         "codekavach-rules:python.sqli.string-concat"
       ],
+      "earlier_fingerprints": [],
       "engine": "codekavach-rules",
       "evidence": [
         {
@@ -2112,6 +2135,7 @@
       ],
       "finding_id": "find_01ARYZ6S410000000000000009",
       "fingerprint": "ckfp1:00000000000000000000000000000009",
+      "fingerprint_path": null,
       "first_seen_scan_id": null,
       "flow": [
         {

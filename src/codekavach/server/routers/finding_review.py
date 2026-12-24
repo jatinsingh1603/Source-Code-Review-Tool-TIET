@@ -20,6 +20,7 @@ one finding's sanitised slice to the chosen provider, as ``send = true`` is for 
 
 import json
 import threading
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Final
 
@@ -87,6 +88,7 @@ def _run_review(state: ServerState, paths: ScanPaths, overrides: Any, provider: 
 
     env = scan_env(state.config.home_dir, state.passphrase_env)
     loaded = load_settings(target=paths.source, env=env, cli_overrides=overrides)
+    loaded = replace(loaded, project_root=paths.source)  # as in the scan: same fingerprints
     chosen = loaded.settings.llm.providers.get(provider)
     if chosen is None:
         raise ApiError(400, "provider_unknown", f"provider {provider} is not configured")

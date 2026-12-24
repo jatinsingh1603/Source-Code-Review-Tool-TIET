@@ -357,6 +357,9 @@ class FindingView(KavachModel):
     report_id: str
     finding_id: str
     fingerprint: str
+    # The file from the project root and the names older versions used, for the retest report.
+    fingerprint_path: str | None = None
+    earlier_fingerprints: tuple[str, ...] = ()
     title: str
     severity: str
     severity_rank: int
@@ -480,6 +483,8 @@ class FindingView(KavachModel):
             report_id=report_id,
             finding_id=str(finding.id),
             fingerprint=finding.fingerprint,
+            fingerprint_path=finding.fingerprint_path,
+            earlier_fingerprints=finding.earlier_fingerprints,
             title=title,
             severity=severity,
             severity_rank=finding.severity.rank,

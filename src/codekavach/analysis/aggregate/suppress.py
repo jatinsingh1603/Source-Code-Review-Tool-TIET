@@ -9,7 +9,7 @@ File: ``.codekavach/suppressions.yaml``::
 
     suppressions:
       - rule: iac.docker.root-user        # rule id, CWE-<n>, or "*"
-        path: deploy/**                    # glob
+        path: deploy/**                    # glob, from the project root or the scanned directory
         justification: "Sidecar runs in a locked-down namespace."
         expires: 2027-03-01                # optional ISO date
 
@@ -125,10 +125,14 @@ def apply_suppressions(
     cache: dict[str, list[str]] = {}
     for candidate in candidates:
         place = candidate.primary_location
+        basis = candidate.fingerprint_basis
+        names = {place.path} if basis is None else {place.path, basis.path}
         reason: str | None = None
         source = ""
         for rule in rules:
-            if _matches(rule.rule, candidate) and fnmatch.fnmatch(place.path, rule.path):
+            if _matches(rule.rule, candidate) and any(
+                fnmatch.fnmatch(name, rule.path) for name in names
+            ):
                 reason, source = rule.justification, "file"
                 break
         if reason is None:

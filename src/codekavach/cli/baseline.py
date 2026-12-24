@@ -44,7 +44,7 @@ def create_command(
     force: Annotated[bool, typer.Option("--force", help="Replace an existing baseline.")] = False,
 ) -> None:
     """Record the findings of a stored scan as the baseline."""
-    from codekavach.analysis.aggregate.baseline import write_entries  # noqa: PLC0415
+    from codekavach.analysis.aggregate.baseline import finding_entry, write_entries  # noqa: PLC0415
     from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
 
     path = _baseline_path(ctx, target)
@@ -58,15 +58,7 @@ def create_command(
         stored = load_scan(target, settings, scan, paths_from=project_root_for(target))
     except ScanNotFoundError as error:
         raise UsageError(str(error), code="scan_not_found") from None
-    entries = [
-        {
-            "fingerprint": str(f["fingerprint"]),
-            "rule_id": _rule_id(f),
-            "path": str(f["locations"][0]["path"]),
-            "line": str(f["locations"][0]["start_line"]),
-        }
-        for f in stored.findings
-    ]
+    entries = [finding_entry(f, _rule_id(f)) for f in stored.findings]
     count = write_entries(path, entries)
     name = path.relative_to(project_root_for(target)).as_posix()
     data = {"file": name, "scan_id": stored.scan_id, "entries": count}

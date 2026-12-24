@@ -1,0 +1,1 @@
+A finding now has the same fingerprint whichever directory of the project is scanned, so baselines, suppressions, `diff`, the delta report and the GitHub issues agree between a scan of the project and a scan of one directory. Baselines and issues of older versions are still recognised.

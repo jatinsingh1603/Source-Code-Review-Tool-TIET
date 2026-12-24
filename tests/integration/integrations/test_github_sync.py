@@ -4,6 +4,7 @@ import datetime as dt
 from pathlib import Path
 from typing import Any
 
+import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from tests.support.github_fake import FakeGitHub, finding
@@ -11,6 +12,7 @@ from tests.support.github_fake import FakeGitHub, finding
 from codekavach.config import Settings
 from codekavach.integrations.github import run_github_sync
 from codekavach.integrations.github.findings import normalize_all
+from codekavach.integrations.github.render import parse_marker
 from codekavach.integrations.github.sync import SyncOptions, sync_scan
 
 TODAY = dt.date(2026, 12, 19)
@@ -77,6 +79,36 @@ def test_the_lifecycle_create_noop_close_reopen_with_board_calls() -> None:
     back = run(fake, scan)
     assert back["reopened"] == 1 and fake.issues[1]["state"] == "open"
     assert fake.board_items["I_2"]["values"]["F_Status"] == "O_Status_Todo"
+
+
+def by_an_older_version(found: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    """``found`` as the current version reports it, after an older one filed it as ``found``."""
+    now = {**found, "fingerprint": "ckfp1:" + "f" * 32, **changes}
+    return {**now, "earlier_fingerprints": ["ckfp1:" + "0" * 32, found["fingerprint"]]}
+
+
+@pytest.mark.parametrize("advisory", [False, True])
+def test_an_issue_of_an_older_version_is_taken_over_not_doubled(advisory: bool) -> None:
+    fake = FakeGitHub()
+    cfg = config(advisory_mode=advisory)
+    old = finding(1)
+    run(fake, Scan([old]), cfg, board=False)
+    now = by_an_older_version(old, title="A better title")
+    run(fake, Scan([now]), cfg, board=False)
+    kept = fake.advisories if advisory else fake.issues
+    assert len(kept) == 1
+    text = kept[0]["description" if advisory else "body"]
+    assert parse_marker(text) == now["fingerprint"]
+    assert advisory or kept[0]["state"] == "open"
+
+
+def test_an_issue_of_another_file_with_the_same_older_fingerprint_is_left_alone() -> None:
+    fake = FakeGitHub()
+    old = finding(1)
+    run(fake, Scan([old]), board=False)
+    other = [{**old["locations"][0], "path": "other/" + old["locations"][0]["path"]}]
+    result = run(fake, Scan([old, by_an_older_version(old, locations=other)]), board=False)
+    assert (result["created"], result["updated"], len(fake.issues)) == (1, 0, 2)
 
 
 def test_a_public_repository_is_refused_without_the_acknowledgement() -> None:

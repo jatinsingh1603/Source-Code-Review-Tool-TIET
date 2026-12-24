@@ -136,6 +136,8 @@
     "codekavach_version": "0.1.0.dev0"
   },
   "fingerprint": "ckfp1:58d192700c1c56f2f97f4e2ae1ec20ee",
+  "fingerprint_path": null,
+  "earlier_fingerprints": [],
   "correlation_key": "ckck1:53fd354cc11c0db1b4ba659bb73d4189",
   "confidence": "high",
   "description": "The query string is built by concatenating the owner parameter.",

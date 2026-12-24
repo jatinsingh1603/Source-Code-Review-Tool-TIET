@@ -55,7 +55,7 @@ class AnalyseEnginesStage:
     """Runs the selected external engines and contributes their candidates."""
 
     name = "analyse-engines"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.FILES})
     optional_requires = frozenset({keys.LANGUAGES})
     provides = frozenset({keys.CANDIDATES_RAW})

@@ -60,7 +60,7 @@ from codekavach.core.models import (
     Location,
 )
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.summary import TaintCoverage
 from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline import keys
@@ -213,7 +213,7 @@ def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file a
         for flow, result in built
     ]
     found: list[Candidate] = []
-    for (flow, result), fingerprint in zip(built, fingerprint_batch(parts), strict=True):
+    for (flow, result), identity in zip(built, fingerprint_fields(parts), strict=True):
         weakness = flow.sink.weakness
         sink_location: Location = result.path.sink.location
         found.append(
@@ -225,7 +225,7 @@ def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file a
                 taint_path=result.path,
                 engine_severity=weakness.severity,
                 engine_confidence=_confidence(flow),
-                fingerprint=fingerprint,
+                **identity,
                 kind=CandidateKind.VULNERABILITY,
                 language=language,
                 message=_message(flow),
@@ -249,7 +249,7 @@ class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
     name = "analyse-taint"
-    version = "6"
+    version = "7"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE})

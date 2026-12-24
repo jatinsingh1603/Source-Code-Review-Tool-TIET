@@ -490,6 +490,8 @@ def build_finding(
             codekavach_version=__version__,
         ),
         fingerprint=candidate.fingerprint,
+        fingerprint_path=candidate.fingerprint_basis.path if candidate.fingerprint_basis else None,
+        earlier_fingerprints=candidate.earlier_fingerprints,
         confidence=confidence,
         description=candidate.message,
         taint_path=candidate.taint_path,
@@ -504,7 +506,7 @@ class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
     name = "rate"
-    version = "2"
+    version = "3"
     requires = frozenset({keys.CANDIDATES})
     optional_requires = frozenset(
         {

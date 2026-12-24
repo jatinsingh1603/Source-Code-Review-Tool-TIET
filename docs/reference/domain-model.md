@@ -55,7 +55,7 @@ The stages of [ARCHITECTURE section 4](../ARCHITECTURE.md#4-pipeline), with the 
 
   A line ends at `\n` (with an optional `\r` before it), and `split_lines()` is the only line splitter (ADR-0009 D13).
 - **Paths.** Repository-relative POSIX paths (`src/bank/accounts.py`), normalised by `normalise_repo_path()`: no leading slash, no `..` and no drive letter.
-- **Ids versus fingerprints.** An id (`cand_`, `find_` and so on, followed by a ULID) names one object in one scan. The `fingerprint` (`ckfp1:` and 32 hex digits) names the same weakness across scans; baselines, suppressions and issue sync key on it.
+- **Ids versus fingerprints.** An id (`cand_`, `find_` and so on, followed by a ULID) names one object in one scan. The `fingerprint` (`ckfp1:` and 32 hex digits) names the same weakness across scans; baselines and issue sync key on it. Its path starts at the project root ([ADR-0020](../adr/0020-fingerprints-start-at-the-project-root.md)): an analyser passes the fingerprint and its `fingerprint_basis` together (`fingerprint_fields`), and the aggregate stage puts the scanned directory in front. Without a basis the fingerprint holds for the scanned directory only.
 - **CWE as an integer.** `cwe` fields hold integers (`89`). The validators also accept `"CWE-89"`, and `format_cwe(89)` gives `CWE-89`.
 
 ## 4. Privacy classification

@@ -8,11 +8,16 @@ from codekavach.core.models import FingerprintInputError
 from codekavach.core.models.fingerprint import (
     FINGERPRINT_PATTERN,
     SARIF_PARTIAL_FINGERPRINT_KEY,
+    FindingIdentity,
     FingerprintParts,
     compute_correlation_key,
     compute_fingerprint,
     fingerprint_batch,
+    fingerprint_fields,
     normalise_snippet,
+    pair_findings,
+    rebase,
+    shorter_path_fingerprints,
     snippet_hash,
 )
 from tests.support.synthetic import AWS_EXAMPLE_ACCESS_KEY_ID
@@ -208,3 +213,38 @@ def test_batch_results_distinct(pairs: list[tuple[int, int]]) -> None:
     items = [parts(rule_id=f"rule-{group}", start_line=line) for group, line in pairs]
     results = fingerprint_batch(items)
     assert len(set(results)) == len(results)
+
+
+def identity(fingerprint: str, path: str, *earlier: str, rooted: bool = True) -> FindingIdentity:
+    return FindingIdentity(fingerprint, path, rooted, earlier)
+
+
+def test_the_path_in_front_gives_the_fingerprint_of_a_scan_from_above() -> None:
+    whole = parts()
+    below = parts(path="bank/accounts.py")
+    [fields] = fingerprint_fields([below])
+    fingerprint, basis = rebase(fields["fingerprint_basis"], below.engine, below.rule_id, "src")
+    assert fingerprint == compute_fingerprint(whole)
+    assert basis.path == whole.path
+    assert shorter_path_fingerprints(basis, whole.engine, whole.rule_id) == {
+        path: compute_fingerprint(parts(path=path)) for path in ("bank/accounts.py", "accounts.py")
+    }
+
+
+def test_the_basis_numbers_identical_statements_like_the_fingerprint() -> None:
+    items = [parts(start_line=9), parts(start_line=2)]
+    fields = fingerprint_fields(items)
+    assert [f["fingerprint"] for f in fields] == fingerprint_batch(items)
+    assert [f["fingerprint_basis"].occurrence for f in fields] == [1, 0]
+
+
+def test_scans_of_different_versions_pair_a_finding_by_its_file() -> None:
+    now = identity("full", "a/app.py", "short")
+    old = identity("short", "a/app.py", rooted=False)
+    elsewhere = identity("short", "b/app.py", rooted=False)
+    assert pair_findings([old], [now]) == {"full": "short"}
+    assert pair_findings([now], [old]) == {"short": "full"}
+    assert pair_findings([elsewhere], [now]) == {}
+    # The older fingerprint of a/app.py is the new one of app.py: another file.
+    assert pair_findings([old], [identity("short", "app.py")]) == {}
+    assert pair_findings([now], [now]) == {"full": "full"}

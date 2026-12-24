@@ -22,7 +22,7 @@ from codekavach.analysis.iac.terraform import check_terraform
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Language, Location
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -76,7 +76,7 @@ def candidates_for(
         for issue in ordered
     ]
     found: list[Candidate] = []
-    for issue, fingerprint in zip(ordered, fingerprint_batch(parts), strict=True):
+    for issue, identity in zip(ordered, fingerprint_fields(parts), strict=True):
         last = max(1, len(lines))
         start = min(max(1, issue.line), last)
         found.append(
@@ -88,7 +88,7 @@ def candidates_for(
                 locations=(Location(path=path, start_line=start, end_line=start),),
                 engine_severity=issue.severity,
                 engine_confidence=issue.confidence,
-                fingerprint=fingerprint,
+                **identity,
                 kind=CandidateKind.MISCONFIGURATION,
                 language=language,
                 message=issue.message,
@@ -101,7 +101,7 @@ class AnalyseIacStage:
     """Reviews Dockerfiles, compose files, manifests, Terraform, workflows and app config."""
 
     name = "analyse-iac"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.FILES})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE

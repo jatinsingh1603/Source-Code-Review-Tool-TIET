@@ -13,6 +13,7 @@ pattern or a protected term (four characters or more, found with the term-search
 ledger check) aborts that item with a recorded reason instead of writing a redacted version.
 """
 
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
@@ -36,6 +37,7 @@ from codekavach.integrations.tracker import TrackerCapabilities, TrackerItem
 __all__ = [
     "IssueAction",
     "IssuePlan",
+    "adopt_earlier",
     "build_items",
     "ensure_labels",
     "fetch_existing",
@@ -166,6 +168,26 @@ def fetch_existing(client: GitHubClient, repo: str, prefix: str) -> dict[str, di
         if key:
             found.setdefault(key, item)
     return found
+
+
+def adopt_earlier(
+    findings: Sequence[FindingView], existing: dict[str, dict[str, Any]], *, text: str = "body"
+) -> None:
+    """File each issue an older version wrote for one of ``findings`` under its fingerprint now.
+
+    Older versions computed the fingerprint from the scanned directory, so a scan of another
+    directory would open a second issue. An issue is taken over only when it names the finding's
+    file, because two files of different directories can share an earlier fingerprint.
+    """
+    for finding in findings:
+        if finding.fingerprint in existing or not finding.path:
+            continue
+        named = re.compile(rf"(?<![\w./-]){re.escape(md_code(finding.path))}(?![\w/-])")
+        for earlier in finding.earlier_fingerprints:
+            issue = existing.get(earlier)
+            if issue is not None and named.search(str(issue.get(text) or "")):
+                existing[finding.fingerprint] = existing.pop(earlier)
+                break
 
 
 def find_by_marker(client: GitHubClient, repo: str, key: str) -> dict[str, Any] | None:

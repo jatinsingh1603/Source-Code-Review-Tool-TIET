@@ -280,3 +280,4 @@ nav:
           - "ADR-0017: provider terms are data": adr/0017-provider-terms-are-data.md
           - "ADR-0018: an organisation can hold its vault key": adr/0018-vault-key-custody-per-organisation.md
           - "ADR-0019: command line providers are off by default": adr/0019-command-line-providers-are-off-by-default.md
+          - "ADR-0020: the path in a fingerprint starts at the project root": adr/0020-fingerprints-start-at-the-project-root.md

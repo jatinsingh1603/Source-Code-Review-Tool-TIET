@@ -58,6 +58,7 @@ class FindingView:
     function: str = ""
     asvs: tuple[str, ...] = ()
     cvss: str = ""
+    earlier_fingerprints: tuple[str, ...] = ()
 
     @property
     def is_open(self) -> bool:
@@ -195,6 +196,7 @@ def normalize(item: Any) -> FindingView:
         function=str(loc.get("function") or loc.get("symbol") or ""),
         asvs=_asvs(data),
         cvss=_cvss(data),
+        earlier_fingerprints=tuple(str(fp) for fp in data.get("earlier_fingerprints") or ()),
     )
 
 

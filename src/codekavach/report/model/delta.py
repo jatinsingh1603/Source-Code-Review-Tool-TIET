@@ -24,6 +24,7 @@ highest identifier the previous document used.
 """
 
 import fnmatch
+import posixpath
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
@@ -32,6 +33,7 @@ from typing import ClassVar, Final, Literal
 from pydantic import Field
 
 from codekavach.core.models.base import DataClassification, KavachModel
+from codekavach.core.models.fingerprint import FindingIdentity, pair_findings
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import FindingView
 
@@ -202,6 +204,42 @@ class DeltaReport(KavachModel):
         }
 
 
+def _place(view: FindingView, document: ReportDocument) -> str:
+    """The file of ``view`` from the project root, whichever directory the scan read."""
+    base = document.scan.subdirectory or ""
+    return view.fingerprint_path or posixpath.join(base, _norm(view.primary_path))
+
+
+def _pairs(previous: ReportDocument, current: ReportDocument) -> dict[str, str]:
+    """Fingerprint of each finding present in both documents to its fingerprint in ``previous``."""
+
+    def identities(document: ReportDocument) -> list[FindingIdentity]:
+        return [
+            FindingIdentity(
+                view.fingerprint,
+                _place(view, document),
+                view.fingerprint_path is not None,
+                view.earlier_fingerprints,
+            )
+            for view in _first(document.views).values()
+        ]
+
+    return pair_findings(identities(previous), identities(current))
+
+
+def _as_scanned(
+    view: FindingView, previous: ReportDocument, current: ReportDocument
+) -> FindingView | None:
+    """``view`` with its file named as ``current`` names files; ``None`` outside its directory."""
+    path = _place(view, previous)
+    directory = current.scan.subdirectory
+    if directory is None:
+        return view.model_copy(update={"primary_path": path})
+    if not path.startswith(f"{directory}/"):
+        return None
+    return view.model_copy(update={"primary_path": path[len(directory) + 1 :]})
+
+
 def continued_ids(previous: ReportDocument, current: ReportDocument) -> dict[str, str]:
     """Report identifiers for ``current``'s findings under the continuity rule, by fingerprint.
 
@@ -210,14 +248,15 @@ def continued_ids(previous: ReportDocument, current: ReportDocument) -> dict[str
     formatted like the current identifier it replaces.
     """
     kept = {view.fingerprint: view.report_id for view in previous.views}
+    pairs = _pairs(previous, current)
     numbers = [int(m.group(1)) for rid in kept.values() if (m := _TRAILING.search(rid))]
     counter = max(numbers, default=0)
     result: dict[str, str] = {}
     for view in current.views:
         if view.fingerprint in result:
             continue
-        if view.fingerprint in kept:
-            result[view.fingerprint] = kept[view.fingerprint]
+        if view.fingerprint in pairs:
+            result[view.fingerprint] = kept[pairs[view.fingerprint]]
             continue
         counter += 1
         match = _TRAILING.search(view.report_id)
@@ -273,6 +312,7 @@ def build_delta(
     before = _first(previous.views)
     now = _first(current.views)
     ids = continued_ids(previous, current)
+    pairs = _pairs(previous, current)
     policy_changed = previous.scan.config_hash != current.scan.config_hash
     new: list[DeltaEntry] = []
     unchanged: list[DeltaEntry] = []
@@ -280,7 +320,7 @@ def build_delta(
     status_changed: list[DeltaEntry] = []
     severity_changed: list[DeltaEntry] = []
     for fp, view in now.items():
-        old = before.get(fp)
+        old = before.get(pairs.get(fp, ""))
         if old is None:
             new.append(_entry(view, ids[fp]))
             continue
@@ -296,10 +336,12 @@ def build_delta(
             severity_changed.append(entry.evolve(reason=cause))
     fixed: list[DeltaEntry] = []
     not_reassessed: list[DeltaEntry] = []
+    present = set(pairs.values())
     for fp, old in before.items():
-        if fp in now:
+        if fp in present:
             continue
-        reason = not_reassessed_reason(old, cover)
+        named = _as_scanned(old, previous, current)
+        reason = "file_not_analysed" if named is None else not_reassessed_reason(named, cover)
         if reason is None:
             fixed.append(_entry(old, old.report_id).evolve(previous_report_id=old.report_id))
         else:

@@ -16,6 +16,7 @@ from codekavach.core.models import (
     ContextRequest,
     DiscoveredHotspot,
     EngineRef,
+    FingerprintBasis,
     FingerprintParts,
     HighlightRange,
     Impact,
@@ -216,6 +217,13 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
         matrix_label=st.sampled_from(["Low", "Medium", "High"]),
         severity_source=st.sampled_from(["cvss4", "engine"]),
         top25_rank=st.none() | st.integers(1, 25),
+    ),
+    FingerprintBasis: st.builds(
+        FingerprintBasis,
+        path=st.from_regex(r"[a-z]{1,8}(/[a-z]{1,8}){0,4}[.]py", fullmatch=True),
+        symbol=st.none() | st.from_regex(r"[A-Za-z_]{1,20}", fullmatch=True),
+        snippet_hash=st.from_regex(r"[0-9a-f]{64}", fullmatch=True),
+        occurrence=st.integers(0, 50),
     ),
 }
 EXEMPT: dict[type[KavachModel], str] = {

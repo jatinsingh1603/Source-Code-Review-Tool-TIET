@@ -481,7 +481,11 @@ class PrivacyPrepareStage:
             )
             only = frozenset(ctx.config.llm.review_only)
             if only:  # the on-demand review of chosen findings: the others are not reviewed
-                candidates = [c for c in candidates if c.fingerprint in only]
+                candidates = [
+                    c
+                    for c in candidates
+                    if not only.isdisjoint((c.fingerprint, *c.earlier_fingerprints))
+                ]
             resolved = []
             for candidate in candidates:
                 decision = policy.resolve_candidate(

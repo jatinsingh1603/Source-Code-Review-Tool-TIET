@@ -23,7 +23,7 @@ from tree_sitter import Node
 from codekavach.analysis.rules.syntax import FUNCTION_TYPES, enclosing_function, function_name
 from codekavach.core.models import Candidate, Confidence, Language, Location, Severity
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.text import split_lines
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
@@ -142,7 +142,7 @@ def _build(hits: Sequence[Hit], ctx: FileContext) -> list[Candidate]:
         )
         for hit, location in zip(hits, locations, strict=True)
     ]
-    fingerprints = fingerprint_batch(parts)
+    identities = fingerprint_fields(parts)
     return [
         Candidate.create(
             rule_id=hit.rule.rule_id(ctx.language),
@@ -152,13 +152,13 @@ def _build(hits: Sequence[Hit], ctx: FileContext) -> list[Candidate]:
             locations=(location,),
             engine_severity=hit.rule.severity,
             engine_confidence=hit.rule.confidence,
-            fingerprint=fingerprint,
+            **identity,
             kind=CandidateKind.VULNERABILITY,
             language=ctx.language,
             message=hit.rule.message,
             properties=(("matcher", hit.rule.slug),),
         )
-        for hit, location, fingerprint in zip(hits, locations, fingerprints, strict=True)
+        for hit, location, identity in zip(hits, locations, identities, strict=True)
     ]
 
 

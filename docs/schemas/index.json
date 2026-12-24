@@ -4,7 +4,7 @@
       "file": "candidate.schema.json",
       "name": "Candidate",
       "schema_version": 1,
-      "sha256": "7b046d485f40564d8485a8a6589e9edcaccd7e53a1dcb0fd41886a36fe3bb921"
+      "sha256": "98a64b971314b202195210b28a349887652d81f94f645273836d11681e2a6984"
     },
     {
       "file": "code_region.schema.json",
@@ -34,7 +34,7 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "67c7e677292412fad3592ad4475b4fa802ef12a3a9a947dfcde55a1c2d995dd9"
+      "sha256": "6ffbe94dbb1319c6ef38c9d49a70ad1f8e854f0fd9bb66088155b6bf36432cf5"
     },
     {
       "file": "llm_verdict.schema.json",

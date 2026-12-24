@@ -46,6 +46,7 @@
   },
   "engine_severity": "high",
   "fingerprint": "ckfp1:58d192700c1c56f2f97f4e2ae1ec20ee",
+  "fingerprint_basis": null,
   "kind": "vulnerability",
   "language": "python",
   "message": "SQL query built by string concatenation",

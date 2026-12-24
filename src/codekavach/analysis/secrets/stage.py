@@ -23,7 +23,7 @@ from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location, RawCode, Severity
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.stage import StageCategory
@@ -205,7 +205,7 @@ def candidates_for(
         for hit in hits
     ]
     found: list[Candidate] = []
-    for hit, fingerprint in zip(hits, fingerprint_batch(parts), strict=True):
+    for hit, identity in zip(hits, fingerprint_fields(parts), strict=True):
         if hit.end_line == hit.line:
             location = Location(
                 path=path,
@@ -225,7 +225,7 @@ def candidates_for(
                 locations=(location,),
                 engine_severity=severity_for(hit.subtype, hit.confidence),
                 engine_confidence=hit.confidence,
-                fingerprint=fingerprint,
+                **identity,
                 kind=CandidateKind.SECRET,
                 language=language,
                 message=(
@@ -257,7 +257,7 @@ class AnalyseSecretsStage:
     """Reports every detected hard-coded credential as a masked candidate."""
 
     name = "analyse-secrets"
-    version = "1"
+    version = "2"
     requires = frozenset({keys.FILES})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE

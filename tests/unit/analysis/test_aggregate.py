@@ -31,6 +31,7 @@ def test_the_stage_declares_the_contract_of_the_pipeline_table() -> None:
     assert info.provides == {keys.CANDIDATES}
     assert info.optional_requires == frozenset()
     assert info.category is StageCategory.AGGREGATE
+    assert not info.cacheable  # it reads the baseline and the suppressions, which are no inputs
     assert info.failure_policy is FailurePolicy.ABORT_SCAN
 
 

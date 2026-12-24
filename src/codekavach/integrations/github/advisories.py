@@ -16,6 +16,8 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from codekavach.core.log import get_logger
+from codekavach.integrations.github.findings import FindingView
+from codekavach.integrations.github.issues import adopt_earlier
 from codekavach.integrations.github.render import IssueContent, parse_content_hash, parse_marker
 from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
@@ -61,11 +63,13 @@ def sync_advisories(
     *,
     dry_run: bool,
     guard: Any = None,
+    findings: Sequence[FindingView] = (),
 ) -> AdvisoryResult:
     """Raise each critical or high item as a draft advisory; return the rest for issues.
 
     ``guard`` is ``issues.guard_content`` bound to the protected terms; an item it refuses is
-    neither written as an advisory nor handed to the issue path.
+    neither written as an advisory nor handed to the issue path. ``findings`` are what the items
+    were rendered from, so that an advisory of an older version is recognised.
     """
     result = AdvisoryResult()
     eligible = [i for i in items if i.severity in ADVISORY_SEVERITIES]
@@ -74,6 +78,7 @@ def sync_advisories(
         return result
     try:
         existing = _existing(client, repo)
+        adopt_earlier(findings, existing, text="description")
     except GitHubError as error:
         if error.status not in (403, 404):
             raise

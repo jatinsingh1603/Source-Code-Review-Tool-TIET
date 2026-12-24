@@ -22,6 +22,45 @@
       "title": "Confidence",
       "type": "string"
     },
+    "FingerprintBasis": {
+      "additionalProperties": false,
+      "description": "What a fingerprint was computed from, beside the engine and the rule of its owner.\n\nKept so that the path can be extended to the project root once it is known, and so that a\nfingerprint written for a shorter path is still recognised.",
+      "properties": {
+        "occurrence": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Occurrence",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "snippet_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Snippet Hash",
+          "type": "string"
+        },
+        "symbol": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Symbol"
+        }
+      },
+      "required": [
+        "path",
+        "snippet_hash"
+      ],
+      "title": "FingerprintBasis",
+      "type": "object"
+    },
     "Language": {
       "description": "Source language of a file (unordered).",
       "enum": [
@@ -242,6 +281,18 @@
       "pattern": "^ckfp1:[0-9a-f]{32}$",
       "title": "Fingerprint",
       "type": "string"
+    },
+    "fingerprint_basis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FingerprintBasis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "What the fingerprint was computed from; null when an engine plugin gave none, and then the fingerprint holds for the scanned directory only."
     },
     "id": {
       "pattern": "^cand_[0-7][0-9A-HJKMNP-TV-Z]{25}$",

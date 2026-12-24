@@ -108,6 +108,40 @@ def test_moved_finding_is_unchanged_not_fixed_and_new() -> None:
     assert len(delta.unchanged) == 1 and delta.new == () and delta.fixed == ()
 
 
+def in_directory(directory: str, *findings: Finding) -> ReportDocument:
+    document = doc(*findings)
+    scan = document.scan.model_copy(update={"subdirectory": directory})
+    return document.model_copy(update={"scan": scan})
+
+
+def test_a_scan_of_a_directory_is_compared_by_the_path_from_the_project_root() -> None:
+    """An older version scanned ``services/api``; the current one scans the whole project."""
+    before = in_directory(
+        "services/api", finding("accounts.py", 89, 1), finding("config.py", 798, 2)
+    )
+    now = finding(
+        ACCOUNTS, 89, 7, fingerprint_path=ACCOUNTS, earlier_fingerprints=(f"ckfp1:{1:032x}",)
+    )
+    elsewhere = finding(
+        "services/web/accounts.py", 89, 8, fingerprint_path="services/web/accounts.py",
+        earlier_fingerprints=(f"ckfp1:{1:032x}",),
+    )  # fmt: skip
+    delta = build_delta(before, doc(now, elsewhere), coverage=analysed(ACCOUNTS, CONFIG))
+    assert [e.fingerprint for e in delta.unchanged] == [now.fingerprint]
+    assert delta.unchanged[0].report_id == delta.unchanged[0].previous_report_id
+    assert [e.fingerprint for e in delta.new] == [elsewhere.fingerprint]
+    assert [e.path for e in delta.fixed] == ["config.py"]
+
+
+def test_a_finding_outside_the_scanned_directory_is_not_reassessed() -> None:
+    before = doc(finding(ACCOUNTS, 89, 1), finding("web/accounts.py", 89, 2))
+    delta = build_delta(before, in_directory("services/api"), coverage=analysed("accounts.py"))
+    assert [e.path for e in delta.fixed] == [ACCOUNTS]
+    assert [(e.path, e.reason) for e in delta.not_reassessed] == [
+        ("web/accounts.py", "file_not_analysed")
+    ]
+
+
 def test_new_finding_is_new() -> None:
     delta = build_delta(doc(), doc(finding(ACCOUNTS, 89, 1)), coverage=analysed(ACCOUNTS))
     assert delta.counts["new"] == 1

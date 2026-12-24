@@ -27,10 +27,14 @@ from codekavach.core.models.enums import (
     Severity,
 )
 from codekavach.core.models.evidence import Evidence
-from codekavach.core.models.fingerprint import CORRELATION_PATTERN, FINGERPRINT_PATTERN
+from codekavach.core.models.fingerprint import (
+    CORRELATION_PATTERN,
+    FINGERPRINT_PATTERN,
+)
 from codekavach.core.models.ids import CandidateIdField, FindingIdField, ScanIdField
 from codekavach.core.models.lifecycle import StatusChange, apply_transition
 from codekavach.core.models.location import Location
+from codekavach.core.models.paths import RepoPath
 from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.taxonomy import CweId, Reference, TaxonomyRef
 from codekavach.core.models.timeutil import UtcDatetime
@@ -243,6 +247,20 @@ class Finding(VersionedModel):
     status: FindingStatus = FindingStatus.OPEN
     provenance: Provenance
     fingerprint: str = Field(pattern=FINGERPRINT_PATTERN)
+    fingerprint_path: RepoPath | None = Field(
+        default=None,
+        description=(
+            "The path from the project root the fingerprint was computed for; null when the "
+            "fingerprint holds for the scanned directory only, as in older documents."
+        ),
+    )
+    earlier_fingerprints: tuple[str, ...] = Field(
+        default=(),
+        description=(
+            "Fingerprints older versions gave this finding when only a directory of the project "
+            "was scanned. One of them names this finding only together with its file."
+        ),
+    )
     correlation_key: str | None = Field(default=None, pattern=CORRELATION_PATTERN)
     confidence: Confidence
     description: str = Field(default="", max_length=8000)

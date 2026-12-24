@@ -79,6 +79,11 @@
   "taint_calls_blocked": null,
   "taint_functions_unsummarised": 0,
   "taint_functions_skipped": 0,
+  "files_left_out": [],
+  "files_without_rules": [],
+  "files_without_taint": [],
+  "exploit_snapshot": null,
+  "exploit_snapshot_date": null,
   "egress": {
     "requests_sent": 3,
     "requests_blocked": 0,

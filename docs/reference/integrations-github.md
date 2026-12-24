@@ -82,7 +82,9 @@ Each issue body opens with a hidden marker that carries the finding's stable fin
 (`<!-- codekavach-fingerprint: ckfp1:... -->`) and ends with a hash of the rendered content
 (`<!-- codekavach-content: ... -->`). Only a marker on the first line is read, so a look-alike
 inside the evidence cannot claim an issue. Bodies written before this template carried
-`<!-- codekavach:fp=... -->` at the end and are still recognised.
+`<!-- codekavach:fp=... -->` at the end and are still recognised. An issue whose fingerprint an
+older version computed from the scanned directory is taken over, not doubled, when it names the
+same file; the next update writes the current fingerprint into it.
 
 | The finding is | The issue is | The sync |
 | --- | --- | --- |

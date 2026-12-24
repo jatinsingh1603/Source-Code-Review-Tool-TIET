@@ -29,7 +29,7 @@ from codekavach.core.log import get_logger
 from codekavach.core.models import Candidate, Confidence, Language, Location
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import CandidateKind
-from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_batch, snippet_hash
+from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
@@ -201,9 +201,9 @@ def _candidates(
         )
         for record in records
     ]
-    fingerprints = fingerprint_batch(parts)
+    identities = fingerprint_fields(parts)
     found: list[Candidate] = []
-    for record, fingerprint in zip(records, fingerprints, strict=True):
+    for record, identity in zip(records, identities, strict=True):
         rule = packs.by_id[record.rule_id]
         properties = [("pack", packs.version[rule.id])]
         if record.taint_unavailable:
@@ -229,7 +229,7 @@ def _candidates(
                 ),
                 engine_severity=rule.severity,
                 engine_confidence=_confidence(rule.confidence, partial=record.partial),
-                fingerprint=fingerprint,
+                **identity,
                 kind=CandidateKind.HOTSPOT
                 if rule.kind == "hotspot"
                 else CandidateKind.VULNERABILITY,
@@ -273,7 +273,7 @@ class AnalyseRulesStage:
     """
 
     name = "analyse-rules"
-    version = "3"
+    version = "4"
     requires = frozenset({keys.FILES, keys.SYMBOLS})
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.RULES_COVERAGE})

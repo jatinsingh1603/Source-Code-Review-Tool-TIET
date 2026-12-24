@@ -1303,6 +1303,15 @@
       "title": "Description",
       "type": "string"
     },
+    "earlier_fingerprints": {
+      "default": [],
+      "description": "Fingerprints older versions gave this finding when only a directory of the project was scanned. One of them names this finding only together with its file.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Earlier Fingerprints",
+      "type": "array"
+    },
     "evidence": {
       "default": [],
       "items": {
@@ -1315,6 +1324,19 @@
       "pattern": "^ckfp1:[0-9a-f]{32}$",
       "title": "Fingerprint",
       "type": "string"
+    },
+    "fingerprint_path": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The path from the project root the fingerprint was computed for; null when the fingerprint holds for the scanned directory only, as in older documents.",
+      "title": "Fingerprint Path"
     },
     "first_seen_scan_id": {
       "anyOf": [
