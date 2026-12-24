@@ -30,6 +30,8 @@ Never commit `.env`. The image build context excludes it, state directories, vau
 
 **Data and backups.** The named volume mounted at `/data` holds the database (users, projects, scans, findings, triage, audit log), scan workspaces, uploads and the vault. Back it up as one unit; restoring the database without the vault loses the ability to restore pseudonyms for old scans.
 
+**The server key.** Saved provider keys are sealed with it. The server writes it to `server.key` in the data directory at its first start, so a copy of `/data` holds both. To keep them apart, set `CODEKAVACH_SERVER_KEY` (64 hex characters) from your secret store before the first start; with Docker Compose, in `.env.providers`. If it is lost or changed, provider keys have to be saved again.
+
 **Upgrading.** Pull, then `docker compose up -d --build`.
 
 Other deployments: a Helm chart (`deploy/helm`), an air-gapped bundle, a compose profile with a local Ollama model (`--profile local-llm`) and a network-less profile (`--profile airgapped`). See [Deployment](deploy.md).
@@ -56,9 +58,17 @@ The first start creates `admin` with a temporary password: yours, or one the ser
 
 A server can hold more than one organisation. The table describes a role inside the organisation it is held in: only an admin of the `default` organisation changes settings, policy and providers, which every organisation shares, and creates organisations. An admin of another organisation manages that organisation's accounts and nothing else. See [Hosted mode](../deployment/hosted-mode.md).
 
+The first administrator of another organisation comes from the dashboard, or from the command line of the server, which reads the password from standard input:
+
+```console
+$ codekavach serve init-admin --tenant acme --email admin@example.com --password-stdin
+```
+
+People can also sign in with **Google** or with your identity provider over **OpenID Connect** (Entra ID, Okta, Keycloak and others). Both are off until you set them up: [Google](deploy.md#google-sign-in), [OpenID Connect](deploy.md#openid-connect-sign-in). You choose which e-mail domains are admitted and the role a new account gets. SAML is not supported.
+
 An organisation can hold the key of its own scans. Under **Admin**, **Organisations**, choose who holds the vault key: this server, a passphrase the organisation keeps, or its own key in a key-management service. With its own passphrase, the dashboard asks for it when a scan starts and when somebody opens a payload, verifies the ledger, downloads the attestation or reviews a finding; a lost passphrase cannot be recovered. The change applies to new scans. What each choice needs from the server is in [Key custody options](../deployment/hosted-mode.md#key-custody-options).
 
-Sessions use bearer tokens that expire after 12 hours and are revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
+The dashboard keeps its session in a cookie that scripts cannot read; the API takes the same token as a bearer token. A session expires after 12 hours and is revoked on logout, on a role or password change and when a user is deactivated. Passwords are stored as scrypt hashes. Login is rate limited per client address and per user name. Every login, every denial and every read of an original-versus-sent pair is written to a hash-chained audit log, which only admins and auditors can read.
 
 Audit events and rendered reports are deleted when they are older than the retention period (365 days); the pseudonym vault has its own, `privacy.vault.retention_days`. **Admin** shows what the server holds and since when. To run scans in processes of their own, or on PostgreSQL, see [Hosted mode](../deployment/hosted-mode.md#api-and-workers-in-separate-processes).
 

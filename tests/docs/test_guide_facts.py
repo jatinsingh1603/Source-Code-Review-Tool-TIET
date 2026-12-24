@@ -45,3 +45,18 @@ def test_no_page_calls_a_document_missing_that_exists() -> None:
     ]
     assert wrong == []
     assert MISSING.findall("The [threat model](docs/THREAT_MODEL.md) is not written yet.")
+
+
+@pytest.mark.parametrize(
+    "topic",
+    [
+        "serve init-admin",
+        "CODEKAVACH_SERVER_KEY",
+        "deploy.md#openid-connect-sign-in",
+        "hosted-mode.md#api-and-workers-in-separate-processes",
+        "retention period",
+        "**Organisations**",
+    ],
+)
+def test_the_admin_guide_names_what_an_administrator_has_to_decide(topic: str) -> None:
+    assert topic in (ROOT / "docs" / "guide" / "admin-guide.md").read_text(encoding="utf-8")
