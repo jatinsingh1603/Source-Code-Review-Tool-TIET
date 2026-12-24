@@ -90,6 +90,9 @@ max_summarised_functions = 50000  # default
 unknown_callee = "propagate"  # default
 explain = false           # default
 
+[analysis.authz]
+public_routes = []        # default
+
 [sca]
 enabled = true            # default
 offline = false           # default
@@ -391,6 +394,7 @@ allow_build = false       # default
 [engines.native]
 rules = true              # default
 taint = true              # default
+authz = true              # default
 secrets = true            # default
 sca = true                # default
 iac = true                # default

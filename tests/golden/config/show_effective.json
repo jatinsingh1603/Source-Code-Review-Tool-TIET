@@ -92,6 +92,11 @@
       "unknown_callee": "propagate",
       "explain": false
     },
+    "analysis": {
+      "authz": {
+        "public_routes": []
+      }
+    },
     "sca": {
       "enabled": true,
       "offline": false,
@@ -433,6 +438,7 @@
       "native": {
         "rules": true,
         "taint": true,
+        "authz": true,
         "secrets": true,
         "sca": true,
         "iac": true
@@ -537,6 +543,12 @@
       "line": null,
       "contributors": []
     },
+    "analysis.authz.public_routes": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "config_version": {
       "layer": "default",
       "source": null,
@@ -556,6 +568,12 @@
       "contributors": []
     },
     "engines.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "engines.native.authz": {
       "layer": "default",
       "source": null,
       "line": null,
