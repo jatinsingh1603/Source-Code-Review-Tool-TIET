@@ -8,7 +8,7 @@ serialised into an artefact), so ``privacy inspect`` rebuilds a payload from its
 ledger entry with the same hash. Neither holds a path, a symbol or code.
 """
 
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from pydantic import Field
 
@@ -16,6 +16,9 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.ids import CandidateIdField, PayloadIdField, SliceIdField
 from codekavach.core.models.payload import LineMapEntry, PayloadFacts
+
+NOT_PERTURBED: Final = "not_perturbed_"
+"""Prefix of the figures that name a structure perturbation and what it could not change."""
 
 
 class DisclosureRows(KavachModel):
@@ -45,6 +48,17 @@ class DisclosureRows(KavachModel):
             ):
                 gaps.append((name.removeprefix("detector_"), value))
         return tuple(gaps)
+
+    def perturbation_gaps(self) -> tuple[tuple[str, str], ...]:
+        """The ``privacy.perturb`` changes that do not know a language of the scan's payloads.
+
+        Each comes with the payloads it left as they were: ``"3 (ruby 2, yaml 1)"``.
+        """
+        return tuple(
+            (name.removeprefix(NOT_PERTURBED), value)
+            for name, value in self.rows
+            if name.startswith(NOT_PERTURBED)
+        )
 
 
 class PayloadStub(KavachModel):

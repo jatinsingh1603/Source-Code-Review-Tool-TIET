@@ -568,24 +568,35 @@ class PerturbSettings(SectionModel):
     """``[privacy.perturb]``: structure perturbations after pseudonymisation, all off (E26-02).
 
     None of them is recommended before the technique report has measured it; no control-flow
-    transformation exists at any setting.
+    transformation exists at any setting. A payload in a language that a perturbation does not
+    know is sent without it, and the scan and its attestation say how many there were. None of them
+    changes a configuration file or SQL, whose text has no syntax tree.
     """
 
     normalise_layout: bool = Field(
-        default=False, description="Re-indent and strip trailing space, keeping every line."
+        default=False,
+        description="Re-indent and strip trailing space. Blank lines and the style of quotes "
+        "stay, because line numbers and the syntax depend on them.",
     )
     reorder_independent_statements: bool = Field(
         default=False,
-        description="Swap adjacent independent simple assignments (Python), keeping the evidence.",
+        description="Swap adjacent independent simple stores off the finding's path (Python, "
+        "JavaScript, TypeScript, Java, C#, Go, C, C++).",
     )
     elide_dead_context: bool = Field(
-        default=False, description="Blank statements that touch nothing on the candidate's path."
+        default=False,
+        description="Take out stores that nothing reads, off the finding's path (Python, "
+        "JavaScript, TypeScript, Java, C#, Go, C, C++).",
     )
     inline_neutral_helpers: bool = Field(
-        default=False, description="Inline single-use, single-expression helpers of the slice."
+        default=False,
+        description="Inline small pure helpers that are called once (Python, JavaScript, "
+        "TypeScript, Java, C#, Go).",
     )
     outline_neutral_blocks: bool = Field(
-        default=False, description="Lift a neutral block into a generated helper."
+        default=False,
+        description="Move a neutral run of statements into a generated helper (Python, JavaScript, "
+        "TypeScript, Java, C#, Go).",
     )
 
 

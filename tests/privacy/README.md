@@ -19,7 +19,7 @@ Rules:
 | I3 | The vault and the salt stay local. | `test_vault_locality.py`, `test_exposure_no_plaintext.py`, `test_pipeline_salt_locality.py`, `test_state_file_modes.py`, `test_log_redaction_properties.py`, `test_ingest_remote_url.py` |
 | I4 | A broken privacy step fails closed, for that candidate only. | `test_i4_fail_closed.py`, `test_fail_closed_pipeline.py`, `test_timeout_fail_closed.py`, `test_egress_guard.py`, `test_redaction_invariants.py`, `test_context_loop.py` |
 | I5 | The same salt and input give the same payloads; another salt changes every pseudonym. | `test_i5_determinism.py`, `test_pseudonym_determinism.py` |
-| I6 | No original of four or more characters reaches the ledger or a payload. | `test_i6_ledger.py`, `test_pseudonymise_survival.py`, `test_canary_zero_leak.py`, `test_structured_files.py`, `test_l4_no_client_text.py`, `test_renamer_fuzz.py`, `test_renamer_corpus.py`; `test_guard_false_blocks.py` holds that the check refuses next to nothing that is clean |
+| I6 | No original of four or more characters reaches the ledger or a payload. | `test_i6_ledger.py`, `test_pseudonymise_survival.py`, `test_canary_zero_leak.py`, `test_structured_files.py`, `test_structure_perturbations.py`, `test_l4_no_client_text.py`, `test_renamer_fuzz.py`, `test_renamer_corpus.py`; `test_guard_false_blocks.py` holds that the check refuses next to nothing that is clean |
 
 ## Other privacy controls
 

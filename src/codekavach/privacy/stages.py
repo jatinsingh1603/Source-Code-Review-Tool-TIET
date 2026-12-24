@@ -99,7 +99,7 @@ from codekavach.core.models import (
     Language,
 )
 from codekavach.core.models.access import AccessMap, AskedRoutes
-from codekavach.core.models.disclosure import DisclosureRows
+from codekavach.core.models.disclosure import NOT_PERTURBED, DisclosureRows
 from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import (
     CandidateKind,
@@ -169,7 +169,7 @@ from codekavach.privacy.pseudonymise.linkage import (
     requires_fresh_mappings,
     salt_for,
 )
-from codekavach.privacy.pseudonymise.perturb import enabled_perturbations
+from codekavach.privacy.pseudonymise.perturb import enabled_perturbations, not_covered
 from codekavach.privacy.pseudonymise.policy import LiteralPolicy
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.restore.engine import RestoreEngine
@@ -483,6 +483,36 @@ def _protection(
 
 def _values(protection: Protection | None) -> ValueMatcher | None:
     return None if protection is None else protection.value_matcher()
+
+
+def _not_perturbed(
+    ctx: RunContext, payloads: Iterable[SanitisedPayload], slices: Iterable[CodeSlice]
+) -> tuple[tuple[str, str], ...]:
+    """One figure per perturbation that is on and does not know the language of a payload.
+
+    Without it, and without the warning, the setting would look as if it changed every payload.
+    """
+    names = enabled_perturbations(ctx.config.privacy.perturb)
+    if not names:
+        return ()
+    languages = {str(slice_.id): slice_.language for slice_ in slices}
+    left: dict[str, Counter[str]] = {name: Counter() for name in names}
+    for payload in payloads:
+        language = languages.get(str(payload.slice_id))
+        if language is None or payload.level is PrivacyLevel.L4:  # facts have no structure
+            continue
+        for name in not_covered(names, language, structured=payload.structured):
+            left[name][language.value] += 1
+    if any(left.values()):
+        ctx.warn("perturbation_not_applied")
+    return tuple(
+        (
+            f"{NOT_PERTURBED}{name}",
+            f"{found.total()} ({', '.join(f'{lang} {n}' for lang, n in sorted(found.items()))})",
+        )
+        for name, found in left.items()
+        if found
+    )
 
 
 def _refusal(candidate: Candidate, *, unavailable: str | None) -> str | None:
@@ -1085,6 +1115,8 @@ class PrivacyPrepareStage:
             *detectors.rows(),
         )
         rows = (*rows, *(() if local is None else on_site_rows(local, len(on_site_ids))))
+        unperturbed = _not_perturbed(ctx, [*payloads, *extra.payloads], [*slices, *extra.slices])
+        rows = (*rows, *unperturbed)
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
         rows = (*rows, *(routes.rows() if ctx.config.llm.asks_about_routes else ()))
         # A context round may meet names and secrets no payload has yet, in an order that depends on

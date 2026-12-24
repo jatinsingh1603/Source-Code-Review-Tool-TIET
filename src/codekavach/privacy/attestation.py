@@ -225,6 +225,11 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
             "Comments and string literals were sent unchanged at L1 (comments_retained), so "
             "the repository's own text reached the provider."
         )
+    for name, left in att.get("not_perturbed", ()):
+        lines.append(
+            f"The structure change {name} was on and does not know the language of {left} "
+            "payload(s); their structure is as in the code."
+        )
     return lines
 
 
@@ -506,6 +511,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "on_site": len(stays),
             "protected_content": protected,
             "comments_retained": comments_retained,
+            "not_perturbed": DisclosureRows(rows=tuple(disclosure.items())).perturbation_gaps(),
             "pct": f"{pct:.2f}",
             "leak": leak,
             "chain": chain,

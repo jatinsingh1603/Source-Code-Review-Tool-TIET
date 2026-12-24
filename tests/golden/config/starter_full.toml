@@ -312,15 +312,15 @@ level = "L3"
 
 #~ Structure perturbations, all off.
 [privacy.perturb]
-#~ Re-indent and strip trailing space, keeping every line.
+#~ Re-indent and strip trailing space. Blank lines and the style of quotes stay, because line numbers and the syntax depend on them.
 # normalise_layout = false
-#~ Swap adjacent independent simple assignments (Python), keeping the evidence.
+#~ Swap adjacent independent simple stores off the finding's path (Python, JavaScript, TypeScript, Java, C#, Go, C, C++).
 # reorder_independent_statements = false
-#~ Blank statements that touch nothing on the candidate's path.
+#~ Take out stores that nothing reads, off the finding's path (Python, JavaScript, TypeScript, Java, C#, Go, C, C++).
 # elide_dead_context = false
-#~ Inline single-use, single-expression helpers of the slice.
+#~ Inline small pure helpers that are called once (Python, JavaScript, TypeScript, Java, C#, Go).
 # inline_neutral_helpers = false
-#~ Lift a neutral block into a generated helper.
+#~ Move a neutral run of statements into a generated helper (Python, JavaScript, TypeScript, Java, C#, Go).
 # outline_neutral_blocks = false
 
 #~ Business-vocabulary suggestions.

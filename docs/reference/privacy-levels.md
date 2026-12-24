@@ -74,6 +74,22 @@ Client text does not always look like text. At L2 and L3 these are replaced too:
 
 A string of two or three characters is replaced like a longer one (`"fee"`, `"KYC"`, `"SB"` become `const` tokens), because such a word names a business on its own. It stays when it is a public word: a file mode (`"rb"`), a command (`"sh"`), an HTTP method, an SQL keyword, a file type or another entry of `src/codekavach/privacy/pseudonymise/data/short_strings.toml`, which gives the source of each group. Single characters (`'m'`), numbers of up to three digits in a string, and runs of up to three letters inside a regular expression are not replaced.
 
+## Changes to the structure
+
+Stand-ins hide names. The layout, the order of statements and the pattern of small helpers stay, and somebody who knows the code could recognise them. `[privacy.perturb]` changes such marks after the names were replaced. Every change is off by default, because its effect on recognition and on the review has not been measured.
+
+| Setting | What it does | Languages |
+|---|---|---|
+| `normalise_layout` | Indents by depth with four spaces and removes trailing space | every language with a syntax tree |
+| `reorder_independent_statements` | Swaps two neighbouring stores that do not depend on each other | Python, JavaScript, TypeScript, Java, C#, Go, C, C++ |
+| `elide_dead_context` | Takes out a store that nothing in the payload reads | the same |
+| `inline_neutral_helpers` | Replaces the one call of a small pure helper by its expression | Python, JavaScript, TypeScript, Java, C#, Go |
+| `outline_neutral_blocks` | Moves a run of statements that nothing else depends on into a new helper | the same |
+
+- The lines of the finding and of its taint path stay as they are, and every line keeps its number. Blank lines and the style of quotes are therefore kept.
+- Nothing is changed where the meaning could change: in a loop or a handler of errors (helpers), below a preprocessor conditional, or where a declared type would convert a value.
+- A payload in another language, a configuration file and SQL are sent without the change. The scan warns, and the attestation says how many payloads there were and in which languages.
+
 ## Configuration files and SQL
 
 A finding in a YAML, JSON, TOML, XML or properties file, a Dockerfile, a Terraform file or an SQL file is shown to the model as well. CodeKavach has no syntax tree for these files, so at L2 and L3 the rule is stricter than for code: a word stays only when it is on a list of public words, and every other word is replaced. The list (`src/codekavach/privacy/pseudonymise/data/structured_words.toml`) holds the keys and values of Kubernetes, Compose, GitHub Actions, Dockerfiles, Terraform, common frameworks and SQL, each group with its source. The reasons are in [ADR-0036](../adr/0036-configuration-files-are-sent-word-by-word.md).

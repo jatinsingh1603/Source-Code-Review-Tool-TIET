@@ -179,6 +179,10 @@ WARNING_WORDS: Final = {
         "An optional detector the settings ask for (privacy.detect) could not be used; detection "
         "continued without it"
     ),
+    "perturbation_not_applied": (
+        "A structure change the settings ask for (privacy.perturb) does not know the language of "
+        "some payloads; they were sent with the structure of the code. The attestation counts them"
+    ),
     "engine_unknown_id": "The settings name an engine this version does not know; it was ignored",
     "files_skipped": "Some files could not be parsed and were left out of code analysis",
     "partial_input": "A stage ran on partial input because an earlier stage failed",

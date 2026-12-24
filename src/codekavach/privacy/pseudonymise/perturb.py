@@ -16,19 +16,25 @@ that candidate, which is the fail-closed rule of the engine. A perturbation that
 ``n`` still names a line of the payload; one that moves a line updates the line map, so restoration
 still maps each payload line to the file line it came from.
 
-**Coverage.** ``NormaliseLayout`` covers every language; the other four are Python only and
-return other languages unchanged. The candidate's path is read from the slice: the payload lines
-of its primary and taint-step segments, and every name written on them. ``ElideDeadContext``,
-``InlineNeutralHelper`` and ``OutlineNeutralHelper`` touch only code off that path whose names
-the path never uses, refuse anything inside a ``try``, loop, ``with``, class or decorator, and
-share one post-condition (``_path_kept``): the line count and line map are unchanged, the payload
-still parses and every path line is byte-for-byte what it was. All five are off by default and
-none is recommended before the technique report has measured it.
+**Coverage.** ``NormaliseLayout`` covers every language with a syntax tree. The other four read
+one table per language (``perturb_syntax``): Python, JavaScript, TypeScript, Java, C# and Go for
+all four, C and C++ for reordering and dead context, where nothing below a preprocessor
+conditional is touched. A language without a table is returned unchanged, and ``not_covered``
+names each perturbation that was asked for and does not know the language of a payload, so that
+the scan and its attestation can say it.
+
+**The path.** The candidate's path is read from the slice: the payload lines of its primary and
+taint-step segments, and every word written on them. ``ElideDeadContext``, ``InlineNeutralHelper``
+and ``OutlineNeutralHelper`` touch only code off that path whose names the path never uses. The
+last two refuse anything inside a loop or a handler of errors. The three share one post-condition
+(``_path_kept``): the line count and line map are unchanged, the payload still parses and every
+path line is byte-for-byte what it was. All five are off by default and none is recommended
+before the technique report has measured it.
 """
 
 import itertools
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, Protocol
 
@@ -40,6 +46,24 @@ from codekavach.core.models.slice import CodeSlice
 from codekavach.core.models.text import SanitisedText, split_lines
 from codekavach.parsing import REGISTRY
 from codekavach.privacy.errors import PseudonymError
+from codekavach.privacy.pseudonymise.perturb_syntax import (
+    SYNTAX,
+    PerturbSyntax,
+    alone_on_lines,
+    conditional,
+    declared_type,
+    enclosing_type,
+    inside_refused,
+    is_local,
+    is_private,
+    neutral,
+    one_line,
+    one_type,
+    text_of,
+    variables,
+    walk,
+    word_counts,
+)
 from codekavach.privacy.pseudonymise.validate import assert_same_shape, bare_root
 
 if TYPE_CHECKING:
@@ -66,6 +90,10 @@ class Perturbation(Protocol):
     id: str
     flag: str
 
+    def covers(self, language: Language) -> bool:
+        """Whether it can change code of ``language`` at all."""
+        ...
+
     def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
         """The perturbed text and line map; the input unchanged when it does not apply."""
         ...
@@ -85,12 +113,17 @@ class NormaliseLayout:
 
     The distinct indentation widths of the payload, in ascending order, become depths 0, 1, 2 and
     so on, so indentation keeps its order and equality (block structure is unchanged) and loses
-    the author's style. Blank lines are kept, so line numbers do not move. Check: the re-parsed
-    tree has the same node types as before.
+    the author's style. Blank lines are kept, so line numbers do not move, and so is the style of
+    the quotes, which is a part of the syntax in most languages. Check: the re-parsed tree has the
+    same node types as before.
     """
 
     id = "normalise_layout"
     flag = "privacy.perturb.normalise_layout"
+
+    def covers(self, language: Language) -> bool:
+        """Every language: indentation is all it reads."""
+        return True
 
     def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
         """The payload re-indented by depth, with trailing space removed."""
@@ -115,31 +148,6 @@ class NormaliseLayout:
         """The line count and the node types are unchanged."""
         _same_line_count(before, after)
         assert_same_shape(before.text, after.text, REGISTRY.get(slice_.language))
-
-
-_ASSIGNMENT_RIGHT: Final = frozenset(
-    {"identifier", "integer", "float", "string", "true", "false", "none"}
-)
-
-
-def _simple_assignment(node: "Node") -> tuple[str, frozenset[str]] | None:
-    """``(target, names read)`` of a one-line ``name = name-or-literal`` statement, else None."""
-    if node.type != "expression_statement" or node.named_child_count != 1:
-        return None
-    inner = node.named_children[0]
-    if inner.type != "assignment" or inner.start_point[0] != inner.end_point[0]:
-        return None
-    left, right = inner.child_by_field_name("left"), inner.child_by_field_name("right")
-    if left is None or right is None or left.type != "identifier":
-        return None
-    if right.type not in _ASSIGNMENT_RIGHT:
-        return None
-    read = (
-        frozenset({right.text.decode()})
-        if right.type == "identifier" and right.text
-        else frozenset()
-    )
-    return (left.text or b"").decode(), read
 
 
 def _single_line_map(line_map: Sequence[LineMapEntry]) -> dict[int, tuple[int, int]]:
@@ -181,111 +189,46 @@ def _runs(mapping: dict[int, tuple[int, int]]) -> tuple[LineMapEntry, ...]:
     return tuple(entries)
 
 
-class ReorderIndependentStatements:
-    """Swap adjacent one-line assignments that do not depend on each other (Python only).
-
-    A pair is swapped when both are ``name = name-or-literal`` in the same block on consecutive
-    lines, the two targets differ, neither reads the other's target, nothing is called, and
-    neither line is on the candidate's path (its primary or taint-step segments). The line map
-    follows the swap. Check: the line count is unchanged and only whole lines moved.
-    """
-
-    id = "reorder_independent_statements"
-    flag = "privacy.perturb.reorder_independent_statements"
-
-    def _pairs(self, text: str, line_map: Sequence[LineMapEntry], slice_: CodeSlice) -> list[int]:
-        """The 1-based first lines of the pairs to swap, without overlaps."""
-        root = bare_root(text, REGISTRY.get(Language.PYTHON))
-        if root.has_error:
-            return []
-        primary = _path_lines(line_map, slice_)
-        firsts: list[int] = []
-        stack = [root]
-        while stack:
-            node = stack.pop()
-            children = node.named_children
-            index = 0
-            while index + 1 < len(children):
-                a, b = children[index], children[index + 1]
-                first, second = _simple_assignment(a), _simple_assignment(b)
-                line = a.start_point[0] + 1
-                if (
-                    first is not None
-                    and second is not None
-                    and b.start_point[0] == a.start_point[0] + 1
-                    and first[0] != second[0]
-                    and first[0] not in second[1]
-                    and second[0] not in first[1]
-                    and line not in primary
-                    and line + 1 not in primary
-                ):
-                    firsts.append(line)
-                    index += 2
-                    continue
-                index += 1
-            stack.extend(child for child in children if child.named_child_count)
-        return sorted(firsts)
-
-    def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
-        """The payload with each independent pair swapped, and the line map following it."""
-        if slice_.language is not Language.PYTHON:
-            return current
-        lines = split_lines(current.text)
-        firsts = self._pairs(current.text, current.line_map, slice_)
-        if not firsts:
-            return current
-        mapping = _single_line_map(current.line_map)
-        for first in firsts:
-            a, b = first - 1, first
-            lines[a], lines[b] = lines[b], lines[a]
-            if first in mapping and first + 1 in mapping:
-                mapping[first], mapping[first + 1] = mapping[first + 1], mapping[first]
-        text = "\n".join(lines) + ("\n" if current.text.endswith("\n") else "")
-        return Perturbed(text, _runs(mapping))
-
-    def check(self, before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
-        """The line count is unchanged, the text still parses and only whole lines moved."""
-        _same_line_count(before, after)
-        root = bare_root(after.text, REGISTRY.get(Language.PYTHON))
-        if root.has_error and not bare_root(before.text, REGISTRY.get(Language.PYTHON)).has_error:
-            raise PseudonymError("a reordered payload no longer parses")
-        if sorted(split_lines(before.text)) != sorted(split_lines(after.text)):
-            raise PseudonymError("a reorder changed a line instead of moving it")
-
-
 _PATH_ROLES: Final = frozenset({SegmentRole.PRIMARY, SegmentRole.TAINT_STEP})
 """Segments that carry the candidate's own path: its code and the taint steps leading to it."""
 
-_REFUSED_ANCESTORS: Final = frozenset(
-    {
-        "try_statement",
-        "for_statement",
-        "while_statement",
-        "with_statement",
-        "class_definition",
-        "decorated_definition",
-        "lambda",
-    }
-)
-"""Constructs a helper perturbation never works inside: non-local control flow, a loop body the
-path may re-enter, a class body whose names are attributes, and decorated code."""
 
-_IMPURE: Final = frozenset(
-    {
-        "call",
-        "await",
-        "yield",
-        "named_expression",
-        "lambda",
-        "list_comprehension",
-        "set_comprehension",
-        "dictionary_comprehension",
-        "generator_expression",
-        "subscript",
-        "attribute",
-    }
-)
-"""Node types that can run code or bind a name, so an expression holding one is not neutral."""
+@dataclass(frozen=True, slots=True)
+class _View:
+    """One payload parsed for a perturbation: its tree, its words and the candidate's path."""
+
+    root: "Node"
+    syntax: PerturbSyntax
+    lines: list[str]
+    counts: Mapping[str, int]
+    path: frozenset[int]
+    on_path: frozenset[str]
+    """Every word on a path line: the names the candidate's evidence uses are among them."""
+
+    @classmethod
+    def of(cls, current: Perturbed, slice_: CodeSlice) -> "_View | None":
+        """The view of ``current``; ``None`` for a language without a table or a broken parse."""
+        syntax = SYNTAX.get(slice_.language)
+        if syntax is None:
+            return None
+        root = bare_root(current.text, REGISTRY.get(slice_.language))
+        if root.has_error:
+            return None
+        lines = split_lines(current.text)
+        path = _path_lines(current.line_map, slice_)
+        written = "\n".join(lines[line - 1] for line in path if 0 < line <= len(lines))
+        return cls(
+            root=root,
+            syntax=syntax,
+            lines=lines,
+            counts=word_counts(current.text),
+            path=path,
+            on_path=frozenset(word_counts(written)),
+        )
+
+    def off_path(self, node: "Node") -> bool:
+        """Whether no line of ``node`` is on the candidate's path."""
+        return self.path.isdisjoint(range(node.start_point[0] + 1, node.end_point[0] + 2))
 
 
 def _path_lines(line_map: Sequence[LineMapEntry], slice_: CodeSlice) -> frozenset[int]:
@@ -299,62 +242,18 @@ def _path_lines(line_map: Sequence[LineMapEntry], slice_: CodeSlice) -> frozense
     )
 
 
-def _walk(node: "Node") -> "Iterator[Node]":
-    stack = [node]
-    while stack:
-        current = stack.pop()
-        yield current
-        stack.extend(reversed(current.children))
-
-
-def _names(node: "Node") -> list[str]:
-    return [(n.text or b"").decode() for n in _walk(node) if n.type == "identifier"]
-
-
-def _name_counts(root: "Node") -> dict[str, int]:
-    counts: dict[str, int] = {}
-    for name in _names(root):
-        counts[name] = counts.get(name, 0) + 1
-    return counts
-
-
-def _path_names(root: "Node", path: frozenset[int]) -> frozenset[str]:
-    """Every identifier written on a path line: the names the candidate's evidence uses."""
-    return frozenset(
-        (n.text or b"").decode()
-        for n in _walk(root)
-        if n.type == "identifier" and n.start_point[0] + 1 in path
-    )
-
-
-def _inside_refused(node: "Node") -> bool:
-    parent = node.parent
-    while parent is not None:
-        if parent.type in _REFUSED_ANCESTORS:
-            return True
-        parent = parent.parent
-    return False
-
-
-def _neutral(node: "Node") -> bool:
-    return not any(n.type in _IMPURE for n in _walk(node))
-
-
-def _one_line(node: "Node") -> bool:
-    return node.start_point[0] == node.end_point[0]
-
-
-def _python_root(text: str) -> "Node | None":
-    root = bare_root(text, REGISTRY.get(Language.PYTHON))
-    return None if root.has_error else root
-
-
 def _join(lines: Sequence[str], like: str) -> str:
     return "\n".join(lines) + ("\n" if like.endswith("\n") else "")
 
 
 def _indent(line: str) -> str:
     return _LEADING.match(line).group(0)  # type: ignore[union-attr]
+
+
+def _still_parses(before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
+    spec = REGISTRY.get(slice_.language)
+    if bare_root(after.text, spec).has_error and not bare_root(before.text, spec).has_error:
+        raise PseudonymError("a perturbed payload no longer parses")
 
 
 def _path_kept(before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
@@ -365,8 +264,7 @@ def _path_kept(before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
     on the candidate's own path are the same.
     """
     _same_line_count(before, after)
-    if _python_root(before.text) is not None and _python_root(after.text) is None:
-        raise PseudonymError("a perturbed payload no longer parses")
+    _still_parses(before, after, slice_)
     if after.line_map != before.line_map:
         raise PseudonymError("a helper perturbation moved the line map")
     old, new = split_lines(before.text), split_lines(after.text)
@@ -375,62 +273,142 @@ def _path_kept(before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
             raise PseudonymError("a perturbation changed a line on the candidate's path")
 
 
-def _dead_stores(text: str, line_map: Sequence[LineMapEntry], slice_: CodeSlice) -> list[int]:
+def _swap_pairs(view: _View) -> list[int]:
+    """The 1-based first lines of the pairs of independent stores to swap, without overlaps."""
+    firsts: list[int] = []
+    for parent in walk(view.root):
+        children = parent.named_children
+        index = 0
+        while index + 1 < len(children):
+            a, b = children[index], children[index + 1]
+            index += 1
+            first, second = view.syntax.store(a), view.syntax.store(b)
+            if (
+                first is not None
+                and second is not None
+                and b.start_point[0] == a.start_point[0] + 1
+                and first[0] != second[0]
+                and first[0] not in second[1]
+                and second[0] not in first[1]
+                and view.off_path(a)
+                and view.off_path(b)
+                and alone_on_lines(a, view.lines)
+                and alone_on_lines(b, view.lines)
+                and text_of(a).endswith(";") == text_of(b).endswith(";")  # or it joins the next
+                and not conditional(a)
+            ):
+                firsts.append(a.start_point[0] + 1)
+                index += 1
+    return sorted(firsts)
+
+
+class ReorderIndependentStatements:
+    """Swap adjacent one-line stores that do not depend on each other.
+
+    A pair is swapped when both write one name from a name or a literal (outside Python: declare
+    one local variable) in the same block, each alone on its line and the lines consecutive, the
+    two targets differ, neither reads the other's target, nothing is called, and neither line is
+    on the candidate's path (its primary or taint-step segments). The line map follows the swap.
+    Check: the line count is unchanged and only whole lines moved.
+    """
+
+    id = "reorder_independent_statements"
+    flag = "privacy.perturb.reorder_independent_statements"
+
+    def covers(self, language: Language) -> bool:
+        """The languages with a table."""
+        return language in SYNTAX
+
+    def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
+        """The payload with each independent pair swapped, and the line map following it."""
+        view = _View.of(current, slice_)
+        firsts = [] if view is None else _swap_pairs(view)
+        if not firsts:
+            return current
+        lines = split_lines(current.text)
+        mapping = _single_line_map(current.line_map)
+        for first in firsts:
+            a, b = first - 1, first
+            lines[a], lines[b] = lines[b], lines[a]
+            if first in mapping and first + 1 in mapping:
+                mapping[first], mapping[first + 1] = mapping[first + 1], mapping[first]
+        return Perturbed(_join(lines, current.text), _runs(mapping))
+
+    def check(self, before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
+        """The line count is unchanged, the text still parses and only whole lines moved."""
+        _same_line_count(before, after)
+        _still_parses(before, after, slice_)
+        if sorted(split_lines(before.text)) != sorted(split_lines(after.text)):
+            raise PseudonymError("a reorder changed a line instead of moving it")
+
+
+def _dead_stores(view: _View) -> list[int]:
     """1-based lines holding a neutral store that nothing reads and the path never names."""
-    root = _python_root(text)
-    if root is None:
-        return []
-    path = _path_lines(line_map, slice_)
-    on_path = _path_names(root, path)
-    counts = _name_counts(root)
     found = []
-    for node in _walk(root):
-        target = _simple_assignment(node)
-        if target is None or node.start_point[0] + 1 in path:
+    for node in walk(view.root):
+        target = view.syntax.store(node)
+        if target is None or not view.off_path(node):
             continue
         name, read = target
-        if counts.get(name, 0) != 1 or name in on_path or read & on_path:
+        if view.counts.get(name, 0) != 1 or name in view.on_path or read & view.on_path:
             continue
-        if node.parent is None or node.parent.type != "block":
-            continue  # a module-level name may be read by another file
-        found.append(node.start_point[0] + 1)
+        if not is_local(node, view.syntax) or conditional(node):
+            continue  # a name of a module may be read by another file
+        if alone_on_lines(node, view.lines):
+            found.append(node.start_point[0] + 1)
     return sorted(found)
 
 
 class ElideDeadContext:
-    """Replace dead neutral stores outside the path with ``pass`` (Python only).
+    """Take away dead neutral stores outside the path.
 
-    A statement goes when it is a one-line ``name = name-or-literal`` inside a function, the
-    name it writes is read nowhere in the payload, neither name appears on the candidate's path
-    (primary and taint-step segments), and it is not a guard (an ``if``, ``assert``, ``raise`` or
-    call is never touched). ``pass`` keeps the block valid and the line in place. Check: the shared
-    post-condition, and every replaced line held a statement that passes the same test.
+    A statement goes when it is a one-line store of a name or a literal inside a function, the
+    name it writes is a word that stands nowhere else in the payload, neither name appears on the
+    candidate's path (primary and taint-step segments), and it is not a guard (an ``if``,
+    ``assert``, ``raise`` or call is never touched). The line stays: with ``pass`` in Python and
+    ``;`` in JavaScript and TypeScript, empty elsewhere. Check: the shared post-condition, and
+    every line that changed held a statement that passes the same test.
     """
 
     id = "elide_dead_context"
     flag = "privacy.perturb.elide_dead_context"
 
+    def covers(self, language: Language) -> bool:
+        """The languages with a table."""
+        return language in SYNTAX
+
     def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
-        """The payload with each dead store replaced by ``pass`` at its indentation."""
-        if slice_.language is not Language.PYTHON:
-            return current
-        dead = _dead_stores(current.text, current.line_map, slice_)
-        if not dead:
+        """The payload without its dead stores."""
+        view = _View.of(current, slice_)
+        dead = [] if view is None else _dead_stores(view)
+        if view is None or not dead:
             return current
         lines = split_lines(current.text)
         for line in dead:
-            lines[line - 1] = _indent(lines[line - 1]) + "pass"
+            lines[line - 1] = _filler(view.syntax, lines[line - 1])
         return Perturbed(_join(lines, current.text), current.line_map)
 
     def check(self, before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
-        """The shared post-condition, and only dead stores became ``pass``."""
+        """The shared post-condition, and only dead stores went."""
         _path_kept(before, after, slice_)
-        dead = set(_dead_stores(before.text, before.line_map, slice_))
-        for index, (old, new) in enumerate(
-            zip(split_lines(before.text), split_lines(after.text), strict=True), start=1
-        ):
-            if old != new and (index not in dead or new.strip() != "pass"):
+        view = _View.of(before, slice_)
+        dead = frozenset() if view is None else frozenset(_dead_stores(view))
+        old, new = split_lines(before.text), split_lines(after.text)
+        for number in _changed(before, after):
+            line = new[number - 1]
+            if view is None or number not in dead or line != _filler(view.syntax, old[number - 1]):
                 raise PseudonymError("an elision removed a statement that is not dead context")
+
+
+def _filler(syntax: PerturbSyntax, like: str) -> str:
+    """What stands on a line whose statement went."""
+    return _indent(like) + syntax.filler if syntax.filler else ""
+
+
+def _changed(before: Perturbed, after: Perturbed) -> list[int]:
+    """The 1-based lines that differ; both texts have the same number of lines."""
+    pairs = zip(split_lines(before.text), split_lines(after.text), strict=True)
+    return [number for number, (old, new) in enumerate(pairs, start=1) if old != new]
 
 
 @dataclass(frozen=True, slots=True)
@@ -441,225 +419,265 @@ class _Inline:
     replacement: str
 
 
-def _substitute(body: "Node", params: Sequence[str], args: Sequence[str]) -> str:
-    """The body's text with each parameter identifier replaced by its argument in parentheses."""
-    text = (body.text or b"").decode()
-    start = body.start_byte
-    edits = sorted(
-        (n.start_byte - start, n.end_byte - start, args[params.index((n.text or b"").decode())])
-        for n in _walk(body)
-        if n.type == "identifier" and (n.text or b"").decode() in params
-    )
-    out, cursor = [], 0
-    raw = text.encode()
-    for begin, end, arg in edits:
-        out.append(raw[cursor:begin].decode())
-        out.append(f"({arg})")
-        cursor = end
-    out.append(raw[cursor:].decode())
-    return "(" + "".join(out) + ")"
-
-
 @dataclass(frozen=True, slots=True)
 class _Helper:
     name: str
     params: tuple[str, ...]
     expression: "Node"
     lines: tuple[int, int]
+    kind: str | None
+    """The one type of the helper in a language that converts values, else ``None``."""
+    owner: int | None
+    """The class it is a method of."""
 
 
-def _neutral_helper(
-    node: "Node", path: frozenset[int], on_path: frozenset[str], counts: dict[str, int]
-) -> _Helper | None:
-    """The helper ``node`` defines when it is a qualifying two-line pure helper, else None."""
-    name_node = node.child_by_field_name("name")
-    params_node = node.child_by_field_name("parameters")
-    body = node.child_by_field_name("body")
-    if (
-        node.type != "function_definition"
-        or _inside_refused(node)
-        or name_node is None
-        or params_node is None
-        or body is None
-        or any(child.type != "identifier" for child in params_node.named_children)
-    ):
-        return None  # defaults, *args, **kwargs and annotations are refused
-    name = (name_node.text or b"").decode()
-    lines = (node.start_point[0] + 1, node.end_point[0] + 1)
-    params = tuple((c.text or b"").decode() for c in params_node.named_children)
+def _substitute(body: "Node", params: Sequence[str], args: Sequence[str]) -> str:
+    """The body's text with each parameter identifier replaced by its argument in parentheses."""
+    raw = body.text or b""
+    start = body.start_byte
+    out, cursor = [], 0
+    for node in walk(body):
+        name = text_of(node)
+        if node.type != "identifier" or name not in params:
+            continue
+        out.append(raw[cursor : node.start_byte - start].decode())
+        out.append(f"({args[params.index(name)]})")
+        cursor = node.end_byte - start
+    out.append(raw[cursor:].decode())
+    return "(" + "".join(out) + ")"
+
+
+def _returned(body: "Node", syntax: PerturbSyntax) -> "Node | None":
+    """The expression of a body that is one ``return`` on one line."""
     statements = body.named_children
     if (
-        lines[1] - lines[0] != 1
-        or name in on_path
-        or counts.get(name, 0) != 2  # its definition and its one call
-        or any(line in path for line in lines)
-        or len(set(params)) != len(params)
-        or set(params) & on_path
+        body.type not in syntax.blocks
         or len(statements) != 1
         or statements[0].type != "return_statement"
-        or len(statements[0].named_children) != 1
+        or statements[0].named_child_count != 1
     ):
         return None
     expression = statements[0].named_children[0]
+    if expression.type == "expression_list":  # Go can return more than one value
+        if expression.named_child_count != 1:
+            return None
+        expression = expression.named_children[0]
+    return expression if one_line(expression) and neutral(expression, syntax) else None
+
+
+def _neutral_helper(node: "Node", view: _View) -> _Helper | None:
+    """The helper ``node`` defines when it is a qualifying small pure helper, else None."""
+    syntax = view.syntax
+    if node.type != syntax.definition or inside_refused(node, syntax):
+        return None
+    name_node, params_node, body = (
+        node.child_by_field_name(field) for field in ("name", "parameters", "body")
+    )
+    if name_node is None or params_node is None or body is None:
+        return None
+    declared = syntax.parameters(params_node)
+    expression = _returned(body, syntax)
     if (
-        not _one_line(expression)
-        or not _neutral(expression)
-        or not set(_names(expression)) <= set(params)  # a free name could resolve elsewhere
+        declared is None  # defaults, rest parameters and patterns are refused
+        or expression is None
+        or node.child_by_field_name("type_parameters") is not None
+        or any(child.type in {"async", "throws"} for child in node.children)
+        or not is_private(node, syntax)
+        or not alone_on_lines(node, view.lines)
+        or not view.off_path(node)
     ):
         return None
-    return _Helper(name, params, expression, lines)
+    name, params = text_of(name_node), tuple(param for param, _ in declared)
+    kind = one_type(node, declared) if syntax.typed else None
+    free = variables(expression)
+    if (
+        node.end_point[0] - node.start_point[0] > syntax.lines
+        or name in view.on_path
+        or view.counts.get(name, 0) != 2  # its definition and its one call
+        or len(set(params)) != len(params)
+        or set(params) & view.on_path
+        or not free <= set(params)  # a free name could resolve elsewhere
+        or (syntax.typed and (kind is None or not free))
+    ):
+        return None
+    lines = (node.start_point[0] + 1, node.end_point[0] + 1)
+    return _Helper(name, params, expression, lines, kind, enclosing_type(node, syntax))
 
 
-def _only_call(root: "Node", helper: _Helper, path: frozenset[int]) -> "Node | None":
+_STATEMENTS: Final = frozenset(
+    {"expression_statement", "go_statement", "defer_statement", "decorator"}
+)
+"""What has to hold a call: the value of an expression in parentheses cannot stand there."""
+
+
+def _only_call(helper: _Helper, view: _View) -> "Node | None":
     """The helper's one call when it is a plain, neutral, positional call off the path."""
+    syntax = view.syntax
     call = next(
         (
-            n
-            for n in _walk(root)
-            if n.type == "call"
-            and (fn := n.child_by_field_name("function")) is not None
-            and fn.type == "identifier"
-            and (fn.text or b"").decode() == helper.name
+            node
+            for node in walk(view.root)
+            if node.type == syntax.call
+            and (named := node.child_by_field_name("function") or node.child_by_field_name("name"))
+            is not None
+            and named.type == "identifier"
+            and text_of(named) == helper.name
+            and node.child_by_field_name("object") is None
         ),
         None,
     )
-    if call is None or not _one_line(call) or _inside_refused(call):
+    if call is None or not one_line(call) or inside_refused(call, syntax):
         return None
     line = call.start_point[0] + 1
-    if line in path or helper.lines[0] <= line <= helper.lines[1]:
+    if line in view.path or helper.lines[0] <= line <= helper.lines[1]:
         return None
-    arguments = call.child_by_field_name("arguments")
-    if arguments is None or arguments.type != "argument_list":
+    if enclosing_type(call, syntax) != helper.owner:
         return None
-    args = arguments.named_children
-    if len(args) != len(helper.params) or any(
-        a.type in {"keyword_argument", "list_splat", "dictionary_splat"} or not _neutral(a)
-        for a in args
+    if syntax.filler != "pass" and (
+        (call.parent is not None and call.parent.type in _STATEMENTS)
+        or not view.lines[line - 1].encode()[: call.start_point[1]].strip()
+    ):
+        return None  # a line that starts with a parenthesis can continue the line before it
+    return call if _arguments(call, helper, view) is not None else None
+
+
+def _arguments(call: "Node", helper: _Helper, view: _View) -> list[str] | None:
+    """The texts of the arguments, when each one can stand in place of its parameter."""
+    syntax = view.syntax
+    node = call.child_by_field_name("arguments")
+    if node is None or node.type != syntax.arguments:
+        return None
+    values = [
+        child.named_children[0] if child.type == "argument" and child.child_count == 1 else child
+        for child in node.named_children
+    ]
+    refused = {"keyword_argument", "list_splat", "dictionary_splat", "argument"}
+    if len(values) != len(helper.params) or any(
+        value.type in refused or not neutral(value, syntax) for value in values
     ):
         return None
-    return call
+    if helper.kind is not None:
+        for value in values:
+            names = variables(value)
+            if any(declared_type(name, call, syntax) != helper.kind for name in names):
+                return None
+            if not names and helper.kind != "int":
+                return None  # a literal alone is an ``int`` and would be calculated as one
+    return [text_of(value) for value in values]
 
 
-def _inline_candidates(
-    text: str, line_map: Sequence[LineMapEntry], slice_: CodeSlice
-) -> list[_Inline]:
-    root = _python_root(text)
-    if root is None:
-        return []
-    path = _path_lines(line_map, slice_)
-    on_path = _path_names(root, path)
-    counts = _name_counts(root)
+def _inline_candidates(view: _View) -> list[_Inline]:
     plans: list[_Inline] = []
     used: set[int] = set()
-    for node in _walk(root):
-        helper = _neutral_helper(node, path, on_path, counts)
-        call = None if helper is None else _only_call(root, helper, path)
-        if helper is None or call is None:
+    for node in walk(view.root):
+        helper = _neutral_helper(node, view)
+        call = None if helper is None else _only_call(helper, view)
+        args = None if helper is None or call is None else _arguments(call, helper, view)
+        if helper is None or call is None or args is None:
             continue
-        arguments = call.child_by_field_name("arguments")
-        args = [] if arguments is None else arguments.named_children
-        lines = {*helper.lines, call.start_point[0] + 1}
+        call_line = call.start_point[0] + 1
+        lines = {*range(helper.lines[0], helper.lines[1] + 1), call_line}
         if lines & used:
             continue
         used |= lines
         plans.append(
             _Inline(
                 def_lines=helper.lines,
-                call_line=call.start_point[0] + 1,
+                call_line=call_line,
                 call_columns=(call.start_point[1], call.end_point[1]),
-                replacement=_substitute(
-                    helper.expression, helper.params, [(a.text or b"").decode() for a in args]
-                ),
+                replacement=_substitute(helper.expression, helper.params, args),
             )
         )
     return plans
 
 
 class InlineNeutralHelper:
-    """Substitute a single-use, single-expression, side-effect-free helper's body (Python only).
+    """Substitute a single-use, single-expression, side-effect-free helper's body.
 
-    A helper qualifies when it is a two-line ``def h(a, b):`` / ``return <expr>`` outside any
-    class, decorator, ``try``, loop or ``with``; its parameters are plain names; the expression
-    is one line, calls nothing, reads only its parameters and binds nothing; it is called exactly
-    once, with plain positional arguments that are neutral themselves; and neither the helper,
-    its parameters nor the call site are on the candidate's path. The call becomes the
-    parenthesised body and the definition's two lines become ``pass``, so the number, arity and
-    call pattern of small helpers stop showing. Check: the shared post-condition, the helper's
-    name is gone, and only the planned lines changed.
+    A helper qualifies when its body is one ``return`` of an expression on one line, outside any
+    loop or handler of errors; its parameters are plain names; the expression calls nothing, reads
+    only its parameters and binds nothing; it is called exactly once, with plain positional
+    arguments that are neutral themselves; and neither the helper, its parameters nor the call
+    site are on the candidate's path. In Java, C# and Go the parameters, the result and the
+    variables of the call must have one whole-number type besides, because a declared type
+    converts the value it is given, and a method must be ``private static``. The call becomes the
+    parenthesised body and the lines of the definition go, so the number, arity and call pattern
+    of small helpers stop showing. Check: the shared post-condition, and only the planned lines
+    changed.
     """
 
     id = "inline_neutral_helpers"
     flag = "privacy.perturb.inline_neutral_helpers"
 
+    def covers(self, language: Language) -> bool:
+        """The languages whose table names a definition; a macro can change one in C and C++."""
+        return language in SYNTAX and SYNTAX[language].definition is not None
+
     def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
         """The payload with each qualifying helper inlined at its one call."""
-        if slice_.language is not Language.PYTHON:
-            return current
-        plans = _inline_candidates(current.text, current.line_map, slice_)
-        if not plans:
+        view = _View.of(current, slice_)
+        plans = [] if view is None else _inline_candidates(view)
+        if view is None or not plans:
             return current
         lines = split_lines(current.text)
         for plan in plans:
             row = lines[plan.call_line - 1].encode()
             begin, end = plan.call_columns
             lines[plan.call_line - 1] = row[:begin].decode() + plan.replacement + row[end:].decode()
+            first = lines[plan.def_lines[0] - 1]
             for line in range(plan.def_lines[0], plan.def_lines[1] + 1):
-                lines[line - 1] = _indent(lines[plan.def_lines[0] - 1]) + "pass"
+                lines[line - 1] = _filler(view.syntax, first)
         return Perturbed(_join(lines, current.text), current.line_map)
 
     def check(self, before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
         """The shared post-condition, and only the planned definition and call lines changed."""
         _path_kept(before, after, slice_)
+        view = _View.of(before, slice_)
         planned = {
             line
-            for plan in _inline_candidates(before.text, before.line_map, slice_)
+            for plan in ([] if view is None else _inline_candidates(view))
             for line in (*range(plan.def_lines[0], plan.def_lines[1] + 1), plan.call_line)
         }
-        for index, (old, new) in enumerate(
-            zip(split_lines(before.text), split_lines(after.text), strict=True), start=1
-        ):
-            if old != new and index not in planned:
-                raise PseudonymError("an inlining changed a line it did not plan")
+        if not planned.issuperset(_changed(before, after)):
+            raise PseudonymError("an inlining changed a line it did not plan")
 
 
-_SIMPLE_STATEMENTS: Final = frozenset({"expression_statement", "pass_statement"})
 _HELPER_NAME: Final = re.compile(r"\bfn_(\d+)\b")
 
 
-def _outline_runs(text: str, line_map: Sequence[LineMapEntry], slice_: CodeSlice) -> list[range]:
+def _outline_runs(view: _View) -> list[range]:
     """1-based line ranges of runs of neutral statements that can move into a helper."""
-    root = _python_root(text)
-    if root is None:
-        return []
-    path = _path_lines(line_map, slice_)
-    counts = _name_counts(root)
+    syntax = view.syntax
     runs: list[range] = []
-    for block in (n for n in _walk(root) if n.type == "block"):
+    for block in (node for node in walk(view.root) if node.type in syntax.blocks):
         owner = block.parent
-        if owner is None or owner.type != "function_definition" or _inside_refused(owner):
+        if owner is None or owner.type not in syntax.functions or inside_refused(owner, syntax):
             continue
         members: list[list[Node]] = [[]]
         for statement in block.named_children:
-            if _outline_member(statement, path):
+            if _outline_member(statement, view):
                 members[-1].append(statement)
             elif members[-1]:
                 members.append([])
         for group in members:
-            runs.extend(_closed_runs(group, counts))
+            runs.extend(_closed_runs(group, view.counts))
     return runs
 
 
-def _outline_member(statement: "Node", path: frozenset[int]) -> bool:
-    if statement.type not in _SIMPLE_STATEMENTS or not _one_line(statement):
+def _outline_member(statement: "Node", view: _View) -> bool:
+    syntax = view.syntax
+    if statement.type not in syntax.movable or not alone_on_lines(statement, view.lines):
         return False
-    if statement.start_point[0] + 1 in path:
+    if not one_line(statement) or not view.off_path(statement):
         return False
-    return all(
-        n.type not in {"yield", "await", "named_expression", "lambda"} for n in _walk(statement)
-    )
+    if syntax.neutral_runs and syntax.store(statement) is None:
+        return False
+    if [child.type for child in statement.named_children] == ["string"]:
+        return False  # a docstring or a directive says something about the function it opens
+    return all(node.type not in syntax.unmovable for node in walk(statement))
 
 
-def _closed_runs(group: Sequence["Node"], counts: dict[str, int]) -> list[range]:
+def _closed_runs(group: Sequence["Node"], counts: Mapping[str, int]) -> list[range]:
     """The longest closed runs of two or more statements in ``group``, left to right."""
     found: list[range] = []
     start = 0
@@ -680,50 +698,53 @@ def _closed_runs(group: Sequence["Node"], counts: dict[str, int]) -> list[range]
     return found
 
 
-def _closed_run(run: Sequence["Node"], counts: dict[str, int]) -> bool:
+def _closed_run(run: Sequence["Node"], counts: Mapping[str, int]) -> bool:
     """Every name the run touches is used only inside the run, and the lines are consecutive."""
     for a, b in itertools.pairwise(run):
         if b.start_point[0] != a.start_point[0] + 1:
             return False
-    inside: dict[str, int] = {}
-    for statement in run:
-        for name in _names(statement):
-            inside[name] = inside.get(name, 0) + 1
-    return all(counts.get(name, 0) == seen for name, seen in inside.items())
+    inside = word_counts("\n".join(map(text_of, run)))
+    names: frozenset[str] = frozenset().union(*map(variables, run))
+    return all(counts.get(name, 0) == inside[name] for name in names)
 
 
 class OutlineNeutralHelper:
-    """Lift a run of neutral statements into a generated ``fn_n`` helper (Python only).
+    """Lift a run of neutral statements into a generated ``fn_n`` helper.
 
-    A run is two or more consecutive one-line expression statements inside a function (not in
-    a class, decorator, ``try``, loop or ``with``) that yield, await, bind with ``:=`` or define
-    a lambda nowhere, sit off the candidate's path, and touch only names that no other code in
-    the payload reads or writes. The run's first line becomes ``def fn_n(): s1; s2; ...``, its
-    second line calls ``fn_n()`` and the rest become blank, so the block's shape stops being a
-    fingerprint while every line keeps its place. A model citing a line of the moved run is
-    mapped to the run's first file line. Check: the shared post-condition, only planned lines
-    changed and the helper name was unused before.
+    A run is two or more consecutive one-line statements inside a function (not in a loop or a
+    handler of errors) that neither suspend nor bind a name outside themselves, sit off the
+    candidate's path, and touch only names that no other code in the payload reads or writes. In
+    Java, C# and Go only declarations of neutral values are taken: a call could throw what the
+    helper does not declare. The run's first line becomes the helper, its second line the call
+    and the rest become blank, so the block's shape stops being a fingerprint while every line
+    keeps its place. A model citing a line of the moved run is mapped to the run's first file
+    line. Check: the shared post-condition, only planned lines changed and the helper name was
+    unused before.
     """
 
     id = "outline_neutral_blocks"
     flag = "privacy.perturb.outline_neutral_blocks"
 
+    def covers(self, language: Language) -> bool:
+        """The languages with a function inside a function; C has none."""
+        return language in SYNTAX and bool(SYNTAX[language].movable)
+
     def apply(self, current: Perturbed, slice_: CodeSlice) -> Perturbed:
         """The payload with each qualifying run moved into a new helper."""
-        if slice_.language is not Language.PYTHON:
-            return current
-        runs = _outline_runs(current.text, current.line_map, slice_)
-        if not runs:
+        view = _View.of(current, slice_)
+        runs = [] if view is None else _outline_runs(view)
+        if view is None or not runs:
             return current
         taken = [int(m.group(1)) for m in _HELPER_NAME.finditer(current.text)]
         number = max(taken, default=0)
         lines = split_lines(current.text)
+        helper, call = view.syntax.outline
         for run in runs:
             number += 1
             lead = _indent(lines[run.start - 1])
-            body = "; ".join(lines[line - 1].strip() for line in run)
-            lines[run.start - 1] = f"{lead}def fn_{number}(): {body}"
-            lines[run.start] = f"{lead}fn_{number}()"
+            body = "; ".join(lines[line - 1].strip().rstrip("; ") for line in run)
+            lines[run.start - 1] = lead + helper.format(name=f"fn_{number}", body=body)
+            lines[run.start] = lead + call.format(name=f"fn_{number}")
             for line in range(run.start + 2, run.stop):
                 lines[line - 1] = ""
         return Perturbed(_join(lines, current.text), current.line_map)
@@ -731,14 +752,10 @@ class OutlineNeutralHelper:
     def check(self, before: Perturbed, after: Perturbed, slice_: CodeSlice) -> None:
         """The shared post-condition, only planned lines changed and the helper names are new."""
         _path_kept(before, after, slice_)
-        planned = {
-            line for run in _outline_runs(before.text, before.line_map, slice_) for line in run
-        }
-        for index, (old, new) in enumerate(
-            zip(split_lines(before.text), split_lines(after.text), strict=True), start=1
-        ):
-            if old != new and index not in planned:
-                raise PseudonymError("an outlining changed a line it did not plan")
+        view = _View.of(before, slice_)
+        planned = {line for run in ([] if view is None else _outline_runs(view)) for line in run}
+        if not planned.issuperset(_changed(before, after)):
+            raise PseudonymError("an outlining changed a line it did not plan")
         old_names = set(_HELPER_NAME.findall(before.text))
         new_names = set(_HELPER_NAME.findall(after.text)) - old_names
         for name in new_names:
@@ -761,6 +778,20 @@ def enabled_perturbations(settings: object) -> tuple[str, ...]:
     return tuple(name for name in PERTURBATIONS if getattr(settings, name, False))
 
 
+def not_covered(
+    names: Collection[str], language: Language, *, structured: bool = False
+) -> tuple[str, ...]:
+    """The perturbations of ``names`` that cannot change a payload in ``language``.
+
+    ``structured`` is a configuration file or SQL: it has no syntax tree, so none of them can.
+    """
+    return tuple(
+        name
+        for name, perturbation in PERTURBATIONS.items()
+        if name in names and (structured or not perturbation.covers(language))
+    )
+
+
 def apply_perturbations(
     result: "PseudonymisationResult", names: Sequence[str], slice_: CodeSlice
 ) -> "PseudonymisationResult":
@@ -770,8 +801,11 @@ def apply_perturbations(
         PseudonymError: a perturbation's own check failed; the candidate is not prepared.
     """
     payload = result.payload
+    if payload.structured:
+        return result
     current = Perturbed(payload.text.expose(), payload.line_map)
-    for name in (key for key in PERTURBATIONS if key in names):
+    unknown = not_covered(names, slice_.language)
+    for name in (key for key in PERTURBATIONS if key in names and key not in unknown):
         perturbation = PERTURBATIONS[name]
         after = perturbation.apply(current, slice_)
         perturbation.check(current, after, slice_)

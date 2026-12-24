@@ -52,6 +52,7 @@ if TYPE_CHECKING:
     from codekavach.cli.consent import EgressConsent
     from codekavach.cli.context import CliContext
     from codekavach.config.models.root import Settings
+    from codekavach.core.models.disclosure import DisclosureRows
     from codekavach.core.models.enums import Severity
     from codekavach.core.models.finding import Finding
     from codekavach.core.models.summary import ScanSummary
@@ -149,6 +150,7 @@ class CliScanResult:
     not_prepared: "dict[str, int]" = field(default_factory=dict)
     # Optional detectors that were asked for and not used: (name, why), from the disclosure record.
     detector_gaps: tuple[tuple[str, str], ...] = ()
+    perturbation_gaps: tuple[tuple[str, str], ...] = ()
     # What a change scan was compared with, as it was asked for; ``None`` for any other scan.
     change_base: str | None = None
 
@@ -457,6 +459,7 @@ def to_cli_result(outcome: Any) -> CliScanResult:
     result, scan = outcome.result, outcome.scan
     summary = scan.summary
     egress = summary.egress if summary is not None else None
+    disclosed = _disclosed(outcome)
     return CliScanResult(
         scan_id=str(scan.id),
         status=str(result.status.value),
@@ -470,7 +473,8 @@ def to_cli_result(outcome: Any) -> CliScanResult:
         findings=_findings(outcome),
         llm_usage=_llm_usage(Path(outcome.state_dir), str(scan.id)),
         not_prepared=_not_prepared(getattr(result, "item_failures", ())),
-        detector_gaps=_detector_gaps(outcome),
+        detector_gaps=disclosed.detector_gaps(),
+        perturbation_gaps=disclosed.perturbation_gaps(),
         change_base=_change_base(outcome),
     )
 
@@ -487,20 +491,21 @@ def _not_prepared(failures: "Iterable[ItemFailure]") -> dict[str, int]:
     return dict(sorted(codes.items()))
 
 
-def _detector_gaps(outcome: Any) -> tuple[tuple[str, str], ...]:
-    """The optional detectors this scan asked for and did without, from its disclosure record."""
+def _disclosed(outcome: Any) -> "DisclosureRows":
+    """The scan's disclosure record: also what the settings asked for and the scan did without."""
+    from codekavach.core.models.disclosure import DisclosureRows  # noqa: PLC0415
+
     try:
-        from codekavach.core.models.disclosure import DisclosureRows  # noqa: PLC0415
         from codekavach.core.pipeline.keys import DISCLOSURE  # noqa: PLC0415
         from codekavach.core.store.artefacts import OnDiskArtefactStore  # noqa: PLC0415
         from codekavach.core.store.layout import StateLayout  # noqa: PLC0415
 
         store = OnDiskArtefactStore.open_existing(StateLayout(outcome.state_dir), outcome.scan.id)
         if not store.has(DISCLOSURE):
-            return ()
-        return store.get(DISCLOSURE, DisclosureRows).detector_gaps()
+            return DisclosureRows()
+        return store.get(DISCLOSURE, DisclosureRows)
     except Exception:  # noqa: BLE001 - the attestation states the same rows
-        return ()
+        return DisclosureRows()
 
 
 def _llm_usage(state_dir: Path, scan_id: str) -> "dict[str, Any] | None":
@@ -820,6 +825,12 @@ def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
             "detector_unavailable",
             f"the optional detector {name} was asked for (privacy.detect) and not used: {state}",
             hint="codekavach doctor --category privacy",
+        )
+    for name, payloads in result.perturbation_gaps:
+        out.warn(
+            "perturbation_not_applied",
+            f"privacy.perturb.{name} is on and does not know the language of {payloads} "
+            "payload(s); they keep the structure of the code",
         )
     if result.not_prepared:
         reasons = ", ".join(f"{code}: {count}" for code, count in result.not_prepared.items())

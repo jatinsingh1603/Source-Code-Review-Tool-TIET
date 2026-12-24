@@ -1,0 +1,1 @@
+Privacy: the optional structure changes of `privacy.perturb` now work for JavaScript, TypeScript, Java, C# and Go as well as Python, and two of them for C and C++. When one is on and does not know the language of a payload, the scan warns and the attestation counts the payloads that were sent without it.
