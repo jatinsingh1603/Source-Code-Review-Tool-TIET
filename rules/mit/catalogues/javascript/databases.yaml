@@ -8,6 +8,24 @@ sinks:
   - {id: javascript.sink.sql.sequelize-query, symbol: sequelize.Sequelize.query, arg: 0, context: sql, keys: [query], requires: [sequelize, sequelize-typescript]}
   - {id: javascript.sink.sql.sequelize-literal, symbol: sequelize.Sequelize.literal, arg: 0, context: sql, requires: [sequelize, sequelize-typescript]}
   - {id: javascript.sink.sql.typeorm-query, symbol: typeorm.DataSource.query, arg: 0, context: sql, requires: [typeorm]}
+  # the query builder: conditions are text or an object whose values are bound; the rest is text
+  - {id: javascript.sink.sql.typeorm-where, symbol: typeorm.SelectQueryBuilder.where, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-and-where, symbol: typeorm.SelectQueryBuilder.andWhere, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-or-where, symbol: typeorm.SelectQueryBuilder.orWhere, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-having, symbol: typeorm.SelectQueryBuilder.having, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-and-having, symbol: typeorm.SelectQueryBuilder.andHaving, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-or-having, symbol: typeorm.SelectQueryBuilder.orHaving, arg: 0, context: sql, text_only: true, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-select, symbol: typeorm.SelectQueryBuilder.select, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-add-select, symbol: typeorm.SelectQueryBuilder.addSelect, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-order-by, symbol: typeorm.SelectQueryBuilder.orderBy, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-add-order-by, symbol: typeorm.SelectQueryBuilder.addOrderBy, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-group-by, symbol: typeorm.SelectQueryBuilder.groupBy, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-add-group-by, symbol: typeorm.SelectQueryBuilder.addGroupBy, arg: 0, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-left-join, symbol: typeorm.SelectQueryBuilder.leftJoin, arg: 2, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-inner-join, symbol: typeorm.SelectQueryBuilder.innerJoin, arg: 2, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-left-join-and-select, symbol: typeorm.SelectQueryBuilder.leftJoinAndSelect, arg: 2, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-inner-join-and-select, symbol: typeorm.SelectQueryBuilder.innerJoinAndSelect, arg: 2, context: sql, requires: [typeorm]}
+  - {id: javascript.sink.sql.typeorm-raw, symbol: typeorm.Raw, arg: 0, context: sql, requires: [typeorm]}
   - {id: javascript.sink.sql.knex-raw, symbol: knex.Knex.raw, arg: 0, context: sql, requires: [knex, objection]}
   - {id: javascript.sink.sql.knex-where-raw, symbol: knex.Knex.whereRaw, arg: 0, context: sql, requires: [knex, objection]}
   - {id: javascript.sink.sql.knex-and-where-raw, symbol: knex.Knex.andWhereRaw, arg: 0, context: sql, requires: [knex, objection]}

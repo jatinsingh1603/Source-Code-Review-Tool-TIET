@@ -88,7 +88,7 @@ def test_the_stage_metadata_matches_the_pipeline_table() -> None:
     rules, aggregate = infos["analyse-rules"], infos["aggregate"]
     assert rules.requires == {keys.FILES, keys.SYMBOLS}
     assert rules.optional_requires == {keys.AST, keys.CALL_GRAPH}
-    assert rules.provides == {keys.CANDIDATES_RAW}
+    assert rules.provides == {keys.CANDIDATES_RAW, keys.RULES_COVERAGE}
     assert rules.category is StageCategory.ANALYSE
     assert rules.failure_policy is FailurePolicy.DEGRADE
     assert aggregate.requires == {keys.CANDIDATES_RAW}

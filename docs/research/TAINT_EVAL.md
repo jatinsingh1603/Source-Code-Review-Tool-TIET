@@ -53,15 +53,21 @@ the issue and are not part of this result.
 
 A flow through one of these is missed, so the absence of a taint finding is not a proof:
 
-* an override in a subclass when the code only names the base class, interface or abstract class (an
-  injected `Repository` that another class implements), Python properties, and a variable that can
-  hold objects of two classes (the first one counts);
+* an object that fits a TypeScript interface when its class does not say `implements`, Python
+  properties, and a variable that can hold objects of two classes (the first one counts);
 * methods of an object that a function builds and returns (`module.exports = () => ({ run() {} })`),
   `Object.assign(exports, ...)`, and names computed at run time;
 * the parameter of a callback that the library fills from an argument
   (`[value].forEach((item) => run(item))`), and what an inner function assigns to a variable of the
   function around it;
-* text given to a TypeORM query builder method such as `.where(text)`; `query` is covered.
+* the text that a callback returns to a TypeORM method (`Raw((alias) => ...)`,
+  `set({ a: () => ... })`), and a computed key of an object (`orderBy({ [name]: 'ASC' })`).
+
+A call on an object of which only an interface, an abstract class or a base class is declared is
+followed into every class of the project that implements or extends it, and into those that fit a
+Python `Protocol` by the names and parameters of its methods. Which of them runs is decided when the
+program is put together, so such a flow is marked uncertain. At most 32 implementations are
+followed for one call; with more, the call also counts as one of an unknown function.
 
 The other way round, these give a candidate that a reviewer has to dismiss: a value checked by its
 `typeof`, a value formatted by `pg-format`, a click option with a numeric type, and one entry of a

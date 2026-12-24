@@ -235,10 +235,15 @@ class IRParam(_IRModel):
 
 
 class IRClass(_IRModel):
-    """One class: its qualified name, the bases as written and the types its fields declare."""
+    """One class: its qualified name, the bases as written and the types its fields declare.
+
+    A TypeScript interface is one too: it has fields and no functions, and ``bases`` are the
+    interfaces it extends. ``implements`` are the interfaces a class says it implements.
+    """
 
     name: str = Field(max_length=1024)
     bases: tuple[str, ...] = ()
+    implements: tuple[str, ...] = ()
     fields: tuple[tuple[str, str], ...] = ()
 
 

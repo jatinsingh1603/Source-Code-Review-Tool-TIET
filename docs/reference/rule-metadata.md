@@ -137,7 +137,9 @@ give ``seeds.object`` too.
 A sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,
 ``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and
 ``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code
-(``$where``), so being text does not make it harmless. A sanitiser with ``binds`` is a method
+(``$where``), so being text does not make it harmless. With ``text_only`` an object literal is
+harmless as a whole, because the library binds its values, and only text is dangerous
+(``where("a = " + x)`` and not ``where({a: x})``). A sanitiser with ``binds`` is a method
 that passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only
 that argument. The
 ``covers`` of a source are the contexts in which the value is harmless as it arrives.
@@ -159,6 +161,7 @@ that argument. The
 | `keys` | `tuple[str, ...]` | no | For a sink that also takes an object, the only keys whose values are dangerous, such as `text`. |
 | `skip_keys` | `tuple[str, ...]` | no | Keys of an object argument, at any depth, whose values are harmless, such as `$eq`. |
 | `text_keys` | `tuple[str, ...]` | no | Keys of an object argument whose value is a script, such as `$where`. |
+| `text_only` | `bool` | no | True for a sink whose argument is dangerous as text and harmless as an object literal. |
 | `binds` | `bool` | no | True for a method that passes its arguments, or only `arg`, to the driver as bound values. |
 | `description` | `str` | no | What the entry is. |
 

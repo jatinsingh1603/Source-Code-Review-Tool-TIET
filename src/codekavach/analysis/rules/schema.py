@@ -123,6 +123,7 @@ FIELD_NOTES: Final[dict[str, str]] = {
     "CatalogueEntry.keys": "For a sink that also takes an object, the only keys whose values are dangerous, such as `text`.",
     "CatalogueEntry.skip_keys": "Keys of an object argument, at any depth, whose values are harmless, such as `$eq`.",
     "CatalogueEntry.text_keys": "Keys of an object argument whose value is a script, such as `$where`.",
+    "CatalogueEntry.text_only": "True for a sink whose argument is dangerous as text and harmless as an object literal.",
     "CatalogueEntry.binds": "True for a method that passes its arguments, or only `arg`, to the driver as bound values.",
     "CatalogueEntry.description": "What the entry is.",
     "EntrySeeds.params": "`none`, `path` (named in the route text), `first` (the request object), `after_first` or `all`.",

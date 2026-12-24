@@ -173,6 +173,15 @@ class TaintState:
         found = [facts for stored, facts in self.entries.values() if stored.related(place)]
         return merge(*found) if found else {}
 
+    def read_whole(self, place: Place) -> Facts:
+        """The facts of the value ``place`` itself, without those only a member of it holds."""
+        found = [
+            facts
+            for stored, facts in self.entries.values()
+            if stored.related(place) and len(stored.steps) <= len(place.steps)
+        ]
+        return merge(*found) if found else {}
+
     def read_without(self, place: Place, names: frozenset[str]) -> Facts:
         """The facts of ``place`` without what it holds below a member called one of ``names``."""
         depth = len(place.steps)

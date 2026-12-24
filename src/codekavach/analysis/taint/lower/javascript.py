@@ -58,7 +58,7 @@ from codekavach.core.models import Language
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolTable
 
-VERSION: Final = "6"
+VERSION: Final = "7"
 IDENTIFIERS: Final = frozenset({"identifier", "shorthand_property_identifier"})
 FUNCTION_TYPES: Final = frozenset(
     {
@@ -76,7 +76,6 @@ TRIVIA: Final = frozenset(
         "comment",
         "import_statement",
         "empty_statement",
-        "interface_declaration",
         "type_alias_declaration",
         "enum_declaration",
     }
@@ -391,6 +390,7 @@ class _Lowerer:
             "generator_function_declaration": self.defer_function,
             "class_declaration": self.class_declaration,
             "abstract_class_declaration": self.class_declaration,
+            "interface_declaration": self.interface_declaration,
             "export_statement": self.export_statement,
             "labeled_statement": lambda n: self.statements(n.named_children[1:]),
         }.get(kind)
@@ -439,8 +439,37 @@ class _Lowerer:
                     fields.append((name, declared))
             decorators.clear()
         self.ctx.classes[qualname] = IRClass(
-            name=qualname, bases=self.class_bases(node), fields=tuple(fields)
+            name=qualname,
+            bases=self.class_bases(node),
+            implements=self.class_interfaces(node),
+            fields=tuple(fields),
         )
+
+    def interface_declaration(self, node: Node) -> None:
+        """Register an interface: what it extends and the declared types of its fields."""
+        name = self.ctx.text(node.child_by_field_name("name"))
+        qualname = (f"{self.scope}.{name}" if self.scope else name)[:MAX_NAME]
+        extended = next((c for c in node.named_children if c.type == "extends_type_clause"), None)
+        body = node.child_by_field_name("body")
+        fields = [
+            (self.ctx.text(member.child_by_field_name("name")), declared)
+            for member in (body.named_children if body is not None else ())
+            if member.type == "property_signature"
+            and (declared := self.annotation(member.child_by_field_name("type"))) is not None
+        ]
+        described = IRClass(
+            name=qualname,
+            bases=tuple(self.ctx.text(n) for n in extended.named_children) if extended else (),
+            fields=tuple(fields),
+        )
+        self.ctx.classes.setdefault(qualname, described)  # a class may have the same name
+
+    def class_interfaces(self, node: Node) -> tuple[str, ...]:
+        """The interfaces a TypeScript class says it implements, as written."""
+        heritage = next((c for c in node.named_children if c.type == "class_heritage"), None)
+        found = heritage.named_children if heritage is not None else ()
+        clause = next((c for c in found if c.type == "implements_clause"), None)
+        return () if clause is None else tuple(self.ctx.text(n) for n in clause.named_children)
 
     def class_bases(self, node: Node) -> tuple[str, ...]:
         """What the class extends, as written; interfaces have no code to inherit."""

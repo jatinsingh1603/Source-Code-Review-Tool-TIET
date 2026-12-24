@@ -19,7 +19,7 @@ unchanged are read back instead of computed (``cache.summary_key``).
 """
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from codekavach.analysis.taint.cache import SUMMARY_NAMESPACE, SummaryBundle, summary_key
 from codekavach.analysis.taint.catalogue import Binding
@@ -50,9 +50,8 @@ def call_graph(index: ProjectIndex) -> dict[FunctionKey, set[FunctionKey]]:
     for (path, qual), function in index.functions.items():
         targets = graph.setdefault((path, qual), set())
         for call in calls_of(function):
-            target = index.target(call, path, function)
-            if target is not None and target.key in index.functions:
-                targets.add(target.key)
+            found = index.targets(call, path, function).found
+            targets.update(target.key for target in found if target.key in index.functions)
     return graph
 
 
@@ -109,12 +108,22 @@ def make_lookup(
     """The callee-summary lookup for calls made in the file ``path``."""
 
     def lookup(call: Call, function: IRFunction) -> CalleeSummary | None:
-        target = index.target(call, path, function)
-        summary = None if target is None else summaries.get(target.key)
-        if target is None or summary is None:
+        targets = index.targets(call, path, function)
+        found = [
+            CalleeSummary(
+                summary,
+                target.offset,
+                target.receiver,
+                inner=target.key[0] == path and target.key[1].startswith(f"{function.qualname}."),
+                certain=target.certain,
+            )
+            for target in targets.found
+            if (summary := summaries.get(target.key)) is not None
+        ]
+        if not found:
             return None
-        inner = target.key[0] == path and target.key[1].startswith(f"{function.qualname}.")
-        return CalleeSummary(summary, target.offset, target.receiver, inner=inner)
+        partial = not targets.complete or len(found) < len(targets.found)
+        return replace(found[0], others=tuple(found[1:]), partial=partial)
 
     return lookup
 
@@ -130,11 +139,11 @@ def _call_keys(
     found: list[str] = []
     for path, qual in component:
         for number, call in enumerate(calls_of(index.functions[(path, qual)])):
-            target = index.target(call, path, index.functions[(path, qual)])
-            if target is not None:
+            for target in index.targets(call, path, index.functions[(path, qual)]).found:
                 place, name = target.key
                 key = keys.get(target.key, "")
-                found.append(f"{qual}#{number}={place}:{name}:{target.offset}:{key}")
+                sure = "" if target.certain else "?"
+                found.append(f"{qual}#{number}={place}:{name}:{target.offset}:{sure}{key}")
     return found
 
 

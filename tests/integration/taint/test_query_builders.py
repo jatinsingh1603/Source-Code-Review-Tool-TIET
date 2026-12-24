@@ -23,6 +23,8 @@ PRISMA = (
     "import { Prisma, PrismaClient } from '@prisma/client';\nconst prisma = new PrismaClient();\n"
 )
 TYPEORM = "import { DataSource } from 'typeorm';\nconst source = new DataSource({});\n"
+BUILDER = "source.getRepository(User).createQueryBuilder('u')"
+TEXT = '"u.a = \'" + req.query.q + "\'"'
 MONGO = "const { MongoClient, ObjectId } = require('mongodb');\n"
 MONGOOSE = "const mongoose = require('mongoose');\nconst User = mongoose.model('User');\n"
 ALCHEMY = "from sqlalchemy import select, text, update\nfrom sqlalchemy.orm import Session\n"
@@ -32,6 +34,10 @@ DJANGO = "from django.db.models.expressions import RawSQL\nfrom shop.models impo
 
 def node(head: str, body: str) -> dict[str, str]:
     return {"main.js": f"{head}async function show(req, res) {{\n  {body}\n}}\n"}
+
+
+def builder(body: str) -> dict[str, str]:
+    return node(TYPEORM, body)
 
 
 def python(head: str, body: str, signature: str = "db: Session") -> dict[str, str]:
@@ -71,6 +77,52 @@ RAW: dict[str, tuple[str, dict[str, str]]] = {
         node(PRISMA, "await prisma.$queryRaw`select ${Prisma.raw(req.query.q)}`;"),
     ),
     "typeorm_query": (SQL, node(TYPEORM, f"await source.query({CONCAT});")),
+    "typeorm_where": (SQL, builder(f"{BUILDER}.where({TEXT}).getMany();")),
+    "typeorm_and_where_template": (SQL, builder(f"{BUILDER}.andWhere(`u.a = ${{req.query.q}}`);")),
+    "typeorm_where_in_a_variable": (
+        SQL,
+        builder(f"const cond = {TEXT};\n  await {BUILDER}.where(cond).getMany();"),
+    ),
+    "typeorm_where_value_itself": (SQL, builder(f"{BUILDER}.where(req.query.filter);")),
+    "typeorm_where_either_of_two": (
+        SQL,
+        builder(f"{BUILDER}.where(req.query.q ? {TEXT} : {{ a: 1 }});"),
+    ),
+    "typeorm_where_joined_conditions": (
+        SQL,
+        builder(
+            f"const parts = [];\n  parts.push({TEXT});\n"
+            f"  await {BUILDER}.where(parts.join(' AND ')).getMany();"
+        ),
+    ),
+    "typeorm_having": (SQL, builder(f"{BUILDER}.having('count > ' + req.query.q);")),
+    "typeorm_order_by": (SQL, builder(f"{BUILDER}.orderBy('u.' + req.query.q);")),
+    "typeorm_select_list": (SQL, builder(f"{BUILDER}.select(['u.id', 'u.' + req.query.q]);")),
+    "typeorm_join_condition": (
+        SQL,
+        builder(f"{BUILDER}.leftJoin('u.photos', 'p', 'p.a = ' + req.query.q);"),
+    ),
+    "typeorm_raw_operator": (
+        SQL,
+        node(
+            "import { Raw } from 'typeorm';\n",
+            "await repo.find({ where: { a: Raw('x = ' + req.query.q) } });",
+        ),
+    ),
+    "typeorm_where_text_through_a_repository": (
+        SQL,
+        {
+            **node("const { search } = require('./repo');\n", f"return search({TEXT});"),
+            "repo.js": f"{TYPEORM}exports.search = (cond) => {BUILDER}.where(cond);\n",
+        },
+    ),
+    "typeorm_where_member_through_a_repository": (
+        SQL,
+        {
+            **node("const { search } = require('./repo');\n", "return search({ a: req.query.q });"),
+            "repo.js": f"{TYPEORM}exports.search = (c) => {BUILDER}.where(`u.a = ${{c.a}}`);\n",
+        },
+    ),
     "wrapper_of_the_project": (
         SQL,
         {
@@ -211,6 +263,22 @@ CLEAN: dict[str, dict[str, str]] = {
     "prisma_unsafe_values": node(PRISMA, "await prisma.$queryRawUnsafe('select $1', req.query.q);"),
     "prisma_where": node(PRISMA, "await prisma.user.findMany({ where: { a: req.query.q } });"),
     "typeorm_parameters": node(TYPEORM, "await source.query('select $1', [req.query.q]);"),
+    "typeorm_where_object": builder(f"{BUILDER}.where({{ a: req.query.q }}).getMany();"),
+    "typeorm_where_objects": builder(f"{BUILDER}.where([{{ a: req.query.q }}, {{ b: 1 }}]);"),
+    "typeorm_where_object_in_a_variable": builder(
+        "const cond = { a: req.query.q };\n  cond.b = req.query.b;\n"
+        f"  await {BUILDER}.where(cond);"
+    ),
+    "typeorm_where_operator": builder(f"{BUILDER}.where({{ a: Like(`%${{req.query.q}}%`) }});"),
+    "typeorm_where_parameters": builder(
+        f"{BUILDER}.where('u.a = :q', {{ q: req.query.q }}).andWhere('u.b = 1').getMany();"
+    ),
+    "typeorm_where_object_through_repositories": {
+        **node("const { search } = require('./svc');\n", "return search({ a: req.query.q });"),
+        "svc.js": "const repo = require('./repo');\nexports.search = (c) => repo.search(c);\n",
+        "repo.js": f"{TYPEORM}exports.search = (c) => {BUILDER}.where(c);\n",
+    },
+    "where_of_another_library": node(KNEX, "await knex('t').where('a', req.query.q);"),
     "typeorm_where_in_a_project_with_mongo": node(
         TYPEORM + MONGO, "await repo.findOne({ where: { a: req.body.a } });"
     ),

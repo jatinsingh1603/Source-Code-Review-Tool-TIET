@@ -12,12 +12,17 @@ no types:
   ``self`` and ``this`` in a method; ``super``;
 * *methods*: looked up in the class, then in its project base classes.
 
+When the class of an object is only declared (an annotation, an injected field, ``self``), a
+subclass can be in its place. The methods the project's subclasses define, and those of the classes
+that implement a TypeScript interface or fit a Python ``Protocol``, are then further, uncertain
+targets of the call. Of an object the code constructs in sight, the class is known.
+
 A call that none of this settles has no target and is an unknown callee for the propagation. Not
-followed: values stored in containers, an override in a subclass of the declared type, members of
-an object a function builds and returns, and names computed at run time. A variable that is given
-objects of two classes counts as the first of them. An inner function or callback sees the
-variables of the function around it as they are where it is written and where it is called by its
-name; what it assigns to them is not seen outside.
+followed: values stored in containers, an object that fits a TypeScript interface without naming
+it, members of an object a function builds and returns, and names computed at run time. A variable
+that is given objects of two classes counts as the first of them. An inner function or callback
+sees the variables of the function around it as they are where it is written and where it is called
+by its name; what it assigns to them is not seen outside.
 
 A module name matches a file on whole path segments only: ``app.svc`` is ``app/svc.py`` or
 ``src/app/svc.py`` but not ``myapp/svc.py``. When several files match, the one closest to the
@@ -57,6 +62,9 @@ MAX_ALIASES: Final = 5  # most names followed to settle one annotation
 MAX_NESTING: Final = 16  # most functions whose local types depend on one another
 CLASS_METHODS: Final = frozenset({"__new__", "__init_subclass__", "__class_getitem__"})
 MAX_NAMES: Final = 96  # most names followed to settle one call
+MAX_OVERRIDES: Final = 32
+"""Most implementations one call is taken to run; with more, it also counts as unknown."""
+PROTOCOL: Final = "Protocol"
 EXPORTS: Final[Parts] = ("module", "exports")
 CONSTRUCTORS: Final = {"python": "__init__"}
 ENUMERATIONS: Final = frozenset({"Enum", "StrEnum", "IntEnum", "TextChoices", "IntegerChoices"})
@@ -80,6 +88,7 @@ class Entity:
     path: str
     name: str = ""
     via: Literal["", "class", "instance"] = ""  # how a method was reached
+    declared: bool = False  # only the declared class is known: the object may be of a subclass
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,11 +98,24 @@ class CallTarget:
     ``offset`` is the index of the parameter the first argument binds (1 when the receiver is
     passed as ``self``) and ``receiver`` the caller's place for the object whose attributes the
     callee reads and writes, which for a constructor is the variable that gets the new object.
+    ``certain`` is false for a method of a subclass that may be the one that runs.
     """
 
     key: FunctionKey
     offset: int = 0
     receiver: Place | None = None
+    certain: bool = True
+
+
+@dataclass(frozen=True, slots=True)
+class CallTargets:
+    """Every project function a call may run, the one the declared class names first.
+
+    ``complete`` is false when there are more implementations than ``MAX_OVERRIDES``.
+    """
+
+    found: tuple[CallTarget, ...] = ()
+    complete: bool = True
 
 
 @dataclass(slots=True)
@@ -167,7 +189,8 @@ class ProjectIndex:
     _imports: dict[str, dict[str, IRImport]] = field(default_factory=dict)
     _stars: dict[str, list[IRImport]] = field(default_factory=dict)
     _bindings: dict[str, dict[str, str]] = field(default_factory=dict)
-    _targets: dict[str, dict[tuple[str, int, int, str], CallTarget]] = field(default_factory=dict)
+    _targets: dict[str, dict[tuple[str, int, int, str], CallTargets]] = field(default_factory=dict)
+    _subclasses: dict[FunctionKey, list[FunctionKey]] | None = None
     _types: dict[FunctionKey, _Types] = field(default_factory=dict)
     _members: dict[FunctionKey, list[str]] = field(default_factory=dict)
     _lineages: dict[FunctionKey, list[tuple[str, IRClass]]] = field(default_factory=dict)
@@ -179,6 +202,7 @@ class ProjectIndex:
         path = module.path
         self.modules[path] = module
         self._js_modules.clear()
+        self._subclasses = None
         for function in module.functions:
             known = self.functions.get((path, function.qualname))
             if known is None or _is_overload(known):  # typing.overload: the last one has the body
@@ -201,15 +225,45 @@ class ProjectIndex:
 
     def target(self, call: Call, path: str, function: IRFunction) -> CallTarget | None:
         """The project function ``call`` runs in ``function`` of ``path``, if it can be told."""
+        found = self.targets(call, path, function).found
+        return found[0] if found and found[0].certain else None
+
+    def targets(self, call: Call, path: str, function: IRFunction) -> CallTargets:
+        """The project functions ``call`` may run, those of subclasses included."""
         known = self._targets.get(path)
         if known is None:
             known = self._targets[path] = {}
             for caller in self.modules[path].functions:
                 for item in calls_of(caller):
-                    found = self._target(item, path, caller)
-                    if found is not None:
-                        known[_site(item, caller)] = found
-        return known.get(_site(call, function))
+                    first = self._target(item, path, caller)
+                    others = self._overriding(item, path, caller, first)
+                    found = (*(() if first is None else (first,)), *others)
+                    if found:
+                        kept = found[: MAX_OVERRIDES + 1]
+                        known[_site(item, caller)] = CallTargets(kept, len(kept) == len(found))
+        return known.get(_site(call, function), CallTargets())
+
+    def _overriding(
+        self, call: Call, path: str, function: IRFunction, first: CallTarget | None
+    ) -> Iterable[CallTarget]:
+        """The methods that run instead of ``first`` when the object is of a subclass."""
+        owner = parts_of(call.receiver) if call.receiver is not None else None
+        method = names_in(call.callee.text.rpartition(".")[2]) if owner is not None else None
+        if owner is None or method is None or call.receiver is None or call.defines is not None:
+            return
+        entity = self.resolve(owner, path, function)
+        if entity is None or not entity.declared or entity.kind not in {"class", "instance"}:
+            return
+        if self._is_super(call.receiver, path, function):
+            return
+        seen = {None if first is None else first.key}
+        for where, name in self.subclasses(entity.path, entity.name):
+            found = self.method(where, name, method[0])
+            if found is None or (found.path, found.name) in seen:
+                continue
+            seen.add((found.path, found.name))
+            via: Literal["class", "instance"] = "class" if entity.kind == "class" else "instance"
+            yield replace(self._bound(replace(found, via=via), call.receiver, path), certain=False)
 
     def _target(  # noqa: PLR0911 - one return per kind of callee
         self, call: Call, path: str, function: IRFunction
@@ -237,14 +291,19 @@ class ProjectIndex:
         key = (entity.path, entity.name)
         if constructs:  # a constructor function: ``this`` is the new object
             return CallTarget(key, 0, call.result)
-        callee = self.functions[key]
         receiver = call.receiver if entity.via == "instance" else None
         if receiver is None and entity.via == "instance":
             receiver = _place_of(written)  # ``job(value)`` runs ``job.__call__``
         if receiver is not None and self._is_super(receiver, path, function):
             own = receiver_name(function, self.modules[path].language)
             receiver = Place(base=own) if own else None
-        if not python:
+        return self._bound(entity, receiver, path)
+
+    def _bound(self, entity: Entity, receiver: Place | None, path: str) -> CallTarget:
+        """The call of the function ``entity`` in ``path`` on the object ``receiver``."""
+        key = (entity.path, entity.name)
+        callee = self.functions[key]
+        if self.modules[path].language != "python":
             return CallTarget(key, 0, receiver)
         if callee.method_of is None or "staticmethod" in callee.decorators:
             return CallTarget(key)
@@ -308,7 +367,7 @@ class ProjectIndex:
         language = self.modules[path].language
         if function.method_of is not None and head == receiver_name(function, language):
             kind: Literal["class", "instance"] = "class" if _of_class(function) else "instance"
-            return self._walk(Entity(kind, path, function.method_of), rest, seen)
+            return self._walk(Entity(kind, path, function.method_of, declared=True), rest, seen)
         if head in function.params:
             return None  # a parameter hides a definition of the same name
         nested = f"{function.qualname}.{head}"
@@ -431,13 +490,66 @@ class ProjectIndex:
         return found
 
     def _bases(self, path: str, item: IRClass) -> list[Entity]:
+        """The project classes and interfaces ``item`` extends or implements."""
         found = []
-        for text in item.bases:
+        for text in (*item.bases, *item.implements):
             names = names_in(text.partition("[")[0].partition("<")[0])
             entity = None if names is None else self._in_module(names, path, set())
             if entity is not None and entity.kind == "class":
                 found.append(entity)
         return found
+
+    def _narrows(self, made: Entity, declared: Entity) -> bool:
+        """Whether an object made in sight says more than the class its variable declares."""
+        below = self.subclasses(declared.path, declared.name)
+        return not made.declared and (made.path, made.name) in below
+
+    def subclasses(self, path: str, name: str) -> list[FunctionKey]:
+        """Every project class below the class or interface ``name``, the nearest first."""
+        if self._subclasses is None:
+            self._subclasses = {}
+            for where, classes in self._classes.items():
+                for item in classes.values():
+                    for base in self._bases(where, item):
+                        below = self._subclasses.setdefault((base.path, base.name), [])
+                        below.append((where, item.name))
+            for where, classes in self._classes.items():
+                for item in classes.values():
+                    if any(base.partition("[")[0].endswith(PROTOCOL) for base in item.bases):
+                        self._subclasses.setdefault((where, item.name), []).extend(
+                            self._fitting(where, item)
+                        )
+        found: dict[FunctionKey, None] = {}
+        pending = [(path, name)]
+        while pending:
+            for key in sorted(self._subclasses.get(pending.pop(0), ())):
+                if key not in found and key != (path, name):
+                    found[key] = None
+                    pending.append(key)
+        return list(found)
+
+    def _fitting(self, path: str, protocol: IRClass) -> list[FunctionKey]:
+        """The classes with every method of a Python ``Protocol``, with the same parameters."""
+        wanted = [
+            (function.name, function.params)
+            for qualname in self._members.get((path, protocol.name), ())
+            if (function := self.functions[(path, qualname)]).name != "__init__"
+        ]
+
+        def fits(where: str, name: str) -> bool:
+            for method, params in wanted:
+                own = self.method(where, name, method)
+                if own is None or self.functions[(own.path, own.name)].params != params:
+                    return False
+            return True
+
+        return [
+            (where, item.name)
+            for where, classes in self._classes.items()
+            if wanted and self.modules[where].language == "python"
+            for item in classes.values()
+            if (where, item.name) != (path, protocol.name) and fits(where, item.name)
+        ]
 
     def _base(self, path: str, name: str) -> Entity | None:
         item = self._classes[path].get(name)
@@ -487,7 +599,7 @@ class ProjectIndex:
             names = names_in(text)
             entity = None if names is None else self._in_module(names, path, seen)
             if entity is not None and entity.kind == "class":
-                return Entity("instance", entity.path, entity.name)
+                return Entity("instance", entity.path, entity.name, declared=True)
         return None
 
     def annotation(self, written: str, path: str) -> str:
@@ -577,7 +689,9 @@ class ProjectIndex:
                 elif isinstance(stmt, Call) and stmt.result is not None:
                     made = self._made(stmt, path, function)
                     if made is not None:
-                        types.entities.setdefault(stmt.result.text, made)
+                        known = types.entities.get(stmt.result.text)
+                        if known is None or (known.declared and self._narrows(made, known)):
+                            types.entities[stmt.result.text] = made
 
     def _made(self, call: Call, path: str, function: IRFunction) -> Entity | None:
         """What ``call`` returns: a new object, a module or a value of an annotated type."""

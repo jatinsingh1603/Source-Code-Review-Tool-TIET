@@ -124,6 +124,9 @@ class CalleeSummary:
     offset: int = 0  # the parameter the first positional argument binds
     receiver: Place | None = None  # the caller's place for the object the callee works on
     inner: bool = False  # written inside the calling function, so it sees its variables
+    certain: bool = True  # false for a method of a subclass that may be the one that runs
+    others: "tuple[CalleeSummary, ...]" = ()  # the same call when the object is of a subclass
+    partial: bool = False  # the call can also run a function that has no summary
 
 
 SummaryLookup = Callable[[Call, IRFunction], CalleeSummary | None]
@@ -170,6 +173,7 @@ class FlowWitness:
     depth: int = 0
     sink_symbol: str | None = None
     entry: tuple[str, int] | None = None  # the kind and line of the entry point it starts in
+    direct: bool = False  # the sink takes only text and gets a parameter of the function as it is
 
     @property
     def sort_key(self) -> tuple[int, int, str]:
@@ -585,7 +589,7 @@ def _call(run: _Run, call: Call, state: TaintState, *, record: bool) -> None:
     elif summary is not None:
         if call.result is not None and summary.receiver == call.result:
             state.write(call.result, {})  # a new object holds only what the constructor stores
-        result = _apply_summary(run, call, summary, args, kwargs, state, record=record)
+        result = _apply_all(run, call, summary, receiver, args, kwargs, state, record=record)
         if call.result is not None and summary.receiver == call.result:
             state.add(call.result, result)
             return
@@ -737,6 +741,28 @@ def _captured(run: _Run, name: str, location: Location, state: TaintState) -> Fa
     return facts
 
 
+def _apply_all(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run,
+    call: Call,
+    callee: CalleeSummary,
+    receiver: Facts,
+    args: list[Facts],
+    kwargs: list[tuple[str, Facts]],
+    state: TaintState,
+    *,
+    record: bool,
+) -> Facts:
+    """The result facts of a call that may run ``callee`` or what a subclass has in its place."""
+    results = [
+        _apply_summary(run, call, one, args, kwargs, state, record=record)
+        for one in (callee, *callee.others)
+    ]
+    if callee.partial:
+        inputs = merge(receiver, *args, *(facts for _, facts in kwargs))
+        results.append(_result(run, call, last_segment(call.callee.text), inputs))
+    return merge(*results)
+
+
 def _apply_summary(  # noqa: PLR0917
     run: _Run,
     call: Call,
@@ -758,13 +784,17 @@ def _apply_summary(  # noqa: PLR0917
             where = f"{call.location.start_line}:{call.location.start_col}"
             if reach.attribute is None:
                 facts, entered = by_index.get(reach.param, {}), f"{note} arg {reach.param}"
+                direct = False
+                if reach.direct and facts:
+                    facts, direct = _text_argument(run, call, callee, reach.param, facts, state)
                 if reach.param >= len(summary.params):
                     entered = note if call.defines is not None else f"{note} from around it"
                     where = "inner"  # the same value: where it is written and where it is called
             else:
                 facts, entered = held.get(reach.attribute, {}), f"{note} via its object"
+                direct = False
             if facts and reach.depth + 1 <= run.max_depth:
-                _record_reach(run, call, facts, reach, entered, where)
+                _record_reach(run, call, facts, reach, entered, where, callee.certain, direct)
     result: Facts = {}
     for index in sorted(summary.param_to_return):
         facts = by_index.get(index, {})
@@ -773,14 +803,15 @@ def _apply_summary(  # noqa: PLR0917
         stepped = with_step(
             facts,
             Step(TaintRole.PROPAGATOR, call.location, note),
-            uncertain=summary.degraded or index in summary.unsure_returns,
+            uncertain=summary.degraded or index in summary.unsure_returns or not callee.certain,
         )
         cleared = frozenset(ctx for i, ctx in summary.sanitises if i == index)
         result = merge(result, with_cleared(stepped, cleared) if cleared else stepped)
     for source in summary.sources:
-        found = _summary_source(call, source.label, source.cleared, certain=source.certain)
+        sure = source.certain and callee.certain
+        found = _summary_source(call, source.label, source.cleared, certain=sure)
         result = merge(result, found)
-    _apply_param_to_param(run, call, summary, by_index, callee.offset, state, note)
+    _apply_param_to_param(run, call, callee, by_index, state, note)
     return merge(result, _apply_attributes(run, call, callee, by_index, held, state, note))
 
 
@@ -796,7 +827,14 @@ def _summary_source(
 
 
 def _record_reach(  # noqa: PLR0917 - the pieces of one flow
-    run: _Run, call: Call, facts: Facts, reach: "SinkReach", entered: str, where: str
+    run: _Run,
+    call: Call,
+    facts: Facts,
+    reach: "SinkReach",
+    entered: str,
+    where: str,
+    certain: bool,
+    direct: bool,
 ) -> None:
     """Record a flow for every tainted origin that reaches a sink inside the callee, once."""
     for origin, fact in sorted(facts.items()):
@@ -820,11 +858,12 @@ def _record_reach(  # noqa: PLR0917 - the pieces of one flow
                 sink_location=reach.location,
                 sink_callee=reach.callee,
                 arg_index=reach.arg_index,
-                uncertain=fact.uncertain or reach.uncertain,
+                uncertain=fact.uncertain or reach.uncertain or not certain,
                 guards=fact.guards,
                 covered=frozenset().union(*(st.covers for st in steps)),
                 depth=reach.depth + 1,
                 sink_symbol=reach.symbol,
+                direct=direct,
             )
         )
 
@@ -855,7 +894,7 @@ def _apply_attributes(  # noqa: PLR0917 - the pieces of one call site
         return returned
     for flow in callee.summary.attribute_flows:
         if flow.label:
-            facts = _summary_source(call, flow.label)
+            facts = _summary_source(call, flow.label, certain=callee.certain)
         else:
             facts = held.get(flow.attribute, {}) if flow.attribute else by_index.get(flow.param, {})
         if not facts:
@@ -865,7 +904,7 @@ def _apply_attributes(  # noqa: PLR0917 - the pieces of one call site
             with_step(
                 facts,
                 Step(TaintRole.PROPAGATOR, call.location, action),
-                uncertain=flow.uncertain or callee.summary.degraded,
+                uncertain=flow.uncertain or callee.summary.degraded or not callee.certain,
             ),
             frozenset(flow.cleared),
         )
@@ -880,16 +919,16 @@ def _apply_attributes(  # noqa: PLR0917 - the pieces of one call site
 def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
     run: _Run,
     call: Call,
-    summary: "FunctionSummary",
+    callee: CalleeSummary,
     by_index: dict[int, Facts],
-    offset: int,
     state: TaintState,
     note: str,
 ) -> None:
     """A callee that stores one argument into another taints the argument expression's place."""
+    summary = callee.summary
     for source_index, target_index in sorted(summary.param_to_param):
         facts = by_index.get(source_index, {})
-        position = summary.position_of(target_index) - offset
+        position = summary.position_of(target_index) - callee.offset
         if not facts or not 0 <= position < len(call.args):
             continue
         target = call.args[position]
@@ -897,7 +936,7 @@ def _apply_param_to_param(  # noqa: PLR0917 - the pieces of one call site
             stepped = with_step(
                 facts,
                 Step(TaintRole.PROPAGATOR, call.location, f"{note} stores arg {source_index}"),
-                uncertain=summary.degraded,
+                uncertain=summary.degraded or not callee.certain,
             )
             state.write(target.extend(ANY_INDEX, run.settings.max_access_path), stepped)
 
@@ -925,7 +964,11 @@ def _record(
                 if key in run.seen:
                     continue
                 run.seen.add(key)
-                run.flows.append(_flow(origin, fact, sink, call, index))
+                flow = _flow(origin, fact, sink, call, index)
+                passed = (
+                    sink.entry.text_only and index >= 0 and _is_parameter(run, call.args[index])
+                )
+                run.flows.append(replace(flow, direct=True) if passed else flow)
 
 
 def _sink_inputs(  # noqa: PLR0917 - the pieces of one call site
@@ -946,9 +989,38 @@ def _sink_inputs(  # noqa: PLR0917 - the pieces of one call site
     if sink.arg >= len(args):
         return named
     facts = args[sink.arg]
-    if facts and (entry.keys or entry.skip_keys):
+    if facts and entry.text_only:
+        facts = _text_of(run, call.args[sink.arg], call.location, state)
+    elif facts and (entry.keys or entry.skip_keys):
         facts = _part_of(run, call.args[sink.arg], entry, call.location, state)
     return [(sink.arg, facts), *named]
+
+
+def _is_parameter(run: _Run, value: Expr) -> bool:
+    return isinstance(value, Place) and not value.steps and value.base in run.function.params
+
+
+def _text_of(run: _Run, value: Expr, location: Location, state: TaintState) -> Facts:
+    """The facts of ``value`` when only text in it counts: no member of an object does."""
+    if isinstance(value, Op) and value.operator == "object":
+        return {}
+    if isinstance(value, Op) and value.style in {"bool", "collection"}:  # either side, or each one
+        return merge(*(_text_of(run, item, location, state) for item in value.operands))
+    if not isinstance(value, Place) or _source_of(run, value) is not None:
+        return _eval(run, value, location, state)
+    return state.read_whole(value)
+
+
+def _text_argument(  # noqa: PLR0917 - the pieces of one call site
+    run: _Run, call: Call, callee: CalleeSummary, index: int, facts: Facts, state: TaintState
+) -> tuple[Facts, bool]:
+    """What parameter ``index`` gets as text, and whether that is a parameter of the caller."""
+    for position, value in enumerate(call.args, callee.offset):
+        if isinstance(value, Op) and value.operator in UNPACKED:
+            break  # which argument it is cannot be told
+        if (index, None) in callee.summary.bound_by(position):
+            return _text_of(run, value, call.location, state), _is_parameter(run, value)
+    return facts, False
 
 
 def _part_of(

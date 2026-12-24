@@ -1,0 +1,1 @@
+SQL text given to the TypeORM query builder (`where`, `having`, `select`, `orderBy`, `groupBy`, a join condition, `Raw`) is reported when it holds outside data; an object such as `where({ a: value })` is not. A catalogue sink says this with `text_only`.

@@ -42,7 +42,7 @@ from codekavach.analysis.taint.strings import callee_label
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Location
 
-SUMMARY_VERSION: Final = "7"
+SUMMARY_VERSION: Final = "8"
 MAX_REACHES: Final = 32
 MAX_WIDENED_REACHES: Final = 256
 """Most parameter-to-sink relations of a widened summary: a guess names more than a measurement."""
@@ -67,6 +67,7 @@ class SinkReach:
     depth: int = 0
     symbol: str | None = None
     attribute: str | None = None
+    direct: bool = False  # the sink takes only text and gets the parameter as the caller gave it
 
     @property
     def key(self) -> str:
@@ -207,10 +208,11 @@ def _attributes_read(
                 if place.base == receiver and place.steps and place.steps[0].startswith("."):
                     found.add(place.steps[0][1:])
             callee = lookup(stmt, function) if lookup and isinstance(stmt, Call) else None
-            if callee is None or callee.receiver is None or callee.receiver.base != receiver:
-                continue
-            if not callee.receiver.steps:  # self.other(): it reads attributes of the same object
-                summary = callee.summary
+            for one in (callee, *callee.others) if callee is not None else ():
+                if one.receiver is None or one.receiver.base != receiver or one.receiver.steps:
+                    continue
+                # self.other(): it reads attributes of the same object
+                summary = one.summary
                 found.update(reach.attribute for reach in summary.param_to_sink if reach.attribute)
                 found.update(flow.attribute for flow in summary.attribute_flows if flow.attribute)
     return sorted(found)
@@ -309,6 +311,7 @@ def _reach_of(flow: FlowWitness, function: IRFunction) -> SinkReach | None:
         uncertain=flow.uncertain,
         depth=flow.depth,
         symbol=flow.sink_symbol or function.qualname,
+        direct=flow.direct,
     )
 
 
