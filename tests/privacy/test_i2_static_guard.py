@@ -10,6 +10,7 @@ from tests.privacy._i2_guard import (
     LLM_EXPOSE_ALLOWLIST,
     LLM_FILE_IO_ALLOWLIST,
     LLM_NEUTRAL_ALLOWLIST,
+    LLM_TEXT_FREE_MODELS,
     Violation,
     Zone,
     find_i2_violations,
@@ -53,6 +54,32 @@ def test_allowed_names() -> None:
     assert not forbidden & allowed
     assert set(LLM_NEUTRAL_ALLOWLIST) <= allowed
     assert all(reason.strip() for reason in LLM_NEUTRAL_ALLOWLIST.values())
+
+
+def _free_text(schema: object, path: str = "") -> list[str]:
+    """Where a JSON schema accepts any string: no enum, constant or pattern limits it."""
+    if isinstance(schema, list):
+        return [hit for i, item in enumerate(schema) for hit in _free_text(item, f"{path}/{i}")]
+    if not isinstance(schema, dict):
+        return []
+    limited = {"enum", "const", "pattern"} & schema.keys()
+    own = [path] if schema.get("type") == "string" and not limited else []
+    return own + [hit for key, item in schema.items() for hit in _free_text(item, f"{path}/{key}")]
+
+
+@pytest.mark.parametrize("name", LLM_TEXT_FREE_MODELS)
+def test_a_model_allowed_as_text_free_has_no_free_text(name: str) -> None:
+    model = model_namespace()[name]
+    assert isinstance(model, type)
+    assert issubclass(model, KavachModel)
+    assert _free_text(model.model_json_schema()) == []
+
+
+def test_the_free_text_check_finds_a_plain_string() -> None:
+    class Leaky(KavachModel):
+        note: str | None = None
+
+    assert _free_text(Leaky.model_json_schema())
 
 
 def test_raw_names() -> None:

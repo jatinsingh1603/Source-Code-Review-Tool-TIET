@@ -67,8 +67,16 @@ LLM_NEUTRAL_ALLOWLIST: Mapping[str, str] = {
     "UntrustedText": "a str type that cleans provider answers; it carries no client input",
     "ReviewProvenance": "which request produced a verdict: names, hashes and counts, no text",
     "MAX_LINE": "an integer bound on cited line numbers; no client data",
+    "MAX_CITED_LINES": "an integer bound on the number of cited lines; no client data",
+    "MAX_CWES": "an integer bound on the number of weaknesses named; no client data",
+    "SecondLook": "a fixed set of words for what a second look gave",
+    "ReviewHint": "an id, a severity and a flag that set how often to ask; never in a prompt",
+    "SampleVote": "how one answer voted: flags, an enum and a ledger number",
+    "ConsensusSummary": "how the answers voted together: flags and fixed words",
     "offer_supported_context": "narrows the context kinds of an answer schema; no client data",
 }
+# Allowed models above that must have no field for free text, so none can carry client code.
+LLM_TEXT_FREE_MODELS: tuple[str, ...] = ("ReviewHint", "SampleVote", "ConsensusSummary")
 # Files under src/codekavach/llm/ allowed to read files, with the written justification for each.
 # Paths are relative to the repository root. Neither reads client data: one reads a template that
 # ships in the package, the other reads recorded provider responses from a fixture directory.
