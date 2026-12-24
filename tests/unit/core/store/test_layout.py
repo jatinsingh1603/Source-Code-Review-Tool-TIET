@@ -9,6 +9,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from codekavach.config.paths import STATE_IGNORE
 from codekavach.core.pipeline.keys import KEY_PATTERN
 from codekavach.core.store.layout import (
     StateLayout,
@@ -144,7 +145,7 @@ def test_ensure(tmp_path: Path) -> None:
     root.parent.mkdir()
     (root.parent / "keep.txt").write_text("x")
     StateLayout(root).ensure()
-    assert (root / ".gitignore").read_text() == "*\n"
+    assert (root / ".gitignore").read_text() == STATE_IGNORE
     assert sorted(path.name for path in root.parent.iterdir()) == [".codekavach", "keep.txt"]
     assert (root.parent / "keep.txt").read_text() == "x"
 

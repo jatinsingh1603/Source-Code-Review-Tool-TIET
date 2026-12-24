@@ -64,10 +64,17 @@ def test_update_gitignore(tmp_path: Path, home: Path) -> None:
     root = repo(tmp_path)
     (root / ".gitignore").write_text("node_modules/", encoding="utf-8")
     result = init(["--update-gitignore"], root, home)
-    assert "added to .gitignore: .codekavach/, codekavach-report/" in result.stdout
-    assert (root / ".gitignore").read_text(encoding="utf-8") == (
-        "node_modules/\n.codekavach/\ncodekavach-report/\n"
+    rules = (
+        ".codekavach/*\n!.codekavach/suppressions.yaml\n!.codekavach/baseline.json\n"
+        "codekavach-report/\n"
     )
+    assert "added to .gitignore: .codekavach/*, " in result.stdout
+    assert (root / ".gitignore").read_text(encoding="utf-8") == "node_modules/\n" + rules
+    assert "already ignores" in init(["--force", "--update-gitignore"], root, home).stdout
+    (root / ".gitignore").write_text(".codekavach/\ncodekavach-report/\n", encoding="utf-8")
+    assert "instead of the whole" in init(["--force", "--update-gitignore"], root, home).stdout
+    left = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert sorted(left) == sorted(rules.splitlines())
     outside = tmp_path / "plain"
     outside.mkdir()
     result = init(["--update-gitignore"], outside, home)

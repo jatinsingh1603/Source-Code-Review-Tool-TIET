@@ -5,7 +5,8 @@ Owning epic: E04.
 ::
 
     <state_dir>/
-      .gitignore                                "*"
+      .gitignore                                "*", but for the two files that are committed
+      suppressions.yaml, baseline.json          what the team accepted (ADR-0029)
       cache/blobs/<aa>/<sha256>                 content-addressed artefact blobs (E04-09)
       cache/stages/<aa>/<stage_key>.json        stage cache records (E04-21)
       cache/items/<namespace>/<aa>/<key>.json   per-item memo entries (E04-22)

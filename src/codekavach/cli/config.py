@@ -735,7 +735,13 @@ def profiles_command(
 
 # --- config init (E03-37); E05-19 also registers init_command as the top-level ``init`` ---------
 
-GITIGNORE_ENTRIES = (".codekavach/", "codekavach-report/")
+GITIGNORE_ENTRIES = (
+    ".codekavach/*",
+    "!.codekavach/suppressions.yaml",
+    "!.codekavach/baseline.json",
+    "codekavach-report/",
+)
+_WHOLE_STATE_DIR = frozenset({".codekavach", ".codekavach/", "/.codekavach", "/.codekavach/"})
 NEXT_STEPS = (
     "Next steps:",
     "  1. Provide a key: export ANTHROPIC_API_KEY=... or codekavach config key set primary",
@@ -778,13 +784,18 @@ def _update_gitignore(directory: Path) -> str:
         return "not a git work tree; .gitignore left unchanged"
     path = root / ".gitignore"
     existing = path.read_text(encoding="utf-8") if path.is_file() else ""
+    # A rule for the whole directory hides the suppressions and the baseline too, and git does not
+    # let a later rule bring them back.
+    kept = [line for line in existing.split("\n") if line.strip() not in _WHOLE_STATE_DIR]
+    replaced = len(kept) < len(existing.split("\n"))
+    existing = "\n".join(kept)
     missing = [entry for entry in GITIGNORE_ENTRIES if entry not in existing.split("\n")]
     if not missing:
         return ".gitignore already ignores the state and report directories"
     prefix = "" if not existing or existing.endswith("\n") else "\n"
-    with path.open("a", encoding="utf-8", newline="\n") as handle:
-        handle.write(prefix + "\n".join(missing) + "\n")
-    return f"added to .gitignore: {', '.join(missing)}"
+    path.write_text(existing + prefix + "\n".join(missing) + "\n", encoding="utf-8", newline="\n")
+    instead = " (instead of the whole .codekavach directory)" if replaced else ""
+    return f"added to .gitignore: {', '.join(missing)}{instead}"
 
 
 def init_command(  # noqa: PLR0917 - the documented option set of the command
@@ -847,7 +858,7 @@ def init_command(  # noqa: PLR0917 - the documented option set of the command
         console.print(_update_gitignore(directory), markup=False)
     else:
         console.print(
-            "recommended: add .codekavach/ and codekavach-report/ to .gitignore "
+            "recommended: add .codekavach/* and codekavach-report/ to .gitignore "
             "(or run again with --update-gitignore)",
             markup=False,
         )

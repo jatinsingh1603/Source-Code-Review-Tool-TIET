@@ -11,6 +11,7 @@ import pytest
 from codekavach.config import paths
 from codekavach.config.errors import ConfigError, ConfigErrorCode
 from codekavach.config.paths import (
+    STATE_IGNORE,
     check_discovered_project_file,
     check_trusted_file,
     default_database_path,
@@ -22,6 +23,7 @@ from codekavach.config.paths import (
     user_config_dir,
     user_config_file,
 )
+from tests.support.hostile import git
 
 posix_only = pytest.mark.skipif(os.name == "nt", reason="POSIX ownership and mode checks")
 
@@ -117,12 +119,12 @@ def test_resolve_state_dir(tmp_path: Path) -> None:
 def test_ensure_state_dir_creates_and_is_idempotent(tmp_path: Path) -> None:
     state = tmp_path / "a" / ".codekavach"
     assert ensure_state_dir(state) == state
-    assert (state / ".gitignore").read_text() == "*\n"
+    assert (state / ".gitignore").read_text() == STATE_IGNORE
     if os.name != "nt":
         assert stat.S_IMODE(state.stat().st_mode) == 0o700
     (state / "vault.bin").write_text("x")
     ensure_state_dir(state)
-    assert (state / ".gitignore").read_text() == "*\n"
+    assert (state / ".gitignore").read_text() == STATE_IGNORE
     assert (state / "vault.bin").exists()
 
 
@@ -153,7 +155,23 @@ def test_ensure_state_dir_takes_what_exists_before_the_first_use(tmp_path: Path)
         ensure_state_dir(state)
         (state / "codekavach.db").write_text("")
         ensure_state_dir(state)
-        assert (state / ".gitignore").read_text() == "*\n"
+        assert (state / ".gitignore").read_text() == STATE_IGNORE
+
+
+def test_ensure_state_dir_lets_git_see_the_files_the_team_commits(tmp_path: Path) -> None:
+    """The scan of a change believes only the suppressions and the baseline its base holds."""
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / ".gitignore").write_text("*\n")  # as earlier versions wrote it
+    (state / "codekavach.db").write_text("")
+    ensure_state_dir(state)
+    assert (state / ".gitignore").read_text() == STATE_IGNORE
+    ensure_state_dir(state)  # still known as a state directory
+    for name in ("suppressions.yaml", "baseline.json"):
+        (state / name).write_text("")
+    git(tmp_path, "init", "-q")
+    seen = git(tmp_path, "ls-files", "--others", "--exclude-standard").split()
+    assert sorted(seen) == ["state/baseline.json", "state/suppressions.yaml"]
 
 
 @posix_only

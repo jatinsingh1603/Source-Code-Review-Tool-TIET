@@ -20,7 +20,7 @@ codekavach scan .
 
 With no key configured, `llm.default_provider = "auto"` falls back to the local mock provider, so the first scan works offline and sends nothing.
 
-Useful `init` options: `--profile NAME` selects a profile in the file, `--minimal` writes only the active settings without comments, `--stdout` prints the file instead of writing it, and `--update-gitignore` adds `.codekavach/` and `codekavach-report/` to `.gitignore` (without it, `init` recommends doing so).
+Useful `init` options: `--profile NAME` selects a profile in the file, `--minimal` writes only the active settings without comments, `--stdout` prints the file instead of writing it, and `--update-gitignore` adds `codekavach-report/` and everything in `.codekavach/` but the suppressions and the baseline to `.gitignore` (without it, `init` recommends doing so).
 
 ## Where configuration lives
 
@@ -31,7 +31,7 @@ There are four places, and `codekavach config path` lists every one with whether
 | Project file | `codekavach.toml` at the repository root | Found by walking up from the scan target; the search stops at the repository boundary (`.git`) and at your home directory, so a file above the repository is not used. |
 | User file | `config.toml` in the user configuration directory | See below. |
 | Organisation policy | `policy.toml` in a system location, or the file named by `CODEKAVACH_ORG_POLICY` | See the [organisation policy guide](organisation-policy.md). |
-| State | `.codekavach/` in the project (setting `project.state_dir`) | The vault, ledger, local database and cache. It is created with owner-only access and a `.gitignore` of its own. |
+| State | `.codekavach/` in the project (setting `project.state_dir`) | The vault, ledger, local database and cache. It is created with owner-only access and a `.gitignore` of its own, which lets git see `suppressions.yaml` and `baseline.json` only: commit these two. |
 
 The user configuration directory is the first of: `$CODEKAVACH_HOME`; `$XDG_CONFIG_HOME/codekavach`; the platform default, which is `~/.config/codekavach` on Linux, `~/Library/Application Support/codekavach` on macOS and `%APPDATA%\codekavach` on Windows. The trust store (`trusted-projects.json`) and the per-user consent state live in the same directory.
 

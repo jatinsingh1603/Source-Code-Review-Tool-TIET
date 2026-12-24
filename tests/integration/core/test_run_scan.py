@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.config import LoadedConfig, load_settings
+from codekavach.config.paths import STATE_IGNORE
 from codekavach.core.models import ScanStatus
 from codekavach.core.models.scan import Scan
 from codekavach.core.pipeline.result import StageOutcome
@@ -66,7 +67,7 @@ def test_fake_distribution_scan(fake_site: Path, repo: Path) -> None:
     assert scan.summary.files_scanned == 1
     assert [language.value for language in scan.languages] == ["python"]
     state = outcome.state_dir
-    assert (state / ".gitignore").read_text() == "*\n"
+    assert (state / ".gitignore").read_text() == STATE_IGNORE
     if os.name != "nt":
         assert stat.S_IMODE(state.stat().st_mode) == 0o700
     reader = OnDiskArtefactStore.open_existing(StateLayout(state), scan.id)

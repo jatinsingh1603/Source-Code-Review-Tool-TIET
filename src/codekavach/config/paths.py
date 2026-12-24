@@ -14,6 +14,7 @@ Owning epic: E03.
   vault and ledger files are not committed by accident.
 """
 
+import contextlib
 import os
 import stat
 import sys
@@ -22,6 +23,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 import platformdirs
 
@@ -174,9 +176,14 @@ def _unsafe_state(path: Path, reason: str) -> ConfigError:
     return _refuse(ConfigErrorCode.CK_CFG_070, path, reason, "choose another project.state_dir")
 
 
-# What may be in a state directory before its first use: a baseline kept in version control, and
-# what a freshly mounted volume contains.
-_BEFORE_FIRST_USE = frozenset({".gitignore", "baseline.json", "lost+found"})
+OLD_STATE_IGNORE: Final = "*\n"
+STATE_IGNORE: Final = "*\n!/suppressions.yaml\n!/baseline.json\n"
+"""Git ignores the state, but not the two files the team commits: the scan of a change believes
+only the suppressions and the baseline that its base holds (ADR-0029)."""
+
+# What may be in a state directory before its first use: the two files kept in version control,
+# and what a freshly mounted volume contains.
+_BEFORE_FIRST_USE = frozenset({".gitignore", "baseline.json", "suppressions.yaml", "lost+found"})
 
 
 def holds_other_files(path: Path) -> bool:
@@ -188,8 +195,10 @@ def holds_other_files(path: Path) -> bool:
     if path.name == DEFAULT_STATE_DIR or not path.is_dir():
         return False
     ignore = path / ".gitignore"
-    if ignore.is_file() and ignore.read_text(encoding="utf-8", errors="replace").strip() == "*":
-        return False
+    if ignore.is_file():
+        written = ignore.read_text(encoding="utf-8", errors="replace").strip()
+        if written in {OLD_STATE_IGNORE.strip(), STATE_IGNORE.strip()}:
+            return False
     return any(entry.name not in _BEFORE_FIRST_USE for entry in path.iterdir())
 
 
@@ -215,6 +224,9 @@ def ensure_state_dir(path: Path) -> Path:
     if not _is_windows() and stat.S_IMODE(path.stat().st_mode) != STATE_DIR_MODE:
         path.chmod(STATE_DIR_MODE)
     ignore = path / ".gitignore"
+    with contextlib.suppress(OSError):
+        if not ignore.is_symlink() and ignore.read_bytes() == OLD_STATE_IGNORE.encode("ascii"):
+            ignore.write_text(STATE_IGNORE, encoding="ascii", newline="\n")
     if not ignore.exists() and not ignore.is_symlink():
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
         try:
@@ -222,7 +234,7 @@ def ensure_state_dir(path: Path) -> Path:
         except FileExistsError:
             return path
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write("*\n")
+            handle.write(STATE_IGNORE)
     return path
 
 
