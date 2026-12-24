@@ -12,6 +12,7 @@ from codekavach.llm.budget import Prices, ScanBudget
 from codekavach.llm.lifecycle import MAX_FAILED_ADJUSTMENTS, ManagedSession
 from codekavach.llm.providers.base import RawResponse, parse_response
 from codekavach.llm.providers.registry import REGISTRY
+from codekavach.llm.schema.dialect import SchemaDialect, to_dialect
 from codekavach.llm.schema.portable import UNSUPPORTED
 from codekavach.llm.tasks.registry import TASKS, build_task
 from codekavach.llm.tasks.triage import TriageTask
@@ -103,7 +104,10 @@ def test_the_output_limit_has_the_name_the_service_expects(
 def test_the_anthropic_default_is_a_schema_and_no_tool() -> None:
     document = body("anthropic")
     assert document["output_config"] == {
-        "format": {"type": "json_schema", "schema": TASK.output_schema()}
+        "format": {
+            "type": "json_schema",
+            "schema": to_dialect(TASK.output_schema(), SchemaDialect.ANTHROPIC),
+        }
     }
     assert "tools" not in document and "tool_choice" not in document
 
@@ -122,12 +126,82 @@ def test_the_bedrock_default_is_a_schema_and_no_tool() -> None:
     document = body("bedrock")
     wanted = document["outputConfig"]["textFormat"]
     assert wanted["type"] == "json_schema"
-    assert json.loads(wanted["structure"]["jsonSchema"]["schema"]) == TASK.output_schema()
+    sent = json.loads(wanted["structure"]["jsonSchema"]["schema"])
+    assert sent == to_dialect(TASK.output_schema(), SchemaDialect.BEDROCK)
     assert "toolConfig" not in document
     offered = body("bedrock", structured_mode="tool")["toolConfig"]
     assert offered["toolChoice"] == {"auto": {}} and offered["tools"][0]["toolSpec"]["strict"]
     forced = body("bedrock", structured_mode="forced_tool")["toolConfig"]
     assert forced["toolChoice"] == {"tool": {"name": "record_verdict"}}
+
+
+def test_the_openai_tool_routes() -> None:
+    schema = to_dialect(TASK.output_schema(), SchemaDialect.OPENAI)
+    offered = body("openai-compatible", structured_mode="tool")
+    function = offered["tools"][0]["function"]
+    assert function["parameters"] == schema and function["strict"] is True
+    assert offered["tool_choice"] == "auto" and "response_format" not in offered
+    assert "record_verdict tool" in offered["messages"][0]["content"]
+    forced = body("openai", structured_mode="forced_tool")
+    assert forced["tools"][0]["name"] == "record_verdict"
+    assert forced["tools"][0]["parameters"] == schema
+    assert forced["tool_choice"] == {"type": "function", "name": "record_verdict"}
+    assert "text" not in forced
+
+
+def test_the_gemini_tool_routes() -> None:
+    offered = body("gemini", structured_mode="tool")
+    assert offered["tools"][0]["functionDeclarations"][0]["name"] == "record_verdict"
+    assert offered["toolConfig"] == {"functionCallingConfig": {"mode": "AUTO"}}
+    assert "responseMimeType" not in offered["generationConfig"]
+    forced = body("vertex", structured_mode="forced_tool")["toolConfig"]["functionCallingConfig"]
+    assert forced == {"mode": "ANY"}
+
+
+@pytest.mark.parametrize(
+    ("mode", "answer"),
+    [
+        (
+            "chat",
+            {"choices": [{"finish_reason": "tool_calls", "message": {"tool_calls": [
+                {"type": "function", "function": {"name": "record_verdict"}}]}}]},
+        ),
+        ("responses", {"output": [{"type": "reasoning"}, {"type": "function_call"}]}),
+        ("gemini", {"candidates": [{"finishReason": "STOP", "content": {"parts": [
+            {"functionCall": {"name": "record_verdict"}}]}}]}),
+    ],
+)  # fmt: skip
+def test_the_answer_of_a_tool_call_is_read(mode: str, answer: dict[str, Any]) -> None:
+    if mode == "chat":
+        call = answer["choices"][0]["message"]["tool_calls"][0]["function"]
+        call["arguments"] = VERDICT_JSON
+    elif mode == "responses":
+        answer["output"][1]["arguments"] = VERDICT_JSON
+    else:
+        parts = answer["candidates"][0]["content"]["parts"]
+        parts[0]["functionCall"]["args"] = json.loads(VERDICT_JSON)
+    assert parse_response(RawResponse(200, json.dumps(answer).encode())) == VERDICT
+
+
+@pytest.mark.parametrize("field", ["response_format", "structured_outputs", "guided_json"])
+def test_a_server_with_guided_decoding_gets_the_bounds_in_its_own_field(field: str) -> None:
+    document = body("openai-compatible", guided_decoding=field)
+    sent = document[field]
+    schema = {
+        "response_format": lambda: sent["json_schema"]["schema"],
+        "structured_outputs": lambda: sent["json"],
+        "guided_json": lambda: sent,
+    }[field]()
+    assert schema == to_dialect(TASK.output_schema(limits=True), SchemaDialect.GRAMMAR)
+    assert schema["properties"]["cwe"]["maxItems"] == 5
+    assert {"response_format", "structured_outputs", "guided_json"} & document.keys() == {field}
+
+
+def test_a_refused_guided_decoding_field_is_followed_by_json_mode() -> None:
+    vendor = Vendor(lambda d: "unknown field" if "guided_json" in d else None, ANSWERS["chat"])
+    chosen = adapter("openai-compatible", guided_decoding="guided_json")
+    assert ask(managed(vendor), chosen).status == 200
+    assert vendor.sent[1]["response_format"] == {"type": "json_object"}
 
 
 def test_azure_can_speak_the_responses_api() -> None:

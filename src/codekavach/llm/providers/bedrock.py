@@ -47,9 +47,10 @@ from codekavach.llm.providers.http import (
     HttpProvider,
     account_of,
     schema_name,
-    schema_text,
 )
 from codekavach.llm.providers.request import RequestSettings
+from codekavach.llm.schema.dialect import SchemaDialect
+from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.tasks.base import ReviewTask
 
 SERVICE: Final = "bedrock"
@@ -145,6 +146,7 @@ class BedrockProvider(HttpProvider):
     )
     efforts: ClassVar[frozenset[str]] = CLAUDE_EFFORTS
     weaker_modes: ClassVar[Mapping[str, str]] = CLAUDE_WEAKER_MODES
+    dialect: ClassVar[SchemaDialect] = SchemaDialect.BEDROCK
     needs_key: ClassVar[bool] = False
     signs_requests: ClassVar[bool] = True
 
@@ -193,14 +195,14 @@ class BedrockProvider(HttpProvider):
         }
         output: dict[str, Any] = {}
         if mode == StructuredMode.JSON_SCHEMA:
-            named = {"name": schema_name(task), "schema": schema_text(task)}
+            named = {"name": schema_name(task), "schema": canonical_text(self.schema(task))}
             output["textFormat"] = {"type": "json_schema", "structure": {"jsonSchema": named}}
         elif mode in {StructuredMode.TOOL, StructuredMode.FORCED_TOOL}:
             forced = mode == StructuredMode.FORCED_TOOL
             spec: dict[str, Any] = {
                 "name": TOOL_NAME,
                 "description": TOOL_DESCRIPTION,
-                "inputSchema": {"json": task.output_schema()},
+                "inputSchema": {"json": self.schema(task)},
             }
             if not forced:
                 spec["strict"] = True

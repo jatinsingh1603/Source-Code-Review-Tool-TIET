@@ -35,6 +35,7 @@ from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.llm.providers.base import ProviderCapabilities, ProviderError, StructuredMode
 from codekavach.llm.providers.http import HttpProvider, canonical_json, schema_text
 from codekavach.llm.providers.request import RequestSettings, estimate_tokens
+from codekavach.llm.schema.dialect import SchemaDialect
 from codekavach.llm.tasks.base import ReviewTask
 
 CHAT_PATH: Final = "/api/chat"
@@ -76,6 +77,7 @@ class OllamaProvider(HttpProvider):
         ),
     )
     needs_key: ClassVar[bool] = False
+    dialect: ClassVar[SchemaDialect] = SchemaDialect.GRAMMAR
 
     def __init__(
         self,
@@ -116,7 +118,7 @@ class OllamaProvider(HttpProvider):
             },
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
-            document["format"] = task.output_schema(limits=True)
+            document["format"] = self.schema(task)
         elif request.structured_mode == StructuredMode.JSON_OBJECT:
             document["format"] = "json"
         if request.reasoning_effort is not None:

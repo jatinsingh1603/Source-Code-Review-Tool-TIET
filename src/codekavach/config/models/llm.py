@@ -116,6 +116,17 @@ class VerifyMode(StrEnum):
     AUTO = "auto"
 
 
+class StructuredOutput(StrEnum):
+    """How the shape of the answer is asked for (``llm.structured_output``)."""
+
+    AUTO = "auto"
+    JSON_SCHEMA = "json_schema"
+    TOOL = "tool"
+    FORCED_TOOL = "forced_tool"
+    JSON_OBJECT = "json_object"
+    PROMPT = "prompt"
+
+
 class ReasoningEffort(StrEnum):
     """How much a reasoning model may think before it answers; not every vendor has every level."""
 
@@ -147,6 +158,7 @@ _OFFLINE = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 # Intermediaries: they pass payloads on to the vendors of the models behind them, so an address on
 # this machine does not make them local. Only an explicit ``trust_tier`` does.
 AGGREGATOR_KINDS: Final = frozenset({ProviderKind.LITELLM})
+GUIDED_DECODING: Final = "guided_decoding"
 _TWO_WIRE_FORMATS = frozenset(
     {
         ProviderKind.OPENAI,
@@ -929,6 +941,18 @@ class ProviderSettings(SectionModel):
             )
         if "wire_api" in self.options and self.kind not in _TWO_WIRE_FORMATS:
             raise ValueError(f"{INVALID} {key}.options.wire_api does nothing for kind {self.kind}")
+        if GUIDED_DECODING in self.options:
+            if self.kind is not ProviderKind.OPENAI_COMPATIBLE or self.options.get("wire_api") == (
+                "responses"
+            ):
+                raise ValueError(
+                    f"{INVALID} {key}.options.{GUIDED_DECODING} is read for kind "
+                    f"{ProviderKind.OPENAI_COMPATIBLE} with the chat wire format only"
+                )
+            if self.options.get("structured_mode", "json_schema") != "json_schema":
+                raise ValueError(
+                    f"{INVALID} {key}.options.{GUIDED_DECODING} needs structured_mode json_schema"
+                )
         if "data_collection" in self.options and self.host != OPENROUTER_HOST:
             raise ValueError(
                 f"{INVALID} {key}.options.data_collection is read for {OPENROUTER_HOST} only"
@@ -983,7 +1007,10 @@ def _number(low: float, high: float) -> Callable[[object], bool]:
     )
 
 
-_MODES: Final = ("json_schema", "tool", "forced_tool", "json_object", "prompt")
+_MODES: Final = tuple(mode.value for mode in StructuredOutput if mode is not StructuredOutput.AUTO)
+# The request field in which a server that compiles the schema into a grammar takes it: the common
+# one (vLLM, SGLang), vLLM's own, and the one of vLLM before 0.12.
+_GUIDED_FIELDS: Final = ("response_format", "structured_outputs", "guided_json")
 # The options every adapter reads, with what each must be. An option of this list with a value the
 # adapter could not use is an error, not a silent default.
 REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = MappingProxyType(
@@ -995,6 +1022,10 @@ REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = Map
             f"one of {', '.join(level.value for level in ReasoningEffort)}",
         ),
         "structured_mode": (lambda value: value in _MODES, f"one of {', '.join(_MODES)}"),
+        GUIDED_DECODING: (
+            lambda value: value in _GUIDED_FIELDS,
+            f"one of {', '.join(_GUIDED_FIELDS)}",
+        ),
         "context_window": (
             _whole(1024, 10_000_000),
             "a whole number of tokens from 1024 to 10000000",
@@ -1024,7 +1055,9 @@ def supported_modes(kind: ProviderKind) -> tuple[str, ...]:
         return ("prompt",)
     if kind in _CLAUDE_KINDS:
         return ("json_schema", "tool", "forced_tool", "prompt")
-    return ("json_schema", "json_object", "prompt")
+    if kind is ProviderKind.OLLAMA:
+        return ("json_schema", "json_object", "prompt")
+    return _MODES
 
 
 def supported_efforts(kind: ProviderKind) -> tuple[str, ...]:
@@ -1226,6 +1259,14 @@ class LLMSettings(SectionModel):
             "this limit is asked once more with twice the room."
         ),
         json_schema_extra=bounds(64, 65536),
+    )
+    structured_output: StructuredOutput = Field(
+        default=StructuredOutput.AUTO,
+        description=(
+            "How the shape of the answer is asked for: json_schema, tool, forced_tool, "
+            "json_object or prompt; auto uses the strongest mode of the provider and steps down "
+            "when a model refuses it. A mode set here or in options.structured_mode is kept."
+        ),
     )
     reasoning_effort: ReasoningEffort | None = Field(
         default=None,

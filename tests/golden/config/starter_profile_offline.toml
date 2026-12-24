@@ -370,6 +370,8 @@ level = "L3"
 #? temperature = 0.0
 #~ Maximum output tokens per request, hidden reasoning included; an answer cut off at this limit is asked once more with twice the room.
 # max_output_tokens = 8192
+#~ How the shape of the answer is asked for: json_schema, tool, forced_tool, json_object or prompt; auto uses the strongest mode of the provider and steps down when a model refuses it. A mode set here or in options.structured_mode is kept.
+# structured_output = "auto"
 #~ How much a reasoning model may think: none, minimal, low, medium, high, xhigh or max; unset leaves the vendor's default.
 #? reasoning_effort = ""
 #~ Timeout of one request in seconds.

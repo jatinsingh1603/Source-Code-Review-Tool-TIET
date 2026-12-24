@@ -150,6 +150,7 @@ def test_an_effort_the_vendor_does_not_have_is_refused() -> None:
         ("max_output_tokens", True),
         ("reasoning_effort", "extreme"),
         ("structured_mode", "xml"),
+        ("guided_decoding", "outlines"),
         ("context_window", 10),
         ("wire_api", "soap"),
         ("price_input_per_mtok", -1),
@@ -160,6 +161,32 @@ def test_an_option_no_adapter_could_use_is_a_configuration_error(name: str, valu
         LLMSettings.model_validate(
             {"providers": {"p": {"kind": "openai", "model": "m", "options": {name: value}}}}
         )
+
+
+@pytest.mark.parametrize(
+    ("fields", "reason"),
+    [
+        ({"kind": "openai", "options": {}}, "is read for kind openai-compatible"),
+        ({"options": {"wire_api": "responses"}}, "with the chat wire format only"),
+        ({"options": {"structured_mode": "prompt"}}, "needs structured_mode json_schema"),
+    ],
+)
+def test_guided_decoding_is_refused_where_it_would_do_nothing(
+    fields: dict[str, Any], reason: str
+) -> None:
+    entry = {"kind": "openai-compatible", "model": "m", **FIELDS["openai-compatible"], **fields}
+    entry["options"] = {**fields["options"], "guided_decoding": "response_format"}
+    with pytest.raises(ValueError, match=reason):
+        LLMSettings.model_validate({"providers": {"p": entry}})
+
+
+def test_the_global_structured_output_is_used_and_the_providers_own_wins() -> None:
+    llm = LLMSettings.model_validate({"structured_output": "json_object"})
+    assert body(provider("openai-compatible"), llm)["response_format"] == {"type": "json_object"}
+    own = body(provider("openai-compatible", structured_mode="forced_tool"), llm)
+    assert "response_format" not in own and own["tools"]
+    auto = RequestSettings.resolve(provider("openai"), LLMSettings())
+    assert auto.structured_mode is None  # chosen by the adapter, and stepped down when refused
 
 
 def test_a_scan_builds_its_provider_with_the_global_settings() -> None:

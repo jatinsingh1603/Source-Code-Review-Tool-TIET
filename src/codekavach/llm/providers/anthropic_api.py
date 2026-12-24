@@ -32,6 +32,7 @@ from codekavach.llm.providers.http import (
     HttpProvider,
 )
 from codekavach.llm.providers.request import RequestSettings
+from codekavach.llm.schema.dialect import SchemaDialect
 from codekavach.llm.tasks.base import ReviewTask
 
 ANTHROPIC_VERSION: Final = "2023-06-01"
@@ -63,6 +64,7 @@ class AnthropicProvider(HttpProvider):
     )
     efforts: ClassVar[frozenset[str]] = CLAUDE_EFFORTS
     weaker_modes: ClassVar[Mapping[str, str]] = CLAUDE_WEAKER_MODES
+    dialect: ClassVar[SchemaDialect] = SchemaDialect.ANTHROPIC
 
     def url(self) -> str:
         """``<base>/v1/messages`` (a base that already ends in ``/v1`` is accepted)."""
@@ -83,12 +85,12 @@ class AnthropicProvider(HttpProvider):
         }
         output: dict[str, Any] = {}
         if mode == StructuredMode.JSON_SCHEMA:
-            output["format"] = {"type": "json_schema", "schema": task.output_schema()}
+            output["format"] = {"type": "json_schema", "schema": self.schema(task)}
         elif mode in {StructuredMode.TOOL, StructuredMode.FORCED_TOOL}:
             tool: dict[str, Any] = {
                 "name": TOOL_NAME,
                 "description": TOOL_DESCRIPTION,
-                "input_schema": task.output_schema(),
+                "input_schema": self.schema(task),
             }
             forced = mode == StructuredMode.FORCED_TOOL
             if not forced:

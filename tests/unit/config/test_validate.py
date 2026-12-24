@@ -148,8 +148,31 @@ def test_038_public_tier_warning() -> None:
     ("llm", "key"),
     [
         (
-            {"providers": {"p": {**LOCAL, "options": {"structured_mode": "tool"}}}},
+            {"providers": {"p": {**CLOUD, "options": {"structured_mode": "json_object"}}}},
             "llm.providers.p.options.structured_mode",
+        ),
+        (
+            {
+                "providers": {"p": CLOUD},
+                "default_provider": "p",
+                "structured_output": "json_object",
+            },
+            "llm.structured_output",
+        ),
+        (
+            {
+                "providers": {
+                    "p": {
+                        "kind": "openai-compatible",
+                        "base_url": "http://127.0.0.1:8000/v1",
+                        "model": "m",
+                        "options": {"guided_decoding": "guided_json"},
+                    }
+                },
+                "default_provider": "p",
+                "structured_output": "prompt",
+            },
+            "llm.providers.p.options.guided_decoding",
         ),
         (
             {"providers": {"p": {**CLOUD, "options": {"reasoning_effort": "minimal"}}}},
@@ -165,6 +188,13 @@ def test_003_a_mode_or_an_effort_the_provider_does_not_have(llm: dict[str, Any],
     egress = {"egress": {"provider_host_allowlist": ["api.anthropic.com"]}}
     issues = semantic_checks(build({"llm": llm, "privacy": egress}), {}, project_root=ROOT)
     assert [(i.code.value, i.key, i.severity) for i in issues] == [("CK-CFG-003", key, "error")]
+
+
+def test_a_provider_with_a_mode_of_its_own_is_not_held_to_the_global_one() -> None:
+    own = {**CLOUD, "options": {"structured_mode": "tool"}}
+    llm = {"providers": {"p": own}, "default_provider": "p", "structured_output": "json_object"}
+    egress = {"egress": {"provider_host_allowlist": ["api.anthropic.com"]}}
+    assert codes(build({"llm": llm, "privacy": egress})) == []
 
 
 def test_a_global_effort_is_checked_for_the_selected_provider_only() -> None:

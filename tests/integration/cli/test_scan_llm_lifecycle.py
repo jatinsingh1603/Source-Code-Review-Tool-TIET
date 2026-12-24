@@ -259,13 +259,15 @@ def test_a_cost_limit_without_prices_warns(cli: Cli, tmp_path: Path, server: Ser
     assert "CK-CFG-080" not in priced.stderr
 
 
-def test_a_mode_the_provider_does_not_have_is_named(
+def test_a_mode_that_contradicts_the_guided_decoding_is_named(
     cli: Cli, tmp_path: Path, server: Server
 ) -> None:
     root = make_project(tmp_path / "app", 1)
-    result = scan(cli, root, provider='options = { structured_mode = "tool" }')
+    options = 'options = { structured_mode = "prompt", guided_decoding = "guided_json" }'
+    result = scan(cli, root, provider=options)
     assert result.exit_code == 2
-    assert "CK-CFG-003" in result.stderr and "json_object" in result.stderr
+    said = " ".join(result.stderr.split())
+    assert "CK-CFG-003" in said and "needs structured_mode json_schema" in said
     assert server.bodies == []
 
 

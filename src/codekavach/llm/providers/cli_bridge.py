@@ -218,7 +218,7 @@ class CliBridgeProvider:
             input_tokens=tokens,
             output_limit=wanted.max_output_tokens,
             settings_key=f"{wanted.key};command={self._command_key()}",
-            schema_hash=schema_hash(task),
+            schema_hash=schema_hash(schema_text(task)),
             account=account_of(self._key.get_secret_value() if self._key else None),
             decode=_decode_plain if self._client is None else _DECODERS[self._client.name],
         )

@@ -1631,6 +1631,11 @@
           "title": "Review Only",
           "type": "array"
         },
+        "structured_output": {
+          "$ref": "#/$defs/StructuredOutput",
+          "default": "auto",
+          "description": "How the shape of the answer is asked for: json_schema, tool, forced_tool, json_object or prompt; auto uses the strongest mode of the provider and steps down when a model refuses it. A mode set here or in options.structured_mode is kept."
+        },
         "task_shares": {
           "additionalProperties": {
             "type": "number"
@@ -3597,6 +3602,19 @@
       },
       "title": "SliceSettings",
       "type": "object"
+    },
+    "StructuredOutput": {
+      "description": "How the shape of the answer is asked for (``llm.structured_output``).",
+      "enum": [
+        "auto",
+        "json_schema",
+        "tool",
+        "forced_tool",
+        "json_object",
+        "prompt"
+      ],
+      "title": "StructuredOutput",
+      "type": "string"
     },
     "StructuredSettings": {
       "additionalProperties": false,

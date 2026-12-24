@@ -301,12 +301,13 @@ These keys may stand in `[llm]` for every provider, or in the `options` table of
 | `temperature` | not sent | Current reasoning models refuse a request that carries a temperature, so none is sent unless you set one. Ollama gets 0. |
 | `max_output_tokens` | 8192 | Room for the answer, hidden reasoning included. An answer cut off at the limit is asked once more with twice the room. |
 | `reasoning_effort` | not sent | `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. A level the provider does not have is refused before anything is sent. |
+| `structured_output` (in `options`: `structured_mode`) | `auto` | Pins how the answer's shape is asked for: `json_schema`, `tool` (a strict tool the model may call), `forced_tool` (one it has to call, also for Claude models older than structured outputs), `json_object` or `prompt`. `auto` uses the strongest mode the provider has and the next weaker one when a model refuses it; a mode you set is kept. A mode the provider does not have is refused before anything is sent. The [provider reference](../reference/providers.md) lists the modes of each kind. |
 
 These exist in `options` only:
 
 | Key | What it does |
 |-----|--------------|
-| `structured_mode` | Pins how the answer's shape is asked for: `json_schema` (the default where it exists), `tool` (a strict tool the model may call), `forced_tool` (for Claude models older than structured outputs), `json_object` or `prompt`. The [provider reference](../reference/providers.md) lists the modes of each kind. |
+| `guided_decoding` | For an `openai-compatible` server that compiles the answer schema into a grammar. The schema then carries the limits of each field too, so the model cannot write an answer that is refused for its length or range. `response_format` uses the common request field (vLLM, SGLang), `structured_outputs` the one of vLLM, `guided_json` the one of vLLM before 0.12. |
 | `context_window` | The model's context window in tokens, for a model whose window differs from the adapter's assumption. A prompt that does not fit is not sent. For Ollama it is also the upper limit of `num_ctx`; the default is 32768. |
 | `wire_api` | `responses` or `chat`, for `openai`, `openai-compatible`, `litellm`, `xai` and `azure-openai`. |
 | `concurrency` | How many findings are reviewed at once, 1 to 16. The default is 3 for a [command](#a-provider-that-is-a-command) and 1 for any other provider. Each command is a process of its own; a vendor's client can take several hundred MB of memory. `CODEKAVACH_LLM_CONCURRENCY` wins over it for one run. |

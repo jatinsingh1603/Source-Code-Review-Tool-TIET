@@ -9,18 +9,18 @@ The last column says what has really answered. "Request shape tested only" means
 | kind | name | wire format | trust tier | key | structured output | verification |
 |------|------|-------------|------------|-----|-------------------|--------------|
 | `anthropic` | Anthropic | anthropic-messages | public | yes | json_schema, tool, forced_tool, prompt | request shape tested only |
-| `azure-openai` | Azure OpenAI | openai-chat | public | yes | json_schema, json_object, prompt | request shape tested only |
+| `azure-openai` | Azure OpenAI | openai-chat | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `bedrock` | AWS Bedrock | bedrock-converse | public | yes | json_schema, tool, forced_tool, prompt | request shape tested only |
 | `cli-bridge` | Command line bridge | subprocess | public | no | prompt | request shape tested only |
-| `gemini` | Google Gemini | gemini-generate-content | public | yes | json_schema, json_object, prompt | request shape tested only |
-| `litellm` | LiteLLM proxy | openai-chat | public | no | json_schema, json_object, prompt | request shape tested only |
+| `gemini` | Google Gemini | gemini-generate-content | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
+| `litellm` | LiteLLM proxy | openai-chat | public | no | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `mock` | Mock (offline) | none | local | no | json_schema | answers in this process |
 | `ollama` | Ollama (native) | ollama-chat | local | no | json_schema, json_object, prompt | request shape tested only |
-| `openai` | OpenAI | openai-responses | public | yes | json_schema, json_object, prompt | answer recorded from `agentrouter.org` on 2026-11-12 (`gpt-5.6-sol`, openai-responses), not from the vendor's own endpoint |
-| `openai-compatible` | OpenAI-compatible server | openai-chat | public | no | json_schema, json_object, prompt | request shape tested only |
+| `openai` | OpenAI | openai-responses | public | yes | json_schema, tool, forced_tool, json_object, prompt | answer recorded from `agentrouter.org` on 2026-11-12 (`gpt-5.6-sol`, openai-responses), not from the vendor's own endpoint |
+| `openai-compatible` | OpenAI-compatible server | openai-chat | public | no | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `replay` | Replay (recorded) | none | local | no | json_schema | answers in this process |
-| `vertex` | Google Vertex AI | gemini-generate-content | public | yes | json_schema, json_object, prompt | request shape tested only |
-| `xai` | xAI | openai-chat | public | yes | json_schema, json_object, prompt | request shape tested only |
+| `vertex` | Google Vertex AI | gemini-generate-content | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
+| `xai` | xAI | openai-chat | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 
 ## Retention, training and processors
 

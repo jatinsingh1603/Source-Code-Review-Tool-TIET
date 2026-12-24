@@ -23,8 +23,10 @@ from codekavach.config.errors import (
 from codekavach.config.introspect import flatten_leaves
 from codekavach.config.models.llm import (
     AUTO,
+    GUIDED_DECODING,
     ProviderKind,
     ProviderSettings,
+    StructuredOutput,
     efforts_of,
     supported_modes,
 )
@@ -206,6 +208,21 @@ def _request_rules(settings: Settings, out: _Collector) -> None:
                 efforts_of(provider),
             ),
         ]
+        wanted = llm.structured_output
+        if (
+            name == selected
+            and wanted is not StructuredOutput.AUTO
+            and "structured_mode" not in provider.options
+        ):
+            modes = supported_modes(provider.kind)
+            checks.append(("llm.structured_output", wanted.value, modes))
+            guided = GUIDED_DECODING in provider.options
+            if guided and wanted is not StructuredOutput.JSON_SCHEMA:
+                out.add(
+                    ConfigErrorCode.CK_CFG_003,
+                    f"{key}.{GUIDED_DECODING}",
+                    f"{key}.{GUIDED_DECODING} needs llm.structured_output json_schema or auto",
+                )
         if name == selected and "reasoning_effort" not in provider.options:
             checks.append(("llm.reasoning_effort", llm.reasoning_effort, efforts_of(provider)))
         if (

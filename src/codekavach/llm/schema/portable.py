@@ -42,7 +42,8 @@ ENFORCEABLE: Final = frozenset({"maxItems", "maxLength", "maximum", "minimum"})
 MAX_ENFORCED_LENGTH: Final = 1000
 
 
-def _enforceable(key: str, limit: Any) -> bool:
+def enforceable(key: str, limit: Any) -> bool:
+    """Whether a grammar holds a model to the bound ``key`` of this size."""
     return key in ENFORCEABLE and not (key == "maxLength" and limit > MAX_ENFORCED_LENGTH)
 
 
@@ -65,7 +66,7 @@ def strip_unsupported(node: Any, *, state_limits: bool = False, enforced: bool =
         if not any(words in text.lower() for words in ("up to", "at most")):
             node["description"] = f"{text} At most {node['maxItems']} items.".strip()
     for key in UNSUPPORTED & node.keys():
-        if not (enforced and _enforceable(key, node[key])):
+        if not (enforced and enforceable(key, node[key])):
             del node[key]
     for key, value in node.items():
         if key == "properties" and isinstance(value, dict):

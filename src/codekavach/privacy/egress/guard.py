@@ -310,6 +310,7 @@ ENVELOPE_WORDS = frozenset(
     {
         *("user", "system", "assistant"),
         *("json_schema", "json_object", "text", "tool", "auto", "record_verdict"),
+        *("function", "AUTO", "ANY"),  # how OpenAI and Gemini name the tool and its choice
         *("json", "application/json"),
         *("none", "minimal", "low", "medium", "high", "xhigh", "max"),
         *("NONE", "MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH", "MAX"),

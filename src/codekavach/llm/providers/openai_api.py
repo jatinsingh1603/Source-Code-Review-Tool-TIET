@@ -13,8 +13,13 @@ Owning epic: E22.
   keyed with ``api-key``.
 
 ``options.structured_mode`` pins ``json_object`` (any JSON object, with the schema stated in the
-prompt) or ``prompt`` (no output format at all) for a server without schema support; unpinned, the
-lifecycle steps down once by itself when a server refuses the schema.
+prompt) or ``prompt`` (no output format at all) for a server without schema support, or ``tool``
+and ``forced_tool``, which ask for the verdict as a call of the function ``record_verdict``;
+unpinned, the lifecycle steps down by itself when a server refuses the schema.
+
+``options.guided_decoding`` is for a self-hosted server that compiles the schema into a grammar
+(vLLM, SGLang): the schema then carries the bounds of the answer too, in ``response_format`` or in
+the field vLLM has for it (``structured_outputs``, ``guided_json`` in older versions).
 
 **Output limit.** Reasoning models take ``max_completion_tokens`` and refuse ``max_tokens``; many
 compatible servers know only ``max_tokens``. OpenAI, Azure and xAI therefore get the first name and
@@ -26,26 +31,50 @@ The answer text lives in ``output[].content[].text`` of a ``message`` item (Resp
 field raises ``ProviderRefused``.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
-from codekavach.config.models.llm import OPENROUTER_HOST, ProviderKind
+from codekavach.config.models.llm import GUIDED_DECODING, OPENROUTER_HOST, ProviderKind
 from codekavach.llm.providers.base import ProviderCapabilities, StructuredMode
-from codekavach.llm.providers.http import HttpProvider, schema_name
+from codekavach.llm.providers.http import (
+    TOOL_DESCRIPTION,
+    TOOL_NAME,
+    HttpProvider,
+    schema_name,
+)
 from codekavach.llm.providers.request import RequestSettings
+from codekavach.llm.schema.dialect import SchemaDialect
 from codekavach.llm.tasks.base import ReviewTask
 
 AZURE_DEFAULT_API_VERSION: Final = "2024-10-21"
 MAX_TOKENS: Final = "max_tokens"
 MAX_COMPLETION_TOKENS: Final = "max_completion_tokens"
-_STRICT_MODES: Final = (
-    StructuredMode.JSON_SCHEMA,
-    StructuredMode.JSON_OBJECT,
-    StructuredMode.PROMPT,
+# A refused schema is followed by the JSON type alone, which more servers know than tools; the tool
+# modes are the operator's choice.
+_WEAKER_MODES: Final = MappingProxyType(
+    {
+        StructuredMode.JSON_SCHEMA: StructuredMode.JSON_OBJECT,
+        StructuredMode.JSON_OBJECT: StructuredMode.PROMPT,
+    }
 )
+RESPONSE_FORMAT: Final = "response_format"
+_TOOL_MODES: Final = frozenset({StructuredMode.TOOL, StructuredMode.FORCED_TOOL})
 
 
 class OpenAIStyleProvider(HttpProvider):
     """What the two OpenAI wire formats share."""
+
+    weaker_modes: ClassVar[Mapping[str, str]] = _WEAKER_MODES
+
+    def function(self, task: ReviewTask) -> dict[str, Any]:
+        """The one function a tool mode offers: the verdict as its strict parameters."""
+        return {
+            "name": TOOL_NAME,
+            "description": TOOL_DESCRIPTION,
+            "parameters": self.schema(task),
+            "strict": True,
+        }
 
     def no_retention(self) -> dict[str, Any]:
         """The fields that ask a gateway for no retention and no training, where it has them.
@@ -71,7 +100,7 @@ class OpenAIResponsesProvider(OpenAIStyleProvider):
         structured_output=True,
         context_window=400_000,
         tool_calling=True,
-        structured_modes=_STRICT_MODES,
+        structured_modes=StructuredMode.ORDER,
     )
 
     def url(self) -> str:
@@ -97,11 +126,15 @@ class OpenAIResponsesProvider(OpenAIStyleProvider):
                     "type": "json_schema",
                     "name": schema_name(task),
                     "strict": True,
-                    "schema": task.output_schema(),
+                    "schema": self.schema(task),
                 }
             }
         elif request.structured_mode == StructuredMode.JSON_OBJECT:
             document["text"] = {"format": {"type": "json_object"}}
+        elif request.structured_mode in _TOOL_MODES:
+            document["tools"] = [{"type": "function", **self.function(task)}]
+            forced = request.structured_mode == StructuredMode.FORCED_TOOL
+            document["tool_choice"] = {"type": "function", "name": TOOL_NAME} if forced else "auto"
         if request.temperature is not None:
             document["temperature"] = request.temperature
         if request.reasoning_effort is not None:
@@ -124,12 +157,27 @@ class OpenAIChatProvider(OpenAIStyleProvider):
         structured_output=True,
         context_window=128_000,
         tool_calling=True,
-        structured_modes=_STRICT_MODES,
+        structured_modes=StructuredMode.ORDER,
     )
     needs_key: ClassVar[bool] = False
     has_two_limit_fields: ClassVar[bool] = True
     # The output-limit field this service expects, and the one to try when it refuses that.
     limit_field: ClassVar[str] = MAX_TOKENS
+
+    def schema_dialect(self) -> SchemaDialect:
+        """A server with guided decoding also enforces the bounds."""
+        return SchemaDialect.GRAMMAR if self._options.get(GUIDED_DECODING) else self.dialect
+
+    def schema_fields(self, task: ReviewTask) -> dict[str, Any]:
+        """The schema as ``response_format``, or in the field of vLLM the operator chose."""
+        schema = self.schema(task)
+        field = self._options.get(GUIDED_DECODING, RESPONSE_FORMAT)
+        if field == "structured_outputs":  # vLLM from 0.12
+            return {"structured_outputs": {"json": schema}}
+        if field == "guided_json":  # vLLM before that
+            return {"guided_json": schema}
+        named = {"name": schema_name(task), "strict": True, "schema": schema}
+        return {RESPONSE_FORMAT: {"type": "json_schema", "json_schema": named}}
 
     def url(self) -> str:
         """``<base>/chat/completions``."""
@@ -153,16 +201,14 @@ class OpenAIChatProvider(OpenAIStyleProvider):
             **self.no_retention(),
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
-            document["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {
-                    "name": schema_name(task),
-                    "strict": True,
-                    "schema": task.output_schema(),
-                },
-            }
+            document |= self.schema_fields(task)
         elif request.structured_mode == StructuredMode.JSON_OBJECT:
             document["response_format"] = {"type": "json_object"}
+        elif request.structured_mode in _TOOL_MODES:
+            document["tools"] = [{"type": "function", "function": self.function(task)}]
+            forced = request.structured_mode == StructuredMode.FORCED_TOOL
+            named = {"type": "function", "function": {"name": TOOL_NAME}}
+            document["tool_choice"] = named if forced else "auto"
         if request.temperature is not None:
             document["temperature"] = request.temperature
         if request.reasoning_effort is not None:

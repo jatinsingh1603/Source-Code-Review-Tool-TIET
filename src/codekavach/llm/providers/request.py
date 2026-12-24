@@ -16,7 +16,7 @@ reserves budget before a request goes.
 from dataclasses import dataclass, replace
 from typing import Final
 
-from codekavach.config.models.llm import LLMSettings, ProviderSettings
+from codekavach.config.models.llm import LLMSettings, ProviderSettings, StructuredOutput
 
 DEFAULT_MAX_OUTPUT_TOKENS: Final = 8192
 MAX_OUTPUT_TOKENS: Final = 65_536
@@ -57,7 +57,8 @@ class RequestSettings:
         temperature = pick("temperature", llm.temperature if llm else None)
         limit = pick("max_output_tokens", llm.max_output_tokens if llm else None)
         effort = pick("reasoning_effort", llm.reasoning_effort if llm else None)
-        mode = options.get("structured_mode")
+        chosen = llm.structured_output if llm else StructuredOutput.AUTO
+        mode = pick("structured_mode", None if chosen is StructuredOutput.AUTO else chosen.value)
         window = options.get("context_window")
         return cls(
             temperature=None if temperature is None else float(str(temperature)),

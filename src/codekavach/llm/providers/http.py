@@ -58,6 +58,7 @@ from codekavach.llm.providers.base import (
     parse_response,
 )
 from codekavach.llm.providers.request import RequestSettings, estimate_tokens
+from codekavach.llm.schema.dialect import SchemaDialect, SchemaNotPortable, to_dialect
 from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.tasks.base import CandidateFacts, ReviewTask
 
@@ -85,9 +86,9 @@ def schema_text(task: ReviewTask) -> str:
     return canonical_text(task.output_schema())
 
 
-def schema_hash(task: ReviewTask) -> str:
-    """What tells two answer schemas apart in the response cache."""
-    return hashlib.sha256(schema_text(task).encode("utf-8")).hexdigest()
+def schema_hash(text: str) -> str:
+    """What tells two answer schemas apart in the response cache; ``text`` is the schema sent."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def account_of(identity: str | None) -> str:
@@ -146,6 +147,8 @@ class HttpProvider:
     # The mode to try when the provider refuses a mode; other modes step down ``ORDER`` by one.
     weaker_modes: ClassVar[Mapping[str, str]] = MappingProxyType({})
     has_two_limit_fields: ClassVar[bool] = False
+    # Whose structured-output mode the schema is written for (``schema.dialect``).
+    dialect: ClassVar[SchemaDialect] = SchemaDialect.OPENAI
     signs_requests: ClassVar[bool] = False  # the authentication headers are valid for minutes only
 
     def __init__(
@@ -199,6 +202,19 @@ class HttpProvider:
         """The vendor body around ``prompt`` with the settings of ``request``."""
         raise NotImplementedError
 
+    def schema(self, task: ReviewTask) -> dict[str, object]:
+        """The answer schema of ``task`` in the words this service knows."""
+        dialect = self.schema_dialect()
+        bounds = dialect is SchemaDialect.GRAMMAR
+        try:
+            return to_dialect(task.output_schema(limits=bounds), dialect)
+        except SchemaNotPortable as error:  # names a keyword of the schema, nothing else
+            raise ProviderError(str(error)) from None
+
+    def schema_dialect(self) -> SchemaDialect:
+        """The dialect for this entry; a subclass may choose by its options."""
+        return self.dialect
+
     def system_text(self, task: ReviewTask, system: str, request: RequestSettings) -> str:
         """``system`` with what the structured-output mode has to state in words."""
         if request.structured_mode == StructuredMode.TOOL:
@@ -243,6 +259,7 @@ class HttpProvider:
             wanted = replace(wanted, max_output_tokens=room)
             body = canonical_json(self.body(task, *text, wanted))
         url = self.url()
+        sent_schema = canonical_text(self.schema(task))
 
         def headers() -> dict[str, str]:
             return {
@@ -274,11 +291,11 @@ class HttpProvider:
             prompt_version=task.prompt_version,
             prompt_hash=task.prompt_hash,
             candidate_id=str(payload.candidate_id),
-            static_text=self.static_text(),
+            static_text=(*self.static_text(), sent_schema),
             input_tokens=input_tokens,
             output_limit=wanted.max_output_tokens,
             settings_key=wanted.key,
-            schema_hash=schema_hash(task),
+            schema_hash=schema_hash(sent_schema),
             account=self.account(),
             renew=headers if self.signs_requests else None,
             adjust=adjust,
