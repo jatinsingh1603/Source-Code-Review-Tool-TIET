@@ -101,6 +101,7 @@ EXPECTED_PACKAGES: frozenset[str] = frozenset(
 EXPECTED_MODULES: frozenset[str] = frozenset(
     {
         "codekavach.cli.serve",
+        "codekavach.cli.state_access",
         "codekavach.server.accounts",
         "codekavach.server.admin_init",
         "codekavach.server.api_docs",
@@ -108,6 +109,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.server.audit",
         "codekavach.server.auth.dependencies",
         "codekavach.server.auth.passwords",
+        "codekavach.server.auth.throttle",
         "codekavach.server.auth.tokens",
         "codekavach.server.config",
         "codekavach.server.db.engine",
@@ -124,6 +126,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.server.jobs.worker",
         "codekavach.server.jobs.scan",
         "codekavach.server.jobs.workspace",
+        "codekavach.server.key_custody",
         "codekavach.server.middleware",
         "codekavach.server.protected",
         "codekavach.server.providers",
@@ -140,6 +143,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.server.routers.me",
         "codekavach.server.routers.platform",
         "codekavach.server.routers.privacy",
+        "codekavach.server.routers.project_access",
         "codekavach.server.routers.projects",
         "codekavach.server.routers.protected",
         "codekavach.server.routers.scans",
