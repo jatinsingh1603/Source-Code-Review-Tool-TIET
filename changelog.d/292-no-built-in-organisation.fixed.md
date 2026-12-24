@@ -1,0 +1,1 @@
+Reports and the dashboard no longer name an institute that is not yours. A new server has no organisation name: set it in the dashboard, or with `CODEKAVACH_ORG_NAME` for the first start. Without one, reports leave out the "Prepared by" line instead of naming a "CodeKavach Security Review".

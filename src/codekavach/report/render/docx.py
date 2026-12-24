@@ -272,7 +272,7 @@ def _cover(b: _Builder, doc: ReportDocument) -> None:
     b.kv(
         [
             ("Prepared for", doc.prepared_for),
-            ("Prepared by", doc.organisation),
+            *([("Prepared by", doc.organisation)] if doc.organisation else []),
             ("Report ID", doc.report_id),
             ("Version", doc.version),
             ("Issue date", doc.control.issue_date if doc.control else ""),
@@ -446,7 +446,7 @@ def build_docx(  # noqa: PLR0912, PLR0915
                 ("Version", c.version),
                 ("Issue date", c.issue_date),
                 ("Classification", f"{c.classification.label}. {c.classification.handling_note}"),
-                ("Prepared by", c.prepared_by),
+                *([("Prepared by", c.prepared_by)] if c.prepared_by else []),
                 ("Prepared for", c.prepared_for),
                 (
                     "Scan identifier",

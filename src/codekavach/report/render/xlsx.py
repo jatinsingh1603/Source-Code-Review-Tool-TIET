@@ -160,7 +160,7 @@ class XlsxRenderer:
         ws.write(1, 0, safe_cell(f"{doc.report_id} · {doc.classification}"), sub)
         rows = [
             ("Prepared for", doc.prepared_for),
-            ("Prepared by", doc.organisation),
+            *([("Prepared by", doc.organisation)] if doc.organisation else []),
             (
                 "Scan",
                 f"{doc.scan_reference} ({doc.scan.id})" if doc.scan_reference else str(doc.scan.id),

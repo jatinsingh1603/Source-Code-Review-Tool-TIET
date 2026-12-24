@@ -32,7 +32,7 @@ def build_json(doc: ReportDocument) -> dict[str, Any]:
             "version": doc.version,
             "title": doc.title,
             "project": doc.project_name,
-            "prepared_by": doc.organisation,
+            "prepared_by": doc.organisation or None,
             "prepared_for": doc.prepared_for,
             "classification": doc.classification,
             "generated_at": doc.generated_at.isoformat(),

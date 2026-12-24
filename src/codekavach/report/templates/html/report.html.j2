@@ -47,7 +47,9 @@
   <div class="project">{{ doc.project_name }}</div>
   <dl>
     <div><dt>Prepared for</dt><dd>{{ doc.prepared_for }}</dd></div>
+    {% if doc.organisation %}
     <div><dt>Prepared by</dt><dd>{{ doc.organisation }}</dd></div>
+    {% endif %}
     <div><dt>Report ID</dt><dd>{{ doc.report_id }}</dd></div>
     <div><dt>Version</dt><dd>{{ doc.version }}</dd></div>
     <div><dt>Issue date</dt><dd>{{ doc.control.issue_date if doc.control else doc.generated_at.strftime('%d %B %Y') }}</dd></div>
@@ -63,7 +65,9 @@
   <tr><th scope="row">Document version</th><td>{{ doc.control.version }}</td></tr>
   <tr><th scope="row">Issue date</th><td>{{ doc.control.issue_date }}</td></tr>
   <tr><th scope="row">Classification</th><td><strong>{{ doc.control.classification.label }}</strong>. {{ doc.control.classification.handling_note }}</td></tr>
+  {% if doc.control.prepared_by %}
   <tr><th scope="row">Prepared by</th><td>{{ doc.control.prepared_by }}</td></tr>
+  {% endif %}
   <tr><th scope="row">Prepared for</th><td>{{ doc.control.prepared_for }}</td></tr>
   <tr><th scope="row">Scan identifier</th><td class="mono">{% if doc.scan_reference %}{{ doc.scan_reference }} (pipeline {{ doc.scan.id }}){% else %}{{ doc.scan.id }}{% endif %}</td></tr>
   <tr><th scope="row">Configuration digest</th><td class="mono">{{ doc.scan.config_hash }}</td></tr>

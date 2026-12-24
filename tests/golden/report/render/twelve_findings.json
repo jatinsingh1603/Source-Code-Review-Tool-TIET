@@ -2280,7 +2280,7 @@
     "classification": "Confidential",
     "generated_at": "2026-10-05T04:30:00+00:00",
     "id": "CK-RPT-2026-00000000",
-    "prepared_by": "CodeKavach Security Review",
+    "prepared_by": null,
     "prepared_for": "Example Bank",
     "project": "KavachBank",
     "title": "Secure Source Code Review",

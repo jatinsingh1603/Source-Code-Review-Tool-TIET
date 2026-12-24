@@ -216,7 +216,8 @@ class ReportDocument(KavachModel):
     report_id: str = "CK-RPT"
     version: str = "1.0"
     project_name: str = "Project"
-    organisation: str = "CodeKavach"
+    organisation: str = ""
+    """Who prepared the report; empty when not stated, and the report then has no such line."""
     prepared_for: str = "Client"
     control: DocumentControl | None = None
     scope: EngagementScope | None = None

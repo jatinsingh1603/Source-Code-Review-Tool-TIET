@@ -79,7 +79,6 @@ from codekavach.risk.posture import compute_posture, weights_from_settings
 
 _log = get_logger(__name__)
 DEFAULT_TITLE = "Secure Source Code Review"
-DEFAULT_ORGANISATION = "CodeKavach Security Review"
 _PLACEHOLDER = re.compile(PLACEHOLDER_PATTERN)
 _KIND_NAMES = {"SECRET": "secret", "PII": "pii", "TERM": "term"}
 
@@ -562,8 +561,8 @@ def build_report_document(
     project = project_name or (
         settings.project.name if settings is not None and settings.project.name else "the project"
     )
-    org = organisation or (reporting.auditor if reporting and reporting.auditor else None)
-    org = org or DEFAULT_ORGANISATION
+    # Empty when nobody said who reviewed: the report then has no "Prepared by" line.
+    org = organisation or (reporting.auditor if reporting and reporting.auditor else "")
     client = prepared_for or (
         settings.project.client if settings is not None and settings.project.client else project
     )
@@ -644,7 +643,7 @@ def build_report_document(
             VersionEntry(
                 version="1.0",
                 date=issue_date,
-                author=org,
+                author=org or "CodeKavach",
                 change="Report issued from scan "
                 + (f"{scan_reference} ({scan.id})" if scan_reference else str(scan.id)),
             ),
@@ -658,7 +657,7 @@ def build_report_document(
             SignOff(name="Quality reviewer", role="Reviewed by"),
             SignOff(name="Engagement owner", role="Approved by"),
         ),
-        copyright_notice=f"(c) {year} {org}. Prepared for {client}.",
+        copyright_notice=(f"(c) {year} {org}. " if org else "") + f"Prepared for {client}.",
     )
     scope = EngagementScope(
         client_name=client,
