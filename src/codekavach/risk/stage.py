@@ -152,7 +152,22 @@ def remediation_text(verdict: RestoredVerdict, check: EvidenceCheck | None) -> s
     return "\n\n".join(part for part in parts if part)
 
 
-def _review_ref(usable: RestoredVerdict, check: EvidenceCheck | None = None) -> LLMReviewRef | None:
+def steered_dismissal(verdict: RestoredVerdict) -> bool:
+    """True for a "not vulnerable" about code that holds text written for the model (E24-01).
+
+    Such text can be what brought the answer about, so the answer decides nothing: the finding
+    keeps its rank and asks for a person.
+    """
+    return (
+        verdict.is_vulnerable is False
+        and verdict.provenance is not None
+        and verdict.provenance.injection_suspected
+    )
+
+
+def _review_ref(
+    usable: RestoredVerdict, check: EvidenceCheck | None = None, *, steered: bool = False
+) -> LLMReviewRef | None:
     """The review of a finding, from the request that produced the verdict; never guessed."""
     source = usable.provenance
     if source is None:
@@ -171,6 +186,8 @@ def _review_ref(usable: RestoredVerdict, check: EvidenceCheck | None = None) -> 
         ledger_seq=source.ledger_seq,
         from_cache=source.from_cache,
         context_rounds=source.context_rounds,
+        injection_suspected=source.injection_suspected,
+        steered_dismissal=steered,
         is_vulnerable=usable.is_vulnerable,
         confidence=usable.confidence,
         reasoning=usable.reasoning[:4000],
@@ -480,14 +497,18 @@ def build_finding(
 ) -> Finding:
     """One finding from ``candidate`` and, when it has a usable answer, its restored verdict.
 
-    A dismissal that ``check`` set aside counts as an answer without a verdict. ``decision`` is the
+    A dismissal that ``check`` set aside, or that text in the code may have brought about
+    (``steered_dismissal``), counts as an answer without a verdict. ``decision`` is the
     suppression or baseline entry that names it; the finding stays, and its status says whether the
     entry is in effect.
     """
     rater = rater or Rater(ctx.config)
     usable = verdict if verdict is not None and not verdict.verdict_dropped else None
-    if usable is not None and check is not None and check.dismissal_set_aside:
+    steered = usable is not None and steered_dismissal(usable)
+    if usable is not None and (steered or (check is not None and check.dismissal_set_aside)):
         usable = usable.evolve(is_vulnerable=None)
+    if steered:
+        _log.info("llm_dismissal_set_aside", reason="injection_suspected")
     cwe = candidate.cwe or (usable.cwe if usable else ())
     signals = rater.signals(candidate)
     context = _context(ctx, candidate, tuple(cwe), rater, signals)
@@ -514,7 +535,7 @@ def build_finding(
     severity = rating.severity
     emit_v31 = ctx.config.risk.cvss.emit_v31
     notes = rater.annotations(tuple(cwe))
-    review = _review_ref(usable, check) if usable is not None else None
+    review = _review_ref(usable, check, steered=steered) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
         f"CVSS v4.0 {rating.cvss4_score} ({rating.nomenclature}); "
         f"OWASP impact {rating.owasp.impact_band}"

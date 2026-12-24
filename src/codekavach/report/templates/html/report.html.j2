@@ -289,6 +289,7 @@
   {% endif %}
   {% if v.verdict %}
   <div class="callout model"><div class="head">Model assessment: {{ v.verdict.label }}{% if not v.verdict.undecided %} ({{ v.verdict.confidence }} confidence){% endif %}</div>
+  {% if v.verdict.injection %}<p class="small"><span class="chip">Possible prompt injection</span> {{ v.verdict.injection }}.</p>{% endif %}
   {% if v.verdict.reasoning %}<p>{{ v.verdict.reasoning }}</p>{% endif %}
   {% if v.verdict.votes %}<p class="muted small">How the model voted: {{ v.verdict.votes }}.</p>{% endif %}
   {% if v.verdict.evidence %}<p class="small">Evidence check: {{ v.verdict.evidence }}.</p>{% endif %}

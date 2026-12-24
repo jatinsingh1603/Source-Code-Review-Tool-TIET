@@ -435,6 +435,8 @@ def _verdict(data: dict[str, Any]) -> dict[str, Any] | None:
         "task": review.get("task"),
         "from_cache": bool(review.get("from_cache")),
         "context_rounds": review.get("context_rounds") or 0,
+        "injection_suspected": bool(review.get("injection_suspected")),
+        "steered_dismissal": bool(review.get("steered_dismissal")),
         "needs": review.get("context_requests") or [],
         "check": review.get("check"),
     }

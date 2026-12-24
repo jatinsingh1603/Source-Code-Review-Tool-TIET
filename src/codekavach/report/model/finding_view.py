@@ -367,6 +367,10 @@ class VerdictView(KavachModel):
     needs: tuple[str, ...] = Field(
         default=(), description="What an undecided model still needed to see, in words."
     )
+    injection: str = Field(
+        default="",
+        description="That the code addressed the model, and what followed, in words; else empty.",
+    )
     evidence: str = Field(
         default="", description="What this machine could confirm of the answer, in words."
     )
@@ -717,6 +721,7 @@ def _verdict(finding: Finding) -> VerdictView | None:
         context_rounds=review.context_rounds,
         votes=_votes(review.consensus),
         needs=_needs(review),
+        injection=_injection(review),
         evidence=review.check.rationale_text if review.check is not None else "",
         rationale=review.check.rationale if review.check is not None else "",
         example_check=review.check.example_text if review.check is not None else "",
@@ -730,6 +735,19 @@ _SECOND_LOOK_WORDS: Final = {
     "unsupported": "a second look repeated the dismissal but cited no line that supports it",
     "unanswered": "a second look was wanted, but a limit or a failed request left it out",
 }
+
+
+def _injection(review: LLMReviewRef) -> str:
+    """The warning beside an answer that text in the code may have steered."""
+    if not review.injection_suspected:
+        return ""
+    text = "the code that was sent holds text that addresses the model, or hidden characters"
+    if review.steered_dismissal:
+        text += (
+            ". The model called this not vulnerable; that was set aside and does not lower the "
+            "finding's rank"
+        )
+    return text
 
 
 def _votes(consensus: ConsensusSummary | None) -> str:

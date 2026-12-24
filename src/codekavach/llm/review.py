@@ -655,6 +655,7 @@ class Reviewer:
             ledger_seq=result.ledger_seq,
             from_cache=result.from_cache,
             context_rounds=rounds,
+            injection_suspected=bool(task.last_suspected),
         )
 
     def _preconditions(self, raw: RawResponse, name: str) -> tuple[str, ...]:
@@ -825,12 +826,13 @@ class Reviewer:
         self.counts.undecided += summary.decision is None
         winner = samples[combined.winner]
         merged = combined.verdict
-        task = self._task(first)
-        suspected = bool(task.last_suspected)
+        # Any answer the decision rests on may have been steered, not only the one that is shown.
+        suspected = any(sample.provenance.injection_suspected for sample in samples)
+        provenance = winner.provenance.evolve(injection_suspected=suspected)
         confidence = calibrate(merged.confidence, injection_suspected=suspected)
         merged = merged.model_copy(update={"confidence": confidence})
         if abstract:
-            return Outcome(verdict=merged, provenance=winner.provenance, consensus=summary)
+            return Outcome(verdict=merged, provenance=provenance, consensus=summary)
         if merged.is_vulnerable and self._first == COMBINED_TASK:
             merged = self._carry_enrichment(merged, verdicts)
         if summary.decision:
@@ -839,7 +841,7 @@ class Reviewer:
             merged = self._enrich(payload, facts, merged, written=written)
         return Outcome(
             verdict=merged,
-            provenance=winner.provenance,
+            provenance=provenance,
             consensus=summary,
             preconditions=winner.preconditions,
             discovered=(

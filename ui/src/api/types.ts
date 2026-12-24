@@ -365,6 +365,10 @@ export interface LlmVerdict {
   needs?: ContextNeed[] | null;
   /** Further context the model asked for and got before it answered. */
   context_rounds?: number | null;
+  /** The code that was sent addresses the model, or holds hidden characters. */
+  injection_suspected?: boolean;
+  /** The model said "not vulnerable" and that was set aside because of it. */
+  steered_dismissal?: boolean;
   /** The answer came from the response cache; this scan sent nothing for it. */
   from_cache?: boolean | null;
   /** API gaps (optional). */

@@ -588,6 +588,12 @@
           "title": "From Cache",
           "type": "boolean"
         },
+        "injection_suspected": {
+          "default": false,
+          "description": "The code that was sent holds text that addresses the model, or hidden characters: the answer may have been steered.",
+          "title": "Injection Suspected",
+          "type": "boolean"
+        },
         "is_vulnerable": {
           "anyOf": [
             {
@@ -668,6 +674,12 @@
           "maxLength": 4000,
           "title": "Reasoning",
           "type": "string"
+        },
+        "steered_dismissal": {
+          "default": false,
+          "description": "The model called the finding not vulnerable, and that was set aside because of ``injection_suspected``: ``is_vulnerable`` is null and the rank did not change.",
+          "title": "Steered Dismissal",
+          "type": "boolean"
         },
         "task": {
           "maxLength": 64,

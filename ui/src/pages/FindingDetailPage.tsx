@@ -24,6 +24,7 @@ import { refusalText } from "@/lib/permissions";
 import { useShell } from "@/app/shell-context";
 import { ApiError } from "@/api/client";
 import { useFollowScanProject } from "@/app/useSelectedScan";
+import { InjectionNote } from "@/components/InjectionNote";
 import { UndecidedNote } from "@/components/UndecidedNote";
 import { EvidenceNote } from "@/components/EvidenceNote";
 import { enginesOf, locationOf, verdictOf } from "@/lib/domain";
@@ -1181,6 +1182,7 @@ function ReasonTab({
           </span>
         </div>
       </div>
+      <InjectionNote verdict={f.llm} />
       <UndecidedNote verdict={f.llm} />
       <EvidenceNote check={f.llm?.check} />
       {look && <p className="sm muted">{look}</p>}

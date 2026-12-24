@@ -373,6 +373,8 @@ def _finding(b: _Builder, v: FindingView) -> None:
             bold=True,
             colour=b.theme.accent,
         )
+        if v.verdict.injection:
+            b.para(f"Possible prompt injection: {v.verdict.injection}.", bold=True)
         if v.verdict.reasoning:
             b.para(v.verdict.reasoning, italic=True)
         if v.verdict.votes:

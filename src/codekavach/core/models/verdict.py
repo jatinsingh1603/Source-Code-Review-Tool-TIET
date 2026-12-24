@@ -291,6 +291,10 @@ class ReviewProvenance(KavachModel):
     context_rounds: int = Field(
         default=0, ge=0, description="Context rounds delivered before this answer."
     )
+    injection_suspected: bool = Field(
+        default=False,
+        description="The payload held text that addresses the model, or hidden characters.",
+    )
 
 
 class ReviewHint(KavachModel):

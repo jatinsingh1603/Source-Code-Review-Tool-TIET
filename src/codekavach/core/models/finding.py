@@ -173,6 +173,20 @@ class LLMReviewRef(KavachModel):
     context_rounds: int = Field(
         default=0, ge=0, description="How many times the model was given more code before it."
     )
+    injection_suspected: bool = Field(
+        default=False,
+        description=(
+            "The code that was sent holds text that addresses the model, or hidden characters: "
+            "the answer may have been steered."
+        ),
+    )
+    steered_dismissal: bool = Field(
+        default=False,
+        description=(
+            "The model called the finding not vulnerable, and that was set aside because of "
+            "``injection_suspected``: ``is_vulnerable`` is null and the rank did not change."
+        ),
+    )
     is_vulnerable: bool | None
     confidence: Confidence
     reasoning: str = Field(

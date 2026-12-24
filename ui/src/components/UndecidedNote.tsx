@@ -16,6 +16,7 @@ const KIND_NAMES: Record<string, string> = {
 export function UndecidedNote({ verdict }: { verdict: LlmVerdict | null | undefined }) {
   if (!verdict || typeof verdict.is_vulnerable === "boolean") return null;
   if (verdict.check?.dismissal_set_aside) return null; // it did decide: EvidenceNote says what
+  if (verdict.steered_dismissal) return null; // so does InjectionNote
   const needs = verdict.needs ?? [];
   const votes = verdict.consensus;
   const split = !!votes && votes.votes_vulnerable + votes.votes_safe > 0;

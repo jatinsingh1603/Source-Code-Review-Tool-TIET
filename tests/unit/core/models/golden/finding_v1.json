@@ -123,6 +123,8 @@
         "ledger_seq": 0,
         "from_cache": false,
         "context_rounds": 0,
+        "injection_suspected": false,
+        "steered_dismissal": false,
         "is_vulnerable": true,
         "confidence": "high",
         "reasoning": "owner flows into cur.execute through string concatenation.",

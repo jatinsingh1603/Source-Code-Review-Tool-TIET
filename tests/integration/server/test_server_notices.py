@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -150,11 +151,13 @@ def test_a_failed_check_of_a_ledger_is_a_notice_and_is_unread_again(
 
     class Broken:
         ok, status, detail, entries, reason = False, "broken", "entry 2", 3, "entry_hash"
+        guarantee, seal = None, "none"
+        reader = SimpleNamespace(orphaned_payloads=tuple)
 
-        def verify(self, _terms: Path | None) -> list[Any]:
+        def verify(self, _terms: Path | None, _expected: str | None = None) -> list[Any]:
             return []
 
-        def chain(self) -> "Broken":
+        def chain(self, _recorded: str | None = None) -> "Broken":
             return self
 
         def records(self) -> list[Any]:

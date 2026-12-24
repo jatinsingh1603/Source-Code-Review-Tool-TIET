@@ -178,6 +178,28 @@ def test_a_dismissal_that_was_set_aside_changes_nothing_and_asks_for_a_person(
     assert review.reasoning == cited.reasoning  # what the model said is still on record
 
 
+def test_a_dismissal_of_code_that_addresses_the_model_changes_nothing(tmp_path: Path) -> None:
+    steered = verdict(
+        False,
+        cited_locations=(make_location(),),
+        provenance=produced_by(injection_suspected=True),
+    )
+    (alone,), _, _ = rate(tmp_path / "alone", [make_candidate()])
+    (finding,), _, _ = rate(tmp_path / "steered", [make_candidate()], [steered])
+    assert (finding.confidence, finding.risk) == (alone.confidence, alone.risk)
+    (review,) = finding.provenance.llm_reviews
+    assert review.abstained and review.steered_dismissal and review.injection_suspected
+    assert review.reasoning == steered.reasoning  # what the model said is still on record
+
+
+def test_a_confirmation_of_code_that_addresses_the_model_still_counts(tmp_path: Path) -> None:
+    said = verdict(True, provenance=produced_by(injection_suspected=True))
+    (finding,), _, _ = rate(tmp_path, [make_candidate()], [said])
+    (review,) = finding.provenance.llm_reviews
+    assert review.is_vulnerable is True
+    assert review.injection_suspected and not review.steered_dismissal
+
+
 def test_a_confirmation_without_support_is_marked_and_keeps_its_rank(tmp_path: Path) -> None:
     weak = EvidenceCheck(rationale="unsupported", problem="line_not_shown")
     given = verdict(True, provenance=produced_by())
