@@ -14,6 +14,7 @@ from codekavach.integrations.github.transport import GitHubClient, GitHubError
 
 ANNOTATION_BATCH: Final = 50
 MAX_ANNOTATIONS: Final = 500
+CHECK_NAME: Final = "CodeKavach"
 _LEVEL: Final = {"critical": "failure", "high": "failure", "medium": "warning"}
 
 
@@ -51,6 +52,19 @@ def conclusion_for(
     return "failure" if any(f.counts and f.rank >= floor for f in findings) else "success"
 
 
+def create_failed_check(
+    client: GitHubClient, repo: str, head_sha: str, summary: str, *, details_url: str | None = None
+) -> dict[str, Any]:
+    """A check run for a commit whose review did not finish: never a missing or a green one."""
+    body = {
+        "name": CHECK_NAME, "head_sha": head_sha, "status": "completed", "conclusion": "failure",
+        "output": {"title": "The review did not finish", "summary": summary},
+        **({"details_url": details_url} if details_url else {}),
+    }  # fmt: skip
+    run = client.request("POST", f"/repos/{repo}/check-runs", json=body).json()
+    return {"skipped": False, "id": run["id"], "annotations": 0}
+
+
 def create_check_run(
     client: GitHubClient,
     repo: str,
@@ -62,13 +76,14 @@ def create_check_run(
     annotate: Sequence[FindingView] | None = None,
     conclusion: str | None = None,
     unread: int = 0,
+    details_url: str | None = None,
 ) -> dict[str, Any]:
     """Create a completed check run and attach annotations in batches of 50.
 
     In the scan of a change only what the change introduced or exposed is annotated; the summary
     counts what existed before and what is suppressed or in the baseline. ``annotate`` names the
     findings to annotate when the others are shown elsewhere, and ``conclusion`` replaces the one
-    of the gate.
+    of the gate. ``details_url`` is where the check's "Details" leads.
     """
     active = sorted((f for f in findings if f.counts), key=lambda f: -f.rank)
     chosen = active if annotate is None else annotate
@@ -87,11 +102,12 @@ def create_check_run(
         )
     output = {"title": "CodeKavach security review", "summary": summary}
     body: dict[str, Any] = {
-        "name": "CodeKavach",
+        "name": CHECK_NAME,
         "head_sha": head_sha,
         "status": "completed",
         "conclusion": conclusion or conclusion_for(findings, fail_on, failed_stages, unread),
         "output": {**output, "annotations": annotations[:ANNOTATION_BATCH]},
+        **({"details_url": details_url} if details_url else {}),
     }
     try:
         run = client.request("POST", f"/repos/{repo}/check-runs", json=body).json()

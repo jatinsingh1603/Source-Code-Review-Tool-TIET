@@ -132,7 +132,7 @@ CodeKavach reduces and measures disclosure; it does not make disclosure impossib
 ## Design goals
 
 - **Any LLM**: Anthropic Claude, OpenAI, Google Gemini, xAI Grok, AWS Bedrock, Azure OpenAI, or self-hosted open models (Qwen, DeepSeek, GLM, Kimi, Llama) via Ollama or vLLM. Bring your own key.
-- **Runs anywhere**: CLI, CI (GitHub Action), GitHub App, REST API server, web dashboard, VS Code extension. Self-hosted, air-gapped, or hosted.
+- **Runs anywhere**: CLI, CI (GitHub Action), REST API server with your own private [GitHub App](docs/deployment/github-app.md), web dashboard, VS Code extension. Self-hosted, air-gapped, or hosted.
 - **Audit-style output**: reports with executive summary, scope, methodology, risk matrix, evidence-backed findings, impact analysis, remediation guidance and compliance mapping.
 - **Standards-based**: OWASP Code Review Guide, ASVS, Top 10, MITRE CWE and CAPEC, NIST SSDF, CVSS v4.0, SARIF. See [REFERENCE.md](REFERENCE.md).
 - **Evidence-based**: built on published research and open-source engines. See [RESOURCE.md](RESOURCE.md).

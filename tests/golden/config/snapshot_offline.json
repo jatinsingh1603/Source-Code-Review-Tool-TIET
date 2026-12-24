@@ -282,7 +282,37 @@
       "line": null,
       "source": null
     },
+    "integrations.github.allow_repo_config": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.github.api_url": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.app_comments": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.app_id": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.app_max_concurrent_scans": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.app_model_review": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -319,6 +349,12 @@
       "source": null
     },
     "integrations.github.group_below": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.installation_id": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -391,6 +427,12 @@
       "source": null
     },
     "integrations.github.sarif_upload": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.github.schedule_cron": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1900,13 +1942,19 @@
     "integrations": {
       "github": {
         "advisory_mode": false,
+        "allow_repo_config": true,
         "api_url": "https://api.github.com/",
+        "app_comments": true,
+        "app_id": null,
+        "app_max_concurrent_scans": 2,
+        "app_model_review": false,
         "checks": false,
         "close_resolved": true,
         "detail_level": "full",
         "dry_run": true,
         "enabled": false,
         "group_below": "low",
+        "installation_id": null,
         "issue_sync": false,
         "labels_prefix": "codekavach",
         "max_issues_per_run": 50,
@@ -1918,7 +1966,8 @@
         "public_repo_ack": false,
         "repository": null,
         "review_detail": "auto",
-        "sarif_upload": false
+        "sarif_upload": false,
+        "schedule_cron": null
       },
       "mcp": {
         "assistant_tier": "public",

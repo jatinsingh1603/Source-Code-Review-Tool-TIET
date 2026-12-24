@@ -76,7 +76,8 @@ the answer is `429 rate_limited` with `Retry-After`. `POST /me/password` counts 
 `current_password` the same way.
 
 A request body may have 1 MiB; only `POST /projects/{id}/upload` and `POST /projects/{id}/sarif`
-take more, and only from a signed-in caller. A larger one answers `413 body_too_large`.
+take more, and only from a signed-in caller. While a GitHub App is configured,
+`POST /webhooks/github` takes 5 MiB. A larger one answers `413 body_too_large`.
 
 A password that somebody else chose is temporary: the login answer and `GET /auth/me` say
 `must_change_password: true`, and every route but `GET /auth/me`, `GET /me`, `GET /me/preferences`,
@@ -158,6 +159,7 @@ All paths are below `/api/v1`. Errors have the body
 | `GET/POST /users`, `PATCH/DELETE /users/{id}` | The accounts of the organisation. |
 | `GET /audit` | Audit events and chain state. |
 | `POST /scans/{id}/sync/github` | `{repo, token_ref, dry_run}`: plan or apply the GitHub issue sync; the token only as a reference such as `env:GITHUB_TOKEN`. |
+| `POST /webhooks/github` | Where GitHub delivers the events of the [GitHub App](../deployment/github-app.md). No token: each delivery is signed with the webhook secret. `202` when accepted, `401 webhook_refused` without a right signature, `404` while no App is configured. |
 
 ## How a scan runs
 

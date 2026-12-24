@@ -74,13 +74,20 @@
   "integrations": {
     "github": {
       "advisory_mode": false,
+      "allow_repo_config": true,
       "api_url": "https://api.github.com/",
+      "app_comments": true,
+      "app_id": null,
+      "app_max_concurrent_scans": 2,
+      "app_model_review": false,
+      "app_private_key": null,
       "checks": false,
       "close_resolved": true,
       "detail_level": "full",
       "dry_run": true,
       "enabled": false,
       "group_below": "low",
+      "installation_id": null,
       "issue_sync": false,
       "labels_prefix": "codekavach",
       "max_issues_per_run": 50,
@@ -93,7 +100,9 @@
       "repository": null,
       "review_detail": "auto",
       "sarif_upload": false,
-      "token": null
+      "schedule_cron": null,
+      "token": null,
+      "webhook_secret": null
     },
     "mcp": {
       "assistant_tier": "public",

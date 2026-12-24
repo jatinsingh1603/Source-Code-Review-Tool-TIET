@@ -36,6 +36,9 @@ class FakePullRequest:
         self.patches = patches
         self.refuses: set[str] = set()
         self.can_resolve = True
+        self.state = "open"
+        self.base = "b" * 40
+        self.fork = False
         self.threads: list[dict[str, Any]] = []
         self.comments: list[dict[str, Any]] = []
         self._next = 100
@@ -69,7 +72,13 @@ class FakePullRequest:
         """The answer to a REST call about this pull request, else ``None``."""
         base = f"/repos/o/r/pulls/{self.number}"
         if (method, path) == ("GET", base):
-            return httpx.Response(200, json={"number": self.number, "head": {"sha": self.head}})
+            home = {"full_name": "o/r"}
+            head = {"sha": self.head, "repo": {"full_name": "other/r"} if self.fork else home}
+            data = {"number": self.number, "state": self.state, "head": head,
+                    "base": {"sha": self.base, "repo": home}}  # fmt: skip
+            return httpx.Response(200, json=data)
+        if (method, path) == ("GET", f"/repos/o/r/compare/{self.base}...{self.head}"):
+            return httpx.Response(200, json={"merge_base_commit": {"sha": self.base}})
         if (method, path) == ("GET", f"{base}/files"):
             files = [{"filename": name, "patch": patch} for name, patch in self.patches.items()]
             return httpx.Response(200, json=files)
@@ -168,6 +177,11 @@ class FakeGitHub:
         self.check_runs: list[dict[str, Any]] = []
         self.sarif_uploads: list[dict[str, Any]] = []
         self.pull: FakePullRequest | None = None
+        # What a GitHub App asks for.
+        self.branch_head: str | None = None  # the commit of main
+        self.config_file: str | None = None  # .github/codekavach.yml
+        self.tokens: list[dict[str, Any]] = []  # the scope of every installation token
+        self.checks_down = 0  # so many check runs get a server error
         self.log: list[tuple[str, str]] = []
         self.writes_left: int | None = None
 
@@ -219,8 +233,13 @@ class FakeGitHub:
         if request.method == "GET" and path == "/repos/o/r":
             private = self.visibility != "public"
             return httpx.Response(
-                200, json={"private": private, "visibility": self.visibility}, headers=headers
-            )
+                200,
+                json={"private": private, "visibility": self.visibility, "full_name": "o/r",
+                      "default_branch": "main"},
+                headers=headers,
+            )  # fmt: skip
+        if (for_app := self._app(request.method, path, body)) is not None:
+            return for_app
         if self.pull is not None and (reply := self.pull.rest(request.method, path, body)):
             return reply
         if request.method == "GET" and path == "/repos/o/r/issues":
@@ -290,6 +309,24 @@ class FakeGitHub:
                     advisory.update(body)
             return httpx.Response(200, json={})
         return httpx.Response(404, json={"message": "Not Found"})
+
+    def _app(self, method: str, path: str, body: dict[str, Any]) -> httpx.Response | None:
+        """The answers only a GitHub App asks for."""
+        if method == "POST" and path == "/app/installations/9/access_tokens":
+            self.tokens.append(body)
+            token = {"token": f"ghs_{len(self.tokens)}", "expires_at": "2099-01-01T00:00:00Z"}
+            return httpx.Response(201, json=token)
+        if method == "GET" and path == "/installation/repositories":
+            repositories = [{"full_name": "o/r"}, {"full_name": "o/old", "archived": True}]
+            return httpx.Response(200, json={"total_count": 2, "repositories": repositories})
+        if method == "GET" and path == "/repos/o/r/commits/heads/main" and self.branch_head:
+            return httpx.Response(200, json={"sha": self.branch_head})
+        if method == "GET" and path.endswith("/.github/codekavach.yml") and self.config_file:
+            return httpx.Response(200, content=self.config_file.encode())
+        if method == "POST" and path == "/repos/o/r/check-runs" and self.checks_down:
+            self.checks_down -= 1
+            return httpx.Response(502, json={"message": "Bad Gateway"})
+        return None
 
     def _graphql(self, body: dict[str, Any]) -> httpx.Response:
         query, variables = body["query"], body.get("variables") or {}

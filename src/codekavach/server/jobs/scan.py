@@ -61,12 +61,15 @@ from codekavach.server.results import (
     read_findings,
     remember_provider,
     scan_env,
+    scan_options,
     with_attestation,
 )
 from codekavach.server.sarif_imports import into_workspace, scan_overrides
 from codekavach.server.sarif_imports import words as import_words
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sqlalchemy.orm import Session
 
     from codekavach.config import LoadedConfig
@@ -106,8 +109,6 @@ _CHAIN_LABELS: Final = {
     "not_checked": "No ledger entries to verify",
 }
 TERMS_FILE: Final = Path("ground-truth") / "terms.txt"
-# Per-scan request options: review_limit and discovery_limit.
-OPTIONS_FILE: Final = "scan-options.json"
 # In the workspace of a diff scan, while it runs: the files of the git ref it is compared with.
 BASE_DIR: Final = "base"
 # Item failures that are expected on most code bases, worded for the scan log (reason, level).
@@ -448,6 +449,16 @@ def _clone(
     return clone_git(url, into, ref=project.source_ref, token=token, base=base)
 
 
+def _take_fetched(paths: ScanPaths, branch: object) -> GitMetadata:
+    """Move in the commit that the GitHub App fetched; nothing here can fetch it again."""
+    if not paths.fetched.is_dir():
+        raise IntakeError("fetched_source_gone", "the commit the GitHub App fetched for this scan "
+                          "is gone; ask GitHub to run the check again")  # fmt: skip
+    paths.fetched.rename(paths.source)
+    revision = read_git_metadata(paths.source)
+    return revision.model_copy(update={"branch": branch, "dirty": False})
+
+
 def _copy_directory(
     project: Project, into: Path, config: "ServerConfig", since: "_Base | None"
 ) -> GitMetadata:
@@ -498,7 +509,12 @@ def _materialise(
         )
         extract_archive(archive, source, limits)
     elif project.source_type in {"git", "github"}:
-        revision = _clone(project, source, config, base_ref)
+        options = scan_options(paths)
+        revision = (
+            _take_fetched(paths, options.get("branch"))
+            if options.get("fetched")
+            else _clone(project, source, config, base_ref)
+        )
         if since is not None and base_ref is not None:
             since.changes = since_ref(source, BASE_REF, name=base_ref, into=since.into)
     else:
@@ -563,7 +579,7 @@ def _overrides(row: ScanRow, base: dict[str, Any]) -> dict[str, Any]:
         llm["default_provider"] = row.provider
         if row.model:
             llm["model"] = row.model
-    options = _options(row)
+    options = scan_options(ScanPaths(Path(row.workspace))) if row.workspace else {}
     if llm["enabled"] and isinstance(options.get("review_limit"), int):
         llm["review_limit"] = options["review_limit"]
     if llm["enabled"] and isinstance(options.get("discovery_limit"), int):
@@ -581,17 +597,6 @@ def _with_discovery(overrides: dict[str, Any], paths: ScanPaths, tasks: list[str
     stored["llm"] = {**(stored.get("llm") or {}), "tasks": asked}
     paths.settings_json.write_text(json.dumps(stored), encoding="utf-8")
     return {**overrides, "llm": {**overrides["llm"], "tasks": asked}}
-
-
-def _options(row: ScanRow) -> dict[str, Any]:
-    """The request options stored beside the scan (``scan-options.json``), or none."""
-    if not row.workspace:
-        return {}
-    try:
-        found = json.loads((Path(row.workspace) / OPTIONS_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return found if isinstance(found, dict) else {}
 
 
 def _terms_file(project: Project, job: ScanJob, paths: ScanPaths) -> Path | None:
@@ -879,6 +884,27 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
         _store(job, outcome, settings, project, paths, progress)
 
 
+def _repository_settings(
+    paths: ScanPaths, load: "Callable[..., LoadedConfig]", log: EventLog
+) -> dict[str, Any] | None:
+    """What ``.github/codekavach.yml`` chose; ``None``, for good, when it may not or cannot be."""
+    from codekavach.config import ConfigError  # noqa: PLC0415
+
+    options = scan_options(paths)
+    additions = options.pop("repository_settings", None)
+    if not additions:
+        return None
+    try:
+        load(project_additions=additions)
+    except ConfigError as error:
+        codes = ", ".join(sorted({str(issue.code) for issue in error.issues}))
+        log.append("log", {"level": "warning", "message": "The settings of .github/codekavach.yml "
+                           f"were not used: {codes}"})  # fmt: skip
+        paths.options_json.write_text(json.dumps(options), encoding="utf-8")
+        return None
+    return dict(additions)
+
+
 def _choose_provider(
     job: ScanJob, scan: dict[str, Any], llm: "LLMSettings", progress: _Progress
 ) -> bool:
@@ -926,9 +952,11 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
 
     state = job.state
     env = scan_env(state.config.home_dir, state.passphrase_env)
+    alone = partial(load_settings, target=paths.source, env=env)
+    additions = _repository_settings(paths, partial(alone, cli_overrides=overrides), progress.log)
 
     def load(chosen: dict[str, Any]) -> "LoadedConfig":
-        reload = partial(load_settings, target=paths.source, env=env, cli_overrides=chosen)
+        reload = partial(alone, cli_overrides=chosen, project_additions=additions)
         return settings_of_change(reload(), ingest, paths.source, reload)
 
     loaded = load(overrides)

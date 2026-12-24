@@ -16,6 +16,7 @@ import re
 from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -82,6 +83,16 @@ class ScanPaths:
     def settings_json(self) -> Path:
         """The configuration overrides the scan ran with."""
         return self.workspace / "settings.json"
+
+    @property
+    def options_json(self) -> Path:
+        """What the request asked beside the columns of the scan's row (``scan_options``)."""
+        return self.workspace / "scan-options.json"
+
+    @property
+    def fetched(self) -> Path:
+        """The repository the GitHub App put here for the scan, with its history."""
+        return self.workspace / "fetched"
 
     @property
     def protected_json(self) -> Path:
@@ -202,22 +213,38 @@ def _with_remembered_provider(paths: ScanPaths, overrides: dict[str, Any]) -> di
     return {**overrides, "llm": {**llm, "providers": {**(llm.get("providers") or {}), **known}}}
 
 
+def scan_options(paths: ScanPaths) -> dict[str, Any]:
+    """The request options stored beside the scan, or none.
+
+    ``review_limit`` and ``discovery_limit`` come from a request, the others from the GitHub App:
+    ``fetched`` (the source is in ``ScanPaths.fetched``), ``branch`` (what it is called) and
+    ``repository_settings`` (what ``.github/codekavach.yml`` chose).
+    """
+    try:
+        found = json.loads(paths.options_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
 def load_scan_settings(paths: ScanPaths, home: Path, passphrase_env: str) -> "Settings":
     """The settings a stored scan ran with (overrides re-applied).
 
     Reading a result asks no model. When the provider the scan used has been removed or may not be
     used any more, the settings are read with the model review off, so that the scan still opens.
     """
-    from codekavach.config import ConfigError, load_settings  # noqa: PLC0415
+    from codekavach import config  # noqa: PLC0415
 
     overrides: dict[str, Any] = {}
     if paths.settings_json.is_file():
         overrides = json.loads(paths.settings_json.read_text(encoding="utf-8"))
     overrides = _with_remembered_provider(paths, overrides)
     env = scan_env(home, passphrase_env)
+    additions = scan_options(paths).get("repository_settings")
+    load_settings = partial(config.load_settings, project_additions=additions)
     try:
         return load_settings(target=paths.source, env=env, cli_overrides=overrides or None).settings
-    except ConfigError as error:
+    except config.ConfigError as error:
         codes = sorted({str(issue.code) for issue in error.issues})
         _log.warning("scan_settings_without_provider", codes=codes)
     llm = {

@@ -15,6 +15,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 
+from codekavach.config.cron import Cron
 from codekavach.config.keys import SecretRef
 from codekavach.config.models.base import INVALID, SectionModel, bounds, in_range
 from codekavach.core.models import Severity
@@ -129,6 +130,73 @@ class GitHubSettings(SectionModel):
         ),
     )
 
+    app_id: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Id of your GitHub App. Setting it makes codekavach serve answer the App's webhooks."
+        ),
+    )
+    app_private_key: SecretRef | None = Field(
+        default=None,
+        description=(
+            "Secret reference to the App's private key in PEM form. The server reads it at its "
+            "start and takes a variable that holds it out of its environment."
+        ),
+    )
+    webhook_secret: SecretRef | None = Field(
+        default=None,
+        description="Secret reference to the secret that signs the App's webhooks.",
+    )
+    installation_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="The installation of the App this server works for; events of others are "
+        "ignored.",
+    )
+    schedule_cron: str | None = Field(
+        default=None,
+        description=(
+            "When the App scans the default branch of every repository of the installation: five "
+            "cron fields in UTC, such as 0 3 * * 1. Unset: never."
+        ),
+    )
+    allow_repo_config: bool = Field(
+        default=True,
+        description=(
+            "Let .github/codekavach.yml on a repository's default branch choose include, exclude, "
+            "profile and fail_on of the App's scans. It can set nothing else."
+        ),
+    )
+    app_model_review: bool = Field(
+        default=False,
+        description=(
+            "Let the server's default provider review what the App scans, at the server's default "
+            "privacy level. A change from a fork is never sent to a model."
+        ),
+    )
+    app_comments: bool = Field(
+        default=True,
+        description="Comment on the change besides the check run that the App always creates.",
+    )
+    app_max_concurrent_scans: Annotated[
+        int, in_range(1, 16, "integrations.github.app_max_concurrent_scans")
+    ] = Field(
+        default=2,
+        description="Largest number of scans the App runs at a time; the others wait.",
+        json_schema_extra=bounds(1, 16),
+    )
+
+    @field_validator("schedule_cron")
+    @classmethod
+    def _check_schedule(cls, value: str | None) -> str | None:
+        if value is not None:
+            try:
+                Cron.parse(value)
+            except ValueError as error:
+                raise ValueError(f"{INVALID} integrations.github.schedule_cron: {error}") from None
+        return value
+
     @field_validator("repository")
     @classmethod
     def _check_repository(cls, value: str | None) -> str | None:
@@ -161,6 +229,13 @@ class GitHubSettings(SectionModel):
         if (writes or self.project_number is not None) and not (self.enabled and self.repository):
             raise ValueError(
                 f"{PREREQUISITE} integrations.github features need enabled = true and a repository"
+            )
+        if self.app_id is not None and None in (
+            self.app_private_key, self.webhook_secret, self.installation_id
+        ):  # fmt: skip
+            raise ValueError(
+                f"{PREREQUISITE} integrations.github.app_id needs app_private_key, webhook_secret "
+                "and installation_id"
             )
         if self.project_number is not None and not self.project_owner:
             raise ValueError(

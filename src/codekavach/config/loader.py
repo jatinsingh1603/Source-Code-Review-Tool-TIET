@@ -686,6 +686,32 @@ def _project_layer(
     return _read_layer("project", found, project_root.resolve()), found, "not-needed"
 
 
+def _with_additions(project: Layer | None, additions: Mapping[str, Any] | None) -> Layer | None:
+    """The project layer with ``additions``; no longer the file whose hash a user may trust."""
+    if not additions:
+        return project
+    if project is None:
+        return Layer(name="project", source="project additions", data=dict(additions))
+    data = deep_merge(project.data, additions, union_keys=union_keys_of(Settings))
+    return replace(project, data=data, sha256=None)
+
+
+def _over_profile(
+    layers: list[Layer], origin: Origin | None, additions: Mapping[str, Any] | None
+) -> list[Layer]:
+    """``layers`` where ``additions`` also go over a profile that the project itself chose."""
+    if not additions or origin is None or origin.layer != "project":
+        return layers
+    said = {key: value for key, value in additions.items() if key != "profile"}
+    keys = union_keys_of(Settings)
+    return [
+        replace(layer, data=deep_merge(layer.data, said, union_keys=keys))
+        if layer.name == "profile"
+        else layer
+        for layer in layers
+    ]
+
+
 def load_settings(
     *,
     target: Path | None = None,
@@ -696,10 +722,13 @@ def load_settings(
     use_user_config: bool = True,
     trust_project_config: bool = False,
     project_text: ProjectText | None = None,
+    project_additions: Mapping[str, Any] | None = None,
 ) -> LoadedConfig:
     """Load, merge and validate the configuration of one invocation.
 
     ``project_text`` stands for the project file, whatever ``config_file`` and the disk say.
+    ``project_additions`` is what the project says in another place (``.github/codekavach.yml``).
+    It goes over the project file and is as little trusted as it.
 
     Raises:
         ConfigError: a file is missing, unsafe or unreadable (CK-CFG-005) or a check fails.
@@ -726,6 +755,7 @@ def load_settings(
     project, project_config, project_trust = _project_layer(
         target, config_file, project_root, project_text
     )
+    project = _with_additions(project, project_additions)
     if project is not None:
         layers.append(project)
 
@@ -739,6 +769,7 @@ def load_settings(
     layers, profile_name, profile_origin, profiles_table = _select_profile(
         layers, profile=profile, env=environment
     )
+    layers = _over_profile(layers, profile_origin, project_additions)
     layers, env_warnings = _extra_layers(layers, env=environment, cli_overrides=cli_overrides)
     check_warnings, project_trust = _check_layers(
         layers,

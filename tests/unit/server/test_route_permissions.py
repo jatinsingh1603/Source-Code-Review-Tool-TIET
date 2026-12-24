@@ -26,6 +26,7 @@ PUBLIC = {
     ("GET", "/api/v1/auth/oidc/login"),
     ("GET", "/api/v1/auth/oidc/callback"),
     ("GET", "/api/v1/auth/providers"),
+    ("POST", "/api/v1/webhooks/github"),  # GitHub signs each delivery
     ("GET", "/api/v1/reports/{artefact_id}/download"),  # a signed, one-time link
 }
 

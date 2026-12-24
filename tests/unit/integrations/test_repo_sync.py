@@ -1,7 +1,5 @@
 """The GitHub integration against a recorded-style fake API (httpx MockTransport; no network)."""
 
-import hashlib
-import hmac
 import json
 from typing import Any
 
@@ -14,7 +12,6 @@ from codekavach.integrations.github.issues import fetch_existing
 from codekavach.integrations.github.sarif import build_sarif
 from codekavach.integrations.github.sync import sync_findings
 from codekavach.integrations.github.transport import GitHubClient, GitHubError, OfflineError
-from codekavach.integrations.github.webhook import handle_event, verify_signature
 
 SECRET_KEY = "ghp_" + "a" * 36
 
@@ -223,23 +220,9 @@ def test_checks_degrade_without_permission() -> None:
     assert create_check_run(gh, "o/r", "abc", [normalize(finding(1))])["skipped"] is True
 
 
-def test_masking_and_webhook() -> None:
+def test_masking() -> None:
     assert "hunter2hunter2" not in mask_text('password = "hunter2hunter2"')
     assert SECRET_KEY not in mask_text(f"x {SECRET_KEY}")
-    body = b'{"zen": 1}'
-    good = "sha256=" + hmac.new(b"s3", body, hashlib.sha256).hexdigest()
-    assert verify_signature("s3", body, good)
-    assert not verify_signature("s3", body, "sha256=00") and not verify_signature("s3", body, None)
-    event = handle_event(
-        "pull_request",
-        {
-            "action": "opened",
-            "repository": {"full_name": "o/r"},
-            "pull_request": {"number": 4, "head": {"sha": "z"}},
-        },
-    )
-    assert event["action"] == "scan" and event["pull"] == 4
-    assert handle_event("issues", {})["action"] == "ignore"
 
 
 def test_issue_body_escapes_untrusted_text_and_markers_cannot_be_spoofed() -> None:

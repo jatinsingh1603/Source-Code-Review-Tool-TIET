@@ -39,6 +39,7 @@ RULE_FILES: Final = ("suppressions.yaml", "baseline.json")
 MAX_RULE_BYTES: Final = 16 * 1024 * 1024
 BASE_REF: Final = "refs/codekavach/base"
 """Where ``clone_git`` puts the commit a diff scan compares the clone with."""
+FETCHED_REF: Final = "refs/codekavach/fetched"
 ARCHIVE_SUFFIXES: Final = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz")
 MAX_COPY_BYTES: Final = 1024 * 1024 * 1024
 
@@ -371,8 +372,8 @@ def mark_revision(root: Path, revision: GitMetadata) -> None:
     (marker / "packed-refs").write_text(f"{revision.commit} {ref}\n", encoding="utf-8")
 
 
-def _token_header(token: SecretStr) -> dict[str, str]:
-    """Git settings that send ``token`` to github.com only.
+def _token_header(token: SecretStr, host: str = "https://github.com") -> dict[str, str]:
+    """Git settings that send ``token`` to ``host`` only.
 
     They travel in the environment: an argument is visible to every user of the host, and git
     writes neither of the two into the clone.
@@ -380,9 +381,75 @@ def _token_header(token: SecretStr) -> dict[str, str]:
     basic = base64.b64encode(f"x-access-token:{token.get_secret_value()}".encode()).decode()
     return {
         "GIT_CONFIG_COUNT": "1",
-        "GIT_CONFIG_KEY_0": "http.https://github.com/.extraHeader",
+        "GIT_CONFIG_KEY_0": f"http.{host}/.extraHeader",
         "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
     }
+
+
+def _hardened_git() -> list[str]:
+    git = shutil.which("git")
+    if git is None:
+        raise IntakeError("git_unavailable", "git is not installed on the server")
+    return [
+        git,
+        "-c", "core.symlinks=false",
+        "-c", "core.hooksPath=/dev/null",
+        "-c", "protocol.file.allow=never",
+        "-c", "protocol.ext.allow=never",
+        "-c", "http.followRedirects=false",
+        "-c", "submodule.recurse=false",
+    ]  # fmt: skip
+
+
+def _git_env(home: Path, header: dict[str, str]) -> dict[str, str]:
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(home),
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_ASKPASS": "/bin/false",
+        **header,
+    }
+
+
+_NARROW: Final = ("--depth", "1", "--no-tags", "--no-recurse-submodules")
+
+
+def _without_links(root: Path) -> None:
+    for path in root.rglob("*"):
+        if path.is_symlink():
+            path.unlink()
+
+
+def fetch_commits(
+    host: str, repo: str, destination: Path, *, commit: str, base: str | None, token: SecretStr
+) -> None:
+    """Check out ``commit`` of ``repo`` (``owner/name``) with ``base`` as ``BASE_REF``.
+
+    For the GitHub App: ``host`` is the operator's GitHub server, which may have a private address,
+    and the commits are the ones GitHub named. ``.git`` stays for the comparison with the base; it
+    holds neither the token nor the address.
+    """
+    git = [*_hardened_git(), "-C", str(destination)]
+    wanted = [f"+{commit}:{FETCHED_REF}", *([f"+{base}:{BASE_REF}"] if base else [])]
+    destination.mkdir(parents=True)
+    env = _git_env(destination.parent, _token_header(token, host))
+    try:
+        for step in (
+            ["init", "--quiet"],
+            ["fetch", *_NARROW, "--", f"{host}/{repo}", *wanted],
+            ["checkout", "--quiet", "--detach", FETCHED_REF],
+        ):
+            subprocess.run(
+                [*git, *step], check=True, capture_output=True, timeout=GIT_TIMEOUT_SECONDS,
+                env=env,
+            )  # fmt: skip
+    except subprocess.TimeoutExpired:
+        raise IntakeError("git_timeout", "the git fetch took too long") from None
+    except subprocess.CalledProcessError as error:
+        reason = _git_reason(error.stderr, token=True)
+        raise IntakeError("git_fetch_failed", f"the git fetch failed: {reason}") from None
+    _without_links(destination)
 
 
 def clone_git(
@@ -399,31 +466,12 @@ def clone_git(
     branch, tag or commit to compare the clone with: it is fetched as ``BASE_REF``, and the
     ``.git`` directory then stays for the caller, who removes it (``mark_revision``).
     """
-    git = shutil.which("git")
-    if git is None:
-        raise IntakeError("git_unavailable", "git is not installed on the server")
-    hardened = [
-        git,
-        "-c", "core.symlinks=false",
-        "-c", "core.hooksPath=/dev/null",
-        "-c", "protocol.file.allow=never",
-        "-c", "protocol.ext.allow=never",
-        "-c", "http.followRedirects=false",
-        "-c", "submodule.recurse=false",
-    ]  # fmt: skip
-    narrow = ["--depth", "1", "--no-tags", "--no-recurse-submodules"]
-    command = [*hardened, "clone", "--single-branch", *narrow]
+    hardened = _hardened_git()
+    command = [*hardened, "clone", "--single-branch", *_NARROW]
     if ref:
         command += ["--branch", assert_safe_git_ref(ref)]
     command += ["--", url, str(destination)]
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "HOME": str(destination.parent),
-        "GIT_TERMINAL_PROMPT": "0",
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_ASKPASS": "/bin/false",
-        **(_token_header(token) if token is not None else {}),
-    }
+    env = _git_env(destination.parent, _token_header(token) if token is not None else {})
     try:
         subprocess.run(
             command, check=True, capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env
@@ -441,7 +489,7 @@ def clone_git(
         shutil.rmtree(destination / ".git", ignore_errors=True)
     else:
         spec = f"+{assert_safe_git_ref(base)}:{BASE_REF}"
-        fetch = [*hardened, "-C", str(destination), "fetch", *narrow, "--", "origin", spec]
+        fetch = [*hardened, "-C", str(destination), "fetch", *_NARROW, "--", "origin", spec]
         try:
             subprocess.run(
                 fetch, check=True, capture_output=True, timeout=GIT_TIMEOUT_SECONDS, env=env
@@ -452,7 +500,5 @@ def clone_git(
                 "diff_base_unresolved",
                 f"the repository has no branch, tag or commit named {base} to compare with",
             ) from None
-    for path in destination.rglob("*"):
-        if path.is_symlink():
-            path.unlink()
+    _without_links(destination)
     return revision.model_copy(update={"dirty": None if revision.commit is None else False})

@@ -21,9 +21,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from codekavach.core.log import get_logger
+from codekavach.integrations.github.app_auth import Signer
 from codekavach.server.api_docs import install_api_docs
 from codekavach.server.config import ServerConfig
 from codekavach.server.errors import error_body, install_handlers
+from codekavach.server.github_app import Connect, GitHubApp
 from codekavach.server.middleware import install_log_redaction, install_middleware
 from codekavach.server.state import ServerState
 from codekavach.server.vault_access import HEADER as VAULT_PASSPHRASE_HEADER
@@ -75,13 +77,14 @@ def _api_router() -> APIRouter:
         sarif,
         scans,
         system,
+        webhooks_github,
     )
 
     router = APIRouter(prefix=API_PREFIX)
     modules = (
         providers,  # first: /providers/definitions/{id} before /providers/{id}/key
         system, platform, privacy, evaluation, auth, google_auth, admin, me, projects, scans,
-        findings, finding_review, oidc_auth, sarif, protected, project_access,
+        findings, finding_review, oidc_auth, sarif, protected, project_access, webhooks_github,
     )  # fmt: skip
     for module in modules:
         router.include_router(module.router)
@@ -110,18 +113,33 @@ def _mount_ui(app: FastAPI, ui_dir: Path | None) -> None:
         return FileResponse(root / "index.html", headers={"Cache-Control": FRESH})
 
 
-def create_app(config: ServerConfig | None = None, *, state: ServerState | None = None) -> FastAPI:
-    """The application for ``config`` (or an existing ``state``, for tests)."""
+def create_app(
+    config: ServerConfig | None = None,
+    *,
+    state: ServerState | None = None,
+    github_signer: Signer | None = None,
+    github_connect: Connect | None = None,
+) -> FastAPI:
+    """The application for ``config`` (or an existing ``state``, for tests).
+
+    ``github_signer`` signs for the GitHub App in place of ``app_private_key``, so that the key can
+    stay in a key management service; ``github_connect`` makes its GitHub clients.
+    """
     server = state or ServerState(config or ServerConfig())
     seeded = server.bootstrap()
+    github_app = GitHubApp.of(server, signer=github_signer, connect=github_connect)
     _log.info("server_ready", **{key: str(value) for key, value in seeded.items()})
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         install_log_redaction()  # after uvicorn has configured its loggers
+        if github_app is not None:
+            github_app.start()
         try:
             yield
         finally:
+            if github_app is not None:
+                github_app.stop()
             server.close()
 
     app = FastAPI(
@@ -134,6 +152,7 @@ def create_app(config: ServerConfig | None = None, *, state: ServerState | None 
         lifespan=lifespan,
     )
     app.state.server = server
+    app.state.github_app = github_app
     install_handlers(app)
     install_log_redaction()
     install_middleware(app, max_upload_bytes=server.config.max_upload_bytes)

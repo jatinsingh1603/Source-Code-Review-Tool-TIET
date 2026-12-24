@@ -15,6 +15,7 @@ import json
 import re
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -246,8 +247,15 @@ def start_scan(
     body: ScanCreate,
     principal: Principal,
     client: str,
+    *,
+    scan_id: str | None = None,
+    options: Mapping[str, object] | None = None,
 ) -> dict[str, Any]:
-    """Create the scan row, commit it and queue the job."""
+    """Create the scan row, commit it and queue the job.
+
+    The GitHub App chooses ``scan_id`` itself, because it fills the workspace first, and adds
+    ``options`` to those of the request (``results.scan_options``).
+    """
     defaults = state.get_settings()
     provider = body.provider or str(defaults.get("default_provider") or "mock")
     level = body.privacy_level or str(defaults.get("default_privacy_level") or "L3")
@@ -265,7 +273,7 @@ def start_scan(
         session, project.tenant_id, provider
     )
     base_scan_id, base_ref = _diff_base(session, project, body)
-    scan_id = new_id("scn")
+    scan_id = scan_id or new_id("scn")
     row = ScanRow(
         id=scan_id,
         project_id=project.id,
@@ -282,10 +290,11 @@ def start_scan(
         created_by=principal.user_id,
     )  # fmt: skip
     Path(str(row.workspace)).mkdir(parents=True, exist_ok=True)
-    options = body.model_dump(include={"review_limit", "discovery_limit"}, exclude_none=True)
-    if options:  # read by the job (jobs.scan._options)
-        (Path(str(row.workspace)) / "scan-options.json").write_text(
-            json.dumps(options), encoding="utf-8"
+    asked = body.model_dump(include={"review_limit", "discovery_limit"}, exclude_none=True)
+    asked |= options or {}
+    if asked:
+        ScanPaths(Path(str(row.workspace))).options_json.write_text(
+            json.dumps(asked), encoding="utf-8"
         )
     session.add(row)
     session.commit()

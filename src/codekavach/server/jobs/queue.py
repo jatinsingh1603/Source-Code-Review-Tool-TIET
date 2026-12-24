@@ -33,10 +33,11 @@ def enqueue(
     priority: int = 0,
     scan_id: str | None = None,
     max_attempts: int = 3,
+    job_id: str | None = None,
 ) -> JobRow:
-    """A new queued job."""
+    """A new queued job; with ``job_id``, a second one of that name is an ``IntegrityError``."""
     job = JobRow(
-        id=f"job_{secrets.token_hex(10)}",
+        id=job_id or f"job_{secrets.token_hex(10)}",
         tenant_id=tenant,
         kind=kind,
         status="queued",

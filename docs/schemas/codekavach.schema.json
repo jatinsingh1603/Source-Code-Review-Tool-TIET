@@ -993,6 +993,12 @@
           "title": "Advisory Mode",
           "type": "boolean"
         },
+        "allow_repo_config": {
+          "default": true,
+          "description": "Let .github/codekavach.yml on a repository's default branch choose include, exclude, profile and fail_on of the App's scans. It can set nothing else.",
+          "title": "Allow Repo Config",
+          "type": "boolean"
+        },
         "api_url": {
           "default": "https://api.github.com/",
           "description": "API base URL; GitHub Enterprise Server is allowed, https only.",
@@ -1000,6 +1006,54 @@
           "minLength": 1,
           "title": "Api Url",
           "type": "string"
+        },
+        "app_comments": {
+          "default": true,
+          "description": "Comment on the change besides the check run that the App always creates.",
+          "title": "App Comments",
+          "type": "boolean"
+        },
+        "app_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Id of your GitHub App. Setting it makes codekavach serve answer the App's webhooks.",
+          "title": "App Id"
+        },
+        "app_max_concurrent_scans": {
+          "default": 2,
+          "description": "Largest number of scans the App runs at a time; the others wait.",
+          "maximum": 16,
+          "minimum": 1,
+          "title": "App Max Concurrent Scans",
+          "type": "integer"
+        },
+        "app_model_review": {
+          "default": false,
+          "description": "Let the server's default provider review what the App scans, at the server's default privacy level. A change from a fork is never sent to a model.",
+          "title": "App Model Review",
+          "type": "boolean"
+        },
+        "app_private_key": {
+          "anyOf": [
+            {
+              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Secret reference to the App's private key in PEM form. The server reads it at its start and takes a variable that holds it out of its environment.",
+          "title": "App Private Key"
         },
         "checks": {
           "default": false,
@@ -1039,6 +1093,20 @@
           "$ref": "#/$defs/Severity",
           "default": "low",
           "description": "Findings below this severity share one issue per CWE instead of one each."
+        },
+        "installation_id": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The installation of the App this server works for; events of others are ignored.",
+          "title": "Installation Id"
         },
         "issue_sync": {
           "default": false,
@@ -1142,6 +1210,19 @@
           "title": "Sarif Upload",
           "type": "boolean"
         },
+        "schedule_cron": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When the App scans the default branch of every repository of the installation: five cron fields in UTC, such as 0 3 * * 1. Unset: never.",
+          "title": "Schedule Cron"
+        },
         "token": {
           "anyOf": [
             {
@@ -1155,6 +1236,20 @@
           "default": null,
           "description": "Secret reference to the token; env:GITHUB_TOKEN or env:GH_TOKEN when unset.",
           "title": "Token"
+        },
+        "webhook_secret": {
+          "anyOf": [
+            {
+              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Secret reference to the secret that signs the App's webhooks.",
+          "title": "Webhook Secret"
         }
       },
       "title": "GitHubSettings",

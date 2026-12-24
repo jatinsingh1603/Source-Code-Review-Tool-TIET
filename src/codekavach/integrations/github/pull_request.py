@@ -414,6 +414,7 @@ def publish(
     checks: bool = True,
     trusted: bool = True,
     protected: Sequence[str] = (),
+    details_url: str | None = None,
 ) -> PullResult:
     """Write ``report`` to its pull request, or say what would be written.
 
@@ -464,7 +465,7 @@ def publish(
         done = carry_out(planned, host, words)
         result["items"] = _items(planned) or result["items"]
         _finish(report, client, host, planned, done, result=result, trusted=trusted, checks=checks,
-                protected=protected)  # fmt: skip
+                protected=protected, details_url=details_url)  # fmt: skip
     except GitHubError as error:
         if error.code != "gh_rate_limited":
             raise
@@ -486,6 +487,7 @@ def _finish(
     trusted: bool,
     checks: bool,
     protected: Sequence[str],
+    details_url: str | None,
 ) -> None:
     """The check run and the summary, which say how the comments went."""
     result |= {
@@ -504,6 +506,7 @@ def _finish(
             annotate=[f.view for f, why in planned.listed if why != "resolved"],
             conclusion=None if trusted else "neutral",
             unread=report.unread_files,
+            details_url=details_url,
         )  # fmt: skip
         result["checks"] = check
         if check.get("skipped"):

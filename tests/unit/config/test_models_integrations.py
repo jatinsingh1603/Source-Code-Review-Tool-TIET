@@ -63,6 +63,9 @@ def test_example_without_repository_fails() -> None:
         {"issue_sync": True, "enabled": True},
         {"issue_sync": True, "repository": "a/b"},
         {"enabled": True, "repository": "a/b", "project_number": 1},
+        {"app_id": 1},
+        {"app_id": 1, "installation_id": 2, "webhook_secret": "env:A"},
+        {"app_id": 1, "installation_id": 2, "app_private_key": "env:A"},
     ],
 )
 def test_prerequisites(fields: dict[str, Any]) -> None:
@@ -76,6 +79,13 @@ def test_prerequisites_met() -> None:
         {"enabled": True, "repository": "a/b", "sarif_upload": True, "checks": True}
     )
     assert github.checks
+
+
+def test_the_schedule_of_the_app_is_a_cron_expression() -> None:
+    assert GitHubSettings(schedule_cron="0 3 * * 1").schedule_cron == "0 3 * * 1"
+    with pytest.raises(ValidationError) as info:
+        GitHubSettings(schedule_cron="every monday")
+    assert "integrations.github.schedule_cron" in message(info.value)
 
 
 # Assembled at runtime so that no credential-shaped URL literal is committed.

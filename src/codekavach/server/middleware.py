@@ -12,6 +12,7 @@ Request bodies above the limit are refused with 413 before they are read; a body
 The limit is ``MAX_JSON_BYTES``; only the routes that take a file (``UPLOAD_PATH``) accept a body
 as large as the upload limit, and the list of values to protect one of ``MAX_VALUES_BYTES``. Both
 only from a caller who is signed in, because a file is stored before the route's own checks run.
+A delivery to the GitHub App, which GitHub signs, may have ``MAX_WEBHOOK_BYTES``.
 API requests are rate limited per caller and per client address
 (``ServerConfig.api_requests_per_minute``); over the limit the answer is 429 with
 ``Retry-After``. The query of a sign-in callback is redacted from the access log, and so is an
@@ -106,6 +107,10 @@ UPLOAD_PATH: Final = re.compile(r"/api/v1/projects/[^/]+/(?:upload|sarif)/?")
 # A list of up to 50,000 values to protect (``ProtectValuesBody``) is JSON, but not a small one.
 VALUES_PATH: Final = re.compile(r"/api/v1/projects/[^/]+/protected/values/?")
 MAX_VALUES_BYTES: Final = 8 * 1024 * 1024
+WEBHOOK_PATH: Final = "/api/v1/webhooks/github"
+MAX_WEBHOOK_BYTES: Final = 5 * 1024 * 1024
+"""A push of many commits to a repository of the GitHub App. GitHub cannot sign in, so this holds
+only while an App is configured, and the route checks the signature before it parses anything."""
 
 
 class BodyLimit:
@@ -185,7 +190,15 @@ def _body_limit(request: Request, max_upload_bytes: int) -> int:
         return max_upload_bytes + FORM_ALLOWANCE
     if request.method == "POST" and VALUES_PATH.fullmatch(request.url.path):
         return MAX_VALUES_BYTES
+    if _from_github(request):
+        return MAX_WEBHOOK_BYTES
     return MAX_JSON_BYTES
+
+
+def _from_github(request: Request) -> bool:
+    """Whether the request may be a delivery to the GitHub App of this server."""
+    app = getattr(request.app.state, "github_app", None)
+    return app is not None and (request.method, request.url.path) == ("POST", WEBHOOK_PATH)
 
 
 def _refused(
@@ -218,7 +231,11 @@ def install_middleware(app: FastAPI, *, max_upload_bytes: int) -> None:
             return _refused(request, 429, "rate_limited", "too many requests",
                             {"Retry-After": str(int(wait) + 1)})  # fmt: skip
         limit = _body_limit(request, max_upload_bytes)
-        if limit > MAX_JSON_BYTES and not await run_in_threadpool(_signed_in, request):
+        if (
+            limit > MAX_JSON_BYTES
+            and not _from_github(request)
+            and not await run_in_threadpool(_signed_in, request)
+        ):
             return _refused(request, 401, "unauthenticated", "authentication required",
                             {"WWW-Authenticate": "Bearer"})  # fmt: skip
         request.state.max_body_bytes = limit

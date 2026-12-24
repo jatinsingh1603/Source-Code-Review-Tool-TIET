@@ -156,4 +156,5 @@ packages from the package index that `pip` is configured for on the runner.
 - The action installs CodeKavach with `pip` on every run. The commit you pin fixes the code of
   CodeKavach; its dependencies are the newest versions its `pyproject.toml` allows.
 - It is used from this repository by commit hash and is not listed in the GitHub Marketplace.
-- It runs in your workflow, once for each event.
+- It runs in your workflow, once for each event. To scan many repositories without a workflow in
+  each, run a server with your own [GitHub App](../docs/deployment/github-app.md).

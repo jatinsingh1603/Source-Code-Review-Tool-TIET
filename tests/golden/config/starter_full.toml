@@ -796,6 +796,24 @@ level = "L3"
 # max_review_comments = 20
 #~ Detail of the comments on a pull request: auto is minimal in a public repository and in an exported report, and detail_level elsewhere.
 # review_detail = "auto"
+#~ Id of your GitHub App. Setting it makes codekavach serve answer the App's webhooks.
+#? app_id = 0
+#~ Secret reference to the App's private key in PEM form. The server reads it at its start and takes a variable that holds it out of its environment.
+#? app_private_key = ""
+#~ Secret reference to the secret that signs the App's webhooks.
+#? webhook_secret = ""
+#~ The installation of the App this server works for; events of others are ignored.
+#? installation_id = 0
+#~ When the App scans the default branch of every repository of the installation: five cron fields in UTC, such as 0 3 * * 1. Unset: never.
+#? schedule_cron = ""
+#~ Let .github/codekavach.yml on a repository's default branch choose include, exclude, profile and fail_on of the App's scans. It can set nothing else.
+# allow_repo_config = true
+#~ Let the server's default provider review what the App scans, at the server's default privacy level. A change from a fork is never sent to a model.
+# app_model_review = false
+#~ Comment on the change besides the check run that the App always creates.
+# app_comments = true
+#~ Largest number of scans the App runs at a time; the others wait.
+# app_max_concurrent_scans = 2
 
 #~ The MCP server.
 [integrations.mcp]
