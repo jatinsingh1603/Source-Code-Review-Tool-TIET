@@ -414,6 +414,7 @@ level = "L3"
 #~ base_url: Endpoint URL; where payloads and the API key are sent.
 #~ allow_insecure_http: Accept plain http to a host on your own network. It also needs the host on privacy.egress.provider_host_allowlist and trust_tier private or local, and it never reaches a public address.
 #~ api_key: Secret reference to the API key.
+#~ adapter: Name of the adapter plugin that builds the requests (custom). Its distribution has to be listed in plugins.allow_distributions, because it is given the API key.
 #~ trust_tier: Trust tier; derived from the kind and host when unset.
 #~ zero_retention: Your contract with this provider keeps none of the requests sent to it; set only after checking the contract. Read by llm.require_zero_retention.
 #~ terms: What this provider keeps and does with payloads, as you read it in your contract or on its page. Replaces what the release and llm.provider_terms_file say.

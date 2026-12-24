@@ -120,6 +120,9 @@ kinds:
   cli-bridge:
     operator: whoever the command line tool sends to
     hosting: depends
+  custom:
+    operator: whoever runs the server at base_url
+    hosting: depends
   mock:
     operator: this machine
     hosting: offline

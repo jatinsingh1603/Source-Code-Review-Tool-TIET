@@ -46,6 +46,7 @@ MINIMAL: dict[ProviderKind, dict[str, Any]] = {
     ProviderKind.MOCK: {},
     ProviderKind.REPLAY: {"cassette_dir": "cassettes"},
     ProviderKind.VERTEX: {"model": "m", "options": {"project": "p", "location": "europe-west4"}},
+    ProviderKind.CUSTOM: {"model": "m", "base_url": "https://llm.example.org", "adapter": "acme"},
 }
 
 

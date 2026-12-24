@@ -12,6 +12,7 @@ The last column says what has really answered. "Request shape tested only" means
 | `azure-openai` | Azure OpenAI | openai-chat | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `bedrock` | AWS Bedrock | bedrock-converse | public | yes | json_schema, tool, forced_tool, prompt | request shape tested only |
 | `cli-bridge` | Command line bridge | subprocess | public | no | prompt | request shape tested only |
+| `custom` | Adapter plugin | plugin | public | no | - | request shape tested only |
 | `gemini` | Google Gemini | gemini-generate-content | public | yes | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `litellm` | LiteLLM proxy | openai-chat | public | no | json_schema, tool, forced_tool, json_object, prompt | request shape tested only |
 | `mock` | Mock (offline) | none | local | no | json_schema | answers in this process |

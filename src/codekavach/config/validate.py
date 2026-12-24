@@ -186,6 +186,29 @@ def _terms_rules(settings: Settings, out: _Collector) -> None:
         )
 
 
+def _adapter_rules(settings: Settings, out: _Collector) -> None:
+    """The provider a scan would use needs an adapter that the ``[plugins]`` settings let load."""
+    if not settings.llm.enabled:
+        return
+    selected, provider = settings.llm.selected_provider()
+    name, plugins = provider.adapter_name, settings.plugins
+    if f"provider:{name}" in plugins.disable:
+        out.add(
+            ConfigErrorCode.CK_CFG_003,
+            "plugins.disable",
+            f"plugins.disable keeps the adapter '{name}' of provider '{selected}' from loading",
+            hint="take provider:" + name + " off the list, or select another provider",
+        )
+    elif provider.kind is ProviderKind.CUSTOM and not plugins.allow_distributions:
+        out.add(
+            ConfigErrorCode.CK_CFG_003,
+            f"llm.providers.{selected}.adapter",
+            f"provider '{selected}' uses the adapter plugin '{name}', which is given the API key: "
+            "its distribution must be listed by name",
+            hint='set plugins.allow_distributions = ["<distribution>"]',
+        )
+
+
 def _request_rules(settings: Settings, out: _Collector) -> None:
     """A structured mode or a reasoning effort the provider does not have."""
     llm = settings.llm
@@ -444,6 +467,7 @@ def semantic_checks(
     out = _Collector(origins)
     _llm_rules(settings, out)
     _terms_rules(settings, out)
+    _adapter_rules(settings, out)
     _request_rules(settings, out)
     _command_rules(settings, out)
     _cost_rules(settings, out)

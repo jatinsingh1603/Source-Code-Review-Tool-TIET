@@ -21,11 +21,12 @@ wins, otherwise the alphabetically first distribution name; the others are repor
 
 import importlib.metadata
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, cast
 
 from codekavach.config import Settings
+from codekavach.config.models.plugins import PluginsSettings
 from codekavach.core.log import get_logger
 from codekavach.core.pipeline.stage import Stage, StageInfo, describe_stage
 from codekavach.core.plugins.discovery import CORE_DIST, GROUPS, PluginSpec, discover, kind_of
@@ -226,6 +227,18 @@ class PluginRegistry:
         """Entry points that the ``[plugins]`` settings keep from loading; never imported."""
         return self._disabled
 
+    def claims(self, group: str, name: str) -> tuple[PluginSpec, ...]:
+        """Every allowed entry point called ``name``, the one that would load first."""
+        winner = self._winners.get((group, name))
+        others = tuple(s for s in self._shadowed if (s.group, s.name) == (group, name))
+        return () if winner is None else (winner, *others)
+
+    def failure(self, group: str, name: str) -> PluginFailure | None:
+        """Why the plugin could not be loaded, or ``None``; loads that plugin only."""
+        self._ensure((group, name))
+        with self._lock:
+            return self._failures.get((group, name))
+
     def _row(self, spec: PluginSpec, status: Status, error_type: str | None) -> PluginRow:
         info = self._infos.get(spec.name) if spec.group == STAGES_GROUP else None
         if status != "ok":
@@ -268,8 +281,12 @@ def registry_from_environment(settings: Settings | None = None) -> PluginRegistr
     entry points first, so a plugin that is not allowed is listed as ``disabled`` and never
     imported. Without settings every installed plugin is available.
     """
-    specs = discover(GROUPS)
-    if settings is None:
-        return PluginRegistry(specs)
-    allowed, disabled = apply_policy(specs, settings.plugins)
+    return (
+        PluginRegistry(discover(GROUPS)) if settings is None else registry_under(settings.plugins)
+    )
+
+
+def registry_under(plugins: PluginsSettings, groups: Sequence[str] = GROUPS) -> PluginRegistry:
+    """The installed plugins of ``groups`` that ``plugins`` lets load."""
+    allowed, disabled = apply_policy(discover(groups), plugins)
     return PluginRegistry(allowed, disabled=disabled)

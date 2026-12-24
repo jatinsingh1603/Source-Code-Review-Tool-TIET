@@ -284,7 +284,8 @@
         "cli-bridge",
         "mock",
         "replay",
-        "vertex"
+        "vertex",
+        "custom"
       ],
       "title": "ProviderKind",
       "type": "string"

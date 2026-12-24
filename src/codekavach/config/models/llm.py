@@ -75,6 +75,7 @@ _HOST_NAME = re.compile(r"[a-z0-9]([a-z0-9_.-]{0,251}[a-z0-9])?\.?")
 MAX_MODEL_LENGTH = 200
 OLLAMA_DEFAULT_URL = "http://127.0.0.1:11434"
 
+_ADAPTER_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 _PROVIDER_ID = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 _LOCALHOST = frozenset({"localhost", "localhost."})
 _PRIVATE_NETWORKS = tuple(
@@ -99,6 +100,7 @@ class ProviderKind(StrEnum):
     MOCK = "mock"
     REPLAY = "replay"
     VERTEX = "vertex"
+    CUSTOM = "custom"  # an adapter of another distribution (ADR-0036)
 
 
 class ReviewMode(StrEnum):
@@ -174,6 +176,7 @@ _REQUIRED_BY_KIND: dict[ProviderKind, tuple[str, ...]] = {
     ProviderKind.BEDROCK: ("region",),
     ProviderKind.REPLAY: ("cassette_dir",),
     ProviderKind.CLI_BRIDGE: ("command",),
+    ProviderKind.CUSTOM: ("base_url", "adapter"),
 }
 
 # The fixed endpoint of each hosted vendor, used when an entry has no ``base_url``. The adapters
@@ -676,6 +679,14 @@ class ProviderSettings(SectionModel):
         json_schema_extra=restricted(),
     )
     api_key: SecretRef | None = Field(default=None, description="Secret reference to the API key.")
+    adapter: str | None = Field(
+        default=None,
+        description=(
+            "Name of the adapter plugin that builds the requests (custom). Its distribution has "
+            "to be listed in plugins.allow_distributions, because it is given the API key."
+        ),
+        json_schema_extra=restricted(),
+    )
     trust_tier: TrustTier | None = Field(
         default=None,
         description="Trust tier; derived from the kind and host when unset.",
@@ -781,6 +792,22 @@ class ProviderSettings(SectionModel):
         if value is not None and (problem := command_problem(value)) is not None:
             raise ValueError(f"{INVALID} command {problem}")
         return value
+
+    @field_validator("adapter")
+    @classmethod
+    def _check_adapter(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not _ADAPTER_NAME.fullmatch(value):
+            raise ValueError(f"{INVALID} adapter must be the name of an entry point")
+        if value in set(ProviderKind):
+            raise ValueError(f"{INVALID} adapter {value} is a built-in kind; write it as kind")
+        return value
+
+    @property
+    def adapter_name(self) -> str:
+        """The entry point of ``codekavach.providers`` that serves this entry."""
+        return self.adapter or self.kind.value
 
     @property
     def endpoint(self) -> str | None:
@@ -975,6 +1002,8 @@ class ProviderSettings(SectionModel):
         for name, region in (("region", self.region), ("options.location", self._location())):
             if region is not None and not _REGION.fullmatch(region):
                 raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
+        if self.adapter is not None and self.kind is not ProviderKind.CUSTOM:
+            raise ValueError(f"{INVALID} {key}.adapter is read for kind custom only")
         self._check_options(key)
         self._check_command_entry(key)
         if self.base_url is None:

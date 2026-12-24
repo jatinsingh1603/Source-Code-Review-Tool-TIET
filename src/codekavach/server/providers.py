@@ -60,6 +60,7 @@ WIRE: Final = {
     "ollama-chat": "Ollama /api/chat",
     "none": "in process (no network)",
     "subprocess": "a command on the server",
+    "plugin": "an adapter plugin",
 }
 
 
@@ -173,7 +174,7 @@ def list_providers(
         has_key = own_key == "set" if own_key else not refs or any(i["present"] for i in states)
         configured = provider_id in enabled and provider.enabled and has_key
         model = provider.model or settings.llm.model
-        adapter = adapters.get(kind)
+        adapter = adapters.get(provider.adapter_name)
         note, terms = describe_provider(provider_id, provider, settings)
         rows.append(
             {
@@ -195,7 +196,7 @@ def list_providers(
                 if provider_id in missing
                 else _endpoint_hint(provider_id, provider, settings),
                 "preset": provider.preset,
-                "adapter": adapter is not None or kind in {"mock", "replay"},
+                "adapter": adapter is not None,
                 "default": provider_id == default,
                 "trust_tier": str(provider.effective_trust_tier.value),
                 "min_level": str(settings.privacy.floor_for_tier(
@@ -288,9 +289,8 @@ def test_provider(
     chosen = model or provider.model or settings.llm.model
     try:
         from codekavach.llm import providers as llm_providers  # noqa: PLC0415
-        from codekavach.llm.providers import base  # noqa: PLC0415
 
-        probe = getattr(llm_providers, "probe_provider", None) or base.probe_provider
+        probe = llm_providers.probe_provider
     except ImportError:
         return {"ok": False, "latency_ms": 0, "model": chosen, "message": "backend_unavailable"}
     offered: dict[str, Any] = {"model": chosen, "timeout": 60.0, "structured": False}

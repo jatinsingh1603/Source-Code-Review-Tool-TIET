@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "d0ef3e51373d8704134415c9b045c143465a6c7cc6ca9f154ebae4e3b6c82af8",
+  "fingerprint": "fb11e17f888eb8ec5ebfa2b09abc2c89b2bf0b0680ced258ea8bcd14a6e2e72c",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -595,6 +595,12 @@
       "source": null
     },
     "llm.provider_terms_file": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.adapter": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1925,6 +1931,7 @@
       "provider_terms_file": null,
       "providers": {
         "mock": {
+          "adapter": null,
           "allow_insecure_http": false,
           "api_version": null,
           "aws_profile": null,

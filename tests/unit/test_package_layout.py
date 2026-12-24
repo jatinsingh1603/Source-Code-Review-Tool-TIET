@@ -785,6 +785,7 @@ ALLOWED_EXTRA_MODULES: frozenset[str] = frozenset(
         "codekavach.llm.providers.http",
         "codekavach.llm.providers.openai_api",
         "codekavach.llm.providers.probe",
+        "codekavach.llm.providers.plugin",
         "codekavach.llm.providers.registry",
         "codekavach.llm.review",
         "codekavach.llm.schema.tasks",

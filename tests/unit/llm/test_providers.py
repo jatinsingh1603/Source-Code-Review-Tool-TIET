@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.config import Settings
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
@@ -16,10 +15,8 @@ from codekavach.llm.providers.base import (
     OfflineProvider,
     ProviderError,
     ProviderParseError,
-    ProviderRegistry,
     RawResponse,
     extract_content,
-    probe_provider,
     verdict_from_text,
 )
 from codekavach.llm.providers.mock import MockProvider, verdict_for
@@ -257,47 +254,3 @@ def test_an_endpoint_on_the_vendors_domain_is_refused(host: str) -> None:
 )
 def test_ordinary_local_tags_are_accepted(tag: str) -> None:
     check_local(tag, "127.0.0.1")
-
-
-# --- the registry and the probe -----------------------------------------------------------------
-
-
-def test_the_registry_lists_providers_in_id_order() -> None:
-    registry = ProviderRegistry()
-    registry.register(MockProvider("zeta"))
-    registry.register(MockProvider("alpha"))
-    assert registry.ids == ("alpha", "zeta") and len(registry) == 2
-    assert [provider.id for provider in registry] == ["alpha", "zeta"]
-    assert registry.get("alpha").id == "alpha"
-    with pytest.raises(ValueError, match="already registered"):
-        registry.register(MockProvider("alpha"))
-    with pytest.raises(KeyError):
-        registry.get("missing")
-
-
-def test_the_probe_reports_without_opening_a_connection() -> None:
-    settings = Settings.model_validate(
-        {
-            "llm": {
-                "providers": {
-                    "m": {"kind": "mock"},
-                    "off": {"kind": "mock", "enabled": False},
-                    "local": {"kind": "ollama", "model": "llama3:8b"},
-                    "hosted": {
-                        "kind": "openai",
-                        "model": "m",
-                        "base_url": "https://api.example.test/v1",
-                    },
-                    "bridge": {"kind": "cli-bridge", "model": "m", "command": ["tool"]},
-                }
-            }
-        }
-    )
-    assert probe_provider("m", settings).ok and not probe_provider("m", settings).network
-    assert probe_provider("off", settings).reason == "provider_disabled"
-    assert probe_provider("local", settings).ok and probe_provider("local", settings).network
-    assert probe_provider("hosted", settings).reason == "ready"
-    # a command answers only once the operator allowed them, and the reason says which it is
-    bridge = probe_provider("bridge", settings)
-    assert (bridge.ok, bridge.reason) == (False, "command_providers_not_allowed")
-    assert probe_provider("nope", settings).reason == "provider_not_configured"

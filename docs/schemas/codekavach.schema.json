@@ -2424,7 +2424,8 @@
         "cli-bridge",
         "mock",
         "replay",
-        "vertex"
+        "vertex",
+        "custom"
       ],
       "title": "ProviderKind",
       "type": "string"
@@ -2433,6 +2434,20 @@
       "additionalProperties": false,
       "description": "One named LLM provider.",
       "properties": {
+        "adapter": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the adapter plugin that builds the requests (custom). Its distribution has to be listed in plugins.allow_distributions, because it is given the API key.",
+          "title": "Adapter",
+          "x-ck-restricted": true
+        },
         "allow_insecure_http": {
           "default": false,
           "description": "Accept plain http to a host on your own network. It also needs the host on privacy.egress.provider_host_allowlist and trust_tier private or local, and it never reaches a public address.",

@@ -17,6 +17,30 @@ on the registered object. An operator enables your distribution by listing it in
 `plugins.allow_distributions` and can turn one stage off with `plugins.disable`; names are compared
 after PEP 503 normalisation.
 
+## A provider adapter
+
+Register an `AdapterSpec` (`codekavach.llm.providers.registry`) of kind `ProviderKind.CUSTOM` under a
+name that is no built-in kind. Its builder is called with the provider's id, its settings, the
+resolved key and the request settings, and returns an object with `prepare(task, payload)` and
+`parse(raw)`. The operator then names it:
+
+```toml
+[plugins]
+allow_distributions = ["acme-codekavach"]
+
+[llm.providers.acme]
+kind = "custom"
+adapter = "acme"
+base_url = "https://llm.acme.example"
+model = "acme-large"
+api_key = "env:ACME_API_KEY"
+```
+
+CodeKavach fills in the provider, model, payload hash, task and prompt of your request itself, and
+the guard searches the whole body, also the text you declare as your own. Keep the envelope small
+and put the task's rubric and material into it unchanged. The reasons are in
+[ADR-0037](../adr/0037-provider-adapters-of-other-distributions-are-named-not.md).
+
 ## Four rules you must not break
 
 These are the privacy invariants a plugin can reach. The tests that enforce them in this

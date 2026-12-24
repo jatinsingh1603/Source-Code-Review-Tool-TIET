@@ -93,8 +93,6 @@ _RESOLUTION_TTL_SECONDS: Final = 30.0
 _NO_CONNECTION_KINDS: Final = frozenset({"mock", "replay", "cli-bridge"})
 _PATH_ID: Final = re.compile(r"/(?!v\d+(?:\.\d+)*(?=/|$))[^/]*\d[^/]*")
 
-PROBE_TEXT: Final = "codekavach-probe"
-
 
 class Refusal:
     """The closed vocabulary of reasons a request is refused before it is sent."""
@@ -457,38 +455,6 @@ class Transport:
             dry_run=False,
         )
         return response, delivery
-
-    def probe(
-        self,
-        provider_id: str,
-        issue_ticket: Callable[[bytes, str], EgressTicket],
-        *,
-        record: Callable[[Delivery], None],
-    ) -> OutboundResponse:
-        """A fixed, content-free request to ``provider_id``, ticketed like any other.
-
-        ``issue_ticket(body, payload_hash)`` runs the guard on the probe body and returns its
-        ticket (or raises ``EgressBlocked``). ``record`` is called with the delivery so that the
-        caller writes the ledger entry: a diagnostic call appears in the audit trail too.
-        """
-        provider = self._settings.llm.providers.get(provider_id)
-        if provider is None or provider.endpoint is None:
-            raise TransportRefused(Refusal.PROVIDER)
-        body = PROBE_TEXT.encode("ascii")
-        digest = _sha256(PROBE_TEXT)
-        request = SimpleRequest(
-            "POST", provider.endpoint, {"content-type": "text/plain"}, body + digest.encode()
-        )
-        ticket = issue_ticket(request.body, digest)
-        try:
-            response, delivery = self.deliver(request, ticket)
-        except TransportError as error:
-            record(
-                Delivery(provider_id, digest, len(request.body), 0, None, 0.0, False, error.kind)
-            )
-            raise
-        record(delivery)
-        return response
 
     # ------------------------------------------------------------------ internals
 

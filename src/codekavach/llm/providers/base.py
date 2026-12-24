@@ -18,14 +18,12 @@ payload hash, task, prompt version and hash) and nothing from the client's code.
 
 import json
 import re
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
-from codekavach.config import Settings
-from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, ProviderKind
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.schema.portable import canonical_text
@@ -34,8 +32,6 @@ from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.base import ReviewTask
 
 MAX_RESPONSE_BYTES: Final = 1_048_576
-OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
-SUPPORTED_KINDS: Final = frozenset(ProviderKind)  # every kind has an adapter (see registry)
 
 
 class ProviderError(Exception):
@@ -732,70 +728,6 @@ def parse_response(raw: RawResponse) -> LLMVerdict:
         ProviderError: as ``text_of``, or the answer is not a schema-valid verdict.
     """
     return verdict_from_text(text_of(raw))
-
-
-class ProviderRegistry:
-    """Providers by id; iteration is in id order so nothing depends on registration order."""
-
-    def __init__(self, providers: Mapping[str, LLMProvider] | None = None) -> None:
-        self._providers: dict[str, LLMProvider] = dict(providers or {})
-
-    def register(self, provider: LLMProvider) -> None:
-        """Add ``provider``; a second provider with the same id is an error."""
-        if provider.id in self._providers:
-            raise ValueError(f"provider {provider.id!r} is already registered")
-        self._providers[provider.id] = provider
-
-    def get(self, provider_id: str) -> LLMProvider:
-        """The provider with ``provider_id``.
-
-        Raises:
-            KeyError: there is none.
-        """
-        return self._providers[provider_id]
-
-    @property
-    def ids(self) -> tuple[str, ...]:
-        """The registered ids, sorted."""
-        return tuple(sorted(self._providers))
-
-    def __iter__(self) -> Iterator[LLMProvider]:
-        return (self._providers[provider_id] for provider_id in self.ids)
-
-    def __len__(self) -> int:
-        return len(self._providers)
-
-
-@dataclass(frozen=True, slots=True)
-class ProbeResult:
-    """The outcome of checking a provider without sending client data."""
-
-    provider_id: str
-    kind: str
-    ok: bool
-    reason: str
-    network: bool
-
-
-def probe_provider(provider_id: str, settings: Settings) -> ProbeResult:
-    """Whether ``provider_id`` is configured and has an adapter in this build; opens no connection.
-
-    A reachability check against a hosted endpoint needs the egress transport and a ledger entry
-    (``Transport.probe``); this function is the offline half: it reports a missing or disabled
-    provider, a kind with no adapter and a command that is not allowed, and says whether a real
-    probe would use the network.
-    """
-    provider = settings.llm.providers.get(provider_id)
-    if provider is None:
-        return ProbeResult(provider_id, "unknown", False, "provider_not_configured", False)
-    network = provider.kind not in OFFLINE_KINDS
-    if not provider.enabled:
-        return ProbeResult(provider_id, provider.kind.value, False, "provider_disabled", network)
-    if provider.kind not in SUPPORTED_KINDS:
-        return ProbeResult(provider_id, provider.kind.value, False, "adapter_unavailable", network)
-    if not settings.llm.permits_command(provider):
-        return ProbeResult(provider_id, provider.kind.value, False, COMMANDS_NOT_ALLOWED, network)
-    return ProbeResult(provider_id, provider.kind.value, True, "ready", network)
 
 
 def chat_body(

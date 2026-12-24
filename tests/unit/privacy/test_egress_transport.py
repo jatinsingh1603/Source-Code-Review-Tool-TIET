@@ -28,7 +28,6 @@ from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry
 from codekavach.privacy.egress.models import EgressBlocked, EgressMeta, EgressTicket, LeakHit
 from codekavach.privacy.egress.transport import (
     ALLOWED_HEADERS,
-    Delivery,
     DryRunTransport,
     OutboundResponse,
     Refusal,
@@ -694,7 +693,7 @@ def test_the_attestation_names_a_proxy_and_its_trust() -> None:
 
 def test_no_public_function_can_turn_certificate_verification_off() -> None:
     names = ("verify", "ssl", "cert", "insecure", "context")
-    for member in (Transport.__init__, Transport.send, Transport.deliver, Transport.probe):
+    for member in (Transport.__init__, Transport.send, Transport.deliver):
         for parameter in inspect.signature(member).parameters:
             assert not any(word in parameter.lower() for word in names), (member, parameter)
     source = inspect.getsource(transport_module)
@@ -702,52 +701,7 @@ def test_no_public_function_can_turn_certificate_verification_off() -> None:
     assert "ssl._create_unverified_context" not in source
 
 
-# --- probe, dry run -------------------------------------------------------------------------
-
-
-def test_a_probe_is_ticketed_and_reported_for_the_ledger() -> None:
-    rig = Rig()
-    seen: list[tuple[bytes, str]] = []
-    deliveries: list[Delivery] = []
-
-    def issue(body: bytes, digest: str) -> EgressTicket:
-        seen.append((body, digest))
-        meta = EgressMeta(provider="hosted", model="m", level=PrivacyLevel.L3, payload_hash=digest)
-        decision = rig.guard.evaluate(
-            body, meta, settings=rig.settings, consent=GRANTED, payload_text=None
-        )
-        assert decision.ticket is not None
-        return decision.ticket
-
-    response = rig.transport.probe("hosted", issue, record=deliveries.append)
-    assert response.status == 200
-    assert len(seen) == 1
-    assert sha256_hex(transport_module.PROBE_TEXT) == seen[0][1]
-    assert [d.provider for d in deliveries] == ["hosted"]
-    assert deliveries[0].status == 200 and not deliveries[0].dry_run
-
-
-def test_a_probe_that_cannot_connect_is_still_reported() -> None:
-    rig = Rig(Wire(httpx.ConnectError("refused")))
-    deliveries: list[Delivery] = []
-
-    def issue(body: bytes, digest: str) -> EgressTicket:
-        meta = EgressMeta(provider="hosted", model="m", level=PrivacyLevel.L3, payload_hash=digest)
-        decision = rig.guard.evaluate(
-            body, meta, settings=rig.settings, consent=GRANTED, payload_text=None
-        )
-        assert decision.ticket is not None
-        return decision.ticket
-
-    with pytest.raises(TransportError):
-        rig.transport.probe("hosted", issue, record=deliveries.append)
-    assert deliveries[0].error_kind == "connect" and deliveries[0].status is None
-
-
-def test_a_probe_of_a_provider_without_an_endpoint_is_refused() -> None:
-    rig = Rig()
-    with pytest.raises(TransportRefused):
-        rig.transport.probe("mock", lambda body, digest: rig.ticket(), record=lambda _d: None)
+# --- dry run --------------------------------------------------------------------------------
 
 
 def test_the_dry_run_sends_nothing_and_runs_the_same_checks() -> None:

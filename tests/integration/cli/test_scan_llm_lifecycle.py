@@ -19,6 +19,7 @@ from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.egress.transport import Transport
 from tests.support.cli import CliResult
 from tests.support.factories import make_verdict
+from tests.support.provider_plugin import install
 
 Cli = Callable[..., CliResult]
 VERDICT = json.dumps(make_verdict().model_dump(mode="json", exclude={"schema_version"}))
@@ -55,6 +56,9 @@ class Server:
         self.fail: Callable[[int], tuple[int, dict[str, Any]] | None] = lambda _: None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        return self.answer(request)
+
+    def answer(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         self.bodies.append(body)
         failure = self.fail(len(self.bodies))
@@ -376,3 +380,59 @@ def test_a_candidate_that_cannot_be_made_safe_is_named_as_not_reviewed(
     assert "not_prepared" not in warned(renamed)
     assert len(server.bodies) == 2
     assert not any("expression" in json.dumps(b["messages"][1:]) for b in server.bodies)
+
+
+PLUGIN = """
+[privacy.vault]
+key_source = "passphrase"
+passphrase = "env:CK_TEST_VAULT_PASSPHRASE"
+
+[reporting]
+formats = ["json"]
+
+[plugins]
+allow_distributions = ["acme-codekavach"]
+{disable}
+
+[llm]
+default_provider = "acme"
+tasks = ["triage"]
+
+[llm.providers.acme]
+kind = "custom"
+adapter = "acme"
+model = "acme-1"
+base_url = "http://127.0.0.1:9000"
+trust_tier = "local"
+"""
+
+
+def test_a_scan_uses_the_adapter_of_a_plugin(
+    cli: Cli, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, server: Server
+) -> None:
+    install(monkeypatch, tmp_path / "site")
+    seen: list[httpx.Request] = []
+
+    def acme(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(200, json={"content": VERDICT})
+
+    monkeypatch.setattr(server, "answer", acme)
+    root = make_project(tmp_path / "app", 1)
+    settings = tmp_path / "settings.toml"
+    settings.write_text(PLUGIN.format(disable=""), encoding="utf-8")
+    result = cli(["--config", str(settings), "scan", str(root), "--fail-on", "none", "--json"])
+    assert result.exit_code == 0, result.stderr
+    assert {str(request.url) for request in seen} == {"http://127.0.0.1:9000/ask"}
+    assert {json.loads(request.content)["engine"] for request in seen} == {"acme-1"}
+    assert all(b"expression0" not in request.content for request in seen)
+    data = result.json["data"]
+    records = open_reader(StateLayout(Path(data["state_dir"]))).records(data["scan_id"])
+    sent = [each for each in records if each.outcome is EgressOutcome.SENT]
+    assert {entry.provider for entry in sent} == {"acme"} and len(sent) == len(seen)
+
+    seen.clear()
+    settings.write_text(PLUGIN.format(disable='disable = ["provider:acme"]'), encoding="utf-8")
+    result = cli(["--config", str(settings), "scan", str(root), "--fail-on", "none"])
+    assert result.exit_code == 2 and not seen
+    assert "plugins.disable keeps the adapter 'acme'" in " ".join(result.stderr.split())

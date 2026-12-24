@@ -108,7 +108,12 @@ def dispatch(settings: Settings, provider_id: str = "p") -> tuple[str | None, li
 
 def test_the_table_covers_every_hosted_kind_that_needs_no_base_url() -> None:
     local = {ProviderKind.OLLAMA, ProviderKind.MOCK, ProviderKind.REPLAY, ProviderKind.CLI_BRIDGE}
-    needs_url = {ProviderKind.AZURE_OPENAI, ProviderKind.OPENAI_COMPATIBLE, ProviderKind.LITELLM}
+    needs_url = {
+        ProviderKind.AZURE_OPENAI,
+        ProviderKind.OPENAI_COMPATIBLE,
+        ProviderKind.LITELLM,
+        ProviderKind.CUSTOM,
+    }
     assert {ProviderKind(kind) for kind in VENDORS} == set(ProviderKind) - local - needs_url
 
 

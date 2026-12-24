@@ -148,6 +148,7 @@
     "provider_terms_file": null,
     "providers": {
       "mock": {
+        "adapter": null,
         "allow_insecure_http": false,
         "api_key": null,
         "api_version": null,

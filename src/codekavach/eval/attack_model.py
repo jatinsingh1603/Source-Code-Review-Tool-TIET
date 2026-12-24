@@ -333,7 +333,9 @@ class ProviderAttacker:
         judge: Callable[[], ManagedSession],
     ) -> None:
         chosen = settings.llm.providers[provider_id]
-        self._provider = build_provider(provider_id, chosen, model=chosen.model, llm=settings.llm)
+        self._provider = build_provider(
+            provider_id, chosen, model=chosen.model, llm=settings.llm, plugins=settings.plugins
+        )
         self._settings = settings
         self._reader = reader
         self._level = level

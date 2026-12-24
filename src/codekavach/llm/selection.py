@@ -24,7 +24,8 @@ from codekavach.config.models.llm import (
     key_available,
 )
 from codekavach.config.provider_terms import describe_provider
-from codekavach.llm.providers.registry import REGISTRY, load_provider_metadata
+from codekavach.llm.providers.base import ProviderError
+from codekavach.llm.providers.registry import AdapterSpec, load_provider_metadata, resolve_adapter
 
 
 class ProviderNotConfigured(LookupError):  # noqa: N818 - the name is the issue's wording
@@ -103,6 +104,13 @@ def _name(provider: ProviderSettings, fallback: str) -> str:
     return preset.description if preset is not None and preset.description else fallback
 
 
+def _adapter(provider: ProviderSettings, settings: Settings) -> AdapterSpec | None:
+    try:
+        return resolve_adapter(provider, settings.plugins)
+    except ProviderError:
+        return None
+
+
 def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
     """Every provider a run could use, as plain data for the API and the dashboard.
 
@@ -119,7 +127,7 @@ def provider_catalogue(settings: Settings) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for provider_id, provider in providers.items():
         kind = provider.kind.value
-        spec = REGISTRY.get(kind)
+        spec = _adapter(provider, settings)
         row = metadata.get(kind)
         caps = spec.capabilities if spec is not None else None
         tier = provider.effective_trust_tier

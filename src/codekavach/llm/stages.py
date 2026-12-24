@@ -452,7 +452,11 @@ class LlmReviewStage:
             raise RuntimeError("llm-review needs the state directory of the ledger")
         provider_id, provider_settings = ctx.config.llm.selected_provider()
         provider = build_provider(
-            provider_id, provider_settings, model=ctx.config.llm.model, llm=ctx.config.llm
+            provider_id,
+            provider_settings,
+            model=ctx.config.llm.model,
+            llm=ctx.config.llm,
+            plugins=ctx.config.plugins,
         )
         offline = isinstance(provider, OfflineProvider)
         workers = concurrency(provider_settings, offline=offline)
@@ -662,7 +666,9 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
     except FactLineRejectedError as error:
         return SummaryOutcome(None, str(error))
     provider_id, provider_settings = llm.selected_provider()
-    provider = build_provider(provider_id, provider_settings, model=llm.model, llm=llm)
+    provider = build_provider(
+        provider_id, provider_settings, model=llm.model, llm=llm, plugins=settings.plugins
+    )
     task = build_task("summarise", version=llm.prompt_version)
     shingles = prompt_shingles(task.rubric_text())
     module, attribute = SESSION_FACTORY

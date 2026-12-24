@@ -228,7 +228,9 @@ def exchange_probe(
     if configured is None:
         raise ProviderError("provider_not_configured")
     chosen = model or settings.llm.model or configured.model
-    provider = build_provider(provider_id, configured, model=chosen, llm=settings.llm)
+    provider = build_provider(
+        provider_id, configured, model=chosen, llm=settings.llm, plugins=settings.plugins
+    )
     task = TriageTask()
     payload = payload or probe_payload()
     request = provider.prepare(task, payload)

@@ -54,7 +54,14 @@ def provider_settings(draw: st.DrawFn) -> dict[str, Any]:
     data: dict[str, Any] = {"kind": kind.value}
     if kind not in (ProviderKind.MOCK, ProviderKind.REPLAY):
         data["model"] = draw(_WORD) + "-model"
-    if kind in (ProviderKind.OPENAI_COMPATIBLE, ProviderKind.AZURE_OPENAI, ProviderKind.LITELLM):
+    if kind is ProviderKind.CUSTOM:
+        data["adapter"] = draw(_WORD) + "-adapter"
+    if kind in (
+        ProviderKind.OPENAI_COMPATIBLE,
+        ProviderKind.AZURE_OPENAI,
+        ProviderKind.LITELLM,
+        ProviderKind.CUSTOM,
+    ):
         data["base_url"] = draw(
             st.sampled_from(
                 ["http://127.0.0.1:8000/v1", "http://localhost:4000", "https://llm.example.test/v1"]

@@ -246,7 +246,7 @@ def provider_rows(
             state = "not-set" if refs else "not-required"
         else:
             state, refs = credential_state(provider, cli_ctx, check=check_secrets)
-        adapter = installed.get(kind)
+        adapter = installed.get(provider.adapter_name)
         note, terms = describe_provider(provider_id, provider, settings)
         rows.append(
             {
@@ -517,10 +517,10 @@ def preflight(
         )
     if not provider.enabled:
         raise UsageError(f"provider '{provider_id}' is disabled", code="provider_disabled")
-    if adapters(cli_ctx.settings).get(str(provider.kind)) is None:
+    if adapters(cli_ctx.settings).get(provider.adapter_name) is None:
         raise BackendUnavailableError(
-            f"no adapter for provider kind '{provider.kind}' is available in this build",
-            hint="delivered by epic E22",
+            f"no adapter '{provider.adapter_name}' is available for provider '{provider_id}'",
+            hint="see plugins.disable and plugins.allow_distributions, and codekavach plugins list",
         )
     if not llm.permits_command(provider):
         raise PrivacyBlockError(

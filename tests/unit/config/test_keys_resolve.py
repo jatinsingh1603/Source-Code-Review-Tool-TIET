@@ -32,7 +32,9 @@ def provider(kind: str, **extra: Any) -> ProviderSettings:
     fields: dict[str, Any] = {"kind": kind}
     if kind not in ("mock", "replay"):
         fields["model"] = "m"
-    if kind in ("openai-compatible", "azure-openai"):
+    if kind == "custom":
+        fields["adapter"] = "acme"
+    if kind in ("openai-compatible", "azure-openai", "custom"):
         fields["base_url"] = "https://llm.example.test/v1"
     if kind == "bedrock":
         fields["region"] = "eu-west-1"

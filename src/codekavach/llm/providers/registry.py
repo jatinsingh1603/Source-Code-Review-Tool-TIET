@@ -14,6 +14,12 @@ entry point names an ``AdapterSpec`` (callable, returning itself, because the pl
 calls the factory it loads). ``build_registry`` refuses two specs for the same kind and names both
 entry points.
 
+**A scan uses what the operator allows.** ``resolve_adapter`` finds the entry point through the
+plugin registry with the run's ``[plugins]`` settings, as the listings do, so an adapter that
+``plugins.disable`` names is refused with a reason and not used behind the operator's back. A
+built-in kind is served by CodeKavach's own adapter only; an adapter of another distribution is
+chosen with kind ``custom`` and wrapped by ``PluginAdapter`` (ADR-0036).
+
 **Building is the only place a key is resolved.** ``build_adapter`` resolves the provider's key
 reference (``codekavach.config.keys``) into a ``SecretStr`` held by the adapter; a missing key is a
 ``ProviderError`` with a reason code, never a value.
@@ -27,6 +33,10 @@ from typing import Any, Final
 from codekavach.config.errors import SecretResolutionError
 from codekavach.config.keys import resolve_provider_key
 from codekavach.config.models.llm import LLMSettings, ProviderKind, ProviderSettings
+from codekavach.config.models.plugins import PluginsSettings
+from codekavach.core.log import get_logger
+from codekavach.core.plugins.discovery import CORE_DIST, PluginSpec
+from codekavach.core.plugins.registry import registry_under
 from codekavach.llm.providers.anthropic_api import AnthropicProvider
 from codekavach.llm.providers.base import LLMProvider, ProviderCapabilities, ProviderError
 from codekavach.llm.providers.bedrock import BedrockProvider
@@ -46,10 +56,12 @@ from codekavach.llm.providers.openai_api import (
     XaiProvider,
     XaiResponsesProvider,
 )
+from codekavach.llm.providers.plugin import PluginAdapter
 from codekavach.llm.providers.replay import ReplayProvider
 from codekavach.llm.providers.request import RequestSettings
 
 PROVIDERS_GROUP: Final = "codekavach.providers"
+_log = get_logger("codekavach.llm.providers")
 
 
 class DuplicateAdapterError(ValueError):
@@ -107,6 +119,9 @@ _METADATA: Final[Mapping[ProviderKind, ProviderMetadata]] = MappingProxyType(
         ),
         ProviderKind.VERTEX: ProviderMetadata(
             "vertex", "Google Vertex AI", "gemini-generate-content", False, True
+        ),
+        ProviderKind.CUSTOM: ProviderMetadata(
+            "custom", "Adapter plugin", "plugin", False, False
         ),
     }
 )  # fmt: skip
@@ -289,26 +304,82 @@ def resolve_key(provider_id: str, settings: ProviderSettings) -> Any:
         raise ProviderError("api_key_not_available") from None
 
 
+def resolve_adapter(
+    settings: ProviderSettings, plugins: PluginsSettings | None = None
+) -> AdapterSpec:
+    """The adapter that serves ``settings`` under the ``[plugins]`` settings of the run.
+
+    Raises:
+        ProviderError: a reason code, with the entry points or the error class where they help.
+    """
+    plugins = plugins or PluginsSettings()
+    name = settings.adapter_name
+    custom = settings.kind is ProviderKind.CUSTOM
+    if f"provider:{name}" in plugins.disable:
+        raise ProviderError(f"adapter_disabled {name}")
+    if custom and not plugins.allow_distributions:
+        raise ProviderError("adapter_distribution_not_allowed")
+    registry = registry_under(plugins, (PROVIDERS_GROUP,))
+    claims = registry.claims(PROVIDERS_GROUP, name)
+    if not custom:
+        for other in claims[1:]:
+            _log.warning(
+                "provider_kind_is_not_replaced", kind=name, used=_origin(claims[0]),
+                ignored=_origin(other),
+            )  # fmt: skip
+        if not claims or claims[0].dist_name != CORE_DIST:
+            raise ProviderError("adapter_unavailable")
+    elif not claims:
+        installed = any(spec.name == name for spec in registry.disabled())
+        raise ProviderError(
+            "adapter_distribution_not_allowed" if installed else f"adapter_unavailable {name}"
+        )
+    elif len(claims) > 1:
+        raise ProviderError("adapter_registered_twice " + " ".join(map(_origin, claims)))
+    failure = registry.failure(PROVIDERS_GROUP, name)
+    if failure is not None:
+        raise ProviderError(f"adapter_not_loaded {name} {failure.error_type}")
+    spec = registry.get(PROVIDERS_GROUP, name)
+    if not isinstance(spec, AdapterSpec) or spec.kind is not settings.kind:
+        raise ProviderError(f"adapter_invalid {name}")
+    return spec
+
+
+def _origin(spec: PluginSpec) -> str:
+    """The entry point in one word: ``distribution:name=module:object``."""
+    return f"{spec.dist_name}:{spec.name}={spec.target}"
+
+
 def build_adapter(
     provider_id: str,
     settings: ProviderSettings,
     *,
     model: str | None = None,
     llm: LLMSettings | None = None,
+    plugins: PluginsSettings | None = None,
 ) -> LLMProvider:
     """The adapter for ``settings`` under the global ``llm`` settings (``model`` overrides).
 
+    ``plugins`` are the plugin settings of the run; without them the defaults apply.
+
     Raises:
-        ProviderError: no adapter for the kind (``adapter_unavailable``), a missing key or
+        ProviderError: no adapter that may be used (``resolve_adapter``), a missing key or
             unusable settings; the message is a reason code.
     """
-    spec = REGISTRY.get(settings.kind.value)
-    if spec is None:
-        raise ProviderError("adapter_unavailable")
+    spec = resolve_adapter(settings, plugins)
     if model is not None:
         settings = settings.model_copy(update={"model": model})
     request = RequestSettings.resolve(settings, llm)
-    return spec.build(provider_id, settings, resolve_key(provider_id, settings), request)
+    key = resolve_key(provider_id, settings)
+    if settings.kind is not ProviderKind.CUSTOM:
+        return spec.build(provider_id, settings, key, request)
+    try:
+        inner = spec.build(provider_id, settings, key, request)
+    except ProviderError:
+        raise
+    except Exception as error:  # noqa: BLE001 - its text may hold the key
+        raise ProviderError(f"adapter_failed {type(error).__name__}") from None
+    return PluginAdapter(inner, provider_id, spec.capabilities, settings.model or "")
 
 
 __all__ = [
@@ -321,5 +392,6 @@ __all__ = [
     "build_registry",
     "choose_strategy",
     "load_provider_metadata",
+    "resolve_adapter",
     "resolve_key",
 ]
