@@ -89,6 +89,10 @@ env:
   # CODEKAVACH_PROFILE: airgapped
   # The URL people open the dashboard at (the ingress host with its scheme).
   CODEKAVACH_PUBLIC_URL: ""
+  # The organisation named in reports until one is saved in the dashboard; empty names nobody.
+  CODEKAVACH_ORG_NAME: ""
+  # "1" adds the bundled KavachBank sample project once.
+  CODEKAVACH_SERVER_SAMPLE_PROJECT: "0"
   # Optional Google sign-in: needs the client ID, CODEKAVACH_GOOGLE_CLIENT_SECRET in the Secret, and
   # a domain or an address ("*" admits any verified Google account). Otherwise it stays off.
   CODEKAVACH_GOOGLE_CLIENT_ID: ""

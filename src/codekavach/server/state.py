@@ -5,8 +5,10 @@ Owning epic: E32.
 ``ServerState`` holds the configuration, the database, the event hub, the job runner and the login
 rate limiter. ``bootstrap`` prepares the data directory, generates the server's vault passphrase
 file on first start (mode 0600, kept in the process environment only as the value of
-``CODEKAVACH_SERVER_VAULT_PASSPHRASE``), seeds the ``admin`` account and the
-"KavachBank (sample)" project, and fails over scans orphaned by a previous process.
+``CODEKAVACH_SERVER_VAULT_PASSPHRASE``), creates the ``admin`` account, stores the organisation
+name the operator gave, adds the "KavachBank (sample)" project when it was asked for, and fails
+over scans orphaned by a previous process. A server that was told nothing starts with no
+organisation name and no project.
 
 No password is built in. The first ``admin`` password is the operator's, or one generated here,
 shown once by ``serve`` and kept in a private file until ``admin`` first signs in; both are
@@ -19,6 +21,7 @@ import secrets
 import threading
 import time
 from collections import deque
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Final
 
 from sqlalchemy import func, select
@@ -68,11 +71,16 @@ SAMPLE_PROJECT_ID: Final = "prj_kavachbank_sample"
 SAMPLE_NAME: Final = "KavachBank (sample)"
 SETTINGS_KEY: Final = "server"
 POLICY_KEY: Final = "policy"
+REPORT_TEXT_KEY: Final = "report_text_changed"
+REPORT_TEXT: Final = ("org_name", "report_title", "classification")
+"""The settings printed on every report; a change of one makes the rendered files out of date."""
+SAMPLE_KEY: Final = "sample_project"
+"""The setting that records that the sample was added, so a deleted one stays deleted."""
 DEFAULT_SETTINGS: Final[dict[str, Any]] = {
     "default_provider": "mock",
     "default_model": None,
     "default_privacy_level": "L3",
-    "org_name": "Thapar Institute of Engineering and Technology",
+    "org_name": "",
     "report_title": "Secure Source Code Review Report",
     "classification": "Confidential",
     "send_by_default": True,
@@ -238,6 +246,7 @@ class ServerState:
             for provider_id, ref in chosen.items():
                 check_provider_key_ref(ref, provider_id, self.config)
             values = {**values, "provider_key_refs": chosen}
+        before = dict(current)
         current.update({key: value for key, value in values.items() if key in DEFAULT_SETTINGS})
         if refs:
             usable = self._referenced_providers(current)
@@ -245,6 +254,9 @@ class ServerState:
                 if provider_id not in usable:
                     raise ProviderIncompleteError(provider_id)
         with self.db.transaction() as session:
+            if any(current[key] != before[key] for key in REPORT_TEXT):
+                now = {"at": datetime.now(UTC).isoformat()}
+                session.merge(SettingRow(key=REPORT_TEXT_KEY, value=now))
             row = session.get(SettingRow, SETTINGS_KEY)
             if row is None:
                 session.add(SettingRow(key=SETTINGS_KEY, value=current))
@@ -324,6 +336,16 @@ class ServerState:
         )
         return settings.model_copy(update={"reporting": reporting})
 
+    def reports_changed_at(self, triaged_at: datetime | None) -> datetime | None:
+        """When what a report of a scan prints last changed: its triage or the server's settings.
+
+        ``triaged_at`` is the time of the last triage of the scan, if any.
+        """
+        with self.db.transaction() as session:
+            row = session.get(SettingRow, REPORT_TEXT_KEY)
+            changed = datetime.fromisoformat(row.value["at"]) if row is not None else None
+        return max((at for at in (triaged_at, changed) if at is not None), default=None)
+
     # --- the first administrator -----------------------------------------------------------
 
     def _new_admin_password(self, *, replacing: bool) -> str:
@@ -384,7 +406,7 @@ class ServerState:
     # --- lifecycle -----------------------------------------------------------------------
 
     def bootstrap(self) -> dict[str, Any]:
-        """Seed the admin user and the sample project when missing; recover orphaned scans."""
+        """Create what the first start needs (see the module text); recover orphaned scans."""
         seeded: dict[str, Any] = {"admin_created": False, "sample_created": False}
         self.server_key()  # creates server.key on first start, so sealing never fails later
         with self.db.transaction() as session:
@@ -425,25 +447,43 @@ class ServerState:
                     "server_without_operator",
                     hint="run codekavach serve init-admin without --tenant",
                 )
-            if (
-                self.config.seed
-                and self.config.sample_dir is not None
-                and session.get(Project, SAMPLE_PROJECT_ID) is None
-            ):
-                session.add(
-                    Project(
-                        id=SAMPLE_PROJECT_ID,
-                        name=SAMPLE_NAME,
-                        description="Synthetic banking application with planted vulnerabilities, "
-                        "secrets and personal data; ships with CodeKavach for demonstrations.",
-                        source_type="sample",
-                        tenant_id=DEFAULT_TENANT,
-                    )
-                )
-                seeded["sample_created"] = True
+            self._store_org_name(session)
+            seeded["sample_created"] = self.config.seed and self._add_sample_once(session)
         seeded["recovered_scans"] = self.runner.recover()
         seeded["retention"] = self.sweep_retention()
         return seeded
+
+    def _store_org_name(self, session: "Session") -> None:
+        """Keep the operator's organisation name, unless the settings were saved before.
+
+        Saved settings hold a name, perhaps an empty one an administrator chose: that one stays.
+        """
+        row = session.get(SettingRow, SETTINGS_KEY)
+        if not self.config.org_name or (row is not None and "org_name" in row.value):
+            return
+        if row is None:
+            session.add(SettingRow(key=SETTINGS_KEY, value={"org_name": self.config.org_name}))
+        else:
+            row.value = {**row.value, "org_name": self.config.org_name}
+
+    def _add_sample_once(self, session: "Session") -> bool:
+        """Add the sample project, unless this server had it before; whether it was added."""
+        if self.config.sample_dir is None or session.get(SettingRow, SAMPLE_KEY) is not None:
+            return False
+        session.add(SettingRow(key=SAMPLE_KEY, value={"added": True}))
+        if session.get(Project, SAMPLE_PROJECT_ID) is not None:
+            return False  # added by a release that kept no record of it
+        session.add(
+            Project(
+                id=SAMPLE_PROJECT_ID,
+                name=SAMPLE_NAME,
+                description="Synthetic banking application with planted vulnerabilities, secrets "
+                "and personal data. Bundled with CodeKavach to try a scan on.",
+                source_type="sample",
+                tenant_id=DEFAULT_TENANT,
+            )
+        )
+        return True
 
     def server_key(self) -> bytes:
         """The key that wraps every tenant's data key (environment, else ``server.key``)."""

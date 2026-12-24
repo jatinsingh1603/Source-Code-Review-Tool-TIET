@@ -32,6 +32,9 @@ INITIAL_PASSWORD_FILE: Final = "initial-admin-password"  # noqa: S105 - a file n
 DATABASE_URL_ENV: Final = "CODEKAVACH_SERVER_DATABASE_URL"
 RLS_ENV: Final = "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY"
 JOB_MODE_ENV: Final = "CODEKAVACH_SERVER_JOB_MODE"
+ORG_NAME_ENV: Final = "CODEKAVACH_ORG_NAME"
+SAMPLE_PROJECT_ENV: Final = "CODEKAVACH_SERVER_SAMPLE_PROJECT"
+MAX_ORG_NAME: Final = 200
 SCAN_ISOLATION_ENV: Final = "CODEKAVACH_SERVER_SCAN_ISOLATION"
 DEV_ENV: Final = "CODEKAVACH_DEV"
 DATA_DIR_ENV: Final = "CODEKAVACH_SERVER_DATA_DIR"
@@ -84,6 +87,15 @@ def configured_admin_password() -> str | None:
 def _force_password_change() -> bool:
     value = os.environ.get(FORCE_PASSWORD_CHANGE_ENV, "").strip().lower()
     return value not in {"0", "false", "no", "off"}
+
+
+def _sample_project_wanted() -> bool:
+    value = os.environ.get(SAMPLE_PROJECT_ENV, "").strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"", "0", "false", "no", "off"}:
+        return False
+    raise ValueError(f"{SAMPLE_PROJECT_ENV} must be 1 or 0")
 
 
 def default_ui_dir() -> Path | None:
@@ -148,7 +160,10 @@ class ServerConfig:
     google: GoogleSso | None = field(default_factory=google_from_env)
     # Optional OpenID Connect sign-in; None (off) unless the CODEKAVACH_OIDC_* variables are set.
     oidc: OidcConfig | None = field(default_factory=oidc_from_env)
-    seed: bool = True
+    # Add the KavachBank sample project, once: deleted, it does not come back at the next start.
+    seed: bool = field(default_factory=_sample_project_wanted)
+    # The organisation named in reports and the dashboard until one is saved in the settings.
+    org_name: str = field(default_factory=lambda: os.environ.get(ORG_NAME_ENV, ""))
     # PostgreSQL for a hosted deployment (``postgresql+psycopg://...``); else SQLite in data_dir.
     database_url: str | None = field(default_factory=lambda: os.environ.get(DATABASE_URL_ENV))
     # Audit events and report artefact records older than this are deleted by the retention sweep.
@@ -161,6 +176,9 @@ class ServerConfig:
 
     def __post_init__(self) -> None:
         self.data_dir = Path(self.data_dir).expanduser().resolve()
+        self.org_name = " ".join(self.org_name.split())
+        if len(self.org_name) > MAX_ORG_NAME:
+            raise ValueError(f"{ORG_NAME_ENV} may have at most {MAX_ORG_NAME} characters")
         if self.job_mode not in {"local", "queue"}:
             raise ValueError(f"{JOB_MODE_ENV} must be local or queue")
         if self.scan_isolation not in {"thread", "process"}:

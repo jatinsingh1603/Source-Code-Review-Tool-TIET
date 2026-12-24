@@ -102,12 +102,16 @@ def test_vault_key_origin_names_the_environment_variable(
     assert vault["key_source"] == "passphrase (environment variable)"
 
 
-def test_organisation_name_cannot_be_blank(server: tuple[TestClient, dict[str, str]]) -> None:
+def test_organisation_name_is_trimmed_and_can_be_unset(
+    server: tuple[TestClient, dict[str, str]],
+) -> None:
     client, admin = server
-    assert client.put(f"{API}/settings", json={"org_name": "   "}, headers=admin).status_code == 422
-    saved = client.put(f"{API}/settings", json={"org_name": "  Thapar CSED  "}, headers=admin)
-    assert saved.status_code == 200, saved.text
-    assert client.get(f"{API}/settings", headers=admin).json()["org_name"] == "Thapar CSED"
+    for sent, kept in (("  Example Bank  ", "Example Bank"), ("   ", "")):
+        saved = client.put(f"{API}/settings", json={"org_name": sent}, headers=admin)
+        assert saved.status_code == 200, saved.text
+        assert client.get(f"{API}/settings", headers=admin).json()["org_name"] == kept
+    too_long = client.put(f"{API}/settings", json={"org_name": "x" * 201}, headers=admin)
+    assert too_long.status_code == 422
 
 
 def test_usernames_are_unique_whatever_their_case(

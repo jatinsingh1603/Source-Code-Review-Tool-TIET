@@ -73,6 +73,10 @@ x-server-env: &server-env
   CODEKAVACH_SERVER_VAULT_PASSPHRASE: ${CODEKAVACH_VAULT_PASSPHRASE:-}
   # Plain value: the URL people open the dashboard at, behind a proxy.
   CODEKAVACH_PUBLIC_URL: ${CODEKAVACH_PUBLIC_URL:-}
+  # Plain values: the organisation named in reports until one is saved in the dashboard, and 1 to
+  # add the bundled sample project once.
+  CODEKAVACH_ORG_NAME: ${CODEKAVACH_ORG_NAME:-}
+  CODEKAVACH_SERVER_SAMPLE_PROJECT: ${CODEKAVACH_SERVER_SAMPLE_PROJECT:-0}
   # The local model: the provider "ollama" exists when a model is named. Its container is on this
   # machine, so its tier is local. It is reached over plain http on the compose network, which
   # needs its host on the egress allow-list (docs/adr/0012-provider-endpoints-and-plain-http.md).

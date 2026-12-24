@@ -30,8 +30,8 @@ token=$(printf '%s' "$login" | field token)
 [ -n "$token" ] || { echo "no token in login response" >&2; exit 1; }
 auth=(-H "Authorization: Bearer ${token}")
 
-# The server creates "KavachBank (sample)" on first start; scan that project instead of adding a
-# second copy of it. Create it only if it has been deleted.
+# A server started with the sample project has "KavachBank (sample)"; scan that project instead of adding a
+# second copy of it. Create it only if it is missing.
 project_id=prj_kavachbank_sample
 if ! curl -fsS "${API}/projects/${project_id}" "${auth[@]}" >/dev/null 2>&1; then
   project=$(curl -fsS -X POST "${API}/projects" "${auth[@]}" -H 'Content-Type: application/json' \

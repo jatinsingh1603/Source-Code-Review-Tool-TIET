@@ -9,7 +9,7 @@ The dashboard is the browser front end of `codekavach serve`. It is a static sin
 uv run codekavach serve --host 127.0.0.1 --port 8080
 ```
 
-Open `http://127.0.0.1:8080` and sign in as `admin` with the password printed at the first start (or the one in `CODEKAVACH_ADMIN_PASSWORD`). The dashboard then asks for a new password before it opens. A project called "KavachBank (sample)" exists on first start. To use the real model, set `CODEKAVACH_AGENTROUTER_API_KEY` (or configure a key file reference) before starting the server and choose the AgentRouter provider in the new scan wizard; the Mock and Replay providers work offline.
+Open `http://127.0.0.1:8080` and sign in as `admin` with the password printed at the first start (or the one in `CODEKAVACH_ADMIN_PASSWORD`). The dashboard then asks for a new password before it opens. A new server has no project; `codekavach serve --sample` (or `CODEKAVACH_SERVER_SAMPLE_PROJECT=1`) adds one called "KavachBank (sample)". To use the real model, set `CODEKAVACH_AGENTROUTER_API_KEY` (or configure a key file reference) before starting the server and choose the AgentRouter provider in the new scan wizard; the Mock and Replay providers work offline.
 
 To work on the dashboard without a server, `npm run dev:mock` (or, on the development server, any page opened with `?mock`) runs it on built-in sample data and says so in a banner. The dashboard that `codekavach serve` delivers has no such mode: no link can put sample data on the address of a real server.
 

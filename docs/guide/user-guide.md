@@ -45,7 +45,7 @@ It writes an HTML and PDF report, a side-by-side page of what would have been se
 ## 3. Your first scan, in the dashboard
 
 1. **Log in.** The Overview shows projects, scans, open findings by severity and a trend.
-2. **Pick a project.** *KavachBank (sample)* is created on first start. To add your own, choose **New project** and give a name and a source: a path on the server, a git URL and ref, or an uploaded zip or tar archive.
+2. **Pick a project.** A new server has none. Choose **New project** and give a name and a source: a path on the server, a git URL and ref, or an uploaded zip or tar archive.
 3. **Start a scan.** Open the project and choose **New scan**. Set:
     - **Privacy level**: L0 to L4 (see section 5). L3 is the default.
     - **Provider and model**: `mock` and `replay` run offline. `agentrouter`, `openai`, `anthropic` and others send data to a hosted model and need a key (see the [Provider guide](providers.md)).

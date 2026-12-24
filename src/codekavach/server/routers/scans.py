@@ -921,14 +921,14 @@ def download_report(
     inline: bool = False,
     principal: Any = ReportDep,
 ) -> FileResponse:
-    """Download the report in ``fmt`` (rendered now when missing or older than the triage)."""
+    """Download the report in ``fmt`` (rendered now when missing or out of date)."""
     row = get_scan_row(session, scan_id)
     target = _report_target(state, session, row, fmt)
     return _report_response(request, state, session, row, principal, fmt, target, inline)
 
 
 def _report_target(state: ServerState, session: Session, row: ScanRow, fmt: str) -> Path:
-    """The file of the report in ``fmt``, rendered now when missing or older than the triage."""
+    """The file of the report in ``fmt``, rendered now when missing or out of date."""
     scan_id = row.id
     paths, core_id = _completed(row)
     formats = available_formats()
@@ -938,7 +938,7 @@ def _report_target(state: ServerState, session: Session, row: ScanRow, fmt: str)
         raise ApiError(404, "format_unavailable", f"no renderer for the format {fmt}")
     results = scan_results(state, row)
     target = report_file(paths.reports, fmt)
-    if not is_fresh(target, as_utc(row.triage_updated_at)):
+    if not is_fresh(target, state.reports_changed_at(as_utc(row.triage_updated_at))):
         statuses = {
             item.id: item.status
             for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == scan_id))
@@ -1087,7 +1087,7 @@ def _manifest(
     formats: list[str],
 ) -> Path:
     """Render every missing or stale format, then hash them all into ``report.manifest.json``."""
-    changed = as_utc(row.triage_updated_at)
+    changed = state.reports_changed_at(as_utc(row.triage_updated_at))
     statuses = {
         item.id: item.status
         for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == row.id))

@@ -54,6 +54,8 @@ Releases before this one created `admin` with a published password. The first st
 | Setting in `.env` | Meaning |
 |-------------------|---------|
 | `CODEKAVACH_ADMIN_PASSWORD` | First password of the `admin` account; empty has the server generate one ([First sign-in](#first-sign-in)) |
+| `CODEKAVACH_ORG_NAME` | Your organisation's name, printed as "Prepared by" on reports and shown in the dashboard until one is saved there (Settings, Organisation defaults). Empty: reports name nobody |
+| `CODEKAVACH_SERVER_SAMPLE_PROJECT` | `1` adds the bundled KavachBank sample project. It is added once; deleted, it stays deleted. The dashboard offers it on request either way |
 | `CODEKAVACH_AGENTROUTER_API_KEY` | Key for the `agentrouter` provider; empty keeps the stack offline |
 | `CODEKAVACH_VAULT_PASSPHRASE` | Derives the pseudonym vault key. Empty: the server generates one in the data volume (`/data/vault.passphrase`). Keep it, or old vaults become unreadable |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` and others, `GITHUB_TOKEN` | Keys of hosted providers ([below](#hosted-providers)) and of GitHub; none sends anything by itself |

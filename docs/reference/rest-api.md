@@ -18,12 +18,13 @@ uv run codekavach serve --host 127.0.0.1 --port 8080
 | `--data-dir` | `$CODEKAVACH_SERVER_DATA_DIR` or the platform data directory plus `server` | Database, scan workspaces, uploads, the vault passphrase file. |
 | `--ui-dir` | the dashboard in the release wheel, or `ui/dist` of a checkout when built | The dashboard served at `/` (single-page fallback). Without it `/` explains how to build it. |
 | `--workers` | `2` | Scans that may run at the same time; the rest wait as `queued`. |
+| `--sample`, `--no-sample` | `CODEKAVACH_SERVER_SAMPLE_PROJECT` | Add the bundled sample project. It is added once: deleted, it does not come back. |
 | `--print-openapi` | | Print the OpenAPI document and exit. |
 
 On first start the server creates the user `admin`, with the password from
 `CODEKAVACH_ADMIN_PASSWORD` or a generated one that it prints once
-([First sign-in](../guide/deploy.md#first-sign-in)), and the project **KavachBank (sample)** (source type `sample`, `fixtures/kavachbank`). Interactive API
-documentation is at `/api/docs`.
+([First sign-in](../guide/deploy.md#first-sign-in)). It starts without a project; with `--sample` it
+adds **KavachBank (sample)** (source type `sample`) once. Interactive API documentation is at `/api/docs`.
 
 Environment:
 
@@ -33,6 +34,8 @@ Environment:
 | `CODEKAVACH_ADMIN_PASSWORD_FILE` | File that holds that password instead; read at the first start only. |
 | `CODEKAVACH_FORCE_PASSWORD_CHANGE=0` | Let accounts keep a password that somebody else set for them. |
 | `CODEKAVACH_DEV=1` | Allow the Vite dev server (`http://localhost:5173`) through CORS. CORS is off otherwise. |
+| `CODEKAVACH_ORG_NAME` | Organisation name in reports and the dashboard until one is saved in the settings (`org_name`). Empty by default: reports then have no "Prepared by" line. |
+| `CODEKAVACH_SERVER_SAMPLE_PROJECT=1` | Same as `--sample`. |
 | `CODEKAVACH_SERVER_DATA_DIR` | Default of `--data-dir`. |
 | `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Comma-separated references that `provider_key_refs` may name besides each provider's documented variable: `env:NAME`, `keyring:NAME`, `file:/path/key`, or `file:/run/secrets/` (with the final slash) for every file in that directory. |
 | `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Comma-separated references that a tenant's `vault_key_ref` may name; none by default. A reference listed here is never accepted as a provider key. |

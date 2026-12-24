@@ -75,7 +75,9 @@ data:
   CODEKAVACH_OIDC_DEFAULT_ROLE: ""
   CODEKAVACH_OIDC_ISSUER: ""
   CODEKAVACH_OIDC_NAME: ""
+  CODEKAVACH_ORG_NAME: ""
   CODEKAVACH_PUBLIC_URL: ""
+  CODEKAVACH_SERVER_SAMPLE_PROJECT: "0"
 ---
 # Source: codekavach/templates/pvc.yaml
 apiVersion: v1
@@ -146,7 +148,7 @@ spec:
         app.kubernetes.io/name: codekavach
         app.kubernetes.io/instance: codekavach
       annotations:
-        checksum/config: 0ac6b83f71e0858445630e93628413c658f1f824e6e284a5c46d188b6398f2b0
+        checksum/config: bd90e1c24d1a163bdba40f541815c0139bc038e70674f81b7cd0665cd9ac42e4
     spec:
       serviceAccountName: codekavach
       automountServiceAccountToken: false

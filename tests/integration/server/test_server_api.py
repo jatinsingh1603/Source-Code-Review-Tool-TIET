@@ -42,7 +42,7 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[TestClien
     config = ServerConfig(
         data_dir=data, ui_dir=None, workers=2, admin_password=ADMIN_PASSWORD,
         force_password_change=False,
-        login_attempts_per_minute=1000,
+        login_attempts_per_minute=1000, seed=True,
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:
@@ -494,8 +494,8 @@ def test_stats_and_settings(
     assert stats["scans"] >= 1
     assert sum(stats["findings_by_severity"].values()) > 0
     assert stats["trend"]
-    updated = client.put("/api/v1/settings", json={"org_name": "Thapar CSED"}, headers=admin)
-    assert updated.json()["org_name"] == "Thapar CSED"
+    updated = client.put("/api/v1/settings", json={"org_name": "Example Bank"}, headers=admin)
+    assert updated.json()["org_name"] == "Example Bank"
     literal = client.put(
         "/api/v1/settings",
         json={"provider_key_refs": {"agentrouter": "sk-not-a-reference"}},
@@ -552,7 +552,7 @@ def test_switching_the_default_provider_back_drops_the_old_model(
     assert only["default_model"] is None
     # Other fields leave the model alone.
     client.put("/api/v1/settings", json=remote, headers=admin)
-    kept = client.put("/api/v1/settings", json={"org_name": "Thapar"}, headers=admin).json()
+    kept = client.put("/api/v1/settings", json={"org_name": "Example"}, headers=admin).json()
     assert kept["default_model"] == "deepseek-v4.1-flash"
     client.put("/api/v1/settings", json={"default_provider": "mock"}, headers=admin)
 

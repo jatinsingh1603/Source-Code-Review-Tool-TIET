@@ -2,15 +2,15 @@
 
 Owning epic: E32.
 
-The command builds a ``ServerConfig`` from its options, creates the FastAPI application and runs
-it with Uvicorn. On first start it creates the ``admin`` account and the "KavachBank (sample)"
-project and prints the address. The password of ``admin`` comes from ``CODEKAVACH_ADMIN_PASSWORD``
-or the file that ``CODEKAVACH_ADMIN_PASSWORD_FILE`` names; such a password never reaches stdout,
-stderr or container logs. Without either the server generates one, prints it once in the start-up
-banner and keeps it in ``<data dir>/initial-admin-password`` (mode 0600) until ``admin`` first
-signs in. Either way the first sign-in must choose a new password. ``codekavach admin
-reset-password`` recovers a lost one. The server is imported only when the command runs, so
-``codekavach --help`` does not load FastAPI.
+The command builds a ``ServerConfig`` from its options, creates the FastAPI application and runs it
+with Uvicorn. On first start it creates the ``admin`` account and prints the address; the
+"KavachBank (sample)" project is added only when asked for. The password of ``admin`` comes from
+``CODEKAVACH_ADMIN_PASSWORD`` or the file that ``CODEKAVACH_ADMIN_PASSWORD_FILE`` names; such a
+password never reaches stdout, stderr or container logs. Without either the server generates one,
+prints it once in the start-up banner and keeps it in ``<data dir>/initial-admin-password`` (mode
+0600) until ``admin`` first signs in. Either way the first sign-in must choose a new password.
+``codekavach admin reset-password`` recovers a lost one. The server is imported only when the
+command runs, so ``codekavach --help`` does not load FastAPI.
 """
 
 import sys
@@ -55,6 +55,15 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     workers: Annotated[
         int, typer.Option("--workers", min=1, max=32, help="Scans that may run at once.")
     ] = 2,
+    sample: Annotated[
+        bool | None,
+        typer.Option(
+            "--sample/--no-sample",
+            help="Add the bundled KavachBank sample project. It is added once; deleted, it stays "
+            "deleted. Default: CODEKAVACH_SERVER_SAMPLE_PROJECT, else no.",
+            show_default=False,
+        ),
+    ] = None,
     print_openapi: Annotated[
         bool, typer.Option("--print-openapi", help="Print the OpenAPI document and exit.")
     ] = False,
@@ -93,6 +102,8 @@ def serve_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         raise UsageError(str(error), code="server_setting_invalid") from None
     if ui_dir is not None:
         config.ui_dir = ui_dir
+    if sample is not None:
+        config.seed = sample
     if print_openapi:
         import json  # noqa: PLC0415
         import tempfile  # noqa: PLC0415

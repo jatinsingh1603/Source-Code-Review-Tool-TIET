@@ -45,7 +45,7 @@ def server(tmp_path_factory: pytest.TempPathFactory) -> Iterator[tuple[TestClien
     config = ServerConfig(
         data_dir=data, ui_dir=None, workers=1, admin_password=ADMIN_PASSWORD,
         force_password_change=False,
-        login_attempts_per_minute=1000,
+        login_attempts_per_minute=1000, seed=True,
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:

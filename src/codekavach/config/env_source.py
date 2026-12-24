@@ -71,6 +71,7 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_OIDC_DEFAULT_ROLE",
         "CODEKAVACH_OIDC_ISSUER",
         "CODEKAVACH_OIDC_NAME",
+        "CODEKAVACH_ORG_NAME",
         "CODEKAVACH_PUBLIC_URL",
         "CODEKAVACH_SERVER_DATABASE_URL",
         "CODEKAVACH_SERVER_DATA_DIR",
@@ -79,6 +80,7 @@ RESERVED_ENV: frozenset[str] = frozenset(
         "CODEKAVACH_SERVER_KEY",
         "CODEKAVACH_SERVER_PROVIDER_KEY_REFS",
         "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY",
+        "CODEKAVACH_SERVER_SAMPLE_PROJECT",
         "CODEKAVACH_SERVER_SCAN_ISOLATION",
         "CODEKAVACH_SERVER_VAULT_KEY_REFS",
         "CODEKAVACH_SERVER_VAULT_PASSPHRASE",
@@ -161,6 +163,7 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
         ),
         "CODEKAVACH_OIDC_ISSUER": "Server: https URL of the OpenID Connect issuer.",
         "CODEKAVACH_OIDC_NAME": "Server: label of the OpenID Connect button.",
+        "CODEKAVACH_ORG_NAME": "Server: organisation named in reports until one is saved.",
         "CODEKAVACH_PUBLIC_URL": "Server: URL people open the dashboard at, behind a proxy.",
         "CODEKAVACH_SERVER_DATABASE_URL": "Server: PostgreSQL URL to use instead of SQLite.",
         "CODEKAVACH_SERVER_DATA_DIR": "Server: data directory (the --data-dir option).",
@@ -171,6 +174,7 @@ RESERVED_ENV_MEANINGS: Mapping[str, str] = MappingProxyType(
             "Server: further secret references a provider key may name (comma-separated)."
         ),
         "CODEKAVACH_SERVER_ROW_LEVEL_SECURITY": "Server: PostgreSQL row-level security when true.",
+        "CODEKAVACH_SERVER_SAMPLE_PROJECT": "Server: 1 adds the KavachBank sample project, once.",
         "CODEKAVACH_SERVER_SCAN_ISOLATION": "Server: run a queued scan in a thread or a process.",
         "CODEKAVACH_SERVER_VAULT_KEY_REFS": (
             "Server: the secret references a tenant's vault key may name (comma-separated)."

@@ -484,6 +484,7 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_OIDC_NAME` | Server: label of the OpenID Connect button. |
 | `CODEKAVACH_OLLAMA_MODEL` | Model of the built-in ollama provider, which exists when OLLAMA_HOST is set too. |
 | `CODEKAVACH_OLLAMA_TRUST_TIER` | Trust tier of the built-in ollama provider: local when its container is on this machine; unset, a server elsewhere is private. |
+| `CODEKAVACH_ORG_NAME` | Server: organisation named in reports until one is saved. |
 | `CODEKAVACH_ORG_POLICY` | Organisation policy file, applied after any system policy. |
 | `CODEKAVACH_ORG_POLICY_PUBKEY` | Public key for organisation policy signatures. |
 | `CODEKAVACH_ORG_POLICY_SHA256` | SHA-256 that the organisation policy file must match. |
@@ -500,6 +501,7 @@ Other `CODEKAVACH_*` variables are errors (CK-CFG-060), so a misspelt setting is
 | `CODEKAVACH_SERVER_KEY` | Secret: 64 hex characters that wrap every tenant's data key. |
 | `CODEKAVACH_SERVER_PROVIDER_KEY_REFS` | Server: further secret references a provider key may name (comma-separated). |
 | `CODEKAVACH_SERVER_ROW_LEVEL_SECURITY` | Server: PostgreSQL row-level security when true. |
+| `CODEKAVACH_SERVER_SAMPLE_PROJECT` | Server: 1 adds the KavachBank sample project, once. |
 | `CODEKAVACH_SERVER_SCAN_ISOLATION` | Server: run a queued scan in a thread or a process. |
 | `CODEKAVACH_SERVER_VAULT_KEY_REFS` | Server: the secret references a tenant's vault key may name (comma-separated). |
 | `CODEKAVACH_SERVER_VAULT_PASSPHRASE` | Secret: vault passphrase of the server. |

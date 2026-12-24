@@ -30,6 +30,7 @@ def ready(
         data_dir=tmp_path_factory.mktemp("queue"), ui_dir=None, workers=1,
         admin_password=ADMIN_PASSWORD,
         force_password_change=False, login_attempts_per_minute=1000, job_mode="queue",
+        seed=True,
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:
@@ -100,7 +101,7 @@ def test_a_scan_runs_in_a_child_process_and_stops_at_the_time_limit(
         data_dir=tmp_path_factory.mktemp("isolated"), ui_dir=None, workers=1,
         admin_password=ADMIN_PASSWORD,
         force_password_change=False, login_attempts_per_minute=1000, job_mode="queue",
-        scan_isolation="process",
+        scan_isolation="process", seed=True,
     )  # fmt: skip
     app = create_app(config)
     with TestClient(app) as client:

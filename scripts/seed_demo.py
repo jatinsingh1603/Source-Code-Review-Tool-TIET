@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed a running CodeKavach server with demo data, using only its REST API.
 
-    uv run codekavach serve &                      # dashboard and API on http://127.0.0.1:8080
+    uv run codekavach serve --sample &             # dashboard and API on http://127.0.0.1:8080
     uv run python scripts/seed_demo.py             # about two minutes
 
 What it does, in order (every number on the dashboard is the output of a real scan; nothing is
@@ -9,7 +9,7 @@ written to the database directly):
 
 1. Logs in as ``admin`` with the password from ``--password`` or ``CODEKAVACH_ADMIN_PASSWORD``: the
    one you chose at the first sign-in, not the first password itself.
-2. Makes sure three projects exist: the KavachBank sample the server already seeds, plus
+2. Makes sure three projects exist: the KavachBank sample (server option ``--sample``), plus
    ``fixtures/demo-ledgerly`` (Python) and ``fixtures/demo-shopfront`` (Node), the last two as
    uploaded archives, so the server may run on another machine or in a container.
 3. Runs scans with the offline ``mock`` provider at different privacy levels: KavachBank at L1, L2
@@ -245,7 +245,7 @@ def seed(api: Api, scratch: Path, again: bool) -> None:
     say("KavachBank (sample)")
     sample = next((p for p in api.call("GET", "/projects") if p["id"] == SAMPLE_ID), None)
     if sample is None:
-        say("  the sample project is missing; start the server from a checkout so it seeds it")
+        say("  the sample project is missing; start the server with the option --sample")
     elif sample["scan_count"] and not again:
         say("  already has scans, skipped (use --again)")
     else:

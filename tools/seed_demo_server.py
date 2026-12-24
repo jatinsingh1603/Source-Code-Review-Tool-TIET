@@ -30,7 +30,7 @@ def seed(data_dir: Path) -> dict[str, Any]:
     from codekavach.server.app import create_app  # noqa: PLC0415
     from codekavach.server.config import ServerConfig  # noqa: PLC0415
 
-    config = ServerConfig(data_dir=data_dir, ui_dir=None, workers=1,
+    config = ServerConfig(data_dir=data_dir, ui_dir=None, workers=1, seed=True,
                           admin_password=ADMIN_PASSWORD, force_password_change=False)  # fmt: skip
     app = create_app(config)
     users: dict[str, dict[str, str]] = {"admin": {"username": "admin", "password": ADMIN_PASSWORD}}

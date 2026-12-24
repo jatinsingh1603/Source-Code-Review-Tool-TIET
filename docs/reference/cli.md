@@ -1495,6 +1495,7 @@ Usage: codekavach serve [OPTIONS] COMMAND [ARGS]...
 | `--data-dir` | PATH |  | Server data directory (database, scans, uploads). |
 | `--ui-dir` | PATH |  | Built dashboard to serve at / (default: the shipped one, or ui/dist). |
 | `--workers` | INTEGER 1..32 | 2 | Scans that may run at once. |
+| `--sample / --no-sample` | flag | off | Add the bundled KavachBank sample project. It is added once; deleted, it stays deleted. Default: CODEKAVACH_SERVER_SAMPLE_PROJECT, else no. |
 | `--print-openapi` | flag | off | Print the OpenAPI document and exit. |
 | `--worker` | flag | off | Run queued scans only, no API (for CODEKAVACH_SERVER_JOB_MODE=queue). |
 

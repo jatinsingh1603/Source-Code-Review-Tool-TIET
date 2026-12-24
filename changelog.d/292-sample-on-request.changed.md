@@ -1,0 +1,1 @@
+`codekavach serve` starts without the KavachBank sample project. `--sample` or `CODEKAVACH_SERVER_SAMPLE_PROJECT=1` adds it once, and a deleted sample stays deleted after a restart; the dashboard still offers it on request.

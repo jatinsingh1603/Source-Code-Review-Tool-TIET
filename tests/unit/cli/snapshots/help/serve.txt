@@ -6,17 +6,28 @@
  `codekavach serve init-admin` creates the first administrator of an organisation.
 
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --host                   <str>                      Address to listen on. [default: 127.0.0.1]   │
-│ --port                   <int range> [1<=x<=65535]  Port. [default: 8080]                        │
-│ --data-dir               <path>                     Server data directory (database, scans,      │
-│                                                     uploads).                                    │
-│ --ui-dir                 <path>                     Built dashboard to serve at / (default: the  │
-│                                                     shipped one, or ui/dist).                    │
-│ --workers                <int range> [1<=x<=32]     Scans that may run at once. [default: 2]     │
-│ --print-openapi                                     Print the OpenAPI document and exit.         │
-│ --worker                                            Run queued scans only, no API (for           │
-│                                                     CODEKAVACH_SERVER_JOB_MODE=queue).           │
-│ --help           -h                                 Show this message and exit.                  │
+│ --host                              <str>                      Address to listen on.             │
+│                                                                [default: 127.0.0.1]              │
+│ --port                              <int range> [1<=x<=65535]  Port. [default: 8080]             │
+│ --data-dir                          <path>                     Server data directory (database,  │
+│                                                                scans, uploads).                  │
+│ --ui-dir                            <path>                     Built dashboard to serve at /     │
+│                                                                (default: the shipped one, or     │
+│                                                                ui/dist).                         │
+│ --workers                           <int range> [1<=x<=32]     Scans that may run at once.       │
+│                                                                [default: 2]                      │
+│ --sample             --no-sample                               Add the bundled KavachBank sample │
+│                                                                project. It is added once;        │
+│                                                                deleted, it stays deleted.        │
+│                                                                Default:                          │
+│                                                                CODEKAVACH_SERVER_SAMPLE_PROJECT, │
+│                                                                else no.                          │
+│ --print-openapi                                                Print the OpenAPI document and    │
+│                                                                exit.                             │
+│ --worker                                                       Run queued scans only, no API     │
+│                                                                (for                              │
+│                                                                CODEKAVACH_SERVER_JOB_MODE=queue… │
+│ --help           -h                                            Show this message and exit.       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

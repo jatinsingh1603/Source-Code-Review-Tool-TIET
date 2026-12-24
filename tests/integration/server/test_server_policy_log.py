@@ -49,6 +49,7 @@ def test_never_send_candidates_are_named_in_the_scan_log(tmp_path: Path) -> None
         workers=1,
         admin_password=_PASSWORD,
         force_password_change=False,
+        seed=True,
     )
     with TestClient(create_app(config)) as client:
         reply = client.post(f"{API}/auth/login", json={"username": "admin", "password": _PASSWORD})
@@ -84,6 +85,7 @@ def test_review_of_an_l4_finding_sends_facts_and_returns_a_verdict(tmp_path: Pat
         workers=1,
         admin_password=_PASSWORD,
         force_password_change=False,
+        seed=True,
     )
     with TestClient(create_app(config)) as client:
         reply = client.post(f"{API}/auth/login", json={"username": "admin", "password": _PASSWORD})
@@ -116,6 +118,7 @@ def test_a_server_scan_that_falls_back_to_mock_says_why(tmp_path: Path) -> None:
         workers=1,
         admin_password=_PASSWORD,
         force_password_change=False,
+        seed=True,
     )
     with TestClient(create_app(config)) as client:
         reply = client.post(f"{API}/auth/login", json={"username": "admin", "password": _PASSWORD})
