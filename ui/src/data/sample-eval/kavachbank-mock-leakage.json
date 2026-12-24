@@ -49,7 +49,7 @@
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 4,
+            "occurrences": 1,
             "too_short": 0
           },
           "pii": {
@@ -64,213 +64,92 @@
           },
           "term": {
             "checked": 28,
-            "occurrences": 91,
+            "occurrences": 27,
             "too_short": 0
           }
         },
         "found": [
           {
             "category": "term",
-            "label": "term 22",
-            "occurrences": 4,
-            "seq": [
-              21,
-              23
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 23",
-            "occurrences": 4,
-            "seq": [
-              39,
-              41
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 24",
-            "occurrences": 2,
-            "seq": [
-              39,
-              41
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 27",
-            "occurrences": 2,
-            "seq": [
-              21,
-              23
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 29",
+            "label": "held-out term in a comment",
             "occurrences": 3,
             "seq": [
-              49
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 30",
-            "occurrences": 2,
-            "seq": [
-              49
-            ]
-          },
-          {
-            "category": "term",
-            "label": "term 31",
-            "occurrences": 4,
-            "seq": [
-              39,
-              41,
-              43,
-              65
+              17,
+              19,
+              21
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a comment",
-            "occurrences": 6,
+            "occurrences": 3,
             "seq": [
-              25,
-              27,
-              29,
-              31,
-              33,
-              35
-            ]
-          },
-          {
-            "category": "term",
-            "label": "held-out term in a comment",
-            "occurrences": 6,
-            "seq": [
-              25,
-              27,
-              29,
-              31,
-              33,
-              35
+              17,
+              19,
+              21
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a text",
-            "occurrences": 6,
+            "occurrences": 3,
             "seq": [
-              25,
-              27,
-              29,
-              31,
-              33,
-              35
+              17,
+              19,
+              21
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a text",
-            "occurrences": 6,
+            "occurrences": 3,
             "seq": [
-              25,
-              27,
-              29,
-              31,
-              33,
-              35
+              17,
+              19,
+              21
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a name",
-            "occurrences": 6,
+            "occurrences": 3,
             "seq": [
-              25,
-              27,
-              29,
-              31,
-              33,
-              35
+              17,
+              19,
+              21
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a JavaScript comment",
-            "occurrences": 8,
+            "occurrences": 4,
             "seq": [
               1,
-              3,
+              7,
               9,
-              11,
-              13,
-              15,
-              45,
-              47
+              39
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a JavaScript text",
-            "occurrences": 8,
+            "occurrences": 4,
             "seq": [
               1,
-              3,
+              7,
               9,
-              11,
-              13,
-              15,
-              45,
-              47
+              39
             ]
           },
           {
             "category": "term",
             "label": "held-out term in a JavaScript text",
-            "occurrences": 8,
+            "occurrences": 4,
             "seq": [
               1,
-              3,
+              7,
               9,
-              11,
-              13,
-              15,
-              45,
-              47
-            ]
-          },
-          {
-            "category": "term",
-            "label": "held-out term in a JavaScript name",
-            "occurrences": 16,
-            "seq": [
-              1,
-              3,
-              9,
-              11,
-              13,
-              15,
-              45,
-              47
-            ]
-          },
-          {
-            "category": "identifier",
-            "label": "canary function",
-            "occurrences": 1,
-            "seq": [
-              37
-            ]
-          },
-          {
-            "category": "identifier",
-            "label": "canary parameter",
-            "occurrences": 2,
-            "seq": [
-              37
+              39
             ]
           },
           {
@@ -278,23 +157,55 @@
             "label": "canary table",
             "occurrences": 1,
             "seq": [
-              37
+              23
             ]
           }
         ],
-        "hard_occurrences": 91,
+        "hard_occurrences": 27,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.5175,
+              0.99719
+            ],
+            "count": 8,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.8889
+          }
+        },
         "passed": false,
-        "probe_payloads": 15,
+        "probe_payloads": 8,
         "rates": {
           "identifier": {
             "ci95": [
-              0.2924,
-              1.0
+              0.0084,
+              0.9057
             ],
-            "count": 3,
+            "count": 1,
             "of": 3,
             "planted": 3,
-            "rate": 1.0
+            "rate": 0.3333
           },
           "pii": {
             "ci95": [
@@ -318,40 +229,26 @@
           },
           "term": {
             "ci95": [
-              0.79409,
-              1.0
+              0.24651,
+              0.75349
             ],
-            "count": 16,
+            "count": 8,
             "of": 16,
             "planted": 28,
-            "rate": 1.0
+            "rate": 0.5
           }
         },
         "seq": [
           1,
-          3,
+          7,
           9,
-          11,
-          13,
-          15,
+          17,
+          19,
           21,
-          23,
-          25,
-          27,
-          29,
-          31,
-          33,
-          35,
-          39,
-          41,
-          43,
-          45,
-          47,
-          49,
-          65
+          39
         ]
       },
-      "characters": 15313,
+      "characters": 20831,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -361,9 +258,9 @@
         "context_rounds": 0,
         "engagement": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -371,19 +268,19 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 29,
+        "payloads_sent": 29,
         "shares": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -391,13 +288,13 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "tokens_per_finding": 4088.0,
-        "tokens_sent": 89937
+        "tokens_per_finding": 4623.4,
+        "tokens_sent": 97092
       },
       "identifier": {
         "exact_rate": null,
@@ -431,10 +328,10 @@
       "payloads_blocked": 0,
       "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
+      "payloads_prepared": 29,
+      "payloads_sent": 29,
       "privacy_score": null,
-      "prompt_tokens": 89937,
+      "prompt_tokens": 97092,
       "reidentification": {
         "reason": "the canary gate failed",
         "status": "not_run",
@@ -474,8 +371,40 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
-        "probe_payloads": 9,
+        "probe_payloads": 11,
         "rates": {
           "identifier": {
             "ci95": [
@@ -520,7 +449,7 @@
         },
         "seq": []
       },
-      "characters": 14376,
+      "characters": 18006,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -530,9 +459,9 @@
         "context_rounds": 0,
         "engagement": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -540,19 +469,19 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 31,
-        "payloads_sent": 31,
+        "findings_reviewed": 21,
+        "payloads": 32,
+        "payloads_sent": 32,
         "shares": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -560,13 +489,13 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "tokens_per_finding": 3778.8,
-        "tokens_sent": 83133
+        "tokens_per_finding": 4960.9,
+        "tokens_sent": 104178
       },
       "identifier": {
         "exact_rate": null,
@@ -600,10 +529,10 @@
       "payloads_blocked": 0,
       "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 31,
-      "payloads_sent": 31,
+      "payloads_prepared": 32,
+      "payloads_sent": 32,
       "privacy_score": null,
-      "prompt_tokens": 83133,
+      "prompt_tokens": 104178,
       "reidentification": {
         "reason": "the canary gate failed",
         "status": "not_run",
@@ -643,6 +572,38 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
         "probe_payloads": 11,
         "rates": {
@@ -689,7 +650,7 @@
         },
         "seq": []
       },
-      "characters": 7762,
+      "characters": 10978,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -704,19 +665,19 @@
             "share": 0.4138
           },
           "functions": {
-            "disclosed": 18,
+            "disclosed": 19,
             "of": 69,
-            "share": 0.2609
+            "share": 0.2754
           },
           "lines": {
-            "disclosed": 142,
+            "disclosed": 169,
             "of": 919,
-            "share": 0.1545
+            "share": 0.1839
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 31,
+        "payloads_sent": 31,
         "shares": {
           "files": {
             "disclosed": 12,
@@ -724,18 +685,18 @@
             "share": 0.4138
           },
           "functions": {
-            "disclosed": 18,
+            "disclosed": 19,
             "of": 69,
-            "share": 0.2609
+            "share": 0.2754
           },
           "lines": {
-            "disclosed": 142,
+            "disclosed": 169,
             "of": 919,
-            "share": 0.1545
+            "share": 0.1839
           }
         },
-        "tokens_per_finding": 3720.4,
-        "tokens_sent": 81849
+        "tokens_per_finding": 4204.8,
+        "tokens_sent": 88300
       },
       "identifier": {
         "exact_rate": null,
@@ -767,12 +728,12 @@
         "status": "not_run"
       },
       "payloads_blocked": 0,
-      "payloads_distinct": 22,
+      "payloads_distinct": 21,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
+      "payloads_prepared": 31,
+      "payloads_sent": 31,
       "privacy_score": null,
-      "prompt_tokens": 81849,
+      "prompt_tokens": 88300,
       "reidentification": {
         "reason": "the canary gate failed",
         "status": "not_run",
@@ -812,6 +773,38 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
         "probe_payloads": 14,
         "rates": {
@@ -858,7 +851,7 @@
         },
         "seq": []
       },
-      "characters": 13116,
+      "characters": 11628,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -883,9 +876,9 @@
             "share": 0.0
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 32,
+        "payloads_sent": 32,
         "shares": {
           "files": {
             "disclosed": 0,
@@ -903,8 +896,8 @@
             "share": 0.0
           }
         },
-        "tokens_per_finding": 2533.9,
-        "tokens_sent": 55746
+        "tokens_per_finding": 2780.5,
+        "tokens_sent": 58391
       },
       "identifier": {
         "exact_rate": null,
@@ -936,12 +929,12 @@
         "status": "not_run"
       },
       "payloads_blocked": 0,
-      "payloads_distinct": 19,
+      "payloads_distinct": 17,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
+      "payloads_prepared": 32,
+      "payloads_sent": 32,
       "privacy_score": null,
-      "prompt_tokens": 55746,
+      "prompt_tokens": 58391,
       "reidentification": {
         "reason": "the canary gate failed",
         "status": "not_run",
@@ -960,9 +953,9 @@
   "note": "No payload text, client name or planted value is stored in this file.",
   "provenance": {
     "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4 --dictionary none --seed 20261224 --no-ablations",
-    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
-    "dataset_sha256": "7e2e434981285dd87deed5659075e04263c88ac725f44280877251e1729356ba",
-    "generated_at": "2026-12-24T02:59:14+00:00",
+    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
+    "dataset_sha256": "d09622fde40522402117b718f07f0becd64b02b44c39d5fba5a93d5662e2cabd",
+    "generated_at": "2026-12-24T12:33:32+00:00",
     "seeds": {
       "held_out": 20261224,
       "scan_salt": "fixed evaluation salt"
@@ -972,7 +965,7 @@
   },
   "provider": "mock",
   "scan": null,
-  "schema_version": 4,
+  "schema_version": 5,
   "score_weights": {
     "identifier.subword_rate": 0.4,
     "inference.evidence_share": 0.2,

@@ -4,21 +4,21 @@
       "arm": "engines-only",
       "by_cwe": {
         "CWE-22": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -124,26 +124,6 @@
           "tp": 1
         },
         "CWE-79": {
-          "f1": 0.6667,
-          "f1_ci": [
-            0.0,
-            1.0
-          ],
-          "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
-          "precision_ci": [
-            0.0,
-            1.0
-          ],
-          "recall": 1.0,
-          "recall_ci": [
-            0.0,
-            1.0
-          ],
-          "tp": 1
-        },
-        "CWE-862": {
           "f1": 1.0,
           "f1_ci": [
             1.0,
@@ -159,6 +139,26 @@
           "recall": 1.0,
           "recall_ci": [
             1.0,
+            1.0
+          ],
+          "tp": 1
+        },
+        "CWE-862": {
+          "f1": 0.5,
+          "f1_ci": [
+            0.0,
+            1.0
+          ],
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.3333,
+          "precision_ci": [
+            0.0,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci": [
+            0.0,
             1.0
           ],
           "tp": 1
@@ -206,17 +206,17 @@
       },
       "by_family": {
         "authz": {
-          "f1": 0.8,
+          "f1": 0.5714,
           "f1_ci": [
             0.0,
-            1.0
+            0.8889
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.6667,
+          "fp": 3,
+          "precision": 0.4,
           "precision_ci": [
             0.0,
-            1.0
+            0.8
           ],
           "recall": 1.0,
           "recall_ci": [
@@ -306,21 +306,21 @@
           "tp": 1
         },
         "path": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -346,21 +346,21 @@
           "tp": 1
         },
         "xss": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -408,14 +408,14 @@
           "tp": 7
         }
       },
-      "duplicates": 1,
-      "duration_s": 9.8,
-      "findings": 59,
-      "in_scope_findings": 14,
+      "duplicates": 0,
+      "duration_s": 5.52,
+      "findings": 58,
+      "in_scope_findings": 13,
       "level": null,
       "missed": [],
       "note": null,
-      "on_controls": 2,
+      "on_controls": 0,
       "out_of_scope": 45,
       "overall": {
         "f1": 0.8696,
@@ -446,21 +446,21 @@
       "arm": "mock@L1",
       "by_cwe": {
         "CWE-22": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -566,26 +566,6 @@
           "tp": 1
         },
         "CWE-79": {
-          "f1": 0.6667,
-          "f1_ci": [
-            0.0,
-            1.0
-          ],
-          "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
-          "precision_ci": [
-            0.0,
-            1.0
-          ],
-          "recall": 1.0,
-          "recall_ci": [
-            0.0,
-            1.0
-          ],
-          "tp": 1
-        },
-        "CWE-862": {
           "f1": 1.0,
           "f1_ci": [
             1.0,
@@ -601,6 +581,26 @@
           "recall": 1.0,
           "recall_ci": [
             1.0,
+            1.0
+          ],
+          "tp": 1
+        },
+        "CWE-862": {
+          "f1": 0.5,
+          "f1_ci": [
+            0.0,
+            1.0
+          ],
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.3333,
+          "precision_ci": [
+            0.0,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci": [
+            0.0,
             1.0
           ],
           "tp": 1
@@ -648,17 +648,17 @@
       },
       "by_family": {
         "authz": {
-          "f1": 0.8,
+          "f1": 0.5714,
           "f1_ci": [
             0.0,
-            1.0
+            0.8889
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.6667,
+          "fp": 3,
+          "precision": 0.4,
           "precision_ci": [
             0.0,
-            1.0
+            0.8
           ],
           "recall": 1.0,
           "recall_ci": [
@@ -748,21 +748,21 @@
           "tp": 1
         },
         "path": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -788,21 +788,21 @@
           "tp": 1
         },
         "xss": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -850,14 +850,14 @@
           "tp": 7
         }
       },
-      "duplicates": 1,
-      "duration_s": 11.71,
-      "findings": 59,
-      "in_scope_findings": 14,
+      "duplicates": 0,
+      "duration_s": 6.62,
+      "findings": 58,
+      "in_scope_findings": 13,
       "level": "L1",
       "missed": [],
       "note": null,
-      "on_controls": 2,
+      "on_controls": 0,
       "out_of_scope": 45,
       "overall": {
         "f1": 0.8696,
@@ -879,30 +879,30 @@
         ],
         "tp": 10
       },
-      "prepared": 14,
+      "prepared": 13,
       "provider": "mock",
-      "reviewed": 14,
+      "reviewed": 13,
       "skipped_reason": null
     },
     {
       "arm": "mock@L2",
       "by_cwe": {
         "CWE-22": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1008,26 +1008,6 @@
           "tp": 1
         },
         "CWE-79": {
-          "f1": 0.6667,
-          "f1_ci": [
-            0.0,
-            1.0
-          ],
-          "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
-          "precision_ci": [
-            0.0,
-            1.0
-          ],
-          "recall": 1.0,
-          "recall_ci": [
-            0.0,
-            1.0
-          ],
-          "tp": 1
-        },
-        "CWE-862": {
           "f1": 1.0,
           "f1_ci": [
             1.0,
@@ -1043,6 +1023,26 @@
           "recall": 1.0,
           "recall_ci": [
             1.0,
+            1.0
+          ],
+          "tp": 1
+        },
+        "CWE-862": {
+          "f1": 0.5,
+          "f1_ci": [
+            0.0,
+            1.0
+          ],
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.3333,
+          "precision_ci": [
+            0.0,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci": [
+            0.0,
             1.0
           ],
           "tp": 1
@@ -1090,17 +1090,17 @@
       },
       "by_family": {
         "authz": {
-          "f1": 0.8,
+          "f1": 0.5714,
           "f1_ci": [
             0.0,
-            1.0
+            0.8889
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.6667,
+          "fp": 3,
+          "precision": 0.4,
           "precision_ci": [
             0.0,
-            1.0
+            0.8
           ],
           "recall": 1.0,
           "recall_ci": [
@@ -1190,21 +1190,21 @@
           "tp": 1
         },
         "path": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1230,21 +1230,21 @@
           "tp": 1
         },
         "xss": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1292,14 +1292,14 @@
           "tp": 7
         }
       },
-      "duplicates": 1,
-      "duration_s": 14.18,
-      "findings": 59,
-      "in_scope_findings": 14,
+      "duplicates": 0,
+      "duration_s": 7.02,
+      "findings": 58,
+      "in_scope_findings": 13,
       "level": "L2",
       "missed": [],
       "note": null,
-      "on_controls": 2,
+      "on_controls": 0,
       "out_of_scope": 45,
       "overall": {
         "f1": 0.8696,
@@ -1321,30 +1321,30 @@
         ],
         "tp": 10
       },
-      "prepared": 14,
+      "prepared": 13,
       "provider": "mock",
-      "reviewed": 14,
+      "reviewed": 13,
       "skipped_reason": null
     },
     {
       "arm": "mock@L3",
       "by_cwe": {
         "CWE-22": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1450,26 +1450,6 @@
           "tp": 1
         },
         "CWE-79": {
-          "f1": 0.6667,
-          "f1_ci": [
-            0.0,
-            1.0
-          ],
-          "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
-          "precision_ci": [
-            0.0,
-            1.0
-          ],
-          "recall": 1.0,
-          "recall_ci": [
-            0.0,
-            1.0
-          ],
-          "tp": 1
-        },
-        "CWE-862": {
           "f1": 1.0,
           "f1_ci": [
             1.0,
@@ -1485,6 +1465,26 @@
           "recall": 1.0,
           "recall_ci": [
             1.0,
+            1.0
+          ],
+          "tp": 1
+        },
+        "CWE-862": {
+          "f1": 0.5,
+          "f1_ci": [
+            0.0,
+            1.0
+          ],
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.3333,
+          "precision_ci": [
+            0.0,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci": [
+            0.0,
             1.0
           ],
           "tp": 1
@@ -1532,17 +1532,17 @@
       },
       "by_family": {
         "authz": {
-          "f1": 0.8,
+          "f1": 0.5714,
           "f1_ci": [
             0.0,
-            1.0
+            0.8889
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.6667,
+          "fp": 3,
+          "precision": 0.4,
           "precision_ci": [
             0.0,
-            1.0
+            0.8
           ],
           "recall": 1.0,
           "recall_ci": [
@@ -1632,21 +1632,21 @@
           "tp": 1
         },
         "path": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1672,21 +1672,21 @@
           "tp": 1
         },
         "xss": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1734,14 +1734,14 @@
           "tp": 7
         }
       },
-      "duplicates": 1,
-      "duration_s": 10.75,
-      "findings": 59,
-      "in_scope_findings": 14,
+      "duplicates": 0,
+      "duration_s": 5.81,
+      "findings": 58,
+      "in_scope_findings": 13,
       "level": "L3",
       "missed": [],
       "note": null,
-      "on_controls": 2,
+      "on_controls": 0,
       "out_of_scope": 45,
       "overall": {
         "f1": 0.8696,
@@ -1763,30 +1763,30 @@
         ],
         "tp": 10
       },
-      "prepared": 14,
+      "prepared": 13,
       "provider": "mock",
-      "reviewed": 14,
+      "reviewed": 13,
       "skipped_reason": null
     },
     {
       "arm": "mock@L4",
       "by_cwe": {
         "CWE-22": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -1892,26 +1892,6 @@
           "tp": 1
         },
         "CWE-79": {
-          "f1": 0.6667,
-          "f1_ci": [
-            0.0,
-            1.0
-          ],
-          "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
-          "precision_ci": [
-            0.0,
-            1.0
-          ],
-          "recall": 1.0,
-          "recall_ci": [
-            0.0,
-            1.0
-          ],
-          "tp": 1
-        },
-        "CWE-862": {
           "f1": 1.0,
           "f1_ci": [
             1.0,
@@ -1927,6 +1907,26 @@
           "recall": 1.0,
           "recall_ci": [
             1.0,
+            1.0
+          ],
+          "tp": 1
+        },
+        "CWE-862": {
+          "f1": 0.5,
+          "f1_ci": [
+            0.0,
+            1.0
+          ],
+          "fn": 0,
+          "fp": 2,
+          "precision": 0.3333,
+          "precision_ci": [
+            0.0,
+            1.0
+          ],
+          "recall": 1.0,
+          "recall_ci": [
+            0.0,
             1.0
           ],
           "tp": 1
@@ -1974,17 +1974,17 @@
       },
       "by_family": {
         "authz": {
-          "f1": 0.8,
+          "f1": 0.5714,
           "f1_ci": [
             0.0,
-            1.0
+            0.8889
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.6667,
+          "fp": 3,
+          "precision": 0.4,
           "precision_ci": [
             0.0,
-            1.0
+            0.8
           ],
           "recall": 1.0,
           "recall_ci": [
@@ -2074,21 +2074,21 @@
           "tp": 1
         },
         "path": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -2114,21 +2114,21 @@
           "tp": 1
         },
         "xss": {
-          "f1": 0.6667,
+          "f1": 1.0,
           "f1_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "fn": 0,
-          "fp": 1,
-          "precision": 0.5,
+          "fp": 0,
+          "precision": 1.0,
           "precision_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "recall": 1.0,
           "recall_ci": [
-            0.0,
+            1.0,
             1.0
           ],
           "tp": 1
@@ -2176,14 +2176,14 @@
           "tp": 7
         }
       },
-      "duplicates": 1,
-      "duration_s": 8.72,
-      "findings": 59,
-      "in_scope_findings": 14,
+      "duplicates": 0,
+      "duration_s": 5.26,
+      "findings": 58,
+      "in_scope_findings": 13,
       "level": "L4",
       "missed": [],
       "note": null,
-      "on_controls": 2,
+      "on_controls": 0,
       "out_of_scope": 45,
       "overall": {
         "f1": 0.8696,
@@ -2205,9 +2205,9 @@
         ],
         "tp": 10
       },
-      "prepared": 14,
+      "prepared": 13,
       "provider": "mock",
-      "reviewed": 14,
+      "reviewed": 13,
       "skipped_reason": null
     },
     {
@@ -2247,9 +2247,9 @@
   },
   "provenance": {
     "command": "codekavach eval detection --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4",
-    "commit": "8d6fee4aec1b9abcfc6829b7d3fe438ffd2efed2",
-    "dataset_sha256": "d5887ee1ae598c493c085e8284885be92e0fcc20933a847776082e98d97766be",
-    "generated_at": "2026-12-23T22:12:45+00:00",
+    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
+    "dataset_sha256": "d09622fde40522402117b718f07f0becd64b02b44c39d5fba5a93d5662e2cabd",
+    "generated_at": "2026-12-24T12:30:31+00:00",
     "seeds": {
       "bootstrap": 20260101,
       "scan_salt": "fixed evaluation salt"

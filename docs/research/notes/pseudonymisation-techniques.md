@@ -1,6 +1,6 @@
 # Pseudonymisation techniques: what each costs and buys
 
-Measured on `KavachBank` at L3 with the provider `mock`. Produced 2026-12-23T22:17:16+00:00 with version 0.1.0.dev0, commit 8d6fee4aec1b by `codekavach eval techniques --dataset kavachbank --provider mock --level L3`.
+Measured on `KavachBank` at L3 with the provider `mock`. Produced 2026-12-24T12:32:21+00:00 with version 0.1.0.dev0, commit 901313a3501a by `codekavach eval techniques --dataset kavachbank --provider mock --level L3`.
 
 The provider was `mock`, whose answers carry no judgement: this run checks the pipeline and the disclosure figures only. Precision, recall, F1 and verdict flips say nothing about what a model would do with the technique.
 
@@ -9,10 +9,10 @@ Precision, recall and F1 are those of the arm with the technique on; F1 off is t
 | Technique | Precision | Recall | F1 | F1 off | Verdict flips | Disclosure | Characters |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Number bucketing | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
-| Enumeration tokens | 0.769 | 1.000 | 0.870 | 0.870 | 0.143 | -0.004 | +0.001 |
+| Enumeration tokens | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | -0.060 | -0.065 |
 | Security vocabulary keep-list | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Role hints in pseudonyms | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
-| Layout normalisation | 0.769 | 1.000 | 0.870 | 0.870 | 0.143 | +0.000 | +0.007 |
+| Layout normalisation | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.101 | +0.128 |
 | Reordering independent statements | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Eliding dead context | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |
 | Inlining neutral helpers | 0.769 | 1.000 | 0.870 | 0.870 | 0.000 | +0.000 | +0.000 |

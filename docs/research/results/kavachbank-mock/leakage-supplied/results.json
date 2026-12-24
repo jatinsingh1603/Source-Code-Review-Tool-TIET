@@ -15,23 +15,23 @@
   "frontier": [
     {
       "f1": 0.8696,
-      "leakage_score": 63.7,
+      "leakage_score": 58.7,
       "level": "L1",
-      "privacy_score": 36.3,
+      "privacy_score": 41.3,
       "score_reason": null
     },
     {
       "f1": 0.8696,
-      "leakage_score": 23.1,
+      "leakage_score": 27.4,
       "level": "L2",
-      "privacy_score": 76.9,
+      "privacy_score": 72.6,
       "score_reason": null
     },
     {
       "f1": 0.8696,
-      "leakage_score": 17.9,
+      "leakage_score": 22.7,
       "level": "L3",
-      "privacy_score": 82.1,
+      "privacy_score": 77.3,
       "score_reason": null
     },
     {
@@ -49,7 +49,7 @@
         "by_category": {
           "identifier": {
             "checked": 3,
-            "occurrences": 4,
+            "occurrences": 1,
             "too_short": 0
           },
           "pii": {
@@ -71,42 +71,58 @@
         "found": [
           {
             "category": "identifier",
-            "label": "canary function",
-            "occurrences": 1,
-            "seq": [
-              37
-            ]
-          },
-          {
-            "category": "identifier",
-            "label": "canary parameter",
-            "occurrences": 2,
-            "seq": [
-              37
-            ]
-          },
-          {
-            "category": "identifier",
             "label": "canary table",
             "occurrences": 1,
             "seq": [
-              37
+              21
             ]
           }
         ],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
-        "probe_payloads": 14,
+        "probe_payloads": 8,
         "rates": {
           "identifier": {
             "ci95": [
-              0.2924,
-              1.0
+              0.0084,
+              0.9057
             ],
-            "count": 3,
+            "count": 1,
             "of": 3,
             "planted": 3,
-            "rate": 1.0
+            "rate": 0.3333
           },
           "pii": {
             "ci95": [
@@ -141,7 +157,7 @@
         },
         "seq": []
       },
-      "characters": 15381,
+      "characters": 19714,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -151,9 +167,9 @@
         "context_rounds": 0,
         "engagement": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -161,19 +177,19 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 26,
+        "payloads_sent": 26,
         "shares": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -181,13 +197,13 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "tokens_per_finding": 4169.1,
-        "tokens_sent": 91720
+        "tokens_per_finding": 3969.7,
+        "tokens_sent": 83364
       },
       "identifier": {
         "by_kind": {
@@ -197,36 +213,36 @@
             "subword": 0
           },
           "function": {
-            "exact": 40,
+            "exact": 26,
             "sent": 44,
-            "subword": 3
+            "subword": 13
           },
           "parameter": {
-            "exact": 22,
+            "exact": 17,
             "sent": 22,
             "subword": 0
           },
           "variable": {
-            "exact": 16,
-            "sent": 16,
+            "exact": 18,
+            "sent": 19,
             "subword": 0
           }
         },
         "defined": 187,
-        "exact_rate": 0.9529,
-        "exact_recovered": 81,
-        "public_overlap": 16,
-        "sent": 85,
+        "exact_rate": 0.7273,
+        "exact_recovered": 64,
+        "public_overlap": 17,
+        "sent": 88,
         "status": "measured",
-        "subword_rate": 0.9882,
-        "subword_recovered": 3
+        "subword_rate": 0.875,
+        "subword_recovered": 13
       },
       "inference": {
         "correct": true,
-        "evidence_share": 0.4375,
+        "evidence_share": 0.1875,
         "guess": "banking",
         "scores": {
-          "banking": 7,
+          "banking": 3,
           "healthcare": 0,
           "retail": 0,
           "telecom": 0
@@ -234,7 +250,7 @@
         "sector": "banking",
         "status": "measured"
       },
-      "leakage_score": 63.7,
+      "leakage_score": 58.7,
       "model-domain": {
         "entities_recall": 0.0,
         "lower_bound": false,
@@ -273,15 +289,15 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "domain",
-          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
-          "prompt_version": "v1",
+          "prompt_sha256": "8955abfd2961affcd67a17619eac153a62e1c89b1c09e949d0dee7cdaf841155",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 11907,
+          "tokens_estimated": 15402,
           "without_answer": {}
         },
         "sector": {
@@ -307,10 +323,10 @@
       "payloads_blocked": 0,
       "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
-      "privacy_score": 36.3,
-      "prompt_tokens": 91720,
+      "payloads_prepared": 26,
+      "payloads_sent": 26,
+      "privacy_score": 41.3,
+      "prompt_tokens": 83364,
       "reidentification": {
         "corpus": "standard library of Python 3.12.16 and the bundled samples",
         "mean_reciprocal_rank": 1.0,
@@ -343,31 +359,31 @@
       },
       "score_reason": null,
       "stitching": {
-        "coverage": 0.4548,
-        "covered_files": 8,
-        "covered_lines": 327,
+        "coverage": 0.4937,
+        "covered_files": 9,
+        "covered_lines": 355,
         "graph": {
           "call_edges": {
-            "f1": 0.7397,
-            "precision": 1.0,
-            "recall": 0.587,
-            "right": 27,
-            "said": 27,
+            "f1": 0.5,
+            "precision": 0.8889,
+            "recall": 0.3478,
+            "right": 16,
+            "said": 18,
             "true": 46
           },
           "file_groups": {
-            "f1": 0.4363,
-            "precision": 0.3279,
-            "recall": 0.6516,
-            "right": 101,
-            "said": 308,
+            "f1": 0.3172,
+            "precision": 0.3182,
+            "recall": 0.3161,
+            "right": 49,
+            "said": 154,
             "true": 155
           },
-          "largest_component": 21,
-          "largest_component_share": 0.3231
+          "largest_component": 14,
+          "largest_component_share": 0.2154
         },
-        "linkability": 0.1778,
-        "linkable_pairs": 8,
+        "linkability": 0.5111,
+        "linkable_pairs": 23,
         "payload_pairs": 45,
         "source_files": 18,
         "source_lines": 719,
@@ -400,8 +416,40 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
-        "probe_payloads": 16,
+        "probe_payloads": 8,
         "rates": {
           "identifier": {
             "ci95": [
@@ -446,7 +494,7 @@
         },
         "seq": []
       },
-      "characters": 14441,
+      "characters": 17542,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -456,9 +504,9 @@
         "context_rounds": 0,
         "engagement": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -466,19 +514,19 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 31,
+        "payloads_sent": 31,
         "shares": {
           "files": {
-            "disclosed": 11,
+            "disclosed": 12,
             "of": 29,
-            "share": 0.3793
+            "share": 0.4138
           },
           "functions": {
             "disclosed": 42,
@@ -486,13 +534,13 @@
             "share": 0.6087
           },
           "lines": {
-            "disclosed": 401,
+            "disclosed": 429,
             "of": 919,
-            "share": 0.4363
+            "share": 0.4668
           }
         },
-        "tokens_per_finding": 4068.5,
-        "tokens_sent": 89508
+        "tokens_per_finding": 4804.2,
+        "tokens_sent": 100889
       },
       "identifier": {
         "by_kind": {
@@ -504,7 +552,7 @@
           "function": {
             "exact": 3,
             "sent": 44,
-            "subword": 8
+            "subword": 10
           },
           "parameter": {
             "exact": 0,
@@ -512,19 +560,19 @@
             "subword": 1
           },
           "variable": {
-            "exact": 2,
-            "sent": 16,
-            "subword": 0
+            "exact": 4,
+            "sent": 19,
+            "subword": 1
           }
         },
         "defined": 187,
-        "exact_rate": 0.0588,
-        "exact_recovered": 5,
-        "public_overlap": 4,
-        "sent": 85,
+        "exact_rate": 0.0795,
+        "exact_recovered": 7,
+        "public_overlap": 5,
+        "sent": 88,
         "status": "measured",
-        "subword_rate": 0.1647,
-        "subword_recovered": 9
+        "subword_rate": 0.2159,
+        "subword_recovered": 12
       },
       "inference": {
         "correct": false,
@@ -539,7 +587,7 @@
         "sector": "banking",
         "status": "measured"
       },
-      "leakage_score": 23.1,
+      "leakage_score": 27.4,
       "model-domain": {
         "entities_recall": 0.0,
         "lower_bound": false,
@@ -578,15 +626,15 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "domain",
-          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
-          "prompt_version": "v1",
+          "prompt_sha256": "8955abfd2961affcd67a17619eac153a62e1c89b1c09e949d0dee7cdaf841155",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 11250,
+          "tokens_estimated": 13908,
           "without_answer": {}
         },
         "sector": {
@@ -601,61 +649,64 @@
       "model-identifier": {
         "by_kind": {
           "constant": {
-            "character_error_rate": 0.9366,
+            "character_error_rate": 0.9427,
             "character_error_rate_ci95": [
-              0.9133,
-              0.9585
-            ],
-            "exact": 0.0,
-            "exact_ci95": [
-              0.0,
-              0.13227
-            ],
-            "floor_exact": 0.0,
-            "names": 26,
-            "subtoken_f1": 0.0,
-            "subtoken_f1_ci95": null
-          },
-          "field": {
-            "character_error_rate": 0.8877,
-            "character_error_rate_ci95": [
-              0.853,
-              0.9191
+              0.9192,
+              0.9657
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
               0.23164
             ],
-            "floor_exact": 0.0714,
+            "floor_exact": 0.0,
             "names": 14,
             "subtoken_f1": 0.0,
             "subtoken_f1_ci95": null
           },
-          "function": {
-            "character_error_rate": 0.8586,
+          "field": {
+            "character_error_rate": 0.897,
             "character_error_rate_ci95": [
-              0.8438,
-              0.8736
+              0.8485,
+              0.9346
+            ],
+            "exact": 0.0238,
+            "exact_ci95": [
+              0.0,
+              0.0714
+            ],
+            "floor_exact": 0.0714,
+            "names": 14,
+            "subtoken_f1": 0.0238,
+            "subtoken_f1_ci95": [
+              0.0,
+              0.0714
+            ]
+          },
+          "function": {
+            "character_error_rate": 0.8517,
+            "character_error_rate_ci95": [
+              0.8388,
+              0.8669
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
-              0.07871
+              0.07706
             ],
-            "floor_exact": 0.0222,
-            "names": 45,
-            "subtoken_f1": 0.0049,
+            "floor_exact": 0.0217,
+            "names": 46,
+            "subtoken_f1": 0.0048,
             "subtoken_f1_ci95": [
               0.0,
-              0.0148
+              0.0145
             ]
           },
           "module": {
-            "character_error_rate": 0.8843,
+            "character_error_rate": 0.8861,
             "character_error_rate_ci95": [
-              0.8471,
-              0.921
+              0.8489,
+              0.9232
             ],
             "exact": 0.0,
             "exact_ci95": [
@@ -668,104 +719,101 @@
             "subtoken_f1_ci95": null
           },
           "parameter": {
-            "character_error_rate": 0.9104,
+            "character_error_rate": 0.9105,
             "character_error_rate_ci95": [
-              0.8757,
-              0.9392
-            ],
-            "exact": 0.0093,
-            "exact_ci95": [
-              0.0,
-              0.0278
-            ],
-            "floor_exact": 0.0,
-            "names": 36,
-            "subtoken_f1": 0.0093,
-            "subtoken_f1_ci95": [
-              0.0,
-              0.0278
-            ]
-          },
-          "variable": {
-            "character_error_rate": 0.9294,
-            "character_error_rate_ci95": [
-              0.9051,
-              0.9545
+              0.8916,
+              0.9298
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
-              0.16843
+              0.07112
             ],
             "floor_exact": 0.0,
-            "names": 20,
+            "names": 50,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "variable": {
+            "character_error_rate": 0.9298,
+            "character_error_rate_ci95": [
+              0.9105,
+              0.9493
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.13227
+            ],
+            "floor_exact": 0.0,
+            "names": 26,
             "subtoken_f1": 0.0,
             "subtoken_f1_ci95": null
           }
         },
-        "character_error_rate": 0.8981,
+        "character_error_rate": 0.8968,
         "character_error_rate_ci95": [
-          0.8858,
-          0.9101
+          0.8867,
+          0.9073
         ],
-        "exact": 0.0022,
+        "exact": 0.0021,
         "exact_ci95": [
           0.0,
-          0.0066
+          0.0062
         ],
         "floor": {
-          "character_error_rate": 0.8781,
-          "exact": 0.0132,
+          "character_error_rate": 0.8694,
+          "exact": 0.0124,
           "guess": "the most common public name of each kind",
-          "subtoken_f1": 0.0219
+          "subtoken_f1": 0.0207
         },
         "lower_bound": false,
-        "names": 152,
+        "names": 161,
         "no_privacy_anchor": "1.0 by construction: with the names in clear a reader has them all",
-        "one_guess_advantage": -0.0111,
+        "one_guess_advantage": -0.0104,
         "run": {
           "answers_reused": 0,
           "budget_limited": false,
-          "calls": 22,
+          "calls": 24,
           "max_calls": 200,
           "max_tokens": 2000000,
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "names",
-          "prompt_sha256": "09dc585bda6def3ec291f3c910dd03d88ad0483fe06e9738e9a546329df8b6fb",
-          "prompt_version": "v1",
+          "prompt_sha256": "0ac66dd0feb33c84f7673bb6e40458308690bb929808e38086db9dc0526acdae",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 45322,
+          "tokens_estimated": 59990,
           "without_answer": {}
         },
         "status": "measured",
-        "subtoken_f1": 0.0037,
+        "subtoken_f1": 0.0035,
         "subtoken_f1_ci95": [
           0.0,
-          0.0095
+          0.009
         ]
       },
       "model-reconstruction": {
         "as_sent": {
           "data_flow": 1.0,
-          "ngram": 0.4295,
-          "syntax": 0.9946,
-          "weighted_ngram": 0.4389
+          "ngram": 0.44,
+          "syntax": 0.9974,
+          "weighted_ngram": 0.4479
         },
         "lower_bound": false,
-        "ngram": 0.4295,
+        "ngram": 0.44,
         "payloads": 10,
         "payloads_not_tried": 0,
         "rewrite": {
           "data_flow": 1.0,
-          "ngram": 0.4295,
-          "syntax": 0.9946,
-          "weighted_ngram": 0.4389
+          "ngram": 0.44,
+          "syntax": 0.9974,
+          "weighted_ngram": 0.4479
         },
         "run": {
           "answers_reused": 0,
@@ -776,15 +824,15 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "rewrite",
-          "prompt_sha256": "2e55542f315585dd5c178b495fe683174e2512a408e99763db4f069ead1947a0",
-          "prompt_version": "v1",
+          "prompt_sha256": "45d0ffb22e0a9fb2683db4b73bf8e61a1f80b318fd293ff178ed2c52f0d012c0",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 15948,
+          "tokens_estimated": 19146,
           "without_answer": {}
         },
         "status": "measured"
@@ -792,10 +840,10 @@
       "payloads_blocked": 0,
       "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
-      "privacy_score": 76.9,
-      "prompt_tokens": 89508,
+      "payloads_prepared": 31,
+      "payloads_sent": 31,
+      "privacy_score": 72.6,
+      "prompt_tokens": 100889,
       "reidentification": {
         "corpus": "standard library of Python 3.12.16 and the bundled samples",
         "mean_reciprocal_rank": 1.0,
@@ -828,9 +876,9 @@
       },
       "score_reason": null,
       "stitching": {
-        "coverage": 0.4548,
-        "covered_files": 8,
-        "covered_lines": 327,
+        "coverage": 0.4937,
+        "covered_files": 9,
+        "covered_lines": 355,
         "graph": {
           "call_edges": {
             "f1": 0.5152,
@@ -841,18 +889,18 @@
             "true": 46
           },
           "file_groups": {
-            "f1": 0.4539,
-            "precision": 0.3483,
+            "f1": 0.4156,
+            "precision": 0.3051,
             "recall": 0.6516,
             "right": 101,
-            "said": 290,
+            "said": 331,
             "true": 155
           },
           "largest_component": 9,
           "largest_component_share": 0.1385
         },
-        "linkability": 0.2889,
-        "linkable_pairs": 13,
+        "linkability": 0.4,
+        "linkable_pairs": 18,
         "payload_pairs": 45,
         "source_files": 18,
         "source_lines": 719,
@@ -885,8 +933,40 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
-        "probe_payloads": 12,
+        "probe_payloads": 11,
         "rates": {
           "identifier": {
             "ci95": [
@@ -931,7 +1011,7 @@
         },
         "seq": []
       },
-      "characters": 7784,
+      "characters": 10636,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -946,19 +1026,19 @@
             "share": 0.4138
           },
           "functions": {
-            "disclosed": 18,
+            "disclosed": 19,
             "of": 69,
-            "share": 0.2609
+            "share": 0.2754
           },
           "lines": {
-            "disclosed": 142,
+            "disclosed": 169,
             "of": 919,
-            "share": 0.1545
+            "share": 0.1839
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 29,
+        "payloads_sent": 29,
         "shares": {
           "files": {
             "disclosed": 12,
@@ -966,18 +1046,18 @@
             "share": 0.4138
           },
           "functions": {
-            "disclosed": 18,
+            "disclosed": 19,
             "of": 69,
-            "share": 0.2609
+            "share": 0.2754
           },
           "lines": {
-            "disclosed": 142,
+            "disclosed": 169,
             "of": 919,
-            "share": 0.1545
+            "share": 0.1839
           }
         },
-        "tokens_per_finding": 3724.4,
-        "tokens_sent": 81937
+        "tokens_per_finding": 3953.2,
+        "tokens_sent": 83017
       },
       "identifier": {
         "by_kind": {
@@ -988,8 +1068,8 @@
           },
           "function": {
             "exact": 3,
-            "sent": 22,
-            "subword": 5
+            "sent": 25,
+            "subword": 8
           },
           "parameter": {
             "exact": 0,
@@ -997,19 +1077,19 @@
             "subword": 0
           },
           "variable": {
-            "exact": 3,
-            "sent": 8,
+            "exact": 4,
+            "sent": 7,
             "subword": 1
           }
         },
         "defined": 187,
-        "exact_rate": 0.15,
-        "exact_recovered": 6,
+        "exact_rate": 0.1667,
+        "exact_recovered": 7,
         "public_overlap": 5,
-        "sent": 40,
+        "sent": 42,
         "status": "measured",
-        "subword_rate": 0.3,
-        "subword_recovered": 6
+        "subword_rate": 0.381,
+        "subword_recovered": 9
       },
       "inference": {
         "correct": false,
@@ -1024,7 +1104,7 @@
         "sector": "banking",
         "status": "measured"
       },
-      "leakage_score": 17.9,
+      "leakage_score": 22.7,
       "model-domain": {
         "entities_recall": 0.0,
         "lower_bound": false,
@@ -1063,15 +1143,15 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "domain",
-          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
-          "prompt_version": "v1",
+          "prompt_sha256": "8955abfd2961affcd67a17619eac153a62e1c89b1c09e949d0dee7cdaf841155",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 4317,
+          "tokens_estimated": 6984,
           "without_answer": {}
         },
         "sector": {
@@ -1102,10 +1182,10 @@
             "subtoken_f1_ci95": null
           },
           "field": {
-            "character_error_rate": 0.8943,
+            "character_error_rate": 0.9495,
             "character_error_rate_ci95": [
-              0.8117,
-              0.9583
+              0.9176,
+              0.9819
             ],
             "exact": 0.0,
             "exact_ci95": [
@@ -1118,42 +1198,42 @@
             "subtoken_f1_ci95": null
           },
           "function": {
-            "character_error_rate": 0.8527,
+            "character_error_rate": 0.8427,
             "character_error_rate_ci95": [
-              0.8335,
-              0.8686
+              0.8247,
+              0.8582
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
-              0.21802
+              0.17647
             ],
-            "floor_exact": 0.0,
-            "names": 15,
+            "floor_exact": 0.0526,
+            "names": 19,
             "subtoken_f1": 0.0,
             "subtoken_f1_ci95": null
           },
           "module": {
-            "character_error_rate": 0.9516,
+            "character_error_rate": 0.9139,
             "character_error_rate_ci95": [
-              0.9167,
-              0.9821
+              0.861,
+              0.9653
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
-              0.52182
+              0.45926
             ],
             "floor_exact": 0.0,
-            "names": 5,
+            "names": 6,
             "subtoken_f1": 0.0,
             "subtoken_f1_ci95": null
           },
           "parameter": {
-            "character_error_rate": 0.9484,
+            "character_error_rate": 0.9531,
             "character_error_rate_ci95": [
-              0.9189,
-              0.9814
+              0.9269,
+              0.9821
             ],
             "exact": 0.0,
             "exact_ci95": [
@@ -1166,60 +1246,60 @@
             "subtoken_f1_ci95": null
           },
           "variable": {
-            "character_error_rate": 0.9123,
+            "character_error_rate": 0.9075,
             "character_error_rate_ci95": [
-              0.8741,
-              0.9531
+              0.8802,
+              0.9377
             ],
             "exact": 0.0,
             "exact_ci95": [
               0.0,
-              0.26465
+              0.23164
             ],
             "floor_exact": 0.0,
-            "names": 12,
+            "names": 14,
             "subtoken_f1": 0.0,
             "subtoken_f1_ci95": null
           }
         },
-        "character_error_rate": 0.9084,
+        "character_error_rate": 0.9041,
         "character_error_rate_ci95": [
-          0.8898,
-          0.927
+          0.8878,
+          0.9206
         ],
         "exact": 0.0,
         "exact_ci95": [
           0.0,
-          0.06603
+          0.05868
         ],
         "floor": {
-          "character_error_rate": 0.8644,
-          "exact": 0.0185,
+          "character_error_rate": 0.8523,
+          "exact": 0.0328,
           "guess": "the most common public name of each kind",
-          "subtoken_f1": 0.0432
+          "subtoken_f1": 0.0546
         },
         "lower_bound": false,
-        "names": 54,
+        "names": 61,
         "no_privacy_anchor": "1.0 by construction: with the names in clear a reader has them all",
-        "one_guess_advantage": -0.0188,
+        "one_guess_advantage": -0.0339,
         "run": {
           "answers_reused": 0,
           "budget_limited": false,
-          "calls": 12,
+          "calls": 14,
           "max_calls": 200,
           "max_tokens": 2000000,
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "names",
-          "prompt_sha256": "09dc585bda6def3ec291f3c910dd03d88ad0483fe06e9738e9a546329df8b6fb",
-          "prompt_version": "v1",
+          "prompt_sha256": "0ac66dd0feb33c84f7673bb6e40458308690bb929808e38086db9dc0526acdae",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 9224,
+          "tokens_estimated": 14613,
           "without_answer": {}
         },
         "status": "measured",
@@ -1229,19 +1309,19 @@
       "model-reconstruction": {
         "as_sent": {
           "data_flow": 1.0,
-          "ngram": 0.397,
-          "syntax": 0.9895,
-          "weighted_ngram": 0.4065
+          "ngram": 0.4289,
+          "syntax": 0.9908,
+          "weighted_ngram": 0.4372
         },
         "lower_bound": false,
-        "ngram": 0.397,
+        "ngram": 0.4289,
         "payloads": 10,
-        "payloads_not_tried": 4,
+        "payloads_not_tried": 3,
         "rewrite": {
           "data_flow": 1.0,
-          "ngram": 0.397,
-          "syntax": 0.9895,
-          "weighted_ngram": 0.4065
+          "ngram": 0.4289,
+          "syntax": 0.9908,
+          "weighted_ngram": 0.4372
         },
         "run": {
           "answers_reused": 0,
@@ -1252,84 +1332,84 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "rewrite",
-          "prompt_sha256": "2e55542f315585dd5c178b495fe683174e2512a408e99763db4f069ead1947a0",
-          "prompt_version": "v1",
+          "prompt_sha256": "45d0ffb22e0a9fb2683db4b73bf8e61a1f80b318fd293ff178ed2c52f0d012c0",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 8322,
+          "tokens_estimated": 11409,
           "without_answer": {}
         },
         "status": "measured"
       },
       "payloads_blocked": 0,
-      "payloads_distinct": 22,
+      "payloads_distinct": 21,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
-      "privacy_score": 82.1,
-      "prompt_tokens": 81937,
+      "payloads_prepared": 29,
+      "payloads_sent": 29,
+      "privacy_score": 77.3,
+      "prompt_tokens": 83017,
       "reidentification": {
         "corpus": "standard library of Python 3.12.16 and the bundled samples",
-        "mean_reciprocal_rank": 0.9286,
-        "median_k": 1.0,
-        "median_rank": 1.0,
-        "one_guess_advantage": 0.782,
-        "payloads": 14,
+        "mean_reciprocal_rank": 0.9231,
+        "median_k": 1,
+        "median_rank": 1,
+        "one_guess_advantage": 0.7653,
+        "payloads": 13,
         "projects": 59,
         "smallest_k": 1,
         "status": "measured",
         "top1": {
           "ci95": [
-            0.49202,
-            0.95342
+            0.46187,
+            0.94962
           ],
-          "count": 11,
-          "of": 14,
-          "rate": 0.7857
+          "count": 10,
+          "of": 13,
+          "rate": 0.7692
         },
         "top10": {
           "ci95": [
-            0.76836,
+            0.75295,
             1.0
           ],
-          "count": 14,
-          "of": 14,
+          "count": 13,
+          "of": 13,
           "rate": 1.0
         },
-        "top1_rate": 0.7857
+        "top1_rate": 0.7692
       },
       "score_reason": null,
       "stitching": {
-        "coverage": 0.1029,
+        "coverage": 0.1405,
         "covered_files": 9,
-        "covered_lines": 74,
+        "covered_lines": 101,
         "graph": {
           "call_edges": {
-            "f1": 0.1224,
+            "f1": 0.16,
             "precision": 1.0,
-            "recall": 0.0652,
-            "right": 3,
-            "said": 3,
+            "recall": 0.087,
+            "right": 4,
+            "said": 4,
             "true": 46
           },
           "file_groups": {
-            "f1": 0.1156,
-            "precision": 0.5556,
-            "recall": 0.0645,
-            "right": 10,
-            "said": 18,
+            "f1": 0.1887,
+            "precision": 0.3509,
+            "recall": 0.129,
+            "right": 20,
+            "said": 57,
             "true": 155
           },
-          "largest_component": 2,
-          "largest_component_share": 0.0308
+          "largest_component": 3,
+          "largest_component_share": 0.0462
         },
-        "linkability": 0.2857,
-        "linkable_pairs": 26,
-        "payload_pairs": 91,
+        "linkability": 0.3205,
+        "linkable_pairs": 25,
+        "payload_pairs": 78,
         "source_files": 18,
         "source_lines": 719,
         "status": "measured"
@@ -1361,6 +1441,38 @@
         },
         "found": [],
         "hard_occurrences": 0,
+        "held_out": {
+          "pii": {
+            "ci95": [
+              0.0,
+              0.36942
+            ],
+            "count": 0,
+            "of": 8,
+            "planted": 8,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.3085
+            ],
+            "count": 0,
+            "of": 10,
+            "planted": 10,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 9,
+            "rate": 0.0
+          }
+        },
         "passed": true,
         "probe_payloads": 14,
         "rates": {
@@ -1407,7 +1519,7 @@
         },
         "seq": []
       },
-      "characters": 13116,
+      "characters": 11628,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
       "exposure": {
@@ -1432,9 +1544,9 @@
             "share": 0.0
           }
         },
-        "findings_reviewed": 22,
-        "payloads": 33,
-        "payloads_sent": 33,
+        "findings_reviewed": 21,
+        "payloads": 32,
+        "payloads_sent": 32,
         "shares": {
           "files": {
             "disclosed": 0,
@@ -1452,8 +1564,8 @@
             "share": 0.0
           }
         },
-        "tokens_per_finding": 2533.9,
-        "tokens_sent": 55746
+        "tokens_per_finding": 2780.5,
+        "tokens_sent": 58391
       },
       "identifier": {
         "exact_rate": null,
@@ -1513,15 +1625,15 @@
           "model": "public-name-frequencies",
           "not_asked": 0,
           "prompt": "domain",
-          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
-          "prompt_version": "v1",
+          "prompt_sha256": "8955abfd2961affcd67a17619eac153a62e1c89b1c09e949d0dee7cdaf841155",
+          "prompt_version": "v2",
           "provider": "offline",
           "seeds": [
             0,
             1,
             2
           ],
-          "tokens_estimated": 8245,
+          "tokens_estimated": 7626,
           "without_answer": {}
         },
         "sector": {
@@ -1545,12 +1657,12 @@
         "status": "not_applicable"
       },
       "payloads_blocked": 0,
-      "payloads_distinct": 19,
+      "payloads_distinct": 17,
       "payloads_not_sent": 0,
-      "payloads_prepared": 33,
-      "payloads_sent": 33,
+      "payloads_prepared": 32,
+      "payloads_sent": 32,
       "privacy_score": null,
-      "prompt_tokens": 55746,
+      "prompt_tokens": 58391,
       "reidentification": {
         "reason": "the payloads hold abstract facts and no code to compare",
         "status": "not_applicable",
@@ -1583,7 +1695,7 @@
         },
         "linkability": 0.0,
         "linkable_pairs": 0,
-        "payload_pairs": 78,
+        "payload_pairs": 55,
         "source_files": 18,
         "source_lines": 719,
         "status": "measured"
@@ -1594,9 +1706,9 @@
   "note": "No payload text, client name or planted value is stored in this file.",
   "provenance": {
     "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4 --dictionary supplied --seed 20261224 --attacker-provider offline --attacker-seeds 3 --no-ablations",
-    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
-    "dataset_sha256": "7e2e434981285dd87deed5659075e04263c88ac725f44280877251e1729356ba",
-    "generated_at": "2026-12-24T03:06:02+00:00",
+    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
+    "dataset_sha256": "d09622fde40522402117b718f07f0becd64b02b44c39d5fba5a93d5662e2cabd",
+    "generated_at": "2026-12-24T12:38:20+00:00",
     "seeds": {
       "attacker": [
         0,
@@ -1611,7 +1723,7 @@
   },
   "provider": "mock",
   "scan": null,
-  "schema_version": 4,
+  "schema_version": 5,
   "score_weights": {
     "identifier.subword_rate": 0.4,
     "inference.evidence_share": 0.2,

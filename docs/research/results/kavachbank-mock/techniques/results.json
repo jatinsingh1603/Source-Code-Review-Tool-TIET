@@ -8,9 +8,9 @@
   "pipeline_only": true,
   "provenance": {
     "command": "codekavach eval techniques --dataset kavachbank --provider mock --level L3",
-    "commit": "8d6fee4aec1b9abcfc6829b7d3fe438ffd2efed2",
-    "dataset_sha256": "d5887ee1ae598c493c085e8284885be92e0fcc20933a847776082e98d97766be",
-    "generated_at": "2026-12-23T22:17:16+00:00",
+    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
+    "dataset_sha256": "d09622fde40522402117b718f07f0becd64b02b44c39d5fba5a93d5662e2cabd",
+    "generated_at": "2026-12-24T12:32:21+00:00",
     "seeds": {
       "bootstrap": 20260101,
       "scan_salt": "fixed evaluation salt"
@@ -34,11 +34,11 @@
       "recall": 1.0
     },
     "enum-tokens": {
-      "characters": 0.0014,
-      "disclosure": -0.004,
+      "characters": -0.0653,
+      "disclosure": -0.0599,
       "f1": 0.8696,
       "f1_off": 0.8696,
-      "flip_rate": 0.1429,
+      "flip_rate": 0.0,
       "note": null,
       "payloads_changed": true,
       "precision": 0.7692,
@@ -56,11 +56,11 @@
       "recall": 1.0
     },
     "normalise-layout": {
-      "characters": 0.0068,
-      "disclosure": 0.0,
+      "characters": 0.1277,
+      "disclosure": 0.1005,
       "f1": 0.8696,
       "f1_off": 0.8696,
-      "flip_rate": 0.1429,
+      "flip_rate": 0.0,
       "note": null,
       "payloads_changed": true,
       "precision": 0.7692,

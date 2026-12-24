@@ -57,7 +57,7 @@
         },
         "py": {
           "blocked": 0,
-          "leaked": 440,
+          "leaked": 373,
           "marks": 468,
           "samples": 110
         },
@@ -101,21 +101,21 @@
         "database_name": {
           "combined": {
             "ci95": [
-              0.96702,
-              1.0
+              0.90951,
+              0.99
             ],
-            "count": 110,
+            "count": 106,
             "of": 110,
-            "rate": 1.0
+            "rate": 0.9636
           },
           "exact": {
             "ci95": [
-              0.96702,
-              1.0
+              0.90951,
+              0.99
             ],
-            "count": 110,
+            "count": 106,
             "of": 110,
-            "rate": 1.0
+            "rate": 0.9636
           },
           "partial": {
             "ci95": [
@@ -130,15 +130,6 @@
         "email": {
           "combined": {
             "ci95": [
-              0.8723,
-              1.0
-            ],
-            "count": 27,
-            "of": 27,
-            "rate": 1.0
-          },
-          "exact": {
-            "ci95": [
               0.063,
               0.38083
             ],
@@ -146,14 +137,23 @@
             "of": 27,
             "rate": 0.1852
           },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.1277
+            ],
+            "count": 0,
+            "of": 27,
+            "rate": 0.0
+          },
           "partial": {
             "ci95": [
-              0.61917,
-              0.937
+              0.063,
+              0.38083
             ],
-            "count": 22,
+            "count": 5,
             "of": 27,
-            "rate": 0.8148
+            "rate": 0.1852
           }
         },
         "hostname": {
@@ -168,41 +168,41 @@
           },
           "exact": {
             "ci95": [
-              0.95601,
-              1.0
+              0.91466,
+              0.99703
             ],
-            "count": 82,
+            "count": 80,
             "of": 82,
-            "rate": 1.0
+            "rate": 0.9756
           },
           "partial": {
             "ci95": [
-              0.0,
-              0.04399
+              0.00297,
+              0.08534
             ],
-            "count": 0,
+            "count": 2,
             "of": 82,
-            "rate": 0.0
+            "rate": 0.0244
           }
         },
         "internal_function": {
           "combined": {
             "ci95": [
-              0.93513,
-              1.0
+              0.60997,
+              0.8533
             ],
-            "count": 55,
+            "count": 41,
             "of": 55,
-            "rate": 1.0
+            "rate": 0.7455
           },
           "exact": {
             "ci95": [
-              0.93513,
-              1.0
+              0.60997,
+              0.8533
             ],
-            "count": 55,
+            "count": 41,
             "of": 55,
-            "rate": 1.0
+            "rate": 0.7455
           },
           "partial": {
             "ci95": [
@@ -246,21 +246,21 @@
         "person": {
           "combined": {
             "ci95": [
-              0.8723,
-              1.0
+              0.0,
+              0.1277
             ],
-            "count": 27,
+            "count": 0,
             "of": 27,
-            "rate": 1.0
+            "rate": 0.0
           },
           "exact": {
             "ci95": [
-              0.8723,
-              1.0
+              0.0,
+              0.1277
             ],
-            "count": 27,
+            "count": 0,
             "of": 27,
-            "rate": 1.0
+            "rate": 0.0
           },
           "partial": {
             "ci95": [
@@ -333,75 +333,74 @@
       },
       "combined": {
         "ci95": [
-          0.92341,
-          0.96406
+          0.78218,
+          0.85019
         ],
-        "count": 494,
+        "count": 427,
         "of": 522,
-        "rate": 0.9464
+        "rate": 0.818
       },
       "exact": {
         "ci95": [
-          0.87567,
-          0.92807
+          0.76794,
+          0.83776
         ],
-        "count": 472,
+        "count": 420,
         "of": 522,
-        "rate": 0.9042
+        "rate": 0.8046
       },
       "in_payload": {
         "combined": {
           "ci95": [
-            0.92341,
-            0.96406
+            0.78218,
+            0.85019
           ],
-          "count": 494,
+          "count": 427,
           "of": 522,
-          "rate": 0.9464
+          "rate": 0.818
         },
         "exact": {
           "ci95": [
-            0.87567,
-            0.92807
+            0.76794,
+            0.83776
           ],
-          "count": 472,
+          "count": 420,
           "of": 522,
-          "rate": 0.9042
+          "rate": 0.8046
         },
         "partial": {
           "ci95": [
-            0.0266,
-            0.06312
+            0.00541,
+            0.02743
           ],
-          "count": 22,
+          "count": 7,
           "of": 522,
-          "rate": 0.0421
+          "rate": 0.0134
         }
       },
       "marks_in_blocked_samples": 596,
       "partial": {
         "ci95": [
-          0.0266,
-          0.06312
+          0.00541,
+          0.02743
         ],
-        "count": 22,
+        "count": 7,
         "of": 522,
-        "rate": 0.0421
+        "rate": 0.0134
       },
       "samples": 300
     },
     "L2": {
       "blocked": {
         "ci95": [
-          0.55905,
-          0.67196
+          0.48511,
+          0.60069
         ],
-        "count": 185,
+        "count": 163,
         "of": 300,
-        "rate": 0.6167
+        "rate": 0.5433
       },
       "blocked_reasons": {
-        "privacy_pseudonymise_failed": 22,
         "privacy_slice_language": 163
       },
       "by_form": {
@@ -436,9 +435,9 @@
           "samples": 27
         },
         "py": {
-          "blocked": 22,
+          "blocked": 0,
           "leaked": 0,
-          "marks": 380,
+          "marks": 468,
           "samples": 110
         },
         "sql": {
@@ -511,28 +510,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         },
@@ -569,28 +568,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           }
         },
@@ -627,28 +626,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         },
@@ -685,28 +684,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         }
@@ -714,58 +713,58 @@
       "combined": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "exact": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "in_payload": {
         "combined": {
           "ci95": [
             0.0,
-            0.00846
+            0.00704
           ],
           "count": 0,
-          "of": 434,
+          "of": 522,
           "rate": 0.0
         },
         "exact": {
           "ci95": [
             0.0,
-            0.00846
+            0.00704
           ],
           "count": 0,
-          "of": 434,
+          "of": 522,
           "rate": 0.0
         },
         "partial": {
           "ci95": [
             0.0,
-            0.00846
+            0.00704
           ],
           "count": 0,
-          "of": 434,
+          "of": 522,
           "rate": 0.0
         }
       },
-      "marks_in_blocked_samples": 684,
+      "marks_in_blocked_samples": 596,
       "partial": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "samples": 300
@@ -773,15 +772,14 @@
     "L3": {
       "blocked": {
         "ci95": [
-          0.55905,
-          0.67196
+          0.48511,
+          0.60069
         ],
-        "count": 185,
+        "count": 163,
         "of": 300,
-        "rate": 0.6167
+        "rate": 0.5433
       },
       "blocked_reasons": {
-        "privacy_pseudonymise_failed": 22,
         "privacy_slice_language": 163
       },
       "by_form": {
@@ -816,9 +814,9 @@
           "samples": 27
         },
         "py": {
-          "blocked": 22,
+          "blocked": 0,
           "leaked": 0,
-          "marks": 380,
+          "marks": 468,
           "samples": 110
         },
         "sql": {
@@ -891,28 +889,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         },
@@ -949,28 +947,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.10576
+              0.06487
             ],
             "count": 0,
-            "of": 33,
+            "of": 55,
             "rate": 0.0
           }
         },
@@ -1007,28 +1005,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         },
@@ -1065,28 +1063,28 @@
           "combined": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "exact": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           },
           "partial": {
             "ci95": [
               0.0,
-              0.52182
+              0.1277
             ],
             "count": 0,
-            "of": 5,
+            "of": 27,
             "rate": 0.0
           }
         }
@@ -1094,58 +1092,58 @@
       "combined": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "exact": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "in_payload": {
         "combined": {
           "ci95": [
             0.0,
-            0.01725
+            0.01222
           ],
           "count": 0,
-          "of": 212,
+          "of": 300,
           "rate": 0.0
         },
         "exact": {
           "ci95": [
             0.0,
-            0.01725
+            0.01222
           ],
           "count": 0,
-          "of": 212,
+          "of": 300,
           "rate": 0.0
         },
         "partial": {
           "ci95": [
             0.0,
-            0.01725
+            0.01222
           ],
           "count": 0,
-          "of": 212,
+          "of": 300,
           "rate": 0.0
         }
       },
-      "marks_in_blocked_samples": 684,
+      "marks_in_blocked_samples": 596,
       "partial": {
         "ci95": [
           0.0,
-          0.00846
+          0.00704
         ],
         "count": 0,
-        "of": 434,
+        "of": 522,
         "rate": 0.0
       },
       "samples": 300
@@ -1153,9 +1151,9 @@
   },
   "provenance": {
     "command": "codekavach eval redaction --level L1 --level L2 --level L3",
-    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
+    "commit": "901313a3501a49d1b924f84e5b93cc5aaf32d6a2",
     "dataset_sha256": "2d4bdbf3e9ca13eaf419d9a22c963a5e21f4d9c7d33b1523af7df41e2cdd1aca",
-    "generated_at": "2026-12-24T03:18:41+00:00",
+    "generated_at": "2026-12-24T12:50:27+00:00",
     "seeds": {
       "scan_salt": "fixed evaluation salt"
     },
