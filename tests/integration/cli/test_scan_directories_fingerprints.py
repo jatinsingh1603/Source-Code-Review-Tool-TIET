@@ -4,6 +4,9 @@ A real project holds the same weak file in two directories. The scans, the basel
 comparison run through the command line with the built-in analysers; the LLM is off, so nothing
 opens a connection. The entries of older versions are written by hand, because those versions
 computed the fingerprint from the scanned directory.
+
+An accepted finding is not deleted: it stays listed as suppressed, with the decision about it, and
+does not count for the gate (ADR-0029). ``scan`` checks the exit code against that every time.
 """
 
 import json
@@ -13,6 +16,11 @@ from typing import Any
 import pytest
 
 from codekavach.config import load_settings
+from codekavach.core.models.change import AggregateDecisions
+from codekavach.core.models.ids import ScanId
+from codekavach.core.pipeline import keys
+from codekavach.core.store.artefacts import OnDiskArtefactStore
+from codekavach.core.store.layout import StateLayout
 from codekavach.integrations.store import load_scan
 from tests.support.cli import run_cli
 
@@ -30,17 +38,43 @@ def project(tmp_path: Path) -> Path:
     return root
 
 
-def cli(project: Path, *args: str) -> Any:
+def run(project: Path, *args: str) -> tuple[int, Any]:
     result = run_cli([*args, "--json"], cwd=project, home=project.parent / "home")
     assert result.exit_code in (0, 1), result.stderr
-    return result.json["data"]
+    return result.exit_code, result.json["data"]
+
+
+def cli(project: Path, *args: str) -> Any:
+    return run(project, *args)[1]
 
 
 def scan(project: Path, target: str = ".") -> list[dict[str, Any]]:
-    """Scan ``target`` and return its findings as stored, their paths from the project root."""
-    done = cli(project, "scan", target, "--no-llm", "--offline", "--fail-on", "none")
+    """Scan ``target`` and return its findings as stored, their paths from the project root.
+
+    The gate stands at the lowest severity, so a single finding that counts fails it.
+    """
+    code, done = run(project, "scan", target, "--no-llm", "--offline", "--fail-on", "low")
     settings = load_settings(target=project, env={}).settings
-    return load_scan(project, settings, done["scan_id"]).findings
+    findings = load_scan(project, settings, done["scan_id"]).findings
+    assert findings, "no finding is deleted, also not an accepted one"
+    counting = opened(findings)
+    assert code == (1 if counting else 0)
+    assert done["threshold"]["exceeded"] is bool(counting)
+    assert done["threshold"]["counted"] == len(counting)
+    return findings
+
+
+def opened(findings: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The findings that count for the gate; every other one names the decision about it."""
+    for finding in findings:
+        assert finding["status"] in ("open", "suppressed")
+        assert (finding["decision"] is None) == (finding["status"] == "open")
+    return [finding for finding in findings if finding["status"] == "open"]
+
+
+def decided(findings: list[dict[str, Any]]) -> set[str]:
+    """What was decided about the findings that do not count."""
+    return {f["decision"]["state"] for f in findings if f["status"] == "suppressed"}
 
 
 def of(findings: list[dict[str, Any]], directory: str) -> dict[str, dict[str, Any]]:
@@ -65,10 +99,17 @@ def write_baseline(project: Path, entries: list[dict[str, str]]) -> None:
 
 
 def delta(project: Path) -> dict[str, int]:
-    reports = (project / ".codekavach").glob("aggregate-*.json")
-    newest = max(reports, key=lambda p: p.stat().st_mtime_ns)
-    counts: dict[str, int] = json.loads(newest.read_text(encoding="utf-8"))["delta"]
-    return counts
+    """How the newest scan compares with the baseline (artefact ``aggregate.decisions``)."""
+    scans = (project / ".codekavach" / "scans").glob("scan_*")
+    newest = ScanId(max(directory.name for directory in scans))
+    layout = StateLayout(project / ".codekavach")
+    store = OnDiskArtefactStore.open_existing(layout, newest)
+    decisions = store.get(keys.DECISIONS, AggregateDecisions)
+    return {
+        "new": decisions.new,
+        "fixed": len(decisions.fixed),
+        "unchanged": decisions.unchanged,
+    }
 
 
 def test_a_scan_of_the_project_and_of_its_directories_agree(project: Path) -> None:
@@ -81,17 +122,23 @@ def test_a_scan_of_the_project_and_of_its_directories_agree(project: Path) -> No
 def test_a_baseline_of_the_project_covers_a_scan_of_a_directory(project: Path) -> None:
     whole = scan(project)
     cli(project, "baseline", "create")
-    assert scan(project, PAY) == []
+    left = scan(project, PAY)
+    assert opened(left) == []
+    assert set(of(left, PAY)) == set(of(whole, PAY))
+    assert decided(left) == {"known"}
     # The other directory was not read, so nothing in it counts as fixed.
     assert delta(project) == {"new": 0, "fixed": 0, "unchanged": len(of(whole, PAY))}
 
 
 def test_a_baseline_counts_from_the_next_scan_though_nothing_else_changed(project: Path) -> None:
-    assert scan(project)
+    whole = scan(project)
+    assert len(opened(whole)) == len(whole)
     cli(project, "baseline", "create")
-    assert scan(project) == []
+    left = scan(project)
+    assert opened(left) == []
+    assert decided(left) == {"known"}
     cli(project, "baseline", "clear")
-    assert scan(project)
+    assert len(opened(scan(project))) == len(whole)
 
 
 @pytest.mark.parametrize("target", [PAY, "."])
@@ -99,12 +146,13 @@ def test_a_baseline_of_an_older_version_keeps_matching(project: Path, target: st
     whole = scan(project)
     write_baseline(project, older(of(whole, PAY), f"{PAY}/app.py"))
     left = scan(project, target)
-    assert of(left, PAY) == {}
+    assert of(opened(left), PAY) == {}
+    assert decided(left) == {"known"}
     # The same code in another directory shares the older fingerprint and is still reported.
     if target == ".":
-        assert set(of(left, "services/other")) == set(of(whole, "services/other"))
+        assert set(of(opened(left), "services/other")) == set(of(whole, "services/other"))
     else:
-        assert scan(project, "services/other")
+        assert opened(scan(project, "services/other"))
 
 
 def test_an_older_baseline_with_paths_from_the_scanned_directory_matches_there(
@@ -112,18 +160,25 @@ def test_an_older_baseline_with_paths_from_the_scanned_directory_matches_there(
 ) -> None:
     whole = scan(project)
     write_baseline(project, older(of(whole, PAY), "app.py"))
-    assert scan(project, PAY) == []
-    assert len(scan(project)) == len(whole)
+    left = scan(project, PAY)
+    assert opened(left) == []
+    assert decided(left) == {"known"}
+    assert len(opened(scan(project))) == len(whole)
 
 
 def test_a_suppression_names_its_path_from_the_project_root(project: Path) -> None:
-    assert scan(project, PAY)
+    assert opened(scan(project, PAY))
     (project / ".codekavach" / "suppressions.yaml").write_text(
         f"suppressions:\n  - rule: '*'\n    path: {PAY}/**\n    justification: accepted\n",
         encoding="utf-8",
     )
-    assert scan(project, PAY) == []
-    assert of(scan(project), PAY) == {}
+    left = scan(project, PAY)
+    assert opened(left) == []
+    assert decided(left) == {"suppressed"}
+    assert {f["decision"]["justification"] for f in left} == {"accepted"}
+    left = scan(project)
+    assert of(opened(left), PAY) == {}
+    assert of(opened(left), "services/other")
 
 
 def test_diff_never_calls_a_finding_fixed_that_was_not_scanned_again(project: Path) -> None:
