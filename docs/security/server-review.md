@@ -20,7 +20,7 @@ Two suites carry most of the weight and grow with the server:
 | 6.2.8 | Spaces at either end of a password are dropped. | None needed; it costs no strength that counts. |
 | 6.3.2 | The first administrator is called `admin` unless you name another. Its password is random or yours, and a random one must be changed at the first sign-in. | Create personal accounts and disable this one. |
 | 6.3.3 | A sign-in with a password asks for no second factor. | Sign in through your identity provider, which can ask for one, and keep one local account for emergencies. |
-| 7.1.1, 7.3.1 | A session ends after 12 hours, whether it is used or not. There is no shorter limit for an idle one, and no analysis that says why. | Sign out, or close the browser without "Keep me signed in". |
+| 7.1.1, 7.3.1 | A session ends after 12 hours, whether it is used or not. There is no shorter limit for an idle one, and no analysis that says why. | Sign out, or leave "Stay signed in when I close the browser" unticked and close the browser. |
 | 7.1.2 | The number of sessions of one account is neither limited nor documented as unlimited elsewhere. | An administrator can end all sessions of an account. |
 | 7.5.1 | Changing one's own e-mail address does not ask for the password again. The address signs nobody in and recovers no password. | |
 | 7.5.2 | People cannot list their open sessions. A password change ends all the others. | Change the password when a session may have been taken. |
@@ -173,7 +173,7 @@ Two suites carry most of the weight and grow with the server:
 | 11.1.2 | An inventory of cryptography | Not assessed | [Secrets at rest](secrets-at-rest.md) lists the keys; certificates and algorithms are not all listed |
 | 11.2.1, 11.2.3, 11.3.1, 11.3.2, 11.3.3 | Known libraries, 128 bits or more, authenticated encryption | Pass | `test_vault.py::test_a_record_is_bound_to_its_associated_data`; AES-256-GCM of the `cryptography` package |
 | 11.2.2 | Algorithms can be replaced | Not assessed | Stored forms carry a version |
-| 11.4.1, 11.4.3 | Approved hash functions | Pass | Read: SHA-256 and HMAC-SHA-256 |
+| 11.4.1, 11.4.3 | Approved hash functions | Pass | Read: the server uses SHA-256 and HMAC-SHA-256. The scanner computes one SHA-1, to recognise the fingerprint another secret scanner reports; nothing is protected by it |
 | 11.4.2 | Passwords are stored with a slow hash | Pass | `test_auth_and_events.py::test_a_password_hash_costs_what_the_published_guidance_asks_for` |
 | 11.4.4 | Keys from passwords take enough work | Fail | Above |
 | 11.5.1 | Random values from a safe source | Pass | Read: `secrets` for every token, key and nonce prefix; `test_vault.py::test_a_restored_older_copy_repeats_no_nonce` |
@@ -184,7 +184,7 @@ Two suites carry most of the weight and grow with the server:
 | Items | What is asked | Result | Evidence |
 |---|---|---|---|
 | 12.1.1, 12.1.2, 12.1.3, 12.2.1, 12.2.2 | TLS towards people | Not assessed | The server speaks HTTP behind your proxy, which holds the certificate |
-| 12.3.1, 12.3.3, 12.3.4 | TLS between services | Not assessed | The [deployment guide](../guide/deploy.md) says how to ask for it towards PostgreSQL |
+| 12.3.1, 12.3.3, 12.3.4 | TLS between services | Not assessed | [Hosted mode](../deployment/hosted-mode.md#postgresql) says how to ask for it towards PostgreSQL |
 | 12.3.2 | Certificates of others are checked | Pass | Read: no client turns the check off |
 | 13.1.1 | Document every connection | Pass | [Network behaviour](../reference/cli-network-behaviour.md) |
 | 13.2.1, 13.2.2, 13.2.3 | Own accounts with few rights between services | Not assessed | The [deployment guide](../guide/deploy.md) asks for a database role that is no superuser |
