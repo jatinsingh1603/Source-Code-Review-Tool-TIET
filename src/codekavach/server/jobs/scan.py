@@ -28,7 +28,7 @@ from codekavach.config.keys import held_secret
 from codekavach.config.models.llm import AUTO
 from codekavach.core.log import get_logger
 from codekavach.ingest.gitmeta import GitMetadata, read_git_metadata
-from codekavach.server import vault_access
+from codekavach.server import notices, vault_access
 from codekavach.server.db.models import FindingRow, Project, ScanRow, Tenant, utcnow
 from codekavach.server.db.tenancy import DEFAULT_TENANT, tenant_of
 from codekavach.server.events import EventLog
@@ -210,6 +210,7 @@ class _Progress:
         self.queued: dict[str, tuple[str, list[int]]] = {}
         self.limited: dict[str, int] = {}  # per stage: candidates left out by the review limit
         self.failed: dict[str, Counter[str]] = {}  # per stage: item failures by error code
+        self.privacy_failures = 0  # candidates that a privacy step refused (fail closed, I4)
 
     def _update(self, *, stage: str | None = None, progress: int | None = None) -> None:
         with self.job.state.db.transaction() as session:
@@ -236,6 +237,8 @@ class _Progress:
                  "limit); review any of them from its finding page"},
             )  # fmt: skip
         for code, number in sorted(self.failed.pop(stage, Counter()).items()):
+            if code.startswith("privacy_") and not code.startswith("privacy_slice_"):
+                self.privacy_failures += number
             reason, level = ITEM_FAILURE_WORDS.get(code, (f"{stage} failed ({code})", "warning"))
             # the review stage also fails a candidate after its request went out
             sent = "reviewed by" if stage == "llm-review" else "sent to"
@@ -713,7 +716,7 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
         if outcome.result.status.value == "failed":
             failed = ", ".join(outcome.result.failed_stages()) or "unknown"
             raise RuntimeError(f"the pipeline failed in stage {failed}")
-        _store(job, outcome, settings, project, paths, progress.log)
+        _store(job, outcome, settings, project, paths, progress)
 
 
 def _run_pipeline(  # noqa: PLR0917 - the parts of one run
@@ -826,9 +829,9 @@ def _store(  # noqa: PLR0917 - the parts of one result
     settings: Any,
     project: Project,
     paths: ScanPaths,
-    log: EventLog,
+    progress: _Progress,
 ) -> None:
-    state = job.state
+    state, log = job.state, progress.log
     core_id = str(outcome.scan.id)
     paths.scan_json.write_text(outcome.scan.model_dump_json(), encoding="utf-8")
     findings = read_findings(paths, core_id)
@@ -895,6 +898,12 @@ def _store(  # noqa: PLR0917 - the parts of one result
             row.provider = provider or row.provider
             if not row.model and privacy.model:
                 row.model = privacy.model
+            notices.record_scan(
+                session,
+                row,
+                budget_pct=settings.privacy.egress.aggregation_budget_pct,
+                privacy_failures=progress.privacy_failures,
+            )
             row.progress = 92
             row.stage = "report"
     log.append(

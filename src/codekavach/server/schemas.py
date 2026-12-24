@@ -198,16 +198,14 @@ class PreferencesBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    theme: Literal["light", "dark", "system"] | None = None
     density: Literal["comfortable", "compact"] | None = None
     reduce_motion: bool | None = None
-    language: str | None = Field(default=None, max_length=16, pattern=r"^[a-z]{2}(-[A-Z]{2})?$")
     time_zone: str | None = Field(default=None, max_length=64)
     date_format: Literal["long", "iso"] | None = None
 
 
 class NotificationsBody(BaseModel):
-    """``PATCH /me/notifications``: event to channel switches (stored only, nothing is sent)."""
+    """``PATCH /me/notifications``: event to ``{in_app: bool}``, what the bell shows."""
 
     model_config = ConfigDict(extra="forbid")
 

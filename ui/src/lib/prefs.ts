@@ -1,5 +1,5 @@
 /**
- * Per-user display preferences (Settings → Appearance, Language and region).
+ * Per-user display preferences (Settings → Appearance, Region).
  * Kept in this browser (and on the server when it stores preferences); the time zone and date
  * form apply to every date the dashboard shows.
  */
@@ -9,7 +9,6 @@ export interface Prefs {
   density: "comfortable" | "compact";
   severityShapes: boolean;
   reduceMotion: boolean;
-  language: "en-GB" | "hi";
   timeZone: string;
   dateFormat: "long" | "iso";
 }
@@ -22,7 +21,6 @@ export const DEFAULT_PREFS: Prefs = {
   density: "compact",
   severityShapes: true,
   reduceMotion: false,
-  language: "en-GB",
   timeZone: "Asia/Kolkata",
   dateFormat: "long",
 };

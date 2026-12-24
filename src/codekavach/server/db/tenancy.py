@@ -45,7 +45,15 @@ TenantId = NewType("TenantId", str)
 DEFAULT_TENANT: Final = TenantId("tenant_default")
 DEFAULT_SLUG: Final = "default"
 CUSTODY: Final = ("operator", "tenant_passphrase", "external_kms")
-TENANT_TABLES: Final = ("projects", "scans", "findings", "audit_events", "report_artefacts", "jobs")
+TENANT_TABLES: Final = (
+    "projects",
+    "scans",
+    "findings",
+    "audit_events",
+    "report_artefacts",
+    "jobs",
+    "notices",
+)
 """Every table with a ``tenant_id`` column, in the order row-level security is enabled."""
 
 

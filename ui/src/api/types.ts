@@ -945,8 +945,7 @@ export interface PersonalToken {
 }
 
 export interface MyNotifications {
-  events: Record<string, { in_app: boolean; email: boolean }>;
-  delivery?: unknown;
+  events: Record<string, { in_app: boolean }>;
 }
 
 export interface SavedView {

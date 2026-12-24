@@ -691,12 +691,7 @@
   "settingsPage.default_provider": "Default provider",
   "settingsPage.density": "Density",
   "settingsPage.email": "Email",
-  "settingsPage.english_united_kingdom": "English (United Kingdom)",
   "settingsPage.europe_london": "Europe/London",
-  "settingsPage.event": "Event",
-  "settingsPage.in_app": "In app",
-  "settingsPage.language": "Language",
-  "settingsPage.language_and_region": "Language and region",
   "settingsPage.laptop_cli": "laptop-cli",
   "settingsPage.name": "Name",
   "settingsPage.new_password": "New password",
@@ -707,7 +702,7 @@
   "settingsPage.organisation_name": "Organisation name",
   "settingsPage.password": "Password",
   "settingsPage.profile": "Profile",
-  "settingsPage.profile_photos_are_not_stored": "Profile photos are not stored on this server.",
+  "settingsPage.region": "Region",
   "settingsPage.role": "Role",
   "settingsPage.settings": "Settings",
   "settingsPage.settings_sections": "Settings sections",
@@ -804,5 +799,6 @@
   "gettingStartedPage.name_your_organisation": "Name your organisation",
   "gettingStartedPage.organisation_name": "Organisation name",
   "reportsPage.no_organisation_name": "No organisation name",
-  "settingsPage.organisation_name_help": "Printed as \"Prepared by\" on every report. Leave it empty to name nobody."
+  "settingsPage.organisation_name_help": "Printed as \"Prepared by\" on every report. Leave it empty to name nobody.",
+  "settingsPage.what_the_bell_shows": "What the bell shows you in the organisation you act in."
 }

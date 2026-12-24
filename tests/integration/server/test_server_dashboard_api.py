@@ -1031,21 +1031,23 @@ def test_profile_preferences_and_notifications(
     assert updated.json()["display_name"] == "Vee Ewer"
     prefs = client.patch(f"{API}/me/preferences", json={"density": "compact",
                          "time_zone": "Australia/Sydney"}, headers=viewer).json()  # fmt: skip
-    assert prefs["density"] == "compact" and prefs["theme"] == "system"
+    assert prefs["density"] == "compact" and prefs["reduce_motion"] is False
     assert client.get(f"{API}/me", headers=viewer).json()["preferences"]["density"] == "compact"
     bad = client.patch(f"{API}/me/preferences", json={"time_zone": "Mars/Base"}, headers=viewer)
     assert bad.status_code == 400
     assert client.patch(f"{API}/me/preferences", json={"colour": "red"},
                         headers=viewer).status_code == 422  # fmt: skip
-    notes = client.patch(f"{API}/me/notifications",
-                         json={"events": {"scan_completed": {"email": True}}},
-                         headers=viewer).json()  # fmt: skip
-    assert notes["events"]["scan_completed"] == {"in_app": True, "email": True}
-    assert "stored only" in notes["delivery"]
-    assert client.patch(f"{API}/me/notifications", json={"events": {"nope": {"email": True}}},
+    # There is no e-mail delivery, so there is no switch for it.
+    mail = client.patch(f"{API}/me/notifications", json={"events": {"scan_completed":
+                        {"email": True}}}, headers=viewer)  # fmt: skip
+    assert mail.json()["error"]["code"] == "unknown_channel"
+    assert client.patch(f"{API}/me/notifications", json={"events": {"nope": {"in_app": True}}},
                         headers=viewer).status_code == 400  # fmt: skip
     feed = client.get(f"{API}/notifications", headers=viewer).json()
     assert any(item["event"] == "scan_completed" for item in feed["items"])
+    severe = scan["counts"]["critical"] + scan["counts"]["high"]
+    titles = [item["title"] for item in feed["items"] if item["event"] == "critical_finding"]
+    assert any(title.startswith(f"{severe} new Critical or High finding") for title in titles)
     assert feed["unread"] >= 1
     client.post(f"{API}/notifications/read", headers=viewer)
     assert client.get(f"{API}/notifications", headers=viewer).json()["unread"] == 0

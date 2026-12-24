@@ -30,3 +30,14 @@ if (!window.matchMedia) {
     }),
   });
 }
+
+// jsdom has no IntersectionObserver; pages use it to mark the section in view, which has no
+// meaning without a layout.
+globalThis.IntersectionObserver ??= class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+  takeRecords(): [] {
+    return [];
+  }
+} as unknown as typeof IntersectionObserver;

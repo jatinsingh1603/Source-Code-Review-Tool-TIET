@@ -345,10 +345,10 @@ tokens with the owner's role.
 | Route | Purpose |
 |-------|---------|
 | `GET /me`, `PATCH /me {display_name?, email?}` | Profile with preferences; change name or e-mail (audited). |
-| `GET/PATCH /me/preferences` | `{theme, density, reduce_motion, language, time_zone, date_format}`; unknown keys are refused, the time zone must exist. |
-| `GET/PATCH /me/notifications` | `{events: {scan_completed, scan_failed, finding_assigned, critical_finding, ledger_verification_failed: {in_app, email}}, delivery}`. Stored only: the server sends no e-mail. |
+| `GET/PATCH /me/preferences` | `{density, reduce_motion, time_zone, date_format}`; unknown keys are refused, the time zone must exist. |
+| `GET/PATCH /me/notifications` | `{events: {<event>: {in_app}}}`: what the bell shows the caller. The events are `scan_completed`, `scan_failed`, `finding_assigned` (roles that triage), `critical_finding` (Critical or High findings that the previous scan did not have), and for roles that read the ledger `privacy_blocked` (a privacy step or the egress guard refused a request), `exposure_budget` (a scan disclosed at least 80% of `privacy.egress.aggregation_budget_pct`) and `ledger_verification_failed` (at the end of a scan or when somebody verifies the ledger). An event the role may not know of is not listed. The server sends no e-mail. |
 | `GET/POST /me/tokens`, `DELETE /me/tokens/{id}` | Personal tokens: `POST {name, expires_in_days?}` (default 90, at most 730; 20 active per user) returns the value once in `token`. |
-| `GET /notifications?limit=`, `POST /notifications/read` | Feed `{items: [{id, event, at, title, link, read}], unread}` built from finished scans and findings assigned to the caller; `read` compares with the stored read marker. |
+| `GET /notifications?limit=`, `POST /notifications/read` | Feed `{items: [{id, event, at, title, link, read}], unread}` of the events that are switched on, for the organisation the caller acts in; `read` compares with the stored read marker. |
 
 ## OpenID Connect sign-in
 

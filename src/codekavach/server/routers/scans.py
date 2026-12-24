@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from codekavach.config.errors import ConfigError
 from codekavach.core.log import get_logger
-from codekavach.server import audit
+from codekavach.server import audit, notices
 from codekavach.server.auth.dependencies import (
     Principal,
     SessionDep,
@@ -714,6 +714,9 @@ def verification(state: ServerState, session: Session, row: ScanRow) -> dict[str
     results = scan_payloads(state, row, "verify the stored payloads")
     steps = results.verify(terms_file_for(state, session, row))
     chain = results.chain()
+    held = {step.name: step.ok for step in steps}
+    if chain.ok is False or held.get("payloads") is False:
+        notices.record(session, row, notices.LEDGER_BROKEN)
     data = {step.name: step.data if isinstance(step.data, dict) else {} for step in steps}
     records = results.records()
     sent = [record for record in records if str(record.outcome.value) == "sent"]

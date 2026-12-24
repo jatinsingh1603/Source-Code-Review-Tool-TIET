@@ -19,28 +19,22 @@ const SECTIONS: [string, string][] = [
   ["notifications", "Notifications"],
   ["password", "Password"],
   ["tokens", "CLI and API tokens"],
-  ["language", "Language and region"],
+  ["region", "Region"],
 ];
 const ORG_SECTION: [string, string] = ["organisation", "Organisation defaults"];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+const ZONES = ["Asia/Kolkata", "UTC", "Australia/Sydney", "Europe/London"];
+
 const EVENTS: [string, string][] = [
   ["critical_finding", "New Critical or High finding"],
   ["finding_assigned", "Finding assigned to me"],
-  ["scan_failed", "Privacy step failed or scan aborted"],
+  ["privacy_blocked", "Privacy step failed or payload blocked"],
+  ["exposure_budget", "Exposure budget above 80%"],
   ["ledger_verification_failed", "Ledger verification failed"],
   ["scan_completed", "Scan completed"],
+  ["scan_failed", "Scan failed"],
 ];
-
-const NOTIF_KEY = "ck-notifications";
-type Notif = Record<string, { app: boolean; email: boolean }>;
-function readNotif(): Notif {
-  try {
-    return JSON.parse(localStorage.getItem(NOTIF_KEY) ?? "{}") as Notif;
-  } catch {
-    return {};
-  }
-}
 
 /** Settings (SCREENS.md §19): personal sections as anchors, plus organisation defaults for admins. */
 export default function SettingsPage() {
@@ -48,7 +42,7 @@ export default function SettingsPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const serverPrefs = useOptional("me-prefs", endpoints.myPreferences).data;
-  const serverNotif = useOptional("me-notif", endpoints.myNotifications).data;
+  const serverNotif = useOptional("me-notif", endpoints.myNotifications).data?.events;
   const tokensQ = useOptional("me-tokens", endpoints.myTokens);
   const [newToken, setNewToken] = useState<string | null>(null);
   const [tokenName, setTokenName] = useState("");
@@ -59,16 +53,22 @@ export default function SettingsPage() {
   const [email, setEmail] = useState(user?.email ?? "");
   const orgAdmin = can("settings:write");
   const sections = useMemo(() => (orgAdmin ? [...SECTIONS, ORG_SECTION] : SECTIONS), [orgAdmin]);
-  const [notif, setNotif] = useState<Notif>(readNotif);
+  const [notif, setNotif] = useState<Record<string, boolean>>({});
   const [dirty, setDirty] = useState(false);
 
+  // The fields hold the account as it is known; a save must never send blanks for one still loading.
+  const known = user?.username;
+  useEffect(() => {
+    setName(user?.display_name ?? user?.full_name ?? "");
+    setEmail(user?.email ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a refreshed session keeps what is being typed
+  }, [known]);
   useEffect(() => {
     if (!serverPrefs) return;
     setPrefs((p) => prefsFromServer(serverPrefs, p));
   }, [serverPrefs]);
   useEffect(() => {
-    if (!serverNotif?.events) return;
-    setNotif(Object.fromEntries(Object.entries(serverNotif.events).map(([k, v]) => [k, { app: v.in_app, email: v.email }])));
+    if (serverNotif) setNotif(Object.fromEntries(Object.entries(serverNotif).map(([k, v]) => [k, v.in_app])));
   }, [serverNotif]);
 
   // Arriving with a #section (Admin's "+ New token" links to #tokens): on a fresh load this page
@@ -103,11 +103,6 @@ export default function SettingsPage() {
     writePrefs(prefs);
     setBusy(true);
     try {
-      localStorage.setItem(NOTIF_KEY, JSON.stringify(notif));
-    } catch {
-      /* storage unavailable */
-    }
-    try {
       if (user && name.trim() && name !== (user.display_name ?? "")) await endpoints.patchMe({ display_name: name.trim() });
       if (user && mail !== (user.email ?? "")) await endpoints.patchMe({ email: mail });
       if (serverPrefs) {
@@ -120,8 +115,9 @@ export default function SettingsPage() {
       }
       if (serverNotif) {
         await endpoints.patchMyNotifications({
-          events: Object.fromEntries(Object.entries(notif).map(([k, v]) => [k, { in_app: v.app, email: v.email }])),
+          events: Object.fromEntries(Object.entries(notif).map(([k, v]) => [k, { in_app: v }])),
         });
+        void qc.invalidateQueries({ queryKey: ["notifications"] });
       }
       setDirty(false);
       toast.success("Settings saved");
@@ -152,7 +148,6 @@ export default function SettingsPage() {
     setPrefs((x) => ({ ...x, ...p }));
     setDirty(true);
   };
-  const ev = (k: string) => notif[k] ?? { app: true, email: false };
 
   return (
     <Content maxWidth={1100}>
@@ -175,12 +170,7 @@ export default function SettingsPage() {
         <div className="stack s16">
           <div className="card stack s16" id="profile">
             <h2>{t("settingsPage.profile")}</h2>
-            <div className="row" style={{ gap: 14 }}>
-              <Avatar name={name || user?.username || "?"} size="lg" />
-              <button className="btn sm" type="button" disabled title={t("settingsPage.profile_photos_are_not_stored")}>
-                Change photo
-              </button>
-            </div>
+            <Avatar name={name || user?.username || "?"} size="lg" />
             <div className="g g-2">
               <div className="fld">
                 <label htmlFor="st-n">{t("settingsPage.name")}</label>
@@ -247,46 +237,23 @@ export default function SettingsPage() {
             </label>
           </div>
 
-          <div className="card" id="notifications">
-            <h2 style={{ marginBottom: 8 }}>{t("settingsPage.notifications")}</h2>
-            <div className="tbl-wrap" style={{ border: 0 }}>
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>{t("settingsPage.event")}</th>
-                    <th>{t("settingsPage.in_app")}</th>
-                    <th>{t("settingsPage.email")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {EVENTS.map(([k, label]) => (
-                    <tr key={k}>
-                      <td className="sm">{label}</td>
-                      {(["app", "email"] as const).map((ch) => (
-                        <td key={ch}>
-                          <input
-                            type="checkbox"
-                            className="chk"
-                            aria-label={`${label}: ${ch === "app" ? "in app" : "email"}`}
-                            checked={ev(k)[ch]}
-                            // This server sends no e-mail (no SMTP relay): the column is shown, not offered.
-                            disabled={ch === "email" && !!serverNotif}
-                            title={ch === "email" && serverNotif ? "Not in this build: the server sends no e-mail." : undefined}
-                            onChange={(e) => {
-                              setNotif((n) => ({ ...n, [k]: { ...ev(k), [ch]: e.target.checked } }));
-                              setDirty(true);
-                            }}
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="xs faint" style={{ marginTop: 8 }}>
-              {serverNotif ? "Stored on the server. The bell shows finished and failed scans and findings assigned to you, as switched on here; this build raises no Critical or ledger alerts and sends no e-mail." : "Kept in this browser."}
-            </p>
+          <div className="card stack" id="notifications">
+            <h2>{t("settingsPage.notifications")}</h2>
+            <p className="xs faint">{t("settingsPage.what_the_bell_shows")}</p>
+            {EVENTS.filter(([k]) => serverNotif?.[k]).map(([k, label]) => (
+              <label className="swrow" key={k}>
+                <input
+                  type="checkbox"
+                  className="sw"
+                  checked={notif[k] ?? true}
+                  onChange={(e) => {
+                    setNotif((n) => ({ ...n, [k]: e.target.checked }));
+                    setDirty(true);
+                  }}
+                />{" "}
+                {label}
+              </label>
+            ))}
           </div>
 
           <PasswordCard />
@@ -363,21 +330,13 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="card stack" id="language">
-            <h2>{t("settingsPage.language_and_region")}</h2>
+          <div className="card stack" id="region">
+            <h2>{t("settingsPage.region")}</h2>
             <div className="g g-2">
-              <div className="fld">
-                <label htmlFor="st-l">{t("settingsPage.language")}</label>
-                <select id="st-l" className="inp" value={prefs.language} onChange={(e) => set({ language: e.target.value as Prefs["language"] })}>
-                  <option value="en-GB">{t("settingsPage.english_united_kingdom")}</option>
-                  <option value="hi" disabled>
-                    हिन्दी (coming)
-                  </option>
-                </select>
-              </div>
               <div className="fld">
                 <label htmlFor="st-z">{t("settingsPage.time_zone")}</label>
                 <select id="st-z" className="inp" value={prefs.timeZone} onChange={(e) => set({ timeZone: e.target.value })}>
+                  {!ZONES.includes(prefs.timeZone) && <option value={prefs.timeZone}>{prefs.timeZone}</option>}
                   <option value="Asia/Kolkata">{t("settingsPage.asia_kolkata_ist")}</option>
                   <option value="UTC">{t("settingsPage.utc")}</option>
                   <option value="Australia/Sydney">{t("settingsPage.australia_sydney")}</option>

@@ -366,7 +366,7 @@ function Bell() {
           ) : (
             <div className="empty" style={{ padding: "16px 8px" }}>
               <b style={{ color: "var(--text)" }}>No notifications</b>
-              <span className="sm">Finished scans and findings assigned to you appear here.</span>
+              <span className="sm">Scans, new Critical and High findings and findings assigned to you appear here.</span>
             </div>
           )}
         </div>

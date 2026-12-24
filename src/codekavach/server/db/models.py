@@ -160,6 +160,21 @@ class FindingEvent(ServerBase):
     comment: Mapped[str | None] = mapped_column(Text, default=None)
 
 
+class NoticeRow(ServerBase):
+    """Something a scan has to tell its organisation (``server.notices``); one per event."""
+
+    __tablename__ = "notices"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    scan_id: Mapped[str] = mapped_column(ForeignKey("scans.id", ondelete="CASCADE"))
+    tenant_id: Mapped[str | None] = mapped_column(String(40), default=None, index=True)
+    event: Mapped[str] = mapped_column(String(32))
+    count: Mapped[int] = mapped_column(Integer, default=1)
+    at: Mapped[datetime] = mapped_column(default=utcnow)
+
+    __table_args__ = (Index("ux_notices_scan_event", "scan_id", "event", unique=True),)
+
+
 class SettingRow(ServerBase):
     """A server setting (JSON value)."""
 

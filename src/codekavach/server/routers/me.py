@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from codekavach.server import audit
+from codekavach.server import audit, notices
 from codekavach.server.accounts import own_json
 from codekavach.server.auth.dependencies import (
     Principal,
@@ -42,7 +42,7 @@ from codekavach.server.db.models import (
 )
 from codekavach.server.db.tenancy import where_visible
 from codekavach.server.errors import ApiError, not_found
-from codekavach.server.rbac import Permission
+from codekavach.server.rbac import Permission, permitted
 from codekavach.server.routers.admin import token_json
 from codekavach.server.routers.auth import check_password
 from codekavach.server.schemas import (
@@ -57,22 +57,10 @@ from codekavach.server.state import new_id
 router = APIRouter(tags=["me"])
 ReadDep = Depends(require(Permission.read))
 DEFAULT_PREFERENCES: Final[dict[str, Any]] = {
-    "theme": "system",
     "density": "comfortable",
     "reduce_motion": False,
-    "language": "en-GB",
     "time_zone": "Asia/Kolkata",
     "date_format": "long",
-}
-NOTIFICATION_EVENTS: Final = (
-    "scan_completed",
-    "scan_failed",
-    "finding_assigned",
-    "critical_finding",
-    "ledger_verification_failed",
-)
-DEFAULT_NOTIFICATIONS: Final[dict[str, dict[str, bool]]] = {
-    event: {"in_app": True, "email": False} for event in NOTIFICATION_EVENTS
 }
 MAX_TOKENS_PER_USER: Final = 20
 
@@ -80,6 +68,12 @@ MAX_TOKENS_PER_USER: Final = 20
 def _stored(session: Session, user_id: str) -> dict[str, Any]:
     row = session.get(UserPreference, user_id)
     return dict(row.value) if row is not None else {}
+
+
+def _preferences(stored: dict[str, Any]) -> dict[str, Any]:
+    """Every preference there is, as stored or by default; a former one is left out."""
+    chosen = stored.get("preferences", {})
+    return {key: chosen.get(key, default) for key, default in DEFAULT_PREFERENCES.items()}
 
 
 def _store(session: Session, user_id: str, value: dict[str, Any]) -> None:
@@ -188,11 +182,15 @@ def _check_zone(name: str) -> None:
 
 @router.get("/me/notifications")
 def get_notification_settings(principal: PrincipalDep, session: SessionDep) -> dict[str, Any]:
-    """Event to channel switches; stored only, the server sends nothing."""
+    """Which events the bell shows the caller; only those their role may know of are listed."""
     stored = _stored(session, principal.user_id).get("notifications", {})
-    events = {event: {**DEFAULT_NOTIFICATIONS[event], **stored.get(event, {})}
-              for event in NOTIFICATION_EVENTS}  # fmt: skip
-    return {"events": events, "delivery": "stored only; no e-mail or message is sent"}
+    return {
+        "events": {
+            event: {"in_app": bool(stored.get(event, {}).get("in_app", True))}
+            for event, needed in notices.EVENTS.items()
+            if permitted(principal.role, needed)
+        }
+    }
 
 
 @router.patch("/me/notifications")
@@ -200,12 +198,12 @@ def patch_notification_settings(
     body: NotificationsBody, principal: PrincipalDep, session: SessionDep
 ) -> dict[str, Any]:
     """Store the switches of known events and channels."""
-    unknown = sorted(set(body.events) - set(NOTIFICATION_EVENTS))
+    unknown = sorted(set(body.events) - set(notices.EVENTS))
     if unknown:
         raise ApiError(400, "unknown_event", f"unknown notification event {unknown[0]}")
     for switches in body.events.values():
-        if set(switches) - {"in_app", "email"}:
-            raise ApiError(400, "unknown_channel", "channels are in_app and email")
+        if set(switches) - {"in_app"}:
+            raise ApiError(400, "unknown_channel", "the only channel is in_app")
     stored = _stored(session, principal.user_id)
     current = dict(stored.get("notifications", {}))
     for event, switches in body.events.items():
@@ -281,7 +279,7 @@ def _read_at(session: Session, user_id: str) -> datetime | None:
 def notifications(
     session: SessionDep, limit: int = 30, principal: Principal = ReadDep
 ) -> dict[str, Any]:
-    """Recent events of the caller's organisation: finished scans, findings assigned to them."""
+    """Recent events of the caller's organisation: scans, what they found, findings assigned."""
     size = max(1, min(limit, 200))
     projects = where_visible(session, select(Project), Project)
     names = {row.id: row.name for row in session.scalars(projects)}
@@ -289,9 +287,9 @@ def notifications(
     shown = {
         event
         for event, switches in get_notification_settings(principal, session)["events"].items()
-        if switches.get("in_app", True)
+        if switches["in_app"]
     }
-    items: list[dict[str, Any]] = []
+    items = notices.listed(session, shown, names, size)
     finished = select(ScanRow).where(ScanRow.status.in_(["completed", "failed"]))
     scans = session.scalars(
         where_visible(session, finished, ScanRow).order_by(ScanRow.finished_at.desc()).limit(size)
