@@ -25,7 +25,9 @@ machine can read command lines.
   proxy of ``privacy.egress.proxy_url``, what a vendor client needs, and the names in
   ``command_allow_env``. CodeKavach's own variables are never among them;
 * in a process group of its own, which is ended when ``llm.timeout_seconds`` have passed or the
-  output is larger than ``MAX_RESPONSE_BYTES``, and in every case after the answer.
+  output is larger than ``MAX_RESPONSE_BYTES``, in every case after the answer, and when the user
+  interrupts a scan a second time. A process that leaves the group is not reached, and none is when
+  CodeKavach itself is killed.
 
 **What it cannot do.** The program runs with the rights of the user. It can read what that user can
 read and send whatever it likes to any host, and none of that passes the guard or shows in the
@@ -61,6 +63,7 @@ from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models import TrustTier
+from codekavach.core.pipeline.signals import before_hard_exit
 from codekavach.privacy.egress.guard import EgressGuard
 from codekavach.privacy.egress.models import EgressTicket
 from codekavach.privacy.egress.transport import (
@@ -340,6 +343,11 @@ class CommandRunner:
             )
         except OSError:
             raise TransportError("connect") from None
+        with before_hard_exit(lambda: _abandon(process, cwd.parent)):
+            return self._converse(process, prompt)
+
+    def _converse(self, process: "subprocess.Popen[bytes]", prompt: bytes) -> tuple[int, bytes]:
+        """Hand over the prompt and collect the output, within the time and output limits."""
         assert process.stdin is not None and process.stdout is not None  # noqa: S101 - pipes
         writer = threading.Thread(target=_write, args=(process.stdin, prompt), daemon=True)
         reader = _Reader(process.stdout)
@@ -431,6 +439,15 @@ def _end_group(process: "subprocess.Popen[bytes]") -> None:
         _signal_group(process.pid, signal.SIGKILL)
     with contextlib.suppress(subprocess.TimeoutExpired):
         process.wait(timeout=_JOIN_SECONDS)
+
+
+def _abandon(process: "subprocess.Popen[bytes]", workspace: Path) -> None:
+    """End the group at once and delete its directory: CodeKavach itself is about to exit."""
+    if sys.platform == "win32":
+        process.kill()
+    else:
+        _signal_group(process.pid, signal.SIGKILL)
+    shutil.rmtree(workspace, ignore_errors=True)
 
 
 def _signal_group(pid: int, number: int) -> None:

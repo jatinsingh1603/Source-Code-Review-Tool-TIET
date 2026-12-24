@@ -255,7 +255,7 @@ command_allow_env = ["HOUSE_TOOL_TOKEN"]                 # nothing else is passe
 - The program reads the prompt from standard input and prints the JSON object that the prompt describes; a fenced block is accepted. It exits with 0. Any other exit code counts as a failed request (`command_failed`), and what it printed is not shown.
 - No shell reads `command`. `{model}` stands for the model. Do not write a key into it: other users of the machine can read command lines. Pass the key in a variable that `command_allow_env` names.
 - The program starts in an empty private directory, with a private home directory, and sees `PATH`, the locale, the time zone and the variables you name. Variables of CodeKavach (`CODEKAVACH_*`) and the tokens of code hosts are refused there.
-- It is ended, with every process it started, after `llm.timeout_seconds`, when it prints more than 8 MiB, and after it has answered.
+- It is ended, with the processes of its group, after `llm.timeout_seconds`, when it prints more than 8 MiB, after it has answered, and when you interrupt a scan twice. A process that it moves into a session of its own is not reached.
 - A program that is found inside the project under review is not started.
 - Its tier is `public`. If it answers on your own machine or your own server, say so with `trust_tier = "local"` or `"private"`. With `llm.allow_remote = false` only a `local` one is accepted.
 - An organisation policy can forbid the kind with `llm.allowed_kinds`, or lock `llm.allow_command_providers` to false.

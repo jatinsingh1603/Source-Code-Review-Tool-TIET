@@ -5,7 +5,9 @@ process itself: its arguments, variables, working directory, files and standard 
 """
 
 import os
+import signal
 import tempfile
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +19,9 @@ from codekavach.config import Settings
 from codekavach.config.command_clients import CLIENTS
 from codekavach.config.models.llm import PRESETS, ProviderKind
 from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.pipeline.cancel import CancellationToken
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.core.pipeline.signals import cancel_on_signals
 from codekavach.core.store.layout import StateLayout
 from codekavach.llm.providers.probe import _NoOriginals, probe_provider
 from codekavach.llm.providers.registry import build_adapter
@@ -237,6 +241,28 @@ def _ended(pid: int) -> bool:
             return True
         time.sleep(0.1)
     return False
+
+
+def test_a_second_interrupt_leaves_no_command_behind(tmp_path: Path) -> None:
+    """The program is in a group of its own, so the terminal's Ctrl-C does not reach it."""
+    tool = write_command(tmp_path / "bin", "tool", "time.sleep(60)")
+    settings = configured({"command": [str(tool)]}, timeout=50)
+    seen: dict[str, bool] = {}
+
+    def at_exit(_status: int) -> None:
+        (run,) = read_runs(tool.parent)
+        seen["ended"], seen["deleted"] = _ended(run["pid"]), not Path(run["cwd"]).parent.exists()
+
+    with cancel_on_signals(CancellationToken(), hard_exit=at_exit):
+        scan = threading.Thread(target=ask, args=(settings, tmp_path / "state"))
+        scan.start()
+        while not read_runs(tool.parent):
+            time.sleep(0.05)
+        signal.raise_signal(signal.SIGINT)
+        assert seen == {}
+        signal.raise_signal(signal.SIGINT)
+        scan.join(timeout=20)
+    assert seen == {"ended": True, "deleted": True} and not scan.is_alive()
 
 
 def test_a_command_that_does_not_read_its_input_is_not_waited_for(tmp_path: Path) -> None:

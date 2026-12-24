@@ -36,7 +36,7 @@ A program is a different kind of recipient from an HTTP endpoint. It runs with t
 
 **Only the prompt is handed over**, on standard input. The command line, the variables and the client's configuration file are made from the operator's settings, because other users of a machine can read command lines. The program starts without a shell, in an empty private directory outside the project that is deleted afterwards, with a private home directory and a closed list of variables. `command_allow_env` adds names; the variables of CodeKavach itself and the tokens of code hosts are refused there.
 
-**It ends.** The program has a process group of its own. The group is ended after the answer, after `llm.timeout_seconds` and when the output passes 8 MiB. An exit code other than 0 is an error of the provider, and the candidate keeps its deterministic result.
+**It ends.** The program has a process group of its own. The group is ended after the answer, after `llm.timeout_seconds` when the output passes 8 MiB, and when the user interrupts a scan a second time. A process that leaves the group (`setsid`) is not reached, and neither is any when CodeKavach itself is killed. An exit code other than 0 is an error of the provider, and the candidate keeps its deterministic result.
 
 **The tier is `public`** unless the operator writes another, so consent and the strictest floor apply also when the program claims to be local.
 

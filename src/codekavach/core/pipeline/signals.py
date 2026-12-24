@@ -7,7 +7,8 @@ stops at its next check, its outputs are discarded, and the manifest and the che
 written, so the scan is resumable and an interrupted privacy stage leaves nothing a resumed run
 could send without preparing it again (I4). A second signal exits the process at once with status
 130: stage threads that do not cooperate, and their subprocesses, could otherwise keep the
-interpreter alive. Every E04 write is an atomic replace, so the worst outcome is a stray temporary
+interpreter alive. What would live on without the process is ended first (``before_hard_exit``).
+Every E04 write is an atomic replace, so the worst outcome is a stray temporary
 file inside the state directory and a checkpoint left at ``running``, which can be resumed.
 
 The handlers replace Python's default SIGINT handler for the duration of the scan, so
@@ -35,6 +36,22 @@ SECOND_MESSAGE: Final = "Exiting immediately; the scan can be resumed.\n"
 DEFAULT_SIGNALS: Final[tuple[signal.Signals, ...]] = (signal.SIGINT, signal.SIGTERM)
 
 _log = get_logger("codekavach.pipeline.signals")
+_before_exit: dict[int, Callable[[], None]] = {}
+
+
+@contextlib.contextmanager
+def before_hard_exit(clean_up: Callable[[], None]) -> Iterator[None]:
+    """Run ``clean_up`` if the process exits on a second signal while the block is active.
+
+    For what would outlive the process, such as a program in a process group of its own. The call
+    is made from the signal handler, so it must be short and take no lock.
+    """
+    key = id(clean_up)
+    _before_exit[key] = clean_up
+    try:
+        yield
+    finally:
+        _before_exit.pop(key, None)
 
 
 def _write_stderr(message: str) -> None:
@@ -69,6 +86,9 @@ def cancel_on_signals(
             _write_stderr(FIRST_MESSAGE)
             return
         _write_stderr(SECOND_MESSAGE)
+        for clean_up in tuple(_before_exit.values()):
+            with contextlib.suppress(Exception):
+                clean_up()
         hard_exit(HARD_EXIT_STATUS)
 
     previous: dict[signal.Signals, Any] = {}
