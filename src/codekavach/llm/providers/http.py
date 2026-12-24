@@ -38,8 +38,8 @@ from typing import Any, ClassVar, Final
 
 from pydantic import SecretStr
 
+from codekavach import __version__
 from codekavach.config.models.llm import (
-    HEADER_OPTION_PREFIX,
     ProviderKind,
     ProviderSettings,
     ReasoningEffort,
@@ -71,6 +71,9 @@ TOOL_INSTRUCTION: Final = (
 SCHEMA_INSTRUCTION: Final = (
     "Answer with exactly one JSON object and nothing else. It must match this JSON Schema:"
 )
+# Every request says which program sends it. A provider that accepts only its own list of clients
+# has to add this one; CodeKavach never sends the name of another program.
+USER_AGENT: Final = f"codekavach/{__version__}"
 DEFAULT_ANSWER_TOKENS: Final = 1500  # for a task that does not say how much room it needs
 _LIMIT_FIELDS: Final = frozenset({"max_tokens", "max_completion_tokens"})
 
@@ -155,11 +158,6 @@ class HttpProvider:
         self._key = api_key
         options = settings.options
         self._options = options
-        self._extra_headers = {
-            name[len(HEADER_OPTION_PREFIX) :].lower(): str(value)
-            for name, value in options.items()
-            if name.startswith(HEADER_OPTION_PREFIX)
-        }
         wanted = request or RequestSettings.resolve(settings)
         if wanted.reasoning_effort is not None and wanted.reasoning_effort not in self.efforts:
             raise ProviderError(f"reasoning_effort_not_supported {wanted.reasoning_effort}")
@@ -232,7 +230,7 @@ class HttpProvider:
             return {
                 "content-type": "application/json",
                 "accept": "application/json",
-                **self._extra_headers,
+                "user-agent": USER_AGENT,
                 **self.auth_headers("POST", url, body),
             }
 

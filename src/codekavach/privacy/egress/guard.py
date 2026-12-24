@@ -452,6 +452,8 @@ class EgressGuard:
     def _provider_permitted(provider: ProviderSettings, settings: Settings) -> bool:
         if not settings.llm.enabled or not provider.enabled:
             return False
+        if not settings.llm.permits_command(provider):
+            return False
         if provider.is_remote and not settings.llm.allow_remote:
             return False
         if settings.llm.require_zero_retention and not provider.retains_nothing:

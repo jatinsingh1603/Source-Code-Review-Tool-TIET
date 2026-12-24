@@ -137,7 +137,7 @@ def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: N
     assert "keeps requests and answers for up to 30 days" in rows["primary"]["retention_note"]
     gateway = rows["agentrouter"]
     assert (gateway["terms"]["aggregator"], gateway["terms"]["verified"]) == (True, False)
-    assert "Codex CLI" in gateway["retention_note"]
+    assert "answers only the clients on its own list" in gateway["retention_note"]
     assert (rows["mock"]["default"], rows["mock"]["credential"]) == (False, "not-required")
     assert (rows["lab"]["locality"], rows["lab"]["adapter"]) == ("local", "missing")
     assert rows["lab"]["capabilities"] is None

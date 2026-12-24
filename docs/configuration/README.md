@@ -209,6 +209,7 @@ What is refused, and why:
 - Plain `http` to a host outside your machine or private network is refused unless the provider sets `allow_insecure_http` (CK-CFG-034). The setting alone is not enough: the host must also be on the allow-list, `trust_tier` must be written out as `private` or `local`, and the name must resolve to private addresses only ([ADR-0012](../adr/0012-provider-endpoints-and-plain-http.md)).
 - A named default provider whose host is not on `privacy.egress.provider_host_allowlist` is CK-CFG-034, and the message names the host to add.
 - A remote provider while `llm.allow_remote` is false is CK-CFG-031, and so is a named hosted provider not declared `zero_retention` while `llm.require_zero_retention` is true (`test_031_hosted_provider_without_zero_retention`); with `auto`, such providers are skipped and the run falls back to `mock` with reason `zero_retention_required` (`test_a_hosted_provider_without_zero_retention_is_skipped`). A project file cannot switch `require_zero_retention` off (`tests/unit/config/test_trust_tighten_only.py`). And a remote default provider at privacy level L0 is CK-CFG-032.
+- A provider of kind `cli-bridge` runs a program, and is refused with CK-CFG-031 until `llm.allow_command_providers` is true (`test_naming_a_command_without_the_switch_is_a_configuration_error`); `auto` passes it over with reason `command_providers_not_allowed`. The switch is restricted and tighten-only, and a project file can neither set it nor name a command ([guide](../guide/providers.md#a-provider-that-is-a-command)).
 
 For a hosted provider with no explicit `api_key`, the loader tries the conventional variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `AZURE_OPENAI_API_KEY`).
 
@@ -280,7 +281,7 @@ There is no setting that turns off the egress guard, the ledger or redaction, an
 
 In CI and pull-request scans the project file is written by whoever opened the pull request, so it is only partly trusted. Two rules follow.
 
-**It may tighten privacy but not loosen it.** A project file that lowers `privacy.level`, switches on `llm.allow_remote` or otherwise loosens a tighten-only key is refused (CK-CFG-041). The keys marked "tighten-only" in the reference are the ones concerned.
+**It may tighten privacy but not loosen it.** A project file that lowers `privacy.level`, switches on `llm.allow_remote` or `llm.allow_command_providers`, or otherwise loosens a tighten-only key is refused (CK-CFG-041). The keys marked "tighten-only" in the reference are the ones concerned.
 
 **An untrusted project may not set what decides where code goes, what runs or what the analysis can see.** Providers, endpoints, secret references, executable paths, plugin allow-lists and integration targets are among the keys marked "restricted" in the reference. So are the built-in analysers (`engines.native.*`), their rule packs (`engines.rule_packs`), `sca.enabled`, `sca.min_severity`, the whole `[taint]` section and `[privacy.literals]`: a repository that could empty the rule packs, set `taint.unknown_callee = "block"` or a very low limit could hide its own flaws from the review. An untrusted project file that sets one is refused (CK-CFG-040):
 

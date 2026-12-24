@@ -171,6 +171,12 @@ def _provider_of(settings: Settings) -> tuple[str, ProviderSettings]:
     provider_id, provider = settings.llm.selected_provider()
     if not provider.enabled:
         raise EvaluationError(f"provider '{provider_id}' is disabled", code="provider_disabled")
+    if not settings.llm.permits_command(provider):
+        raise PrivacyRefusal(
+            f"provider '{provider_id}' runs a command, and command providers are not allowed",
+            code="command_providers_not_allowed",
+            hint="set llm.allow_command_providers = true in your user configuration",
+        )
     if provider.is_remote and not settings.llm.allow_remote:
         raise PrivacyRefusal(
             f"provider '{provider_id}' is remote and remote providers are not allowed in this run",

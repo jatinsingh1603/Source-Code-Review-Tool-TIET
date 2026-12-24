@@ -15,12 +15,16 @@ from typing import Final
 
 MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
+CLIENT_NOT_ACCEPTED: Final = "client_not_accepted"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
 
 _NO_PROVIDER: Final = "no provider is configured and enabled"
 _FALLBACK_REASONS: Final[Mapping[str, str]] = MappingProxyType(
     {
+        "command_providers_not_allowed": (
+            "{ids} runs a command, which llm.allow_command_providers does not permit"
+        ),
         "remote_not_allowed": "{ids} may not be used while llm.allow_remote is false",
         "zero_retention_required": (
             "{ids} is not declared zero_retention, which llm.require_zero_retention demands"
@@ -73,6 +77,17 @@ def model_not_available(provider_id: str, model: str) -> Notice:
         MODEL_NOT_AVAILABLE,
         f"Provider {provider_id} does not offer the model {model} to this key. Set "
         f"llm.providers.{provider_id}.model, or --model for one run, to a model it offers.",
+    )
+
+
+def client_not_accepted(provider_id: str) -> Notice:
+    """The provider serves only the client programs on its own list, and this is not one."""
+    return Notice(
+        CLIENT_NOT_ACCEPTED,
+        f"Provider {provider_id} does not accept requests from CodeKavach: it serves only the "
+        "client programs it has approved, and the key is not the cause. Ask its support to allow "
+        "the client codekavach for your account, or use a client it accepts through a command "
+        "provider (docs/guide/providers.md).",
     )
 
 

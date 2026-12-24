@@ -21,6 +21,7 @@ from tests.support.config import ConfigSandbox, to_toml
 DOCUMENTED = (
     "llm.providers.**",
     "llm.defence.**",
+    "llm.allow_command_providers",
     "llm.require_zero_retention",
     "llm.provider_terms_file",
     "engines.options.*.executable",

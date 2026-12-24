@@ -413,7 +413,6 @@ def test_the_header_allow_list_is_closed_and_an_extra_header_is_refused() -> Non
         "content-type",
         "accept",
         "user-agent",
-        "originator",
         "x-goog-api-key",
         "x-amz-date",
         "x-amz-content-sha256",

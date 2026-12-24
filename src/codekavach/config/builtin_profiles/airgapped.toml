@@ -5,6 +5,7 @@ min_level = "L0"
 
 [llm]
 allow_remote = false
+allow_command_providers = false
 default_provider = "auto"
 cache = true
 

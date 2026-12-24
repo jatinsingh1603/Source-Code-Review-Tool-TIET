@@ -97,13 +97,14 @@ class TermsDocument(_Entry):
     @model_validator(mode="before")
     @classmethod
     def _follow_references(cls, value: Any) -> Any:
-        """``{same_as: <kind>}`` in ``presets`` stands for the entry of that kind."""
+        """``{same_as: <name>}`` in ``presets`` stands for the entry of that kind or preset."""
         if not isinstance(value, dict) or not isinstance(value.get("presets"), dict):
             return value
         kinds = value.get("kinds")
         kinds = kinds if isinstance(kinds, dict) else {}
+        known = {**value["presets"], **kinds}
         presets = {
-            name: kinds.get(str(entry["same_as"]), entry)
+            name: known.get(str(entry["same_as"]), entry)
             if isinstance(entry, dict) and set(entry) == {"same_as"}
             else entry
             for name, entry in value["presets"].items()
@@ -211,6 +212,12 @@ def terms_of(
     return None
 
 
+_OWN_TIERS: Final = frozenset({TrustTier.LOCAL, TrustTier.PRIVATE})
+# Part of the consent question, the list of providers, the attestation and the report (ADR-0019).
+RUNS_A_COMMAND: Final = (
+    "CodeKavach runs a command on this machine for this provider: the prompts it gives the command "
+    "are checked and recorded, but it cannot see or limit what that command sends, or to whom"
+)
 _TRAINING: Final = {
     "no": "it does not train on them without your permission",
     "depends": "whether it trains on them depends on the service and your settings",
@@ -245,7 +252,18 @@ def _facts(terms: ProviderTerms) -> list[str]:
 
 
 def _describe(provider: ProviderSettings, terms: ProviderTerms | None) -> list[str]:
-    host = provider.host or "this provider"
+    if provider.kind is not ProviderKind.CLI_BRIDGE:
+        return _describe_recipient(provider, terms)
+    if provider.host is None and provider.trust_tier in _OWN_TIERS and not _third_party(terms):
+        where = "this machine" if provider.trust_tier is TrustTier.LOCAL else "your own server"
+        declared = f"Your trust tier declares that it sends to {where}: what is kept is set there"
+        return [RUNS_A_COMMAND, declared]
+    return [RUNS_A_COMMAND, *_describe_recipient(provider, terms)]
+
+
+def _describe_recipient(provider: ProviderSettings, terms: ProviderTerms | None) -> list[str]:
+    command = provider.kind is ProviderKind.CLI_BRIDGE
+    host = provider.host or ("whoever the command sends to" if command else "this provider")
     if provider.kind in _OFFLINE:
         return ["Answers on this machine; nothing is sent to a provider"]
     sentences = []
@@ -342,7 +360,8 @@ def recorded_tier(provider_id: str, settings: Settings) -> TrustTier:
 def recipient_of(provider_id: str, settings: Settings) -> str | None:
     """Who received the payloads of a scan by ``provider_id``, for its attestation and report.
 
-    ``None`` when they stayed on this machine.
+    ``None`` when they stayed on this machine. A command is always described, because where its
+    payloads went is only what the operator says.
     """
     provider = recorded_provider(provider_id, settings)
     if provider is None:
@@ -354,7 +373,8 @@ def recipient_of(provider_id: str, settings: Settings) -> str | None:
         text, facts = describe_provider(provider_id, provider, settings)
     except ConfigError:  # the file was valid when the settings were loaded
         return f"{NOT_VERIFIED}: the file named by {TERMS_FILE_KEY} cannot be used."
-    return text if provider.is_remote or facts["verified"] is not None else None
+    said = provider.is_remote or provider.kind is ProviderKind.CLI_BRIDGE
+    return text if said or facts["verified"] is not None else None
 
 
 def retention_basis(provider_id: str, settings: Settings) -> RetentionBasis:

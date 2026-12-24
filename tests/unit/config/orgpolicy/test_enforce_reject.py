@@ -131,7 +131,7 @@ def test_remote_provider_without_base_url() -> None:
     # no endpoint at all: there is no host to check
     bridge = data(llm={"providers": {"a": {"kind": "cli-bridge", "model": "m", "command": ["x"]}}})
     [violation] = check_policy(bridge, rule_policy)
-    assert "set base_url explicitly so that the host can be checked" in violation.message
+    assert "it runs a command, which names no host that can be checked" in violation.message
 
 
 def test_a_trust_tier_does_not_exempt_a_host_from_the_policy() -> None:

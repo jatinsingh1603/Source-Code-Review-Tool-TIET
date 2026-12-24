@@ -1256,6 +1256,13 @@
       "additionalProperties": false,
       "description": "How findings are sent to language models, and which ones.",
       "properties": {
+        "allow_command_providers": {
+          "default": false,
+          "description": "Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only.",
+          "title": "Allow Command Providers",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "allow_remote": {
           "default": true,
           "description": "False forbids every provider that is remote.",
@@ -2304,8 +2311,17 @@
             }
           ],
           "default": null,
-          "description": "Command line of the local CLI to run (cli-bridge).",
+          "description": "Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then one string per argument; {model} stands for the model. No shell reads it.",
           "title": "Command",
+          "x-ck-restricted": true
+        },
+        "command_allow_env": {
+          "description": "Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of code hosts are refused.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Command Allow Env",
+          "type": "array",
           "x-ck-restricted": true
         },
         "enabled": {

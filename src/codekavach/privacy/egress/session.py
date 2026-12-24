@@ -17,7 +17,9 @@ For every request the session does, in this order:
    failure as ``failed``, both pointing back at the ``sent`` entry.
 
 Only ``codekavach.privacy.egress.transport`` opens a connection (I1); this module never imports a
-network library.
+network library. A provider of kind ``cli-bridge`` is not reached over a connection but by running
+the operator's command (``codekavach.privacy.egress.command``), after the same guard, ticket and
+ledger entry.
 
 **Concurrent dispatch.** ``dispatch`` may be called from several threads (the review stage sends
 several candidates at once). The guard evaluation, every ledger append and the transport's ticket
@@ -39,6 +41,7 @@ from types import TracebackType
 from typing import Any, Final, Literal, Protocol, Self
 
 from codekavach.config import Settings
+from codekavach.config.models.llm import ProviderKind
 from codekavach.config.provider_terms import retention_basis
 from codekavach.core.log import get_logger
 from codekavach.core.models.egress import TokenCounts
@@ -46,6 +49,7 @@ from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
 from codekavach.privacy.egress.models import EgressBlocked, EgressMeta, EgressTicket
@@ -53,6 +57,7 @@ from codekavach.privacy.egress.scanners import register_default_scanners, releas
 from codekavach.privacy.egress.transport import (
     DryRunTransport,
     OutboundRequest,
+    OutboundResponse,
     Transport,
     TransportError,
 )
@@ -120,7 +125,10 @@ class EgressSession:
         disclosure: ScanDisclosure | None = None,
         policy: Mapping[str, tuple[str, str]] | None = None,
         over_budget: Collection[str] = (),
+        project_root: Path | None = None,
     ) -> None:
+        # the code under review: a command provider runs outside it and is not looked up in it
+        self._project_root = project_root
         # candidates the prepare stage found over an exposure budget: blocked and ledgered here
         self._over_budget = frozenset(over_budget)
         # candidate id -> (policy hash, path-free rule key), recorded on every entry (E25-03)
@@ -139,6 +147,7 @@ class EgressSession:
         self._guard: EgressGuard | None = None
         self._ledger: LedgerWriter | None = None
         self._transport: Transport | DryRunTransport | None = None
+        self._commands: CommandRunner | None = None
         self._registry: ScannerRegistry | None = None
         self._lock = threading.Lock()
 
@@ -158,6 +167,9 @@ class EgressSession:
             self._registry = registry
             self._guard = EgressGuard(registry)
             warm(registry, self._vault, self._settings)
+            self._commands = CommandRunner(
+                self._guard, self._settings, lock=self._lock, project_root=self._project_root
+            )
             if self._dry_run:
                 self._transport = DryRunTransport(self._guard, self._settings)
             else:
@@ -265,14 +277,14 @@ class EgressSession:
         ticket = decision.ticket
         if self._dry_run:
             with self._lock:
-                return self._dry(transport, guard, request, ticket, respond, ledger, draft, payload)
+                return self._dry(
+                    transport, guard, request, ticket, respond, ledger, draft, payload, model
+                )
         with self._lock:
             sent = ledger.append(draft(EgressOutcome.SENT), text)
         try:
             if respond is None:
-                if not isinstance(transport, Transport):
-                    raise RuntimeError("the transport is not open")
-                response = transport.send(request, ticket, payload_text=text.expose())
+                response = self._exchange(request, ticket, text.expose(), model)
                 status, body, headers = response.status, response.body, response.headers
             else:
                 with self._lock:
@@ -304,6 +316,22 @@ class EgressSession:
         return Dispatch(
             "answered", status=status, body=body, headers=dict(headers), ledger_seq=sent.seq
         )
+
+    def _runs_command(self, provider_id: str) -> bool:
+        provider = self._settings.llm.providers.get(provider_id)
+        return provider is not None and provider.kind is ProviderKind.CLI_BRIDGE
+
+    def _exchange(
+        self, request: OutboundRequest, ticket: EgressTicket, payload_text: str, model: str
+    ) -> OutboundResponse:
+        """Send over the transport, or run the command of a ``cli-bridge`` provider."""
+        if self._runs_command(ticket.provider):
+            if self._commands is None:
+                raise RuntimeError("the egress session is not open")
+            return self._commands.send(request, ticket, model=model, payload_text=payload_text)
+        if not isinstance(self._transport, Transport):
+            raise RuntimeError("the transport is not open")
+        return self._transport.send(request, ticket, payload_text=payload_text)
 
     def _governed(self, payload: SanitisedPayload) -> dict[str, str | None]:
         """The policy hash and rule key recorded for ``payload``'s candidate, if any."""
@@ -337,9 +365,18 @@ class EgressSession:
         ledger: LedgerWriter,
         draft: Callable[..., EgressDraft],
         payload: SanitisedPayload,
+        model: str,
     ) -> Dispatch:
         try:
-            if respond is None:
+            if (
+                respond is None
+                and self._commands is not None
+                and self._runs_command(ticket.provider)
+            ):
+                self._commands.check(
+                    request, ticket, model=model, payload_text=payload.text.expose()
+                )
+            elif respond is None:
                 transport.send(request, ticket, payload_text=payload.text.expose())
             else:
                 guard.redeem(

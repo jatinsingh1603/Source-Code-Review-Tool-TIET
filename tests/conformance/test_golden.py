@@ -22,6 +22,7 @@ from tests.conformance.support import (
     AWS_ENV,
     SYNTHETIC_KEY,
     envelope,
+    http_kinds,
     offline_kinds,
     provider_settings,
     registered_kinds,
@@ -36,6 +37,7 @@ pytestmark = pytest.mark.conformance
 GOLDEN = Path(__file__).resolve().parent / "golden"
 TASK = TriageTask()
 NETWORK_KINDS = [kind for kind in registered_kinds() if kind not in offline_kinds()]
+HTTP_KINDS = http_kinds()
 BOUNDARY = re.compile(r"=====CK-[0-9a-f]+=====")
 
 
@@ -57,7 +59,8 @@ def body_of(request: PreparedRequest) -> str:
 @pytest.mark.parametrize("kind", NETWORK_KINDS)
 def test_the_request_body_is_unchanged(kind: str) -> None:
     request = adapter(kind).prepare(TASK, probe_payload())
-    assert_matches_golden(body_of(request) + "\n", GOLDEN / f"{kind}.json")
+    suffix = "json" if kind in HTTP_KINDS else "txt"  # a command reads the prompt as text
+    assert_matches_golden(body_of(request) + "\n", GOLDEN / f"{kind}.{suffix}")
 
 
 def _strings(value: object) -> list[str]:
@@ -79,7 +82,8 @@ WORDS = st.text(alphabet="abcdefgh_ ()=\"'\\\n\t{}", min_size=1, max_size=60)
 def test_the_body_is_json_and_holds_the_payload_exactly_once(kind: str, extra: str) -> None:
     text = f"def fn_1(var_1):\n    # marker-{extra}-end\n    var_2 = var_1\n    return var_2\n"
     request = adapter(kind).prepare(TASK, make_payload(text=SanitisedText(text)))
-    document = json.loads(request.body.decode("utf-8"))
+    body = request.body.decode("utf-8")
+    document = json.loads(body) if kind in HTTP_KINDS else body
     assert sum(s.count(text.rstrip("\n")) for s in _strings(document)) == 1
 
 
@@ -106,6 +110,7 @@ EMPTY: dict[str, dict[str, object]] = {
     "gemini-generate-content": {"candidates": []},
     "bedrock-converse": {"output": {"message": {"content": []}}},
     "ollama-chat": {"message": {"role": "assistant", "content": ""}},
+    "subprocess": {"content": ""},
 }
 
 
@@ -123,7 +128,7 @@ def test_an_unusable_answer_is_a_parse_error(kind: str, case: str) -> None:
         adapter(kind).parse(RawResponse(200, body))
 
 
-@pytest.mark.parametrize("kind", [k for k in NETWORK_KINDS if k not in {"bedrock", "ollama"}])
+@pytest.mark.parametrize("kind", [k for k in HTTP_KINDS if k not in {"bedrock", "ollama"}])
 def test_the_key_appears_in_exactly_one_header(kind: str) -> None:
     request = adapter(kind).prepare(TASK, probe_payload())
     secret = SYNTHETIC_KEY.get_secret_value()

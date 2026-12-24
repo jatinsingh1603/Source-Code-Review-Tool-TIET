@@ -156,6 +156,7 @@ def request_model_summary(
     consent: "ConsentDecision | None",
     dry_run: bool = False,
     within_scan: bool = False,
+    project_root: Path | None = None,
 ) -> ModelSummary:
     """Ask the summarise task about the code-free facts of ``summary``; never raises.
 
@@ -186,6 +187,7 @@ def request_model_summary(
             consent=consent,
             dry_run=dry_run,
             within_scan=within_scan,
+            project_root=project_root,
         )
     except Exception:  # noqa: BLE001 - a narrative problem is a fallback, not a failed report
         _log.warning("narrative_summary_failed", reason_code=SUMMARY_FAILED)

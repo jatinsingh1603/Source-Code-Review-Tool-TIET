@@ -85,6 +85,7 @@
     }
   },
   "llm": {
+    "allow_command_providers": false,
     "allow_remote": false,
     "budget": {
       "max_cost_usd": null,
@@ -135,6 +136,7 @@
         "base_url": null,
         "cassette_dir": null,
         "command": null,
+        "command_allow_env": [],
         "enabled": true,
         "kind": "mock",
         "model": null,

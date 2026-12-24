@@ -70,7 +70,8 @@ def provider_settings(draw: st.DrawFn) -> dict[str, Any]:
         data["command"] = ["bridge", "--stdio"]
     if kind is ProviderKind.VERTEX:
         data["options"] = {"project": "synthetic-project", "location": "europe-west4"}
-    if draw(st.booleans()) and kind not in (ProviderKind.MOCK, ProviderKind.REPLAY):
+    without_key = (ProviderKind.MOCK, ProviderKind.REPLAY, ProviderKind.CLI_BRIDGE)
+    if draw(st.booleans()) and kind not in without_key:
         data["api_key"] = draw(secret_refs())
     data["enabled"] = draw(st.booleans())
     return data

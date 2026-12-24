@@ -90,6 +90,7 @@ azure-openai = "codekavach.llm.providers.registry:azure_openai_spec"
 ollama = "codekavach.llm.providers.registry:ollama_spec"
 openai-compatible = "codekavach.llm.providers.registry:openai_compatible_spec"
 litellm = "codekavach.llm.providers.registry:litellm_spec"
+cli-bridge = "codekavach.llm.providers.registry:cli_bridge_spec"
 mock = "codekavach.llm.providers.registry:mock_spec"
 replay = "codekavach.llm.providers.registry:replay_spec"
 vertex = "codekavach.llm.providers.registry:vertex_spec"
@@ -357,9 +358,6 @@ ignore = [
 # Project tooling is outside the codekavach package that ADR-0003 governs; these are the only
 # tools files with the exemption (tests/process/test_status_report.py).
 "tools/status_report.py" = ["TID251"]
-# Maintainer-only live check of the review tasks against AgentRouter with a synthetic, already
-# pseudonymised snippet; never run by CI or shipped in the wheel. Scans use the egress transport.
-"tools/llm_live_check.py" = ["TID251"]
 # E19-01: the one allow-listed, non-LLM outbound path (public advisory data only), see the module docstring.
 "src/codekavach/analysis/sca/mirror.py" = ["TID251"]
 # E36-01: the allow-listed dataset fetch (ADR-0003-exception-dataset-fetch.md), pull only.

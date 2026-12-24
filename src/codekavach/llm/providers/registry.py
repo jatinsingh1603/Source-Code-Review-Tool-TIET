@@ -28,6 +28,7 @@ from codekavach.config.models.llm import LLMSettings, ProviderKind, ProviderSett
 from codekavach.llm.providers.anthropic_api import AnthropicProvider
 from codekavach.llm.providers.base import LLMProvider, ProviderCapabilities, ProviderError
 from codekavach.llm.providers.bedrock import BedrockProvider
+from codekavach.llm.providers.cli_bridge import CliBridgeProvider
 from codekavach.llm.providers.gemini_api import GeminiProvider, VertexProvider
 from codekavach.llm.providers.http import HttpProvider, choose_strategy
 from codekavach.llm.providers.mock import MockProvider
@@ -62,7 +63,7 @@ class ProviderMetadata:
     wire_format: str
     local: bool
     needs_key: bool
-    verification: str  # live | offline | unavailable
+    verification: str  # live | offline
 
 
 _METADATA: Final[Mapping[ProviderKind, ProviderMetadata]] = MappingProxyType(
@@ -95,7 +96,7 @@ _METADATA: Final[Mapping[ProviderKind, ProviderMetadata]] = MappingProxyType(
             "litellm", "LiteLLM proxy", "openai-chat", False, False, "offline"
         ),
         ProviderKind.CLI_BRIDGE: ProviderMetadata(
-            "cli-bridge", "Local CLI bridge", "subprocess", True, False, "unavailable",
+            "cli-bridge", "Command line bridge", "subprocess", False, False, "offline",
         ),
         ProviderKind.MOCK: ProviderMetadata(
             "mock", "Mock (offline)", "none", True, False, "offline"
@@ -199,6 +200,12 @@ def _offline(cls: Any) -> Builder:
     return build
 
 
+def _bridge(
+    provider_id: str, settings: ProviderSettings, key: Any, request: RequestSettings
+) -> LLMProvider:
+    return CliBridgeProvider(provider_id, settings, api_key=key, request=request)
+
+
 openai_spec = _spec(ProviderKind.OPENAI, OpenAIResponsesProvider.capabilities, _openai)
 openai_compatible_spec = _spec(
     ProviderKind.OPENAI_COMPATIBLE,
@@ -225,6 +232,7 @@ gemini_spec = _spec(ProviderKind.GEMINI, GeminiProvider.capabilities, _http(Gemi
 vertex_spec = _spec(ProviderKind.VERTEX, VertexProvider.capabilities, _http(VertexProvider))
 bedrock_spec = _spec(ProviderKind.BEDROCK, BedrockProvider.capabilities, _http(BedrockProvider))
 ollama_spec = _spec(ProviderKind.OLLAMA, OllamaProvider.capabilities, _http(OllamaProvider))
+cli_bridge_spec = _spec(ProviderKind.CLI_BRIDGE, CliBridgeProvider.capabilities, _bridge)
 mock_spec = _spec(ProviderKind.MOCK, MockProvider.capabilities, _offline(MockProvider))
 replay_spec = _spec(ProviderKind.REPLAY, ReplayProvider.capabilities, _offline(ReplayProvider))
 
@@ -238,6 +246,7 @@ BUILTIN_SPECS: Final = (
     ollama_spec,
     openai_compatible_spec,
     litellm_spec,
+    cli_bridge_spec,
     mock_spec,
     replay_spec,
     vertex_spec,

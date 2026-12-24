@@ -40,7 +40,8 @@ A hosted provider receives prepared payloads. What it keeps, whether it trains o
 
 | Id | Kind | Key variable | Notes |
 |----|------|--------------|-------|
-| `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | An intermediary; read [Using AgentRouter](#using-agentrouter) first. Preset: base URL `https://agentrouter.org/v1`, model `gpt-5.6-sol`, Responses wire format. |
+| `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | An intermediary; read [Using AgentRouter](#using-agentrouter) first. Preset: base URL `https://agentrouter.org/v1`, model `deepseek-v4.1-flash`, Responses wire format. |
+| `agentrouter_claude`, `agentrouter_codex` | A command | `CODEKAVACH_AGENTROUTER_API_KEY` | AgentRouter through the Claude Code or Codex CLI that you installed; off until `llm.allow_command_providers` is set. |
 | `openai` | OpenAI | `OPENAI_API_KEY` | Responses API; `options.wire_api = "chat"` uses Chat Completions. |
 | `anthropic` | Anthropic Messages API | `ANTHROPIC_API_KEY` | Some models need 30-day retention; see [models and retention](#anthropic-models-and-retention). |
 | `gemini`, `vertex` | Google | `GEMINI_API_KEY` / Vertex credentials | |
@@ -63,9 +64,20 @@ Three things to settle before you use it for client code:
 
 - **It is an additional data processor.** AgentRouter is a gateway, not the vendor of the model. It receives every payload, and so does the vendor behind it. Your client's agreement must cover both.
 - **Its terms are not verified.** Nobody in this project has read AgentRouter's retention and training terms, so CodeKavach states none. The recorded conformance answer of the gateway said `store: true` although the request asked for `store: false`; when an answer says so, the scan [warns about it](#notices-about-the-model-review).
-- **The preset identifies itself as another client.** It sends the client identification headers of the Codex CLI (`user-agent: codex_cli_rs/0.50.0` and `originator: codex_cli_rs`), because the gateway refuses other clients. Confirm with the operator of the gateway that this is permitted for your account. No other provider or preset sends such headers, and the preset does not send them to another host when you change its `base_url`.
+- **It decides which clients it answers.** CodeKavach identifies itself as `codekavach/<version>` to every provider and never as another program. AgentRouter answers only the clients on its own list; when it refuses, the reason is `client_not_accepted`. Then either ask AgentRouter's support to accept CodeKavach for your account, or use one of its documented clients, below.
 
-The model of the preset is not offered to every key. When the gateway says that it is not, the error names the setting: `llm.providers.agentrouter.model`, or `--model` for one run.
+The model of the preset is `deepseek-v4.1-flash`. The gateway decides which models a key may use, and its list changes. When it answers that a model is not offered, the error names the setting to change: `llm.providers.agentrouter.model`, or `--model` for one run.
+
+**Through Claude Code or the Codex CLI.** AgentRouter documents both ([Claude Code](https://agentrouter.org/docs/claude-code.html), [Codex](https://agentrouter.org/docs/codex.html)). Install one, read [what running a command means](#a-provider-that-is-a-command) and AgentRouter's [terms](https://agentrouter.org/docs/terms.html), which name the service as one for individual developers, and then:
+
+```console
+$ export CODEKAVACH_AGENTROUTER_API_KEY=...
+$ export CODEKAVACH_LLM__ALLOW_COMMAND_PROVIDERS=true
+$ codekavach providers test agentrouter_claude         # or agentrouter_codex
+$ codekavach scan ./myproject --provider agentrouter_claude --privacy-level L3 --accept-egress
+```
+
+The published container image contains neither client.
 
 In the dashboard choose `agentrouter` in the scan wizard. The answer is requested as structured output, so that the verdict is parsed rather than scraped. An unset key makes the provider show as not configured, and a scan with it fails before anything is sent.
 
@@ -162,6 +174,57 @@ Every address the host name resolves to must be loopback or private (10/8, 172.1
 
 A `private` provider is still remote: it needs consent, and its minimum privacy level is that of the private tier. Use `local` only when the server is on the same machine as CodeKavach. Over HTTPS too, a `local` provider that is not at a loopback address must be on the allow-list, and its name must resolve to loopback or private addresses only.
 
+### A provider that is a command
+
+Kind `cli-bridge` runs a program on your machine and takes its answer from what it prints. Use it when a model can be reached only through a command line tool.
+
+> **CodeKavach cannot see or limit what such a program sends, or to whom.** It gives the program a prompt that has passed the egress guard and is recorded in the ledger. The program then runs with your rights and may open connections of its own. The question that asks for consent, `providers list`, the privacy attestation and the report say so. That is why the kind is off until you switch it on ([ADR-0019](../adr/0019-command-line-providers-are-off-by-default.md)).
+
+**Check the terms first.** The vendor of a tool, a subscription or a gateway may forbid that another program drives the tool, or that a client's code is sent through a personal account. CodeKavach cannot know that. By setting the switch you state that you have checked.
+
+In your user configuration, or in a file outside the project that you pass with `--config` (an untrusted project file may neither set the switch nor name a command):
+
+```toml
+[llm]
+allow_command_providers = true
+default_provider = "house_tool"
+
+[llm.providers.house_tool]
+kind = "cli-bridge"
+model = "house-model-1"
+command = ["/opt/house/bin/ask", "--model", "{model}"]   # an absolute path, or a name on PATH
+command_allow_env = ["HOUSE_TOOL_TOKEN"]                 # nothing else is passed on
+```
+
+- The program reads the prompt from standard input and prints the JSON object that the prompt describes; a fenced block is accepted. It exits with 0. Any other exit code counts as a failed request (`command_failed`), and what it printed is not shown.
+- No shell reads `command`. `{model}` stands for the model. Do not write a key into it: other users of the machine can read command lines. Pass the key in a variable that `command_allow_env` names.
+- The program starts in an empty private directory, with a private home directory, and sees `PATH`, the locale, the time zone and the variables you name. Variables of CodeKavach (`CODEKAVACH_*`) and the tokens of code hosts are refused there.
+- It is ended, with every process it started, after `llm.timeout_seconds`, when it prints more than 8 MiB, and after it has answered.
+- A program that is found inside the project under review is not started.
+- Its tier is `public`. If it answers on your own machine or your own server, say so with `trust_tier = "local"` or `"private"`. With `llm.allow_remote = false` only a `local` one is accepted.
+- An organisation policy can forbid the kind with `llm.allowed_kinds`, or lock `llm.allow_command_providers` to false.
+
+`codekavach providers test house_tool` sends the fixed test prompt through it.
+
+**Claude Code and the Codex CLI.** `options.client = "claude-code"` or `"codex"` runs the client you installed, against the `base_url` and `api_key` of the entry. CodeKavach chooses the arguments: tools, project files, plugins, hooks, memory and saved sessions are switched off, and your own settings of that client are not read.
+
+```toml
+[llm.providers.claude_code]
+kind = "cli-bridge"
+model = "claude-sonnet-5-6"
+command = ["claude"]
+base_url = "https://api.anthropic.com"
+api_key = "env:ANTHROPIC_API_KEY"
+options = { client = "claude-code", reasoning_effort = "medium" }
+```
+
+What differs from a provider that CodeKavach talks to itself:
+
+- The client adds text of its own to the request, which the ledger does not show. Claude Code adds its name, the operating system, the path of the empty directory and the date.
+- When an answer is cut off, Claude Code asks up to three more times by itself. `llm.budget.max_requests` counts that as one request.
+- The Codex CLI takes no output limit, so `max_output_tokens` is refused for it.
+- The switches were checked with Claude Code 2.1.357 and Codex 0.180.0. Run `providers test` after you update a client.
+
 ### Request settings
 
 These keys may stand in `[llm]` for every provider, or in the `options` table of one provider, which wins:
@@ -218,17 +281,18 @@ The estimate printed before the first request is an upper figure for the request
 | `llm_prompt_too_large` | The prompt does not fit the context window. It was not sent, or the provider refused it for its length. | Set `context_window` to the model's real window, or use a model with a larger one. |
 | `llm_refused` | The model, or a content filter in front of it, declined. | Use another model for this code. Claude models apply safeguards of their own to security topics: finding vulnerabilities in source code is allowed, but an ordinary review can be declined. Anthropic's [Cyber Verification Program](https://support.claude.com/en/articles/14604842) is for organisations whose work this blocks. If you pinned `llm.prompt_version`, remove the pin: older prompts ask for the model's reasoning, which current Claude models may decline. |
 | `llm_output_invalid` | The answer did not match the schema, also when asked again. | Use a model with structured output, or another `structured_mode`. |
-| `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. |
+| `llm_request_failed` | The provider could not be reached or answered with an error. | Run `codekavach providers test`. For a command it says `command_failed` when the program exited with an error, and `command_not_found` when it is not installed. |
 
 ### Notices about the model review
 
-Four things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
+Five things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
 
 | Code | Meaning | What to do |
 |------|---------|------------|
-| `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message names each provider that was passed over and the reason: remote not allowed, zero retention required, or no key; or that none is configured. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
+| `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message names each provider that was passed over and the reason: remote not allowed, commands not allowed, zero retention required, or no key; or that none is configured. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
 | `provider_endpoint_refused` | `auto` chose a provider whose host the egress settings do not permit, so every request was blocked. (A provider you name yourself is refused before the scan, with CK-CFG-034.) | Do what the message says: usually add the host to `privacy.egress.provider_host_allowlist`. |
 | `model_not_available` | The provider answered that it does not know the model, or does not offer it to your key. Such an answer is not retried. If the model has not answered before, no further candidate is sent. | Set `llm.providers.<id>.model` (or `--model` for one run) to a model your key may use. |
+| `client_not_accepted` | The gateway answered that it does not accept CodeKavach as a client. No further candidate is sent. | Ask its support to accept it, or reach it through a [command](#a-provider-that-is-a-command). |
 | `response_stored_by_provider` | A Responses API answer said `store: true` although the request asked for `store: false`. | Check the provider's retention terms before you send more. |
 
 ## Choosing a provider and a level

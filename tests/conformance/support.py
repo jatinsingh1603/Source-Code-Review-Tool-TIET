@@ -38,6 +38,7 @@ _EXTRA: Final[dict[str, dict[str, Any]]] = {
     "azure-openai": {"base_url": "https://synthetic.openai.azure.com"},
     "bedrock": {"region": "eu-west-1"},
     "vertex": {"options": {"project": "synthetic-project", "location": "europe-west4"}},
+    "cli-bridge": {"command": ["tool"]},
     "replay": {"cassette_dir": str(CASSETTE_DIR / "openai-responses")},
 }
 
@@ -61,6 +62,15 @@ def wire_format(kind: str) -> str:
 def offline_kinds() -> frozenset[str]:
     """Kinds whose adapter answers in-process (no transport)."""
     return frozenset({ProviderKind.MOCK.value, ProviderKind.REPLAY.value})
+
+
+def http_kinds() -> list[str]:
+    """Kinds whose adapter speaks JSON over HTTP: not in-process, and not a command."""
+    return [
+        kind
+        for kind in registered_kinds()
+        if kind not in offline_kinds() and kind != ProviderKind.CLI_BRIDGE.value
+    ]
 
 
 def verdict_json(verdict: LLMVerdict) -> str:
@@ -99,6 +109,7 @@ def envelope(fmt: str, text: str) -> dict[str, Any]:
             "usage": {"inputTokens": 10, "outputTokens": 5},
         },
         "ollama-chat": {"message": {"role": "assistant", "content": text}},
+        "subprocess": {"content": text},  # what the adapter makes of a command's output
     }
     return envelopes[fmt]
 
@@ -114,6 +125,7 @@ REFUSALS: Final[dict[str, dict[str, Any]]] = {
         "stopReason": "content_filtered",
         "output": {"message": {"content": []}},
     },
+    "subprocess": {"stop_reason": "refusal"},
 }
 
 

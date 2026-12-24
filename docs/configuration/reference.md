@@ -220,6 +220,7 @@ Language models and their providers.
 | `llm.default_provider` | str | `"auto"` | `CODEKAVACH_LLM__DEFAULT_PROVIDER` |  | A provider id, or auto to pick the first usable one. |
 | `llm.model` | str \| unset | unset | `CODEKAVACH_LLM__MODEL` |  | Overrides the model of the selected provider for this run. |
 | `llm.allow_remote` | bool | `true` | `CODEKAVACH_LLM__ALLOW_REMOTE` | tighten-only | False forbids every provider that is remote. |
+| `llm.allow_command_providers` | bool | `false` | `CODEKAVACH_LLM__ALLOW_COMMAND_PROVIDERS` | restricted, tighten-only | Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only. |
 | `llm.require_zero_retention` | bool | `false` | `CODEKAVACH_LLM__REQUIRE_ZERO_RETENTION` | restricted, tighten-only | True forbids every hosted provider not declared zero_retention; restricted and tighten-only. |
 | `llm.provider_terms_file` | path \| unset | unset | `CODEKAVACH_LLM__PROVIDER_TERMS_FILE` | restricted, volatile | Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider. |
 | `llm.tasks` | list[triage \| discover \| explain \| remediate \| classify \| summarise \| authz] | `["triage", "explain", "remediate", "summarise"]` | `CODEKAVACH_LLM__TASKS` |  | LLM tasks to run. discover, classify and authz are opt-in: adding them changes the cost and what is sent. |
@@ -268,7 +269,8 @@ Language models and their providers.
 | `llm.providers.*.azure_deployment` | str \| unset | unset |  | restricted | Deployment name (azure-openai). |
 | `llm.providers.*.api_version` | str \| unset | unset |  | restricted | API version (azure-openai). |
 | `llm.providers.*.cassette_dir` | path \| unset | unset |  | restricted | Directory of recorded responses (replay). |
-| `llm.providers.*.command` | list[str] \| unset | unset |  | restricted | Command line of the local CLI to run (cli-bridge). |
+| `llm.providers.*.command` | list[str] \| unset | unset |  | restricted | Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then one string per argument; {model} stands for the model. No shell reads it. |
+| `llm.providers.*.command_allow_env` | list[str] | `[]` |  | restricted | Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of code hosts are refused. |
 | `llm.providers.*.price_input_per_mtok` | float \| unset | unset |  | restricted | Your price for a million input tokens in US dollars; needed for cost limits. |
 | `llm.providers.*.price_output_per_mtok` | float \| unset | unset |  | restricted | Your price for a million output tokens in US dollars; needed for cost limits. |
 | `llm.providers.*.options` | table | `{}` |  | restricted | Adapter-specific options. |
@@ -555,6 +557,7 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `privacy.min_level` | a project file may not lower the level |
 | `privacy.provider_tier_levels.*` | a project file may not lower the level |
 | `llm.allow_remote` | a project file may not switch it on |
+| `llm.allow_command_providers` | a project file may not switch it on |
 | `llm.enabled` | a project file may not switch it on |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |

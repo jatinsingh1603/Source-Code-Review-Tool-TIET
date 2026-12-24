@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "3f3600cffaff718a11ebee6c3f6c438853cacc7e66f84b04731b1635d8438f8c",
+  "fingerprint": "6f24eb088c16bd9c69d3963e46247af0cab35386eb3474e64b6d1073a640efb0",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -336,6 +336,12 @@
       "line": null,
       "source": null
     },
+    "llm.allow_command_providers": {
+      "contributors": [],
+      "layer": "profile",
+      "line": null,
+      "source": "builtin:demo"
+    },
     "llm.allow_remote": {
       "contributors": [],
       "layer": "profile",
@@ -535,6 +541,12 @@
       "source": null
     },
     "llm.providers.mock.command": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.command_allow_env": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1718,6 +1730,7 @@
       }
     },
     "llm": {
+      "allow_command_providers": false,
       "allow_remote": false,
       "budget": {
         "max_cost_usd": null,
@@ -1767,6 +1780,7 @@
           "base_url": null,
           "cassette_dir": null,
           "command": null,
+          "command_allow_env": [],
           "enabled": true,
           "kind": "mock",
           "model": null,

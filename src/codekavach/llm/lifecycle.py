@@ -28,8 +28,9 @@ flow is unchanged while every request gains:
    is never answered with a changed request. An answer cut off at the output limit is asked once
    more with twice the room, if the budget allows. Any other 4xx is final.
 
-An answer that says the model is unknown or not offered is final whatever its status. When no
-request of the scan has been answered before, it holds for the whole scan: nothing more is sent.
+An answer that says the model is unknown or not offered is final whatever its status, and so is one
+that says the provider does not accept this client. When no request of the scan has been answered
+before, it holds for the whole scan: nothing more is sent.
 That, and an answer the provider says it stored, is kept as a notice for the reader of the scan.
 
 Every request, retried or rebuilt, is a fresh dispatch: the guard evaluates the body again and
@@ -54,8 +55,10 @@ from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.notices import (
+    CLIENT_NOT_ACCEPTED,
     MODEL_NOT_AVAILABLE,
     Notice,
+    client_not_accepted,
     model_not_available,
     response_stored,
 )
@@ -66,8 +69,10 @@ from codekavach.llm.providers.base import (
     Adjustment,
     PreparedRequest,
     ProviderParseError,
+    RawResponse,
     Usage,
     account_spent,
+    client_refused,
     complaint_of,
     cut_off_at_output_limit,
     extract_content,
@@ -149,7 +154,7 @@ class ManagedSession:
         self._learned: tuple[Adjustment, ...] = ()  # the changes a provider accepted in this scan
         self._failed_adjustments = 0
         self._answered = False  # whether the model has answered any request of this scan
-        self._model_gone = False
+        self._stopped: str | None = None  # why no request of this scan can be answered
         self._notices: dict[str, Notice] = {}
         self.retries = 0
         self.adjusted = 0  # requests rebuilt after the provider refused or cut one off
@@ -199,7 +204,15 @@ class ManagedSession:
                     self._note(response_stored(request.provider))
             elif model_unknown(status, result.body):
                 self._note(model_not_available(request.provider, request.model))
-                self._model_gone = self._model_gone or not self._answered
+                self._stop(MODEL_NOT_AVAILABLE)
+            elif client_refused(status, result.body):
+                self._note(client_not_accepted(request.provider))
+                self._stop(CLIENT_NOT_ACCEPTED)
+
+    def _stop(self, code: str) -> None:
+        """No further request, unless one was answered before: then the cause may pass."""
+        if self._stopped is None and not self._answered:
+            self._stopped = code
 
     def _note(self, notice: Notice) -> None:
         if notice.code not in self._notices:
@@ -259,14 +272,23 @@ class ManagedSession:
         guess = estimate_tokens(len(result.body)) if answered else 0
         return Usage(told.input_tokens or need.input_tokens, told.output_tokens or guess)
 
+    @staticmethod
+    def _decoded(request: Any, result: Dispatch) -> Dispatch:
+        """``result`` with the envelope the adapter reads, when the answer needs translating."""
+        decode = getattr(request, "decode", None)
+        if decode is None or result.kind != "answered":
+            return result
+        raw = decode(RawResponse(result.status or 0, result.body, result.headers))
+        return replace(result, status=raw.status, body=raw.body, headers=raw.headers)
+
     def _send(self, request: Any, *, final: bool = True, **options: Any) -> Dispatch:
         """Dispatch ``request`` with a reservation, retrying a transient failure."""
         offline = options.get("respond") is not None
         need = self._worst_case(request)
         attempt = 0
         while True:
-            if self._model_gone:
-                return Dispatch("failed", error_kind=MODEL_NOT_AVAILABLE)
+            if self._stopped is not None:
+                return Dispatch("failed", error_kind=self._stopped)
             if not offline:
                 limit = self._budget.reserve(need, final=final)
                 if limit is not None:
@@ -277,7 +299,7 @@ class ManagedSession:
             try:
                 if renew is not None:  # the wait for budget or a backoff can outlive a signature
                     request = replace(request, headers=renew())
-                result = self._session.dispatch(request, **options)
+                result = self._decoded(request, self._session.dispatch(request, **options))
                 used = self._used(need, result)
             finally:
                 if not offline:

@@ -9,7 +9,7 @@ Every provider kind CodeKavach knows, the wire format its adapter speaks, and ho
 | `anthropic` | Anthropic | anthropic-messages | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
 | `azure-openai` | Azure OpenAI | openai-chat | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `bedrock` | AWS Bedrock | bedrock-converse | no | yes | json_schema, tool, forced_tool, prompt | verified offline (request building and recorded envelopes) |
-| `cli-bridge` | Local CLI bridge | subprocess | yes | no | - | no adapter in this build |
+| `cli-bridge` | Command line bridge | subprocess | no | no | prompt | verified offline (request building and recorded envelopes) |
 | `gemini` | Google Gemini | gemini-generate-content | no | yes | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `litellm` | LiteLLM proxy | openai-chat | no | no | json_schema, json_object, prompt | verified offline (request building and recorded envelopes) |
 | `mock` | Mock (offline) | none | yes | no | json_schema | verified offline (request building and recorded envelopes) |
@@ -34,6 +34,8 @@ What each provider's own page said on the day it was read. It is not a contract:
 | kind `openai` | OpenAI | no | 30 | no | agreement | [2026-12-24](https://developers.openai.com/api/docs/guides/your-data) |
 | kind `vertex` | Google Cloud | no | depends | no | depends | [2026-12-24](https://docs.cloud.google.com/gemini-enterprise-agent-platform/resources/zero-data-retention) |
 | kind `xai` | xAI | no | 30 | no | self-service | [2026-12-24](https://docs.x.ai/developers/faq/security) |
+| preset `agentrouter_claude` | AgentRouter | yes | unknown | unknown | unknown | not read |
+| preset `agentrouter_codex` | AgentRouter | yes | unknown | unknown | unknown | not read |
 | preset `agentrouter` | AgentRouter | yes | unknown | unknown | unknown | not read |
 | preset `openrouter` | OpenRouter | yes | depends | depends | self-service | [2026-12-24](https://openrouter.ai/docs/guides/privacy/provider-logging) |
 
@@ -49,7 +51,9 @@ What each provider's own page said on the day it was read. It is not a contract:
 - kind `vertex`: zero retention leaves out partner models, which follow the programme of their vendor.
 - kind `vertex`: Caches are kept for up to 24 hours, and Google may log prompts to detect abuse. Some partner models, such as Claude Opus 5.6, keep requests for up to 30 days.
 - kind `xai`: zero retention leaves out the batch, files and collections APIs and deferred completions, which are then unavailable.
-- preset `agentrouter`: The preset sends the client identification headers of the Codex CLI, because the gateway refuses other clients: confirm that the gateway permits this before you use it.
+- preset `agentrouter_claude`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
+- preset `agentrouter_codex`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
+- preset `agentrouter`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
 - preset `openrouter`: zero retention leaves out plugins and tools, which follow the terms of whoever runs them.
 - preset `openrouter`: OpenRouter says that it stores no prompts unless you switch logging on; the company that serves the model follows its own policy, which differs per model.
 
@@ -59,7 +63,9 @@ A provider entry with `preset = "<name>"` takes the preset's endpoint, model, ke
 
 | preset | kind | endpoint | default model | key reference |
 |--------|------|----------|---------------|---------------|
-| `agentrouter` | `openai` | https://agentrouter.org/v1 | gpt-5.6-sol | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `agentrouter` | `openai` | https://agentrouter.org/v1 | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `agentrouter_claude` | `cli-bridge` | https://agentrouter.org | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
+| `agentrouter_codex` | `cli-bridge` | https://agentrouter.org/v1 | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
 | `anthropic` | `anthropic` | https://api.anthropic.com | - | kind default |
 | `gemini` | `gemini` | https://generativelanguage.googleapis.com/v1beta | - | kind default |
 | `lmstudio` | `openai-compatible` | http://127.0.0.1:1234/v1 | - | kind default |

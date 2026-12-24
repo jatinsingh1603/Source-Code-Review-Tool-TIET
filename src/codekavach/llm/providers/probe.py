@@ -22,8 +22,9 @@ from typing import Final
 
 from codekavach.config import Settings
 from codekavach.config.endpoints import endpoint_problem
-from codekavach.config.models.llm import BudgetSettings
+from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, BudgetSettings
 from codekavach.config.paths import ensure_state_dir, user_config_dir
+from codekavach.core.notices import CLIENT_NOT_ACCEPTED
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import (
@@ -36,11 +37,14 @@ from codekavach.llm.providers.base import (
     ProviderUnavailable,
     RawResponse,
     account_spent,
+    client_refused,
     model_unknown,
     usage_of,
 )
+from codekavach.llm.providers.cli_bridge import COMMAND_FAILED
 from codekavach.llm.providers.factory import build_provider
 from codekavach.llm.tasks.triage import TriageTask
+from codekavach.privacy.egress.command import COMMAND_FAILED_STATUS
 from codekavach.privacy.egress.ledger import LedgerError
 from codekavach.privacy.egress.probe import probe_payload, probe_scan_id
 from codekavach.privacy.egress.session import Dispatch, EgressSession
@@ -76,12 +80,15 @@ def _error_reason(status: int, body: bytes) -> str | None:
     """The reason code of an error answer, else ``None``; the text of the answer is not kept."""
     if 200 <= status < 300:
         return None
-    if model_unknown(status, body):
-        return "model_not_found"
-    if account_spent(body):
-        return "quota_exhausted"
-    if status == 429:
-        return "rate_limited"
+    said = (
+        (status == COMMAND_FAILED_STATUS, COMMAND_FAILED),
+        (client_refused(status, body), CLIENT_NOT_ACCEPTED),
+        (model_unknown(status, body), "model_not_found"),
+        (account_spent(body), "quota_exhausted"),
+        (status == 429, "rate_limited"),
+    )
+    if (reason := next((name for applies, name in said if applies), None)) is not None:
+        return reason
     if status == 408 or status >= 500:
         return "provider_unavailable"
     fallback = "request_refused" if 400 <= status < 500 else "bad_response"
@@ -98,6 +105,8 @@ def _refusal_reason(provider_id: str, settings: Settings, result: Dispatch) -> s
         return result.refusal
     if result.block_code == "provider_not_allowed":
         provider = settings.llm.providers[provider_id]
+        if not settings.llm.permits_command(provider):
+            return COMMANDS_NOT_ALLOWED
         if provider.is_remote and not settings.llm.allow_remote:
             return "remote_not_allowed"
         if settings.llm.require_zero_retention and not provider.retains_nothing:
@@ -122,7 +131,7 @@ def probe_state_dir(env: dict[str, str] | None = None) -> Path:
 
 @contextmanager
 def _session(
-    settings: Settings, consent: ConsentDecision | None, state_dir: Path
+    settings: Settings, consent: ConsentDecision | None, state_dir: Path, project_root: Path | None
 ) -> Iterator[EgressSession]:
     with EgressSession(
         settings=settings,
@@ -130,6 +139,7 @@ def _session(
         vault=_NoOriginals(),
         scan_id=probe_scan_id(),
         consent=consent,
+        project_root=project_root,
     ) as session:
         yield session
 
@@ -154,6 +164,7 @@ def _dispatch(
     settings: Settings,
     consent: ConsentDecision | None,
     state_dir: Path | None,
+    project_root: Path | None,
     send: Callable[[EgressSession], Dispatch],
 ) -> Dispatch:
     """Run ``send`` in a session on the project's ledger, or on the probe ledger.
@@ -163,11 +174,11 @@ def _dispatch(
     """
     if state_dir is not None:
         try:
-            with _session(settings, consent, state_dir) as session:
+            with _session(settings, consent, state_dir, project_root) as session:
                 return send(session)
         except LedgerError:
             pass
-    with _session(_in_clear(settings), consent, probe_state_dir()) as session:
+    with _session(_in_clear(settings), consent, probe_state_dir(), project_root) as session:
         return send(session)
 
 
@@ -193,6 +204,7 @@ def exchange_probe(
     timeout: float = 30.0,
     consent: ConsentDecision | None = None,
     state_dir: Path | None = None,
+    project_root: Path | None = None,
 ) -> ProbeExchange:
     """Send the constant probe payload to ``provider_id`` through the egress session.
 
@@ -228,7 +240,7 @@ def exchange_probe(
             static_text=static,
         )
 
-    result = _dispatch(effective, consent, state_dir, send)
+    result = _dispatch(effective, consent, state_dir, project_root, send)
     latency = round((time.monotonic() - started) * 1000)
     return ProbeExchange(provider, request, result, latency)
 
@@ -242,8 +254,12 @@ def probe_provider(
     timeout: float = 30.0,
     consent: ConsentDecision | None = None,
     state_dir: Path | None = None,
+    project_root: Path | None = None,
 ) -> ProbeOutcome:
-    """Send the constant probe to ``provider_id`` and report what happened."""
+    """Send the constant probe to ``provider_id`` and report what happened.
+
+    ``project_root`` is the project the user is in: a command provider found inside it is not run.
+    """
     configured = settings.llm.providers.get(provider_id)
     if configured is None:
         return ProbeOutcome(False, provider_id, "unknown", model, reason_code="bad_response")
@@ -257,6 +273,7 @@ def probe_provider(
             timeout=timeout,
             consent=consent,
             state_dir=state_dir,
+            project_root=project_root,
         )
     except ProviderError as error:
         reason = "unauthorised" if error.reason == "api_key_not_available" else "bad_response"

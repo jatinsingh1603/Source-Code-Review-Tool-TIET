@@ -24,6 +24,7 @@ from tests.conformance.support import (
     REFUSALS,
     SYNTHETIC_KEY,
     envelope,
+    http_kinds,
     offline_kinds,
     provider_settings,
     registered_kinds,
@@ -62,15 +63,15 @@ def test_the_request_is_non_streaming_and_carries_the_payload(kind: str) -> None
     request = adapter(kind).prepare(TASK, payload)
     assert request.method == "POST"
     assert request.payload_hash == payload.payload_hash
-    body = json.loads(request.body)
-    assert body.get("stream", False) is False
+    if kind != ProviderKind.CLI_BRIDGE.value:  # it gets the prompt itself, not a JSON request
+        assert json.loads(request.body).get("stream", False) is False
     assert "streamGenerateContent" not in request.url
     text = request.body.decode("utf-8")
     assert "request.args.get" in text  # the payload is in the body (JSON-escaped as needed)
     assert PROBE_SNIPPET.splitlines()[0] in text
 
 
-@pytest.mark.parametrize("kind", NETWORK_KINDS)
+@pytest.mark.parametrize("kind", http_kinds())
 def test_the_key_is_only_in_a_header(kind: str) -> None:
     request = adapter(kind).prepare(TASK, probe_payload())
     secret = SYNTHETIC_KEY.get_secret_value()

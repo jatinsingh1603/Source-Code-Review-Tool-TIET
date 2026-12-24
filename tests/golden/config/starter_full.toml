@@ -321,6 +321,8 @@ level = "L3"
 #? model = ""
 #~ False forbids every provider that is remote.
 # allow_remote = true
+#~ Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach cannot see what such a program sends, nor where; restricted and tighten-only.
+# allow_command_providers = false
 #~ True forbids every hosted provider not declared zero_retention; restricted and tighten-only.
 # require_zero_retention = false
 #~ Your own record of providers' retention and training terms (YAML, absolute path); its entries replace the shipped ones in every place that describes a provider.
@@ -380,7 +382,8 @@ level = "L3"
 #~ azure_deployment: Deployment name (azure-openai).
 #~ api_version: API version (azure-openai).
 #~ cassette_dir: Directory of recorded responses (replay).
-#~ command: Command line of the local CLI to run (cli-bridge).
+#~ command: Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then one string per argument; {model} stands for the model. No shell reads it.
+#~ command_allow_env: Variables of CodeKavach's environment that the command may see besides PATH, the locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of code hosts are refused.
 #~ price_input_per_mtok: Your price for a million input tokens in US dollars; needed for cost limits.
 #~ price_output_per_mtok: Your price for a million output tokens in US dollars; needed for cost limits.
 #~ options: Adapter-specific options.

@@ -104,9 +104,9 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-031
 
-**Meaning.** A remote provider is selected while `llm.allow_remote` is false, or a hosted provider not declared `zero_retention` is selected while `llm.require_zero_retention` is true.
+**Meaning.** A remote provider is selected while `llm.allow_remote` is false, or a hosted provider not declared `zero_retention` is selected while `llm.require_zero_retention` is true, or a provider of kind `cli-bridge` is selected while `llm.allow_command_providers` is false.
 **Typical cause.** An organisation policy or a profile such as `airgapped` forbids remote use, or requires providers that keep no requests.
-**Fix.** Choose a local provider, declare `zero_retention = true` on a provider whose contract you have checked, or relax the policy where it permits.
+**Fix.** Choose a local provider, declare `zero_retention = true` on a provider whose contract you have checked, or relax the policy where it permits. For a command, read [what it can do](../guide/providers.md#a-provider-that-is-a-command) before you set `llm.allow_command_providers = true` in your own configuration.
 
 ### CK-CFG-032
 
@@ -167,7 +167,7 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-041
 
 **Meaning.** The project configuration loosens a setting that it may only tighten.
-**Typical cause.** A project file lowers `privacy.level` or switches on `llm.allow_remote`.
+**Typical cause.** A project file lowers `privacy.level` or switches on `llm.allow_remote` or `llm.allow_command_providers`.
 **Fix.** Remove the loosening from the project file. Loosening belongs in your user configuration, or in a trusted project.
 
 ### CK-CFG-042

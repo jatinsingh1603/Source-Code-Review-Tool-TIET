@@ -104,10 +104,14 @@ def endpoint_problem(
 ) -> EndpointProblem | None:
     """Why ``provider`` cannot be reached under these settings, or ``None`` when it can.
 
-    ``mock`` and ``replay`` have no endpoint and therefore no problem; any other provider without
-    one is not reachable.
+    ``mock`` and ``replay`` have no endpoint and therefore no problem. Neither has a
+    ``cli-bridge`` entry without a ``base_url``: what its command contacts is not known here, which
+    is why ``llm.allow_command_providers`` guards the kind. Any other provider without an endpoint
+    is not reachable.
     """
     if provider.kind in _NO_ENDPOINT_KINDS:
+        return None
+    if provider.kind is ProviderKind.CLI_BRIDGE and provider.base_url is None:
         return None
     parts = urlsplit(provider.endpoint or "")
     if not provider.host:

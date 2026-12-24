@@ -365,7 +365,9 @@ def _consent_for(
     return None, consent.decision()
 
 
-def _gate(provider: "ProviderSettings", cli_ctx: CliContext, plan: ProbePlan) -> Outcome | None:
+def _gate(  # noqa: PLR0911 - one return per reason
+    provider: "ProviderSettings", cli_ctx: CliContext, plan: ProbePlan
+) -> Outcome | None:
     """The reason not to probe before consent is even asked, or ``None``."""
     settings = cli_ctx.settings
     if not plan.enabled:
@@ -375,6 +377,8 @@ def _gate(provider: "ProviderSettings", cli_ctx: CliContext, plan: ProbePlan) ->
     kind = str(provider.kind)
     if kind in LOCAL_DOUBLES:
         return Outcome(CheckStatus.PASS, f"local {kind} provider; nothing was sent", {"kind": kind})
+    if not settings.llm.permits_command(provider):
+        return Outcome(CheckStatus.SKIP, "command providers are not allowed")
     if provider.is_remote and not settings.llm.allow_remote:
         return Outcome(CheckStatus.SKIP, "remote providers are not allowed")
     if provider.is_remote and settings.privacy.level.sends_nothing_external:
@@ -405,6 +409,7 @@ def _reachable_outcome(
         structured=False,
         timeout=plan.timeout * PROBE_TIMEOUT_SHARE,
         consent=decision,
+        project_root=cli_ctx.loaded.project_root,
     )
     data = probe_data(result, provider_id=provider_id, kind=kind, settings=cli_ctx.settings)
     latency = data["latency_ms"]
@@ -896,6 +901,8 @@ def _local_only_probe(settings: "Settings") -> Probe:
                 problems.append(f"llm provider {provider_id} is remote")
             if settings.llm.allow_remote:
                 problems.append("llm.allow_remote is true")
+            if settings.llm.allow_command_providers:
+                problems.append("llm.allow_command_providers is true")
         if settings.sca.online_lookup:
             problems.append("sca.online_lookup is on")
         if not settings.sca.offline:

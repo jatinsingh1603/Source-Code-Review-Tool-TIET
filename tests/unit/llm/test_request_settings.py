@@ -245,4 +245,3 @@ def test_the_exceptions_are_still_exceptions() -> None:
     read = _attributes_read_outside_config()
     for model, name in ONLY_VALIDATION:
         assert name not in read, f"{model}.{name} has a reader now"
-    assert "cli-bridge" not in REGISTRY

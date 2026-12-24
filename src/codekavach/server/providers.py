@@ -27,6 +27,8 @@ NAMES: Final = {
     "mock": "Mock (offline)",
     "replay": "Replay (recorded answers)",
     "agentrouter": "AgentRouter (OpenAI Responses)",
+    "agentrouter_claude": "AgentRouter through Claude Code",
+    "agentrouter_codex": "AgentRouter through Codex CLI",
     "openai": "OpenAI",
     "anthropic": "Anthropic",
     "gemini": "Google Gemini",
@@ -47,7 +49,7 @@ WIRE: Final = {
     "bedrock-converse": "Amazon Bedrock Converse",
     "ollama-chat": "Ollama /api/chat",
     "none": "in process (no network)",
-    "subprocess": "local CLI bridge",
+    "subprocess": "a command on the server",
 }
 
 
@@ -106,7 +108,10 @@ def _endpoint_hint(
     provider_id: str, provider: "ProviderSettings", settings: "Settings"
 ) -> str | None:
     from codekavach.config.endpoints import endpoint_hint, endpoint_problem  # noqa: PLC0415
+    from codekavach.config.validate import COMMAND_HINT  # noqa: PLC0415
 
+    if not settings.llm.permits_command(provider):
+        return COMMAND_HINT
     problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
     return endpoint_hint(problem, provider_id, provider) if problem is not None else None
 
@@ -124,7 +129,8 @@ def list_providers(
     """One row per configured provider, then each built-in one that is not enabled yet.
 
     Such a row has ``configured`` false and a ``hint`` naming the variables to set; the ``hint`` of
-    a provider whose endpoint the egress settings refuse names what to change there. ``sealed``
+    a provider whose endpoint the egress settings refuse, or that runs a command while commands are
+    not allowed, names what to change there. ``sealed``
     tells for which providers the organisation saved a key of its own: ``set``, or ``error`` when
     it does not open. Such a provider uses that key only, so no reference is listed for it.
     """

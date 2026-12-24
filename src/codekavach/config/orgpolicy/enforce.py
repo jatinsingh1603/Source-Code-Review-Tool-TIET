@@ -204,13 +204,17 @@ def _llm_rules(data: Mapping[str, Any], policy: OrgPolicy, name: str) -> list[Vi
         if rules.allowed_base_url_hosts is not None and not is_loopback_host(provider.host):
             host = (provider.host or "").lower()  # base_url, or the vendor's own endpoint
             if not host:
+                what = (
+                    "it runs a command, which names no host that can be checked"
+                    if provider.kind is ProviderKind.CLI_BRIDGE
+                    else "set base_url explicitly so that the host can be checked"
+                )
                 found.append(
                     Violation(
                         f"{key}.base_url",
                         "llm.allowed_base_url_hosts",
                         f"organisation policy '{name}' restricts provider hosts; provider "
-                        f"'{provider_id}': set base_url explicitly so that the host can be "
-                        "checked",
+                        f"'{provider_id}': {what}",
                         clampable=True,
                         clamp_to=False,
                     )

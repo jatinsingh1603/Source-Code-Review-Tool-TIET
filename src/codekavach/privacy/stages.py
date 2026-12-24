@@ -229,6 +229,7 @@ def _open(
     scan_id: str,
     consent: ConsentDecision | None,
     dry_run: bool,
+    project_root: Path | None,
 ) -> Iterator[tuple[EgressSession, Vault]]:
     """The scan's vault and an ``EgressSession`` over it, closed together.
 
@@ -254,6 +255,7 @@ def _open(
             disclosure=_DISCLOSURES.pop(scan_id, None),
             policy=_POLICIES.pop(scan_id, None),
             over_budget=_OVER_BUDGET.pop(scan_id, frozenset()),
+            project_root=project_root,
         ) as session,
     ):
         yield session, vault
@@ -267,10 +269,16 @@ def open_egress_session(
     scan_id: str,
     consent: ConsentDecision | None,
     dry_run: bool = False,
+    project_root: Path | None = None,
 ) -> Iterator[EgressSession]:
     """The egress session of a scan, for requests that carry no candidate's code."""
     with _open(
-        settings=settings, state_dir=state_dir, scan_id=scan_id, consent=consent, dry_run=dry_run
+        settings=settings,
+        state_dir=state_dir,
+        scan_id=scan_id,
+        consent=consent,
+        dry_run=dry_run,
+        project_root=project_root,
     ) as (session, _vault):
         yield session
 
@@ -285,6 +293,7 @@ def open_review_session(
     dry_run: bool = False,
     publish: Publish | None = None,
     stage: str = "llm-review",
+    project_root: Path | None = None,
 ) -> Iterator[tuple[EgressSession, Expander]]:
     """The egress session of a scan and the callable that answers its context requests.
 
@@ -300,7 +309,12 @@ def open_review_session(
     if service is None and settings.privacy.slice.max_needs_context_rounds > 0:
         raise RuntimeError("the scan has no context service; run privacy-prepare first")
     with _open(
-        settings=settings, state_dir=state_dir, scan_id=scan_id, consent=consent, dry_run=dry_run
+        settings=settings,
+        state_dir=state_dir,
+        scan_id=scan_id,
+        consent=consent,
+        dry_run=dry_run,
+        project_root=project_root,
     ) as (session, vault):
         symbols = RestoreEngine(vault, scan_id=scan_id)
 

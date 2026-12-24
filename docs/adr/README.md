@@ -61,6 +61,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0016](0016-files-that-ship-beside-the-code.md) | Files that ship beside the code | Accepted | 2026-12-24 | | #287 (E39-01) |
 | [0017](0017-provider-terms-are-data.md) | Provider terms are data, and an intermediary is a processor | Proposed | 2026-12-24 | | #241 (E22-01) |
 | [0018](0018-vault-key-custody-per-organisation.md) | An organisation can hold the key of its own vaults | Proposed | 2026-12-24 | | #273 (E33-03) |
+| [0019](0019-command-line-providers-are-off-by-default.md) | Command line providers are off by default | Proposed | 2026-12-24 | | |
 
 ### Amendment records
 

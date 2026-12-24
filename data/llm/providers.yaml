@@ -132,8 +132,11 @@ presets:
     hosting: aggregator
     hosts: [agentrouter.org]
     note: >-
-      The preset sends the client identification headers of the Codex CLI, because the gateway
-      refuses other clients: confirm that the gateway permits this before you use it.
+      The gateway answers only the clients on its own list and names itself for individual
+      developers: read its terms, and ask it for access when it refuses CodeKavach.
+    docs_url: https://agentrouter.org/docs/terms.html
+  agentrouter_claude: {same_as: agentrouter}
+  agentrouter_codex: {same_as: agentrouter}
   openrouter:
     operator: OpenRouter
     hosting: aggregator

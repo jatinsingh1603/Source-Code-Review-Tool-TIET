@@ -349,6 +349,7 @@ def _model_summary(
     *,
     state_dir: Path,
     accept: bool,
+    project_root: Path,
 ) -> Any:
     """The model-assisted executive summary of a stored scan, or None in template mode.
 
@@ -386,6 +387,7 @@ def _model_summary(
         state_dir=state_dir,
         scan_id=str(stored.id),
         consent=consent.decision(),
+        project_root=project_root,
     )
 
 
@@ -507,7 +509,13 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
         raise UsageError(f"terms file does not exist: {terms}", code="target_not_found")
     leak = _zero_leak(state_dir, settings, terms_file) if terms_file.is_file() else None
     model_summary = _model_summary(
-        ctx, settings, stored, findings, state_dir=state_dir, accept=accept_egress
+        ctx,
+        settings,
+        stored,
+        findings,
+        state_dir=state_dir,
+        accept=accept_egress,
+        project_root=loaded.project_root,
     )
     document = build_document(
         stored,

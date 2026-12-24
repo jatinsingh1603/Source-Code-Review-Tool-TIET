@@ -2,6 +2,7 @@
 [llm]
 default_provider = "mock"
 allow_remote = false
+allow_command_providers = false
 
 [privacy]
 level = "L3"

@@ -138,6 +138,7 @@ def _open_session(
         dry_run=ctx.no_send,
         publish=ctx.events.publish,
         stage=ctx.stage or LlmReviewStage.name,
+        project_root=ctx.project_root,
     )
 
 
@@ -458,6 +459,7 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
     consent: ConsentDecision | None,
     dry_run: bool = False,
     within_scan: bool = False,
+    project_root: Path | None = None,
 ) -> SummaryOutcome:
     """Ask the selected provider for the executive summary of ``facts`` (E23-02, E30-03).
 
@@ -492,6 +494,7 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
         scan_id=scan_id,
         consent=consent,
         dry_run=dry_run,
+        project_root=project_root,
     )
     with session as egress:
         managed = ManagedSession.for_settings(

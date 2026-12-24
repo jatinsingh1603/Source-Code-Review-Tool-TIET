@@ -63,7 +63,7 @@ def test_the_intermediaries_of_the_code_and_of_the_record_agree() -> None:
     by_record = {ProviderKind(name) for name, terms in shipped.kinds.items() if terms.aggregator}
     assert by_record == AGGREGATOR_KINDS
     presets = {name for name, terms in shipped.presets.items() if terms.aggregator}
-    assert presets == {"agentrouter", "openrouter"}
+    assert presets == {"agentrouter", "agentrouter_claude", "agentrouter_codex", "openrouter"}
 
 
 def test_a_preset_with_a_vendor_host_is_found_by_that_host() -> None:
@@ -77,7 +77,7 @@ def test_agentrouter_is_an_unverified_additional_processor() -> None:
     text, facts = describe_provider("agentrouter", provider(preset="agentrouter"), Settings())
     assert "in addition to the vendor of the model and is an additional data processor" in text
     assert "Terms not verified" in text
-    assert "Codex CLI" in text and "confirm that the gateway permits this" in text
+    assert "answers only the clients on its own list" in text and "Codex" not in text
     assert "OpenAI" not in text
     assert (facts["aggregator"], facts["verified"], facts["retention_days"]) == (
         True, False, "unknown",

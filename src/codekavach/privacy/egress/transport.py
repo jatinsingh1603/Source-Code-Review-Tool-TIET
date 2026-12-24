@@ -77,8 +77,6 @@ ALLOWED_HEADERS: Final = frozenset(
         "content-type",
         "accept",
         "user-agent",
-        # gateways that accept only their own client identify it with this header (AgentRouter)
-        "originator",
         "x-goog-api-key",
         # AWS Signature Version 4 (Bedrock)
         "x-amz-date",
@@ -93,7 +91,8 @@ _CONNECT_TIMEOUT_SECONDS: Final = 10.0
 _RESOLUTION_TTL_SECONDS: Final = 30.0
 _BACKOFF_BASE_SECONDS: Final = 0.5
 _BACKOFF_CAP_SECONDS: Final = 20.0
-_OFFLINE_KINDS: Final = frozenset({"mock", "replay"})
+# Kinds this module sends nothing for: two answer here, and a command has its own runner.
+_NO_CONNECTION_KINDS: Final = frozenset({"mock", "replay", "cli-bridge"})
 _PATH_ID: Final = re.compile(r"/(?!v\d+(?:\.\d+)*(?=/|$))[^/]*\d[^/]*")
 
 PROBE_TEXT: Final = "codekavach-probe"
@@ -277,7 +276,7 @@ class _Policy:
 
     def provider_of(self, ticket: EgressTicket) -> ProviderSettings:
         provider = self._settings.llm.providers.get(ticket.provider)
-        if provider is None or not provider.enabled or provider.kind.value in _OFFLINE_KINDS:
+        if provider is None or not provider.enabled or provider.kind.value in _NO_CONNECTION_KINDS:
             raise TransportRefused(Refusal.PROVIDER)
         return provider
 
@@ -355,7 +354,7 @@ class _Policy:
         provider = self.provider_of(ticket)
         addresses = self.check_url(request.url, provider)
         self.check_headers(request.headers)
-        if not _hash_in_body(request.body, ticket, payload_text):
+        if not hash_in_body(request.body, ticket, payload_text):
             raise TransportRefused(Refusal.BODY_HASH)
         return provider, addresses
 
@@ -376,8 +375,8 @@ def _is_ip_literal(host: str) -> bool:
     return True
 
 
-def _hash_in_body(body: bytes, ticket: EgressTicket, payload_text: str | None) -> bool:
-    # The guard's own test, applied to the bytes that are about to leave.
+def hash_in_body(body: bytes, ticket: EgressTicket, payload_text: str | None) -> bool:
+    """The guard's own test, applied to the bytes that are about to leave."""
     meta = EgressMeta(
         provider=ticket.provider,
         model="-",

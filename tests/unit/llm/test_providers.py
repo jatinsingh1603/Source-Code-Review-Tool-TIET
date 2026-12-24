@@ -296,5 +296,7 @@ def test_the_probe_reports_without_opening_a_connection() -> None:
     assert probe_provider("off", settings).reason == "provider_disabled"
     assert probe_provider("local", settings).ok and probe_provider("local", settings).network
     assert probe_provider("hosted", settings).reason == "ready"
-    assert probe_provider("bridge", settings).reason == "adapter_unavailable"
+    # a command answers only once the operator allowed them, and the reason says which it is
+    bridge = probe_provider("bridge", settings)
+    assert (bridge.ok, bridge.reason) == (False, "command_providers_not_allowed")
     assert probe_provider("nope", settings).reason == "provider_not_configured"

@@ -84,6 +84,26 @@ REASON_HINTS: Final[Mapping[str, str]] = {
         "the host resolves to a public address, where neither plain http nor "
         '`trust_tier = "local"` is accepted; use https and leave trust_tier out'
     ),
+    "client_not_accepted": (
+        "the provider serves only client programs it has approved, and the key is not the cause: "
+        "ask its support to allow the client codekavach for your account, or use a command "
+        "provider such as agentrouter_claude (docs/guide/providers.md)"
+    ),
+    "command_providers_not_allowed": (
+        "the provider runs a command whose traffic CodeKavach cannot see; when the terms of its "
+        "vendor permit this use, set llm.allow_command_providers = true in your user configuration"
+    ),
+    "command_not_found": (
+        "the program named by `command` is not on PATH, or lies inside the project; install it, "
+        "or write its absolute path"
+    ),
+    "command_workspace_not_private": (
+        "the temporary directory lies inside the project; set TMPDIR to a directory outside it"
+    ),
+    "command_failed": (
+        "the command ended with an error, or printed no answer; run it by hand with a prompt on "
+        "standard input to see what it says"
+    ),
     "remote_not_allowed": "set llm.allow_remote = true, or test a local provider",
     "zero_retention_required": (
         "llm.require_zero_retention is true: set zero_retention = true on this provider when your "
@@ -460,13 +480,15 @@ def preflight(
 ) -> EgressConsent:
     """Refuse a probe that must not be sent; returns the consent outcome when it may be.
 
-    Order: unknown id, disabled provider, missing adapter, remote provider when remote use is
+    Order: unknown id, disabled provider, missing adapter, a command provider while
+    ``llm.allow_command_providers`` is off, remote provider when remote use is
     not allowed, then the consent gate.
 
     Raises:
         UsageError: ``unknown_provider`` or ``provider_disabled`` (exit 2).
         BackendUnavailableError: no adapter for the provider's kind in this build (exit 2).
-        PrivacyBlockError: ``remote_not_allowed`` or ``consent_required`` (exit 3).
+        PrivacyBlockError: ``command_providers_not_allowed``, ``remote_not_allowed`` or
+            ``consent_required`` (exit 3).
     """
     from codekavach.config.models.llm import builtin_hint, builtin_provider  # noqa: PLC0415
 
@@ -494,6 +516,12 @@ def preflight(
         raise BackendUnavailableError(
             f"no adapter for provider kind '{provider.kind}' is available in this build",
             hint="delivered by epic E22",
+        )
+    if not llm.permits_command(provider):
+        raise PrivacyBlockError(
+            f"provider '{provider_id}' runs a command, and command providers are not allowed",
+            code="command_providers_not_allowed",
+            hint=REASON_HINTS["command_providers_not_allowed"],
         )
     if provider.is_remote and (cli_ctx.offline or not llm.allow_remote):
         raise PrivacyBlockError(
@@ -591,6 +619,7 @@ def test_command(  # noqa: PLR0917 - Typer maps each parameter to one option
             timeout=timeout,
             consent=consent.decision(),
             state_dir=_state_dir(cli_ctx),
+            project_root=cli_ctx.loaded.project_root,
         )
         results.append(probe_data(outcome, provider_id=name, kind=kind, settings=cli_ctx.settings))
     lines = [line for data in results for line in probe_lines(data)]

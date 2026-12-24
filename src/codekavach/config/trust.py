@@ -50,6 +50,7 @@ _TRUE = frozenset({"1", "true"})
 RESTRICTED_PATTERNS: tuple[str, ...] = (
     "llm.providers.**",
     "llm.defence.**",
+    "llm.allow_command_providers",
     "llm.require_zero_retention",
     "llm.provider_terms_file",
     "engines.options.*.executable",
@@ -301,6 +302,7 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "privacy.min_level": _level_looser,
         "privacy.provider_tier_levels.*": _level_looser,
         "llm.allow_remote": _switched_on,
+        "llm.allow_command_providers": _switched_on,
         "llm.enabled": _switched_on,
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,

@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
+from codekavach import __version__
 from codekavach.config import Settings
 from codekavach.config.models.llm import (
     PRESETS,
@@ -20,6 +21,7 @@ from codekavach.config.models.llm import (
     key_available,
     preset_hosts,
 )
+from codekavach.core.models.enums import TrustTier
 from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.llm.budget import ScanBudget, prices_for
 from codekavach.llm.cache import CacheKey, ResponseCache
@@ -161,16 +163,31 @@ def test_wire_specifics() -> None:
     assert bedrock.headers["x-amz-date"] == "20260102T030405Z"
 
 
-def test_preset_headers_and_options_reach_the_request() -> None:
+def test_preset_options_reach_the_request() -> None:
     llm = LLMSettings.model_validate({"default_provider": "agentrouter"})
     agentrouter = llm.providers["agentrouter"]
     adapter = OpenAIResponsesProvider("agentrouter", agentrouter, api_key=KEY)
     request = adapter.prepare(TASK, payload())
     assert request.url == "https://agentrouter.org/v1/responses"
-    assert request.headers["user-agent"].startswith("codex_cli_rs/")
-    assert request.headers["originator"] == "codex_cli_rs"
+    assert json.loads(request.body)["model"] == "deepseek-v4.1-flash"
     assert json.loads(request.body)["reasoning"] == {"effort": "low"}
     assert request.headers["authorization"] == f"Bearer {KEY.get_secret_value()}"
+
+
+@pytest.mark.parametrize("name", sorted(ADAPTERS))
+def test_every_request_says_that_it_comes_from_codekavach(name: str) -> None:
+    headers = {
+        key.lower(): value
+        for key, value in ADAPTERS[name]().prepare(TASK, payload()).headers.items()
+    }
+    assert headers["user-agent"] == f"codekavach/{__version__}"
+    assert "originator" not in headers
+
+
+def test_no_setting_can_make_a_request_claim_another_client() -> None:
+    entry = {"kind": "openai", "model": "m", "options": {"header:user-agent": "other/1.0"}}
+    with pytest.raises(ValueError, match="cannot set a request header"):
+        LLMSettings.model_validate({"providers": {"p": entry}})
 
 
 def test_sigv4_matches_the_published_aws_example() -> None:
@@ -312,13 +329,11 @@ def test_an_overridden_preset_url_is_not_implicitly_allowed() -> None:
         {"preset": "agentrouter", "base_url": "https://elsewhere.example/v1"}
     )
     assert moved.preset_host is None
-    # what identifies the client to that gateway is sent to no other host
-    assert not [name for name in moved.options if name.startswith("header:")]
     assert moved.options["wire_api"] == "responses"
     own = ProviderSettings.model_validate(
         {"preset": "agentrouter", "base_url": "https://agentrouter.org/v1/"}
     )
-    assert own.options["header:originator"] == "codex_cli_rs"
+    assert own.effective_trust_tier is TrustTier.PUBLIC
     assert PRESETS["agentrouter"].kind is ProviderKind.OPENAI
 
 

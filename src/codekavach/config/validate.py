@@ -24,7 +24,7 @@ from codekavach.config.models.llm import (
     AUTO,
     ProviderKind,
     ProviderSettings,
-    supported_efforts,
+    efforts_of,
     supported_modes,
 )
 from codekavach.config.models.root import Settings
@@ -54,6 +54,10 @@ OFFLINE_KINDS = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 COST_HINT = (
     "set price_input_per_mtok and price_output_per_mtok of llm.providers.{name} to what you pay "
     "per million tokens, or limit max_requests or the token totals instead."
+)
+COMMAND_HINT = (
+    "CodeKavach cannot see what the command sends. If the terms of its vendor permit this use, set "
+    "llm.allow_command_providers = true in your user configuration."
 )
 L0_HINT = "choose a local provider, set llm.enabled = false, or use a level from L1 to L4."
 
@@ -109,6 +113,14 @@ def _llm_rules(settings: Settings, out: _Collector) -> None:
             ConfigErrorCode.CK_CFG_030,
             "llm.default_provider",
             f"llm.default_provider '{name}' names a disabled provider",
+        )
+    if not settings.llm.permits_command(provider):
+        out.add(
+            ConfigErrorCode.CK_CFG_031,
+            "llm.allow_command_providers",
+            f"llm.allow_command_providers is false but llm.default_provider '{name}' runs a "
+            "command on this machine",
+            hint=COMMAND_HINT,
         )
     if not settings.llm.allow_remote and provider.is_remote:
         out.add(
@@ -181,18 +193,37 @@ def _request_rules(settings: Settings, out: _Collector) -> None:
             continue
         key = f"llm.providers.{name}.options"
         checks = [
-            (f"{key}.structured_mode", provider.options.get("structured_mode"), supported_modes),
+            (
+                f"{key}.structured_mode",
+                provider.options.get("structured_mode"),
+                supported_modes(provider.kind),
+            ),
             (
                 f"{key}.reasoning_effort",
                 provider.options.get("reasoning_effort"),
-                supported_efforts,
+                efforts_of(provider),
             ),
         ]
         if name == selected and "reasoning_effort" not in provider.options:
-            checks.append(("llm.reasoning_effort", llm.reasoning_effort, supported_efforts))
-        for where, value, supported in checks:
-            known = supported(provider.kind)
-            if value is not None and str(value) not in known:
+            checks.append(("llm.reasoning_effort", llm.reasoning_effort, efforts_of(provider)))
+        if (
+            name == selected
+            and provider.kind is ProviderKind.CLI_BRIDGE
+            and llm.temperature is not None
+        ):
+            out.add(
+                ConfigErrorCode.CK_CFG_003,
+                "llm.temperature",
+                f"llm.temperature does nothing for provider '{name}' of kind {provider.kind}",
+            )
+        for where, value, known in checks:
+            if value is not None and not known:
+                out.add(
+                    ConfigErrorCode.CK_CFG_003,
+                    where,
+                    f"{where} does nothing for provider '{name}' of kind {provider.kind}",
+                )
+            elif value is not None and str(value) not in known:
                 out.add(
                     ConfigErrorCode.CK_CFG_003,
                     where,

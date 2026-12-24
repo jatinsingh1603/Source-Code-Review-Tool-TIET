@@ -519,7 +519,7 @@ def test_the_question_names_an_additional_processor() -> None:
     )
     text = console.file.getvalue()  # type: ignore[attr-defined]
     assert "is an additional data processor" in text
-    assert "Terms not verified" in text and "Codex CLI" in text
+    assert "Terms not verified" in text and "answers only the clients on its own list" in text
 
 
 def test_summary_wording_is_measured() -> None:

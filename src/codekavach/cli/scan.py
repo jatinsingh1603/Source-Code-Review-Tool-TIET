@@ -88,6 +88,10 @@ FALLBACK_HINTS: Final[Mapping[str, str]] = {
         "configure one under [llm.providers] in your user configuration, or name a built-in one "
         "with --provider; codekavach providers list shows them"
     ),
+    "command_providers_not_allowed": (
+        "set llm.allow_command_providers = true in your user configuration when the terms of the "
+        "vendor permit this use, or configure another provider"
+    ),
     "remote_not_allowed": "set llm.allow_remote = true, or configure a local provider",
     "zero_retention_required": (
         "set zero_retention = true on a provider whose contract says so, or use a local one"

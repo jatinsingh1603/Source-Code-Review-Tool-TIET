@@ -25,7 +25,7 @@ from typing import Any, Final, Literal, Protocol, runtime_checkable
 from pydantic import ValidationError
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderKind
+from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, ProviderKind
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.schema.triage import TriageAnswer
@@ -33,8 +33,7 @@ from codekavach.llm.tasks.base import ReviewTask
 
 MAX_RESPONSE_BYTES: Final = 1_048_576
 OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
-# The kinds that have an adapter in this build; the command bridge has none (see registry).
-SUPPORTED_KINDS: Final = frozenset(ProviderKind) - {ProviderKind.CLI_BRIDGE}
+SUPPORTED_KINDS: Final = frozenset(ProviderKind)  # every kind has an adapter (see registry)
 
 
 class ProviderError(Exception):
@@ -277,6 +276,18 @@ def model_unknown(status: int, body: bytes) -> bool:
     return _MODEL_UNKNOWN.search(_error_text(body)) is not None
 
 
+# How a gateway says that it serves only the clients on its own list. AgentRouter answers 401 with
+# this error type; nothing is wrong with the key.
+_CLIENT_REFUSED: Final = re.compile(
+    r"\bunauthorized_client_error\b|\bunauthorized client detected\b", re.IGNORECASE
+)
+
+
+def client_refused(status: int, body: bytes) -> bool:
+    """Whether an answer says that the provider does not accept this program as a client."""
+    return status in {401, 403} and _CLIENT_REFUSED.search(_error_text(body)) is not None
+
+
 def stored_by_provider(body: bytes) -> bool:
     """Whether a Responses API answer reports ``store: true``."""
     try:
@@ -344,6 +355,10 @@ class PreparedRequest:
     adjust: "Callable[[Adjustment], PreparedRequest | None] | None" = field(
         default=None, compare=False
     )
+
+    # Turns what came back into the envelope ``parse`` reads, for an answer that is not one yet: the
+    # output of a command (see ``cli_bridge``). It adds nothing and never raises.
+    decode: "Callable[[RawResponse], RawResponse] | None" = field(default=None, compare=False)
 
     def __repr__(self) -> str:
         return (
@@ -754,7 +769,8 @@ def probe_provider(provider_id: str, settings: Settings) -> ProbeResult:
 
     A reachability check against a hosted endpoint needs the egress transport and a ledger entry
     (``Transport.probe``); this function is the offline half: it reports a missing or disabled
-    provider and a kind with no adapter, and says whether a real probe would use the network.
+    provider, a kind with no adapter and a command that is not allowed, and says whether a real
+    probe would use the network.
     """
     provider = settings.llm.providers.get(provider_id)
     if provider is None:
@@ -764,6 +780,8 @@ def probe_provider(provider_id: str, settings: Settings) -> ProbeResult:
         return ProbeResult(provider_id, provider.kind.value, False, "provider_disabled", network)
     if provider.kind not in SUPPORTED_KINDS:
         return ProbeResult(provider_id, provider.kind.value, False, "adapter_unavailable", network)
+    if not settings.llm.permits_command(provider):
+        return ProbeResult(provider_id, provider.kind.value, False, COMMANDS_NOT_ALLOWED, network)
     return ProbeResult(provider_id, provider.kind.value, True, "ready", network)
 
 

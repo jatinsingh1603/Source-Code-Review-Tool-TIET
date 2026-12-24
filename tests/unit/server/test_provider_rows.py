@@ -130,3 +130,16 @@ def test_a_failed_probe_names_the_setting(monkeypatch: pytest.MonkeyPatch) -> No
     )
     answer = probe("own", settings, None)
     assert answer["message"] == "model_not_found" and "llm.providers.own.model" in answer["hint"]
+
+
+def test_a_command_that_is_not_allowed_says_what_to_set() -> None:
+    entry = {"kind": "cli-bridge", "model": "m", "command": ["tool"]}
+    row = rows(tool=entry)["tool"]
+    assert row["wire"] == "a command on the server"
+    assert "llm.allow_command_providers = true" in row["hint"]
+    assert "cannot see or limit what that command sends" in row["retention_note"]
+    settings = Settings.model_validate(
+        {"llm": {"allow_command_providers": True, "providers": {"tool": entry}}}
+    )
+    allowed = {row["id"]: row for row in list_providers(settings, None)}["tool"]
+    assert allowed["hint"] is None and allowed["local"] is False

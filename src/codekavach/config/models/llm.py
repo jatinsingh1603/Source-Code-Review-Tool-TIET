@@ -39,6 +39,16 @@ from pydantic import (
 )
 
 from codekavach.config.aws import aws_credentials
+from codekavach.config.command_clients import (
+    CLAUDE_CODE,
+    CLIENT_OPTION,
+    CLIENTS,
+    CODEX,
+    MODEL_NAME,
+    CommandClient,
+    command_problem,
+    variable_problem,
+)
 from codekavach.config.keys import (
     KEY_REQUIRED_KINDS,
     SecretRef,
@@ -168,16 +178,15 @@ _REGION = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+){0,5}")
 _VERTEX_HOST = "aiplatform.googleapis.com"
 
 AGENTROUTER = "agentrouter"
-HEADER_OPTION_PREFIX: Final = "header:"  # ``options."header:<name>"`` adds a request header
 OPENROUTER_HOST: Final = "openrouter.ai"
+COMMANDS_NOT_ALLOWED: Final = "command_providers_not_allowed"  # llm.allow_command_providers is off
 
 
 @dataclass(frozen=True, slots=True)
 class ProviderPreset:
     """Defaults a ``preset = "<name>"`` entry fills in; anything set explicitly wins.
 
-    ``options`` may carry ``wire_api`` (``responses`` or ``chat``) and extra request headers as
-    ``header:<name>`` keys; the transport's header allow-list still applies to them.
+    ``options`` may carry ``wire_api`` (``responses`` or ``chat``) and the other request options.
     """
 
     name: str
@@ -187,7 +196,23 @@ class ProviderPreset:
     api_key: str | None = None
     options: Mapping[str, str | int | float | bool] = dataclass_field(default_factory=dict)
     description: str = ""
+    command: tuple[str, ...] = ()  # the program of a cli-bridge preset
 
+
+# The model AgentRouter is asked for unless the entry or ``--model`` names one. The gateway decides
+# which models a key may use, and its list changes.
+AGENTROUTER_MODEL: Final = "deepseek-v4.1-flash"
+_GATEWAY_PACE: Final[Mapping[str, str | int | float | bool]] = MappingProxyType(
+    {
+        "concurrency": 1,  # the gateway answers one request at a time per key
+        # Serial and slow (about 10 to 15 s a request): one combined review request per candidate,
+        # and the eight most severe candidates unless the scan or llm.review_limit says otherwise.
+        "serial": True,
+        "review_limit": 8,
+        # An answer can take minutes, and the gateway keeps working on a request that is abandoned.
+        "timeout_seconds": 300,
+    }
+)
 
 PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
     {
@@ -195,28 +220,41 @@ PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
             name=AGENTROUTER,
             kind=ProviderKind.OPENAI,
             base_url="https://agentrouter.org/v1",
-            model="gpt-5.6-sol",
+            model=AGENTROUTER_MODEL,
             api_key="env:CODEKAVACH_AGENTROUTER_API_KEY",
             options=MappingProxyType(
                 {
                     "wire_api": "responses",
-                    "header:user-agent": "codex_cli_rs/0.50.0",
-                    "header:originator": "codex_cli_rs",
                     "reasoning_effort": "low",
-                    "concurrency": 1,  # the gateway answers one request at a time per key
-                    # Serial and slow (about 10 to 15 s a request): one combined review request
-                    # per candidate, and the eight most severe candidates unless the scan or
-                    # llm.review_limit says otherwise.
-                    "serial": True,
-                    "review_limit": 8,
-                    # The gateway reasons at maximum effort whatever is asked, so an answer can
-                    # take minutes and thousands of tokens: room for both, rather than a cut-off
-                    # answer or an abandoned request the gateway keeps working on.
+                    # A reasoning model may use thousands of tokens before it answers, whatever
+                    # effort is asked for: room for both, rather than a cut-off answer.
                     "max_output_tokens": 16384,
-                    "timeout_seconds": 300,
+                    **_GATEWAY_PACE,
                 }
             ),
             description="AgentRouter gateway (OpenAI Responses API)",
+        ),
+        "agentrouter_claude": ProviderPreset(
+            name="agentrouter_claude",
+            kind=ProviderKind.CLI_BRIDGE,
+            base_url="https://agentrouter.org",
+            model=AGENTROUTER_MODEL,
+            api_key="env:CODEKAVACH_AGENTROUTER_API_KEY",
+            options=MappingProxyType(
+                {CLIENT_OPTION: CLAUDE_CODE, "max_output_tokens": 16384, **_GATEWAY_PACE}
+            ),
+            command=(CLIENTS[CLAUDE_CODE].executable,),
+            description="AgentRouter through your installed Claude Code",
+        ),
+        "agentrouter_codex": ProviderPreset(
+            name="agentrouter_codex",
+            kind=ProviderKind.CLI_BRIDGE,
+            base_url="https://agentrouter.org/v1",
+            model=AGENTROUTER_MODEL,
+            api_key="env:CODEKAVACH_AGENTROUTER_API_KEY",
+            options=MappingProxyType({CLIENT_OPTION: CODEX, **_GATEWAY_PACE}),
+            command=(CLIENTS[CODEX].executable,),
+            description="AgentRouter through your installed Codex CLI",
         ),
         "openai": ProviderPreset(
             "openai", ProviderKind.OPENAI, VENDOR_BASE_URLS[ProviderKind.OPENAI], None,
@@ -493,13 +531,6 @@ class BudgetSettings(SectionModel):
     )
 
 
-def _host_of(url: object) -> str | None:
-    try:
-        return urlsplit(str(url)).hostname
-    except ValueError:
-        return None
-
-
 class ProviderSettings(SectionModel):
     """One named LLM provider."""
 
@@ -555,7 +586,19 @@ class ProviderSettings(SectionModel):
     )
     command: list[str] | None = Field(
         default=None,
-        description="Command line of the local CLI to run (cli-bridge).",
+        description=(
+            "Program and arguments to run (cli-bridge): an absolute path or a name on PATH, then "
+            "one string per argument; {model} stands for the model. No shell reads it."
+        ),
+        json_schema_extra=restricted(),
+    )
+    command_allow_env: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Variables of CodeKavach's environment that the command may see besides PATH, the "
+            "locale and the time zone (cli-bridge). Names that CodeKavach reads and the tokens of "
+            "code hosts are refused."
+        ),
         json_schema_extra=restricted(),
     )
     price_input_per_mtok: Price = Field(
@@ -585,15 +628,10 @@ class ProviderSettings(SectionModel):
             merged["model"] = preset.model
         if preset.api_key is not None:
             merged["api_key"] = _preset_key_ref(preset.api_key)
+        if preset.command:
+            merged["command"] = list(preset.command)
         merged.update({key: item for key, item in value.items() if item is not None})
-        # A header that identifies the client is for the preset's own gateway, no other host.
-        own = _host_of(merged.get("base_url")) == _host_of(preset.base_url)
-        options = {
-            name: item for name, item in preset.options.items()
-            if own or not name.startswith(HEADER_OPTION_PREFIX)
-        }  # fmt: skip
-        options.update(value.get("options") or {})
-        merged["options"] = options
+        merged["options"] = {**preset.options, **(value.get("options") or {})}
         return merged
 
     @model_validator(mode="before")
@@ -612,6 +650,8 @@ class ProviderSettings(SectionModel):
     def _check_command(cls, value: list[str] | None) -> list[str] | None:
         if value is not None and (not value or not all(value)):
             raise ValueError(f"{INVALID} command must be a non-empty list of non-empty strings")
+        if value is not None and (problem := command_problem(value)) is not None:
+            raise ValueError(f"{INVALID} command {problem}")
         return value
 
     @property
@@ -674,6 +714,73 @@ class ProviderSettings(SectionModel):
         """
         return not self.is_remote or self.zero_retention
 
+    @property
+    def command_client(self) -> CommandClient | None:
+        """The vendor client a ``cli-bridge`` entry runs, or ``None`` for a command of your own."""
+        if self.kind is not ProviderKind.CLI_BRIDGE:
+            return None
+        return CLIENTS.get(str(self.options.get(CLIENT_OPTION)))
+
+    def _check_command_entry(self, key: str) -> None:
+        """What only a ``cli-bridge`` entry has, and what such an entry cannot have."""
+        if self.kind is not ProviderKind.CLI_BRIDGE:
+            for name, given in (
+                ("command", self.command),
+                ("command_allow_env", self.command_allow_env),
+                (f"options.{CLIENT_OPTION}", self.options.get(CLIENT_OPTION)),
+            ):
+                if given:
+                    raise ValueError(f"{INVALID} {key}.{name} is read for kind cli-bridge only")
+            return
+        client = self.command_client
+        self._check_command_line(key, client)
+        self._check_command_target(key, client)
+        unread = ["temperature"]
+        if client is None or not client.limits_output:
+            unread.append("max_output_tokens")
+        if client is None:
+            unread.append("reasoning_effort")
+        for name in unread:
+            if name in self.options:
+                whom = "a command of your own" if client is None else client.title
+                raise ValueError(f"{INVALID} {key}.options.{name} does nothing for {whom}")
+
+    def _check_command_line(self, key: str, client: CommandClient | None) -> None:
+        if CLIENT_OPTION in self.options and client is None:
+            raise ValueError(
+                f"{INVALID} {key}.options.{CLIENT_OPTION} must be one of {', '.join(CLIENTS)}"
+            )
+        for name in self.command_allow_env:
+            if (problem := variable_problem(name, client)) is not None:
+                raise ValueError(f"{INVALID} {key}.command_allow_env: {name[:64]} {problem}")
+        if self.model is not None and not MODEL_NAME.fullmatch(self.model):
+            raise ValueError(
+                f"{INVALID} {key}.model must be letters, digits and . _ : / @ + - without blanks, "
+                "because it becomes an argument of the command"
+            )
+
+    def _check_command_target(self, key: str, client: CommandClient | None) -> None:
+        """A vendor client needs an endpoint and a key; a command of your own reads neither."""
+        for name in ("base_url", "api_key"):
+            given = getattr(self, name)
+            if client is None and given is not None:
+                raise ValueError(
+                    f"{INVALID} {key}.{name} does nothing for a command of your own; name the "
+                    f"variables it needs in command_allow_env, or set options.{CLIENT_OPTION}"
+                )
+            if client is not None and given is None:
+                raise ValueError(
+                    f"{MISSING_FIELD} {key}.{name} is required with options.{CLIENT_OPTION}"
+                )
+        if (
+            self.trust_tier is TrustTier.LOCAL
+            and self.host is not None
+            and not is_private_host(self.host)
+        ):
+            raise ValueError(
+                f"{INVALID} {key}.trust_tier cannot be local: the command sends to {self.host}"
+            )
+
     def _location(self) -> str | None:
         location = self.options.get("location")
         return None if location is None else str(location)
@@ -699,6 +806,11 @@ class ProviderSettings(SectionModel):
         for name, (valid, expected) in REQUEST_OPTIONS.items():
             if name in self.options and not valid(self.options[name]):
                 raise ValueError(f"{INVALID} {key}.options.{name} must be {expected}")
+        if any(name.lower().startswith("header:") for name in self.options):
+            raise ValueError(
+                f"{INVALID} {key}.options cannot set a request header: CodeKavach says which "
+                "client it is in every request"
+            )
         if "wire_api" in self.options and self.kind not in _TWO_WIRE_FORMATS:
             raise ValueError(f"{INVALID} {key}.options.wire_api does nothing for kind {self.kind}")
         if "data_collection" in self.options and self.host != OPENROUTER_HOST:
@@ -724,6 +836,7 @@ class ProviderSettings(SectionModel):
             if region is not None and not _REGION.fullmatch(region):
                 raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
         self._check_options(key)
+        self._check_command_entry(key)
         if self.base_url is None:
             return
         host = self.host or ""
@@ -785,18 +898,31 @@ _GEMINI_KINDS: Final = frozenset({ProviderKind.GEMINI, ProviderKind.VERTEX})
 
 def supported_modes(kind: ProviderKind) -> tuple[str, ...]:
     """The values of ``options.structured_mode`` a provider of ``kind`` has."""
+    if kind is ProviderKind.CLI_BRIDGE:
+        return ("prompt",)
     if kind in _CLAUDE_KINDS:
         return ("json_schema", "tool", "forced_tool", "prompt")
     return ("json_schema", "json_object", "prompt")
 
 
 def supported_efforts(kind: ProviderKind) -> tuple[str, ...]:
-    """The values of ``reasoning_effort`` a provider of ``kind`` has."""
+    """The values of ``reasoning_effort`` a provider of ``kind`` has.
+
+    A bridge has those of the vendor client it runs, so ask ``efforts_of`` about an entry.
+    """
+    if kind is ProviderKind.CLI_BRIDGE:
+        return ()
     if kind in _CLAUDE_KINDS:
         return ("low", "medium", "high", "xhigh", "max")
     if kind in _GEMINI_KINDS:
         return ("minimal", "low", "medium", "high", "xhigh")
     return tuple(level.value for level in ReasoningEffort)
+
+
+def efforts_of(provider: ProviderSettings) -> tuple[str, ...]:
+    """The values of ``reasoning_effort`` that ``provider`` has."""
+    client = provider.command_client
+    return supported_efforts(provider.kind) if client is None else client.efforts
 
 
 DEFAULT_INSTRUCTION_GLOBS: Final = (
@@ -888,6 +1014,14 @@ class LLMSettings(SectionModel):
     )
     allow_remote: bool = Field(
         default=True, description="False forbids every provider that is remote."
+    )
+    allow_command_providers: bool = Field(
+        default=False,
+        description=(
+            "Accept providers of kind cli-bridge, which run a program on this machine. CodeKavach "
+            "cannot see what such a program sends, nor where; restricted and tighten-only."
+        ),
+        json_schema_extra=restricted(),
     )
     require_zero_retention: bool = Field(
         default=False,
@@ -1109,6 +1243,10 @@ class LLMSettings(SectionModel):
                 raise ValueError(f"{UNKNOWN_PROVIDER} llm.default_provider names a disabled one")
         return self
 
+    def permits_command(self, provider: ProviderSettings) -> bool:
+        """False for a provider that runs a program while ``allow_command_providers`` is off."""
+        return provider.kind is not ProviderKind.CLI_BRIDGE or self.allow_command_providers
+
     def combined_review(self, provider: ProviderSettings) -> bool:
         """Whether a candidate is reviewed with the one-request ``review`` task.
 
@@ -1166,7 +1304,9 @@ class LLMSettings(SectionModel):
                 continue
             if provider_id in BUILTIN_PROVIDERS and provider.preset == provider_id:
                 continue  # added from its preset, not configured: never chosen implicitly
-            if provider.is_remote and not self.allow_remote:
+            if not self.permits_command(provider):
+                found.append((provider_id, COMMANDS_NOT_ALLOWED))
+            elif provider.is_remote and not self.allow_remote:
                 found.append((provider_id, "remote_not_allowed"))
             elif self.require_zero_retention and not provider.retains_nothing:
                 found.append((provider_id, "zero_retention_required"))
@@ -1177,9 +1317,9 @@ class LLMSettings(SectionModel):
     def select_provider(self) -> tuple[str, ProviderSettings, str | None]:
         """Like ``selected_provider``, with the fallback reason when ``mock`` was chosen.
 
-        The reason is ``no_provider_configured``, ``remote_not_allowed``,
-        ``zero_retention_required`` or ``no_key_available`` for an ``auto`` that fell back, and
-        ``None`` otherwise.
+        The reason is ``no_provider_configured``, ``command_providers_not_allowed``,
+        ``remote_not_allowed``, ``zero_retention_required`` or ``no_key_available`` for an
+        ``auto`` that fell back, and ``None`` otherwise.
         """
         if self.default_provider != AUTO:
             return self.default_provider, self.providers[self.default_provider], None
