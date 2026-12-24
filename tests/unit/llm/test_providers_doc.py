@@ -1,13 +1,14 @@
 """The generated provider reference lists every kind and is current (E22-04)."""
 
 import json
+import re
 import shutil
 from pathlib import Path
 
 import pytest
 from tools.docs import gen_provider_page as docgen
 
-from codekavach.config.models.llm import PRESETS, ProviderKind
+from codekavach.config.models.llm import BUILTIN_PROVIDERS, PRESETS, LLMSettings, ProviderKind
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -74,3 +75,21 @@ def test_a_kind_without_a_recording_is_never_called_verified(tmp_path: Path) -> 
         assert said == ("answers in this process" if in_process else docgen.SHAPE_ONLY)
     with pytest.raises(FileNotFoundError):
         docgen.render(tmp_path / "missing")
+
+
+@pytest.mark.parametrize("provider_id", sorted(BUILTIN_PROVIDERS))
+def test_the_variables_the_page_names_add_the_built_in_provider(
+    provider_id: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    page = (ROOT / "docs" / "reference" / "providers.md").read_text(encoding="utf-8")
+    (line,) = [x for x in page.splitlines() if x.startswith(f"- `{provider_id}`: its ")]
+    first, *others = re.findall(r"`([A-Z_]+)`", line)
+    for name in (first, *others):
+        monkeypatch.delenv(name, raising=False)
+    assert provider_id not in LLMSettings().providers
+    ways = [[name] for name in (first, *others) if " or " in line] or [[first, *others]]
+    for names in ways:
+        with monkeypatch.context() as patch:
+            for name in names:
+                patch.setenv(name, "/run/key" if name.endswith("_FILE") else "127.0.0.1")
+            assert provider_id in LLMSettings().providers, names

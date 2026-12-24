@@ -108,10 +108,10 @@ A provider entry with `preset = "<name>"` takes the preset's endpoint, model, ke
 
 ## Built-in providers
 
-These are present without configuration when named with `--provider <id>` (or as `llm.default_provider`) or when their key variable is set. `auto` never selects them.
+Any preset can be named with `--provider <id>` or as `llm.default_provider`, with `--model` when it has no default model. The built-in ones are also present, without being named, when these variables are set. `auto` never selects a preset that is not configured.
 
-- `agentrouter`: key in `CODEKAVACH_AGENTROUTER_API_KEY`, or in the file named by `CODEKAVACH_AGENTROUTER_API_KEY_FILE`
-- `ollama`: key in `OLLAMA_HOST`, or in the file named by `OLLAMA_HOST_FILE`
+- `agentrouter`: its key in `CODEKAVACH_AGENTROUTER_API_KEY`, or in the file named by `CODEKAVACH_AGENTROUTER_API_KEY_FILE`
+- `ollama`: its address in `OLLAMA_HOST` and a model in `CODEKAVACH_OLLAMA_MODEL`
 
 ## Conformance
 

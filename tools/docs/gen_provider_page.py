@@ -18,6 +18,8 @@ from typing import Any, Final
 
 from codekavach.config.models.llm import (
     BUILTIN_PROVIDERS,
+    OLLAMA,
+    OLLAMA_MODEL_VARIABLE,
     PRESETS,
     VENDOR_BASE_URLS,
     ProviderKind,
@@ -71,6 +73,14 @@ def _verification(kind: str, recorded: list[dict[str, Any]]) -> str:
 def _tier(kind: str) -> str:
     """The trust tier of ``kind`` unless ``trust_tier`` or a loopback address says otherwise."""
     return ProviderSettings(kind=ProviderKind(kind)).effective_trust_tier.value
+
+
+def _enabled_by(provider_id: str) -> str:
+    """The variables that add the built-in ``provider_id``."""
+    variable = BUILTIN_PROVIDERS[provider_id]
+    if provider_id == OLLAMA:
+        return f"its address in `{variable}` and a model in `{OLLAMA_MODEL_VARIABLE}`"
+    return f"its key in `{variable}`, or in the file named by `{variable}_FILE`"
 
 
 def _flag(value: bool) -> str:
@@ -167,14 +177,14 @@ def render(cassettes: Path = CASSETTES) -> str:
         "",
         "## Built-in providers",
         "",
-        "These are present without configuration when named with `--provider <id>` (or as "
-        "`llm.default_provider`) or when their key variable is set. `auto` never selects them.",
+        "Any preset can be named with `--provider <id>` or as `llm.default_provider`, with "
+        "`--model` when it has no default model. The built-in ones are also present, without "
+        "being named, when these variables are set. `auto` never selects a preset that is not "
+        "configured.",
         "",
     ]
-    for provider_id, variable in sorted(BUILTIN_PROVIDERS.items()):
-        lines.append(
-            f"- `{provider_id}`: key in `{variable}`, or in the file named by `{variable}_FILE`"
-        )
+    for provider_id in sorted(BUILTIN_PROVIDERS):
+        lines.append(f"- `{provider_id}`: {_enabled_by(provider_id)}")
     lines += [
         "",
         "## Conformance",
