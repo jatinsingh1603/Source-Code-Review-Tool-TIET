@@ -140,7 +140,7 @@ def test_no_pattern_decides_who_may_call_a_route(pack: RulePack) -> None:
     """That needs the guards of the whole project: ``analysis/authz`` does it, with its own ids."""
     assert [rule.id for rule in pack.rules if {862, 639} & set(rule.metadata.cwe)] == []
     text = coverage.expected()
-    assert text.count("covered by the access-control analysis") == 6  # two weaknesses, 3 languages
+    assert text.count("covered by the access-control analysis") == 3  # CWE-862 in 3 languages
 
 
 def test_every_file_under_rules_mit_declares_the_mit_licence(pack: RulePack) -> None:
@@ -499,6 +499,6 @@ def test_the_coverage_document_matches_the_pack_byte_for_byte() -> None:
 def test_the_coverage_document_states_what_is_not_covered() -> None:
     text = coverage.DOCUMENT.read_text(encoding="utf-8")
     assert "not covered" in text
-    assert "A06:2021" in text
+    assert "| A06:2025 Insecure Design | 0 | not covered |" in text
     assert "memory-safe language" in text
-    assert "CWE-352" in text
+    assert "not covered: a pillar of the CWE hierarchy" in text

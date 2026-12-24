@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.config import Settings
+from codekavach.core.cwe import default_data_dir
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.finding import Finding
 from codekavach.report.model import build_report_document
@@ -13,7 +14,7 @@ from codekavach.report.model.build import NO_TABLES
 from codekavach.report.render.html import render_html
 from codekavach.risk.context import RatingContext
 from codekavach.risk.rating import RatingEngine
-from codekavach.risk.taxonomy.loader import KnowledgeBase, default_data_dir, load_knowledge_base
+from codekavach.risk.taxonomy.loader import KnowledgeBase, load_knowledge_base
 from tests.support.factories import make_finding, make_scan
 
 

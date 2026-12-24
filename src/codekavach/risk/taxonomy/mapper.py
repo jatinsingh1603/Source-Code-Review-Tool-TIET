@@ -86,8 +86,11 @@ class StandardsAnnotator:
                     TaxonomyRef(
                         scheme="cwe-top25",
                         id=f"#{entry.top25}",
-                        title=f"{format_cwe(cwe)} ranked {entry.top25} in the 2024 CWE Top 25",
-                        version="2024",
+                        title=(
+                            f"{format_cwe(cwe)} ranked {entry.top25} in the "
+                            f"{kb.top25_version} CWE Top 25"
+                        ),
+                        version=kb.top25_version,
                         basis="official",
                     ),
                 )
@@ -95,7 +98,11 @@ class StandardsAnnotator:
                 add(
                     taxonomy,
                     TaxonomyRef(
-                        scheme="owasp-asvs", id=requirement, version="4.0.3", basis="derived"
+                        scheme="owasp-asvs",
+                        id=requirement,
+                        title=kb.asvs[requirement],
+                        version=kb.asvs_version,
+                        basis="derived",
                     ),
                 )
             for capec in entry.capec[:MAX_CAPEC]:
@@ -127,7 +134,9 @@ class StandardsAnnotator:
             references.extend(family.references)
         if owasp and owasp[0].url:
             references.append(
-                Reference(title=f"OWASP Top 10 2021 {owasp[0].title}", url=owasp[0].url)
+                Reference(
+                    title=f"OWASP Top 10 {kb.owasp_version} {owasp[0].title}", url=owasp[0].url
+                )
             )
         remediation = (
             entry.remediation if entry and entry.remediation else ""

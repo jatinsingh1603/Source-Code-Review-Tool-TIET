@@ -199,9 +199,10 @@ def test_the_mirror_signals_of_a_dependency_reach_the_report(tmp_path: Path) -> 
 
 def test_a_dependency_without_any_source_claims_nothing(tmp_path: Path) -> None:
     finding, _ = rate(tmp_path, dependency())
-    assert RatingDetails.from_finding(finding) == RatingDetails()
+    nothing: dict[str, object] = {"cwe_mapping": (), "cwe_catalogue": None}
+    assert RatingDetails.from_finding(finding).evolve(**nothing) == RatingDetails()
     code, _ = rate(tmp_path, make_candidate())
-    assert RatingDetails.from_finding(code) == RatingDetails()
+    assert RatingDetails.from_finding(code).evolve(**nothing) == RatingDetails()
 
 
 def test_the_exploit_snapshot_adds_its_signals_and_says_when_it_is_old(tmp_path: Path) -> None:

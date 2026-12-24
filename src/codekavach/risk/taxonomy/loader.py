@@ -3,22 +3,24 @@
 Owning epic: E29. The tables are plain YAML with their sources recorded in ``data/SOURCES.yaml``.
 Every weakness MITRE publishes is known: ``data/cwe/mitre.json`` holds the official facts,
 ``data/cwe/assignments.yaml`` places each branch of the hierarchy in a weakness family, and
-``data/cwe/catalogue.yaml`` adds our ranks, ASVS mappings and specific advice where we have them.
+``data/cwe/catalogue.yaml`` adds our ASVS mappings and specific advice where we have them. The
+OWASP Top 10 and the CWE Top 25 exist in several editions; ``Editions`` names the ones to use, and
+every edition printed anywhere comes from the table it was read from.
 The directory is found at ``$CODEKAVACH_DATA_DIR`` or next to the source checkout (which is also
 the Docker image layout). Loading is strict: an unknown key, an unknown family or control group,
 or an invalid CVSS vector fails the load, so a broken table is caught by the tests rather than at
-scan time. ``load_knowledge_base()`` is cached per directory.
+scan time. ``load_knowledge_base()`` is cached per directory and editions.
 """
 
 import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, ClassVar, Final, Literal
+from typing import Any, ClassVar, Final, Literal, NamedTuple
 
 import yaml
 from pydantic import Field, model_validator
 
-from codekavach.config.release_data import data_file
+from codekavach.core.cwe import MappingUsage, ancestors_of, default_data_dir
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.taxonomy import CweId, Reference
@@ -37,6 +39,16 @@ GENERIC_FAMILY: Final = "input-validation"
 
 Abstraction = Literal["pillar", "class", "base", "variant", "compound", "category"]
 Basis = Literal["official", "derived"]
+
+
+class Editions(NamedTuple):
+    """Which edition of the yearly lists to use; None means the newest one shipped."""
+
+    owasp_top10: str | None = None
+    cwe_top25: str | None = None
+
+
+NEWEST: Final = Editions()
 
 
 class KnowledgeBaseError(ValueError):
@@ -93,10 +105,13 @@ class CweEntry(_Data):
     asvs: tuple[str, ...] = ()
     capec: tuple[int, ...] = ()
     remediation: str | None = None
-    parent: int | None = None
-    """The primary parent in the Research View (CWE-1000); None for a pillar or a category."""
-    since: str | None = None
-    """The CWE release that introduced the entry, when later than the catalogue's own."""
+    parents: tuple[int, ...] = ()
+    """The parents in the Research View (CWE-1000), the primary one first; none for a pillar."""
+    group: int | None = None
+    """The category of the entry in the Comprehensive Categorization (view CWE-1400)."""
+    usage: MappingUsage = "allowed"
+    suggest: tuple[int, ...] = ()
+    """The entries MITRE suggests instead of this one, or as more specific ones."""
     deprecated: bool = False
     summary_basis: Basis = "derived"
     """``official`` when the summary is MITRE's own definition, to be quoted with its source."""
@@ -116,13 +131,18 @@ class CweEntry(_Data):
         return self
 
     @property
+    def parent(self) -> int | None:
+        """The primary parent in the Research View; None for a pillar or a category."""
+        return self.parents[0] if self.parents else None
+
+    @property
     def url(self) -> str:
         """The MITRE definition page."""
         return f"https://cwe.mitre.org/data/definitions/{self.id}.html"
 
 
 class OwaspCategory(_Data):
-    """An OWASP Top 10 2021 category."""
+    """A category of the OWASP Top 10 edition in use."""
 
     id: str
     title: str
@@ -170,6 +190,12 @@ class KnowledgeBase(_Data):
     families: dict[str, Family]
     owasp: dict[str, OwaspCategory]
     owasp_version: str
+    owasp_table: str
+    """The table the edition was read from, relative to ``data/``."""
+    top25_version: str
+    asvs: dict[str, str]
+    """Every requirement of the ASVS (``v5.0.0-1.2.4``) with the title of its section."""
+    asvs_version: str
     frameworks: dict[str, Framework]
     groups: dict[str, tuple[Control, ...]]
     sources: dict[str, Source]
@@ -184,6 +210,12 @@ class KnowledgeBase(_Data):
                 raise ValueError(f"CWE-{entry.id} names unknown family {entry.family!r}")
             if entry.owasp is not None and entry.owasp not in self.owasp:
                 raise ValueError(f"CWE-{entry.id} names unknown OWASP category {entry.owasp}")
+            if unknown := [number for number in entry.asvs if number not in self.asvs]:
+                raise ValueError(f"CWE-{entry.id} names unknown ASVS requirement {unknown[0]}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_compliance(self) -> "KnowledgeBase":
         for family in self.families.values():
             for group in family.compliance:
                 if group not in self.groups:
@@ -209,7 +241,7 @@ class KnowledgeBase(_Data):
         validation gives way to any weakness with guidance, and one without guidance to all.
         """
         known = [entry for cwe in cwes if (entry := self.weaknesses.get(cwe)) is not None]
-        above = {number for entry in known for number in self._ancestors(entry)}
+        above = {number for entry in known for number in self.ancestors(entry.id)}
 
         def rank(entry: CweEntry) -> int:
             if entry.remediation:
@@ -218,15 +250,14 @@ class KnowledgeBase(_Data):
 
         return min(known, key=lambda entry: (rank(entry), entry.id in above), default=None)
 
-    def _ancestors(self, entry: CweEntry) -> set[int]:
-        """The numbers on the way from ``entry`` up to its pillar, itself left out."""
-        found: set[int] = set()
-        parent = entry.parent
-        while parent is not None and parent != entry.id and parent not in found:
-            found.add(parent)
-            above = self.weaknesses.get(parent)
-            parent = above.parent if above is not None else None
-        return found
+    def top25_ranks(self) -> tuple[CweEntry, ...]:
+        """The weaknesses of the CWE Top 25 edition in use, by rank."""
+        ranked = [entry for entry in self.weaknesses.values() if entry.top25 is not None]
+        return tuple(sorted(ranked, key=lambda entry: entry.top25 or 0))
+
+    def ancestors(self, cwe: int) -> frozenset[int]:
+        """Every entry above ``cwe`` in the Research View, itself left out."""
+        return ancestors_of(cwe, self.weaknesses)
 
     def family_for(self, cwes: tuple[int, ...]) -> Family:
         """The family of the primary CWE, else the neutral fallback family."""
@@ -244,11 +275,6 @@ class KnowledgeBase(_Data):
                     seen.add(key)
                     result.append(control)
         return tuple(result)
-
-
-def default_data_dir() -> Path:
-    """``$CODEKAVACH_DATA_DIR`` when set, else ``data/`` of the checkout or image."""
-    return data_file("cwe/catalogue.yaml").parents[1]
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -292,34 +318,95 @@ def _family_of(cwe: int, assigned: dict[int, str], published: dict[int, dict[str
         if current in assigned:
             return assigned[current]
         visited.add(current)
-        current = published.get(current, {}).get("parent")
+        parents = published.get(current, {}).get("parents") or [None]
+        current = parents[0]
     return FALLBACK_FAMILY
 
 
-def _weaknesses(directory: Path) -> tuple[str, dict[int, CweEntry]]:
-    """The catalogue version and every weakness: MITRE's facts, then our additions over them."""
+class _Lists(NamedTuple):
+    """The yearly lists in the editions asked for."""
+
+    owasp_version: str
+    owasp_table: str
+    owasp: dict[str, Any]
+    corrections: dict[int, str | None]
+    top25_version: str
+    ranks: dict[int, int]
+
+
+OWASP_TABLES: Final = "owasp-top10-*.yaml"
+
+
+def owasp_editions(directory: Path) -> dict[str, Path]:
+    """The OWASP Top 10 tables under ``directory`` by edition, oldest first."""
+    found = sorted((directory / "taxonomy").glob(OWASP_TABLES))
+    return {path.stem.rpartition("-")[2]: path for path in found}
+
+
+def _lists(directory: Path, release: dict[str, Any], editions: Editions) -> _Lists:
+    tables = owasp_editions(directory)
+    owasp = editions.owasp_top10 or max(tables, default="")
+    if owasp not in tables:
+        raise KnowledgeBaseError(f"no table of the OWASP Top 10 edition {owasp!r}")
+    table = _read(tables[owasp])
+    if str(table["version"]) != owasp:
+        raise KnowledgeBaseError(f"{tables[owasp].name} holds edition {table['version']}")
+    top25 = editions.cwe_top25 or max(release["top25"])
+    if top25 not in release["top25"]:
+        raise KnowledgeBaseError(f"mitre.json has no CWE Top 25 of {top25!r}")
+    return _Lists(
+        owasp_version=owasp,
+        owasp_table=tables[owasp].relative_to(directory).as_posix(),
+        owasp=table["categories"],
+        corrections=table.get("corrections") or {},
+        top25_version=top25,
+        ranks={cwe: rank for rank, cwe in enumerate(release["top25"][top25], start=1)},
+    )
+
+
+def _weaknesses(
+    directory: Path, release: dict[str, Any], lists: _Lists, asvs: dict[str, Any]
+) -> dict[int, CweEntry]:
+    """Every weakness: MITRE's and OWASP's facts, then our additions over them."""
     catalogue = _read(directory / "catalogue.yaml")
-    release = _read_json(directory / "mitre.json")
-    version = str(catalogue["catalogue_version"])
-    if (published_version := release["releases"][0]["version"]) != version:
-        raise ValueError(f"catalogue.yaml is for CWE {version}, mitre.json for {published_version}")
     published = {int(number): row for number, row in release["entries"].items()}
     assigned = _assignments(_read(directory / "assignments.yaml")["families"], published)
-    rows: dict[int, dict[str, Any]] = {
-        number: {
+    rows: dict[int, dict[str, Any]] = {}
+    for number, row in published.items():
+        listed = row.get("owasp", {}).get(lists.owasp_version)
+        rows[number] = {
             **row,
             "id": number,
             "family": _family_of(number, assigned, published),
+            "owasp": lists.corrections.get(number, listed),
             "owasp_basis": "official",
+            "top25": lists.ranks.get(number),
+            "asvs": asvs["cwe"].get(number, ()),
             "summary_basis": "official",
         }
-        for number, row in published.items()
-    }
-    for row in catalogue["weaknesses"]:
+    for ours in catalogue["weaknesses"]:
+        row = dict(ours)
         number = int(row["id"])
-        basis = {"summary_basis": "derived"} if row.get("summary") else {}
-        rows[number] = {**rows.get(number, {}), **row, **basis}
-    return version, {number: CweEntry(**row) for number, row in rows.items()}
+        if number not in rows:
+            raise ValueError(f"catalogue.yaml names CWE-{number}, which MITRE does not list")
+        if fixed := row.keys() & {"name", "abstraction", "top25", "usage"}:
+            raise ValueError(f"CWE-{number}: {min(fixed)} is taken from mitre.json")
+        category = row.pop("owasp", {}).get(lists.owasp_version)
+        if category is not None:
+            if rows[number]["owasp"] is not None:
+                raise ValueError(f"CWE-{number} has an official category in {lists.owasp_version}")
+            row |= {"owasp": category, "owasp_basis": "derived"}
+        if row.get("summary"):
+            row["summary_basis"] = "derived"
+        rows[number] |= row
+    for row in rows.values():
+        row["asvs"] = tuple(_asvs_id(asvs, number) for number in row["asvs"])
+    return {number: CweEntry(**row) for number, row in rows.items()}
+
+
+def _asvs_id(asvs: dict[str, Any], number: str) -> str:
+    """The form in which the ASVS asks to be cited, which names the edition."""
+    return f"v{asvs['version']}-{number}"
 
 
 def _controls(raw: dict[str, Any]) -> dict[str, tuple[Control, ...]]:
@@ -332,23 +419,31 @@ def _controls(raw: dict[str, Any]) -> dict[str, tuple[Control, ...]]:
     return groups
 
 
-def parse_knowledge_base(directory: Path) -> KnowledgeBase:
+def parse_knowledge_base(directory: Path, editions: Editions = NEWEST) -> KnowledgeBase:
     """Read every table under ``directory``; raises KnowledgeBaseError when one is invalid."""
     try:
-        version, weaknesses = _weaknesses(directory / "cwe")
+        release = _read_json(directory / "cwe" / "mitre.json")
+        lists = _lists(directory, release, editions)
+        asvs = _read(directory / "taxonomy" / "owasp-asvs.yaml")
+        weaknesses = _weaknesses(directory / "cwe", release, lists, asvs)
         families = _read(directory / "cwe" / "families.yaml")
-        owasp = _read(directory / "taxonomy" / "owasp-top10-2021.yaml")
         compliance = _read(directory / "compliance" / "controls.yaml")
         sources = _read(directory / "SOURCES.yaml")
         return KnowledgeBase(
-            catalogue_version=version,
+            catalogue_version=str(release["release"]["version"]),
             controls_version=str(compliance.get("schema_version", 1)),
             weaknesses=weaknesses,
             families={key: Family(key=key, **value) for key, value in families["families"].items()},
-            owasp={
-                key: OwaspCategory(id=key, **value) for key, value in owasp["categories"].items()
+            owasp={key: OwaspCategory(id=key, **value) for key, value in lists.owasp.items()},
+            owasp_version=lists.owasp_version,
+            owasp_table=lists.owasp_table,
+            top25_version=lists.top25_version,
+            asvs={
+                _asvs_id(asvs, number): section["title"]
+                for section in asvs["sections"].values()
+                for number in section["requirements"]
             },
-            owasp_version=str(owasp["version"]),
+            asvs_version=str(asvs["version"]),
             frameworks={
                 key: Framework(id=key, **value) for key, value in compliance["frameworks"].items()
             },
@@ -358,20 +453,22 @@ def parse_knowledge_base(directory: Path) -> KnowledgeBase:
         )
     except KnowledgeBaseError:
         raise
-    except (KeyError, TypeError, ValueError) as error:
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise KnowledgeBaseError(f"invalid knowledge base under {directory}: {error}") from error
 
 
-@lru_cache(maxsize=4)
-def _cached(directory: str) -> KnowledgeBase:
-    return parse_knowledge_base(Path(directory))
+@lru_cache(maxsize=8)
+def _cached(directory: str, editions: Editions) -> KnowledgeBase:
+    return parse_knowledge_base(Path(directory), editions)
 
 
-def load_knowledge_base(directory: Path | None = None) -> KnowledgeBase | None:
+def load_knowledge_base(
+    directory: Path | None = None, editions: Editions = NEWEST
+) -> KnowledgeBase | None:
     """The knowledge base, or None (with one warning) when the data files are unavailable."""
     path = (directory or default_data_dir()).resolve()
     try:
-        return _cached(str(path))
+        return _cached(str(path), editions)
     except KnowledgeBaseError as error:
         _log.warning("risk_knowledge_base_unavailable", reason=str(error)[:300])
         return None

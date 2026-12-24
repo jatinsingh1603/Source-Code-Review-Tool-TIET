@@ -150,7 +150,7 @@ def test_the_wheel_carries_the_sample_the_policies_and_a_passing_doctor(
         "-c",
         "from codekavach.core.resources import bundled, checkout_root\n"
         "from codekavach.cli.selftest_runner import resolve_fixture\n"
-        "from codekavach.risk.taxonomy.loader import default_data_dir\n"
+        "from codekavach.core.cwe import default_data_dir\n"
         "assert checkout_root() is None\n"
         "assert (resolve_fixture('kavachbank') / 'ground-truth' / 'terms.txt').is_file()\n"
         "assert (bundled('policy_examples') / 'policy.minimal.toml').is_file()\n"

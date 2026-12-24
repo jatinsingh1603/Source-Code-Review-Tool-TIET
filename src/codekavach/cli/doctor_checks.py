@@ -769,9 +769,9 @@ def _rule_packs_probe(settings: "Settings") -> Probe:
 def _mapping_tables(_ctx: CliContext) -> Outcome:
     import yaml  # noqa: PLC0415
 
+    from codekavach.core.cwe import default_data_dir  # noqa: PLC0415
     from codekavach.risk.taxonomy.loader import (  # noqa: PLC0415
         KnowledgeBaseError,
-        default_data_dir,
         parse_knowledge_base,
     )
 
@@ -786,12 +786,17 @@ def _mapping_tables(_ctx: CliContext) -> Outcome:
         "retrieved": retrieved or None,
         "cwe_catalogue": base.catalogue_version,
         "owasp": base.owasp_version,
+        "cwe_top25": base.top25_version,
+        "owasp_asvs": base.asvs_version,
         "weaknesses": len(base.weaknesses),
         "frameworks": {key: base.frameworks[key].review for key in sorted(base.frameworks)},
     }
     if not retrieved:
         return Outcome(CheckStatus.FAIL, "the tables carry no snapshot date", details)
-    summary = f"CWE {base.catalogue_version}, OWASP {base.owasp_version}, retrieved {retrieved}"
+    summary = (
+        f"CWE {base.catalogue_version}, OWASP Top 10 {base.owasp_version}, CWE Top 25 "
+        f"{base.top25_version}, ASVS {base.asvs_version}, retrieved {retrieved}"
+    )
     if drafts := [key for key in sorted(base.frameworks) if base.frameworks[key].review == "draft"]:
         summary += f"; mapping in draft review: {', '.join(drafts)}"
     return Outcome(CheckStatus.PASS, summary, details)

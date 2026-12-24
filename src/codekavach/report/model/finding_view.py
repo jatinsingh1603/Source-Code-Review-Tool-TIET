@@ -20,26 +20,29 @@ from typing import Any, ClassVar, Final, Literal
 
 from pydantic import Field
 
+from codekavach.core.cwe import MAPPABLE
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
-from codekavach.core.models.taxonomy import TaxonomyRef
+from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
 from codekavach.core.models.verdict import ConsensusSummary, Verification
 from codekavach.report.model.compliance import compliance_refs, shown_clauses
 from codekavach.report.model.decisions import DecisionView, change_label
 from codekavach.report.model.library import (
-    OWASP_2021,
     CweEntry,
     cwe_name,
     cwe_url,
+    in_top25,
     lookup,
+    owasp_category,
     weakness,
 )
 from codekavach.report.model.masking import mask_lines, mask_text
 from codekavach.report.model.templates import template_for
 from codekavach.risk.details import RatingDetails as StoredDetails
 from codekavach.risk.taxonomy.loader import CweEntry as Weakness
+from codekavach.risk.taxonomy.loader import load_knowledge_base
 from codekavach.risk.taxonomy.mapper import MAX_CAPEC
 
 RiskBand = Literal["critical", "high", "medium", "low", "info"]
@@ -79,11 +82,6 @@ _LANE = {
     "low": ("P4", "Planned", "next release cycle"),
     "info": ("P5", "Opportunistic", "as part of routine hardening"),
 }
-# Top 25 Most Dangerous Software Weaknesses (2024 list) as published by MITRE.
-CWE_TOP25_2024 = frozenset(
-    {79, 787, 89, 352, 22, 125, 78, 416, 862, 434, 94, 20, 77, 287, 269, 502, 200, 863, 918, 119,
-     476, 798, 190, 400, 306}
-)  # fmt: skip
 
 
 def risk_band(score: int) -> RiskBand:
@@ -455,6 +453,8 @@ class FindingView(KavachModel):
     cwe: tuple[int, ...] = ()
     cwe_names: tuple[str, ...] = ()
     cwe_top25: bool = False
+    cwe_notes: tuple[str, ...] = ()
+    """What MITRE's mapping guidance changed about the weaknesses named for the finding."""
     owasp: tuple[ComplianceItem, ...] = ()
     asvs: tuple[str, ...] = ()
     capec: tuple[str, ...] = ()
@@ -583,7 +583,12 @@ class FindingView(KavachModel):
             language=finding.language.value,
             cwe=tuple(finding.cwe),
             cwe_names=tuple(cwe_name(c) for c in finding.cwe),
-            cwe_top25=any(c in CWE_TOP25_2024 for c in finding.cwe),
+            cwe_notes=_cwe_notes(StoredDetails.from_finding(finding)),
+            cwe_top25=(
+                any(ref.scheme == "cwe-top25" for ref in finding.taxonomy)
+                if finding.taxonomy
+                else in_top25(tuple(finding.cwe))
+            ),
             owasp=owasp,
             asvs=tuple(asvs),
             capec=tuple(capec),
@@ -644,24 +649,55 @@ def _scheme_ids(finding: Finding, schemes: frozenset[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(ref.id for ref in refs if ref.scheme in schemes))
 
 
+def _owasp_clause(ref: TaxonomyRef) -> str:
+    """The category with its edition, without which the letter and number mean nothing."""
+    return ref.id if ":" in ref.id or not ref.version else f"{ref.id}:{ref.version}"
+
+
+def _cwe_notes(rating: StoredDetails) -> tuple[str, ...]:
+    """A sentence for each weakness that was replaced, or kept although it is too vague."""
+    who = {"engine": "The scanner", "rule": "The rule", "model": "The model"}
+    notes = []
+    for item in rating.cwe_mapping:
+        if item.used == item.cwe and item.usage in MAPPABLE:
+            continue
+        known = {
+            "discouraged": "discouraged by MITRE for naming a weakness",
+            "prohibited": "not meant by MITRE for naming a weakness",
+            "unknown": "not in the CWE List",
+        }.get(item.usage, "a broader entry")
+        note = f"{who[item.origin]} named {format_cwe(item.cwe)}, which is {known}"
+        if item.used is None:
+            note += "; it was left out."
+        elif item.used != item.cwe:
+            note += f"; {format_cwe(item.used)} is recorded instead."
+        elif item.suggested:
+            narrower = ", ".join(format_cwe(cwe) for cwe in item.suggested)
+            note += f"; check which of {narrower} applies."
+        else:
+            note += "."
+        notes.append(note)
+    return tuple(notes)
+
+
 def _owasp(finding: Finding, known: Weakness | None) -> tuple[ComplianceItem, ...]:
     if finding.owasp:
         return tuple(
             ComplianceItem(
                 framework="OWASP Top 10",
                 clause=ref.id,
-                title=ref.title or OWASP_2021.get(ref.id),
+                title=ref.title or getattr(owasp_category(ref.id, ref.version), "title", None),
                 derived=getattr(ref, "basis", None) == "derived",
             )
             for ref in finding.owasp
         )
-    if known is not None and known.owasp:
-        clause = f"{known.owasp}:2021"
+    base = load_knowledge_base()
+    if base is not None and known is not None and known.owasp:
         return (
             ComplianceItem(
                 framework="OWASP Top 10",
-                clause=clause,
-                title=OWASP_2021.get(clause),
+                clause=f"{known.owasp}:{base.owasp_version}",
+                title=base.owasp[known.owasp].title,
                 derived=known.owasp_basis == "derived",
             ),
         )
@@ -707,12 +743,9 @@ def _references(finding: Finding, entry: CweEntry) -> tuple[tuple[str, str | Non
     if entry.cheat_sheet:
         refs.setdefault("OWASP Cheat Sheet Series", entry.cheat_sheet)
     for ref in finding.owasp:
-        if ref.id.endswith(":2021"):
-            slug = ref.id.split(":")[0]
-            title = (ref.title or OWASP_2021.get(ref.id, "")).replace(" ", "_")
+        if (category := owasp_category(ref.id, ref.version)) is not None:
             refs.setdefault(
-                f"OWASP Top 10 {ref.id} {ref.title or ''}".strip(),
-                f"https://owasp.org/Top10/{slug}_2021-{title}/",
+                f"OWASP Top 10 {_owasp_clause(ref)} {category.title}", ref.url or category.url
             )
     unique: dict[str, tuple[str, str | None]] = {}
     for title, url in refs.items():

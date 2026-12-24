@@ -23,7 +23,9 @@ RELEASE_FILES: Final = (
     "cwe/families.yaml",
     "cwe/mitre.json",
     PROVIDER_TERMS,
+    "taxonomy/owasp-asvs.yaml",
     "taxonomy/owasp-top10-2021.yaml",
+    "taxonomy/owasp-top10-2025.yaml",
 )
 """What a scan, its report and the server read; ``cwe/research-view.yaml`` is for evaluations."""
 

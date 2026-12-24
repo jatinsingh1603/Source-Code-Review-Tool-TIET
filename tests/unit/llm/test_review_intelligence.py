@@ -16,7 +16,7 @@ from codekavach.core.models.payload import PayloadFacts, SanitisedPayload
 from codekavach.core.models.text import SanitisedText
 from codekavach.core.models.verdict import ContextRequest, LLMVerdict
 from codekavach.llm.consensus import calibrate, vote
-from codekavach.llm.defence.cwe import ALLOWED_CWES, filter_cwes
+from codekavach.llm.defence.cwe import filter_cwes
 from codekavach.llm.defence.injection import neutralise, new_canary, scan
 from codekavach.llm.defence.output import OutputRejected, prompt_shingles, validate_verdict
 from codekavach.llm.prompts.loader import load_prompt
@@ -380,7 +380,7 @@ def test_an_answer_that_repeats_the_prompt_is_rejected() -> None:
 def test_unknown_cwes_are_dropped_but_the_rules_own_cwe_is_trusted() -> None:
     cleaned, report = validate_verdict(verdict(cwe=(89, 99998, 4242)), trusted_cwes=(4242,))
     assert cleaned.cwe == (89, 4242) and report.cwes_dropped == 1
-    assert filter_cwes((79, 79, 123456)) == (79,) and 89 in ALLOWED_CWES
+    assert filter_cwes((79, 79, 123456)) == (79,)
 
 
 def test_exfiltration_markup_is_removed_from_text() -> None:

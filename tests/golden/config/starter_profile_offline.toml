@@ -547,6 +547,13 @@ level = "L3"
 #~ Share of the model's verdict in the confidence score, 0 to 0.5; 0 ignores the model. A verdict never moves confidence by more than one band.
 # llm_weight = 0.4
 
+#~ Editions of the OWASP Top 10 and the CWE Top 25.
+[risk.taxonomy]
+#~ Edition of the OWASP Top 10 whose categories findings carry. The 2021 edition is for clients whose policy or earlier reports refer to it.
+# owasp_edition = "2025"
+#~ Edition of the CWE Top 25 whose ranks findings carry.
+# cwe_top25_edition = "2026"
+
 #~ Report formats, destination and cover details.
 #~ Which reports are written and how.
 [reporting]

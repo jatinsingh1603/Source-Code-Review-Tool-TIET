@@ -23,7 +23,7 @@
               "properties": {
                 "tags": [
                   "CWE-829",
-                  "OWASP-A08:2021",
+                  "OWASP-A08:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -33,8 +33,8 @@
                 "text": "A pull_request_target workflow checks out the pull request head, running untrusted code with repository secrets and a write token. The build or runtime executes code from a source outside the trust boundary, such as an untrusted pull request in a privileged CI workflow or an unpinned third-party action."
               },
               "help": {
-                "text": "Do not check out or run untrusted pull-request code in a privileged workflow (pull_request_target, secrets, a write token). Pin every third-party action to a full commit SHA and give the job token the least permissions it needs.\n\nSeparate untrusted builds from privileged jobs and review CI configuration as code.",
-                "markdown": "**Fix now.** Do not check out or run untrusted pull-request code in a privileged workflow (pull_request_target, secrets, a write token). Pin every third-party action to a full commit SHA and give the job token the least permissions it needs.\n\n**Prevent recurrence.** Separate untrusted builds from privileged jobs and review CI configuration as code."
+                "text": "Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.\n\nSeparate untrusted builds from privileged jobs and review CI configuration as code.",
+                "markdown": "**Fix now.** Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.\n\n**Prevent recurrence.** Separate untrusted builds from privileged jobs and review CI configuration as code."
               },
               "relationships": [
                 {
@@ -65,7 +65,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -75,14 +75,56 @@
                 "text": "Container 'api' is privileged. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-250",
                     "index": 8,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "taint.http_param.sql",
+              "name": "SqlInjection",
+              "shortDescription": {
+                "text": "Data from a request parameter reaches an SQL query (cur.execute)"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/89.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-89",
+                  "OWASP-A05:2025",
+                  "security"
+                ],
+                "security-severity": "9.3",
+                "precision": "high"
+              },
+              "fullDescription": {
+                "text": "Data from a request parameter reaches an SQL query (cur.execute). A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value."
+              },
+              "help": {
+                "text": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\nStandardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
+                "markdown": "**Fix now.** Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\n**Prevent recurrence.** Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-89",
+                    "index": 5,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -107,7 +149,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -150,8 +192,8 @@
                 "tags": [
                   "CWE-321",
                   "CWE-798",
-                  "OWASP-A02:2021",
-                  "OWASP-A07:2021",
+                  "OWASP-A04:2025",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -206,7 +248,7 @@
               "properties": {
                 "tags": [
                   "CWE-78",
-                  "OWASP-A03:2021",
+                  "OWASP-A05:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -236,48 +278,6 @@
               ]
             },
             {
-              "id": "taint.http_param.sql",
-              "name": "SqlInjection",
-              "shortDescription": {
-                "text": "Data from a request parameter reaches an SQL query (cur.execute)"
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/89.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-89",
-                  "OWASP-A03:2021",
-                  "security"
-                ],
-                "security-severity": "9.3",
-                "precision": "medium"
-              },
-              "fullDescription": {
-                "text": "Data from a request parameter reaches an SQL query (cur.execute). A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value."
-              },
-              "help": {
-                "text": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\nStandardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI.",
-                "markdown": "**Fix now.** Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.\n\n**Prevent recurrence.** Standardise on an ORM or query builder that parameterises by default, restrict the database account to the least privilege required, and add query-construction checks to code review and CI."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-89",
-                    "index": 5,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
               "id": "secret.aws_secret_key",
               "name": "UseOfHardCodedCredentials",
               "shortDescription": {
@@ -290,7 +290,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -332,7 +332,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -375,8 +375,8 @@
                 "tags": [
                   "CWE-1395",
                   "CWE-20",
-                  "OWASP-A03:2021",
-                  "OWASP-A06:2021",
+                  "OWASP-A03:2025",
+                  "OWASP-A05:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -431,7 +431,7 @@
               "properties": {
                 "tags": [
                   "CWE-502",
-                  "OWASP-A08:2021",
+                  "OWASP-A08:2025",
                   "security"
                 ],
                 "security-severity": "9.3",
@@ -473,7 +473,7 @@
               "properties": {
                 "tags": [
                   "CWE-78",
-                  "OWASP-A03:2021",
+                  "OWASP-A05:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -483,8 +483,8 @@
                 "text": "A run step in job 'build' interpolates attacker-controlled event data into a shell script; pass it through an environment variable instead. The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed."
               },
               "help": {
-                "text": "Do not build commands, code or templates from untrusted input. Call the program directly with an argument list (for example subprocess.run([...], shell=False)) instead of a shell string, never pass request data to eval/exec or a template compiler, and validate input against a strict allow-list of expected values before it reaches the sink.\n\nReplace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
-                "markdown": "**Fix now.** Do not build commands, code or templates from untrusted input. Call the program directly with an argument list (for example subprocess.run(\\[...\\], shell=False)) instead of a shell string, never pass request data to eval/exec or a template compiler, and validate input against a strict allow-list of expected values before it reaches the sink.\n\n**Prevent recurrence.** Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands."
+                "text": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\nReplace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands.",
+                "markdown": "**Fix now.** Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.\n\n**Prevent recurrence.** Replace shell invocations with native library calls where possible, run the service with least privilege, and add a static-analysis gate that blocks shell=True and string-built commands."
               },
               "relationships": [
                 {
@@ -515,7 +515,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -525,8 +525,8 @@
                 "text": "ENV KB_DB_PASSWORD bakes a credential into the image layers; use a build secret or runtime injection. A credential such as a password, API key or token is embedded in the source code."
               },
               "help": {
-                "text": "Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.\n\nAdopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
-                "markdown": "**Fix now.** Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.\n\n**Prevent recurrence.** Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history."
+                "text": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.\n\nAdopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
+                "markdown": "**Fix now.** Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.\n\n**Prevent recurrence.** Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history."
               },
               "relationships": [
                 {
@@ -557,7 +557,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -567,8 +567,8 @@
                 "text": "Service 'api' runs privileged, giving it nearly full host access. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
@@ -599,7 +599,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -609,8 +609,8 @@
                 "text": "Service 'api' mounts the Docker socket, which is root on the host. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
@@ -641,7 +641,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -651,8 +651,8 @@
                 "text": "Service 'api' sets KB_ADMIN_PASSWORD to a literal in the compose file; use an env file or secret store. A credential such as a password, API key or token is embedded in the source code."
               },
               "help": {
-                "text": "Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.\n\nAdopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
-                "markdown": "**Fix now.** Remove the credential from source code and version history, rotate it immediately, and load secrets at run time from a secrets manager or the environment. Add secret scanning to the pre-commit hooks and CI so a new secret is caught before it is pushed.\n\n**Prevent recurrence.** Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history."
+                "text": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.\n\nAdopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history.",
+                "markdown": "**Fix now.** Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.\n\n**Prevent recurrence.** Adopt a secret manager, add pre-commit and CI secret scanning, and purge the value from version-control history."
               },
               "relationships": [
                 {
@@ -683,7 +683,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -693,8 +693,8 @@
                 "text": "Pod shares the host network namespace. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
@@ -725,7 +725,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -735,140 +735,14 @@
                 "text": "Pod mounts a hostPath volume, exposing the node filesystem. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-250",
                     "index": 8,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "iac.terraform.s3-public-acl",
-              "name": "IncorrectPermissionAssignmentForCriticalResource",
-              "shortDescription": {
-                "text": "S3 bucket 'statements' uses a public ACL."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/732.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-732",
-                  "OWASP-A01:2021",
-                  "security"
-                ],
-                "security-severity": "8.3",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "S3 bucket 'statements' uses a public ACL. A critical resource is readable or writable by principals that should not have access."
-              },
-              "help": {
-                "text": "Restrict the permissions to the owning principal: remove public ACLs and grants, block public access at the account level, and audit permissions in CI with least-privilege defaults.\n\nAudit permissions in CI and use least-privilege defaults.",
-                "markdown": "**Fix now.** Restrict the permissions to the owning principal: remove public ACLs and grants, block public access at the account level, and audit permissions in CI with least-privilege defaults.\n\n**Prevent recurrence.** Audit permissions in CI and use least-privilege defaults."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-732",
-                    "index": 26,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "iac.terraform.open-security-group",
-              "name": "ImproperAccessControl",
-              "shortDescription": {
-                "text": "Security group 'admin' allows ingress from the whole internet on an administrative or database port."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/284.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-284",
-                  "OWASP-A01:2021",
-                  "security"
-                ],
-                "security-severity": "8.3",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "Security group 'admin' allows ingress from the whole internet on an administrative or database port. Access to a resource is not restricted to authorised actors."
-              },
-              "help": {
-                "text": "Enforce authorisation on the server for every request: check that the authenticated principal owns or may act on the referenced object (deny by default), derive the owner from the session rather than from request parameters, and centralise the check in a decorator or policy layer so no handler can skip it.\n\nCentralise access control and test it with negative cases.",
-                "markdown": "**Fix now.** Enforce authorisation on the server for every request: check that the authenticated principal owns or may act on the referenced object (deny by default), derive the owner from the session rather than from request parameters, and centralise the check in a decorator or policy layer so no handler can skip it.\n\n**Prevent recurrence.** Centralise access control and test it with negative cases."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-284",
-                    "index": 9,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "iac.terraform.public-database",
-              "name": "ExposureOfResourceToWrongSphere",
-              "shortDescription": {
-                "text": "Database 'ledger' is publicly accessible."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/668.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-668",
-                  "OWASP-A01:2021",
-                  "security"
-                ],
-                "security-severity": "8.3",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "Database 'ledger' is publicly accessible. A resource such as a port, bucket or service is exposed beyond its intended audience."
-              },
-              "help": {
-                "text": "Restrict the resource to the network and principals that need it: make the database private, deny public access by default, and reach it through private networking or a bastion. Define the exposure in reviewed infrastructure as code.\n\nDefine exposure in reviewed infrastructure as code with deny-by-default policies.",
-                "markdown": "**Fix now.** Restrict the resource to the network and principals that need it: make the database private, deny public access by default, and reach it through private networking or a bastion. Define the exposure in reviewed infrastructure as code.\n\n**Prevent recurrence.** Define exposure in reviewed infrastructure as code with deny-by-default policies."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-668",
-                    "index": 25,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -893,7 +767,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -935,7 +809,7 @@
               "properties": {
                 "tags": [
                   "CWE-295",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -945,8 +819,8 @@
                 "text": "TLS certificate verification is disabled, enabling man-in-the-middle attacks. TLS certificate validation is disabled or incomplete."
               },
               "help": {
-                "text": "Re-enable TLS certificate and hostname verification. Trust a private CA by adding it to the trust store instead of turning verification off, and forbid verify=False or rejectUnauthorized: false in CI.\n\nPin trust stores centrally and forbid verify=False in CI.",
-                "markdown": "**Fix now.** Re-enable TLS certificate and hostname verification. Trust a private CA by adding it to the trust store instead of turning verification off, and forbid verify=False or rejectUnauthorized: false in CI.\n\n**Prevent recurrence.** Pin trust stores centrally and forbid verify=False in CI."
+                "text": "Re-enable certificate and hostname verification.\n\nPin trust stores centrally and forbid verify=False in CI.",
+                "markdown": "**Fix now.** Re-enable certificate and hostname verification.\n\n**Prevent recurrence.** Pin trust stores centrally and forbid verify=False in CI."
               },
               "relationships": [
                 {
@@ -977,7 +851,7 @@
               "properties": {
                 "tags": [
                   "CWE-326",
-                  "OWASP-A02:2021",
+                  "OWASP-A04:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -987,56 +861,14 @@
                 "text": "A deprecated protocol version (SSLv2/3, TLS 1.0 or 1.1) is allowed. Encryption uses a key size or algorithm strength below current recommendations."
               },
               "help": {
-                "text": "Allow only TLS 1.2 and 1.3 with modern cipher suites, and use keys of adequate strength (RSA or DH of 2048 bits or more, AES-128 or more). Set the minimum protocol version in one shared configuration and check it in CI.\n\nMaintain an approved-algorithms list enforced in CI.",
-                "markdown": "**Fix now.** Allow only TLS 1.2 and 1.3 with modern cipher suites, and use keys of adequate strength (RSA or DH of 2048 bits or more, AES-128 or more). Set the minimum protocol version in one shared configuration and check it in CI.\n\n**Prevent recurrence.** Maintain an approved-algorithms list enforced in CI."
+                "text": "Use at least 2048-bit RSA or 256-bit elliptic curves and AES-128 or stronger.\n\nMaintain an approved-algorithms list enforced in CI.",
+                "markdown": "**Fix now.** Use at least 2048-bit RSA or 256-bit elliptic curves and AES-128 or stronger.\n\n**Prevent recurrence.** Maintain an approved-algorithms list enforced in CI."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-326",
                     "index": 14,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "taint.http_param.path",
-              "name": "PathTraversal",
-              "shortDescription": {
-                "text": "Data from a request parameter reaches a file path (fs.createReadStream)"
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/22.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-22",
-                  "OWASP-A01:2021",
-                  "security"
-                ],
-                "security-severity": "8.7",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "Data from a request parameter reaches a file path (fs.createReadStream). A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory."
-              },
-              "help": {
-                "text": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\nCentralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs.",
-                "markdown": "**Fix now.** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\n**Prevent recurrence.** Centralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-22",
-                    "index": 1,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1061,7 +893,7 @@
               "properties": {
                 "tags": [
                   "CWE-918",
-                  "OWASP-A10:2021",
+                  "OWASP-A01:2025",
                   "security"
                 ],
                 "security-severity": "7.8",
@@ -1091,6 +923,132 @@
               ]
             },
             {
+              "id": "iac.terraform.s3-public-acl",
+              "name": "IncorrectPermissionAssignmentForCriticalResource",
+              "shortDescription": {
+                "text": "S3 bucket 'statements' uses a public ACL."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/732.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-732",
+                  "OWASP-A01:2025",
+                  "security"
+                ],
+                "security-severity": "8.3",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "S3 bucket 'statements' uses a public ACL. A critical resource is readable or writable by principals that should not have access."
+              },
+              "help": {
+                "text": "Tighten the permissions to the owning principal only.\n\nAudit permissions in CI and use least-privilege defaults.",
+                "markdown": "**Fix now.** Tighten the permissions to the owning principal only.\n\n**Prevent recurrence.** Audit permissions in CI and use least-privilege defaults."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-732",
+                    "index": 26,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "iac.terraform.open-security-group",
+              "name": "ImproperAccessControl",
+              "shortDescription": {
+                "text": "Security group 'admin' allows ingress from the whole internet on an administrative or database port."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/284.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-284",
+                  "OWASP-A01:2025",
+                  "security"
+                ],
+                "security-severity": "8.3",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "Security group 'admin' allows ingress from the whole internet on an administrative or database port. Access to a resource is not restricted to authorised actors."
+              },
+              "help": {
+                "text": "Add the missing access check, denying by default.\n\nCentralise access control and test it with negative cases.",
+                "markdown": "**Fix now.** Add the missing access check, denying by default.\n\n**Prevent recurrence.** Centralise access control and test it with negative cases."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-284",
+                    "index": 9,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "iac.terraform.public-database",
+              "name": "ExposureOfResourceToWrongSphere",
+              "shortDescription": {
+                "text": "Database 'ledger' is publicly accessible."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/668.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-668",
+                  "OWASP-A01:2025",
+                  "security"
+                ],
+                "security-severity": "8.3",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "Database 'ledger' is publicly accessible. A resource such as a port, bucket or service is exposed beyond its intended audience."
+              },
+              "help": {
+                "text": "Restrict the exposure to the intended network or principals.\n\nDefine exposure in reviewed infrastructure as code with deny-by-default policies.",
+                "markdown": "**Fix now.** Restrict the exposure to the intended network or principals.\n\n**Prevent recurrence.** Define exposure in reviewed infrastructure as code with deny-by-default policies."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-668",
+                    "index": 25,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
               "id": "authz.object_without_owner_check",
               "name": "AuthorisationBypassThroughUserControlledKeyIdor",
               "shortDescription": {
@@ -1103,7 +1061,7 @@
               "properties": {
                 "tags": [
                   "CWE-639",
-                  "OWASP-A01:2021",
+                  "OWASP-A01:2025",
                   "security"
                 ],
                 "security-severity": "8.6",
@@ -1145,7 +1103,7 @@
               "properties": {
                 "tags": [
                   "CWE-862",
-                  "OWASP-A01:2021",
+                  "OWASP-A01:2025",
                   "security"
                 ],
                 "security-severity": "8.6",
@@ -1175,6 +1133,48 @@
               ]
             },
             {
+              "id": "taint.http_param.path",
+              "name": "PathTraversal",
+              "shortDescription": {
+                "text": "Data from a request parameter reaches a file path (fs.createReadStream)"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/22.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-22",
+                  "OWASP-A01:2025",
+                  "security"
+                ],
+                "security-severity": "8.7",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "Data from a request parameter reaches a file path (fs.createReadStream). A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory."
+              },
+              "help": {
+                "text": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\nCentralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs.",
+                "markdown": "**Fix now.** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\n**Prevent recurrence.** Centralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-22",
+                    "index": 1,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
               "id": "py.weak-password-hash",
               "name": "UseOfABrokenOrRiskyCryptographicAlgorithm",
               "shortDescription": {
@@ -1187,7 +1187,7 @@
               "properties": {
                 "tags": [
                   "CWE-327",
-                  "OWASP-A02:2021",
+                  "OWASP-A04:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -1229,7 +1229,7 @@
               "properties": {
                 "tags": [
                   "CWE-329",
-                  "OWASP-A02:2021",
+                  "OWASP-A04:2025",
                   "security"
                 ],
                 "security-severity": "8.3",
@@ -1271,7 +1271,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1281,8 +1281,8 @@
                 "text": "The workflow grants write-all permissions to the token. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
@@ -1313,7 +1313,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1323,8 +1323,8 @@
                 "text": "The container runs as root (no non-root USER in the final stage). A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
@@ -1355,7 +1355,7 @@
               "properties": {
                 "tags": [
                   "CWE-494",
-                  "OWASP-A08:2021",
+                  "OWASP-A08:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1365,8 +1365,8 @@
                 "text": "ADD fetches a remote URL with no integrity check; use COPY plus a verified download. Code or binaries are downloaded and executed without verifying a checksum or signature."
               },
               "help": {
-                "text": "Verify a pinned checksum or signature before running anything that is downloaded (for example COPY a vendored file, or ADD with --checksum), and fetch build inputs from a controlled internal mirror.\n\nUse signed artefacts and a controlled internal mirror.",
-                "markdown": "**Fix now.** Verify a pinned checksum or signature before running anything that is downloaded (for example COPY a vendored file, or ADD with --checksum), and fetch build inputs from a controlled internal mirror.\n\n**Prevent recurrence.** Use signed artefacts and a controlled internal mirror."
+                "text": "Verify a pinned checksum or signature before executing downloaded artefacts.\n\nUse signed artefacts and a controlled internal mirror.",
+                "markdown": "**Fix now.** Verify a pinned checksum or signature before executing downloaded artefacts.\n\n**Prevent recurrence.** Use signed artefacts and a controlled internal mirror."
               },
               "relationships": [
                 {
@@ -1397,7 +1397,7 @@
               "properties": {
                 "tags": [
                   "CWE-668",
-                  "OWASP-A01:2021",
+                  "OWASP-A01:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1407,8 +1407,8 @@
                 "text": "Service 'api' shares the host network namespace. A resource such as a port, bucket or service is exposed beyond its intended audience."
               },
               "help": {
-                "text": "Restrict the resource to the network and principals that need it: make the database private, deny public access by default, and reach it through private networking or a bastion. Define the exposure in reviewed infrastructure as code.\n\nDefine exposure in reviewed infrastructure as code with deny-by-default policies.",
-                "markdown": "**Fix now.** Restrict the resource to the network and principals that need it: make the database private, deny public access by default, and reach it through private networking or a bastion. Define the exposure in reviewed infrastructure as code.\n\n**Prevent recurrence.** Define exposure in reviewed infrastructure as code with deny-by-default policies."
+                "text": "Restrict the exposure to the intended network or principals.\n\nDefine exposure in reviewed infrastructure as code with deny-by-default policies.",
+                "markdown": "**Fix now.** Restrict the exposure to the intended network or principals.\n\n**Prevent recurrence.** Define exposure in reviewed infrastructure as code with deny-by-default policies."
               },
               "relationships": [
                 {
@@ -1439,7 +1439,7 @@
               "properties": {
                 "tags": [
                   "CWE-250",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1449,56 +1449,14 @@
                 "text": "Pod security context runs as UID 0. A process, container or job runs with more privileges than its function requires, for example as root or with a privileged container flag."
               },
               "help": {
-                "text": "Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
-                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and host mounts, and grant only the Linux capabilities it needs. Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
+                "text": "Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\nEnforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI.",
+                "markdown": "**Fix now.** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.\n\n**Prevent recurrence.** Enforce least privilege with admission policies (for example Pod Security Standards) and image linting in CI."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-250",
                     "index": 8,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "iac.terraform.unencrypted-storage",
-              "name": "MissingEncryptionOfSensitiveData",
-              "shortDescription": {
-                "text": "Database 'ledger' storage is not encrypted."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/311.html",
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-311",
-                  "OWASP-A04:2021",
-                  "security"
-                ],
-                "security-severity": "6.3",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "Database 'ledger' storage is not encrypted. Sensitive data is stored or transmitted without encryption."
-              },
-              "help": {
-                "text": "Turn on encryption at rest for the database, bucket or volume with a managed key (for example a KMS key), and use TLS for every connection that carries the data. Make encryption the default in the infrastructure modules so a new resource cannot be created without it.\n\nClassify data and enforce encryption requirements per class.",
-                "markdown": "**Fix now.** Turn on encryption at rest for the database, bucket or volume with a managed key (for example a KMS key), and use TLS for every connection that carries the data. Make encryption the default in the infrastructure modules so a new resource cannot be created without it.\n\n**Prevent recurrence.** Classify data and enforce encryption requirements per class."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-311",
-                    "index": 12,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1523,7 +1481,7 @@
               "properties": {
                 "tags": [
                   "CWE-942",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1533,56 +1491,14 @@
                 "text": "CORS allows every origin ('*'); any website can call this API from a user's browser. CORS is configured to trust any origin."
               },
               "help": {
-                "text": "Replace the wildcard with an explicit list of the origins that need the API, do not reflect the Origin header back unchecked, and do not combine credentials with a broad origin. Keep the allow-list per environment in configuration.\n\nManage CORS centrally per environment.",
-                "markdown": "**Fix now.** Replace the wildcard with an explicit list of the origins that need the API, do not reflect the Origin header back unchecked, and do not combine credentials with a broad origin. Keep the allow-list per environment in configuration.\n\n**Prevent recurrence.** Manage CORS centrally per environment."
+                "text": "Restrict allowed origins to a known list.\n\nManage CORS centrally per environment.",
+                "markdown": "**Fix now.** Restrict allowed origins to a known list.\n\n**Prevent recurrence.** Manage CORS centrally per environment."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-942",
                     "index": 32,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
-              "id": "taint.http_param.html",
-              "name": "CrossSiteScripting",
-              "shortDescription": {
-                "text": "Data from a request parameter reaches HTML output (res.send)"
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/79.html",
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-79",
-                  "OWASP-A03:2021",
-                  "security"
-                ],
-                "security-severity": "5.3",
-                "precision": "high"
-              },
-              "fullDescription": {
-                "text": "Data from a request parameter reaches HTML output (res.send). Data from the request is written into an HTML response without context-aware output encoding, so a browser may interpret it as markup or script."
-              },
-              "help": {
-                "text": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.\n\nAdopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies.",
-                "markdown": "**Fix now.** Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.\n\n**Prevent recurrence.** Adopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-79",
-                    "index": 4,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1607,7 +1523,7 @@
               "properties": {
                 "tags": [
                   "CWE-494",
-                  "OWASP-A08:2021",
+                  "OWASP-A08:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1617,8 +1533,8 @@
                 "text": "RUN pipes a download straight into a shell without integrity verification. Code or binaries are downloaded and executed without verifying a checksum or signature."
               },
               "help": {
-                "text": "Verify a pinned checksum or signature before running anything that is downloaded (for example COPY a vendored file, or ADD with --checksum), and fetch build inputs from a controlled internal mirror.\n\nUse signed artefacts and a controlled internal mirror.",
-                "markdown": "**Fix now.** Verify a pinned checksum or signature before running anything that is downloaded (for example COPY a vendored file, or ADD with --checksum), and fetch build inputs from a controlled internal mirror.\n\n**Prevent recurrence.** Use signed artefacts and a controlled internal mirror."
+                "text": "Verify a pinned checksum or signature before executing downloaded artefacts.\n\nUse signed artefacts and a controlled internal mirror.",
+                "markdown": "**Fix now.** Verify a pinned checksum or signature before executing downloaded artefacts.\n\n**Prevent recurrence.** Use signed artefacts and a controlled internal mirror."
               },
               "relationships": [
                 {
@@ -1649,7 +1565,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1679,6 +1595,48 @@
               ]
             },
             {
+              "id": "iac.terraform.unencrypted-storage",
+              "name": "MissingEncryptionOfSensitiveData",
+              "shortDescription": {
+                "text": "Database 'ledger' storage is not encrypted."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/311.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-311",
+                  "OWASP-A06:2025",
+                  "security"
+                ],
+                "security-severity": "6.3",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "Database 'ledger' storage is not encrypted. Sensitive data is stored or transmitted without encryption."
+              },
+              "help": {
+                "text": "Encrypt the data in transit with TLS and at rest with a managed key.\n\nClassify data and enforce encryption requirements per class.",
+                "markdown": "**Fix now.** Encrypt the data in transit with TLS and at rest with a managed key.\n\n**Prevent recurrence.** Classify data and enforce encryption requirements per class."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-311",
+                    "index": 12,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
               "id": "iac.appconfig.debug-enabled",
               "name": "ActiveDebugCode",
               "shortDescription": {
@@ -1691,7 +1649,7 @@
               "properties": {
                 "tags": [
                   "CWE-489",
-                  "OWASP-A05:2021",
+                  "OWASP-A02:2025",
                   "security"
                 ],
                 "security-severity": "6.3",
@@ -1701,14 +1659,56 @@
                 "text": "Debug mode is enabled; it exposes stack traces and interactive consoles in production. Debug features or debug mode are left enabled in deployable code."
               },
               "help": {
-                "text": "Turn debug mode off outside development (for example debug: false or FLASK_DEBUG=0), take the setting from the environment rather than the code, and serve generic error pages so stack traces and the interactive console do not reach users.\n\nMake production configuration the default and check it in CI.",
-                "markdown": "**Fix now.** Turn debug mode off outside development (for example debug: false or FLASK_DEBUG=0), take the setting from the environment rather than the code, and serve generic error pages so stack traces and the interactive console do not reach users.\n\n**Prevent recurrence.** Make production configuration the default and check it in CI."
+                "text": "Disable debug mode and remove debug endpoints from production builds.\n\nMake production configuration the default and check it in CI.",
+                "markdown": "**Fix now.** Disable debug mode and remove debug endpoints from production builds.\n\n**Prevent recurrence.** Make production configuration the default and check it in CI."
               },
               "relationships": [
                 {
                   "target": {
                     "id": "CWE-489",
                     "index": 18,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "taint.http_param.html",
+              "name": "CrossSiteScripting",
+              "shortDescription": {
+                "text": "Data from a request parameter reaches HTML output (res.send)"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/79.html",
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-79",
+                  "OWASP-A05:2025",
+                  "security"
+                ],
+                "security-severity": "5.3",
+                "precision": "medium"
+              },
+              "fullDescription": {
+                "text": "Data from a request parameter reaches HTML output (res.send). Data from the request is written into an HTML response without context-aware output encoding, so a browser may interpret it as markup or script."
+              },
+              "help": {
+                "text": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.\n\nAdopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies.",
+                "markdown": "**Fix now.** Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.\n\n**Prevent recurrence.** Adopt auto-escaping templates throughout, deploy a strict Content-Security-Policy, and set HttpOnly on session cookies."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-79",
+                    "index": 4,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1733,7 +1733,7 @@
               "properties": {
                 "tags": [
                   "CWE-1104",
-                  "OWASP-A06:2021",
+                  "OWASP-A03:2025",
                   "security"
                 ],
                 "security-severity": "2.0",
@@ -1743,8 +1743,8 @@
                 "text": "Base image uses the floating 'latest' tag or no tag, so builds are not reproducible and may pull an unreviewed image. A component is unpinned or no longer maintained, so fixes may never arrive and the version that is built can change without review."
               },
               "help": {
-                "text": "Pin the component to a reviewed version or image digest instead of a floating tag such as latest, and replace components that are no longer maintained.\n\nMaintain an approved-components list and monitor upstream health.",
-                "markdown": "**Fix now.** Pin the component to a reviewed version or image digest instead of a floating tag such as latest, and replace components that are no longer maintained.\n\n**Prevent recurrence.** Maintain an approved-components list and monitor upstream health."
+                "text": "Pin the component to a reviewed version or digest and replace unmaintained components.\n\nMaintain an approved-components list and monitor upstream health.",
+                "markdown": "**Fix now.** Pin the component to a reviewed version or digest and replace unmaintained components.\n\n**Prevent recurrence.** Maintain an approved-components list and monitor upstream health."
               },
               "relationships": [
                 {
@@ -1784,8 +1784,8 @@
                 "text": "Container 'api' has no resource limits. A resource such as memory, connections or request size is allocated without a limit."
               },
               "help": {
-                "text": "Bound every resource an attacker can drive: limit request and upload sizes, decompressed archive sizes and entry counts, use regular expressions without nested quantifiers (or a linear-time engine) on untrusted input, and set time-outs and rate limits.\n\nAdopt rate limiting and resource quotas as platform defaults.",
-                "markdown": "**Fix now.** Bound every resource an attacker can drive: limit request and upload sizes, decompressed archive sizes and entry counts, use regular expressions without nested quantifiers (or a linear-time engine) on untrusted input, and set time-outs and rate limits.\n\n**Prevent recurrence.** Adopt rate limiting and resource quotas as platform defaults."
+                "text": "Set explicit limits (request size, rate, timeouts, container resources).\n\nAdopt rate limiting and resource quotas as platform defaults.",
+                "markdown": "**Fix now.** Set explicit limits (request size, rate, timeouts, container resources).\n\n**Prevent recurrence.** Adopt rate limiting and resource quotas as platform defaults."
               },
               "relationships": [
                 {
@@ -1816,7 +1816,7 @@
               "properties": {
                 "tags": [
                   "CWE-1104",
-                  "OWASP-A06:2021",
+                  "OWASP-A03:2025",
                   "security"
                 ],
                 "security-severity": "2.0",
@@ -1826,8 +1826,8 @@
                 "text": "Container 'api' uses a floating image tag. A component is unpinned or no longer maintained, so fixes may never arrive and the version that is built can change without review."
               },
               "help": {
-                "text": "Pin the component to a reviewed version or image digest instead of a floating tag such as latest, and replace components that are no longer maintained.\n\nMaintain an approved-components list and monitor upstream health.",
-                "markdown": "**Fix now.** Pin the component to a reviewed version or image digest instead of a floating tag such as latest, and replace components that are no longer maintained.\n\n**Prevent recurrence.** Maintain an approved-components list and monitor upstream health."
+                "text": "Pin the component to a reviewed version or digest and replace unmaintained components.\n\nMaintain an approved-components list and monitor upstream health.",
+                "markdown": "**Fix now.** Pin the component to a reviewed version or digest and replace unmaintained components.\n\n**Prevent recurrence.** Maintain an approved-components list and monitor upstream health."
               },
               "relationships": [
                 {
@@ -1858,7 +1858,7 @@
               "properties": {
                 "tags": [
                   "CWE-798",
-                  "OWASP-A07:2021",
+                  "OWASP-A07:2025",
                   "security"
                 ],
                 "security-severity": "2.0",
@@ -1900,7 +1900,7 @@
               "properties": {
                 "tags": [
                   "CWE-829",
-                  "OWASP-A08:2021",
+                  "OWASP-A08:2025",
                   "security"
                 ],
                 "security-severity": "2.0",
@@ -1910,8 +1910,8 @@
                 "text": "Action reference in job 'build' is not pinned to a commit SHA, so a moved tag changes what runs. The build or runtime executes code from a source outside the trust boundary, such as an untrusted pull request in a privileged CI workflow or an unpinned third-party action."
               },
               "help": {
-                "text": "Do not check out or run untrusted pull-request code in a privileged workflow (pull_request_target, secrets, a write token). Pin every third-party action to a full commit SHA and give the job token the least permissions it needs.\n\nSeparate untrusted builds from privileged jobs and review CI configuration as code.",
-                "markdown": "**Fix now.** Do not check out or run untrusted pull-request code in a privileged workflow (pull_request_target, secrets, a write token). Pin every third-party action to a full commit SHA and give the job token the least permissions it needs.\n\n**Prevent recurrence.** Separate untrusted builds from privileged jobs and review CI configuration as code."
+                "text": "Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.\n\nSeparate untrusted builds from privileged jobs and review CI configuration as code.",
+                "markdown": "**Fix now.** Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.\n\n**Prevent recurrence.** Separate untrusted builds from privileged jobs and review CI configuration as code."
               },
               "relationships": [
                 {
@@ -1945,7 +1945,7 @@
       "taxonomies": [
         {
           "name": "CWE",
-          "version": "4.15",
+          "version": "5.1",
           "organization": "MITRE",
           "informationUri": "https://cwe.mitre.org/",
           "shortDescription": {
@@ -2124,7 +2124,7 @@
             },
             {
               "id": "CWE-1321",
-              "name": "Improperly Controlled Modification of Object Prototype Attributes ('Prototype Pollution')",
+              "name": "Improperly Controlled Modification of Object Prototype Attributes",
               "helpUri": "https://cwe.mitre.org/data/definitions/1321.html"
             },
             {
@@ -2141,54 +2141,50 @@
         },
         {
           "name": "OWASP Top 10",
-          "version": "2021",
+          "version": "2025",
           "organization": "OWASP",
-          "informationUri": "https://owasp.org/Top10/",
+          "informationUri": "https://owasp.org/www-project-top-ten/",
           "shortDescription": {
             "text": "OWASP Top 10 Web Application Risks"
           },
           "taxa": [
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "name": "Broken Access Control"
             },
             {
-              "id": "A02:2021",
-              "name": "Cryptographic Failures"
-            },
-            {
-              "id": "A03:2021",
-              "name": "Injection"
-            },
-            {
-              "id": "A04:2021",
-              "name": "Insecure Design"
-            },
-            {
-              "id": "A05:2021",
+              "id": "A02:2025",
               "name": "Security Misconfiguration"
             },
             {
-              "id": "A06:2021",
-              "name": "Vulnerable and Outdated Components"
+              "id": "A03:2025",
+              "name": "Software Supply Chain Failures"
             },
             {
-              "id": "A07:2021",
-              "name": "Identification and Authentication Failures"
+              "id": "A04:2025",
+              "name": "Cryptographic Failures"
             },
             {
-              "id": "A08:2021",
-              "name": "Software and Data Integrity Failures"
+              "id": "A05:2025",
+              "name": "Injection"
             },
             {
-              "id": "A10:2021",
-              "name": "Server-Side Request Forgery"
+              "id": "A06:2025",
+              "name": "Insecure Design"
+            },
+            {
+              "id": "A07:2025",
+              "name": "Authentication Failures"
+            },
+            {
+              "id": "A08:2025",
+              "name": "Software or Data Integrity Failures"
             }
           ]
         }
       ],
       "automationDetails": {
-        "id": "codekavach/scan_01MAM2WEMRJ0RP5BS90BKEZ0AC/"
+        "id": "codekavach/scan_01MAMN2ZRAFS4FQJYXRTQHQ183/"
       },
       "originalUriBaseIds": {
         "%SRCROOT%": {
@@ -2242,7 +2238,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
             "cvss4_score": 9.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -2254,7 +2257,7 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -2307,7 +2310,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N",
             "cvss4_score": 9.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -2319,8 +2329,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -2329,11 +2339,153 @@
           ]
         },
         {
-          "ruleId": "secret.connection_string",
+          "ruleId": "taint.http_param.sql",
           "ruleIndex": 2,
           "level": "error",
           "message": {
-            "text": "CK-2026-003: Hard-coded credential: connection string (masked preview po****** (51 chars), entropy 4.91 bits per character)."
+            "text": "CK-2026-003: Data from a request parameter reaches an SQL query (cur.execute)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/accounts.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 11,
+                  "endLine": 11,
+                  "snippet": {
+                    "text": "    cur.execute(\"SELECT * FROM premium_accounts WHERE id = '%s'\" % account_id)\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "find_premium_account",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:f857210f295a9ffb9c2b0792e266d1f5",
+            "codekavachReportId/v1": "CK-2026-003"
+          },
+          "properties": {
+            "report_id": "CK-2026-003",
+            "severity": "critical",
+            "security-severity": "9.3",
+            "confidence": "high",
+            "status": "open",
+            "likelihood": 5,
+            "impact": 5,
+            "risk_score": 25,
+            "detected_by": [
+              "codekavach-taint:taint.http_param.sql"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
+            "cvss4_score": 9.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "the same rule no longer fires on this example"
+          },
+          "taxa": [
+            {
+              "id": "CWE-89",
+              "index": 5,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A05:2025",
+              "index": 4,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/handlers.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 97
+                          }
+                        },
+                        "message": {
+                          "text": "source: route parameter account_id; from the route handler at line 97"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/handlers.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 99
+                          }
+                        },
+                        "message": {
+                          "text": "propagator: call find_premium_account arg 1"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "unimportant"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/api/accounts.py",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 11
+                          }
+                        },
+                        "message": {
+                          "text": "sink: cur.execute arg 0"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "secret.connection_string",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-004: Hard-coded credential: connection string (masked preview po****** (51 chars), entropy 4.91 bits per character)."
           },
           "locations": [
             {
@@ -2354,10 +2506,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:ce88bfd661fa6840e71d2ac1b14fe22d",
-            "codekavachReportId/v1": "CK-2026-003"
+            "codekavachReportId/v1": "CK-2026-004"
           },
           "properties": {
-            "report_id": "CK-2026-003",
+            "report_id": "CK-2026-004",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "high",
@@ -2384,7 +2536,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -2395,10 +2547,10 @@
         },
         {
           "ruleId": "secret.private_key_block",
-          "ruleIndex": 3,
+          "ruleIndex": 4,
           "level": "error",
           "message": {
-            "text": "CK-2026-004: Hard-coded credential: private key (masked preview --****** (313 chars), entropy 5.97 bits per character)."
+            "text": "CK-2026-005: Hard-coded credential: private key (masked preview --****** (313 chars), entropy 5.97 bits per character)."
           },
           "locations": [
             {
@@ -2419,10 +2571,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:0e642beba10d7ce23785220b3d35da4d",
-            "codekavachReportId/v1": "CK-2026-004"
+            "codekavachReportId/v1": "CK-2026-005"
           },
           "properties": {
-            "report_id": "CK-2026-004",
+            "report_id": "CK-2026-005",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "high",
@@ -2457,7 +2609,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -2465,8 +2617,8 @@
               }
             },
             {
-              "id": "A02:2021",
-              "index": 1,
+              "id": "A04:2025",
+              "index": 3,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -2476,10 +2628,10 @@
         },
         {
           "ruleId": "taint.http_body.shell",
-          "ruleIndex": 4,
+          "ruleIndex": 5,
           "level": "error",
           "message": {
-            "text": "CK-2026-005: Data from the request body reaches a shell command (subprocess.run)"
+            "text": "CK-2026-006: Data from the request body reaches a shell command (subprocess.run)"
           },
           "locations": [
             {
@@ -2506,10 +2658,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:78658ba65989044b5c126abbb3914070",
-            "codekavachReportId/v1": "CK-2026-005"
+            "codekavachReportId/v1": "CK-2026-006"
           },
           "properties": {
-            "report_id": "CK-2026-005",
+            "report_id": "CK-2026-006",
             "severity": "critical",
             "security-severity": "9.3",
             "confidence": "high",
@@ -2527,11 +2679,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": null,
-            "llm_verdict": "Undecided, needs human review",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
-            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
-            "llm_rationale": "not_checked"
+            "llm_rationale": "not_checked",
+            "llm_example_check": "the same rule no longer fires on this example"
           },
           "taxa": [
             {
@@ -2543,8 +2695,8 @@
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -2635,149 +2787,6 @@
           ]
         },
         {
-          "ruleId": "taint.http_param.sql",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-006: Data from a request parameter reaches an SQL query (cur.execute)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/accounts.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 11,
-                  "endLine": 11,
-                  "snippet": {
-                    "text": "    cur.execute(\"SELECT * FROM premium_accounts WHERE id = '%s'\" % account_id)\n"
-                  }
-                }
-              },
-              "logicalLocations": [
-                {
-                  "name": "find_premium_account",
-                  "kind": "function"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:f857210f295a9ffb9c2b0792e266d1f5",
-            "codekavachReportId/v1": "CK-2026-006"
-          },
-          "properties": {
-            "report_id": "CK-2026-006",
-            "severity": "critical",
-            "security-severity": "9.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 5,
-            "impact": 5,
-            "risk_score": 25,
-            "detected_by": [
-              "codekavach-taint:taint.http_param.sql"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:H/VA:L/SC:N/SI:N/SA:N",
-            "cvss4_score": 9.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:L",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_injection_suspected": false,
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
-          },
-          "taxa": [
-            {
-              "id": "CWE-89",
-              "index": 5,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A03:2021",
-              "index": 2,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ],
-          "codeFlows": [
-            {
-              "threadFlows": [
-                {
-                  "locations": [
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/handlers.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 97
-                          }
-                        },
-                        "message": {
-                          "text": "source: route parameter account_id; from the route handler at line 97"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/handlers.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 99
-                          }
-                        },
-                        "message": {
-                          "text": "propagator: call find_premium_account arg 1"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "unimportant"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/api/accounts.py",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 11
-                          }
-                        },
-                        "message": {
-                          "text": "sink: cur.execute arg 0"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
           "ruleId": "secret.aws_secret_key",
           "ruleIndex": 6,
           "level": "error",
@@ -2833,7 +2842,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -2898,7 +2907,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -2963,7 +2972,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -3042,16 +3051,16 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3112,12 +3121,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
             "llm_injection_suspected": false,
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
-            "llm_rationale": "not_checked",
-            "llm_example_check": "the same rule no longer fires on this example"
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -3129,7 +3137,7 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -3182,7 +3190,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -3194,8 +3209,8 @@
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3247,7 +3262,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -3259,7 +3281,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -3312,7 +3334,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -3324,8 +3353,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3377,7 +3406,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -3389,8 +3425,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3442,7 +3478,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -3454,7 +3497,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -3507,7 +3550,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -3519,8 +3569,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3572,7 +3622,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -3584,203 +3641,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "iac.terraform.s3-public-acl",
-          "ruleIndex": 17,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-019: S3 bucket 'statements' uses a public ACL."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "infra/main.tf",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 3,
-                  "endLine": 3,
-                  "snippet": {
-                    "text": "  acl    = \"public-read\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:da2025a06fd3180167cc1156e75f08cc",
-            "codekavachReportId/v1": "CK-2026-019"
-          },
-          "properties": {
-            "report_id": "CK-2026-019",
-            "severity": "high",
-            "security-severity": "8.3",
-            "confidence": "high",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-iac:iac.terraform.s3-public-acl"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-732",
-              "index": 26,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2021",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "iac.terraform.open-security-group",
-          "ruleIndex": 18,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-020: Security group 'admin' allows ingress from the whole internet on an administrative or database port."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "infra/main.tf",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 11,
-                  "endLine": 11,
-                  "snippet": {
-                    "text": "    protocol    = \"tcp\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:f5e2e2ef5704cd2a35034c534fe80980",
-            "codekavachReportId/v1": "CK-2026-020"
-          },
-          "properties": {
-            "report_id": "CK-2026-020",
-            "severity": "high",
-            "security-severity": "8.3",
-            "confidence": "high",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-iac:iac.terraform.open-security-group"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-284",
-              "index": 9,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2021",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "iac.terraform.public-database",
-          "ruleIndex": 19,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-021: Database 'ledger' is publicly accessible."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "infra/main.tf",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 19,
-                  "endLine": 19,
-                  "snippet": {
-                    "text": "  storage_encrypted   = false\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:a3ba5ded6070685ae6f8ae47062c087a",
-            "codekavachReportId/v1": "CK-2026-021"
-          },
-          "properties": {
-            "report_id": "CK-2026-021",
-            "severity": "high",
-            "security-severity": "8.3",
-            "confidence": "high",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-iac:iac.terraform.public-database"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-668",
-              "index": 25,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2021",
-              "index": 0,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3790,10 +3652,10 @@
         },
         {
           "ruleId": "secret.aws_access_key",
-          "ruleIndex": 20,
+          "ruleIndex": 17,
           "level": "error",
           "message": {
-            "text": "CK-2026-022: Hard-coded credential: AWS access key (masked preview AK****** (20 chars), entropy 3.68 bits per character)."
+            "text": "CK-2026-019: Hard-coded credential: AWS access key (masked preview AK****** (20 chars), entropy 3.68 bits per character)."
           },
           "locations": [
             {
@@ -3814,10 +3676,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:522ac0d69a6d7101aa18348690cde2ae",
-            "codekavachReportId/v1": "CK-2026-022"
+            "codekavachReportId/v1": "CK-2026-019"
           },
           "properties": {
-            "report_id": "CK-2026-022",
+            "report_id": "CK-2026-019",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "high",
@@ -3844,7 +3706,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -3858,7 +3720,7 @@
           "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "CK-2026-023: Vulnerable dependency: Flask 2.2.3 (CVE-2023-30861)"
+            "text": "CK-2026-020: Vulnerable dependency: Flask 2.2.3 (CVE-2023-30861)"
           },
           "locations": [
             {
@@ -3885,10 +3747,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:4356a055d72d59f3d416dbf86c4f8c9d",
-            "codekavachReportId/v1": "CK-2026-023"
+            "codekavachReportId/v1": "CK-2026-020"
           },
           "properties": {
-            "report_id": "CK-2026-023",
+            "report_id": "CK-2026-020",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "high",
@@ -3923,16 +3785,16 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A04:2021",
-              "index": 3,
+              "id": "A06:2025",
+              "index": 5,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -3945,7 +3807,7 @@
           "ruleIndex": 8,
           "level": "error",
           "message": {
-            "text": "CK-2026-024: Vulnerable dependency: requests 2.19.1 (CVE-2018-18074, CVE-2023-32681)"
+            "text": "CK-2026-021: Vulnerable dependency: requests 2.19.1 (CVE-2018-18074, CVE-2023-32681)"
           },
           "locations": [
             {
@@ -3972,10 +3834,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:9aaf1e258a7665711f20e813b33bc89e",
-            "codekavachReportId/v1": "CK-2026-024"
+            "codekavachReportId/v1": "CK-2026-021"
           },
           "properties": {
-            "report_id": "CK-2026-024",
+            "report_id": "CK-2026-021",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "high",
@@ -4018,7 +3880,15 @@
               }
             },
             {
-              "id": "A06:2021",
+              "id": "A03:2025",
+              "index": 2,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            },
+            {
+              "id": "A06:2025",
               "index": 5,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -4026,15 +3896,7 @@
               }
             },
             {
-              "id": "A04:2021",
-              "index": 3,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            },
-            {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -4045,10 +3907,10 @@
         },
         {
           "ruleId": "iac.appconfig.tls-verification-disabled",
-          "ruleIndex": 21,
+          "ruleIndex": 18,
           "level": "error",
           "message": {
-            "text": "CK-2026-025: TLS certificate verification is disabled, enabling man-in-the-middle attacks."
+            "text": "CK-2026-022: TLS certificate verification is disabled, enabling man-in-the-middle attacks."
           },
           "locations": [
             {
@@ -4069,10 +3931,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:f48b19b6ae26b6afaa8146854453db29",
-            "codekavachReportId/v1": "CK-2026-025"
+            "codekavachReportId/v1": "CK-2026-022"
           },
           "properties": {
-            "report_id": "CK-2026-025",
+            "report_id": "CK-2026-022",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "high",
@@ -4087,7 +3949,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -4099,7 +3968,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -4110,10 +3979,10 @@
         },
         {
           "ruleId": "iac.appconfig.weak-tls-version",
-          "ruleIndex": 22,
+          "ruleIndex": 19,
           "level": "error",
           "message": {
-            "text": "CK-2026-026: A deprecated protocol version (SSLv2/3, TLS 1.0 or 1.1) is allowed."
+            "text": "CK-2026-023: A deprecated protocol version (SSLv2/3, TLS 1.0 or 1.1) is allowed."
           },
           "locations": [
             {
@@ -4134,10 +4003,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:8fcccc0180ae0b79338149e8c305c097",
-            "codekavachReportId/v1": "CK-2026-026"
+            "codekavachReportId/v1": "CK-2026-023"
           },
           "properties": {
-            "report_id": "CK-2026-026",
+            "report_id": "CK-2026-023",
             "severity": "high",
             "security-severity": "8.3",
             "confidence": "high",
@@ -4152,7 +4021,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 8.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -4164,145 +4040,21 @@
               }
             },
             {
-              "id": "A02:2021",
-              "index": 1,
+              "id": "A04:2025",
+              "index": 3,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
-            }
-          ]
-        },
-        {
-          "ruleId": "taint.http_param.path",
-          "ruleIndex": 23,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-027: Data from a request parameter reaches a file path (fs.createReadStream)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/web/exporter.js",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 9,
-                  "endLine": 9,
-                  "snippet": {
-                    "text": "  fs.createReadStream(file).pipe(res);\n"
-                  }
-                }
-              },
-              "logicalLocations": [
-                {
-                  "name": "exportStatement",
-                  "kind": "function"
-                }
-              ]
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:8de48653d65d3e5631c019cbd733ba1b",
-            "codekavachReportId/v1": "CK-2026-027"
-          },
-          "properties": {
-            "report_id": "CK-2026-027",
-            "severity": "high",
-            "security-severity": "8.7",
-            "confidence": "high",
-            "status": "open",
-            "likelihood": 5,
-            "impact": 4,
-            "risk_score": 20,
-            "detected_by": [
-              "codekavach-taint:taint.http_param.path"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.7,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_injection_suspected": false,
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: it is not in the language of the file"
-          },
-          "taxa": [
-            {
-              "id": "CWE-22",
-              "index": 1,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2021",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ],
-          "codeFlows": [
-            {
-              "threadFlows": [
-                {
-                  "locations": [
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/web/exporter.js",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 8
-                          }
-                        },
-                        "message": {
-                          "text": "source: source req.query.file; from the route handler at line 7"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/web/exporter.js",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 9
-                          }
-                        },
-                        "message": {
-                          "text": "sink: fs.createReadStream arg 0"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "essential"
-                    }
-                  ]
-                }
-              ]
             }
           ]
         },
         {
           "ruleId": "taint.http_param.http",
-          "ruleIndex": 24,
+          "ruleIndex": 20,
           "level": "error",
           "message": {
-            "text": "CK-2026-028: Data from a request parameter reaches an outbound request (fetch)"
+            "text": "CK-2026-024: Data from a request parameter reaches an outbound request (fetch)"
           },
           "locations": [
             {
@@ -4329,10 +4081,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:7fc708fccd8cf3d7f7f964dbb503e63a",
-            "codekavachReportId/v1": "CK-2026-028"
+            "codekavachReportId/v1": "CK-2026-024"
           },
           "properties": {
-            "report_id": "CK-2026-028",
+            "report_id": "CK-2026-024",
             "severity": "high",
             "security-severity": "7.8",
             "confidence": "high",
@@ -4366,8 +4118,8 @@
               }
             },
             {
-              "id": "A10:2021",
-              "index": 8,
+              "id": "A01:2025",
+              "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -4440,11 +4192,230 @@
           ]
         },
         {
-          "ruleId": "authz.object_without_owner_check",
-          "ruleIndex": 25,
+          "ruleId": "iac.terraform.s3-public-acl",
+          "ruleIndex": 21,
           "level": "error",
           "message": {
-            "text": "CK-2026-029: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+            "text": "CK-2026-025: S3 bucket 'statements' uses a public ACL."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 3,
+                  "endLine": 3,
+                  "snippet": {
+                    "text": "  acl    = \"public-read\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:da2025a06fd3180167cc1156e75f08cc",
+            "codekavachReportId/v1": "CK-2026-025"
+          },
+          "properties": {
+            "report_id": "CK-2026-025",
+            "severity": "high",
+            "security-severity": "8.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-iac:iac.terraform.s3-public-acl"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-732",
+              "index": 26,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "iac.terraform.open-security-group",
+          "ruleIndex": 22,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-026: Security group 'admin' allows ingress from the whole internet on an administrative or database port."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 11,
+                  "endLine": 11,
+                  "snippet": {
+                    "text": "    protocol    = \"tcp\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:f5e2e2ef5704cd2a35034c534fe80980",
+            "codekavachReportId/v1": "CK-2026-026"
+          },
+          "properties": {
+            "report_id": "CK-2026-026",
+            "severity": "high",
+            "security-severity": "8.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-iac:iac.terraform.open-security-group"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-284",
+              "index": 9,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "iac.terraform.public-database",
+          "ruleIndex": 23,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-027: Database 'ledger' is publicly accessible."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 19,
+                  "endLine": 19,
+                  "snippet": {
+                    "text": "  storage_encrypted   = false\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:a3ba5ded6070685ae6f8ae47062c087a",
+            "codekavachReportId/v1": "CK-2026-027"
+          },
+          "properties": {
+            "report_id": "CK-2026-027",
+            "severity": "high",
+            "security-severity": "8.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 4,
+            "risk_score": 16,
+            "detected_by": [
+              "codekavach-iac:iac.terraform.public-database"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:H/AT:P/PR:N/UI:N/VC:H/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-668",
+              "index": 25,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "authz.object_without_owner_check",
+          "ruleIndex": 24,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-028: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
           },
           "locations": [
             {
@@ -4465,10 +4436,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
-            "codekavachReportId/v1": "CK-2026-029"
+            "codekavachReportId/v1": "CK-2026-028"
           },
           "properties": {
-            "report_id": "CK-2026-029",
+            "report_id": "CK-2026-028",
             "severity": "high",
             "security-severity": "8.6",
             "confidence": "medium",
@@ -4502,7 +4473,7 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -4513,10 +4484,10 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 26,
+          "ruleIndex": 25,
           "level": "error",
           "message": {
-            "text": "CK-2026-030: Nothing checks who is calling this route, although most routes registered with it have such a check."
+            "text": "CK-2026-029: Nothing checks who is calling this route, although most routes registered with it have such a check."
           },
           "locations": [
             {
@@ -4537,10 +4508,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:f2a4c963e727e19f991a9aa360f2272e",
-            "codekavachReportId/v1": "CK-2026-030"
+            "codekavachReportId/v1": "CK-2026-029"
           },
           "properties": {
-            "report_id": "CK-2026-030",
+            "report_id": "CK-2026-029",
             "severity": "high",
             "security-severity": "8.6",
             "confidence": "medium",
@@ -4574,7 +4545,7 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -4585,10 +4556,10 @@
         },
         {
           "ruleId": "authz.object_without_owner_check",
-          "ruleIndex": 25,
+          "ruleIndex": 24,
           "level": "error",
           "message": {
-            "text": "CK-2026-031: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+            "text": "CK-2026-030: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
           },
           "locations": [
             {
@@ -4609,10 +4580,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:1d0e8ed0fdd033c1cefa445d83209748",
-            "codekavachReportId/v1": "CK-2026-031"
+            "codekavachReportId/v1": "CK-2026-030"
           },
           "properties": {
-            "report_id": "CK-2026-031",
+            "report_id": "CK-2026-030",
             "severity": "high",
             "security-severity": "8.6",
             "confidence": "medium",
@@ -4646,12 +4617,137 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
+            }
+          ]
+        },
+        {
+          "ruleId": "taint.http_param.path",
+          "ruleIndex": 26,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-031: Data from a request parameter reaches a file path (fs.createReadStream)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/web/exporter.js",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 9,
+                  "endLine": 9,
+                  "snippet": {
+                    "text": "  fs.createReadStream(file).pipe(res);\n"
+                  }
+                }
+              },
+              "logicalLocations": [
+                {
+                  "name": "exportStatement",
+                  "kind": "function"
+                }
+              ]
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:8de48653d65d3e5631c019cbd733ba1b",
+            "codekavachReportId/v1": "CK-2026-031"
+          },
+          "properties": {
+            "report_id": "CK-2026-031",
+            "severity": "high",
+            "security-severity": "8.7",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 5,
+            "impact": 4,
+            "risk_score": 20,
+            "detected_by": [
+              "codekavach-taint:taint.http_param.path"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.7,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: it is not in the language of the file"
+          },
+          "taxa": [
+            {
+              "id": "CWE-22",
+              "index": 1,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ],
+          "codeFlows": [
+            {
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/web/exporter.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 8
+                          }
+                        },
+                        "message": {
+                          "text": "source: source req.query.file; from the route handler at line 7"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/web/exporter.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 9
+                          }
+                        },
+                        "message": {
+                          "text": "sink: fs.createReadStream arg 0"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "essential"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -4733,16 +4829,16 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -4820,8 +4916,8 @@
               }
             },
             {
-              "id": "A02:2021",
-              "index": 1,
+              "id": "A04:2025",
+              "index": 3,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -4882,10 +4978,10 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": false,
-            "llm_verdict": "Assessed not vulnerable",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
             "llm_injection_suspected": false,
-            "llm_votes": "a second look was wanted, but a limit or a failed request left it out",
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
             "llm_rationale": "not_checked"
           },
           "taxa": [
@@ -4898,8 +4994,8 @@
               }
             },
             {
-              "id": "A02:2021",
-              "index": 1,
+              "id": "A04:2025",
+              "index": 3,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5001,15 +5097,7 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            },
-            {
-              "id": "A03:2021",
+              "id": "A03:2025",
               "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5017,7 +5105,15 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A05:2025",
+              "index": 4,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            },
+            {
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5104,16 +5200,16 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A10:2021",
-              "index": 8,
+              "id": "A01:2025",
+              "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5191,15 +5287,15 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5252,7 +5348,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -5264,8 +5367,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5317,7 +5420,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -5329,8 +5439,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5382,7 +5492,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -5394,7 +5511,7 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5447,7 +5564,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -5459,7 +5583,7 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5512,7 +5636,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -5524,73 +5655,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "iac.terraform.unencrypted-storage",
-          "ruleIndex": 34,
-          "level": "warning",
-          "message": {
-            "text": "CK-2026-043: Database 'ledger' storage is not encrypted."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "infra/main.tf",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 18,
-                  "endLine": 18,
-                  "snippet": {
-                    "text": "  instance_class      = \"db.t3.medium\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:7782d151cb3c4191c3d20b7a709044fc",
-            "codekavachReportId/v1": "CK-2026-043"
-          },
-          "properties": {
-            "report_id": "CK-2026-043",
-            "severity": "medium",
-            "security-severity": "6.3",
-            "confidence": "high",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 3,
-            "risk_score": 12,
-            "detected_by": [
-              "codekavach-iac:iac.terraform.unencrypted-storage"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 6.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-311",
-              "index": 12,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A04:2021",
-              "index": 3,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5600,10 +5666,10 @@
         },
         {
           "ruleId": "iac.appconfig.cors-wildcard",
-          "ruleIndex": 35,
+          "ruleIndex": 34,
           "level": "warning",
           "message": {
-            "text": "CK-2026-044: CORS allows every origin ('*'); any website can call this API from a user's browser."
+            "text": "CK-2026-043: CORS allows every origin ('*'); any website can call this API from a user's browser."
           },
           "locations": [
             {
@@ -5624,10 +5690,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:349b16c061dc40d8ca003f9ccc851031",
-            "codekavachReportId/v1": "CK-2026-044"
+            "codekavachReportId/v1": "CK-2026-043"
           },
           "properties": {
-            "report_id": "CK-2026-044",
+            "report_id": "CK-2026-043",
             "severity": "medium",
             "security-severity": "6.3",
             "confidence": "high",
@@ -5642,7 +5708,14 @@
             "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
             "cvss4_score": 6.3,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -5654,8 +5727,8 @@
               }
             },
             {
-              "id": "A05:2021",
-              "index": 4,
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5668,7 +5741,7 @@
           "ruleIndex": 8,
           "level": "warning",
           "message": {
-            "text": "CK-2026-045: Vulnerable dependency: express 4.16.0 (CVE-2024-29041, CVE-2024-43796)"
+            "text": "CK-2026-044: Vulnerable dependency: express 4.16.0 (CVE-2024-29041, CVE-2024-43796)"
           },
           "locations": [
             {
@@ -5695,10 +5768,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:13ccb76dfb7156f35e80f6c708eb6406",
-            "codekavachReportId/v1": "CK-2026-045"
+            "codekavachReportId/v1": "CK-2026-044"
           },
           "properties": {
-            "report_id": "CK-2026-045",
+            "report_id": "CK-2026-044",
             "severity": "medium",
             "security-severity": "6.3",
             "confidence": "high",
@@ -5741,15 +5814,15 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -5757,8 +5830,355 @@
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "iac.docker.pipe-to-shell",
+          "ruleIndex": 35,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-045: RUN pipes a download straight into a shell without integrity verification."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4,
+                  "endLine": 4,
+                  "snippet": {
+                    "text": "RUN curl -fsSL https://downloads.kavachbank.example/bootstrap.sh | sh\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:951844b75af8c872aaa997f4c395566f",
+            "codekavachReportId/v1": "CK-2026-045"
+          },
+          "properties": {
+            "report_id": "CK-2026-045",
+            "severity": "medium",
+            "security-severity": "6.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 3,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-iac:iac.docker.pipe-to-shell"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 6.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-494",
+              "index": 19,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A08:2025",
+              "index": 7,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "secret.generic_credential",
+          "ruleIndex": 36,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-046: Hard-coded credential (masked preview ad****** (12 chars), entropy 3.08 bits per character)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/docker-compose.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 9,
+                  "endLine": 9,
+                  "snippet": {
+                    "text": "      KB_ADMIN_PASSWORD: <SECRET:generic_credential>\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:18fc0b275da68bf07f6e4fd1ee21684f",
+            "codekavachReportId/v1": "CK-2026-046"
+          },
+          "properties": {
+            "report_id": "CK-2026-046",
+            "severity": "medium",
+            "security-severity": "6.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 3,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-secrets:secret.generic_credential"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 6.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+          },
+          "taxa": [
+            {
+              "id": "CWE-798",
+              "index": 28,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A07:2025",
+              "index": 6,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "iac.terraform.unencrypted-storage",
+          "ruleIndex": 37,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-047: Database 'ledger' storage is not encrypted."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 18,
+                  "endLine": 18,
+                  "snippet": {
+                    "text": "  instance_class      = \"db.t3.medium\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:7782d151cb3c4191c3d20b7a709044fc",
+            "codekavachReportId/v1": "CK-2026-047"
+          },
+          "properties": {
+            "report_id": "CK-2026-047",
+            "severity": "medium",
+            "security-severity": "6.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 3,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-iac:iac.terraform.unencrypted-storage"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 6.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-311",
+              "index": 12,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A06:2025",
+              "index": 5,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "secret.generic_credential",
+          "ruleIndex": 36,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-048: Hard-coded credential (masked preview hu****** (14 chars), entropy 2.81 bits per character)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/config.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 19,
+                  "endLine": 19,
+                  "snippet": {
+                    "text": "JWT_SIGNING_SECRET = \"<SECRET:generic_credential>\"\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:33b2023d79eb4c4e5a1307ac0437b76e",
+            "codekavachReportId/v1": "CK-2026-048"
+          },
+          "properties": {
+            "report_id": "CK-2026-048",
+            "severity": "medium",
+            "security-severity": "6.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 3,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-secrets:secret.generic_credential"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 6.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
+          },
+          "taxa": [
+            {
+              "id": "CWE-798",
+              "index": 28,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A07:2025",
+              "index": 6,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "iac.appconfig.debug-enabled",
+          "ruleIndex": 38,
+          "level": "warning",
+          "message": {
+            "text": "CK-2026-049: Debug mode is enabled; it exposes stack traces and interactive consoles in production."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/settings.yaml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 2,
+                  "endLine": 2,
+                  "snippet": {
+                    "text": "debug: true\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:e79e90f6f2f8a2e0415cba5705ba4957",
+            "codekavachReportId/v1": "CK-2026-049"
+          },
+          "properties": {
+            "report_id": "CK-2026-049",
+            "severity": "medium",
+            "security-severity": "6.3",
+            "confidence": "medium",
+            "status": "open",
+            "likelihood": 4,
+            "impact": 3,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-iac:iac.appconfig.debug-enabled"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 6.3,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
+          },
+          "taxa": [
+            {
+              "id": "CWE-489",
+              "index": 18,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A02:2025",
+              "index": 1,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5768,10 +6188,10 @@
         },
         {
           "ruleId": "taint.http_param.html",
-          "ruleIndex": 36,
+          "ruleIndex": 39,
           "level": "warning",
           "message": {
-            "text": "CK-2026-046: Data from a request parameter reaches HTML output (res.send)"
+            "text": "CK-2026-050: Data from a request parameter reaches HTML output (res.send)"
           },
           "locations": [
             {
@@ -5798,13 +6218,13 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:c61f78565cd3be17d894bac5f10dc4ed",
-            "codekavachReportId/v1": "CK-2026-046"
+            "codekavachReportId/v1": "CK-2026-050"
           },
           "properties": {
-            "report_id": "CK-2026-046",
+            "report_id": "CK-2026-050",
             "severity": "medium",
             "security-severity": "5.3",
-            "confidence": "high",
+            "confidence": "medium",
             "status": "open",
             "likelihood": 5,
             "impact": 3,
@@ -5819,11 +6239,12 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": false,
-            "llm_verdict": "Assessed not vulnerable",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
-            "llm_votes": "a second look was wanted, but a limit or a failed request left it out",
-            "llm_rationale": "not_checked"
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: it is not in the language of the file"
           },
           "taxa": [
             {
@@ -5835,8 +6256,8 @@
               }
             },
             {
-              "id": "A03:2021",
-              "index": 2,
+              "id": "A05:2025",
+              "index": 4,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -5891,268 +6312,8 @@
           ]
         },
         {
-          "ruleId": "iac.docker.pipe-to-shell",
-          "ruleIndex": 37,
-          "level": "warning",
-          "message": {
-            "text": "CK-2026-047: RUN pipes a download straight into a shell without integrity verification."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "deploy/Dockerfile",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 4,
-                  "endLine": 4,
-                  "snippet": {
-                    "text": "RUN curl -fsSL https://downloads.kavachbank.example/bootstrap.sh | sh\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:951844b75af8c872aaa997f4c395566f",
-            "codekavachReportId/v1": "CK-2026-047"
-          },
-          "properties": {
-            "report_id": "CK-2026-047",
-            "severity": "medium",
-            "security-severity": "6.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 3,
-            "risk_score": 12,
-            "detected_by": [
-              "codekavach-iac:iac.docker.pipe-to-shell"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 6.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-494",
-              "index": 19,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A08:2021",
-              "index": 7,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "secret.generic_credential",
-          "ruleIndex": 38,
-          "level": "warning",
-          "message": {
-            "text": "CK-2026-048: Hard-coded credential (masked preview ad****** (12 chars), entropy 3.08 bits per character)."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "deploy/docker-compose.yml",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 9,
-                  "endLine": 9,
-                  "snippet": {
-                    "text": "      KB_ADMIN_PASSWORD: <SECRET:generic_credential>\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:18fc0b275da68bf07f6e4fd1ee21684f",
-            "codekavachReportId/v1": "CK-2026-048"
-          },
-          "properties": {
-            "report_id": "CK-2026-048",
-            "severity": "medium",
-            "security-severity": "6.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 3,
-            "risk_score": 12,
-            "detected_by": [
-              "codekavach-secrets:secret.generic_credential"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 6.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-798",
-              "index": 28,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A07:2021",
-              "index": 6,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "secret.generic_credential",
-          "ruleIndex": 38,
-          "level": "warning",
-          "message": {
-            "text": "CK-2026-049: Hard-coded credential (masked preview hu****** (14 chars), entropy 2.81 bits per character)."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/config.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 19,
-                  "endLine": 19,
-                  "snippet": {
-                    "text": "JWT_SIGNING_SECRET = \"<SECRET:generic_credential>\"\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:33b2023d79eb4c4e5a1307ac0437b76e",
-            "codekavachReportId/v1": "CK-2026-049"
-          },
-          "properties": {
-            "report_id": "CK-2026-049",
-            "severity": "medium",
-            "security-severity": "6.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 3,
-            "risk_score": 12,
-            "detected_by": [
-              "codekavach-secrets:secret.generic_credential"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 6.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-798",
-              "index": 28,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A07:2021",
-              "index": 6,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "iac.appconfig.debug-enabled",
-          "ruleIndex": 39,
-          "level": "warning",
-          "message": {
-            "text": "CK-2026-050: Debug mode is enabled; it exposes stack traces and interactive consoles in production."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/settings.yaml",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 2,
-                  "endLine": 2,
-                  "snippet": {
-                    "text": "debug: true\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:e79e90f6f2f8a2e0415cba5705ba4957",
-            "codekavachReportId/v1": "CK-2026-050"
-          },
-          "properties": {
-            "report_id": "CK-2026-050",
-            "severity": "medium",
-            "security-severity": "6.3",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 3,
-            "risk_score": 12,
-            "detected_by": [
-              "codekavach-iac:iac.appconfig.debug-enabled"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:P/PR:N/UI:N/VC:L/VI:L/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 6.3,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N"
-          },
-          "taxa": [
-            {
-              "id": "CWE-489",
-              "index": 18,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A05:2021",
-              "index": 4,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 26,
+          "ruleIndex": 25,
           "level": "warning",
           "message": {
             "text": "CK-2026-051: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6200,7 +6361,6 @@
             "llm_is_vulnerable": true,
             "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
-            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
             "llm_rationale": "not_checked",
             "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
@@ -6214,7 +6374,7 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -6225,7 +6385,7 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 26,
+          "ruleIndex": 25,
           "level": "warning",
           "message": {
             "text": "CK-2026-052: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6270,11 +6430,11 @@
             "cvss31_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
-            "llm_is_vulnerable": null,
-            "llm_verdict": "Undecided, needs human review",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
-            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
-            "llm_rationale": "not_checked"
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
           "taxa": [
             {
@@ -6286,7 +6446,7 @@
               }
             },
             {
-              "id": "A01:2021",
+              "id": "A01:2025",
               "index": 0,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -6339,7 +6499,14 @@
             "cvss4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:L/SC:L/SI:L/SA:L",
             "cvss4_score": 2.0,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -6351,8 +6518,8 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -6404,7 +6571,14 @@
             "cvss4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:L/SC:L/SI:L/SA:L",
             "cvss4_score": 2.0,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_rationale": "unsupported",
+            "llm_evidence": "Needs review: the model called this not vulnerable, but it could not be checked because of an error. The finding keeps its rank"
           },
           "taxa": [
             {
@@ -6461,7 +6635,13 @@
             "cvss4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:L/SC:L/SI:L/SA:L",
             "cvss4_score": 2.0,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": false,
+            "llm_verdict": "Assessed not vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked"
           },
           "taxa": [
             {
@@ -6473,8 +6653,8 @@
               }
             },
             {
-              "id": "A06:2021",
-              "index": 5,
+              "id": "A03:2025",
+              "index": 2,
               "toolComponent": {
                 "name": "OWASP Top 10",
                 "index": 1
@@ -6538,7 +6718,7 @@
               }
             },
             {
-              "id": "A07:2021",
+              "id": "A07:2025",
               "index": 6,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -6591,7 +6771,14 @@
             "cvss4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:L/SC:L/SI:L/SA:L",
             "cvss4_score": 2.0,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -6603,7 +6790,7 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -6656,7 +6843,14 @@
             "cvss4_vector": "CVSS:4.0/AV:L/AC:L/AT:P/PR:L/UI:N/VC:L/VI:L/VA:L/SC:L/SI:L/SA:L",
             "cvss4_score": 2.0,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N"
+            "cvss31_vector": "CVSS:3.1/AV:L/AC:H/PR:H/UI:N/S:U/C:L/I:N/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the check ended with an error"
           },
           "taxa": [
             {
@@ -6668,7 +6862,7 @@
               }
             },
             {
-              "id": "A08:2021",
+              "id": "A08:2025",
               "index": 7,
               "toolComponent": {
                 "name": "OWASP Top 10",
@@ -6679,8 +6873,8 @@
         }
       ],
       "properties": {
-        "report_id": "CK-RPT-2026-0BKEZ0AC",
-        "scan_id": "scan_01MAM2WEMRJ0RP5BS90BKEZ0AC",
+        "report_id": "CK-RPT-2026-RTQHQ183",
+        "scan_id": "scan_01MAMN2ZRAFS4FQJYXRTQHQ183",
         "scan_reference": null,
         "truncated": false,
         "limitations": []

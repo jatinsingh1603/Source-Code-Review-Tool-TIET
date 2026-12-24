@@ -12,8 +12,8 @@ Every finding produced by the `rate` stage carries:
 | `severity` | Qualitative severity under the severity policy (below) |
 | `likelihood.level`, `impact.level` | Cell on the five-by-five risk matrix, with a rationale and narrative |
 | `risk` | How the rating was reached: OWASP factors and bands, matrix label, per-metric rationale, adjustments, weakness family, CWE name, Top 25 rank, knowledge-base version |
-| `owasp` | OWASP Top 10 2021 category (`basis: official` when OWASP lists the CWE, else `derived`) |
-| `taxonomy` | ASVS 4.0.3 requirements, CAPEC attack patterns, CWE Top 25 2024 rank |
+| `owasp` | OWASP Top 10 category in the edition of `risk.taxonomy.owasp_edition` (`basis: official` when OWASP lists the CWE, else `derived`) |
+| `taxonomy` | ASVS 5.0.0 requirements, CAPEC attack patterns, CWE Top 25 rank in the edition of `risk.taxonomy.cwe_top25_edition` |
 | `compliance` | PCI DSS 4.0.1, ISO/IEC 27001:2022 Annex A, NIST SSDF 1.1, RBI CSF 2016 and IT Governance Master Direction 2023, SEBI CSCRF 2024, CERT-In Directions 2022 (all `basis: derived`) |
 | `references`, `remediation` | MITRE CWE page, OWASP cheat sheets; family remediation text when the model gave none |
 
@@ -231,7 +231,7 @@ other output of the settings, and it is never sent to a model.
 | `owasp-risk` | likelihood and impact bands as `likelihood/impact` |
 | `risk-matrix` | the matrix cell as `L<likelihood>I<impact>` |
 | `severity-downgrade` | one row per downgrade applied |
-| `cwe-mapping` | how the CWE was chosen: engine, rule, model or derived |
+| `cwe-mapping` | one row per CWE named: the number in `id`; who named it, MITRE's guidance, the CWE used and those MITRE suggests in `title`; the CWE release in `version` |
 | `posture` | reserved for the report's posture score; never on a finding |
 
 These schemes never overlap the standards schemes (`owasp-top10`, `owasp-asvs`, `capec`,
@@ -248,10 +248,22 @@ evidence for an auditor to consider, not a compliance opinion.
 
 ## Weaknesses and their families
 
-`data/cwe/mitre.json` holds MITRE's CWE List 4.15 in full, plus the weaknesses that later releases up
-to 5.1 added, so every CWE an external engine, an advisory or the model names has its official name,
-definition, attack patterns and OWASP Top 10 2021 category. It is generated from the published XML
-by `tools/dev/gen_cwe_catalogue.py`.
+`data/cwe/mitre.json` holds MITRE's CWE List 5.1 in full, so every CWE an external engine, an
+advisory or the model names has its official name, definition, mapping guidance, attack patterns and
+OWASP Top 10 category. It is generated from the published XML by `tools/dev/gen_cwe_catalogue.py`,
+which also checks the file offline (`--check`).
+
+The lists that change from year to year are kept in every edition that is still in use, and two
+settings choose among them:
+
+```toml
+[risk.taxonomy]
+owasp_edition = "2025"      # or "2021"
+cwe_top25_edition = "2026"  # or "2025", "2024"
+```
+
+A finding stores the edition with each reference, and a report prints the edition its findings carry,
+so the report of an older scan does not change when the default does.
 
 What to advise is CodeKavach's own work. `data/cwe/catalogue.yaml` gives the weaknesses seen most
 often their own remediation; `data/cwe/assignments.yaml` places each other branch of the hierarchy
@@ -263,6 +275,22 @@ When a finding names several CWEs, the first one decides, except that a broad en
 narrower one: an entry gives way to a listed descendant of its own, CWE-20 and the other validation
 entries give way to any weakness with guidance, and an entry without guidance gives way to all. A
 finding with "CWE-20, CWE-89" is rated and advised as SQL injection.
+
+### Which CWE a finding names
+
+MITRE marks every entry as allowed, allowed with review, discouraged or prohibited for naming the
+weakness behind a vulnerability. The rate stage applies that guidance to what a rule, an engine or the
+model named:
+
+- An allowed entry stays. One that is allowed with review stays too.
+- A discouraged or prohibited entry is replaced when the answer is certain: MITRE suggests exactly one
+  entry instead, or, when it suggests none, the closest ancestor that may be used. An ancestor is true
+  of everything below it; a descendant would be a guess.
+- A vague entry gives way to a narrower one that was named with it: "CWE-284, CWE-862" becomes CWE-862.
+- Otherwise a rule or an engine keeps its number, and the report says that it is vague and which
+  entries MITRE suggests. A model's number is dropped, and so is one that the CWE List does not have.
+
+Every number that was named is kept in the finding's `cwe-mapping` rows.
 
 ## Not implemented yet
 

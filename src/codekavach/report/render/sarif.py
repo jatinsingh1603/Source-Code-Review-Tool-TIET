@@ -22,9 +22,10 @@ from codekavach.config.models.reporting import ReportingSettings, SarifSettings
 from codekavach.core.models.paths import path_uri
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.model.finding_view import FindingView
-from codekavach.report.model.library import OWASP_2021, cwe_name, cwe_url
+from codekavach.report.model.library import cwe_name, cwe_url, owasp_category
 from codekavach.report.render.markdown import md_prose, write_text
 from codekavach.report.render.theme import Theme
+from codekavach.risk.taxonomy.loader import load_knowledge_base
 
 SARIF_SCHEMA: Final = "https://json.schemastore.org/sarif-2.1.0.json"
 INFORMATION_URI: Final = "https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET"
@@ -281,6 +282,9 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
         run_properties["git_branch"] = doc.scan.git_branch
     if doc.scan.git_dirty is not None:
         run_properties["git_dirty"] = doc.scan.git_dirty
+    base = load_knowledge_base()
+    editions = {clause.partition(":")[2] for clause in owasp} or {doc.rating_method.owasp_edition}
+    edition = editions.pop() if len(editions) == 1 else ""  # each taxon names its own edition
     version = doc.scan.codekavach_version or __version__
     semantic = semantic_version(version)
     return {
@@ -304,7 +308,7 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                 "taxonomies": [
                     {
                         "name": "CWE",
-                        "version": "4.15",
+                        **({"version": base.catalogue_version} if base is not None else {}),
                         "organization": "MITRE",
                         "informationUri": "https://cwe.mitre.org/",
                         "shortDescription": {"text": "Common Weakness Enumeration"},
@@ -319,11 +323,14 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
                     },
                     {
                         "name": "OWASP Top 10",
-                        "version": "2021",
+                        **({"version": edition} if edition else {}),
                         "organization": "OWASP",
-                        "informationUri": "https://owasp.org/Top10/",
+                        "informationUri": "https://owasp.org/www-project-top-ten/",
                         "shortDescription": {"text": "OWASP Top 10 Web Application Risks"},
-                        "taxa": [{"id": o, "name": OWASP_2021.get(o, o)} for o in sorted(owasp)],
+                        "taxa": [
+                            {"id": o, "name": known.title if known is not None else o}
+                            for o, known in ((o, owasp_category(o)) for o in sorted(owasp))
+                        ],
                     },
                 ],
                 "automationDetails": {"id": f"codekavach/{doc.scan.id}/"},

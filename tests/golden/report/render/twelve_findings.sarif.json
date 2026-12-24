@@ -110,7 +110,7 @@
       "taxonomies": [
         {
           "name": "CWE",
-          "version": "4.15",
+          "version": "5.1",
           "organization": "MITRE",
           "informationUri": "https://cwe.mitre.org/",
           "shortDescription": {
@@ -176,9 +176,8 @@
         },
         {
           "name": "OWASP Top 10",
-          "version": "2021",
           "organization": "OWASP",
-          "informationUri": "https://owasp.org/Top10/",
+          "informationUri": "https://owasp.org/www-project-top-ten/",
           "shortDescription": {
             "text": "OWASP Top 10 Web Application Risks"
           },

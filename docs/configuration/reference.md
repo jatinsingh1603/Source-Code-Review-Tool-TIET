@@ -335,6 +335,8 @@ How findings are rated, and the client's asset profile.
 | `risk.exploit.max_snapshot_age_days` | int | `30` | `CODEKAVACH_RISK__EXPLOIT__MAX_SNAPSHOT_AGE_DAYS` |  | Age in days past which the snapshot is reported as stale. |
 | `risk.posture.weights` | table | `{}` | `CODEKAVACH_RISK__POSTURE__WEIGHTS` | restricted | Points per finding by severity in the posture score of the report; a severity that is not named keeps its default of 40, 15, 5, 1 or 0. No weight may be higher than that of the severity above it. |
 | `risk.confidence.llm_weight` | float | `0.4` | `CODEKAVACH_RISK__CONFIDENCE__LLM_WEIGHT` |  | Share of the model's verdict in the confidence score, 0 to 0.5; 0 ignores the model. A verdict never moves confidence by more than one band. |
+| `risk.taxonomy.owasp_edition` | 2021 \| 2025 | `"2025"` | `CODEKAVACH_RISK__TAXONOMY__OWASP_EDITION` |  | Edition of the OWASP Top 10 whose categories findings carry. The 2021 edition is for clients whose policy or earlier reports refer to it. |
+| `risk.taxonomy.cwe_top25_edition` | 2024 \| 2025 \| 2026 | `"2026"` | `CODEKAVACH_RISK__TAXONOMY__CWE_TOP25_EDITION` |  | Edition of the CWE Top 25 whose ranks findings carry. |
 | `risk.assets[].path_glob` | str | required |  | sensitive | Repository-relative glob, for example api/**. |
 | `risk.assets[].criticality` | low \| medium \| high \| critical | required |  | sensitive | How much the paths matter to the client. |
 | `risk.assets[].data_classes` | list[str] | `[]` |  | sensitive | Kinds of protected data the paths handle, for example pii or payments; naming one raises the non-compliance and privacy factors of the OWASP business impact. |

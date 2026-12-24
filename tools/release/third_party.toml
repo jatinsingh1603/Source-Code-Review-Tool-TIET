@@ -47,7 +47,7 @@ any rights or any implied warranties of merchantability or fitness for a particu
 '''
 
 [[data]]
-name = "OWASP Top 10:2021, Application Security Verification Standard 4.0.3 and Cheat Sheet Series"
+name = "OWASP Top 10, Application Security Verification Standard and Cheat Sheet Series"
 used_for = "identifiers and titles of categories and requirements, and links (`data/taxonomy/`, `data/cwe/`)"
 url = "https://owasp.org/Top10/"
 notice = '''

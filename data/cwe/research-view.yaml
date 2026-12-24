@@ -1,6 +1,6 @@
 # CWE Research View (CWE-1000) hierarchy for the weaknesses the evaluation matcher compares.
 #
-# Owning epic: E36. Provenance: data/SOURCES.yaml, source "cwe" (MITRE CWE List v4.15, view 1000).
+# Owning epic: E36. Provenance: data/SOURCES.yaml, source "cwe" (MITRE CWE List v5.1, view 1000).
 # Each entry gives the abstraction and the primary ChildOf parent within the Research View. Only
 # the CWEs the rule packs, the engines and the benchmark ground truths commonly name are listed,
 # with their ancestors up to the pillar; a CWE that is not listed matches only itself.
@@ -69,7 +69,7 @@ nodes:
   - {id: 770, abstraction: base, parent: 400}
   - {id: 118, abstraction: class, parent: 664}
   - {id: 119, abstraction: class, parent: 118}
-  - {id: 120, abstraction: base, parent: 119}
+  - {id: 120, abstraction: base, parent: 787}
   - {id: 125, abstraction: base, parent: 119}
   - {id: 787, abstraction: base, parent: 119}
   - {id: 121, abstraction: variant, parent: 787}

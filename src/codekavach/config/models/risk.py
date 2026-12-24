@@ -150,6 +150,21 @@ class AssetRuleSettings(SectionModel):
     )
 
 
+class RiskTaxonomySettings(SectionModel):
+    """The editions of the yearly lists that findings are mapped to."""
+
+    owasp_edition: Literal["2021", "2025"] = Field(
+        default="2025",
+        description=(
+            "Edition of the OWASP Top 10 whose categories findings carry. The 2021 edition is for "
+            "clients whose policy or earlier reports refer to it."
+        ),
+    )
+    cwe_top25_edition: Literal["2024", "2025", "2026"] = Field(
+        default="2026", description="Edition of the CWE Top 25 whose ranks findings carry."
+    )
+
+
 class RiskSettings(SectionModel):
     """How findings are rated."""
 
@@ -166,6 +181,10 @@ class RiskSettings(SectionModel):
     confidence: RiskConfidenceSettings = Field(
         default_factory=RiskConfidenceSettings,
         description="How a model's verdict weighs in a finding's confidence.",
+    )
+    taxonomy: RiskTaxonomySettings = Field(
+        default_factory=RiskTaxonomySettings,
+        description="Editions of the OWASP Top 10 and the CWE Top 25.",
     )
     assets: tuple[AssetRuleSettings, ...] = Field(
         default=(),

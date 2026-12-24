@@ -79,6 +79,9 @@ class RatingMethod(KavachModel):
     impact_scale: tuple[tuple[int, str], ...] = ()
     cvss_nomenclature: str = ""
     cwe_mapping_rule: str = ""
+    owasp_edition: str = ""
+    cwe_top25_edition: str = ""
+    """The editions of the yearly lists; empty when the mapping tables were not available."""
     confidence_rule: str = ""
 
 
@@ -166,8 +169,9 @@ def default_privacy_levels() -> tuple[PrivacyLevelRow, ...]:
     )
 
 
-def default_rating_method() -> RatingMethod:
-    """The rating method the report explains."""
+def default_rating_method(*, owasp: str = "", cwe_top25: str = "") -> RatingMethod:
+    """The rating method the report explains, with the editions the findings were mapped to."""
+    top10 = f"OWASP Top 10 ({owasp})" if owasp else "OWASP Top 10"
     return RatingMethod(
         severity_scale=(
             ("critical", "9.0 - 10.0", "Directly exploitable; compromise of the system or data."),
@@ -196,10 +200,13 @@ def default_rating_method() -> RatingMethod:
             "vector it is marked 'not scored' and its severity comes from the rule."
         ),
         cwe_mapping_rule=(
-            "Each finding is mapped to the most specific CWE weakness the rule or engine reports; "
-            "OWASP Top 10 (2021) categories and compliance clauses are derived from the CWE "
-            "where the finding does not carry its own mapping, and are marked as derived."
+            "Each finding is mapped to the most specific CWE weakness the rule or engine reports, "
+            "checked against MITRE's guidance on which entries may name a weakness. "
+            f"{top10} categories and compliance clauses follow from the CWE; those that "
+            "are CodeKavach's reading rather than the publisher's list are marked as derived."
         ),
+        owasp_edition=owasp,
+        cwe_top25_edition=cwe_top25,
         confidence_rule=(
             "Confidence reflects the detection technique (taint path or structural match) and "
             "the model's assessment; a model can lower confidence but never dismiss a finding."

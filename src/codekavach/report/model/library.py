@@ -15,7 +15,7 @@ from functools import lru_cache
 from typing import Final
 
 from codekavach.risk.taxonomy.loader import CweEntry as Weakness
-from codekavach.risk.taxonomy.loader import load_knowledge_base
+from codekavach.risk.taxonomy.loader import Editions, OwaspCategory, load_knowledge_base
 
 
 @dataclass(frozen=True)
@@ -31,19 +31,6 @@ class CweEntry:
     effort: str = "medium"
     cheat_sheet: str | None = None
 
-
-OWASP_2021: Final[dict[str, str]] = {
-    "A01:2021": "Broken Access Control",
-    "A02:2021": "Cryptographic Failures",
-    "A03:2021": "Injection",
-    "A04:2021": "Insecure Design",
-    "A05:2021": "Security Misconfiguration",
-    "A06:2021": "Vulnerable and Outdated Components",
-    "A07:2021": "Identification and Authentication Failures",
-    "A08:2021": "Software and Data Integrity Failures",
-    "A09:2021": "Security Logging and Monitoring Failures",
-    "A10:2021": "Server-Side Request Forgery",
-}
 
 _CS = "https://cheatsheetseries.owasp.org/cheatsheets/"
 
@@ -614,6 +601,25 @@ def lookup(cwes: tuple[int, ...]) -> CweEntry:
         advice.strip() or GENERIC.short_term,
         GENERIC.long_term,
     )
+
+
+def owasp_category(clause: str, version: str | None = None) -> OwaspCategory | None:
+    """The category a finding cites, as ``A03:2021`` or as ``A03`` with its ``version``.
+
+    None when the edition is not known: A03 is Injection in one and another risk in the next.
+    """
+    category, _, edition = clause.partition(":")
+    if not (edition := edition or version or ""):
+        return None
+    base = load_knowledge_base(editions=Editions(owasp_top10=edition))
+    return base.owasp.get(category) if base is not None else None
+
+
+def in_top25(cwes: tuple[int, ...]) -> bool:
+    """Whether one of ``cwes`` is in the newest CWE Top 25."""
+    base = load_knowledge_base()
+    known = [base.entry(cwe) for cwe in cwes] if base is not None else []
+    return any(entry is not None and entry.top25 is not None for entry in known)
 
 
 def cwe_name(cwe: int) -> str:

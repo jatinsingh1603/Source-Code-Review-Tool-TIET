@@ -3,10 +3,11 @@
 import pytest
 
 from codekavach.analysis.secrets.stage import severity_for
+from codekavach.core.cwe import default_data_dir
 from codekavach.core.models.enums import CandidateKind, Confidence, Severity
 from codekavach.risk.context import RatingContext
 from codekavach.risk.rating import RatingEngine
-from codekavach.risk.taxonomy.loader import default_data_dir, parse_knowledge_base
+from codekavach.risk.taxonomy.loader import parse_knowledge_base
 
 KB = parse_knowledge_base(default_data_dir())
 

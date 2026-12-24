@@ -886,7 +886,7 @@ def test_unusable_mapping_tables_fail_the_check(
     tmp_path: Path,
     content: str | None,
 ) -> None:
-    from codekavach.risk.taxonomy.loader import default_data_dir  # noqa: PLC0415
+    from codekavach.core.cwe import default_data_dir  # noqa: PLC0415
 
     data = tmp_path / "data"
     shutil.copytree(default_data_dir(), data)

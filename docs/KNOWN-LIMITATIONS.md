@@ -8,8 +8,8 @@ again on 2026-12-24.
 
 ## Risk data accuracy (CWE, OWASP, compliance, CVSS), 2026-11-15
 
-Checked: all entries of `data/cwe/catalogue.yaml` (names, abstraction, 2024 Top 25 ranks, OWASP
-Top 10 2021 official or derived basis), `data/cwe/families.yaml`, `data/compliance/controls.yaml`,
+Checked: all entries of `data/cwe/catalogue.yaml` (names, abstraction, Top 25 ranks, OWASP
+Top 10 official or derived basis), `data/cwe/families.yaml`, `data/compliance/controls.yaml`,
 and CVSS scoring against the Red Hat `cvss` library (all 2,592 CVSS v3.1 base vectors and 40,000
 random CVSS v4.0 vectors with threat and environmental metrics: no difference).
 
@@ -19,9 +19,10 @@ Not fixed:
   rule packs and engines report most have their own `remediation`; every other published CWE gets
   its family's text, or, when it fits no family, a neutral text that says so. The placement of the
   hierarchy in families (`data/cwe/assignments.yaml`) is CodeKavach's interpretation.
-- **CWE names and definitions follow release 4.15 (informational).** Release 5.1 shortened some
-  names and deprecated CWE-377, CWE-391 and CWE-613 in favour of narrower entries. Those keep their
-  4.15 meaning here; the weaknesses that 5.1 introduced are known.
+- **A broad CWE from a scanner stays when nothing narrower follows (low, 2026-12-24).** MITRE
+  discourages entries such as CWE-284 or CWE-119 for naming a weakness. One is replaced only where
+  the published data leaves a single answer; otherwise the finding keeps it and the report lists the
+  entries MITRE suggests, for the reviewer to choose from.
 - **Default CVSS vectors are defaults (low).** They describe a typical instance of a weakness family,
   or of one weakness where its family does not fit (`cvss_reason` in `data/cwe/catalogue.yaml`). They
   are labelled "derived" and the rate stage adjusts them with code evidence, but they are not NVD
@@ -32,9 +33,10 @@ Not fixed:
   not re-verified against the circular text in this audit. CERT-In is mapped only for the logging
   family (Directions of 28 April 2022, item iv, 180-day log retention); other families have no
   CERT-In row.
-- **Several Top 25 and availability CWEs have no OWASP Top 10 2021 category (informational).**
-  Memory-safety CWEs, CWE-400, CWE-770, CWE-1333, CWE-367 and CWE-252 are not in any category's
-  list of mapped CWEs, so their findings show no OWASP category. This is correct, not a gap.
+- **Several Top 25 and availability CWEs have no OWASP Top 10 category (informational).**
+  Memory-safety CWEs such as CWE-787, and CWE-400, CWE-770, CWE-1333 and CWE-367, are in no
+  category's list of mapped CWEs in either edition, so their findings show no OWASP category unless
+  CodeKavach's own reading supplies one, marked as derived. This is correct, not a gap.
 - **The CVSS parser is strict (informational).** It accepts only `CVSS:3.1/` and `CVSS:4.0/`
   prefixes; a lower-case prefix or v4.0 metrics out of the specification order are rejected rather
   than normalised. A 3.0 vector is accepted from an advisory of a dependency, and nowhere else. v3.1

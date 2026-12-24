@@ -10,19 +10,43 @@ client sees is decided here, once, for the reports of every format and the dashb
 The compliance annex (``report.model.annex``) follows the same two rules row by row.
 """
 
+from collections import Counter
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from typing import Final
 
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.taxonomy import TaxonomyRef
-from codekavach.risk.taxonomy.loader import KnowledgeBase, load_knowledge_base
+from codekavach.risk.taxonomy.loader import (
+    NEWEST,
+    Editions,
+    KnowledgeBase,
+    load_knowledge_base,
+)
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
 
 DEFAULT_FRAMEWORKS: Final = ("owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf")
 """The default of ``reporting.compliance``, used when the caller names no frameworks."""
 
 DRAFT_SUFFIX: Final = "(draft mapping)"
+
+
+def editions_of(findings: Iterable[Finding], otherwise: Editions = NEWEST) -> Editions:
+    """The editions of the yearly lists the findings were mapped to, else ``otherwise``.
+
+    A report on an earlier scan keeps the edition of that scan: "#3" of one year's CWE Top 25 is
+    another weakness in the next year's.
+    """
+    owasp, top25 = Counter[str](), Counter[str]()
+    for finding in findings:
+        owasp.update(ref.version for ref in finding.owasp if ref.version)
+        top25.update(
+            ref.version for ref in finding.taxonomy if ref.scheme == "cwe-top25" and ref.version
+        )
+    return Editions(
+        max(owasp, key=lambda year: (owasp[year], year), default=otherwise.owasp_top10),
+        max(top25, key=lambda year: (top25[year], year), default=otherwise.cwe_top25),
+    )
 
 
 @dataclass(frozen=True, slots=True)

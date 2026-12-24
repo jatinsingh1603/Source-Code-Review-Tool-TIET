@@ -1,0 +1,207 @@
+# OWASP Application Security Verification Standard: requirement numbers by section, and the
+# requirements OWASP assigned to a weakness. Owning epic: E29. Source "owasp-asvs" in
+# data/SOURCES.yaml. Written by tools/dev/gen_asvs_table.py; do not edit by hand.
+schema_version: 1
+version: "5.0.0"
+content_sha256: 0e172883a3017f3c765b2a566bab4ada397514e13118947d907cbe6b526bd1eb
+files:
+  OWASP_Application_Security_Verification_Standard_5.0.0_en.flat.json: 8201b20eec2908c3380ac600c91c8ba746346fbb808859366abb232027532311
+  v5.0.be_cwe_mapping.json: dda6ae18ef6fd171ae2846466ce601c53061d991eaa78939ce833563b9c62c19
+  mapping_v5.0.be_to_v5.0.0.yml: af799f74a571a5fa19b306d4a2243e7dad2736c8ff2bc4144deb4787ec93eadc
+sections:
+  "1.1": {title: "Encoding and Sanitization: Encoding and Sanitization Architecture", requirements: [1.1.1, 1.1.2]}
+  "1.2": {title: "Encoding and Sanitization: Injection Prevention", requirements: [1.2.1, 1.2.2, 1.2.3, 1.2.4, 1.2.5, 1.2.6, 1.2.7, 1.2.8, 1.2.9, 1.2.10]}
+  "1.3": {title: "Encoding and Sanitization: Sanitization", requirements: [1.3.1, 1.3.2, 1.3.3, 1.3.4, 1.3.5, 1.3.6, 1.3.7, 1.3.8, 1.3.9, 1.3.10, 1.3.11, 1.3.12]}
+  "1.4": {title: "Encoding and Sanitization: Memory, String, and Unmanaged Code", requirements: [1.4.1, 1.4.2, 1.4.3]}
+  "1.5": {title: "Encoding and Sanitization: Safe Deserialization", requirements: [1.5.1, 1.5.2, 1.5.3]}
+  "2.1": {title: "Validation and Business Logic: Validation and Business Logic Documentation", requirements: [2.1.1, 2.1.2, 2.1.3]}
+  "2.2": {title: "Validation and Business Logic: Input Validation", requirements: [2.2.1, 2.2.2, 2.2.3]}
+  "2.3": {title: "Validation and Business Logic: Business Logic Security", requirements: [2.3.1, 2.3.2, 2.3.3, 2.3.4, 2.3.5]}
+  "2.4": {title: "Validation and Business Logic: Anti-automation", requirements: [2.4.1, 2.4.2]}
+  "3.1": {title: "Web Frontend Security: Web Frontend Security Documentation", requirements: [3.1.1]}
+  "3.2": {title: "Web Frontend Security: Unintended Content Interpretation", requirements: [3.2.1, 3.2.2, 3.2.3]}
+  "3.3": {title: "Web Frontend Security: Cookie Setup", requirements: [3.3.1, 3.3.2, 3.3.3, 3.3.4, 3.3.5]}
+  "3.4": {title: "Web Frontend Security: Browser Security Mechanism Headers", requirements: [3.4.1, 3.4.2, 3.4.3, 3.4.4, 3.4.5, 3.4.6, 3.4.7, 3.4.8]}
+  "3.5": {title: "Web Frontend Security: Browser Origin Separation", requirements: [3.5.1, 3.5.2, 3.5.3, 3.5.4, 3.5.5, 3.5.6, 3.5.7, 3.5.8]}
+  "3.6": {title: "Web Frontend Security: External Resource Integrity", requirements: [3.6.1]}
+  "3.7": {title: "Web Frontend Security: Other Browser Security Considerations", requirements: [3.7.1, 3.7.2, 3.7.3, 3.7.4, 3.7.5]}
+  "4.1": {title: "API and Web Service: Generic Web Service Security", requirements: [4.1.1, 4.1.2, 4.1.3, 4.1.4, 4.1.5]}
+  "4.2": {title: "API and Web Service: HTTP Message Structure Validation", requirements: [4.2.1, 4.2.2, 4.2.3, 4.2.4, 4.2.5]}
+  "4.3": {title: "API and Web Service: GraphQL", requirements: [4.3.1, 4.3.2]}
+  "4.4": {title: "API and Web Service: WebSocket", requirements: [4.4.1, 4.4.2, 4.4.3, 4.4.4]}
+  "5.1": {title: "File Handling: File Handling Documentation", requirements: [5.1.1]}
+  "5.2": {title: "File Handling: File Upload and Content", requirements: [5.2.1, 5.2.2, 5.2.3, 5.2.4, 5.2.5, 5.2.6]}
+  "5.3": {title: "File Handling: File Storage", requirements: [5.3.1, 5.3.2, 5.3.3]}
+  "5.4": {title: "File Handling: File Download", requirements: [5.4.1, 5.4.2, 5.4.3]}
+  "6.1": {title: "Authentication: Authentication Documentation", requirements: [6.1.1, 6.1.2, 6.1.3]}
+  "6.2": {title: "Authentication: Password Security", requirements: [6.2.1, 6.2.2, 6.2.3, 6.2.4, 6.2.5, 6.2.6, 6.2.7, 6.2.8, 6.2.9, 6.2.10, 6.2.11, 6.2.12]}
+  "6.3": {title: "Authentication: General Authentication Security", requirements: [6.3.1, 6.3.2, 6.3.3, 6.3.4, 6.3.5, 6.3.6, 6.3.7, 6.3.8]}
+  "6.4": {title: "Authentication: Authentication Factor Lifecycle and Recovery", requirements: [6.4.1, 6.4.2, 6.4.3, 6.4.4, 6.4.5, 6.4.6]}
+  "6.5": {title: "Authentication: General Multi-factor authentication requirements", requirements: [6.5.1, 6.5.2, 6.5.3, 6.5.4, 6.5.5, 6.5.6, 6.5.7, 6.5.8]}
+  "6.6": {title: "Authentication: Out-of-Band authentication mechanisms", requirements: [6.6.1, 6.6.2, 6.6.3, 6.6.4]}
+  "6.7": {title: "Authentication: Cryptographic authentication mechanism", requirements: [6.7.1, 6.7.2]}
+  "6.8": {title: "Authentication: Authentication with an Identity Provider", requirements: [6.8.1, 6.8.2, 6.8.3, 6.8.4]}
+  "7.1": {title: "Session Management: Session Management Documentation", requirements: [7.1.1, 7.1.2, 7.1.3]}
+  "7.2": {title: "Session Management: Fundamental Session Management Security", requirements: [7.2.1, 7.2.2, 7.2.3, 7.2.4]}
+  "7.3": {title: "Session Management: Session Timeout", requirements: [7.3.1, 7.3.2]}
+  "7.4": {title: "Session Management: Session Termination", requirements: [7.4.1, 7.4.2, 7.4.3, 7.4.4, 7.4.5]}
+  "7.5": {title: "Session Management: Defenses Against Session Abuse", requirements: [7.5.1, 7.5.2, 7.5.3]}
+  "7.6": {title: "Session Management: Federated Re-authentication", requirements: [7.6.1, 7.6.2]}
+  "8.1": {title: "Authorization: Authorization Documentation", requirements: [8.1.1, 8.1.2, 8.1.3, 8.1.4]}
+  "8.2": {title: "Authorization: General Authorization Design", requirements: [8.2.1, 8.2.2, 8.2.3, 8.2.4]}
+  "8.3": {title: "Authorization: Operation Level Authorization", requirements: [8.3.1, 8.3.2, 8.3.3]}
+  "8.4": {title: "Authorization: Other Authorization Considerations", requirements: [8.4.1, 8.4.2]}
+  "9.1": {title: "Self-contained Tokens: Token source and integrity", requirements: [9.1.1, 9.1.2, 9.1.3]}
+  "9.2": {title: "Self-contained Tokens: Token content", requirements: [9.2.1, 9.2.2, 9.2.3, 9.2.4]}
+  "10.1": {title: "OAuth and OIDC: Generic OAuth and OIDC Security", requirements: [10.1.1, 10.1.2]}
+  "10.2": {title: "OAuth and OIDC: OAuth Client", requirements: [10.2.1, 10.2.2, 10.2.3]}
+  "10.3": {title: "OAuth and OIDC: OAuth Resource Server", requirements: [10.3.1, 10.3.2, 10.3.3, 10.3.4, 10.3.5]}
+  "10.4": {title: "OAuth and OIDC: OAuth Authorization Server", requirements: [10.4.1, 10.4.2, 10.4.3, 10.4.4, 10.4.5, 10.4.6, 10.4.7, 10.4.8, 10.4.9, 10.4.10, 10.4.11, 10.4.12, 10.4.13, 10.4.14, 10.4.15, 10.4.16]}
+  "10.5": {title: "OAuth and OIDC: OIDC Client", requirements: [10.5.1, 10.5.2, 10.5.3, 10.5.4, 10.5.5]}
+  "10.6": {title: "OAuth and OIDC: OpenID Provider", requirements: [10.6.1, 10.6.2]}
+  "10.7": {title: "OAuth and OIDC: Consent Management", requirements: [10.7.1, 10.7.2, 10.7.3]}
+  "11.1": {title: "Cryptography: Cryptographic Inventory and Documentation", requirements: [11.1.1, 11.1.2, 11.1.3, 11.1.4]}
+  "11.2": {title: "Cryptography: Secure Cryptography Implementation", requirements: [11.2.1, 11.2.2, 11.2.3, 11.2.4, 11.2.5]}
+  "11.3": {title: "Cryptography: Encryption Algorithms", requirements: [11.3.1, 11.3.2, 11.3.3, 11.3.4, 11.3.5]}
+  "11.4": {title: "Cryptography: Hashing and Hash-based Functions", requirements: [11.4.1, 11.4.2, 11.4.3, 11.4.4]}
+  "11.5": {title: "Cryptography: Random Values", requirements: [11.5.1, 11.5.2]}
+  "11.6": {title: "Cryptography: Public Key Cryptography", requirements: [11.6.1, 11.6.2]}
+  "11.7": {title: "Cryptography: In-Use Data Cryptography", requirements: [11.7.1, 11.7.2]}
+  "12.1": {title: "Secure Communication: General TLS Security Guidance", requirements: [12.1.1, 12.1.2, 12.1.3, 12.1.4, 12.1.5]}
+  "12.2": {title: "Secure Communication: HTTPS Communication with External Facing Services", requirements: [12.2.1, 12.2.2]}
+  "12.3": {title: "Secure Communication: General Service to Service Communication Security", requirements: [12.3.1, 12.3.2, 12.3.3, 12.3.4, 12.3.5]}
+  "13.1": {title: "Configuration: Configuration Documentation", requirements: [13.1.1, 13.1.2, 13.1.3, 13.1.4]}
+  "13.2": {title: "Configuration: Backend Communication Configuration", requirements: [13.2.1, 13.2.2, 13.2.3, 13.2.4, 13.2.5, 13.2.6]}
+  "13.3": {title: "Configuration: Secret Management", requirements: [13.3.1, 13.3.2, 13.3.3, 13.3.4]}
+  "13.4": {title: "Configuration: Unintended Information Leakage", requirements: [13.4.1, 13.4.2, 13.4.3, 13.4.4, 13.4.5, 13.4.6, 13.4.7]}
+  "14.1": {title: "Data Protection: Data Protection Documentation", requirements: [14.1.1, 14.1.2]}
+  "14.2": {title: "Data Protection: General Data Protection", requirements: [14.2.1, 14.2.2, 14.2.3, 14.2.4, 14.2.5, 14.2.6, 14.2.7, 14.2.8]}
+  "14.3": {title: "Data Protection: Client-side Data Protection", requirements: [14.3.1, 14.3.2, 14.3.3]}
+  "15.1": {title: "Secure Coding and Architecture: Secure Coding and Architecture Documentation", requirements: [15.1.1, 15.1.2, 15.1.3, 15.1.4, 15.1.5]}
+  "15.2": {title: "Secure Coding and Architecture: Security Architecture and Dependencies", requirements: [15.2.1, 15.2.2, 15.2.3, 15.2.4, 15.2.5]}
+  "15.3": {title: "Secure Coding and Architecture: Defensive Coding", requirements: [15.3.1, 15.3.2, 15.3.3, 15.3.4, 15.3.5, 15.3.6, 15.3.7]}
+  "15.4": {title: "Secure Coding and Architecture: Safe Concurrency", requirements: [15.4.1, 15.4.2, 15.4.3, 15.4.4]}
+  "16.1": {title: "Security Logging and Error Handling: Security Logging Documentation", requirements: [16.1.1]}
+  "16.2": {title: "Security Logging and Error Handling: General Logging", requirements: [16.2.1, 16.2.2, 16.2.3, 16.2.4, 16.2.5]}
+  "16.3": {title: "Security Logging and Error Handling: Security Events", requirements: [16.3.1, 16.3.2, 16.3.3, 16.3.4]}
+  "16.4": {title: "Security Logging and Error Handling: Log Protection", requirements: [16.4.1, 16.4.2, 16.4.3]}
+  "16.5": {title: "Security Logging and Error Handling: Error Handling", requirements: [16.5.1, 16.5.2, 16.5.3, 16.5.4]}
+  "17.1": {title: "WebRTC: TURN Server", requirements: [17.1.1, 17.1.2]}
+  "17.2": {title: "WebRTC: Media", requirements: [17.2.1, 17.2.2, 17.2.3, 17.2.4, 17.2.5, 17.2.6, 17.2.7, 17.2.8]}
+  "17.3": {title: "WebRTC: Signaling", requirements: [17.3.1, 17.3.2]}
+cwe:
+  20: [2.1.1, 2.1.2, 2.2.1, 2.2.3]
+  23: [5.3.3]
+  61: [5.2.5]
+  73: [5.3.2]
+  78: [1.2.5]
+  79: [3.2.3]
+  89: [1.2.4]
+  90: [1.2.6]
+  94: [1.3.5, 1.3.7]
+  95: [1.3.2]
+  113: [4.2.4]
+  116: [1.1.2, 1.2.1, 1.2.2, 1.3.1, 3.4.4, 3.4.5]
+  117: [16.4.1]
+  120: [1.4.1]
+  134: [1.3.10]
+  138: [1.3.3]
+  147: [1.3.11]
+  159: [1.3.4]
+  173: [4.1.1]
+  174: [1.1.1]
+  183: [3.4.2]
+  190: [1.4.2]
+  200: [13.4.6, 14.2.3, 16.4.2]
+  210: [16.5.1]
+  212: [14.2.8]
+  213: [14.1.1]
+  235: [15.3.7]
+  255: [13.2.3]
+  272: [13.2.2]
+  283: [8.2.3, 8.4.1]
+  285: [8.2.1, 16.3.2]
+  287: [6.4.5, 6.5.5, 6.6.1, 6.6.2, 13.2.1]
+  295: [12.2.2, 12.3.4, 12.3.5]
+  299: [12.1.4]
+  304: [6.3.6]
+  306: [6.1.3, 6.3.4, 7.5.1, 7.5.3]
+  307: [6.1.1, 6.3.1, 6.6.3]
+  308: [6.3.3, 6.4.4, 6.5.1, 6.5.7]
+  310: [6.5.3, 11.2.5]
+  311: [11.2.3]
+  319: [4.4.1, 4.4.4, 12.2.1, 12.3.1, 12.3.3]
+  320: [6.7.1, 11.1.1, 11.1.2, 11.1.3, 11.2.2, 13.3.2, 13.3.3, 13.3.4]
+  326: [11.3.1, 11.3.2, 11.3.3, 11.3.4, 11.3.5, 12.1.1, 12.1.2]
+  327: [11.2.1, 11.6.1]
+  330: [6.4.1, 6.5.2, 6.5.4, 6.7.2]
+  331: [4.4.3]
+  338: [11.5.1, 11.5.2]
+  345: [4.1.5, 9.1.1]
+  346: [3.5.2, 3.5.5, 4.1.3, 4.4.2]
+  348: [15.3.4]
+  352: [3.5.1]
+  362: [15.4.1]
+  367: [6.5.8, 15.4.2]
+  385: [11.2.4]
+  400: [4.2.2, 5.2.1, 5.2.6]
+  409: [5.2.3]
+  410: [15.4.4]
+  416: [1.4.3]
+  419: [8.4.2]
+  427: [15.2.4]
+  431: [16.5.4]
+  434: [5.2.2]
+  436: [1.5.3]
+  441: [8.3.3]
+  444: [4.2.1, 14.2.5]
+  477: [3.7.1]
+  497: [13.4.2]
+  502: [1.5.2]
+  509: [5.4.3]
+  521: [6.1.2, 6.2.1, 6.2.4, 6.2.5, 6.2.7, 6.2.9, 6.2.11]
+  523: [3.4.1]
+  524: [14.2.2]
+  525: [14.3.2]
+  532: [16.2.5]
+  548: [13.4.3]
+  549: [6.2.6]
+  552: [5.3.1, 13.4.7]
+  598: [14.2.1]
+  601: [3.7.2]
+  602: [2.2.2, 8.3.1]
+  603: [7.2.1]
+  611: [1.5.1]
+  613: [6.5.6, 7.3.1, 7.4.1, 7.4.2, 7.4.3, 7.4.5, 7.6.1, 9.2.1]
+  614: [3.3.1]
+  620: [6.2.2, 6.2.3, 6.4.6]
+  624: [1.2.9]
+  639: [8.2.2]
+  640: [6.4.2, 6.4.3]
+  641: [5.4.1]
+  643: [1.2.7]
+  650: [3.5.3]
+  668: [3.5.4]
+  732: [13.2.4]
+  749: [4.1.4, 13.4.4]
+  757: [9.1.2]
+  770: [2.4.1, 4.3.1, 5.2.4]
+  778: [6.3.5, 6.3.7, 16.1.1, 16.2.1, 16.3.1, 16.3.3, 16.3.4]
+  798: [6.3.2, 7.2.2, 13.3.1]
+  799: [2.4.2]
+  829: [3.6.1]
+  833: [15.4.3]
+  841: [2.3.1]
+  843: [15.3.5]
+  915: [15.3.3]
+  917: [1.3.8]
+  918: [1.3.6, 13.2.5]
+  922: [14.3.1, 14.3.3]
+  1002: [13.4.5]
+  1004: [3.3.4]
+  1021: [3.4.6]
+  1059: [13.1.1]
+  1061: [15.1.4]
+  1236: [1.2.10]
+  1275: [3.3.2]
+  1333: [1.3.12]

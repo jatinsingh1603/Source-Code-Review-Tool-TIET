@@ -173,7 +173,7 @@ def _default_hierarchy(directory: str) -> CweHierarchy:
 
 def default_hierarchy() -> CweHierarchy:
     """The hierarchy shipped under ``data/`` (``$CODEKAVACH_DATA_DIR`` when set)."""
-    from codekavach.risk.taxonomy.loader import default_data_dir  # noqa: PLC0415
+    from codekavach.core.cwe import default_data_dir  # noqa: PLC0415
 
     return _default_hierarchy(str(default_data_dir()))
 

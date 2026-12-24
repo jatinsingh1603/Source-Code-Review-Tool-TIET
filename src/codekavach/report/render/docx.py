@@ -365,6 +365,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
         [
             ("CWE", "; ".join(f"CWE-{c} {n}" for c, n in zip(v.cwe, v.cwe_names, strict=False))
              or "n/a"),
+            *([("CWE mapping", " ".join(v.cwe_notes))] if v.cwe_notes else []),
             ("OWASP Top 10", v.owasp_label),
             ("ASVS / CAPEC", f"{', '.join(v.asvs) or 'n/a'} / {', '.join(v.capec) or 'n/a'}"),
             ("CVSS v4.0", f"{v.rating.cvss4_score} {v.rating.cvss4_vector}"

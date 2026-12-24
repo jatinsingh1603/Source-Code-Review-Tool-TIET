@@ -21,7 +21,7 @@ from codekavach.core.models.finding import Finding
 from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
 from codekavach.report.model.compliance import DEFAULT_FRAMEWORKS
 from codekavach.report.model.document import ReportDocument
-from codekavach.risk.taxonomy.loader import KnowledgeBase, load_knowledge_base
+from codekavach.risk.taxonomy.loader import Editions, KnowledgeBase, load_knowledge_base
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
 
 AnnexStatus = Literal["evidence_provided", "no_findings", "not_assessed"]
@@ -52,8 +52,7 @@ STATUS_LABELS: Final[dict[str, str]] = {
 OWASP_TOP10: Final = "owasp-top10"
 CWE_TOP25: Final = "cwe-top25"
 CONTROLS_TABLE: Final = "compliance/controls.yaml"
-OWASP_TABLE: Final = "taxonomy/owasp-top10-2021.yaml"
-CATALOGUE_TABLE: Final = "cwe/catalogue.yaml"
+CWE_TABLE: Final = "cwe/mitre.json"
 FINDINGS_ONLY: Final = "findings"
 
 _UNTABLED_TITLES: Final[dict[str, str]] = {
@@ -258,7 +257,7 @@ def _owasp_framework(
                 kb.owasp[key].title,
                 ids,
                 basis=basis,
-                table=OWASP_TABLE,
+                table=kb.owasp_table,
                 version=version,
                 assessed=assessed,
             )
@@ -267,7 +266,7 @@ def _owasp_framework(
         key=OWASP_TOP10,
         title="OWASP Top 10",
         version=version,
-        mapping_table=OWASP_TABLE,
+        mapping_table=kb.owasp_table,
         mapping_version=version,
         rows=tuple(rows),
     )
@@ -279,12 +278,9 @@ def _top25_framework(
     *,
     assessed: bool,
 ) -> AnnexFramework:
-    ranked = sorted(
-        (entry.top25, entry) for entry in kb.weaknesses.values() if entry.top25 is not None
-    )
     rows = []
-    for rank, entry in ranked:
-        clause = f"#{rank}"
+    for entry in kb.top25_ranks():
+        clause = f"#{entry.top25}"
         ids, _basis = evidence.get((CWE_TOP25, clause), ([], "official"))
         rows.append(
             _row(
@@ -292,7 +288,7 @@ def _top25_framework(
                 f"{format_cwe(entry.id)}: {entry.name}",
                 ids,
                 basis="official",
-                table=CATALOGUE_TABLE,
+                table=CWE_TABLE,
                 version=kb.catalogue_version,
                 assessed=assessed,
             )
@@ -300,8 +296,8 @@ def _top25_framework(
     return AnnexFramework(
         key=CWE_TOP25,
         title="CWE Top 25",
-        version="2024",
-        mapping_table=CATALOGUE_TABLE,
+        version=kb.top25_version,
+        mapping_table=CWE_TABLE,
         mapping_version=kb.catalogue_version,
         rows=tuple(rows),
     )
@@ -362,7 +358,16 @@ def build_annex(
     """
     selected = DEFAULT_FRAMEWORKS if frameworks is None else frameworks
     keys = list(dict.fromkeys(str(key) for key in selected))
-    kb = knowledge_base if knowledge_base is not None else load_knowledge_base()
+    kb = (
+        knowledge_base
+        if knowledge_base is not None
+        else load_knowledge_base(
+            editions=Editions(
+                doc.rating_method.owasp_edition or None,
+                doc.rating_method.cwe_top25_edition or None,
+            )
+        )
+    )
     evidence = _evidence(doc, kb)
     assessed = doc.coverage.files_analysed > 0 or bool(doc.coverage.files_reviewed)
     built: list[AnnexFramework] = []

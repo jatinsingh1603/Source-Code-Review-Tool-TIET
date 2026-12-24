@@ -100,15 +100,14 @@
   "findings": [
     {
       "asvs": [
-        "V5.3.4",
-        "V5.3.5"
+        "v5.0.0-1.2.4"
       ],
       "audit": {
         "cause": "A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value.",
         "condition": "SQL built from request input (src/bank/accounts.py:88)",
         "consequence": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
         "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-1.2.4; CWE-89"
       },
       "business_impact": "",
       "capec": [
@@ -136,6 +135,7 @@
       "cwe_names": [
         "SQL Injection"
       ],
+      "cwe_notes": [],
       "cwe_top25": true,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -255,6 +255,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -295,15 +299,14 @@
     },
     {
       "asvs": [
-        "V2.10.4",
-        "V6.4.1"
+        "v5.0.0-13.3.1"
       ],
       "audit": {
         "cause": "A credential such as a password, API key or token is embedded in the source code.",
         "condition": "Hard-coded credential (config/settings.py:2)",
         "consequence": "Anyone with access to the repository, a build artefact or a decompiled binary obtains the credential; rotating it requires a code change and redeployment.",
         "corrective_action": "Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V2.10.4; OWASP ASVS V6.4.1; CWE-798"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-13.3.1; CWE-798"
       },
       "business_impact": "",
       "capec": [
@@ -327,7 +330,8 @@
       "cwe_names": [
         "Use of Hard-coded Credentials"
       ],
-      "cwe_top25": true,
+      "cwe_notes": [],
+      "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
@@ -418,6 +422,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -458,14 +466,15 @@
     },
     {
       "asvs": [
-        "V14.2.1"
+        "v5.0.0-15.1.1",
+        "v5.0.0-15.2.1"
       ],
       "audit": {
         "cause": "The project depends on a third-party component version with a published vulnerability.",
         "condition": "Vulnerable dependency requests 2.19.0 (requirements.txt:3)",
         "consequence": "Attackers can exploit the known vulnerability, for which public exploit code is often available, without finding a flaw in the application's own code.",
         "corrective_action": "Upgrade the component to a fixed version, or remove it if it is not needed.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.2.1; CWE-1395"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-15.1.1; OWASP ASVS v5.0.0-15.2.1; CWE-1395"
       },
       "business_impact": "",
       "capec": [],
@@ -486,6 +495,7 @@
       "cwe_names": [
         "Dependency on Vulnerable Third-Party Component"
       ],
+      "cwe_notes": [],
       "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -553,6 +563,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Vulnerable_Dependency_Management_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -593,14 +607,14 @@
     },
     {
       "asvs": [
-        "V5.3.8"
+        "v5.0.0-1.2.5"
       ],
       "audit": {
         "cause": "The application builds an operating-system command from data that an external party can influence and runs it through a shell. Shell metacharacters in that data change the command that is executed.",
         "condition": "-rm -rf / reaches a shell (src/bank/accounts.py:88)",
         "consequence": "An attacker can run arbitrary commands with the privileges of the application process, read or alter any data the process can reach, and use the host as a foothold for lateral movement.",
         "corrective_action": "Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.8; CWE-78"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-1.2.5; CWE-78"
       },
       "business_impact": "",
       "capec": [
@@ -626,6 +640,7 @@
       "cwe_names": [
         "OS Command Injection"
       ],
+      "cwe_notes": [],
       "cwe_top25": true,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -749,6 +764,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -789,15 +808,14 @@
     },
     {
       "asvs": [
-        "V12.3.1",
-        "V12.3.2"
+        "v5.0.0-5.3.2"
       ],
       "audit": {
         "cause": "A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory.",
         "condition": "Path traversal in download handler (src/bank/accounts.py:88)",
         "consequence": "An attacker can read or overwrite files outside the intended directory, including configuration files, credentials and other customers' documents.",
         "corrective_action": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V12.3.1; OWASP ASVS V12.3.2; CWE-22"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-5.3.2; CWE-22"
       },
       "business_impact": "",
       "capec": [
@@ -821,6 +839,7 @@
       "cwe_names": [
         "Path Traversal"
       ],
+      "cwe_notes": [],
       "cwe_top25": true,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -944,6 +963,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -984,15 +1007,16 @@
     },
     {
       "asvs": [
-        "V5.3.3",
-        "V5.2.1"
+        "v5.0.0-1.2.1",
+        "v5.0.0-1.2.3",
+        "v5.0.0-3.2.2"
       ],
       "audit": {
         "cause": "Data from the request is written into an HTML response without context-aware output encoding, so a browser may interpret it as markup or script.",
         "condition": "=HYPERLINK title from a crafted rule (src/bank/accounts.py:88)",
         "consequence": "An attacker can execute script in a victim's browser session, steal session tokens, perform actions as the victim and deface or phish from a trusted origin.",
         "corrective_action": "Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.3; OWASP ASVS V5.2.1; CWE-79"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-1.2.1; OWASP ASVS v5.0.0-1.2.3; CWE-79"
       },
       "business_impact": "",
       "capec": [
@@ -1018,6 +1042,7 @@
       "cwe_names": [
         "Cross-site Scripting"
       ],
+      "cwe_notes": [],
       "cwe_top25": true,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -1141,6 +1166,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -1181,14 +1210,14 @@
     },
     {
       "asvs": [
-        "V5.1.5"
+        "v5.0.0-3.7.2"
       ],
       "audit": {
         "cause": "The application redirects to a URL taken from the request without validation.",
         "condition": "Open redirect after login (src/bank/accounts.py:88)",
         "consequence": "Attackers can use the trusted domain to redirect victims to phishing pages.",
         "corrective_action": "Redirect only to relative paths or allow-listed destinations.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.1.5; CWE-601"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-3.7.2; CWE-601"
       },
       "business_impact": "",
       "capec": [
@@ -1211,6 +1240,7 @@
       "cwe_names": [
         "Open Redirect"
       ],
+      "cwe_notes": [],
       "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -1334,6 +1364,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -1374,14 +1408,14 @@
     },
     {
       "asvs": [
-        "V4.2.2"
+        "v5.0.0-3.5.1"
       ],
       "audit": {
         "cause": "A state-changing request is accepted without verifying that the user intended it.",
         "condition": "Ping @octocat about #42 | pipes (src/bank/accounts.py:88)",
         "consequence": "An attacker can cause a logged-in user's browser to perform actions on their behalf.",
         "corrective_action": "Require an anti-CSRF token or SameSite cookies on state-changing requests.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V4.2.2; CWE-352"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-3.5.1; CWE-352"
       },
       "business_impact": "",
       "capec": [
@@ -1407,7 +1441,8 @@
       "cwe_names": [
         "Cross-Site Request Forgery"
       ],
-      "cwe_top25": true,
+      "cwe_notes": [],
+      "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
       "detected_by": [
@@ -1530,6 +1565,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -1570,15 +1609,14 @@
     },
     {
       "asvs": [
-        "V5.3.4",
-        "V5.3.5"
+        "v5.0.0-1.2.4"
       ],
       "audit": {
         "cause": "A database query is built by concatenating or interpolating data that an external party controls, so that data is parsed as SQL rather than treated as a value.",
         "condition": "Suppressed SQL string (src/bank/accounts.py:88)",
         "consequence": "An attacker can read, modify or delete database records outside their authorisation, bypass authentication and, on some engines, execute commands on the database host.",
         "corrective_action": "Use parameterised queries or prepared statements for every value that reaches the query; never format user data into SQL text.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V5.3.4; OWASP ASVS V5.3.5; CWE-89"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-1.2.4; CWE-89"
       },
       "business_impact": "",
       "capec": [
@@ -1606,6 +1644,7 @@
       "cwe_names": [
         "SQL Injection"
       ],
+      "cwe_notes": [],
       "cwe_top25": true,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -1725,6 +1764,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -1765,15 +1808,16 @@
     },
     {
       "asvs": [
-        "V6.2.2",
-        "V6.2.5"
+        "v5.0.0-11.3.1",
+        "v5.0.0-11.3.2",
+        "v5.0.0-11.4.1"
       ],
       "audit": {
         "cause": "The code relies on a cryptographic algorithm that is broken or unsuitable for its purpose, such as MD5 or SHA-1 for password storage.",
         "condition": "Weak hash for session tokens (src/bank/accounts.py:88)",
         "consequence": "Protected data such as password hashes can be reversed or forged at low cost, exposing customer credentials after any database disclosure.",
         "corrective_action": "Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V6.2.2; OWASP ASVS V6.2.5; CWE-327"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-11.3.1; OWASP ASVS v5.0.0-11.3.2; CWE-327"
       },
       "business_impact": "",
       "capec": [
@@ -1801,6 +1845,7 @@
       "cwe_names": [
         "Use of a Broken or Risky Cryptographic Algorithm"
       ],
+      "cwe_notes": [],
       "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -1924,6 +1969,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "medium",
@@ -1964,14 +2013,14 @@
     },
     {
       "asvs": [
-        "V7.4.1"
+        "v5.0.0-16.5.1"
       ],
       "audit": {
         "cause": "Error responses include stack traces or internal details.",
         "condition": "Verbose error page (src/bank/accounts.py:88)",
         "consequence": "Attackers learn internal structure, versions and paths that ease further attacks.",
         "corrective_action": "Return generic error messages and log the details server-side.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V7.4.1; CWE-209"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-16.5.1; CWE-209"
       },
       "business_impact": "",
       "capec": [
@@ -1996,6 +2045,7 @@
       "cwe_names": [
         "Information Exposure Through an Error Message"
       ],
+      "cwe_notes": [],
       "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -2119,6 +2169,10 @@
         [
           "OWASP Cheat Sheet Series",
           "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",
@@ -2159,14 +2213,14 @@
     },
     {
       "asvs": [
-        "V14.3.2"
+        "v5.0.0-13.4.2"
       ],
       "audit": {
         "cause": "Debug features or debug mode are left enabled in deployable code.",
         "condition": "Debug flag left on (src/bank/accounts.py:88)",
         "consequence": "Debug endpoints and verbose errors disclose internals and can allow code execution.",
         "corrective_action": "Disable debug mode and remove debug endpoints from production builds.",
-        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS V14.3.2; CWE-489"
+        "criteria": "OWASP Top 10 A03 Injection; OWASP ASVS v5.0.0-13.4.2; CWE-489"
       },
       "business_impact": "",
       "capec": [
@@ -2189,6 +2243,7 @@
       "cwe_names": [
         "Active Debug Code"
       ],
+      "cwe_notes": [],
       "cwe_top25": false,
       "decision": null,
       "description": "The query string is built by concatenating the owner parameter.",
@@ -2308,6 +2363,10 @@
         [
           "MITRE CWE-489: Active Debug Code",
           "https://cwe.mitre.org/data/definitions/489.html"
+        ],
+        [
+          "OWASP Top 10 A03:2021 Injection",
+          "https://owasp.org/Top10/A03_2021-Injection/"
         ]
       ],
       "remediation_effort": "low",

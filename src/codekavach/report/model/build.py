@@ -46,6 +46,7 @@ from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.report.model.access import AccessView, access_limit
+from codekavach.report.model.compliance import editions_of
 from codekavach.report.model.control import (
     Classification,
     DistributionEntry,
@@ -72,6 +73,7 @@ from codekavach.report.model.finding_view import (
 from codekavach.report.model.ids import ReportIdScheme, assign_report_ids
 from codekavach.report.model.method import (
     Methodology,
+    RatingMethod,
     ToolRecord,
     default_privacy_levels,
     default_rating_method,
@@ -88,7 +90,7 @@ from codekavach.report.narrative import AggregatedFacts, build_roadmap, executiv
 from codekavach.report.narrative.llm import ModelSummary, apply_model_summary
 from codekavach.report.narrative.maturity import build_maturity
 from codekavach.risk.posture import compute_posture, weights_from_settings
-from codekavach.risk.taxonomy.loader import load_knowledge_base
+from codekavach.risk.taxonomy.loader import Editions, load_knowledge_base
 
 _log = get_logger(__name__)
 DEFAULT_TITLE = "Secure Source Code Review"
@@ -651,6 +653,16 @@ def offline_provider_kind(provider: str | None, settings: Settings | None) -> st
     return provider if provider in {"mock", "replay"} else None
 
 
+def _rating_method(findings: Sequence[Finding], settings: Settings) -> RatingMethod:
+    """The rating method with the editions the findings were mapped to, else those configured."""
+    configured = settings.risk.taxonomy
+    chosen = Editions(configured.owasp_edition, configured.cwe_top25_edition)
+    lists = load_knowledge_base(editions=editions_of(findings, chosen))
+    if lists is None:
+        return default_rating_method()
+    return default_rating_method(owasp=lists.owasp_version, cwe_top25=lists.top25_version)
+
+
 def build_report_document(
     scan: Scan,
     findings: Sequence[Finding],
@@ -886,7 +898,7 @@ def build_report_document(
         scope=scope,
         coverage=coverage,
         methodology=methodology,
-        rating_method=default_rating_method(),
+        rating_method=_rating_method(ordered, settings or Settings()),
         views=views,
         discoveries=tuple(
             item

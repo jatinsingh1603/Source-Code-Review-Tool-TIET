@@ -3339,6 +3339,10 @@
         "severity": {
           "$ref": "#/$defs/RiskSeveritySettings",
           "description": "How a rating becomes a severity."
+        },
+        "taxonomy": {
+          "$ref": "#/$defs/RiskTaxonomySettings",
+          "description": "Editions of the OWASP Top 10 and the CWE Top 25."
         }
       },
       "title": "RiskSettings",
@@ -3379,6 +3383,35 @@
         }
       },
       "title": "RiskSeveritySettings",
+      "type": "object"
+    },
+    "RiskTaxonomySettings": {
+      "additionalProperties": false,
+      "description": "The editions of the yearly lists that findings are mapped to.",
+      "properties": {
+        "cwe_top25_edition": {
+          "default": "2026",
+          "description": "Edition of the CWE Top 25 whose ranks findings carry.",
+          "enum": [
+            "2024",
+            "2025",
+            "2026"
+          ],
+          "title": "Cwe Top25 Edition",
+          "type": "string"
+        },
+        "owasp_edition": {
+          "default": "2025",
+          "description": "Edition of the OWASP Top 10 whose categories findings carry. The 2021 edition is for clients whose policy or earlier reports refer to it.",
+          "enum": [
+            "2021",
+            "2025"
+          ],
+          "title": "Owasp Edition",
+          "type": "string"
+        }
+      },
+      "title": "RiskTaxonomySettings",
       "type": "object"
     },
     "RoutingMode": {

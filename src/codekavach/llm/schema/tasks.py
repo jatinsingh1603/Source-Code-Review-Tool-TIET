@@ -12,10 +12,11 @@ output modes (OpenAI Responses ``json_schema`` with ``strict: true``) demand.
 
 import copy
 import json
-from typing import Annotated, Any, Final, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from codekavach.core.cwe import load_cwe_list
 from codekavach.core.models.enums import Confidence
 from codekavach.core.models.verdict import (
     MAX_LINE,
@@ -91,15 +92,8 @@ class ClassifyAnswer(_Answer):
     confidence: Confidence = Field(description="low, medium or high.")
 
 
-# CWE identifiers a classification may not use (E23-02): the ten pillars of the Research view,
-# which are too abstract to act on, and the categories that MITRE's mapping guidance marks as
-# prohibited catch-alls. A rejected classification is recorded with its reason, not replaced.
-PILLAR_CWES: Final = frozenset({284, 435, 664, 682, 691, 693, 697, 703, 707, 710})
-CATCH_ALL_CWES: Final = frozenset({16, 17, 18, 19, 254, 255, 264, 275, 310, 320, 399, 1000})
-
-
 class ClassificationRejectedError(ValueError):
-    """A classification named a pillar-level or catch-all CWE; ``reason`` is a fixed code."""
+    """A classification named a CWE that may not name a weakness; ``reason`` is a fixed code."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
@@ -107,11 +101,24 @@ class ClassificationRejectedError(ValueError):
 
 
 def classification_problem(answer: "ClassifyAnswer") -> str | None:
-    """Why ``answer`` may not be used (``cwe_pillar`` or ``cwe_catch_all``), else ``None``."""
+    """Why ``answer`` may not be used, else ``None`` (E23-02).
+
+    ``cwe_pillar``: one of the ten pillars of the Research View, too abstract to act on.
+    ``cwe_catch_all``: MITRE's guidance prohibits the entry, as it does for every category and
+    deprecated entry. ``cwe_unknown``: the CWE List does not have the number, or the list is not
+    installed. A rejected classification is recorded with its reason, not replaced; the number 0
+    says that the code is not weak.
+    """
+    published = load_cwe_list()
     for number in (answer.primary_cwe, *answer.related_cwes):
-        if number in PILLAR_CWES:
+        if number == 0:
+            continue
+        entry = published.entries.get(number) if published is not None else None
+        if entry is None:
+            return "cwe_unknown"
+        if entry.abstraction == "pillar":
             return "cwe_pillar"
-        if number in CATCH_ALL_CWES:
+        if entry.usage == "prohibited":
             return "cwe_catch_all"
     return None
 

@@ -141,7 +141,7 @@ def _evidence(finding: FindingView) -> list[str]:
 
 
 def standards_line(finding: FindingView) -> str:
-    """``CWE-89 - OWASP A03:2021 - ASVS V5.3 - CVSS:4.0/... (8.7)``; empty when none is known."""
+    """``CWE-89 - OWASP A05:2025 - CVSS:4.0/... (8.7)``; empty when none is known."""
     parts = [*finding.cwe, *(f"OWASP {o}" for o in finding.owasp)]
     parts += [f"ASVS {a}" for a in finding.asvs]
     if finding.cvss:

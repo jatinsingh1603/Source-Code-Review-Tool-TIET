@@ -1,0 +1,11 @@
+owasp-top10 2025 A05:2025 | Injection | official
+cwe-top25 2026 #3 | CWE-89 ranked 3 in the 2026 CWE Top 25 | official
+owasp-asvs 5.0.0 v5.0.0-1.2.4 | Encoding and Sanitization: Injection Prevention | derived
+capec - CAPEC-66 | - | official
+capec - CAPEC-7 | - | official
+capec - CAPEC-108 | - | official
+capec - CAPEC-109 | - | official
+capec - CAPEC-110 | - | official
+capec - CAPEC-470 | - | official
+cwe-mapping 5.1 CWE-89 | rule;usage=allowed;used=CWE-89 | derived
+https://top10.owasp.org/2025/A05_2025-Injection/

@@ -131,7 +131,8 @@ def test_each_enrichment_task_parses_its_mock_answer_and_refuses_an_unknown_key(
 
 
 @pytest.mark.parametrize(
-    ("cwe", "reason"), [(693, "cwe_pillar"), (284, "cwe_pillar"), (16, "cwe_catch_all")]
+    ("cwe", "reason"),
+    [(693, "cwe_pillar"), (284, "cwe_pillar"), (16, "cwe_catch_all"), (99999, "cwe_unknown")],
 )
 def test_a_classification_naming_a_too_abstract_cwe_is_rejected_with_a_reason(
     cwe: int, reason: str

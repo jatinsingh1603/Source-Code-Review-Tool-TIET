@@ -330,6 +330,10 @@
       "confidence": {
         "llm_weight": 0.4
       },
+      "taxonomy": {
+        "owasp_edition": "2025",
+        "cwe_top25_edition": "2026"
+      },
       "assets": []
     },
     "reporting": {
@@ -2114,6 +2118,18 @@
       "contributors": []
     },
     "risk.severity.source": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.taxonomy.cwe_top25_edition": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "risk.taxonomy.owasp_edition": {
       "layer": "default",
       "source": null,
       "line": null,

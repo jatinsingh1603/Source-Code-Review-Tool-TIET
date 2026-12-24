@@ -1,28 +1,40 @@
 """The CWE knowledge base and compliance tables under data/ load and cover what we emit."""
 
+import json
 import re
 from pathlib import Path
+from typing import get_args
 
 import pytest
 import yaml
 
+from codekavach.config.models.risk import RiskTaxonomySettings
+from codekavach.core.cwe import default_data_dir
 from codekavach.risk.cvss.v4 import Cvss4Vector
 from codekavach.risk.cvss.v31 import Cvss31Vector
 from codekavach.risk.taxonomy.loader import (
     FALLBACK_FAMILY,
+    Editions,
     KnowledgeBase,
     KnowledgeBaseError,
-    default_data_dir,
     load_knowledge_base,
+    owasp_editions,
     parse_knowledge_base,
 )
+from tests.support.perf import assert_within_budget, measure
 
 DATA = default_data_dir()
 RULES = Path(__file__).resolve().parents[3] / "rules"
 
-# CWE Top 25 (2024) and the CWEs our packs and the KavachBank ground truth emit.
-TOP25_2024 = (79, 787, 89, 352, 22, 125, 78, 416, 862, 434, 94, 20, 77, 287, 269, 502, 200, 863,
-              918, 119, 476, 798, 190, 400, 306)  # fmt: skip
+# The published lists, read on https://cwe.mitre.org/top25/archive/ on 2026-12-24.
+TOP25 = {
+    "2024": (79, 787, 89, 352, 22, 125, 78, 416, 862, 434, 94, 20, 77, 287, 269, 502, 200, 863,
+             918, 119, 476, 798, 190, 400, 306),
+    "2025": (79, 89, 352, 862, 787, 22, 416, 125, 78, 94, 120, 434, 476, 121, 502, 122, 863, 20,
+             284, 200, 306, 918, 77, 639, 770),
+    "2026": (79, 78, 89, 306, 284, 94, 22, 502, 416, 862, 20, 787, 918, 287, 434, 122, 288, 269,
+             121, 125, 200, 863, 693, 77, 98),
+}  # fmt: skip
 
 
 @pytest.fixture(scope="module")
@@ -50,10 +62,37 @@ def test_tables_load_and_cross_check(kb: KnowledgeBase) -> None:
         assert all(ref.url and ref.url.startswith("https://") for ref in family.references)
 
 
-def test_top25_ranks_are_complete_and_unique(kb: KnowledgeBase) -> None:
-    ranked = {entry.top25: entry.id for entry in kb.weaknesses.values() if entry.top25}
-    assert sorted(ranked) == list(range(1, 26))
-    assert tuple(ranked[rank] for rank in range(1, 26)) == TOP25_2024
+@pytest.mark.parametrize("year", sorted(TOP25))
+def test_the_top25_ranks_are_those_of_the_published_list(year: str) -> None:
+    base = parse_knowledge_base(DATA, Editions(cwe_top25=year))
+    assert base.top25_version == year
+    assert tuple(entry.id for entry in base.top25_ranks()) == TOP25[year]
+    assert [entry.top25 for entry in base.top25_ranks()] == list(range(1, 26))
+
+
+def test_the_settings_offer_every_shipped_edition_and_default_to_the_newest(
+    kb: KnowledgeBase,
+) -> None:
+    fields = RiskTaxonomySettings.model_fields
+    release = json.loads((DATA / "cwe" / "mitre.json").read_text(encoding="utf-8"))
+    assert set(get_args(fields["owasp_edition"].annotation)) == set(owasp_editions(DATA))
+    assert set(get_args(fields["cwe_top25_edition"].annotation)) == set(release["top25"])
+    chosen = RiskTaxonomySettings()
+    assert (chosen.owasp_edition, chosen.cwe_top25_edition) == (
+        kb.owasp_version,
+        kb.top25_version,
+    )
+
+
+def test_an_edition_that_is_not_shipped_is_refused() -> None:
+    for editions in (Editions(owasp_top10="2017"), Editions(cwe_top25="2019")):
+        with pytest.raises(KnowledgeBaseError):
+            parse_knowledge_base(DATA, editions)
+
+
+@pytest.mark.perf
+def test_the_tables_load_within_the_budget_of_a_command() -> None:
+    assert_within_budget(measure(lambda: parse_knowledge_base(DATA)), 0.3, label="tables")
 
 
 def test_every_emitted_cwe_is_known(kb: KnowledgeBase) -> None:

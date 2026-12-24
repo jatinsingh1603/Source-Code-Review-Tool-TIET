@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from codekavach.core.cwe import default_data_dir
 from codekavach.core.models.enums import CandidateKind, Confidence, Severity
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
@@ -23,7 +24,7 @@ from codekavach.risk.severity import (
     step_down,
 )
 from codekavach.risk.stage import RateStage
-from codekavach.risk.taxonomy.loader import CweEntry, default_data_dir, parse_knowledge_base
+from codekavach.risk.taxonomy.loader import CweEntry, Editions, parse_knowledge_base
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
 from codekavach.risk.templates import base_vectors_for
 from tests.support.factories import SAMPLE_LINE, SAMPLE_PATH, make_candidate
@@ -247,7 +248,7 @@ def test_rating_runs_without_a_knowledge_base() -> None:
 
 def test_annotator_fills_standards_and_compliance() -> None:
     notes = StandardsAnnotator(KB).annotations((89,))
-    assert notes.owasp[0].id == "A03:2021" and notes.owasp[0].basis == "official"
+    assert notes.owasp[0].id == "A05:2025" and notes.owasp[0].basis == "official"
     schemes = {ref.scheme for ref in notes.taxonomy}
     assert {"owasp-asvs", "capec", "cwe-top25"} <= schemes
     frameworks = {ref.scheme for ref in notes.compliance}
@@ -351,9 +352,10 @@ def test_malformed_severity_bands_are_rejected(bands: tuple[SeverityBand, ...]) 
 
 
 def test_the_top25_rank_is_the_best_of_every_weakness_named() -> None:
-    # CWE-321 (a hard-coded key) is the narrower one and unranked; CWE-798 is number 22.
-    result = RatingEngine(KB).rate(RatingContext(cwe=(798, 321)), confidence=Confidence.HIGH)
+    # CWE-321 (a hard-coded key) is the narrower one and unranked; CWE-798 is number 22 of 2024.
+    base = parse_knowledge_base(default_data_dir(), Editions(cwe_top25="2024"))
+    result = RatingEngine(base).rate(RatingContext(cwe=(798, 321)), confidence=Confidence.HIGH)
     assert result.entry is not None and result.entry.id == 321
     assert result.to_risk().top25_rank == 22
-    unranked = RatingEngine(KB).rate(RatingContext(cwe=(321,)), confidence=Confidence.HIGH)
+    unranked = RatingEngine(base).rate(RatingContext(cwe=(321,)), confidence=Confidence.HIGH)
     assert unranked.to_risk().top25_rank is None

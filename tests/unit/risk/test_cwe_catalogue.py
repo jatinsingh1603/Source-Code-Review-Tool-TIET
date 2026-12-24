@@ -8,14 +8,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from codekavach.llm.defence.cwe import ALLOWED_CWES
-from codekavach.report.model.library import GENERIC, LIBRARY, OWASP_2021, cwe_name, lookup
+from codekavach.core.cwe import default_data_dir
+from codekavach.report.model.library import GENERIC, LIBRARY, cwe_name, lookup, owasp_category
 from codekavach.risk.taxonomy.loader import (
     BASELINE_GROUP,
     FALLBACK_FAMILY,
     KnowledgeBase,
     KnowledgeBaseError,
-    default_data_dir,
     parse_knowledge_base,
 )
 from codekavach.risk.taxonomy.mapper import StandardsAnnotator
@@ -64,7 +63,7 @@ def _adapter_cwes() -> set[int]:
 def test_every_cwe_a_finding_can_carry_is_known(kb: KnowledgeBase) -> None:
     adapters = _adapter_cwes()
     assert len(adapters) > 30, "the adapter tables moved: this test reads none of them"
-    assert not sorted((set(ALLOWED_CWES) | adapters) - set(kb.weaknesses))
+    assert not sorted(adapters - set(kb.weaknesses))
 
 
 @pytest.mark.parametrize(
@@ -157,16 +156,11 @@ def test_our_rows_agree_with_the_published_list(
     kb: KnowledgeBase, published: dict[int, dict[str, object]]
 ) -> None:
     rows = yaml.safe_load((DATA / "cwe" / "catalogue.yaml").read_text(encoding="utf-8"))
+    requirements = {number.partition("-")[2] for number in kb.asvs}
     for row in rows["weaknesses"]:
         official = published[row["id"]]
-        for key in ("name", "abstraction"):
-            assert row.get(key, official[key]) == official[key], (row["id"], key)
         assert set(row.get("capec", [])) <= _numbers(official.get("capec", [])), row["id"]
-        entry = kb.weaknesses[row["id"]]
-        if entry.owasp_basis == "official":
-            assert entry.owasp == official.get("owasp"), row["id"]
-        else:
-            assert "owasp" not in official, row["id"]
+        assert set(row.get("asvs", [])) <= requirements, row["id"]
 
 
 def test_the_evaluation_hierarchy_agrees_with_the_published_list(
@@ -183,9 +177,10 @@ def test_the_published_list_keeps_its_licence_and_version() -> None:
     assert "Copyright (c) 2006-2026, The MITRE Corporation" in content["copyright"]
     assert "royalty-free license to use CWE" in content["licence"]
     sources = yaml.safe_load((DATA / "SOURCES.yaml").read_text(encoding="utf-8"))
-    for release in content["releases"]:
-        assert re.fullmatch(r"[0-9a-f]{64}", release["sha256"])
-        assert release["version"] in sources["sources"]["cwe"]["version"]
+    release = content["release"]
+    assert re.fullmatch(r"[0-9a-f]{64}", release["sha256"])
+    assert release["version"] in sources["sources"]["cwe"]["version"]
+    assert release["date"] in sources["sources"]["cwe"]["version"]
 
 
 @pytest.mark.parametrize(
@@ -209,7 +204,12 @@ def test_a_wrong_assignment_is_refused(tmp_path: Path, text: str, message: str) 
 
 def test_the_report_library_covers_what_the_catalogue_covers(kb: KnowledgeBase) -> None:
     assert set(LIBRARY) <= set(kb.weaknesses)
-    assert {f"{key}:2021" for key in kb.owasp} == set(OWASP_2021)
+    old, new = owasp_category("A03:2021"), owasp_category("A03:2025")
+    assert old is not None and old.title == "Injection"
+    assert new is not None and new.title == "Software Supply Chain Failures"
+    assert owasp_category("A03", "2021") == old
+    assert owasp_category("A03") is None, "without an edition the category is not known"
+    assert owasp_category("A03:2017") is None
     double_free = lookup((415,))
     assert double_free is not GENERIC
     assert double_free.name == cwe_name(415) == "Double Free"

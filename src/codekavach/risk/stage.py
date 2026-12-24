@@ -30,6 +30,7 @@ from codekavach.analysis.secrets.mask import mask_secret_values
 from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
 from codekavach.config.models.llm import ProviderKind
 from codekavach.config.models.root import Settings
+from codekavach.core.cwe import load_cwe_list
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.canonical import sha256_hex
@@ -91,7 +92,8 @@ from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.privacy.restore.models import RestoredVerdict
 from codekavach.risk.assets import AssetProfile
 from codekavach.risk.context import RatingContext
-from codekavach.risk.details import RatingDetails
+from codekavach.risk.cwe import CweMapping, CweOrigin, settle
+from codekavach.risk.details import MAX_MAPPINGS, RatingDetails
 from codekavach.risk.exploit import (
     DependencySignals,
     ExploitSnapshot,
@@ -101,12 +103,14 @@ from codekavach.risk.exploit import (
 from codekavach.risk.ranking import apply_verdict
 from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import load_policy, policy_from_settings
-from codekavach.risk.taxonomy.loader import load_knowledge_base
+from codekavach.risk.taxonomy.loader import Editions, load_knowledge_base
 from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotator
 
 _log = get_logger(__name__)
 
 RATE_FAILED: Final = "rate_failed"
+NATIVE_ENGINES: Final = "codekavach"
+"""The engine names of this product start with it; every other engine is a third party's."""
 OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 MAX_SHOWN_EXAMPLE: Final = 3500  # with the longest guidance it still fits a finding's remediation
 
@@ -401,7 +405,11 @@ class Rater:
     """
 
     def __init__(self, settings: Settings) -> None:
-        knowledge_base = load_knowledge_base()
+        lists = settings.risk.taxonomy
+        knowledge_base = load_knowledge_base(
+            editions=Editions(lists.owasp_edition, lists.cwe_top25_edition)
+        )
+        self._published = load_cwe_list()
         self._risk = settings.risk
         policy = load_policy(base=policy_from_settings(settings.risk.severity))
         self.engine = RatingEngine(knowledge_base, policy=policy)
@@ -435,6 +443,17 @@ class Rater:
         self.snapshot_date = self._snapshot.snapshot_date
         self.snapshot_state = "stale" if stale else "current"
         return self._snapshot
+
+    def weaknesses(
+        self, candidate: Candidate, answered: tuple[int, ...]
+    ) -> tuple[tuple[int, ...], tuple[CweMapping, ...]]:
+        """The CWEs of a finding under MITRE's guidance: those of the rule, else of the model."""
+        named = tuple(candidate.cwe) or answered
+        if self._published is None:
+            return named, ()
+        native = candidate.engine.startswith(NATIVE_ENGINES)
+        origin: CweOrigin = "model" if not candidate.cwe else "rule" if native else "engine"
+        return settle(named, self._published, origin=origin)
 
     def annotations(self, cwe: tuple[int, ...]) -> Annotations:
         """The taxonomy fields of ``cwe`` (empty without a knowledge base)."""
@@ -485,10 +504,17 @@ def _context(
     return context if context.cwe == cwe else context.evolve(cwe=cwe)
 
 
-def _exploit_details(signals: DependencySignals) -> RatingDetails:
-    """What the report shows about the exploitation of a dependency finding's CVEs."""
+def _details(
+    signals: DependencySignals | None, mapping: tuple[CweMapping, ...], catalogue: str | None
+) -> RatingDetails:
+    """What the report shows about the exploitation of a dependency's CVEs, and about the CWEs."""
+    details = RatingDetails(
+        cwe_mapping=mapping[:MAX_MAPPINGS], cwe_catalogue=catalogue if mapping else None
+    )
+    if signals is None:
+        return details
     decided = signals.decision is not None
-    return RatingDetails(
+    return details.evolve(
         epss=signals.epss,
         epss_percentile=signals.epss_percentile,
         kev=signals.kev,
@@ -549,9 +575,9 @@ def build_finding(
         usable = usable.evolve(is_vulnerable=None)
     if steered:
         _log.info("llm_dismissal_set_aside", reason="injection_suspected")
-    cwe = candidate.cwe or (usable.cwe if usable else ())
+    cwe, mapping = rater.weaknesses(candidate, tuple(usable.cwe) if usable else ())
     signals = rater.signals(candidate)
-    context = _context(ctx, candidate, tuple(cwe), rater, signals)
+    context = _context(ctx, candidate, cwe, rater, signals)
     votes = usable.consensus if usable is not None else None
     applied = apply_verdict(
         candidate,
@@ -574,7 +600,7 @@ def build_finding(
     )
     severity = rating.severity
     emit_v31 = ctx.config.risk.cvss.emit_v31
-    notes = rater.annotations(tuple(cwe))
+    notes = rater.annotations(cwe)
     review = _review_ref(usable, check, steered=steered) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
         f"CVSS v4.0 {rating.cvss4_score} ({rating.nomenclature}); "
@@ -594,9 +620,8 @@ def build_finding(
         owasp=notes.owasp,
         compliance=notes.compliance,
         taxonomy=(
-            notes.taxonomy
-            if signals is None
-            else (*notes.taxonomy, *_exploit_details(signals).to_taxonomy_refs())
+            *notes.taxonomy,
+            *_details(signals, mapping, rating.knowledge_base_version).to_taxonomy_refs(),
         ),
         references=notes.references,
         risk=rating.to_risk(),

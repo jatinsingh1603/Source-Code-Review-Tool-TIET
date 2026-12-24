@@ -23,7 +23,8 @@ from pydantic import Field
 from codekavach.core.log import get_logger
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.finding import Finding
-from codekavach.core.models.taxonomy import TaxonomyRef
+from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe, parse_cwe
+from codekavach.risk.cwe import CweMapping
 
 _log = get_logger(__name__)
 
@@ -41,11 +42,12 @@ RESERVED_SCHEMES: Final[Mapping[str, str]] = MappingProxyType(
         "owasp-risk": "OWASP Risk Rating likelihood and impact bands as likelihood/impact.",
         "risk-matrix": "Five-by-five matrix cell as L<likelihood>I<impact>.",
         "severity-downgrade": "One row per downgrade applied to the severity.",
-        "cwe-mapping": "How the CWE was chosen: engine, rule, model or derived.",
+        "cwe-mapping": "One row per CWE named: MITRE's mapping guidance and the CWE used instead.",
         "posture": "Reserved for the report document's posture score; never on a finding.",
     }
 )
 MAX_DOWNGRADES: Final = 8
+MAX_MAPPINGS: Final = 32
 _Row = tuple[str, str, str | None, str | None]
 
 
@@ -72,7 +74,10 @@ class RatingDetails(KavachModel):
     matrix_likelihood: int | None = Field(default=None, ge=1, le=5)
     matrix_impact: int | None = Field(default=None, ge=1, le=5)
     downgrades: tuple[str, ...] = Field(default=(), max_length=MAX_DOWNGRADES)
-    cwe_mapping: Literal["engine", "rule", "model", "derived"] | None = None
+    cwe_mapping: tuple[CweMapping, ...] = Field(default=(), max_length=MAX_MAPPINGS)
+    cwe_catalogue: str | None = Field(
+        default=None, max_length=32, description="The CWE release the guidance was read from."
+    )
 
     def to_taxonomy_refs(self) -> tuple[TaxonomyRef, ...]:
         """The rows to append to ``Finding.taxonomy``, in a fixed order."""
@@ -121,8 +126,10 @@ class RatingDetails(KavachModel):
             cell = f"L{self.matrix_likelihood}I{self.matrix_impact}"
             rows.append(("risk-matrix", cell, None, None))
         rows.extend(("severity-downgrade", reason, None, None) for reason in self.downgrades)
-        if self.cwe_mapping is not None:
-            rows.append(("cwe-mapping", self.cwe_mapping, None, None))
+        rows.extend(
+            ("cwe-mapping", format_cwe(item.cwe), _mapping_text(item), self.cwe_catalogue)
+            for item in self.cwe_mapping
+        )
         return rows
 
     @classmethod
@@ -130,12 +137,18 @@ class RatingDetails(KavachModel):
         """Read the reserved rows of ``refs``; other rows are ignored."""
         values: dict[str, object] = {}
         downgrades: list[str] = []
+        mappings: list[CweMapping] = []
         for ref in refs:
             if ref.scheme == "severity-downgrade":
                 downgrades.append(ref.id)
+            elif ref.scheme == "cwe-mapping":
+                mappings.append(_read_mapping(ref))
+                values["cwe_catalogue"] = ref.version
             elif ref.scheme in _READERS:
                 values.update(_READERS[ref.scheme](ref))
-        return cls.model_validate({**values, "downgrades": tuple(downgrades)})
+        return cls.model_validate(
+            {**values, "downgrades": tuple(downgrades), "cwe_mapping": tuple(mappings)}
+        )
 
     @classmethod
     def from_finding(cls, finding: Finding) -> "RatingDetails":
@@ -146,6 +159,32 @@ class RatingDetails(KavachModel):
 def is_reserved(scheme: str) -> bool:
     """True when ``scheme`` carries rating detail rather than a standards reference."""
     return scheme in RESERVED_SCHEMES
+
+
+def _mapping_text(item: CweMapping) -> str:
+    """``rule;usage=discouraged;used=CWE-284;suggested=CWE-862,CWE-863``."""
+    used = "none" if item.used is None else format_cwe(item.used)
+    parts = [item.origin, f"usage={item.usage}", f"used={used}"]
+    if item.suggested:
+        parts.append("suggested=" + ",".join(format_cwe(cwe) for cwe in item.suggested))
+    return ";".join(parts)
+
+
+def _read_mapping(ref: TaxonomyRef) -> CweMapping:
+    origin, *rest = (ref.title or "").split(";")
+    said = dict(part.partition("=")[::2] for part in rest)
+    used = said.get("used", "none")
+    return CweMapping.model_validate(
+        {
+            "cwe": parse_cwe(ref.id),
+            "origin": origin,
+            "usage": said.get("usage"),
+            "used": None if used == "none" else parse_cwe(used),
+            "suggested": tuple(
+                parse_cwe(cwe) for cwe in said.get("suggested", "").split(",") if cwe
+            ),
+        }
+    )
 
 
 def _read_cvss31(ref: TaxonomyRef) -> dict[str, object]:
@@ -192,6 +231,5 @@ _READERS: Final[Mapping[str, Callable[[TaxonomyRef], dict[str, object]]]] = Mapp
         "ssvc": _read_ssvc,
         "owasp-risk": _read_owasp,
         "risk-matrix": _read_matrix,
-        "cwe-mapping": lambda ref: {"cwe_mapping": ref.id},
     }
 )

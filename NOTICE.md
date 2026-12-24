@@ -53,7 +53,7 @@ including but not limited to any warranty that the use of the information therei
 any rights or any implied warranties of merchantability or fitness for a particular purpose.
 ```
 
-### OWASP Top 10:2021, Application Security Verification Standard 4.0.3 and Cheat Sheet Series
+### OWASP Top 10, Application Security Verification Standard and Cheat Sheet Series
 
 Used for identifiers and titles of categories and requirements, and links (`data/taxonomy/`, `data/cwe/`). Source: <https://owasp.org/Top10/>
 

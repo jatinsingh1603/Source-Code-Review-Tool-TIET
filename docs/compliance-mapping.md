@@ -22,8 +22,10 @@ The reports carry this wording themselves, from one place in the code
 
 1. A rule, an engine or the model names one or more **CWE** identifiers.
 2. The CWE is looked up in the list MITRE publishes (`data/cwe/mitre.json`): its name, definition and
-   place in the hierarchy. The **OWASP Top 10:2021** category comes from the list too, or from
-   CodeKavach's own catalogue (`data/cwe/catalogue.yaml`), which marks it as official or derived.
+   place in the hierarchy, and whether MITRE lets it name a weakness at all
+   ([rating reference](reference/risk-rating.md#which-cwe-a-finding-names)). The **OWASP Top 10**
+   category comes from the list too, or from CodeKavach's own catalogue (`data/cwe/catalogue.yaml`),
+   and is marked as official or derived. The edition is 2025 unless `risk.taxonomy` says 2021.
 3. The CWE belongs to one **weakness family**, such as injection or access control. Each branch of the
    hierarchy is assigned to a family in `data/cwe/assignments.yaml`.
 4. The family names **control groups** (`data/cwe/families.yaml`), for example
@@ -45,9 +47,9 @@ gets the `baseline` clauses only.
 | RBI Master Direction on IT Governance, 2023 | `rbi-itgrca` | the framework as a whole | draft |
 | SEBI CSCRF, 2024 | `sebi` | category | draft |
 | CERT-In Directions, 2022 | `cert-in` | direction | draft |
-| OWASP Top 10:2021 | `owasp-top10` | category | from the CWE list, or derived |
-| 2024 CWE Top 25 | `cwe-top25` | rank | official |
-| OWASP ASVS 4.0.3 | `owasp-asvs` | requirement | derived |
+| OWASP Top 10:2025, or 2021 | `owasp-top10` | category | from the CWE list, or derived |
+| CWE Top 25 of 2026, 2025 or 2024 | `cwe-top25` | rank | official |
+| OWASP ASVS 5.0.0 | `owasp-asvs` | requirement | derived |
 | CAPEC | `capec` | attack pattern | from the CWE list |
 
 The full title, publisher, version and address of every document are in
