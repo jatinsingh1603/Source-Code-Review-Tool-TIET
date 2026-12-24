@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from codekavach.cli.term_check import load_terms
 from codekavach.config import load_settings
 from codekavach.core.models import Candidate, CandidateKind, ScanStatus
+from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.egress import EgressRecord
 from codekavach.core.models.enums import EgressOutcome, PrivacyLevel
 from codekavach.core.models.finding import Finding
@@ -856,10 +857,12 @@ def test_discoveries_near_hotspots_are_listed_apart_and_never_become_findings(
     assert hotspots and discovered
     assert {d.task for d in discovered} == {"discover", "authz"}
     summary = store_of(outcome).get(keys.SCAN_SUMMARY, ScanSummary)
-    assert summary.discovered_by_model == len(discovered)
+    routes = store_of(outcome).get(keys.DISCOVERY, DiscoveryResults)  # asked about in stand-ins
+    assert routes.routers_reviewed and {d.task for d in routes.issues} == {"authz"}
+    assert summary.discovered_by_model == len(discovered) + len(routes.issues)
     document = json.loads((root / "codekavach-report" / "report.json").read_text("utf-8"))
     listed = _find_key(document, "discoveries")
-    assert len(listed) == len(discovered)
+    assert len(listed) == summary.discovered_by_model
     assert all(item["path"] and item["line"] >= 1 for item in listed)
 
 
