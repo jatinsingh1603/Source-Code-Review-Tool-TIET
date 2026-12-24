@@ -1,53 +1,110 @@
-"""LLM consensus and confidence calibration (E23-03, issue 247).
+"""LLM consensus, the second look and confidence calibration (E23-03, issue 247).
 
 Owning epic: E23. Normative layout: docs/ARCHITECTURE.md section 3.
 
-``vote`` combines several triage verdicts for one candidate (N samples of one model with
-different review perspectives, or one verdict per provider) into one. The rules are chosen so
-that a model can never talk a finding out of existence:
+``vote`` combines several verdicts about one payload into one. The rules are chosen so that a
+model can never talk a finding out of existence:
 
 * a majority of *decided* verdicts (true or false) wins; an abstention (``is_vulnerable`` null)
   counts for neither side;
-* a tie goes to ``vulnerable`` with the confidence capped at low: disagreement means a human
-  should look, and the finding stays;
-* the representative verdict is the most confident one on the winning side, its CWEs are the ones
-  at least half of the winning side named, and ``agreement`` is the winning share of the decided
-  verdicts.
+* a tie decides nothing: the finding is undecided and asks for a person. With
+  ``llm.consensus_tie = keep_candidate`` it stays "vulnerable" at low confidence instead;
+* the combined confidence is the lowest one on the winning side, the cited lines are the union of
+  that side's lines, and a CWE is kept only when every answer of that side named it. When they
+  name none in common, the engine's CWE stands;
+* the representative answer, whose words are shown, is the most confident one of the winning side.
 
-``calibrate`` turns a stated confidence into a more honest one. A model's "high" is cheap, so the
-number is scaled by the agreement between samples and reduced when the input showed signs of
-steering. The result is never higher than one step above what the model stated.
+``needs_second_look`` says which outcomes are worth one more request: a dismissal of a finding of
+medium or higher severity, a dismissal that contradicts a taint path without a sanitiser, and any
+verdict given with low confidence. ``settle`` folds the answer in. A dismissal stands only when the
+second look repeats it and cites the line that makes the data safe.
+
+``calibrate`` lowers a stated confidence one band when the reviewed code tried to steer the model.
+Agreement between the answers is weighed once, when the finding is rated
+(``codekavach.risk.confidence``), and not here as well.
 """
 
-from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
-from codekavach.core.models.enums import Confidence
-from codekavach.core.models.verdict import LLMVerdict
+from codekavach.core.models.enums import Confidence, Severity
+from codekavach.core.models.verdict import (
+    MAX_CITED_LINES,
+    MAX_CWES,
+    LLMVerdict,
+    ReviewHint,
+    SecondLook,
+)
 
-_SCORE: Final = {Confidence.LOW: 0.35, Confidence.MEDIUM: 0.6, Confidence.HIGH: 0.85}
 _ORDER: Final = (Confidence.LOW, Confidence.MEDIUM, Confidence.HIGH)
-INJECTION_FACTOR: Final = 0.7
 
 
 @dataclass(frozen=True, slots=True)
 class ConsensusResult:
-    """The combined verdict and how the samples voted."""
+    """The combined verdict and how the samples voted.
+
+    ``decision`` is what the samples decided together; when it is null, ``verdict`` is only the
+    answer whose words are shown.
+    """
 
     verdict: LLMVerdict
-    samples: int
-    agreement: float
+    decision: bool | None
     votes_vulnerable: int
     votes_safe: int
     abstained: int
     tie: bool
     winner: int = 0  # the position of the representative sample, whose request is cited
+    second_look: SecondLook | None = None
+
+    @property
+    def samples(self) -> int:
+        """How many answers there were."""
+        return self.votes_vulnerable + self.votes_safe + self.abstained
+
+    @property
+    def agreement(self) -> float:
+        """The share of the decided answers on the larger side; 0 when none decided."""
+        decided = self.votes_vulnerable + self.votes_safe
+        return max(self.votes_vulnerable, self.votes_safe) / decided if decided else 0.0
 
 
-def vote(verdicts: Sequence[LLMVerdict]) -> ConsensusResult:
-    """Combine ``verdicts`` (at least one) into one.
+def _rank(verdict: LLMVerdict) -> int:
+    return _ORDER.index(verdict.confidence)
+
+
+def _representative(side: Sequence[LLMVerdict]) -> LLMVerdict:
+    """The most confident answer; answers that differ in nothing else are ordered by content."""
+    return max(side, key=lambda item: (_rank(item), item.model_dump_json()))
+
+
+def _merged(side: Sequence[LLMVerdict], engine_cwe: Sequence[int]) -> LLMVerdict:
+    """The representative of ``side`` with the lines, CWEs and confidence of the whole side."""
+    best = _representative(side)
+    if len(side) == 1:
+        return best
+    common = tuple(number for number in best.cwe if all(number in item.cwe for item in side))
+    rest = sorted({line for item in side for line in item.cited_lines} - set(best.cited_lines))
+    lines = (*best.cited_lines, *rest)[:MAX_CITED_LINES]
+    return best.model_copy(
+        update={
+            "cwe": common or tuple(engine_cwe)[:MAX_CWES],
+            "cited_lines": tuple(sorted(lines)),
+            "confidence": min((item.confidence for item in side), key=_ORDER.index),
+        }
+    )
+
+
+def vote(
+    verdicts: Sequence[LLMVerdict],
+    *,
+    engine_cwe: Sequence[int] = (),
+    keep_tie: bool = False,
+) -> ConsensusResult:
+    """Combine ``verdicts`` (at least one) into one; their order changes nothing but ``winner``.
+
+    ``engine_cwe`` is what the deterministic engine reported; ``keep_tie`` keeps a tied candidate
+    as vulnerable at low confidence instead of leaving it undecided.
 
     Raises:
         ValueError: ``verdicts`` is empty.
@@ -56,53 +113,76 @@ def vote(verdicts: Sequence[LLMVerdict]) -> ConsensusResult:
         raise ValueError("vote needs at least one verdict")
     yes = [v for v in verdicts if v.is_vulnerable is True]
     no = [v for v in verdicts if v.is_vulnerable is False]
-    abstained = len(verdicts) - len(yes) - len(no)
-    if not yes and not no:
-        return ConsensusResult(verdicts[0], len(verdicts), 0.0, 0, 0, abstained, False)
-    tie = len(yes) == len(no)
-    winners = yes if len(yes) >= len(no) else no
-    best = max(winners, key=lambda item: _ORDER.index(item.confidence))
-    winner = next(position for position, item in enumerate(verdicts) if item is best)
-    counts = Counter(number for item in winners for number in item.cwe)
-    cwe = (
-        tuple(number for number, count in counts.most_common() if count * 2 >= len(winners))
-        or best.cwe
-    )
-    confidence = Confidence.LOW if tie else best.confidence
-    merged = best.model_copy(update={"cwe": cwe[:5], "confidence": confidence})
-    decided = len(yes) + len(no)
+    undecided = [v for v in verdicts if v.is_vulnerable is None]
+    tie = bool(yes) and len(yes) == len(no)
+    side = undecided if not yes and not no else yes if len(yes) >= len(no) else no
+    best = _representative(side)
+    merged = best if side is undecided else _merged(side, engine_cwe)
+    if tie:
+        merged = merged.model_copy(update={"confidence": Confidence.LOW})
     return ConsensusResult(
         verdict=merged,
-        samples=len(verdicts),
-        agreement=len(winners) / decided if not tie else 0.5,
+        decision=None if tie and not keep_tie else merged.is_vulnerable,
         votes_vulnerable=len(yes),
         votes_safe=len(no),
-        abstained=abstained,
+        abstained=len(undecided),
         tie=tie,
-        winner=winner,
+        winner=next(position for position, item in enumerate(verdicts) if item is best),
     )
 
 
-def calibrate(
-    stated: Confidence,
+def needs_second_look(result: ConsensusResult, hint: ReviewHint | None) -> bool:
+    """Whether the outcome is one a second, adversarial request should check.
+
+    A severity the engine did not give counts as medium: an unrated finding is not dismissed on
+    less evidence than a rated one.
+    """
+    if result.decision is None:
+        return False  # it already asks for a person
+    if result.verdict.confidence is Confidence.LOW:
+        return True
+    if result.decision:
+        return False
+    severity = hint.engine_severity if hint is not None else None
+    contradicts = hint is not None and hint.complete_path
+    return contradicts or severity is None or severity.rank >= Severity.MEDIUM.rank
+
+
+def settle(
+    first: ConsensusResult,
+    verdicts: Sequence[LLMVerdict],
     *,
-    agreement: float = 1.0,
-    samples: int = 1,
-    injection_suspected: bool = False,
-) -> Confidence:
-    """A confidence adjusted for sample agreement and signs of steering in the input."""
-    score = _SCORE[stated]
-    if samples > 1:
-        score *= 0.5 + 0.5 * max(0.0, min(agreement, 1.0))
-        if samples >= 3 and agreement >= 0.999:
-            score = min(score * 1.1, 0.9)
-    if injection_suspected:
-        score *= INJECTION_FACTOR
-    result = Confidence.LOW
-    if score >= 0.75:
-        result = Confidence.HIGH
-    elif score >= 0.45:
-        result = Confidence.MEDIUM
-    # Never more than one notch above what the model itself stated.
-    ceiling = _ORDER[min(_ORDER.index(stated) + 1, 2)]
-    return result if _ORDER.index(result) <= _ORDER.index(ceiling) else ceiling
+    engine_cwe: Sequence[int] = (),
+    keep_tie: bool = False,
+) -> ConsensusResult:
+    """The outcome once the second look, the last of ``verdicts``, has answered ``first``.
+
+    A challenged dismissal stands only when the second look also dismisses and cites a line;
+    otherwise the candidate is undecided, whatever the majority. A challenged low-confidence
+    confirmation is one more vote.
+    """
+    answer = verdicts[-1]
+    result = vote(verdicts, engine_cwe=engine_cwe, keep_tie=keep_tie)
+    look: SecondLook = "agreed" if answer.is_vulnerable is first.decision else "disagreed"
+    if answer.is_vulnerable is None:
+        look = "undecided"
+    if first.decision or (look == "agreed" and answer.cited_lines):
+        return replace(result, second_look=look)
+    if look == "agreed":
+        look = "unsupported"
+    # what an auditor needs to read is the case for the flaw, when the model made one
+    against = [v for v in verdicts if v.is_vulnerable is True]
+    shown = _representative(against) if against else result.verdict
+    position = next((i for i, item in enumerate(verdicts) if item is shown), result.winner)
+    shown = shown.model_copy(update={"confidence": Confidence.LOW})
+    return replace(result, verdict=shown, decision=None, winner=position, second_look=look)
+
+
+def calibrate(stated: Confidence, *, injection_suspected: bool = False) -> Confidence:
+    """``stated``, one band lower when the reviewed code tried to steer the model."""
+    if not injection_suspected:
+        return stated
+    return _ORDER[max(0, _ORDER.index(stated) - 1)]
+
+
+__all__ = ["ConsensusResult", "calibrate", "needs_second_look", "settle", "vote"]

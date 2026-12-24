@@ -31,6 +31,12 @@ describe("a model verdict on the finding page", () => {
     expect(screen.getByRole("note").textContent).toContain("the callers of load_account: Who calls it?");
   });
 
+  it("says so when the answers disagreed, instead of blaming the code it saw", () => {
+    const consensus = { samples: 2, votes_vulnerable: 1, votes_safe: 1, tie: true };
+    render(<UndecidedNote verdict={{ ...verdict(null), consensus }} />);
+    expect(screen.getByRole("note").textContent).toContain("answers did not support one verdict");
+  });
+
   it("shows nothing for a verdict that was reached", () => {
     const { container } = render(<UndecidedNote verdict={verdict(false)} />);
     expect(container.innerHTML).toBe("");

@@ -437,8 +437,9 @@ def _limitations(
                 id=f"L-{len(items) + 1}",
                 kind="model",
                 statement=f"The model reached no verdict on {summary.candidates_abstained} of the "
-                f"findings it reviewed, from what the privacy level let it see.{facts} They are "
-                "marked undecided, keep their deterministic rating and need human review.",
+                "findings it reviewed: what the privacy level let it see was not enough, or its "
+                f"answers disagreed.{facts} They are marked undecided, keep their deterministic "
+                "rating and need human review.",
             )
         )
     for note in coverage_notes(summary, settings):

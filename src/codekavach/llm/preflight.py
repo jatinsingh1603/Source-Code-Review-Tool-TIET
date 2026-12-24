@@ -4,11 +4,11 @@ Owning epic: E22.
 
 The estimate is made from the payloads the privacy stage prepared, before the first request goes,
 and contacts nothing. It counts what the settings can ask for: one combined review or one triage
-request per candidate, one more for each consensus sample, the follow-up tasks for every candidate
-they may run for (a follow-up runs only for a finding the model confirms, so this is an upper
-figure), and the executive summary when the report asks a model for it. Not counted are retries,
-context rounds, answers served from the cache and the hidden reasoning of a model, which is billed
-as output.
+request per candidate, one more for each consensus sample, the second look and the follow-up tasks
+for every candidate they may run for (a second look runs only for an answer that needs one and a
+follow-up only for a finding the model confirms, so this is an upper figure), and the executive
+summary when the report asks a model for it. Not counted are retries, context rounds, answers
+served from the cache and the hidden reasoning of a model, which is billed as output.
 """
 
 from collections.abc import Sequence
@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import BudgetSettings, ProviderSettings
+from codekavach.config.models.llm import BudgetSettings, ProviderSettings, VerifyMode
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.llm.budget import Estimate, PlannedCalls, estimate_scan
@@ -25,8 +25,10 @@ from codekavach.llm.review import (
     AUTHZ_CWES,
     COMBINED_TASK,
     DISCOVERY_STRATEGY,
+    SECOND_LOOK,
     TRIAGE_TASK,
     TaskQuota,
+    task_shares,
 )
 from codekavach.llm.tasks import build_task
 from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
@@ -69,7 +71,7 @@ def preflight(
     code = [each for each in payloads if each.level is not PrivacyLevel.L4]
     abstract = [each for each in payloads if each.level is PrivacyLevel.L4]
     combined = llm.combined_review(provider)
-    quota = TaskQuota({name.value: share for name, share in llm.task_shares.items()}, len(payloads))
+    quota = TaskQuota(task_shares(llm), len(payloads))
 
     def task_of(name: str) -> TemplatedTask:
         examples = llm.few_shot_examples if llm.few_shot else 0
@@ -91,6 +93,9 @@ def preflight(
     ):
         if chosen:
             planned.extend([calls(name, chosen)] * llm.consensus)
+        if llm.verify is VerifyMode.AUTO:
+            again = [each for each in chosen if quota.take(SECOND_LOOK)]
+            planned.extend([calls(name, again)] if again else [])
 
     # the combined answer already holds the impact and the fix, but not the classification
     follow_ups = {name: [] if combined else code for name in ENRICHMENT}

@@ -32,6 +32,63 @@
       "title": "Confidence",
       "type": "string"
     },
+    "ConsensusSummary": {
+      "additionalProperties": false,
+      "description": "How the answers about one candidate voted, and what they decided together.\n\n``decision`` is null when they decided nothing: a tie, a dismissal the second look did not\nsupport, or answers that all abstained. Such a finding stands on its deterministic evidence\nand asks for a person.",
+      "properties": {
+        "decision": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decision"
+        },
+        "second_look": {
+          "anyOf": [
+            {
+              "enum": [
+                "agreed",
+                "disagreed",
+                "undecided",
+                "unsupported",
+                "unanswered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the second look at a dismissal or a low-confidence answer gave: agreed, disagreed, undecided, unsupported (a dismissal repeated without a cited line) or unanswered (a limit, a block or a failed request); null when none was needed.",
+          "title": "Second Look"
+        },
+        "tie": {
+          "default": false,
+          "title": "Tie",
+          "type": "boolean"
+        },
+        "votes": {
+          "items": {
+            "$ref": "#/$defs/SampleVote"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Votes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "votes",
+        "decision"
+      ],
+      "title": "ConsensusSummary",
+      "type": "object"
+    },
     "ContextKind": {
       "description": "Kind of additional context a model may ask for.",
       "enum": [
@@ -233,6 +290,18 @@
       "properties": {
         "confidence": {
           "$ref": "#/$defs/Confidence"
+        },
+        "consensus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConsensusSummary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How every answer about the finding voted. ``is_vulnerable`` is what they decided together; null in findings stored before votes were kept."
         },
         "context_requests": {
           "default": [],
@@ -847,6 +916,59 @@
         "severity_source"
       ],
       "title": "RiskRating",
+      "type": "object"
+    },
+    "SampleVote": {
+      "additionalProperties": false,
+      "description": "How one answer about a candidate voted, and the request it belongs to.",
+      "properties": {
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "from_cache": {
+          "default": false,
+          "title": "From Cache",
+          "type": "boolean"
+        },
+        "is_vulnerable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Is Vulnerable"
+        },
+        "ledger_seq": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ledger Seq"
+        },
+        "role": {
+          "default": "sample",
+          "enum": [
+            "sample",
+            "second_look"
+          ],
+          "title": "Role",
+          "type": "string"
+        }
+      },
+      "required": [
+        "is_vulnerable",
+        "confidence"
+      ],
+      "title": "SampleVote",
       "type": "object"
     },
     "Severity": {

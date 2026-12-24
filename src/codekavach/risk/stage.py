@@ -111,6 +111,7 @@ def _review_ref(usable: RestoredVerdict) -> LLMReviewRef | None:
         is_vulnerable=usable.is_vulnerable,
         confidence=usable.confidence,
         reasoning=usable.reasoning[:4000],
+        consensus=usable.consensus,
         exploit_preconditions=usable.exploit_preconditions[:5],
         missing_facts=tuple(item.symbol for item in asked)[:9] if abstract else (),
         context_requests=()

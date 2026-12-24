@@ -130,6 +130,14 @@ const TAINT_KIND: Record<string, { cls: string; label: string }> = {
   sink: { cls: "sink", label: "Sink" },
 };
 
+const SECOND_LOOK: Record<string, () => string> = {
+  agreed: () => t("secondLook.agreed"),
+  disagreed: () => t("secondLook.disagreed"),
+  undecided: () => t("secondLook.undecided"),
+  unsupported: () => t("secondLook.unsupported"),
+  unanswered: () => t("secondLook.unanswered"),
+};
+
 const CVSS_ROWS: [string, string][] = [
   ["AV", "Attack vector"],
   ["AC", "Attack complexity"],
@@ -1094,6 +1102,12 @@ function ReasonTab({
         : (cons.abstained ?? 0)
     : reviews.filter((r) => r.is_vulnerable === f.llm?.is_vulnerable).length;
   const samples = cons?.samples ?? reviews.length;
+  // Undecided although some runs decided: the split itself is the result.
+  const split =
+    !!cons &&
+    typeof f.llm?.is_vulnerable !== "boolean" &&
+    cons.votes_vulnerable + cons.votes_safe > 0;
+  const look = cons?.second_look ? SECOND_LOOK[cons.second_look]?.() ?? null : null;
   const { scenario } = splitImpact(f.llm?.impact ?? null);
   return (
     <div className="stack s16">
@@ -1117,7 +1131,14 @@ function ReasonTab({
         <div>
           <div className="xs faint">{t("findingDetailPage.consensus")}</div>
           <span className="mono">
-            {samples ? `${agree} of ${samples} run${samples === 1 ? "" : "s"} agree` : "—"}
+            {split
+              ? t("findingDetailPage.split", {
+                  vulnerable: cons!.votes_vulnerable,
+                  safe: cons!.votes_safe,
+                })
+              : samples
+                ? `${agree} of ${samples} run${samples === 1 ? "" : "s"} agree`
+                : "—"}
           </span>
         </div>
         <div>
@@ -1131,6 +1152,7 @@ function ReasonTab({
         </div>
       </div>
       <UndecidedNote verdict={f.llm} />
+      {look && <p className="sm muted">{look}</p>}
       <div>
         <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.rationale")}</h3>
         <p className="sm muted" style={{ whiteSpace: "pre-line" }}>
@@ -1173,7 +1195,12 @@ function ReasonTab({
                       });
                 return (
                   <tr key={i}>
-                    <td className="mono">{i + 1}</td>
+                    <td className="mono">
+                      {i + 1}
+                      {"role" in r && r.role === "second_look" && (
+                        <span className="xs faint"> {t("findingDetailPage.second_look")}</span>
+                      )}
+                    </td>
                     <td>
                       {vk ? (
                         <Verdict kind={vk.kind}>

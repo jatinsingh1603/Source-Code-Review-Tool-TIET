@@ -95,6 +95,7 @@
     },
     "cache": true,
     "consensus": 1,
+    "consensus_tie": "abstain",
     "default_provider": "auto",
     "defence": {
       "canary": true,
@@ -162,7 +163,9 @@
       "summarise"
     ],
     "temperature": null,
-    "timeout_seconds": 120
+    "timeout_seconds": 120,
+    "verify": "auto",
+    "verify_share": 0.5
   },
   "logging": {
     "format": "console",

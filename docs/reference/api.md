@@ -80,8 +80,8 @@ Extra fields on `GET /findings/{id}`:
 | Field | Source |
 |-------|--------|
 | `baseline_scan_id` | The scan compared with. |
-| `llm.runs[]` | `{source, task, provider, model, level, verdict, is_vulnerable, confidence, ledger_seq, outcome?}`: one row per review the finding records, then (for L roles) the other ledger calls of its candidates. |
-| `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement}` over the reviews. |
+| `llm.runs[]` | `{source, role, task, provider, model, level, verdict, is_vulnerable, confidence, ledger_seq, outcome?}`: one row per answer the finding records (`role` is `sample` or `second_look`), then (for L roles) the other ledger calls of its candidates. |
+| `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement, tie, second_look}` over the answers. `second_look` is `agreed`, `disagreed`, `undecided`, `unsupported`, `unanswered` or `null`. |
 | `llm.temperature` | Always `null`: the ledger does not record it. |
 | `llm.exploit_scenario`, `exploit_scenario` | The "Attack scenario" the explain task wrote, when it ran. |
 | `llm.remediation_example`, `remediation_example` | `{language, code}`: the secure example the remediate task wrote, when it ran. |

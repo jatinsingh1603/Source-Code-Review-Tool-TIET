@@ -169,10 +169,13 @@ from codekavach.core.models.timeutil import (
 )
 from codekavach.core.models.verdict import (
     CandidateVerdict,
+    ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
     LLMVerdict,
+    ReviewHint,
     ReviewProvenance,
+    SampleVote,
 )
 
 __all__ = [
@@ -185,6 +188,7 @@ __all__ = [
     "CodeRegion",
     "CodeSlice",
     "Confidence",
+    "ConsensusSummary",
     "ContextKind",
     "ContextRequest",
     "CweId",
@@ -232,8 +236,10 @@ __all__ = [
     "Reference",
     "RepoPath",
     "ReviewContextRequest",
+    "ReviewHint",
     "ReviewProvenance",
     "RiskRating",
+    "SampleVote",
     "SanitisedPayload",
     "SanitisedText",
     "Scan",

@@ -10,6 +10,7 @@ from codekavach.config import Settings
 from codekavach.core.models.enums import Confidence, ContextKind, PrivacyLevel
 from codekavach.core.models.finding import Finding, ReviewContextRequest
 from codekavach.core.models.summary import EgressTotals, ScanSummary
+from codekavach.core.models.verdict import ConsensusSummary, SampleVote
 from codekavach.report.model import build_report_document
 from codekavach.report.model.document import ReportDocument
 from codekavach.report.render.docx import DocxRenderer
@@ -106,5 +107,44 @@ def test_the_api_keeps_the_missing_verdict_and_what_was_asked() -> None:
     assert shown is not None and shown["is_vulnerable"] is None
     assert shown["needs"][0]["symbol"] == "load_account"
     assert verdict_word(data) == "uncertain"
-    votes = consensus(llm_runs(data, []))
+    votes = consensus(data, llm_runs(data, []))
     assert votes is not None and (votes["abstained"], votes["votes_safe"]) == (1, 0)
+
+
+def split_vote() -> Finding:
+    votes = tuple(
+        SampleVote(
+            is_vulnerable=said,
+            confidence=Confidence.HIGH,
+            role="second_look" if seq == 3 else "sample",
+            ledger_seq=seq,
+        )
+        for seq, said in enumerate((False, False, True, True))
+    )
+    return undecided(
+        consensus=ConsensusSummary(votes=votes, decision=None, tie=True, second_look="disagreed")
+    )
+
+
+def test_every_format_says_how_the_answers_voted(tmp_path: Path) -> None:
+    doc = document(split_vote())
+    said = "2 of 4 runs: vulnerable, 2 of 4 runs: not vulnerable; a second look from the other side"
+    assert said in render_html(doc) and said in build_markdown(doc)
+    (result,) = build_sarif(doc)["runs"][0]["results"]
+    assert said in result["properties"]["llm_votes"]
+    (row,) = build_json(doc)["findings"]
+    assert said in row["verdict"]["votes"]
+    written = DocxRenderer().render(doc, tmp_path / "report.docx")
+    text = "\n".join(p.text for p in Document(io.BytesIO(written.read_bytes())).paragraphs)
+    assert said in text
+
+
+def test_the_api_lists_every_run_with_its_own_ledger_entry() -> None:
+    data = json.loads(split_vote().model_dump_json())
+    runs = llm_runs(data, [])
+    assert [run["ledger_seq"] for run in runs] == [0, 1, 2, 3]
+    assert [run["role"] for run in runs][-1] == "second_look"
+    votes = consensus(data, runs)
+    assert votes is not None
+    assert (votes["samples"], votes["votes_vulnerable"], votes["votes_safe"]) == (4, 2, 2)
+    assert votes["tie"] is True and votes["second_look"] == "disagreed"

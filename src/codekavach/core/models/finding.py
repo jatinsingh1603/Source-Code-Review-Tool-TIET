@@ -34,6 +34,7 @@ from codekavach.core.models.location import Location
 from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.taxonomy import CweId, Reference, TaxonomyRef
 from codekavach.core.models.timeutil import UtcDatetime
+from codekavach.core.models.verdict import ConsensusSummary
 
 CVSS4_VECTOR_PATTERN = r"^CVSS:4\.0(/[A-Za-z]{1,3}:[A-Za-z]+)+$"
 _CVSS4 = re.compile(CVSS4_VECTOR_PATTERN)
@@ -160,6 +161,13 @@ class LLMReviewRef(KavachModel):
         default="",
         max_length=4000,
         description="The model's reasoning after restoration to real names; never pseudonymised.",
+    )
+    consensus: ConsensusSummary | None = Field(
+        default=None,
+        description=(
+            "How every answer about the finding voted. ``is_vulnerable`` is what they decided "
+            "together; null in findings stored before votes were kept."
+        ),
     )
     exploit_preconditions: tuple[str, ...] = Field(
         default=(),

@@ -139,7 +139,7 @@ def test_the_estimate_counts_calls_and_says_cost_unknown_without_prices() -> Non
 
 
 def _settings(**llm: Any) -> Settings:
-    return Settings.model_validate({"llm": llm})
+    return Settings.model_validate({"llm": {"verify": "off", **llm}})
 
 
 def test_the_estimate_reads_the_real_payload_size() -> None:
@@ -163,6 +163,16 @@ def test_the_estimate_follows_the_settings() -> None:
     assert sampled.requests == 12
     room = preflight(payloads, _settings(max_output_tokens=100), provider()).estimate
     assert room.output_tokens == 400
+
+
+def test_the_estimate_counts_the_second_looks_a_scan_may_make() -> None:
+    payloads = [make_payload() for _ in range(4)]
+    half = preflight(payloads, _settings(verify="auto"), provider()).estimate
+    assert half.requests == 6  # llm.verify_share is one half
+    every = _settings(verify="auto", verify_share=1.0, consensus=3)
+    assert preflight(payloads, every, provider()).estimate.requests == 16
+    none = _settings(verify="auto", verify_share=0.0)
+    assert preflight(payloads, none, provider()).estimate.requests == 4
 
 
 def test_the_estimate_names_the_limit_it_would_pass() -> None:

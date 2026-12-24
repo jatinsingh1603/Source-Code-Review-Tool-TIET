@@ -343,6 +343,12 @@ level = "L3"
 # max_repair_attempts = 1
 #~ Models or samples asked per candidate.
 # consensus = 1
+#~ What a tied vote means: abstain leaves the finding undecided for a person, keep_candidate keeps it vulnerable with low confidence. The finding is reported either way.
+# consensus_tie = "abstain"
+#~ auto asks once more, from the other side, when the model dismisses a finding of medium or higher severity or a complete taint path, or answers with low confidence. The same payload is sent again, so no further code is disclosed; off never asks.
+# verify = "auto"
+#~ Largest share of the reviewed candidates that may get a second look, 0 to 1.
+# verify_share = 0.5
 #~ Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version.
 #? prompt_version = ""
 #~ Adds synthetic worked examples for the rule's CWE family to each prompt.

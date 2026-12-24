@@ -34,7 +34,7 @@
       "file": "finding.schema.json",
       "name": "Finding",
       "schema_version": 1,
-      "sha256": "76faddc53f30b50d01f15805116ff945dd8d35faae07ad1a3e4993414a367c2c"
+      "sha256": "67c7e677292412fad3592ad4475b4fa802ef12a3a9a947dfcde55a1c2d995dd9"
     },
     {
       "file": "llm_verdict.schema.json",

@@ -26,7 +26,7 @@ from dataclasses import field as dataclass_field
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import Annotated, Any, Final, Self
+from typing import Annotated, Any, Final, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import (
@@ -95,6 +95,13 @@ class ReviewMode(StrEnum):
 
     COMBINED = "combined"
     SEPARATE = "separate"
+    AUTO = "auto"
+
+
+class VerifyMode(StrEnum):
+    """Whether an answer that matters and is not sure gets a second, adversarial look."""
+
+    OFF = "off"
     AUTO = "auto"
 
 
@@ -959,6 +966,28 @@ class LLMSettings(SectionModel):
         default=1,
         description="Models or samples asked per candidate.",
         json_schema_extra=bounds(1, 5),
+    )
+    consensus_tie: Literal["abstain", "keep_candidate"] = Field(
+        default="abstain",
+        description=(
+            "What a tied vote means: abstain leaves the finding undecided for a person, "
+            "keep_candidate keeps it vulnerable with low confidence. The finding is reported "
+            "either way."
+        ),
+    )
+    verify: VerifyMode = Field(
+        default=VerifyMode.AUTO,
+        description=(
+            "auto asks once more, from the other side, when the model dismisses a finding of "
+            "medium or higher severity or a complete taint path, or answers with low confidence. "
+            "The same payload is sent again, so no further code is disclosed; off never asks."
+        ),
+    )
+    verify_share: float = Field(
+        default=0.5,
+        ge=0.0,
+        le=1.0,
+        description="Largest share of the reviewed candidates that may get a second look, 0 to 1.",
     )
     prompt_version: PromptVersion = Field(
         default=None,

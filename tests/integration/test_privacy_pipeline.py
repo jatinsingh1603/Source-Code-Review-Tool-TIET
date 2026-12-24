@@ -105,11 +105,14 @@ def scan(
     overrides: dict[str, object] | None = None,
     env: dict[str, str] | None = None,
 ) -> ScanOutcome:
+    chosen: dict[str, Any] = {"llm": {"tasks": ["triage"]}, **(overrides or {})}
+    # Triage only: one request per payload (explain and remediate are tested in tests/unit/llm, the
+    # second look, which adds a request, in tests/integration/test_second_look.py).
+    chosen["llm"] = {"verify": "off", **chosen["llm"]}
     loaded = load_settings(
         target=root,
         env={"CODEKAVACH_HOME": str(root.parent / home), **ENV, **(env or {})},
-        # Triage only: one request per payload (explain and remediate are tested in tests/unit/llm).
-        cli_overrides={"llm": {"tasks": ["triage"]}, **(overrides or {})},
+        cli_overrides=chosen,
     )
     return run_scan(
         loaded,

@@ -18,6 +18,15 @@ nothing else (no batching across candidates). The answer is folded into an ``LLM
 (``verdict_of``) and then goes through the same output defence, consensus and calibration as a
 triage verdict; extra consensus samples and context rounds use the same task.
 
+Votes (E23-03): the answers about one payload are combined by ``consensus.vote``; a tie, and a
+dismissal the second look did not support, leave the candidate undecided (``Outcome.consensus``).
+An answer that is already there is kept when a later sample is blocked or fails.
+
+Second look (``llm.verify``): when the outcome is a dismissal worth checking or has low confidence,
+one more request asks the same question about the same payload from the other side
+(``consensus.needs_second_look``). The payload does not change, so no further code is disclosed; the
+request passes the guard, the ledger and the budget and takes its share of ``llm.verify_share``.
+
 Context loop (E23-03): when a verdict asks for more code and is not a high-confidence decision, the
 request goes to the privacy layer through the opaque ``ContextExpander`` the stage passed in. The
 expander answers with a new ``SanitisedPayload`` that holds the first slice and the added code, was
@@ -36,22 +45,32 @@ import hashlib
 import json
 import math
 import threading
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Final
 
 from pydantic import BaseModel, ValidationError
 
+from codekavach.config.models.llm import LLMSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.enums import Confidence, PrivacyLevel
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import (
+    ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
     LLMVerdict,
+    ReviewHint,
     ReviewProvenance,
+    SampleVote,
 )
-from codekavach.llm.consensus import ConsensusResult, calibrate, vote
+from codekavach.llm.consensus import (
+    ConsensusResult,
+    calibrate,
+    needs_second_look,
+    settle,
+    vote,
+)
 from codekavach.llm.defence.injection import new_canary
 from codekavach.llm.defence.output import (
     OutputRejected,
@@ -95,7 +114,12 @@ from codekavach.llm.schema.triage import TriageAnswer
 from codekavach.llm.tasks.abstract import TASK_NAME as ABSTRACT_TASK
 from codekavach.llm.tasks.abstract import AbstractTriageTask
 from codekavach.llm.tasks.base import CandidateFacts
-from codekavach.llm.tasks.templated import PERSPECTIVES, PromptBoundaryError, TemplatedTask
+from codekavach.llm.tasks.templated import (
+    PERSPECTIVES,
+    Challenge,
+    PromptBoundaryError,
+    TemplatedTask,
+)
 from codekavach.privacy.egress.session import Dispatch, EgressSession
 
 _log = get_logger("codekavach.llm.review")
@@ -118,6 +142,7 @@ class _Bound:
         perspective: str | None = None,
         prior: str = "",
         closing: bool = False,
+        challenge: Challenge | None = None,
         canary: str = "",
         mark: Callable[[str], str] = str,
     ) -> None:
@@ -126,11 +151,14 @@ class _Bound:
             "perspective": perspective,
             "prior": mark(prior),
             "closing": closing,
+            "challenge": challenge,
             "canary": canary,
         }
         # What this request says beyond the payload; the canary and the datamark delimiters are
         # random per scan and per request, so they are left out.
-        material = json.dumps([perspective, prior, closing], separators=(",", ":"))
+        said: list[object] = [perspective, prior, closing, *([challenge] if challenge else [])]
+        material = json.dumps(said, separators=(",", ":"))
+        self.is_second_look = challenge is not None
         self.variant_hash = hashlib.sha256(material.encode("utf-8")).hexdigest()
         self.name = task.name
         self.prompt_version = task.prompt_version
@@ -160,7 +188,14 @@ MAX_DISCOVERED: Final = 5  # the length limit of CandidateVerdict.discovered
 # classes also gets the authorisation review when ``authz`` is enabled (E23-02).
 AUTHZ_CWES: Final = frozenset({284, 285, 425, 566, 639, 862, 863, 1220})
 _UNPARSABLE: Final = "unparsable"  # internal: the answer did not parse; may be asked again
+SECOND_LOOK: Final = "verify"  # the quota name of the second look (llm.verify_share)
 _REASONING: Final = "\nreasoning: "  # between the verdict and the words of an earlier answer
+
+
+def task_shares(llm: LLMSettings) -> dict[str, float]:
+    """The quota of each follow-up of a scan, the second look included."""
+    shares = {name.value: share for name, share in llm.task_shares.items()}
+    return {**shares, SECOND_LOOK: llm.verify_share}
 
 
 class TaskQuota:
@@ -215,6 +250,9 @@ class ReviewCounts:
     task_share_spent: int = 0
     discovered: int = 0
     authz_flagged: int = 0
+    second_looks: int = 0
+    second_looks_unanswered: int = 0
+    undecided: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return {name: getattr(self, name) for name in self.__slots__}
@@ -237,10 +275,16 @@ class Outcome:
     verdict: LLMVerdict | None = None
     provenance: ReviewProvenance | None = None
     failure: str | None = None
-    consensus: ConsensusResult | None = None
-    notes: list[str] = field(default_factory=list)
+    consensus: ConsensusSummary | None = None
     preconditions: tuple[str, ...] = ()
     discovered: tuple[DiscoveredHotspot, ...] = ()
+
+    @property
+    def decision(self) -> bool | None:
+        """What the answers decided together, or ``None``: undecided, or no answer."""
+        if self.consensus is not None:
+            return self.consensus.decision
+        return None if self.verdict is None else self.verdict.is_vulnerable
 
 
 def wants_context(verdict: LLMVerdict) -> bool:
@@ -337,6 +381,8 @@ class Reviewer:
         canary: str | None = None,
         repair_attempts: int = 1,
         combined: bool = False,
+        second_look: bool = False,
+        keep_tie: bool = False,
         defence: ReviewDefence | None = None,
         quota: TaskQuota | None = None,
         expand: ContextExpander | None = None,
@@ -350,6 +396,8 @@ class Reviewer:
         self._quota = quota or TaskQuota({}, 0)
         self._canary = (canary or new_canary()) if self._defence.canary else ""
         self._first = COMBINED_TASK if combined else TRIAGE_TASK
+        self._second_look = second_look
+        self._keep_tie = keep_tie
         self._repairs = max(0, repair_attempts)
         self._provider = provider
         self._session = session
@@ -376,13 +424,15 @@ class Reviewer:
         self, bound: _Bound, payload: SanitisedPayload
     ) -> tuple[PreparedRequest, Dispatch]:
         provider = self._provider
-        request: PreparedRequest = provider.prepare(bound, payload)
+        prepared: PreparedRequest = provider.prepare(bound, payload)
+        request = replace(
+            prepared, variant_hash=bound.variant_hash, second_look=bound.is_second_look
+        )
         respond = (
             (lambda r=request: provider.respond(r))
             if isinstance(provider, OfflineProvider)
             else None
         )
-        request = replace(request, variant_hash=bound.variant_hash)
         self.counts.calls += 1
         result = self._session.dispatch(
             request,
@@ -411,6 +461,7 @@ class Reviewer:
         *,
         closing: bool = False,
         rounds: int = 0,
+        challenge: Challenge | None = None,
     ) -> tuple[_Sample | None, str | None]:
         """One triage call: ``(sample, failure_code)``; both None for a dry run.
 
@@ -421,7 +472,13 @@ class Reviewer:
         """
         for attempt in range(self._repairs + 1):
             sample, failure = self._triage_attempt(
-                payload, facts, perspective, name, closing=closing, rounds=rounds
+                payload,
+                facts,
+                perspective,
+                name,
+                closing=closing,
+                rounds=rounds,
+                challenge=challenge,
             )
             if failure != _UNPARSABLE:
                 return sample, failure
@@ -439,6 +496,7 @@ class Reviewer:
         *,
         closing: bool = False,
         rounds: int = 0,
+        challenge: Challenge | None = None,
     ) -> tuple[_Sample | None, str | None]:
         if self._defence.halted:
             return None, HALTED
@@ -448,6 +506,7 @@ class Reviewer:
             task,
             perspective=perspective,
             closing=closing,
+            challenge=challenge,
             canary=self._canary,
         )
         try:
@@ -655,8 +714,8 @@ class Reviewer:
 
     # -- the flow --------------------------------------------------------------------------
 
-    def review(self, payload: SanitisedPayload) -> Outcome:
-        """Review one payload."""
+    def review(self, payload: SanitisedPayload, hint: ReviewHint | None = None) -> Outcome:
+        """Review one payload; ``hint`` decides how much review it is worth and is never sent."""
         if self._defence.too_long(payload):
             return Outcome(failure=TOO_LONG)
         facts = CandidateFacts.from_payload(payload)
@@ -670,10 +729,12 @@ class Reviewer:
             rounds = samples[0].provenance.context_rounds if samples else 0
             sample, failure = self._triage_once(payload, facts, perspective, first, rounds=rounds)
             if sample is None:
-                if index == 0 or failure == "blocked":
+                if index == 0:
                     self.counts.over_budget += failure == OVER_BUDGET
                     return Outcome(failure=failure or "dry_run")
                 self.counts.follow_ups_over_budget += failure == OVER_BUDGET
+                if failure == "blocked":
+                    break  # the answers that were given stand; the same payload blocks again
                 continue
             if index == 0 and not abstract:
                 sample = self._context_loop(sample, perspective)
@@ -681,35 +742,71 @@ class Reviewer:
                 payload, facts = sample.payload, CandidateFacts.from_payload(sample.payload)
             samples.append(sample)
         verdicts = [sample.verdict for sample in samples]
-        combined = vote(verdicts)
+        combined = vote(verdicts, engine_cwe=facts.cwe, keep_tie=self._keep_tie)
+        if self._second_look and needs_second_look(combined, hint):
+            answer = self._ask_again(payload, facts, first, combined, samples[0])
+            if answer is None:
+                combined = replace(combined, second_look="unanswered")
+            else:
+                samples.append(answer)
+                verdicts.append(answer.verdict)
+                combined = settle(combined, verdicts, engine_cwe=facts.cwe, keep_tie=self._keep_tie)
+        summary = _summary(combined, samples)
+        self.counts.undecided += summary.decision is None
         winner = samples[combined.winner]
         merged = combined.verdict
         task = self._task(first)
         suspected = bool(task.last_suspected)
-        confidence = calibrate(
-            merged.confidence,
-            agreement=combined.agreement,
-            samples=combined.samples,
-            injection_suspected=suspected,
-        )
+        confidence = calibrate(merged.confidence, injection_suspected=suspected)
         merged = merged.model_copy(update={"confidence": confidence})
         if abstract:
-            return Outcome(verdict=merged, provenance=winner.provenance, consensus=combined)
+            return Outcome(verdict=merged, provenance=winner.provenance, consensus=summary)
         if merged.is_vulnerable and self._first == COMBINED_TASK:
             merged = self._carry_enrichment(merged, verdicts)
-        if merged.is_vulnerable:
+        if summary.decision:
             # the combined answer already holds the impact and the fix, never the classification
             written = self._first == COMBINED_TASK and _enriched(merged)
             merged = self._enrich(payload, facts, merged, written=written)
         return Outcome(
             verdict=merged,
             provenance=winner.provenance,
-            consensus=combined,
+            consensus=summary,
             preconditions=winner.preconditions,
             discovered=(
                 self._discover(payload, facts, merged) + self._authz(payload, facts, merged)
             )[:MAX_DISCOVERED],
         )
+
+    def _ask_again(
+        self,
+        payload: SanitisedPayload,
+        facts: CandidateFacts,
+        name: str,
+        first: ConsensusResult,
+        sample: _Sample,
+    ) -> _Sample | None:
+        """The second look at ``first``: the same payload, argued from the other side.
+
+        The payload is the one the answers are about, so nothing further is disclosed; only the
+        number of requests grows, within ``llm.verify_share`` and the budget. ``None`` when a
+        limit, a block or a failure left the question without an answer.
+        """
+        if not self._quota.take(SECOND_LOOK):
+            self.counts.task_share_spent += 1
+            self.counts.second_looks_unanswered += 1
+            return None
+        self.counts.second_looks += 1
+        answer, failure = self._triage_once(
+            payload,
+            facts,
+            PERSPECTIVES[0],
+            name,
+            rounds=sample.provenance.context_rounds,
+            challenge="confirmation" if first.decision else "dismissal",
+        )
+        self.counts.follow_ups_over_budget += failure == OVER_BUDGET
+        self.counts.second_looks_unanswered += answer is None
+        return answer
 
     def _authz(
         self, payload: SanitisedPayload, facts: CandidateFacts, verdict: LLMVerdict
@@ -891,6 +988,27 @@ def _reason(prefix: str, error: ValidationError) -> str:
         return prefix
     where = ".".join(str(part) for part in first[0].get("loc", ()) if isinstance(part, str))
     return f"{prefix}:{where or 'answer'}:{first[0].get('type', 'invalid')}"
+
+
+def _summary(result: ConsensusResult, samples: Sequence[_Sample]) -> ConsensusSummary:
+    """The record of a vote, with the request each answer belongs to."""
+    asked_twice = result.second_look not in {None, "unanswered"}
+    last = len(samples) - 1
+    return ConsensusSummary(
+        votes=tuple(
+            SampleVote(
+                is_vulnerable=sample.verdict.is_vulnerable,
+                confidence=sample.verdict.confidence,
+                role="second_look" if asked_twice and position == last else "sample",
+                ledger_seq=sample.provenance.ledger_seq,
+                from_cache=sample.provenance.from_cache,
+            )
+            for position, sample in enumerate(samples)
+        ),
+        decision=result.decision,
+        tie=result.tie,
+        second_look=result.second_look,
+    )
 
 
 def _enriched(verdict: LLMVerdict) -> bool:

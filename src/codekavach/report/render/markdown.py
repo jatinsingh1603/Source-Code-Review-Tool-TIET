@@ -197,6 +197,8 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
         if v.verdict:
             source = ", ".join(part for part in (v.verdict.model, v.verdict.origin) if part)
             entry.append(f"- **Model assessment:** {md(v.verdict.label)} ({md(source)})")
+            if v.verdict.votes:
+                entry.append(f"- **How the model voted:** {md(v.verdict.votes)}")
             if v.verdict.needs:
                 entry.append(f"- **The model still needed:** {md('; '.join(v.verdict.needs))}")
         chunks.append("\n".join(entry) + "\n")

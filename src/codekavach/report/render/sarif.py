@@ -169,6 +169,8 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             props["llm_model"] = view.verdict.model
             props["llm_is_vulnerable"] = view.verdict.is_vulnerable
             props["llm_verdict"] = view.verdict.label
+            if view.verdict.votes:
+                props["llm_votes"] = view.verdict.votes
             if view.verdict.needs:
                 props["llm_needs"] = list(view.verdict.needs)
         taxa = [

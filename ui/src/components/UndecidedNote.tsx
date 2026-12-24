@@ -16,9 +16,11 @@ const KIND_NAMES: Record<string, string> = {
 export function UndecidedNote({ verdict }: { verdict: LlmVerdict | null | undefined }) {
   if (!verdict || typeof verdict.is_vulnerable === "boolean") return null;
   const needs = verdict.needs ?? [];
+  const votes = verdict.consensus;
+  const split = !!votes && votes.votes_vulnerable + votes.votes_safe > 0;
   return (
     <div className="note" role="note">
-      <b>{t("undecidedNote.title")}</b> {t("undecidedNote.body")}
+      <b>{t("undecidedNote.title")}</b> {split ? t("undecidedNote.disagreed") : t("undecidedNote.body")}
       {needs.length > 0 && (
         <>
           <div style={{ marginTop: 6 }}>{t("undecidedNote.needed")}</div>

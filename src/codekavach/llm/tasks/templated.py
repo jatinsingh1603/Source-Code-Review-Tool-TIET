@@ -11,7 +11,9 @@ Placeholders a template may use: ``{{WORLD}}`` (the shared primer ``prompts/comm
 context loop is part of the payload, so that its hash and line map cover it) and ``{{PRIOR}}`` (the
 earlier answer for explain and remediate). All values are substituted in one pass, so braces inside
 client text are never re-read. With ``closing=True`` the rubric ends with ``CLOSING_NOTICE``, the
-last request of a context loop: no further code will be shown, so decide or abstain.
+last request of a context loop: no further code will be shown, so decide or abstain. With
+``challenge`` it ends with one of the two fixed texts of ``CHALLENGES``, the second look at an
+answer.
 
 ``render`` returns the whole prompt; ``render_parts`` returns ``(instructions, material)`` for a
 provider whose API has a separate system or instructions channel. Both put exactly the same text
@@ -76,6 +78,22 @@ CLOSING_NOTICE: Final = (
     "code shown. Only if it really is not enough to judge, set `is_vulnerable` to null and name in "
     "`needs_context` what you would still need.\n\n"
 )
+# The second look (``llm.verify``): the same material again, argued from the other side.
+Challenge = Literal["dismissal", "confirmation"]
+CHALLENGES: Final[dict[Challenge, str]] = {
+    "dismissal": (
+        "This is a second look. An earlier review of this material found it not vulnerable. Argue "
+        "the opposite as strongly as the material allows. Set `is_vulnerable` to false only when "
+        "something on the path really makes the data safe for this sink: then name that sanitiser "
+        "or guard and cite where it is.\n\n"
+    ),
+    "confirmation": (
+        "This is a second look. An earlier review of this material found it vulnerable, with low "
+        "confidence. Argue the opposite as strongly as the material allows: name the sanitiser or "
+        "guard that would stop the attack and cite where it is. Set `is_vulnerable` to true when "
+        "nothing does.\n\n"
+    ),
+}
 
 
 class PromptBoundaryError(ValueError):
@@ -217,6 +235,7 @@ class TemplatedTask:
         perspective: str | None = None,
         prior: str = "",
         closing: bool = False,
+        challenge: Challenge | None = None,
         canary: str = "",
     ) -> tuple[str, str]:
         """``(instructions, material)``: the public rubric and the delimited client material.
@@ -272,6 +291,8 @@ class TemplatedTask:
         rubric = fill(head) + (f"{examples}\n\n" if examples else "")
         if closing:
             rubric += CLOSING_NOTICE
+        if challenge is not None:
+            rubric += CHALLENGES[challenge]
         return rubric, fill(sep + tail)
 
     def render(
@@ -283,6 +304,7 @@ class TemplatedTask:
         perspective: str | None = None,
         prior: str = "",
         closing: bool = False,
+        challenge: Challenge | None = None,
         canary: str = "",
     ) -> str:
         """The whole prompt for ``payload``; the delimiter is random per call unless given."""
@@ -293,6 +315,7 @@ class TemplatedTask:
             perspective=perspective,
             prior=prior,
             closing=closing,
+            challenge=challenge,
             canary=canary,
         )
         return head + tail
@@ -322,6 +345,7 @@ class TemplatedTask:
             pieces.append(self._world.text.strip())
         pieces.extend(PERSPECTIVES if "{{PERSPECTIVE}}" in self._template.text else ())
         pieces.extend((NOTICE_TAIL, CANARY_LINE, CLOSING_NOTICE.strip()))
+        pieces.extend(text.strip() for text in CHALLENGES.values())
         pieces.append(json.dumps(self.output_schema(), sort_keys=True, separators=(",", ":")))
         if not self.material_is_facts:
             candidate_facts = CandidateFacts.from_payload(payload)

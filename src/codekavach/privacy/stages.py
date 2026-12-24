@@ -63,6 +63,7 @@ from codekavach.core.models.payload import (
     SanitisedPayload,
 )
 from codekavach.core.models.slice import CodeSlice
+from codekavach.core.models.verdict import ReviewHint
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemQueued
@@ -164,6 +165,16 @@ def _cwe_rank(cwes: tuple[int, ...]) -> int:
         if any(int(number) in family for number in cwes):
             return position
     return len(_CWE_PRIORITY)
+
+
+def _hint(candidate: Candidate) -> ReviewHint:
+    """What the review stage needs to know to size the review; it never enters a prompt."""
+    path = candidate.taint_path
+    return ReviewHint(
+        candidate_id=candidate.id,
+        engine_severity=candidate.engine_severity,
+        complete_path=path is not None and not path.is_sanitised,
+    )
 
 
 def review_rank(candidate: Candidate) -> tuple[int, int, int, str]:
@@ -346,6 +357,7 @@ class PrivacyPrepareStage:
             keys.SLICES,
             keys.DISCLOSURE,
             keys.PAYLOAD_INDEX,
+            keys.REVIEW_HINTS,
             keys.POLICY_DECISIONS,
             keys.FACT_RECORDS,
             keys.CONTEXT_SERVICE,
@@ -622,6 +634,9 @@ class PrivacyPrepareStage:
         ctx.artefacts.put(keys.SLICES, slices)
         ctx.artefacts.put(keys.FACT_RECORDS, records)
         ctx.artefacts.put(keys.PAYLOAD_INDEX, [stub_of(payload) for payload in payloads])
+        ctx.artefacts.put(
+            keys.REVIEW_HINTS, [_hint(by_id[str(each.candidate_id)]) for each in payloads]
+        )
         ctx.artefacts.put(keys.PAYLOADS_SANITISED, payloads, persist=False)
 
     @staticmethod

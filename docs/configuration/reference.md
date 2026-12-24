@@ -231,6 +231,9 @@ Language models and their providers.
 | `llm.max_retries` | int | `2` | `CODEKAVACH_LLM__MAX_RETRIES` | volatile | Retries of a failed request. |
 | `llm.max_repair_attempts` | int | `1` | `CODEKAVACH_LLM__MAX_REPAIR_ATTEMPTS` | volatile | Times an answer that fails to parse or validate is asked again. |
 | `llm.consensus` | int | `1` | `CODEKAVACH_LLM__CONSENSUS` |  | Models or samples asked per candidate. |
+| `llm.consensus_tie` | abstain \| keep_candidate | `"abstain"` | `CODEKAVACH_LLM__CONSENSUS_TIE` |  | What a tied vote means: abstain leaves the finding undecided for a person, keep_candidate keeps it vulnerable with low confidence. The finding is reported either way. |
+| `llm.verify` | off \| auto | `"auto"` | `CODEKAVACH_LLM__VERIFY` |  | auto asks once more, from the other side, when the model dismisses a finding of medium or higher severity or a complete taint path, or answers with low confidence. The same payload is sent again, so no further code is disclosed; off never asks. |
+| `llm.verify_share` | float | `0.5` | `CODEKAVACH_LLM__VERIFY_SHARE` |  | Largest share of the reviewed candidates that may get a second look, 0 to 1. |
 | `llm.prompt_version` | str \| unset | unset | `CODEKAVACH_LLM__PROMPT_VERSION` |  | Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version. |
 | `llm.few_shot` | bool | `true` | `CODEKAVACH_LLM__FEW_SHOT` |  | Adds synthetic worked examples for the rule's CWE family to each prompt. |
 | `llm.few_shot_examples` | int | `2` | `CODEKAVACH_LLM__FEW_SHOT_EXAMPLES` |  | Worked examples per prompt when few_shot is on, 0 to 5. |

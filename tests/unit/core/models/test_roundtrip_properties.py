@@ -12,6 +12,7 @@ from pydantic import AwareDatetime, PlainSerializer
 from codekavach.core import models
 from codekavach.core.models import (
     CandidateVerdict,
+    ConsensusSummary,
     ContextRequest,
     DiscoveredHotspot,
     EngineRef,
@@ -27,7 +28,9 @@ from codekavach.core.models import (
     Provenance,
     Reference,
     ReviewContextRequest,
+    ReviewHint,
     ReviewProvenance,
+    SampleVote,
     SnippetLine,
     StageResult,
     StatusChange,
@@ -40,11 +43,13 @@ from codekavach.core.models.base import KavachModel, VersionedModel
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.egress import EgressRecord, EgressRecordV1, EgressRecordV2
 from codekavach.core.models.enums import (
+    Confidence,
     ContextKind,
     Language,
     PrivacyLevel,
     ScanStatus,
     SegmentRole,
+    Severity,
 )
 from codekavach.core.models.evidence import Evidence
 from codekavach.core.models.export import EXPORTED_MODELS
@@ -65,6 +70,22 @@ from tests.support.model_properties import (
     check_p6,
     check_p7,
     check_p8,
+)
+
+VOTES = st.builds(
+    SampleVote,
+    is_vulnerable=st.sampled_from([True, False, None]),
+    confidence=st.sampled_from(Confidence),
+    role=st.sampled_from(["sample", "second_look"]),
+    ledger_seq=st.none() | st.integers(0, 10_000),
+    from_cache=st.booleans(),
+)
+CONSENSUS = st.builds(
+    ConsensusSummary,
+    votes=st.lists(VOTES, min_size=1, max_size=6).map(tuple),
+    decision=st.sampled_from([True, False, None]),
+    tie=st.booleans(),
+    second_look=st.sampled_from([None, "agreed", "disagreed", "unsupported", "unanswered"]),
 )
 
 MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
@@ -105,8 +126,19 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
     LineMapEntry: s.sanitised_payloads()
     .filter(lambda payload: payload.line_map)
     .map(lambda payload: payload.line_map[0]),
-    CandidateVerdict: s.verdicts().map(
-        lambda verdict: CandidateVerdict(candidate_id=f.CANDIDATE_ID, verdict=verdict)
+    CandidateVerdict: st.builds(
+        CandidateVerdict,
+        candidate_id=st.just(f.CANDIDATE_ID),
+        verdict=s.verdicts(),
+        consensus=st.none() | CONSENSUS,
+    ),
+    SampleVote: VOTES,
+    ConsensusSummary: CONSENSUS,
+    ReviewHint: st.builds(
+        ReviewHint,
+        candidate_id=st.just(f.CANDIDATE_ID),
+        engine_severity=st.none() | st.sampled_from(Severity),
+        complete_path=st.booleans(),
     ),
     PayloadFacts: s.payload_facts(),
     PlaceholderRef: s.sanitised_payloads()

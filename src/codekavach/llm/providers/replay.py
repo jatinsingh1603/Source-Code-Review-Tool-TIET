@@ -111,12 +111,17 @@ class ReplayProvider:
             candidate_id=str(payload.candidate_id),
         )
 
-    def _path(self, payload_hash: str, task: str = "triage") -> Path:
-        """``<hash>.json`` for triage (the original cassettes), ``<hash>.<task>.json`` otherwise."""
+    def _path(self, payload_hash: str, task: str = "triage", *, second_look: bool = False) -> Path:
+        """``<hash>.json`` for triage (the original cassettes), ``<hash>.<task>.json`` otherwise.
+
+        The second look has its own file (``.second_look.json``): replaying the first answer for it
+        would pass one recorded answer off as two that agree.
+        """
         if not _HASH.fullmatch(payload_hash) or not re.fullmatch(r"[a-z][a-z0-9_]{0,31}", task):
             raise ProviderError("payload_hash_malformed")
         suffix = "" if task == "triage" else f".{task}"
-        return self._dir / f"{payload_hash}{suffix}.json"
+        look = ".second_look" if second_look else ""
+        return self._dir / f"{payload_hash}{suffix}{look}.json"
 
     def respond(self, request: PreparedRequest) -> RawResponse:
         """The recorded response for the request's payload hash.
@@ -124,7 +129,7 @@ class ReplayProvider:
         Raises:
             CassetteMissingError: there is no cassette for the hash; there is no fallback.
         """
-        path = self._path(request.payload_hash, request.task)
+        path = self._path(request.payload_hash, request.task, second_look=request.second_look)
         try:
             document = json.loads(path.read_text(encoding="utf-8"))
             return RawResponse(

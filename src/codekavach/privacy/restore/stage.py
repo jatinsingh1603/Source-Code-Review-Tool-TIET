@@ -72,6 +72,16 @@ def _expansions(ctx: RunContext) -> tuple[Expansion, ...]:
     return made
 
 
+def _decided(answer: RestoredVerdict, raw: CandidateVerdict) -> RestoredVerdict:
+    """``answer`` with the request it came from and what all answers decided together.
+
+    The restored text is the representative answer's; when the vote decided nothing the verdict is
+    null, whatever that one answer said.
+    """
+    decided = None if answer.verdict_dropped else raw.decision
+    return answer.evolve(provenance=raw.provenance, consensus=raw.consensus, is_vulnerable=decided)
+
+
 def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> list[Model]:
     """The models under ``key``, whether the store persisted them or holds them transiently.
 
@@ -142,22 +152,18 @@ class RestoreStage:
                         record = records.get(item.candidate_id)
                         if record is None:
                             raise RestoreError("an L4 verdict has no fact record")
-                        restored.append(
-                            restore_abstract(item.verdict, payload, record).evolve(
-                                provenance=source
-                            )
-                        )
+                        answer = restore_abstract(item.verdict, payload, record)
+                        restored.append(_decided(answer, item))
                         continue
                     if payload is None or slice_ is None:
                         raise RestoreError("a verdict has no payload or no slice")
-                    restored.append(
-                        engine.restore(
-                            item.verdict,
-                            payload,
-                            slice_,
-                            preconditions=item.exploit_preconditions,
-                            discovered=item.discovered,
-                        ).evolve(provenance=source)
+                    answer = engine.restore(
+                        item.verdict,
+                        payload,
+                        slice_,
+                        preconditions=item.exploit_preconditions,
+                        discovered=item.discovered,
                     )
+                    restored.append(_decided(answer, item))
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)

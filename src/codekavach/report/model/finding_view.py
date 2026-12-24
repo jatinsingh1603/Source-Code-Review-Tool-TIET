@@ -24,6 +24,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef
 from codekavach.core.models.taxonomy import TaxonomyRef
+from codekavach.core.models.verdict import ConsensusSummary
 from codekavach.report.model.compliance import compliance_refs, shown_clauses
 from codekavach.report.model.library import (
     OWASP_2021,
@@ -287,6 +288,9 @@ class VerdictView(KavachModel):
     ledger_seq: int | None = None
     from_cache: bool = False
     context_rounds: int = 0
+    votes: str = Field(
+        default="", description="How the answers voted, in words; empty for a single plain answer."
+    )
     needs: tuple[str, ...] = Field(
         default=(), description="What an undecided model still needed to see, in words."
     )
@@ -617,8 +621,37 @@ def _verdict(finding: Finding) -> VerdictView | None:
         ledger_seq=review.ledger_seq,
         from_cache=review.from_cache,
         context_rounds=review.context_rounds,
+        votes=_votes(review.consensus),
         needs=_needs(review),
     )
+
+
+_SECOND_LOOK_WORDS: Final = {
+    "agreed": "a second look from the other side agreed",
+    "disagreed": "a second look from the other side disagreed",
+    "undecided": "a second look from the other side reached no verdict",
+    "unsupported": "a second look repeated the dismissal but cited no line that supports it",
+    "unanswered": "a second look was wanted, but a limit or a failed request left it out",
+}
+
+
+def _votes(consensus: ConsensusSummary | None) -> str:
+    """How the answers voted, for a reader: "2 of 3 runs call it vulnerable; ..."."""
+    if consensus is None:
+        return ""
+    parts: list[str] = []
+    if consensus.samples > 1:
+        counts = (
+            (consensus.votes_vulnerable, "vulnerable"),
+            (consensus.votes_safe, "not vulnerable"),
+        )
+        said = [f"{count} of {consensus.samples} runs: {word}" for count, word in counts if count]
+        if consensus.abstained:
+            said.append(f"{consensus.abstained} of {consensus.samples} runs: no verdict")
+        parts.append(", ".join(said))
+    if consensus.second_look is not None:
+        parts.append(_SECOND_LOOK_WORDS[consensus.second_look])
+    return "; ".join(parts)
 
 
 def _needs(review: LLMReviewRef) -> tuple[str, ...]:

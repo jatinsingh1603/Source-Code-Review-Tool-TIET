@@ -25,6 +25,7 @@ Key                    Constant                Produced by                 Notes
 ``privacy.facts``      ``FACT_RECORDS``        privacy-prepare (E27-02)    raw, L4 fact index
 ``privacy.disclosure``  ``DISCLOSURE``           privacy-prepare (E13-03)    metadata
 ``payloads.index``      ``PAYLOAD_INDEX``       privacy-prepare (E13-03)    metadata
+``payloads.hints``      ``REVIEW_HINTS``        privacy-prepare (E23-03)    metadata, never sent
 ``privacy.policy``      ``POLICY_DECISIONS``    privacy-prepare (E25-03)    metadata, path-free
 ``privacy.context``    ``CONTEXT_SERVICE``     privacy-prepare (E23-03)    transient, raw code
 ``verdicts.raw``       ``VERDICTS_RAW``        llm-review (E23)            pseudonym space
@@ -77,6 +78,9 @@ DISCLOSED: Final = "privacy.disclosed"
 VERDICTS_RAW: Final = "verdicts.raw"
 DISCLOSURE: Final = "privacy.disclosure"
 PAYLOAD_INDEX: Final = "payloads.index"
+# How much review each payload is worth (engine severity, taint path); read by llm-review to decide
+# how many requests to make, and never part of a prompt.
+REVIEW_HINTS: Final = "payloads.hints"
 POLICY_DECISIONS: Final = "privacy.policy"
 VERDICTS_RESTORED: Final = "verdicts.restored"
 FINDINGS: Final = "findings"

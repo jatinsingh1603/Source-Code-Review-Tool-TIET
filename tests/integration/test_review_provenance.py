@@ -7,7 +7,6 @@ and a scripted model, and the checks compare the finding with what the ledger re
 import socket
 from collections.abc import Iterator
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -18,6 +17,7 @@ from codekavach.privacy.egress.transport import Transport
 from codekavach.report.model.build import build_report_document
 from codekavach.report.render.manifest import build_manifest
 from tests.support.context_scan import (
+    RemoteScriptedProvider,
     ScriptedProvider,
     called,
     scan_with,
@@ -87,33 +87,27 @@ def test_separate_mode_points_at_the_triage_entry_not_at_the_last_one(
     assert review.task == "triage" and review.ledger_seq == sent[0].seq
 
 
-class RemoteScriptedProvider(ScriptedProvider):
-    """The scripted model behind the (replaced) transport, so the response cache applies."""
-
-    respond = None  # type: ignore[assignment]
-
-    def send(self, request: Any, _ticket: Any, **_: Any) -> Any:
-        raw = ScriptedProvider.respond(self, request)
-        return SimpleNamespace(status=raw.status, body=raw.body, headers={})
-
-
 def test_a_second_scan_answered_from_the_cache_keeps_its_review(
     monkeypatch: pytest.MonkeyPatch, root: Path
 ) -> None:
     overrides = settings_overrides()
+    overrides["llm"]["verify"] = "auto"
     overrides["privacy"]["pseudonym"] = {"link_mode": "per_engagement"}
     script = [
         lambda p: verdict(None, ask=[("callee_body", called(p)[0])]),
-        lambda _: verdict(False, confidence="high"),
+        lambda _: verdict(False, confidence="high", cited=[1]),
+        lambda _: verdict(False, confidence="high", cited=[1]),  # the second look agrees
     ]
     provider = RemoteScriptedProvider(script=script)
     monkeypatch.setattr(Transport, "send", provider.send)
     first = scan_with(monkeypatch, root, provider, overrides)
-    assert len(first.ledger(SENT)) == len(provider.prompts) == 2
+    assert len(first.ledger(SENT)) == len(provider.prompts) == 3
     assert not first.finding().provenance.llm_reviews[0].from_cache
 
     second = scan_with(monkeypatch, root, provider, overrides)
-    assert len(provider.prompts) == 2 and second.ledger(SENT) == []
+    assert len(provider.prompts) == 3 and second.ledger(SENT) == []
     (review,) = second.finding().provenance.llm_reviews
     assert review.from_cache and review.ledger_seq is None
     assert review.is_vulnerable is False and review.context_rounds == 1
+    assert review.consensus is not None and review.consensus.second_look == "agreed"
+    assert all(vote.from_cache and vote.ledger_seq is None for vote in review.consensus.votes)

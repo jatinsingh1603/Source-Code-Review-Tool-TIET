@@ -207,7 +207,7 @@ max_cost_usd = 5.0
 
 Without prices the cost shows as unknown, and a cost limit gives the warning [CK-CFG-080](../configuration/error-codes.md#ck-cfg-080).
 
-The estimate printed before the first request is an upper figure for the requests that are planned. It does not count retries, further context rounds or hidden reasoning, and answers from the cache cost nothing.
+The estimate printed before the first request is an upper figure for the requests that are planned. A second look (`llm.verify`) is counted for the share `llm.verify_share` of the findings, although only some answers call for one. It does not count retries, further context rounds or hidden reasoning, and answers from the cache cost nothing.
 
 ### When a candidate was not reviewed
 

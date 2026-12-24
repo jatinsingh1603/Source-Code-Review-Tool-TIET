@@ -49,6 +49,7 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
         keys.SLICES,
         keys.DISCLOSURE,
         keys.PAYLOAD_INDEX,
+        keys.REVIEW_HINTS,
         keys.POLICY_DECISIONS,
         keys.FACT_RECORDS,
         keys.CONTEXT_SERVICE,

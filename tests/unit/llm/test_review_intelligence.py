@@ -1,9 +1,14 @@
 """Prompts, task schemas, consensus, calibration and the injection defence (E23-01..03, E24)."""
 
+import itertools
 import json
+import random
 from collections.abc import Callable
+from dataclasses import replace
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.enums import Confidence, ContextKind
@@ -169,49 +174,114 @@ def test_the_response_envelope_of_the_responses_api_is_understood() -> None:
 
 def test_a_majority_of_decided_verdicts_wins_and_agreement_is_its_share() -> None:
     result = vote([verdict(True), verdict(True, Confidence.LOW), verdict(False)])
-    assert result.verdict.is_vulnerable is True
+    assert result.decision is True and result.verdict.is_vulnerable is True
     assert result.agreement == pytest.approx(2 / 3)
     assert (result.votes_vulnerable, result.votes_safe, result.tie) == (2, 1, False)
-    assert result.verdict.confidence is Confidence.HIGH  # the most confident winner
+    assert result.verdict.confidence is Confidence.LOW  # the least confident winner
+    assert result.winner == 0  # whose words are shown: the most confident one
 
 
-def test_a_tie_keeps_the_finding_vulnerable_with_low_confidence() -> None:
-    result = vote([verdict(True), verdict(False, Confidence.HIGH)])
-    assert result.tie and result.verdict.is_vulnerable is True
+def test_a_tie_decides_nothing_and_shows_the_case_for_the_flaw() -> None:
+    result = vote([verdict(False, Confidence.HIGH), verdict(True)])
+    assert result.tie and result.decision is None
+    assert result.verdict.is_vulnerable is True and result.winner == 1
+    assert result.verdict.confidence is Confidence.LOW
+
+
+def test_a_tie_can_keep_the_candidate_vulnerable_with_low_confidence() -> None:
+    result = vote([verdict(True), verdict(False, Confidence.HIGH)], keep_tie=True)
+    assert result.tie and result.decision is True
     assert result.verdict.confidence is Confidence.LOW
 
 
 def test_an_abstention_counts_for_neither_side() -> None:
     result = vote([verdict(None), verdict(False)])
-    assert result.verdict.is_vulnerable is False and result.abstained == 1
+    assert result.decision is False and result.abstained == 1 and result.agreement == 1.0
 
 
-def test_only_undecided_verdicts_give_the_first_one_back() -> None:
+def test_only_undecided_verdicts_stay_undecided() -> None:
     first = verdict(None)
-    assert vote([first, verdict(None)]).verdict is first
+    result = vote([first, verdict(None)])
+    assert result.verdict == first and result.decision is None and not result.tie
 
 
 def test_a_single_sample_is_returned_as_it_is() -> None:
-    single = verdict(True, Confidence.MEDIUM)
-    result = vote([single])
-    assert result.verdict.confidence is Confidence.MEDIUM and result.agreement == 1.0
+    single = verdict(True, Confidence.MEDIUM, cwe=(), cited_lines=(3,))
+    result = vote([single], engine_cwe=(89,))
+    assert result.verdict == single and result.agreement == 1.0
 
 
-def test_cwes_named_by_half_of_the_winners_are_kept() -> None:
+def test_only_cwes_every_winner_named_are_kept_else_the_engines() -> None:
     result = vote([verdict(cwe=(89, 20)), verdict(cwe=(89,)), verdict(cwe=(89, 564))])
     assert result.verdict.cwe == (89,)
+    split = [verdict(cwe=(89,)), verdict(cwe=(564,)), verdict(False, cwe=(20,))]
+    assert vote(split, engine_cwe=(943,)).verdict.cwe == (943,)
 
 
-def test_calibration_lowers_confidence_for_disagreement_and_steering() -> None:
-    assert calibrate(Confidence.HIGH) is Confidence.HIGH
-    assert calibrate(Confidence.HIGH, agreement=0.5, samples=2) is Confidence.MEDIUM
+def test_the_lines_of_all_winners_are_kept_up_to_the_limit() -> None:
+    sides = [
+        verdict(cited_lines=tuple(range(1, 16))),
+        verdict(cited_lines=tuple(range(10, 30))),
+        verdict(False, cited_lines=(99,)),
+    ]
+    lines = vote(sides).verdict.cited_lines
+    assert len(lines) == 20 and 99 not in lines
+    assert vote([verdict(cited_lines=(2,)), verdict(cited_lines=(5,))]).verdict.cited_lines == (
+        2,
+        5,
+    )
+
+
+@pytest.mark.parametrize("size", [2, 3])
+def test_every_arrangement_of_two_and_three_answers(size: int) -> None:
+    for sides in itertools.product((True, False, None), repeat=size):
+        result = vote([verdict(side) for side in sides])
+        yes, no = sides.count(True), sides.count(False)
+        expected = None if yes == no else yes > no
+        assert result.decision is expected, sides
+        assert result.tie is (yes == no and yes > 0), sides
+        assert (result.votes_vulnerable, result.votes_safe) == (yes, no)
+        assert result.abstained == size - yes - no and result.samples == size
+
+
+answers = st.lists(
+    st.builds(
+        verdict,
+        st.sampled_from([True, False, None]),
+        st.sampled_from(list(Confidence)),
+        st.lists(st.sampled_from([20, 78, 89]), unique=True, max_size=3).map(tuple),
+        cited_lines=st.lists(st.integers(1, 40), max_size=8).map(tuple),
+    ),
+    min_size=1,
+    max_size=6,
+)
+
+
+@given(answers, st.randoms(use_true_random=False), st.booleans())
+def test_the_order_of_the_answers_does_not_matter(
+    given_: list[LLMVerdict], random: random.Random, keep: bool
+) -> None:
+    shuffled = list(given_)
+    random.shuffle(shuffled)
+    first, second = vote(given_, keep_tie=keep), vote(shuffled, keep_tie=keep)
+    assert replace(first, winner=0) == replace(second, winner=0)
+
+
+@given(answers, st.booleans())
+def test_a_vote_never_decides_what_no_answer_proposed(given_: list[LLMVerdict], keep: bool) -> None:
+    result = vote(given_, engine_cwe=(943,), keep_tie=keep)
+    proposed = {item.is_vulnerable for item in given_}
+    assert result.decision is None or result.decision in proposed
+    assert given_[result.winner].reasoning == result.verdict.reasoning
+    side = [item for item in given_ if item.is_vulnerable is result.verdict.is_vulnerable]
+    assert set(result.verdict.cited_lines) <= {line for item in side for line in item.cited_lines}
+
+
+def test_calibration_lowers_confidence_one_band_for_steering_only() -> None:
+    assert [calibrate(level) for level in Confidence] == list(Confidence)
     assert calibrate(Confidence.HIGH, injection_suspected=True) is Confidence.MEDIUM
+    assert calibrate(Confidence.MEDIUM, injection_suspected=True) is Confidence.LOW
     assert calibrate(Confidence.LOW, injection_suspected=True) is Confidence.LOW
-    assert calibrate(Confidence.MEDIUM, agreement=1.0, samples=3) is Confidence.MEDIUM
-
-
-def test_calibration_never_raises_more_than_one_notch() -> None:
-    assert calibrate(Confidence.LOW, agreement=1.0, samples=5) is Confidence.LOW
 
 
 # --- injection defence: input ------------------------------------------------------------------

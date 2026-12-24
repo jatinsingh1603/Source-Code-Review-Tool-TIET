@@ -200,7 +200,7 @@ def finding_json(
     llm = detail.get("llm")
     if isinstance(llm, dict):
         llm["runs"] = runs
-        llm["consensus"] = consensus(runs)
+        llm["consensus"] = consensus(data, runs)
         llm["temperature"] = None
         llm["exploit_scenario"] = exploit_scenario(
             llm.get("impact") or (detail.get("impact_detail") or {}).get("narrative")

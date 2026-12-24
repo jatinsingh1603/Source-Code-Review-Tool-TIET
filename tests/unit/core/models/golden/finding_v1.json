@@ -126,6 +126,7 @@
         "is_vulnerable": true,
         "confidence": "high",
         "reasoning": "owner flows into cur.execute through string concatenation.",
+        "consensus": null,
         "exploit_preconditions": [],
         "missing_facts": [],
         "context_requests": [],

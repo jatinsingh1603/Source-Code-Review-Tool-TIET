@@ -3,14 +3,16 @@
 Owning epic: E13. MVP; extended by E22 (hosted providers, budgets, caching) and E25 (context
 rounds, consensus).
 
-One candidate, one request. For each payload the stage renders the triage task (or, in the
+One candidate per request. For each payload the stage renders the triage task (or, in the
 combined review mode, the ``review`` task that also returns impact and remediation, see
 ``LLMSettings.combined_review``), lets the provider prepare the request, and hands it to the
 ``EgressSession``, which runs the guard, writes the ledger and sends. Payloads are reviewed in the
 order privacy-prepare published them (most severe first), and an ``item.reviewed`` event is
 published as each verdict lands, so a live view can show critical verdicts first. The stage reads
 ``payloads.sanitised`` only (invariant I2): it never receives a slice, a candidate or a vault, and
-the session is the one object that sees payload text.
+the session is the one object that sees payload text. ``payloads.hints`` beside it says how much
+review a candidate is worth (the engine's severity, whether a taint path is complete); it decides
+the number of requests and never reaches a prompt.
 
 **Fail closed (I4).** A request the guard blocks, a transport failure and an answer that is not a
 schema-valid verdict each fail that candidate (``fail_item``) and publish no verdict for it; the
@@ -31,10 +33,10 @@ from typing import Final, cast
 from pydantic import BaseModel
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderSettings
+from codekavach.config.models.llm import ProviderSettings, VerifyMode
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.core.models.verdict import CandidateVerdict
+from codekavach.core.models.verdict import CandidateVerdict, ReviewHint
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemReviewed, LlmEstimated
@@ -72,6 +74,7 @@ from codekavach.llm.review import (
     TaskQuota,
     answer_text,
     strings_of,
+    task_shares,
 )
 from codekavach.llm.schema.summarise import SummaryFacts
 from codekavach.llm.schema.tasks import SummariseAnswer
@@ -212,12 +215,20 @@ def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> li
         raise
 
 
+def _hints(ctx: RunContext) -> dict[str, ReviewHint]:
+    """How much review each candidate is worth, as the privacy layer recorded it."""
+    if not ctx.artefacts.has(keys.REVIEW_HINTS):
+        return {}
+    found = ctx.artefacts.get_list(keys.REVIEW_HINTS, ReviewHint)
+    return {str(hint.candidate_id): hint for hint in found}
+
+
 CONCURRENCY_VARIABLE = "CODEKAVACH_LLM_CONCURRENCY"
 MAX_CONCURRENCY = 16
 
 
-def _verdict_token(verdict: object) -> str:
-    value = getattr(verdict, "is_vulnerable", None)
+def _verdict_token(outcome: Outcome) -> str:
+    value = outcome.decision
     return "undecided" if value is None else ("vulnerable" if value else "not_vulnerable")
 
 
@@ -230,7 +241,7 @@ def _announce(ctx: RunContext, item: str, outcome: Outcome, done: int, total: in
             scan_id=ctx.scan_id,
             stage=ctx.stage,
             item_id=item,
-            verdict=_verdict_token(outcome.verdict),
+            verdict=_verdict_token(outcome),
             confidence=outcome.verdict.confidence.value,
             current=done,
             total=total,
@@ -260,6 +271,7 @@ class LlmReviewStage:
     name = "llm-review"
     version = "1"
     requires = frozenset({keys.PAYLOADS_SANITISED})
+    optional_requires = frozenset({keys.REVIEW_HINTS})
     provides = frozenset({keys.VERDICTS_RAW})
     category = StageCategory.LLM
 
@@ -315,9 +327,8 @@ class LlmReviewStage:
             )
 
             # E23-02: follow-up tasks share a per-scan quota, so one cannot starve triage
-            quota = TaskQuota(
-                {name.value: share for name, share in llm.task_shares.items()}, len(payloads)
-            )
+            quota = TaskQuota(task_shares(llm), len(payloads))
+            hints = _hints(ctx)
 
             def make_reviewer() -> Reviewer:
                 return Reviewer(
@@ -333,6 +344,8 @@ class LlmReviewStage:
                     ),
                     repair_attempts=llm.max_repair_attempts,
                     combined=combined,
+                    second_look=llm.verify is VerifyMode.AUTO,
+                    keep_tie=llm.consensus_tie == "keep_candidate",
                     defence=defence,
                     quota=quota,
                     expand=expand,
@@ -351,7 +364,7 @@ class LlmReviewStage:
                 ctx.check_cancelled()
                 reviewer = reviewers.get()
                 try:
-                    return reviewer.review(payload)
+                    return reviewer.review(payload, hints.get(str(payload.candidate_id)))
                 finally:
                     reviewers.put(reviewer)
 
@@ -372,6 +385,7 @@ class LlmReviewStage:
                                         provenance=outcome.provenance,
                                         exploit_preconditions=outcome.preconditions,
                                         discovered=outcome.discovered,
+                                        consensus=outcome.consensus,
                                     )
                                 )
                                 _announce(ctx, item, outcome, done, len(payloads))

@@ -286,13 +286,15 @@ def sla(
 # --- LLM runs -------------------------------------------------------------------------------
 
 
+_VERDICT_WORDS: Final[dict[bool | None, str]] = {True: "vulnerable", False: "not_vulnerable"}
+
+
 def verdict_word(data: dict[str, Any]) -> str:
     """``vulnerable``, ``not_vulnerable``, ``uncertain`` or ``unreviewed`` (last review)."""
     reviews = (data.get("provenance") or {}).get("llm_reviews") or []
     if not reviews:
         return "unreviewed"
-    value = reviews[-1].get("is_vulnerable")
-    return {True: "vulnerable", False: "not_vulnerable"}.get(value, "uncertain")
+    return _VERDICT_WORDS.get(reviews[-1].get("is_vulnerable"), "uncertain")
 
 
 def review_level(data: dict[str, Any]) -> str | None:
@@ -302,29 +304,32 @@ def review_level(data: dict[str, Any]) -> str | None:
 
 
 def llm_runs(data: dict[str, Any], ledger: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
-    """One row per model run: the reviews the finding records, plus ledger calls not in them."""
+    """One row per model run: every answer the finding records, plus ledger calls not in them."""
     reviews = (data.get("provenance") or {}).get("llm_reviews") or []
     runs: list[dict[str, Any]] = []
     seen: set[int] = set()
     for review in reviews:
-        seq = review.get("ledger_seq")
-        if isinstance(seq, int):
-            seen.add(seq)
-        value = review.get("is_vulnerable")
-        runs.append(
-            {
-                "source": "review",
-                "task": review.get("task"),
-                "provider": review.get("provider"),
-                "model": review.get("model"),
-                "level": review.get("level"),
-                "verdict": {True: "vulnerable", False: "not_vulnerable"}.get(value, "uncertain"),
-                "is_vulnerable": value,
-                "confidence": review.get("confidence"),
-                "ledger_seq": seq,
-                "from_cache": bool(review.get("from_cache")),
-            }
-        )
+        # a finding stored before votes were kept has the one answer the review itself records
+        for vote in (review.get("consensus") or {}).get("votes") or [review]:
+            seq = vote.get("ledger_seq")
+            if isinstance(seq, int):
+                seen.add(seq)
+            value = vote.get("is_vulnerable")
+            runs.append(
+                {
+                    "source": "review",
+                    "role": vote.get("role") or "sample",
+                    "task": review.get("task"),
+                    "provider": review.get("provider"),
+                    "model": review.get("model"),
+                    "level": review.get("level"),
+                    "verdict": _VERDICT_WORDS.get(value, "uncertain"),
+                    "is_vulnerable": value,
+                    "confidence": vote.get("confidence"),
+                    "ledger_seq": seq,
+                    "from_cache": bool(vote.get("from_cache")),
+                }
+            )
     for entry in ledger:
         if entry.get("seq") in seen:
             continue
@@ -345,20 +350,24 @@ def llm_runs(data: dict[str, Any], ledger: Sequence[dict[str, Any]]) -> list[dic
     return runs
 
 
-def consensus(runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
-    """How the reviewed runs voted (``None`` without a review)."""
+def consensus(data: dict[str, Any], runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """How the runs of the finding ``data`` voted (``None`` without a review)."""
     votes = [run for run in runs if run.get("source") == "review"]
     if not votes:
         return None
     yes = sum(1 for run in votes if run.get("is_vulnerable") is True)
     no = sum(1 for run in votes if run.get("is_vulnerable") is False)
     decided = yes + no
+    reviews = (data.get("provenance") or {}).get("llm_reviews") or [{}]
+    stored = reviews[-1].get("consensus") or {}
     return {
         "samples": len(votes),
         "votes_vulnerable": yes,
         "votes_safe": no,
         "abstained": len(votes) - decided,
         "agreement": round(max(yes, no) / decided, 3) if decided else 0.0,
+        "tie": bool(stored.get("tie")),
+        "second_look": stored.get("second_look"),
     }
 
 

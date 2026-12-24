@@ -11,6 +11,7 @@ import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -155,13 +156,25 @@ def write_project(into: Path, files: dict[str, str] | None = None) -> Path:
 
 def settings_overrides(**slice_: Any) -> dict[str, Any]:
     return {
-        "llm": {"tasks": ["triage"]},
+        # The second look adds a request of its own; tests/integration/test_second_look.py asks it.
+        "llm": {"tasks": ["triage"], "verify": "off"},
         "privacy": {
             "never_send": ["secrets_store/**"],
             "paths": [{"pattern": "app/limits/**", "level": "L4"}],
             "slice": slice_,
         },
     }
+
+
+class RemoteScriptedProvider(ScriptedProvider):
+    """The scripted model behind the (replaced) transport, so the cache and the budget apply."""
+
+    respond = None  # type: ignore[assignment]
+
+    def send(self, request: Any, _ticket: Any, **_: Any) -> Any:
+        """Stands in for ``Transport.send``."""
+        raw = ScriptedProvider.respond(self, request)
+        return SimpleNamespace(status=raw.status, body=raw.body, headers={})
 
 
 @dataclass

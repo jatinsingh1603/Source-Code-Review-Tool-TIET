@@ -227,6 +227,14 @@ Each round is one more request, with its own guard decision and its own ledger e
 
 Deterministic findings are never discarded because a model disagrees. The model's verdict changes confidence and ordering and is shown to the auditor.
 
+### 7.2 Votes and the second look
+
+`llm.consensus` asks the first question several times. `llm/consensus.py` combines the answers: the majority of the answers that decide wins, a tie decides nothing (`llm.consensus_tie`), the confidence is the lowest one on the winning side, and a CWE is kept only when that whole side named it. An answer already given is kept when a later request is blocked or fails.
+
+`llm.verify = "auto"` then asks once more when the outcome is a dismissal of a finding of medium or higher severity, a dismissal of a complete taint path, or any answer with low confidence. The request carries the same sanitised payload and one fixed extra paragraph that argues the other side, so nothing further is disclosed; it passes the guard, the ledger and `llm.budget`, and `llm.verify_share` caps how many findings get one. A dismissal stands only when the second answer repeats it and cites a line. Otherwise the finding is undecided, keeps its deterministic rating and asks for a person. When the second look could not be made, the first answer stands and the finding says that it was left out.
+
+The engine's severity decides whether to ask and is never part of a prompt, because it would anchor the model. Every answer is recorded on the finding (`provenance.llm_reviews[].consensus`) with its own ledger entry. No vote and no second look can remove a finding.
+
 ## 8. Risk rating and reporting
 
 Every finding carries: CWE id, OWASP Top 10 category, ASVS requirement, CAPEC pattern where known, CVSS v4.0 vector and score, likelihood and impact on a five-by-five matrix, and compliance clauses (PCI DSS, ISO 27001, NIST SSDF, RBI and SEBI guidance). Mapping tables live in `data/` with their sources recorded.

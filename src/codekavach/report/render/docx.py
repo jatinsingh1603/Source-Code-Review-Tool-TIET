@@ -367,6 +367,8 @@ def _finding(b: _Builder, v: FindingView) -> None:
         )
         if v.verdict.reasoning:
             b.para(v.verdict.reasoning, italic=True)
+        if v.verdict.votes:
+            b.para(f"How the model voted: {v.verdict.votes}.")
         if v.verdict.needs:
             b.para("To decide, the model still needed to see: " + "; ".join(v.verdict.needs))
     b.para("Impact", bold=True, colour=b.theme.brand)

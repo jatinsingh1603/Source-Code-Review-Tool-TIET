@@ -21,7 +21,12 @@ from typing import Annotated, Any, ClassVar, Literal, Self
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from codekavach.core.models.base import DataClassification, KavachModel, VersionedModel
-from codekavach.core.models.enums import Confidence, ContextKind, PrivacyLevel
+from codekavach.core.models.enums import (
+    Confidence,
+    ContextKind,
+    PrivacyLevel,
+    Severity,
+)
 from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.taxonomy import CweId
 
@@ -236,6 +241,90 @@ class ReviewProvenance(KavachModel):
     )
 
 
+class ReviewHint(KavachModel):
+    """What the review stage may know about a candidate and must never tell the model.
+
+    Written by the privacy layer beside the payload. It decides how many requests a candidate is
+    worth, not what they say: the engine's severity would anchor the model, so it is kept out of
+    ``PayloadFacts`` and out of every prompt.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    candidate_id: CandidateIdField
+    engine_severity: Severity | None = None
+    complete_path: bool = Field(
+        default=False,
+        description="A taint path reaches the sink and no sanitiser was found on it.",
+    )
+
+
+MAX_SAMPLES = 6  # llm.consensus allows five, and one second look may follow
+
+SecondLook = Literal["agreed", "disagreed", "undecided", "unsupported", "unanswered"]
+
+
+class SampleVote(KavachModel):
+    """How one answer about a candidate voted, and the request it belongs to."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    is_vulnerable: bool | None
+    confidence: Confidence
+    role: Literal["sample", "second_look"] = "sample"
+    ledger_seq: int | None = Field(default=None, ge=0)
+    from_cache: bool = False
+
+
+class ConsensusSummary(KavachModel):
+    """How the answers about one candidate voted, and what they decided together.
+
+    ``decision`` is null when they decided nothing: a tie, a dismissal the second look did not
+    support, or answers that all abstained. Such a finding stands on its deterministic evidence
+    and asks for a person.
+    """
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    votes: tuple[SampleVote, ...] = Field(min_length=1, max_length=MAX_SAMPLES)
+    decision: bool | None
+    tie: bool = False
+    second_look: SecondLook | None = Field(
+        default=None,
+        description=(
+            "What the second look at a dismissal or a low-confidence answer gave: agreed, "
+            "disagreed, undecided, unsupported (a dismissal repeated without a cited line) or "
+            "unanswered (a limit, a block or a failed request); null when none was needed."
+        ),
+    )
+
+    @property
+    def samples(self) -> int:
+        """How many answers there were."""
+        return len(self.votes)
+
+    @property
+    def votes_vulnerable(self) -> int:
+        """Answers that call the code vulnerable."""
+        return sum(1 for vote in self.votes if vote.is_vulnerable is True)
+
+    @property
+    def votes_safe(self) -> int:
+        """Answers that call the code not vulnerable."""
+        return sum(1 for vote in self.votes if vote.is_vulnerable is False)
+
+    @property
+    def abstained(self) -> int:
+        """Answers without a verdict."""
+        return sum(1 for vote in self.votes if vote.is_vulnerable is None)
+
+    @property
+    def agreement(self) -> float:
+        """The share of the deciding answers on the larger side; 0 when none decided."""
+        decided = self.votes_vulnerable + self.votes_safe
+        return max(self.votes_vulnerable, self.votes_safe) / decided if decided else 0.0
+
+
 class CandidateVerdict(KavachModel):
     """One model answer for one candidate, as ``verdicts.raw`` carries it (pseudonym space)."""
 
@@ -263,6 +352,20 @@ class CandidateVerdict(KavachModel):
         max_length=MAX_DISCOVERED,
         description="Issues the discover task suggested in this hotspot slice (E23-02).",
     )
+    consensus: ConsensusSummary | None = Field(
+        default=None,
+        description=(
+            "How the answers voted. When its decision is null the candidate is undecided, "
+            "whatever the representative answer in ``verdict`` says."
+        ),
+    )
+
+    @property
+    def decision(self) -> bool | None:
+        """What the answers decided together: the consensus when there is one."""
+        if self.consensus is not None:
+            return self.consensus.decision
+        return self.verdict.is_vulnerable
 
     def __repr__(self) -> str:
         return f"CandidateVerdict({self.candidate_id})"

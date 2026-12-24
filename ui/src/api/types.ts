@@ -279,8 +279,18 @@ export interface LlmVerdict {
     ledger_seq?: number | null;
     outcome?: string;
     from_cache?: boolean | null;
+    /** `second_look` is the adversarial request that checks an earlier answer. */
+    role?: "sample" | "second_look" | string;
   }[] | null;
-  consensus?: { samples: number; votes_vulnerable: number; votes_safe: number; abstained?: number; agreement?: number | null } | null;
+  consensus?: {
+    samples: number;
+    votes_vulnerable: number;
+    votes_safe: number;
+    abstained?: number;
+    agreement?: number | null;
+    tie?: boolean;
+    second_look?: "agreed" | "disagreed" | "undecided" | "unsupported" | "unanswered" | null;
+  } | null;
   remediation_example?: { language?: string; code: string } | null;
 }
 

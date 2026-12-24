@@ -128,6 +128,7 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `payloads.sanitised` | `privacy-prepare` | The only input of an LLM stage. |
 | `slices` | `privacy-prepare` | Raw code: the original slice of each payload. |
 | `payloads.index` | `privacy-prepare` | Each payload without its text. |
+| `payloads.hints` | `privacy-prepare` | The engine severity of each payload and whether its taint path is complete. `llm-review` reads it to decide how many requests to make; it never reaches a prompt. |
 | `privacy.disclosure` | `privacy-prepare` | What the first payloads disclose; counts only. |
 | `privacy.context` | `privacy-prepare` | Transient; raw code. The service that answers context requests. An LLM stage may not read it. |
 | `verdicts.raw` | `llm-review` | In pseudonym space. |
