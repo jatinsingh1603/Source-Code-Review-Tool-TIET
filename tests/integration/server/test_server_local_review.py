@@ -121,6 +121,20 @@ def test_local_first_asks_the_hosted_model_after_an_answer_that_cannot_be_used(
     assert (privacy["on_site"], privacy["provider"]) == (0, "vendor")
 
 
+def test_every_judging_model_is_named_and_asked(
+    client: TestClient, endpoint: Endpoint, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin = _ready(client)
+    monkeypatch.setenv("CODEKAVACH_LLM__CONSENSUS_MODELS", '["house"]')
+    judges = client.get(f"{API}/providers/selection", headers=admin).json()["judges"]
+    assert [(each["provider"], each["local"]) for each in judges] == [("house", True)]
+    scan = _run(client, admin, "L3")
+    assert {host for host, _key, _model in endpoint.seen} == {LAB_ADDRESS, VENDOR}
+    privacy = client.get(f"{API}/scans/{scan['id']}/privacy", headers=admin).json()
+    assert {r["provider"] for r in privacy["recipients"]} == {"house", "vendor"}
+    assert privacy["provider"] == "vendor"
+
+
 @pytest.mark.parametrize(
     ("values", "code"),
     [

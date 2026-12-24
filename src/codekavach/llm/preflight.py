@@ -51,7 +51,8 @@ class Preflight:
     limit: str | None
 
 
-def _first_limit(estimate: Estimate, limits: BudgetSettings) -> str | None:
+def first_limit(estimate: Estimate, limits: BudgetSettings) -> str | None:
+    """The first key of ``llm.budget`` that ``estimate`` would pass, or ``None``."""
     cost = estimate.cost_usd
     for name, limit, wanted in (
         ("max_requests", limits.max_requests, estimate.requests),
@@ -73,20 +74,22 @@ def preflight(
     routes: Sequence[SanitisedPayload] = (),
     *,
     token_ratio: float | None = None,
+    votes_only: bool = False,
 ) -> Preflight:
     """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``.
 
     ``discovery`` are the functions no rule flagged: one request each, and with
     ``llm.discovery_verify`` as many checks of what the model suggests as the setting allows.
     ``routes`` are the tables of routers with unclear routes, one request each.
+    ``votes_only`` is for one of ``llm.consensus_models``, which judges and writes nothing else.
     ``token_ratio`` is what an earlier scan measured of this model's token count.
     """
     llm = settings.llm
     room = RequestSettings.resolve(provider, llm).max_output_tokens
-    enabled = {task.value for task in llm.tasks}
+    enabled = set() if votes_only else {task.value for task in llm.tasks}
     code = [each for each in payloads if each.level is not PrivacyLevel.L4]
     abstract = [each for each in payloads if each.level is PrivacyLevel.L4]
-    combined = llm.combined_review(provider)
+    combined = llm.combined_review(provider) and not votes_only
     quota = TaskQuota(task_shares(llm), len(payloads))
 
     def task_of(name: str) -> TemplatedTask:
@@ -130,9 +133,9 @@ def preflight(
             planned.append(calls(TRIAGE_TASK, checks))
     if routes:
         planned.append(calls(AUTHZ_TASK, routes))
-    if settings.reporting.narrative.mode == "llm_assisted":
+    if settings.reporting.narrative.mode == "llm_assisted" and not votes_only:
         summarise = task_of("summarise")
         size = len(summarise.rubric_text()) + SUMMARY_FACTS_BYTES
         planned.append(PlannedCalls((size,), min(summarise.max_output_tokens_hint, room)))
     estimate = estimate_scan(planned, provider, token_ratio)
-    return Preflight(estimate, _first_limit(estimate, llm.budget))
+    return Preflight(estimate, first_limit(estimate, llm.budget))

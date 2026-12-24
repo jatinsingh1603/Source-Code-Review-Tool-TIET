@@ -151,8 +151,9 @@ def estimate_line(event: "LlmEstimated") -> str:
     )
     noun = "function" if event.functions == 1 else "functions"
     beside = f" and {event.functions} {noun} no rule flagged" if event.functions else ""
+    judges = f", each judged by {event.models} models" if event.models > 1 else ""
     line = (
-        f"LLM estimate for {event.candidates} candidates{beside}: up to {event.requests} "
+        f"LLM estimate for {event.candidates} candidates{beside}{judges}: up to {event.requests} "
         f"requests, {_token_words(event)}, "
         f"{cost}, {_time_words(event.seconds)}"
     )
@@ -250,6 +251,7 @@ def json_fields(event: "Event") -> "dict[str, JsonValue] | None":
             "cost_usd": None if cost is None else cost / 1_000_000,
             "seconds": estimate.seconds,
             "input_basis": estimate.input_basis,
+            "models": estimate.models,
             "limit": estimate.limit,
         }
     elif kind == SCAN_FINISHED:

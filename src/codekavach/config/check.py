@@ -76,11 +76,11 @@ def report_from_error(error: ConfigError, **loader_kwargs: Any) -> ValidationRep
 
 
 def _secret_issues(loaded: LoadedConfig, env: Mapping[str, str] | None) -> list[ConfigIssue]:
-    """Code 012 for the keys of the two chosen providers and each enabled integration's token."""
+    """Code 012 for the keys of the chosen providers and each enabled integration's token."""
     issues: list[ConfigIssue] = []
     root = loaded.project_root
     llm = loaded.settings.llm
-    for name in dict.fromkeys((llm.default_provider, llm.local_provider)):
+    for name in dict.fromkeys((llm.default_provider, llm.local_provider, *llm.consensus_models)):
         provider = llm.providers.get(name) if name is not None else None
         if name is None or provider is None or str(provider.kind) in NO_KEY_KINDS:
             continue

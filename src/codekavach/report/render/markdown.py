@@ -262,6 +262,11 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
                 entry.append(f"- **Possible prompt injection:** {md_prose(v.verdict.injection)}")
             if v.verdict.votes:
                 entry.append(f"- **How the model voted:** {md(v.verdict.votes)}")
+            for judge in v.verdict.judges:
+                who = md(f"{judge.provider} / {judge.model}")
+                entry.append(f"  - {who}: {md(judge.decision)}")
+                if judge.reasoning:
+                    entry.append(f"    {md_prose(judge.reasoning)}")
             if v.verdict.evidence:
                 entry.append(f"- **Evidence check:** {md(v.verdict.evidence)}")
             if v.verdict.needs:

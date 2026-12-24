@@ -433,10 +433,27 @@ export interface LlmVerdict {
     agreement?: number | null;
     tie?: boolean;
     second_look?: "agreed" | "disagreed" | "undecided" | "unsupported" | "unanswered" | null;
+    /** One model calls it vulnerable and another one does not. */
+    disagreement?: boolean;
+    /** Each model with what it decided, when several were asked. */
+    models?: ModelOpinion[];
   } | null;
   remediation_example?: { language?: string; code: string } | null;
   /** What this machine could confirm of the answer; null when the check did not run. */
   check?: EvidenceCheck | null;
+}
+
+export interface ModelOpinion {
+  provider: string;
+  model: string;
+  is_vulnerable: boolean | null;
+  confidence?: number | string | null;
+  samples?: number;
+  second_look?: string | null;
+  /** Why there is no answer (blocked, not_released, failed and so on); null when it answered. */
+  failure?: string | null;
+  reasoning?: string;
+  ledger_seq?: number | null;
 }
 
 export interface EvidenceCheck {
@@ -859,11 +876,20 @@ export interface ProviderSelection {
   };
   /** The model on the client's own network that reviews what may not leave (llm.local_provider). */
   local: LocalReview | null;
+  /** The further models that judge each finding too, and so receive the same payloads (llm.consensus_models). */
+  judges?: Judge[];
   allow_remote: boolean;
   require_zero_retention: boolean;
 }
 
 export type LocalRouting = "by_level" | "local_first";
+
+export interface Judge {
+  provider: string;
+  name: string;
+  model?: string | null;
+  local: boolean;
+}
 
 export interface LocalReview {
   provider: string;

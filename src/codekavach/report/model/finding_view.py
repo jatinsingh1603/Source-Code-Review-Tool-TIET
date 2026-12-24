@@ -345,6 +345,18 @@ _NEED_WORDS: Final = {
 }
 
 
+class JudgeView(KavachModel):
+    """One of several models that judged the finding, in words."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    provider: str
+    model: str
+    decision: str  # what it decided, or why it gave no answer
+    reasoning: str = ""  # empty for the model whose reasoning the verdict shows
+    ledger_seq: int | None = None
+
+
 class VerdictView(KavachModel):
     """The model's review of the finding, restored to real names."""
 
@@ -379,6 +391,13 @@ class VerdictView(KavachModel):
     )
     example_check: str = Field(
         default="", description="What the reporting rule says about the corrected code, in words."
+    )
+
+    judges: tuple[JudgeView, ...] = Field(
+        default=(), description="Each model that judged the finding, when several were asked."
+    )
+    disagreement: bool = Field(
+        default=False, description="One model calls it vulnerable and another one does not."
     )
 
     @property
@@ -720,6 +739,8 @@ def _verdict(finding: Finding) -> VerdictView | None:
         from_cache=review.from_cache,
         context_rounds=review.context_rounds,
         votes=_votes(review.consensus),
+        judges=_judges(review),
+        disagreement=review.consensus is not None and review.consensus.disagreement,
         needs=_needs(review),
         injection=_injection(review),
         evidence=review.check.rationale_text if review.check is not None else "",
@@ -735,6 +756,42 @@ _SECOND_LOOK_WORDS: Final = {
     "unsupported": "a second look repeated the dismissal but cited no line that supports it",
     "unanswered": "a second look was wanted, but a limit or a failed request left it out",
 }
+
+
+_NOT_ANSWERED: Final = {
+    "blocked": "not answered: the egress guard refused the request",
+    "not_released": "not asked: the exposure budget of this provider had no room",
+    "not_asked": "not asked: its adapter or its key is not usable",
+    "over_budget": "not answered: a limit of llm.budget was reached",
+    "refused": "not answered: the model declined",
+    "dry_run": "not asked: nothing was sent",
+}
+
+
+def _judges(review: LLMReviewRef) -> tuple[JudgeView, ...]:
+    """What each of several models decided, and the words of those not shown above."""
+    if review.consensus is None:
+        return ()
+    said = {each.provider: each for each in review.others}
+    words = {True: "vulnerable", False: "not vulnerable", None: "undecided"}
+    found = []
+    for each in review.consensus.models:
+        decision = _NOT_ANSWERED.get(each.failure or "", "no usable answer")
+        if each.answered:
+            decision = words[each.is_vulnerable]
+            if each.is_vulnerable is not None and each.confidence is not None:
+                decision += f", {each.confidence.value} confidence"
+        other = said.get(each.provider)
+        found.append(
+            JudgeView(
+                provider=each.provider,
+                model=each.model,
+                decision=decision,
+                reasoning="" if other is None else mask_text(other.reasoning),
+                ledger_seq=review.ledger_seq if other is None else other.ledger_seq,
+            )
+        )
+    return tuple(found)
 
 
 def _injection(review: LLMReviewRef) -> str:
@@ -755,6 +812,12 @@ def _votes(consensus: ConsensusSummary | None) -> str:
     if consensus is None:
         return ""
     parts: list[str] = []
+    if consensus.models:  # each model is named with what it decided (``_judges``)
+        asked, answered = len(consensus.models), sum(each.answered for each in consensus.models)
+        parts.append(f"{answered} of {asked} models answered")
+        if consensus.disagreement:
+            parts.append("they contradict each other, so a person has to decide")
+        return "; ".join(parts)
     if consensus.samples > 1:
         counts = (
             (consensus.votes_vulnerable, "vulnerable"),

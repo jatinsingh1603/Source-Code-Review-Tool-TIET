@@ -187,6 +187,61 @@ def _local_provider_rules(settings: Settings, out: _Collector) -> None:
         )
 
 
+def _consensus_rules(settings: Settings, out: _Collector) -> None:
+    """Each of ``llm.consensus_models`` may be asked, and has an address that can be reached."""
+    llm = settings.llm
+    for name, provider in llm.panel():
+        said = f"llm.consensus_models names '{name}'"
+        forbidden = (
+            (
+                "allow_command_providers",
+                not llm.permits_command(provider),
+                "runs a command on this machine, but llm.allow_command_providers is false",
+            ),
+            (
+                "allow_remote",
+                provider.is_remote and not llm.allow_remote,
+                "is a remote provider, but llm.allow_remote is false",
+            ),
+            (
+                "require_zero_retention",
+                llm.require_zero_retention and not provider.retains_nothing,
+                "is a hosted provider not declared zero_retention, but "
+                "llm.require_zero_retention is true",
+            ),
+        )
+        refused = next(((key, why) for key, applies, why in forbidden if applies), None)
+        if refused is not None:
+            out.add(
+                ConfigErrorCode.CK_CFG_031,
+                f"llm.{refused[0]}",
+                f"{said}, which {refused[1]}",
+                hint="take it off the list; the other models still review the findings.",
+            )
+            continue
+        if (
+            settings.privacy.level is PrivacyLevel.L0
+            and provider.is_remote
+            and llm.local_review() is None
+        ):
+            out.add(
+                ConfigErrorCode.CK_CFG_032,
+                "privacy.level",
+                f"privacy.level is L0 (nothing leaves) but {said}, a remote provider",
+                hint="take it off the list, or choose a level at which it may be asked.",
+            )
+            continue
+        problem = endpoint_problem(provider, settings.privacy.egress.provider_host_allowlist)
+        if provider.host and problem is not None:
+            out.add(
+                ConfigErrorCode.CK_CFG_034,
+                f"llm.providers.{name}.base_url",
+                f"{said}, which cannot be reached at host {provider.host}: {problem.value}, so "
+                "every request would be blocked",
+                hint=endpoint_hint(problem, name, provider),
+            )
+
+
 def _terms_rules(settings: Settings, out: _Collector) -> None:
     """The operator's provider terms can be used, and name no local-looking intermediary."""
     if settings.llm.provider_terms_file is None:
@@ -217,7 +272,13 @@ def _adapter_rules(settings: Settings, out: _Collector) -> None:
     """The provider a scan would use needs an adapter that the ``[plugins]`` settings let load."""
     if not settings.llm.enabled:
         return
-    selected, provider = settings.llm.selected_provider()
+    for selected, provider in (settings.llm.selected_provider(), *settings.llm.panel()):
+        _adapter_rule(settings, selected, provider, out)
+
+
+def _adapter_rule(
+    settings: Settings, selected: str, provider: ProviderSettings, out: _Collector
+) -> None:
     name, plugins = provider.adapter_name, settings.plugins
     if f"provider:{name}" in plugins.disable:
         out.add(
@@ -520,6 +581,7 @@ def semantic_checks(
     out = _Collector(origins)
     _llm_rules(settings, out)
     _local_provider_rules(settings, out)
+    _consensus_rules(settings, out)
     _terms_rules(settings, out)
     _adapter_rules(settings, out)
     _request_rules(settings, out)

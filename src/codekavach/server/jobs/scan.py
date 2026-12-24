@@ -20,6 +20,7 @@ import json
 import shutil
 import traceback
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
@@ -69,6 +70,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from codekavach.config import LoadedConfig
+    from codekavach.config.models.llm import LLMSettings
     from codekavach.core.pipeline.cancel import CancellationToken
     from codekavach.core.pipeline.events import Event
     from codekavach.server.config import ServerConfig
@@ -228,8 +230,10 @@ def estimate_words(data: dict[str, Any]) -> str:
         int(data.get("output_tokens") or 0),
         basis=data.get("input_basis"),
     )
+    models = int(data.get("models") or 1)
+    judges = f", each judged by {models} models" if models > 1 else ""
     words = (
-        f"Model review of {data.get('candidates')} candidates{beside}: up to "
+        f"Model review of {data.get('candidates')} candidates{beside}{judges}: up to "
         f"{data.get('requests')} requests, {tokens}, "
         f"{priced}, {time_words(data.get('seconds'))}"
     )
@@ -782,20 +786,26 @@ def _floor_words(scan: dict[str, Any], settings: Any) -> str | None:
     provider = settings.llm.providers.get(scan["provider"])
     if provider is None:
         return None
-    floor = settings.privacy.floor_for_tier(provider.effective_trust_tier)
+    asked = [(str(scan["provider"]), provider), *settings.llm.panel()]
+    floors = [(settings.privacy.floor_for_tier(each.effective_trust_tier), name, each)
+              for name, each in asked]  # fmt: skip
+    floor, name, provider = max(floors, key=lambda found: found[0].rank)
     if PrivacyLevel(str(scan["level"])).at_least(floor):
         return None
     tier = str(provider.effective_trust_tier.value)
     return (
-        f"Provider {scan['provider']} ({tier} tier) needs {floor.value} or stricter: "
+        f"Provider {name} ({tier} tier) needs {floor.value} or stricter: "
         f"payloads are prepared at {floor.value}, not {scan['level']}"
     )
 
 
-def _opening_words(scan: dict[str, Any], *, remote: bool, own: str | None = None) -> str:
+def _opening_words(
+    scan: dict[str, Any], *, remote: bool, own: str | None = None, judges: Sequence[str] = ()
+) -> str:
     """The scan log's privacy line; an L0 scan says nothing goes to a model, not "payloads sent".
 
-    ``own`` is the model on the client's own network, which an L0 scan may still ask.
+    ``own`` is the model on the client's own network, which an L0 scan may still ask. ``judges`` are
+    the further providers that receive the payloads.
     """
     if str(scan["level"]) == "L0":
         if own is not None:
@@ -804,7 +814,11 @@ def _opening_words(scan: dict[str, Any], *, remote: bool, own: str | None = None
         return "Privacy level L0; no model review: nothing is sent to a model (local engines only)"
     where = "remote" if remote else "local"
     sent = "sent" if scan["send"] else "recorded only"
-    return f"Privacy level {scan['level']}; provider {scan['provider']} ({where}); payloads {sent}"
+    also = f", judged too by {', '.join(judges)}" if judges else ""
+    return (
+        f"Privacy level {scan['level']}; provider {scan['provider']} ({where}){also}; "
+        f"payloads {sent}"
+    )
 
 
 def _confidence_words(confidence: object) -> str:
@@ -865,6 +879,35 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
         _store(job, outcome, settings, project, paths, progress)
 
 
+def _choose_provider(
+    job: ScanJob, scan: dict[str, Any], llm: "LLMSettings", progress: _Progress
+) -> bool:
+    """Settle who reviews the scan and say so in its log; whether any of them is remote."""
+    remote = leaves = False
+    judges: list[str] = []
+    if llm.enabled:
+        if scan["provider"] == AUTO:  # the row keeps "auto" until the scan is stored
+            scan["provider"], provider = llm.selected_provider()
+        else:
+            if scan["provider"] not in llm.providers:
+                raise ValueError(f"provider {scan['provider']} is not configured on this server")
+            provider = llm.providers[scan["provider"]]
+        # every judge of llm.consensus_models is asked too, so whoever starts the scan agrees to all
+        panel = llm.panel()
+        judges = [name for name, _ in panel]
+        remote = bool(provider.is_remote)
+        leaves = remote or any(each.is_remote for _, each in panel)
+        model = scan["model"] or llm.model or provider.model
+        with job.state.db.transaction() as session:
+            row = session.get(ScanRow, job.scan_id)
+            if row is not None and model and not row.model:
+                row.model = str(model)
+    own = llm.local_review()
+    words = _opening_words(scan, remote=remote, own=own[0] if own else None, judges=judges)
+    progress.log.append("log", {"level": "info", "message": words})
+    return leaves
+
+
 def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     job: ScanJob,
     scan: dict[str, Any],
@@ -894,31 +937,8 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
         overrides = _with_discovery(overrides, paths, list(llm.tasks))
         loaded = load(overrides)
         llm = loaded.settings.llm
-    consent = None
-    remote = False
-    own = llm.local_review()
-    if llm.enabled:
-        if scan["provider"] == AUTO:  # the row keeps "auto" until the scan is stored
-            scan["provider"], provider = llm.selected_provider()
-        else:
-            if scan["provider"] not in llm.providers:
-                raise ValueError(f"provider {scan['provider']} is not configured on this server")
-            provider = llm.providers[scan["provider"]]
-        remote = bool(provider.is_remote)
-        model = scan["model"] or llm.model or provider.model
-        with state.db.transaction() as session:
-            row = session.get(ScanRow, job.scan_id)
-            if row is not None and model and not row.model:
-                row.model = str(model)
-        if remote and scan["send"]:
-            consent = ConsentDecision(granted=True, source="flag")
-    progress.log.append(
-        "log",
-        {
-            "level": "info",
-            "message": _opening_words(scan, remote=remote, own=own[0] if own else None),
-        },
-    )
+    leaves = _choose_provider(job, scan, llm, progress)
+    consent = ConsentDecision(granted=True, source="flag") if leaves and scan["send"] else None
     if floor_words := _floor_words(scan, loaded.settings):
         progress.log.append("log", {"level": "warning", "message": floor_words})
     bus = InMemoryEventBus()

@@ -136,6 +136,13 @@ def test_an_l0_scan_does_not_say_payloads_are_sent() -> None:
     assert l3 == "Privacy level L3; provider mock (local); payloads sent"
 
 
+def test_the_log_names_every_model_that_receives_the_payloads() -> None:
+    scan = {"level": "L3", "provider": "vendor", "send": True}
+    assert _opening_words(scan, remote=True, judges=["lab", "other"]) == (
+        "Privacy level L3; provider vendor (remote), judged too by lab, other; payloads sent"
+    )
+
+
 def test_an_l4_scan_reads_like_any_sending_level() -> None:
     # L4 is delivered (E27-02): its payloads are abstract facts, and they are sent.
     l4 = _opening_words({"level": "L4", "provider": "mock", "send": True}, remote=False)

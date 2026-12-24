@@ -386,8 +386,10 @@ level = "L3"
 # max_retries = 2
 #~ Times an answer that fails to parse or validate is asked again.
 # max_repair_attempts = 1
-#~ Models or samples asked per candidate.
+#~ Answers each model gives about a candidate; the majority decides.
 # consensus = 1
+#~ Up to three more provider ids whose models judge each finding too. Every one of them receives the payload, prepared at the strictest level that any of them needs. Models that contradict each other leave the finding undecided, with every answer shown.
+# consensus_models = []
 #~ What a tied vote means: abstain leaves the finding undecided for a person, keep_candidate keeps it vulnerable with low confidence. The finding is reported either way.
 # consensus_tie = "abstain"
 #~ auto asks once more, from the other side, when the model dismisses a finding of medium or higher severity or a complete taint path, or answers with low confidence. The same payload is sent again, so no further code is disclosed; off never asks.

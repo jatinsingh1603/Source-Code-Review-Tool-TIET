@@ -232,6 +232,7 @@ READ_THROUGH = {
     ("LLMSettings", "review_limit"): "effective_review_limit",
     ("LLMSettings", "default_provider"): "selected_provider",
     ("LLMSettings", "authz_groups"): "authz_room",
+    ("LLMSettings", "consensus_models"): "panel",
     ("ProviderSettings", "zero_retention"): "retains_nothing",
     ("ProviderSettings", "trust_tier"): "effective_trust_tier",
     ("ProviderSettings", "price_input_per_mtok"): "prices",

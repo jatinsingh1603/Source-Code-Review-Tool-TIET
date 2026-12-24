@@ -25,6 +25,12 @@ every candidate, and what the model suggests goes to ``discovery.raw``, never to
 ``authz.payloads`` holds one table of stand-ins per router with routes whose guard is unclear (E17).
 They are asked about last of all, and the answers go to ``authz.raw``.
 
+**Several judges** (``llm.consensus_models``). Each further provider is asked about the findings the
+default one was, after it and through an egress session of its own, so consent, host allow-list,
+guard, exposure budget and ledger apply to it as to any other. It judges only: what a finding means
+and how to fix it is written once, by the default provider. ``review.judged_together`` combines the
+answers when the last provider has given its own; one that could not answer is named on the finding.
+
 **Fail closed (I4).** A request the guard blocks, a transport failure and an answer that is not a
 schema-valid verdict each fail that candidate (``fail_item``) and publish no verdict for it; the
 other candidates go on. ``llm.enabled = false`` publishes an empty list and opens nothing. With
@@ -52,13 +58,13 @@ from codekavach.config.models.llm import (
     ProviderSettings,
     VerifyMode,
 )
+from codekavach.config.validate import OFFLINE_KINDS
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import RouteAnswer
-from codekavach.core.models.enums import TrustTier
 from codekavach.core.models.ids import CandidateId
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer, ReviewHint
-from codekavach.core.notices import ANSWERS_REUSED, answers_reused
+from codekavach.core.notices import ANSWERS_REUSED, Notice, answers_reused, judge_not_asked
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemReviewed, LlmEstimated
@@ -82,6 +88,7 @@ from codekavach.core.store.usage import (
     replace_notice,
     write_usage,
 )
+from codekavach.llm.budget import Estimate, Spent, together
 from codekavach.llm.cache import ResponseCache
 from codekavach.llm.defence.output import (
     OutputRejected,
@@ -90,7 +97,7 @@ from codekavach.llm.defence.output import (
     prompt_shingles,
 )
 from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession
-from codekavach.llm.preflight import preflight
+from codekavach.llm.preflight import first_limit, preflight
 from codekavach.llm.providers.base import (
     OfflineProvider,
     PromptTooLarge,
@@ -113,6 +120,7 @@ from codekavach.llm.review import (
     Reviewer,
     TaskQuota,
     answer_text,
+    judged_together,
     strings_of,
     task_shares,
 )
@@ -127,6 +135,7 @@ _log = get_logger("codekavach.llm.stages")
 SESSION_FACTORY = ("codekavach.privacy.stages", "open_egress_session")
 REVIEW_FACTORY = ("codekavach.privacy.stages", "open_review_session")
 MAX_TIMEOUT_SECONDS: Final = 3600
+JUDGES: Final = "judges"  # the usage of each of ``llm.consensus_models``, in the scan's usage
 
 
 def request_timeout(settings: Settings, provider: ProviderSettings) -> Settings:
@@ -156,7 +165,11 @@ def _cache_state(enabled: bool, *, no_send: bool, fresh_names: bool) -> str:
 
 
 def _open_session(
-    ctx: RunContext, settings: Settings | None = None, *, local: bool = False
+    ctx: RunContext,
+    settings: Settings | None = None,
+    *,
+    local: bool = False,
+    judge: str | None = None,
 ) -> AbstractContextManager[tuple[EgressSession, ContextExpander]]:
     """The egress session and the context expander of this scan, built by the privacy package.
 
@@ -181,12 +194,13 @@ def _open_session(
         stage=ctx.stage or LlmReviewStage.name,
         project_root=ctx.project_root,
         **({"local": True} if local else {}),
+        **({"judge": judge} if judge is not None else {}),
     )
 
 
-def _label_tier(settings: Settings) -> TrustTier:
-    """Whose placeholders every payload of a scan has: they are made once, for both models."""
-    return settings.llm.selected_provider()[1].effective_trust_tier
+def _coarse_labels(settings: Settings) -> bool:
+    """Which placeholders every payload of a scan has: they are made once, for all its models."""
+    return any(map(settings.privacy.redact.coarse_for, settings.llm.recipient_tiers()))
 
 
 LLM_REQUEST_FAILED = "llm_request_failed"
@@ -267,47 +281,96 @@ def seconds_per_request(
     return measured or (float(stated) if stated is not None else None)
 
 
-def _announce_estimate(  # noqa: PLR0917 - what one line of the estimate is made of
-    ctx: RunContext,
-    provider: ProviderSettings,
-    payloads: Sequence[SanitisedPayload],
-    discovery: Sequence[SanitisedPayload] = (),
-    routes: Sequence[SanitisedPayload] = (),
-    pace: float | None = None,
-    workers: int = 1,
-    token_ratio: float | None = None,
-) -> dict[str, object]:
-    """Log and publish what the review is expected to use, before anything is sent."""
-    planned = preflight(payloads, ctx.config, provider, discovery, routes, token_ratio=token_ratio)
-    estimate = planned.estimate
-    cost = estimate.cost_usd
-    at_once = max(1, min(workers, len(payloads) or len(discovery)))
-    seconds = None if pace is None else math.ceil(estimate.requests * pace / at_once)
+@dataclass(frozen=True)
+class _Recipient:
+    """A provider and how this scan uses it."""
+
+    provider_id: str
+    settings: ProviderSettings
+    model: str | None  # overrides the entry's own
+    local: bool = False  # ``llm.local_provider``
+    judge: bool = False  # one of ``llm.consensus_models``
+
+    @property
+    def model_name(self) -> str:
+        """The model that is asked, as the settings name it."""
+        return self.model or self.settings.model or ""
+
+
+@dataclass(frozen=True)
+class _Work:
+    """What one provider is asked about, in order."""
+
+    payloads: Sequence[SanitisedPayload]
+    discovery: Sequence[SanitisedPayload] = ()
+    routes: Sequence[SanitisedPayload] = ()
+    # Findings another model saw first: the privacy layer counts each as disclosed to this provider
+    # when it lets it go on, and may refuse.
+    second: frozenset[str] = frozenset()
+
+
+def _estimate(
+    ctx: RunContext, plan: Sequence[tuple[_Recipient, _Work]]
+) -> dict[str, object] | None:
+    """Log and publish what asking these providers is expected to use, before anything is sent.
+
+    They are asked one after the other. ``None`` when every one of them answers offline.
+    """
+    estimates: list[Estimate] = []
+    at_once, seconds = 1, 0.0
+    paced = True
+    for to, work in plan:
+        if to.settings.kind in OFFLINE_KINDS:
+            continue
+        name, model = to.provider_id, to.model_name
+        estimate = preflight(
+            work.payloads,
+            ctx.config,
+            to.settings,
+            work.discovery,
+            work.routes,
+            token_ratio=read_token_ratio(cast("Path", ctx.state_dir), name, model),
+            votes_only=to.judge,
+        ).estimate
+        estimates.append(estimate)
+        pace = seconds_per_request(ctx.state_dir, name, to.settings, model)
+        workers = concurrency(to.settings, offline=False)
+        here = max(1, min(workers, len(work.payloads) or len(work.discovery)))
+        at_once = max(at_once, here)
+        paced = paced and pace is not None
+        seconds += estimate.requests * (pace or 0.0) / here
+    if not estimates:
+        return None
+    whole, (_, first) = together(estimates), plan[0]
+    limit = first_limit(whole, ctx.config.llm.budget)
+    cost = whole.cost_usd
     figures: dict[str, object] = {
-        "requests": estimate.requests,
-        "input_tokens": estimate.input_tokens,
-        "output_tokens": estimate.output_tokens,
+        "requests": whole.requests,
+        "input_tokens": whole.input_tokens,
+        "output_tokens": whole.output_tokens,
         "cost_usd": None if cost is None else round(cost, 6),
-        "seconds": seconds,
-        "input_basis": estimate.input_basis,
+        "seconds": math.ceil(seconds) if paced else None,
+        "input_basis": whole.input_basis,
         "at_once": at_once,
-        "limit": planned.limit,
+        "limit": limit,
+        "models": len(plan),
     }
-    _log.info("llm_preflight_estimate", summary=estimate.describe(), **figures)
+    _log.info("llm_preflight_estimate", summary=whole.describe(), **figures)
     if ctx.stage is not None:
         ctx.events.publish(
             LlmEstimated(
                 scan_id=ctx.scan_id,
                 stage=ctx.stage,
-                candidates=len(payloads),
-                functions=len(discovery),
-                requests=estimate.requests,
-                input_tokens=estimate.input_tokens,
-                output_tokens=estimate.output_tokens,
+                candidates=len(first.payloads),
+                functions=len(first.discovery),
+                requests=whole.requests,
+                input_tokens=whole.input_tokens,
+                output_tokens=whole.output_tokens,
                 cost_microusd=None if cost is None else round(cost * 1_000_000),
-                seconds=seconds,
-                input_basis=estimate.input_basis,
-                limit=planned.limit,
+                seconds=math.ceil(seconds) if paced else None,
+                input_basis=whole.input_basis,
+                limit=limit,
+                models=len(plan),
             )
         )
     return figures
@@ -508,7 +571,7 @@ class LlmReviewStage:
                 raise RuntimeError("findings are routed to a local model that is not configured")
             here = _review(
                 ctx,
-                _Recipient(*own, model=None, local=True),
+                (mine := _Recipient(*own, model=None, local=True)),
                 _Work(sorted_.local),
                 hints,
                 lambda item, outcome: (
@@ -516,6 +579,7 @@ class LlmReviewStage:
                     if item in sorted_.may_go_on and undecided(outcome)
                     else settled.take(item, outcome, local=True)
                 ),
+                estimate=_estimate(ctx, [(mine, _Work(sorted_.local))]),
             )
         first = here.outcomes if here is not None else {}
         again = tuple(
@@ -534,41 +598,15 @@ class LlmReviewStage:
                 settled.take(item, outcome)
 
         there: _Reviewed | None = None
+        judges: list[_Reviewed] = []
         if asked or discovery or routes:
-            there = _review(
-                ctx,
-                _Recipient(*llm.selected_provider(), model=llm.model),
-                _Work(asked, discovery, routes, frozenset(first)),
-                hints,
-                settle,
-            )
+            work = _Work(asked, discovery, routes, frozenset(first))
+            there, judges = _ask(ctx, work, hints, settle)
         ctx.emit_progress(len(payloads), len(payloads), "candidates")
-        _record_usage(ctx.state_dir, str(ctx.scan_id), here, there)
+        _record_usage(ctx.state_dir, str(ctx.scan_id), here, there, judges)
         ctx.artefacts.put(keys.VERDICTS_RAW, settled.in_order(payloads))
         ctx.artefacts.put(keys.DISCOVERY_RAW, there.suggested if there else [])
         ctx.artefacts.put(keys.AUTHZ_RAW, there.routers if there else [])
-
-
-@dataclass(frozen=True)
-class _Recipient:
-    """A provider and how this scan uses it."""
-
-    provider_id: str
-    settings: ProviderSettings
-    model: str | None  # overrides the entry's own
-    local: bool = False  # ``llm.local_provider``
-
-
-@dataclass(frozen=True)
-class _Work:
-    """What one provider is asked about, in order."""
-
-    payloads: Sequence[SanitisedPayload]
-    discovery: Sequence[SanitisedPayload] = ()
-    routes: Sequence[SanitisedPayload] = ()
-    # Findings the local model saw first: the privacy layer counts each as disclosed when it lets
-    # it go on, and may refuse.
-    second: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -602,6 +640,7 @@ class _Settled:
                 exploit_preconditions=outcome.preconditions,
                 discovered=outcome.discovered,
                 consensus=outcome.consensus,
+                others=outcome.others,
             )
             _announce(self._ctx, item, outcome, self._done, self._total)
         elif local and outcome.failure == "failed":
@@ -617,16 +656,22 @@ class _Settled:
 
 
 def _record_usage(
-    state_dir: Path, scan_id: str, here: _Reviewed | None, there: _Reviewed | None
+    state_dir: Path,
+    scan_id: str,
+    here: _Reviewed | None,
+    there: _Reviewed | None,
+    judges: Sequence[_Reviewed] = (),
 ) -> None:
-    """Keep the default provider's figures, with those of the local model beside them."""
+    """Keep the default provider's figures, with those of the other models beside them."""
     main = there or here
     if main is None:
         return
     usage = main.usage if here is None else {**main.usage, "on_site": here.usage}
+    if judges:
+        usage = {**usage, JUDGES: [each.usage for each in judges]}
     _write_usage(state_dir, scan_id, usage, main.managed)
-    if here is not None and here is not main:
-        _keep_notices(state_dir, scan_id, here.managed)
+    for other in (*(() if here is None or here is main else (here,)), *judges):
+        _keep_notices(state_dir, scan_id, other.managed)
 
 
 def _review(  # noqa: PLR0915 - one linear sequence of steps
@@ -635,10 +680,17 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
     work: _Work,
     hints: Mapping[str, ReviewHint],
     settle: Callable[[str, Outcome], None],
+    *,
+    estimate: Mapping[str, object] | None = None,
+    before: Sequence[Mapping[str, object]] = (),
+    one_of_several: bool = False,
 ) -> _Reviewed:
     """Ask one provider about ``work`` through an egress session of its own.
 
-    ``settle`` is called with each finding's outcome in the order of the payloads.
+    ``settle`` is called with each finding's outcome in the order of the payloads. ``estimate`` is
+    what was announced for it, and ``before`` what other providers used of the same limits.
+    When it is ``one_of_several`` an error with one finding is an answer that is missing, and the
+    finding still gets those of the others.
     """
     if ctx.state_dir is None:
         raise RuntimeError("llm-review needs the state directory of the ledger")
@@ -652,17 +704,10 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
     )
     offline = isinstance(provider, OfflineProvider)
     workers = concurrency(provider_settings, offline=offline)
-    estimate = None
-    if not offline:
-        model = to.model or provider_settings.model or ""
-        pace = seconds_per_request(ctx.state_dir, to.provider_id, provider_settings, model)
-        ratio = read_token_ratio(ctx.state_dir, to.provider_id, model)
-        estimate = _announce_estimate(
-            ctx, provider_settings, payloads, work.discovery, work.routes, pace, workers, ratio
-        )
     outcomes: dict[str, Outcome] = {}
     configured = request_timeout(ctx.config, provider_settings)
-    with _open_session(ctx, configured, local=to.local) as opened:
+    judge = to.provider_id if to.judge else None
+    with _open_session(ctx, configured, local=to.local, judge=judge) as opened:
         egress, expand = opened
         _separate_cache(provider, egress)
         # E22-03: the response cache, the scan budget and retries wrap the egress session
@@ -686,15 +731,14 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
             else None,
             max_retries=llm.max_retries,
             state_dir=ctx.state_dir,
-            labels="coarse"
-            if ctx.config.privacy.redact.coarse_for(_label_tier(ctx.config))
-            else "exact",
+            labels="coarse" if _coarse_labels(ctx.config) else "exact",
             before_send=ctx.check_cancelled,
             sleep=ctx.cancellation.wait,  # an interrupt ends a pause before a retry
         )
+        managed.budget.before = Spent.of(before)
         session = cast("EgressSession", managed)
 
-        combined = llm.combined_review(provider_settings)
+        combined = not to.judge and llm.combined_review(provider_settings)
         # one defence for every reviewer, so a leaked canary stops all of them (E24-01)
         defence = ReviewDefence(
             canary=llm.defence.canary,
@@ -710,7 +754,9 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
             return Reviewer(
                 provider,
                 session,
-                tasks=frozenset(task.value for task in llm.tasks) | {"triage"},
+                tasks=frozenset({"triage"})
+                if to.judge
+                else frozenset(task.value for task in llm.tasks) | {"triage"},
                 consensus=llm.consensus,
                 wait_seconds=float(llm.timeout_seconds),
                 build_task=lambda name: build_task(
@@ -752,7 +798,13 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
                 for payload, future in zip(payloads, futures, strict=True):
                     item = str(payload.candidate_id)
                     with guard_item(ctx, item, ITEM_EXCEPTION):
-                        outcome = outcomes[item] = future.result()
+                        if one_of_several:
+                            outcome = Outcome(failure="failed")
+                            with guard_extra(lambda: _log.info("llm_judge_failed")):
+                                outcome = future.result()
+                        else:
+                            outcome = future.result()
+                        outcomes[item] = outcome
                         settle(item, outcome)
             finally:
                 for future in futures:
@@ -781,14 +833,70 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
     )
     usage: dict[str, object] = {
         "provider": provider.id,
+        "model": to.model_name,
         "retries": managed.retries,
         "adjusted": managed.adjusted,
         "over_budget": counts.over_budget,
         "follow_ups_over_budget": counts.follow_ups_over_budget,
-        "estimate": estimate,
+        **({} if to.judge else {"estimate": estimate}),
         **managed.budget.summary(),
     }
     return _Reviewed(outcomes, suggested, routers, usage, managed)
+
+
+def _ask(
+    ctx: RunContext,
+    work: _Work,
+    hints: Mapping[str, ReviewHint],
+    settle: Callable[[str, Outcome], None],
+) -> tuple[_Reviewed, list[_Reviewed]]:
+    """Ask the default provider about ``work`` and each of ``llm.consensus_models`` to judge it.
+
+    With further judges a finding is settled when the last of them has been asked about it.
+    """
+    llm = ctx.config.llm
+    default = _Recipient(*llm.selected_provider(), model=llm.model)
+    # Every judge is asked about the same findings; its session releases each one to it.
+    asked = work.payloads
+    everything = frozenset(str(payload.candidate_id) for payload in asked)
+    panel = [
+        (_Recipient(*each, model=None, judge=True), _Work(asked, second=everything))
+        for each in (llm.panel() if asked else ())
+    ]
+    estimate = _estimate(ctx, [(default, work), *panel])
+    if not panel:
+        return _review(ctx, default, work, hints, settle, estimate=estimate), []
+    answers: dict[str, list[tuple[str, str, Outcome]]] = {}
+
+    def gather(to: _Recipient) -> Callable[[str, Outcome], None]:
+        def take(item: str, outcome: Outcome) -> None:
+            answers.setdefault(item, []).append((to.provider_id, to.model_name, outcome))
+            if to is panel[-1][0]:
+                settle(item, judged_together(answers[item]))
+
+        return take
+
+    main = _review(
+        ctx, default, work, hints, gather(default), estimate=estimate, one_of_several=True
+    )
+    judges: list[_Reviewed] = []
+    unusable: list[Notice] = []
+    for judge, share in panel:
+        before = [main.usage, *(each.usage for each in judges)]
+        take = gather(judge)
+        try:
+            judges.append(
+                _review(ctx, judge, share, hints, take, before=before, one_of_several=True)
+            )
+        except ProviderError as error:  # its adapter cannot be built: no request was made
+            _log.warning("llm_judge_not_asked", provider=judge.provider_id, reason=error.reason)
+            unusable.append(judge_not_asked(judge.provider_id))
+            for item in (str(payload.candidate_id) for payload in asked):
+                if all(name != judge.provider_id for name, *_ in answers.get(item, ())):
+                    take(item, Outcome(failure="not_asked"))
+    if ctx.state_dir is not None and unusable:
+        add_notices(ctx.state_dir, str(ctx.scan_id), unusable)
+    return main, judges
 
 
 SUMMARY_NOT_SENT = "summary_not_sent"  # dry run, or the request was never answered
@@ -869,7 +977,9 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
             state_dir=state_dir,
         )
         if within_scan:
-            managed.budget.resume(read_usage(state_dir, scan_id))
+            used = read_usage(state_dir, scan_id)
+            managed.budget.resume(used)
+            managed.budget.before = Spent.of(used.get(JUDGES) or ())
         try:
             request = provider.prepare(task, payload)
         except PromptTooLarge:

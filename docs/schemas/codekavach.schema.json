@@ -1467,11 +1467,22 @@
         },
         "consensus": {
           "default": 1,
-          "description": "Models or samples asked per candidate.",
+          "description": "Answers each model gives about a candidate; the majority decides.",
           "maximum": 5,
           "minimum": 1,
           "title": "Consensus",
           "type": "integer"
+        },
+        "consensus_models": {
+          "default": [],
+          "description": "Up to three more provider ids whose models judge each finding too. Every one of them receives the payload, prepared at the strictest level that any of them needs. Models that contradict each other leave the finding undecided, with every answer shown.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Consensus Models",
+          "type": "array",
+          "x-ck-restricted": true
         },
         "consensus_tie": {
           "default": "abstain",

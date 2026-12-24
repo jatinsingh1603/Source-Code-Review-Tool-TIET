@@ -339,6 +339,38 @@ The address must be loopback, or private and on the allow-list. A command and an
 
 `codekavach privacy explain <file>` says which model reviews a file, and `codekavach doctor` probes both. In the JSON of a scan, `data.provider.on_site` names the local model and `data.llm_usage.on_site` holds its figures. The summary of the scan and the privacy attestation count what stayed on your network and what was sent apart.
 
+### Several models judging each finding
+
+By default one model reviews a finding. You can name up to three further providers that judge it too:
+
+```toml
+[llm]
+default_provider = "anthropic"
+consensus_models = ["lab"]      # entries below; each needs a model of its own
+
+[llm.providers.lab]
+kind = "openai-compatible"
+model = "qwen2.5-coder-32b"
+base_url = "https://gpu.example.org/v1"
+trust_tier = "private"
+
+[privacy.egress]
+provider_host_allowlist = ["gpu.example.org"]
+```
+
+**Every provider on the list receives the same sanitised payload.** So each remote one needs your consent, and has its own ledger entries and exposure budget. The payload is prepared at the strictest level that any of them requires. The privacy attestation states how many providers received each payload.
+
+- When the models agree, that is the verdict, with the lowest confidence of those that decided.
+- When one says vulnerable and another one not vulnerable, the finding is undecided and a person has to look. No model outranks another. The report and the finding page show what each one said.
+- A finding counts as not vulnerable only when every model that answered says so. It stays in the report either way.
+- When a model does not answer, the others still judge, and the finding says which one is missing and why.
+- `llm.consensus` sets how many answers each model gives. `llm.budget` limits the scan as a whole, so allow for the extra requests.
+- Only the default provider writes the impact and the remediation, and looks for flaws that no rule found.
+- At level L0 no hosted provider is asked, so a list with one in it is refused there. Findings that go to `llm.local_provider` only are shown to nobody else.
+- In the JSON of a scan, `data.provider.judges` names the further models and `data.llm_usage.judges` holds the figures of each.
+
+This is a setting of your own configuration, not of the project's. On a server, set `CODEKAVACH_LLM__CONSENSUS_MODELS` in its environment; the scan form then names every model that receives code. The reasons are in [ADR-0046](../adr/0046-several-models-judge-the-same-finding.md).
+
 ### A provider that is a command
 
 Kind `cli-bridge` runs a program on your machine and takes its answer from what it prints. Use it when a model can be reached only through a command line tool.

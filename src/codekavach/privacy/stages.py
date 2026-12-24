@@ -68,6 +68,11 @@ nobody else, and with ``llm.routing = local_first`` one at L1 to L3 is shown to 
 (``codekavach.privacy.routing``). Each recipient has its own budget and its own record of what it
 was shown. Without the setting nothing here changes: an L0 finding gets no payload.
 
+**Several judges.** With ``llm.consensus_models`` one payload goes to several providers. It is
+prepared once, for the strictest of their trust tiers, and with coarse labels when any of them may
+have no others. It counts as shown to one of them when the review stage is about to ask it
+(``ContextService.share``), against the budget of that provider.
+
 **Routes (E17).** With the ``authz`` task on, routers with a route whose guard the analysis could
 not verify follow after everything else: one table of stand-ins and fixed words per router
 (``privacy.route_map``), at level L4 whatever the level of the scan. No code leaves with it.
@@ -86,7 +91,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import Any, Final
-from weakref import WeakValueDictionary
+from weakref import WeakValueDictionary, finalize
 
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
@@ -131,7 +136,13 @@ from codekavach.parsing.imports import php_namespaces
 from codekavach.parsing.models import ParsedFile
 from codekavach.parsing.symbols import SymbolsArtefact
 from codekavach.privacy import route_map
-from codekavach.privacy.context import ContextService, Publish, on_site_rows, policy_view
+from codekavach.privacy.context import (
+    ContextService,
+    Publish,
+    on_site_rows,
+    panel_rows,
+    policy_view,
+)
 from codekavach.privacy.detect.build import DetectorSet, build_detectors, run_external
 from codekavach.privacy.egress.aggregation import (
     ACCOUNT_FILE,
@@ -550,18 +561,21 @@ _ANSWER_SCOPES: dict[str, str] = {}
 
 @dataclass(frozen=True, slots=True)
 class _OnSite:
-    """What the session of the client's own model needs besides what every session gets."""
+    """What the session of ``llm.local_provider`` or of one of ``llm.consensus_models`` needs."""
 
     desk: Desk
     detectors: DetectorSet
     policies: dict[str, tuple[str, str]]
     scope: str | None
+    withheld: frozenset[str] = frozenset()  # findings this provider may not see
 
 
 # The local model's half of a scan with ``llm.local_provider``, handed over the same way, and the
 # findings nobody but that model may see: the session of any other provider refuses them.
 _LOCAL_DESKS: dict[str, _OnSite] = {}
 _ON_SITE: dict[str, frozenset[str]] = {}
+# The same for each provider of ``llm.consensus_models``, by its id.
+_PANEL: dict[str, dict[str, _OnSite]] = {}
 # The context service of each running scan. It refers to the parsed repository, so it lives only as
 # long as the scan's own artefact store holds it (``privacy.context``, never written to disk).
 _SERVICES: WeakValueDictionary[str, ContextService] = WeakValueDictionary()
@@ -579,6 +593,7 @@ def _open(
     dry_run: bool,
     project_root: Path | None,
     local: bool = False,
+    judge: str | None = None,
 ) -> Iterator[tuple[EgressSession, Vault]]:
     """The scan's vault and an ``EgressSession`` over it, closed together.
 
@@ -588,11 +603,12 @@ def _open(
     run time and receives only the session, which has no way to read a mapping record.
 
     ``local`` opens the session of ``llm.local_provider``. It sends to that provider only, and the
-    other one refuses every finding that is to stay on the client's network.
+    other one refuses every finding that is to stay on the client's network. ``judge`` opens the
+    session of one of ``llm.consensus_models``, which sends to that provider only.
     """
     service = _SERVICES.get(scan_id)
-    if local:
-        handed = _LOCAL_DESKS.pop(scan_id)
+    if local or judge is not None:
+        handed = _LOCAL_DESKS.pop(scan_id) if judge is None else _PANEL[scan_id].pop(judge)
         given: dict[str, Any] = {
             "disclosure": handed.desk.disclosure,
             "policy": handed.policies,
@@ -600,6 +616,7 @@ def _open(
             "detectors": handed.detectors,
             "answer_scope": handed.scope,
             "only_provider": handed.desk.provider_id,
+            "on_site": handed.withheld,
         }
     else:
         given = {
@@ -668,6 +685,7 @@ def open_review_session(
     stage: str = "llm-review",
     project_root: Path | None = None,
     local: bool = False,
+    judge: str | None = None,
 ) -> Iterator[tuple[EgressSession, Expander]]:
     """The egress session of a scan and the callable that answers its context requests.
 
@@ -676,7 +694,9 @@ def open_review_session(
     here, in the one package that may hold both. Asked for nothing, it returns the payload itself
     when a finding the local model could not decide may now go to the default provider.
 
-    ``local`` opens the session of ``llm.local_provider`` for the findings routed to it.
+    ``local`` opens the session of ``llm.local_provider`` for the findings routed to it, ``judge``
+    that of a provider of ``llm.consensus_models``: asked for nothing, the callable then counts the
+    payload as shown to that provider and returns it, or ``None`` when its budget has no room.
 
     Raises:
         RuntimeError: the context loop is on and the prepare stage of this scan left no service.
@@ -693,6 +713,7 @@ def open_review_session(
         dry_run=dry_run,
         project_root=project_root,
         local=local,
+        judge=judge,
     ) as (session, vault):
         symbols = RestoreEngine(vault, scan_id=scan_id)
 
@@ -702,6 +723,8 @@ def open_review_session(
             if service is None:
                 return None
             if not requests:
+                if judge is not None:
+                    return service.share(payload, judge)
                 return None if local else service.release(payload)
             return service.expand(
                 payload,
@@ -711,6 +734,7 @@ def open_review_session(
                 publish=publish,
                 stage=stage,
                 local=local,
+                judge=judge,
             )
 
         yield session, expand
@@ -818,7 +842,8 @@ class PrivacyPrepareStage:
         )
         decisions: list[PolicyDecisionRow] = []
         _, provider = ctx.config.llm.selected_provider()
-        tier = provider.effective_trust_tier
+        tiers = ctx.config.llm.recipient_tiers()
+        tier = policy.governing_tier(tiers)
         index = ParseIndex(
             files=files,
             ast=ast,  # type: ignore[arg-type]
@@ -831,6 +856,7 @@ class PrivacyPrepareStage:
         provider_id, _ = ctx.config.llm.selected_provider()
         desk = Desk.of(provider_id, provider, ctx.config, index)
         disclosure = desk.disclosure
+        panel = [Desk.of(*each, ctx.config, index) for each in ctx.config.llm.panel()]
         own = ctx.config.llm.local_review()
         local = None if own is None else Desk.of(*own, ctx.config, index)
         counted_files, counted_symbols, counted_lines = index.exposure_inventory()
@@ -901,7 +927,7 @@ class PrivacyPrepareStage:
                 engine=engine,
                 salt=ctx.scan_salt,
                 scan_id=str(ctx.scan_id),
-                coarse=privacy.redact.coarse_for(tier),
+                coarse=any(privacy.redact.coarse_for(each) for each in tiers),
                 index=index,
             )
             resolved = []
@@ -1098,6 +1124,12 @@ class PrivacyPrepareStage:
             _LOCAL_DESKS[ctx.scan_id] = _OnSite(local, detectors, policies, scope)
         if on_site_ids:
             _ON_SITE[ctx.scan_id] = on_site_ids
+        if panel:
+            scope = _ANSWER_SCOPES.get(ctx.scan_id)
+            _PANEL[ctx.scan_id] = {
+                each.provider_id: _OnSite(each, detectors, policies, scope, on_site_ids)
+                for each in panel
+            }
         exposure = account.attestation_rows(provider_id, ctx.scan_id)
         # what one recipient could link; a payload that stays on the client's network is not of them
         may_leave = [each for each in payloads if str(each.candidate_id) not in on_site_ids]
@@ -1116,6 +1148,7 @@ class PrivacyPrepareStage:
             *detectors.rows(),
         )
         rows = (*rows, *(() if local is None else on_site_rows(local, len(on_site_ids))))
+        rows = (*rows, *(row for each in panel for row in panel_rows(each)))
         unperturbed = _not_perturbed(ctx, [*payloads, *extra.payloads], [*slices, *extra.slices])
         rows = (*rows, *unperturbed)
         rows = (*rows, *(extra.rows() if ctx.config.llm.discovers else ()))
@@ -1139,11 +1172,14 @@ class PrivacyPrepareStage:
             rows=rows,
             protected_values=_values(protection),
             local=local,
+            panel=panel,
             on_site=on_site_ids,
             first=[key for key, each in routes_of.items() if each.route == "local_first"],
             release_limit=limit,
         )
         _SERVICES[ctx.scan_id] = service
+        if panel:  # a judge that was never asked leaves nothing behind when the scan is over
+            finalize(service, _PANEL.pop, ctx.scan_id, None)
         ctx.artefacts.put(keys.CONTEXT_SERVICE, service, persist=False)
         ctx.artefacts.put(keys.DISCLOSURE, DisclosureRows(rows=rows))
         ctx.artefacts.put(keys.POLICY_DECISIONS, decisions)

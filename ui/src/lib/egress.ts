@@ -1,12 +1,16 @@
-import type { LocalReview, PrivacyLevel, ProviderInfo } from "@/api/types";
+import type { Judge, LocalReview, PrivacyLevel, ProviderInfo } from "@/api/types";
 
 /** What a person must read before code leaves at L1. The command line says the same sentence
  *  (L1_SENDS_TERMS in src/codekavach/core/notices.py; a repository test compares them). */
 export const L1_SENDS_TERMS =
   "At L1 your code is sent with its own names, comments and text, and a business term is hidden only when it is listed or was recognised: expect every other business term to reach the provider.";
 
+function listed(names: string[]): string {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
 /** Plain-language summary of what leaves at a level, for a provider. */
-export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | undefined, send: boolean, own?: LocalReview | null): {
+export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | undefined, send: boolean, own?: LocalReview | null, judges: Judge[] = []): {
   tone: "success" | "info" | "warning";
   title: string;
   body: string;
@@ -33,25 +37,29 @@ export function egressSummary(level: PrivacyLevel, provider: ProviderInfo | unde
     L1: `At level L1 CodeKavach sends whole files, with secrets and personal data replaced by typed placeholders. ${L1_SENDS_TERMS} Use this level only with a model you trust with your code.`,
   };
   const what = base[level];
+  // Every judge gets the payloads too. The selected provider may be one of them, and is asked once.
+  const others = judges.filter((each) => each.provider !== provider?.id);
+  const remote = [...(provider && !provider.local ? [provider.name] : []), ...others.filter((each) => !each.local).map((each) => each.name)];
+  const also = others.length ? ` Each finding is judged by ${others.length + 1} models: ${listed([provider?.name ?? "the selected provider", ...others.map((each) => each.name)])}. Every one of them receives the same payload.` : "";
   if (!send) {
     return {
       tone: "success",
       title: "Payloads are prepared but not sent",
-      body: `${what} With no-send, these payloads are built and recorded in the ledger so you can inspect them, but no request is made to ${provider?.name ?? "the provider"}. Use this to review exactly what would be disclosed before allowing egress.`,
+      body: `${what} With no-send, these payloads are built and recorded in the ledger so you can inspect them, but no request is made to ${others.length ? "any of the models" : (provider?.name ?? "the provider")}. Use this to review exactly what would be disclosed before allowing egress.`,
     };
   }
-  if (provider?.local) {
+  if (provider?.local && remote.length === 0) {
     return {
       tone: "success",
-      title: `Sent only to a local model (${provider.name})`,
-      body: `${what} ${provider.kind === "mock" || provider.id === "mock" ? "The Mock provider answers on this machine, so nothing is transmitted: the ledger records what would have been sent." : "These payloads go to a model running on this machine or network; nothing is sent to a third party. The ledger still records every local call so the review remains auditable."}`,
+      title: others.length ? "Sent only to models on your network" : `Sent only to a local model (${provider.name})`,
+      body: `${what}${also} ${provider.kind === "mock" || provider.id === "mock" ? "The Mock provider answers on this machine, so nothing is transmitted: the ledger records what would have been sent." : "These payloads go to a model running on this machine or network; nothing is sent to a third party. The ledger still records every local call so the review remains auditable."}`,
     };
   }
   const tone: "info" | "warning" = level === "L1" || level === "L2" ? "warning" : "info";
   return {
     tone,
-    title: `Sanitised payloads are sent to ${provider?.name ?? "the selected provider"}`,
-    body: `${what} What is sent is recorded in the hash-chained ledger and can be read afterwards in the Privacy Centre.`,
+    title: `Sanitised payloads are sent to ${remote.length ? listed(remote) : "the selected provider"}`,
+    body: `${what}${also} What is sent is recorded in the hash-chained ledger and can be read afterwards in the Privacy Centre.`,
     remains:
       level === "L1"
         ? "Still visible to the provider: your source code apart from the redacted values, including internal names, comments and unlisted business terms."

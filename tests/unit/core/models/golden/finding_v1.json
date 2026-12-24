@@ -129,6 +129,7 @@
         "confidence": "high",
         "reasoning": "owner flows into cur.execute through string concatenation.",
         "consensus": null,
+        "others": [],
         "exploit_preconditions": [],
         "missing_facts": [],
         "context_requests": [],

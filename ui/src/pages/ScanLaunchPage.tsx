@@ -20,7 +20,8 @@ export default function ScanLaunchPage() {
   const { projects, setCurrentId } = useCurrentProject();
   const providers = useProviders();
   const settings = useSettings();
-  const own = useProviderSelection().data?.local;
+  const selection = useProviderSelection().data;
+  const own = selection?.local;
   const start = useStartScan();
   const test = useTestProvider();
   const toast = useToast();
@@ -72,7 +73,7 @@ export default function ScanLaunchPage() {
   }, [project.data?.id, setCurrentId]);
 
   const floorBlocked = !!provider?.min_level && level !== "L0" && !atLeastAsStrict(level, provider.min_level);
-  const summary = egressSummary(level, provider, !dryRun, own);
+  const summary = egressSummary(level, provider, !dryRun, own, selection?.judges);
   const configuredLimit = provider?.review_limit ?? 0;
 
   const lastFull = sortScans(scansQ.data ?? []).find(isFullScan);

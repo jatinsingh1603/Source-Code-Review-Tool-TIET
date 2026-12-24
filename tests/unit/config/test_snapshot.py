@@ -144,6 +144,7 @@ EXTRA_CANDIDATES: dict[str, list[Any]] = {
     "privacy.vault.kms.host_allowlist": [["kms.example.test"]],
     "llm.default_provider": ["mock"],
     "llm.local_provider": ["mock"],
+    "llm.consensus_models": [["mock"]],
     "engines.enabled": [["semgrep"]],
     "engines.disabled": [["semgrep"]],
     "ingest.legacy_encoding": ["latin-1"],

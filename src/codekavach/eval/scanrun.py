@@ -149,7 +149,8 @@ def _overrides(
 ) -> dict[str, Any]:
     arm: dict[str, Any] = {
         # Always explicit: with a user configuration, ``auto`` could pick a hosted provider.
-        "llm": {"enabled": llm, "default_provider": provider},
+        # An arm measures one provider, and only that one was agreed to: nobody judges beside it.
+        "llm": {"enabled": llm, "default_provider": provider, "consensus_models": []},
         "project": {"state_dir": ".codekavach"},
         "reporting": {"output_dir": "codekavach-report"},
     }

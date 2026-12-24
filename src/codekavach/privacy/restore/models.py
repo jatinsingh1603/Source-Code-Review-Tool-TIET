@@ -15,7 +15,7 @@ from typing import ClassVar, Literal
 
 from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.enums import Confidence, ContextKind
-from codekavach.core.models.finding import ModelDiscovery
+from codekavach.core.models.finding import ModelDiscovery, ModelReading
 from codekavach.core.models.ids import CandidateIdField
 from codekavach.core.models.location import Location
 from codekavach.core.models.taxonomy import CweId
@@ -129,6 +129,8 @@ class RestoredVerdict(KavachModel):
     provenance: ReviewProvenance | None = None
     # How the answers voted; ``is_vulnerable`` above is what they decided together.
     consensus: ConsensusSummary | None = None
+    # What the other models said, when several judged the finding.
+    others: tuple[ModelReading, ...] = ()
     cited_locations: tuple[Location, ...] = ()
     # Issues the discover task suggested, each restored to a real line; reported apart (E23-02).
     discovered: tuple[ModelDiscovery, ...] = ()

@@ -322,6 +322,18 @@ class ReviewHint(KavachModel):
 
 
 MAX_SAMPLES = 6  # llm.consensus allows five, and one second look may follow
+MAX_MODELS = 4  # the selected provider and up to three of llm.consensus_models
+
+# The two names below come from the configuration. Neither may hold a blank, so a record of votes
+# has no room for a sentence or a line of code (invariant I2).
+PROVIDER_ID = r"^[a-z][a-z0-9_]{0,31}$"
+MODEL_WORD = r"^[!-~]{0,128}$"
+
+
+def model_word(name: str) -> str:
+    """``name`` as a record of votes holds it: printable ASCII without blanks."""
+    return re.sub(r"[^!-~]+", "_", name)[:128]
+
 
 SecondLook = Literal["agreed", "disagreed", "undecided", "unsupported", "unanswered"]
 
@@ -336,19 +348,51 @@ class SampleVote(KavachModel):
     role: Literal["sample", "second_look"] = "sample"
     ledger_seq: int | None = Field(default=None, ge=0)
     from_cache: bool = False
+    provider: str | None = Field(
+        default=None,
+        pattern=PROVIDER_ID,
+        description="Who answered, when several models were asked.",
+    )
+    model: str | None = Field(default=None, pattern=MODEL_WORD)
+
+
+class ModelOpinion(KavachModel):
+    """What one of several models decided about a candidate, or why it gave no answer."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
+
+    provider: str = Field(pattern=PROVIDER_ID)
+    model: str = Field(default="", pattern=MODEL_WORD)
+    is_vulnerable: bool | None = Field(
+        default=None,
+        description="What its own answers decided together; null when undecided or not answered.",
+    )
+    confidence: Confidence | None = None
+    samples: int = Field(default=0, ge=0, le=MAX_SAMPLES)
+    second_look: SecondLook | None = None
+    failure: str | None = Field(
+        default=None,
+        pattern=r"^[a-z_]{1,40}$",
+        description="Why there is no answer: blocked, not_released, failed, over_budget and so on.",
+    )
+
+    @property
+    def answered(self) -> bool:
+        """Whether the model gave an answer, decided or not."""
+        return self.failure is None
 
 
 class ConsensusSummary(KavachModel):
     """How the answers about one candidate voted, and what they decided together.
 
     ``decision`` is null when they decided nothing: a tie, a dismissal the second look did not
-    support, or answers that all abstained. Such a finding stands on its deterministic evidence
-    and asks for a person.
+    support, answers that all abstained, or models that contradict each other. Such a finding
+    stands on its deterministic evidence and asks for a person.
     """
 
     DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.METADATA
 
-    votes: tuple[SampleVote, ...] = Field(min_length=1, max_length=MAX_SAMPLES)
+    votes: tuple[SampleVote, ...] = Field(min_length=1, max_length=MAX_SAMPLES * MAX_MODELS)
     decision: bool | None
     tie: bool = False
     second_look: SecondLook | None = Field(
@@ -358,6 +402,11 @@ class ConsensusSummary(KavachModel):
             "disagreed, undecided, unsupported (a dismissal repeated without a cited line) or "
             "unanswered (a limit, a block or a failed request); null when none was needed."
         ),
+    )
+    models: tuple[ModelOpinion, ...] = Field(
+        default=(),
+        max_length=MAX_MODELS,
+        description="Each model with what it decided, when llm.consensus_models names more.",
     )
 
     @property
@@ -381,10 +430,36 @@ class ConsensusSummary(KavachModel):
         return sum(1 for vote in self.votes if vote.is_vulnerable is None)
 
     @property
+    def disagreement(self) -> bool:
+        """Whether one model calls the code vulnerable and another one does not."""
+        return {True, False} <= {opinion.is_vulnerable for opinion in self.models}
+
+    @property
     def agreement(self) -> float:
-        """The share of the deciding answers on the larger side; 0 when none decided."""
-        decided = self.votes_vulnerable + self.votes_safe
-        return max(self.votes_vulnerable, self.votes_safe) / decided if decided else 0.0
+        """The share of the larger side; 0 when none decided.
+
+        Of the models that decided when several were asked, else of the answers of the one: a model
+        that is asked more often does not weigh more.
+        """
+        yes, no = self.votes_vulnerable, self.votes_safe
+        if self.models:
+            yes = sum(1 for opinion in self.models if opinion.is_vulnerable is True)
+            no = sum(1 for opinion in self.models if opinion.is_vulnerable is False)
+        return max(yes, no) / (yes + no) if yes + no else 0.0
+
+
+class OtherAnswer(KavachModel):
+    """The answer of a model whose words are not the ones shown first (pseudonym space)."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.UNTRUSTED
+
+    verdict: LLMVerdict
+    provenance: ReviewProvenance
+
+    def __repr__(self) -> str:
+        return f"OtherAnswer({self.provenance.provider})"
+
+    __str__ = __repr__
 
 
 class CandidateVerdict(KavachModel):
@@ -420,6 +495,11 @@ class CandidateVerdict(KavachModel):
             "How the answers voted. When its decision is null the candidate is undecided, "
             "whatever the representative answer in ``verdict`` says."
         ),
+    )
+    others: tuple[OtherAnswer, ...] = Field(
+        default=(),
+        max_length=MAX_MODELS - 1,
+        description="What the other models said, when llm.consensus_models names more.",
     )
 
     @property

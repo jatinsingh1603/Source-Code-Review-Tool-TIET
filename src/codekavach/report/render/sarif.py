@@ -189,6 +189,12 @@ def _log(  # noqa: PLR0912, PLR0915 - one run, written part by part
             props["llm_injection_suspected"] = bool(view.verdict.injection)
             if view.verdict.votes:
                 props["llm_votes"] = view.verdict.votes
+            if view.verdict.judges:
+                props["llm_disagreement"] = view.verdict.disagreement
+                props["llm_judges"] = [
+                    {"provider": each.provider, "model": each.model, "decision": each.decision}
+                    for each in view.verdict.judges
+                ]
             if view.verdict.rationale:
                 props["llm_rationale"] = view.verdict.rationale
             if view.verdict.evidence:

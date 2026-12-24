@@ -19,6 +19,7 @@ MODEL_NOT_AVAILABLE: Final = "model_not_available"
 CLIENT_NOT_ACCEPTED: Final = "client_not_accepted"
 KEY_NOT_ACCEPTED: Final = "key_not_accepted"
 SIGN_IN_FAILED: Final = "sign_in_failed"
+JUDGE_NOT_ASKED: Final = "judge_not_asked"
 NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
@@ -238,6 +239,16 @@ def sign_in_failed(provider_id: str, reason: str) -> Notice:
         SIGN_IN_FAILED,
         f"CodeKavach could not sign in to the cloud of provider {provider_id}, so a request was "
         f"not sent: {sign_in_words(reason)} (llm.providers.{provider_id}.identity).",
+    )
+
+
+def judge_not_asked(provider_id: str) -> Notice:
+    """One of ``llm.consensus_models`` could not be set up, so the others judged without it."""
+    return Notice(
+        JUDGE_NOT_ASKED,
+        f"Provider {provider_id} of llm.consensus_models was not asked, because its adapter or its "
+        "key is not usable. The findings were judged by the other models; `codekavach providers "
+        f"test {provider_id}` says what is wrong.",
     )
 
 

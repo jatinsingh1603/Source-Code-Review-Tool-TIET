@@ -21,6 +21,8 @@ rounds disclosed is written here too, for the report, ``privacy inspect`` and th
 slice and the stub of every further payload, and the disclosure figures with the rounds counted.
 """
 
+from collections.abc import Callable
+
 from pydantic import BaseModel
 
 from codekavach.core.log import get_logger
@@ -29,10 +31,16 @@ from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.disclosure import DisclosureRows
 from codekavach.core.models.discovery import DiscoveryResults
 from codekavach.core.models.enums import PrivacyLevel
-from codekavach.core.models.finding import ModelDiscovery
+from codekavach.core.models.finding import ModelDiscovery, ModelReading
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.slice import CodeSlice
-from codekavach.core.models.verdict import CandidateVerdict, DiscoveryAnswer
+from codekavach.core.models.verdict import (
+    CandidateVerdict,
+    DiscoveryAnswer,
+    LLMVerdict,
+    OtherAnswer,
+    ReviewProvenance,
+)
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.items import RESTORE_FAILED, guard_extra, guard_item
@@ -85,6 +93,25 @@ def _decided(answer: RestoredVerdict, raw: CandidateVerdict) -> RestoredVerdict:
     """
     decided = None if answer.verdict_dropped else raw.decision
     return answer.evolve(provenance=raw.provenance, consensus=raw.consensus, is_vulnerable=decided)
+
+
+def _reading(
+    item: CandidateVerdict,
+    other: OtherAnswer,
+    restore: Callable[[CandidateVerdict, LLMVerdict, ReviewProvenance], RestoredVerdict],
+) -> ModelReading:
+    """What another model said, in real names; without its words when they cannot be restored."""
+    said = ""
+    with guard_extra(lambda: _log.info("other_answer_not_restored")):
+        said = restore(item, other.verdict, other.provenance).reasoning
+    source = other.provenance
+    return ModelReading(
+        provider=source.provider,
+        model=source.model,
+        reasoning=said[:4000],
+        ledger_seq=source.ledger_seq,
+        from_cache=source.from_cache,
+    )
 
 
 def _read[Model: BaseModel](ctx: RunContext, key: str, model: type[Model]) -> list[Model]:
@@ -243,33 +270,38 @@ class RestoreStage:
             create=False,
         ) as vault:
             engine = RestoreEngine(vault, scan_id=ctx.scan_id)
+
+            def restore(
+                item: CandidateVerdict, verdict: LLMVerdict, source: ReviewProvenance | None
+            ) -> RestoredVerdict:
+                payload = payloads.get(item.candidate_id)
+                slice_ = slices.get(item.candidate_id)
+                if source is not None and payload is not None:
+                    found = wider.get((item.candidate_id, source.payload_hash))
+                    if found is not None:
+                        payload, slice_ = found.payload, found.slice_
+                    elif source.payload_hash != payload.payload_hash:
+                        raise RestoreError("a verdict names a payload this scan never made")
+                if payload is not None and payload.level is PrivacyLevel.L4:
+                    record = records.get(item.candidate_id)
+                    if record is None:
+                        raise RestoreError("an L4 verdict has no fact record")
+                    return restore_abstract(verdict, payload, record)
+                if payload is None or slice_ is None:
+                    raise RestoreError("a verdict has no payload or no slice")
+                whole = verdict is item.verdict
+                return engine.restore(
+                    verdict,
+                    payload,
+                    slice_,
+                    preconditions=item.exploit_preconditions if whole else (),
+                    discovered=item.discovered if whole else (),
+                )
+
             for item in verdicts:
                 with guard_item(ctx, str(item.candidate_id), RESTORE_FAILED):
-                    payload = payloads.get(item.candidate_id)
-                    slice_ = slices.get(item.candidate_id)
-                    source = item.provenance
-                    if source is not None and payload is not None:
-                        found = wider.get((item.candidate_id, source.payload_hash))
-                        if found is not None:
-                            payload, slice_ = found.payload, found.slice_
-                        elif source.payload_hash != payload.payload_hash:
-                            raise RestoreError("a verdict names a payload this scan never made")
-                    if payload is not None and payload.level is PrivacyLevel.L4:
-                        record = records.get(item.candidate_id)
-                        if record is None:
-                            raise RestoreError("an L4 verdict has no fact record")
-                        answer = restore_abstract(item.verdict, payload, record)
-                        restored.append(_decided(answer, item))
-                        continue
-                    if payload is None or slice_ is None:
-                        raise RestoreError("a verdict has no payload or no slice")
-                    answer = engine.restore(
-                        item.verdict,
-                        payload,
-                        slice_,
-                        preconditions=item.exploit_preconditions,
-                        discovered=item.discovered,
-                    )
-                    restored.append(_decided(answer, item))
+                    answer = _decided(restore(item, item.verdict, item.provenance), item)
+                    others = tuple(_reading(item, other, restore) for other in item.others)
+                    restored.append(answer.evolve(others=others))
         _log.info("verdicts_restored", count=len(restored), requested=len(verdicts))
         ctx.artefacts.put(keys.VERDICTS_RESTORED, restored)

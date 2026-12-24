@@ -29,6 +29,9 @@ from codekavach.core.models import (
     LineMapEntry,
     LLMReviewRef,
     ModelDiscovery,
+    ModelOpinion,
+    ModelReading,
+    OtherAnswer,
     PayloadFacts,
     PlaceholderRef,
     Provenance,
@@ -105,6 +108,17 @@ VOTES = st.builds(
     role=st.sampled_from(["sample", "second_look"]),
     ledger_seq=st.none() | st.integers(0, 10_000),
     from_cache=st.booleans(),
+    provider=st.sampled_from([None, "mock", "lab"]),
+    model=st.sampled_from([None, "mock-1", "org/model:8b"]),
+)
+OPINIONS = st.builds(
+    ModelOpinion,
+    provider=st.sampled_from(["mock", "lab"]),
+    model=st.sampled_from(["", "org/model:8b"]),
+    is_vulnerable=st.sampled_from([True, False, None]),
+    confidence=st.none() | st.sampled_from(Confidence),
+    samples=st.integers(0, 6),
+    failure=st.sampled_from([None, "blocked", "over_budget"]),
 )
 PROVENANCE = st.builds(
     ReviewProvenance,
@@ -136,7 +150,9 @@ CONSENSUS = st.builds(
     decision=st.sampled_from([True, False, None]),
     tie=st.booleans(),
     second_look=st.sampled_from([None, "agreed", "disagreed", "unsupported", "unanswered"]),
+    models=st.lists(OPINIONS, max_size=4).map(tuple),
 )
+OTHERS = st.builds(OtherAnswer, verdict=s.verdicts(), provenance=PROVENANCE)
 
 FILE_CHANGES = st.builds(
     FileChange,
@@ -232,6 +248,17 @@ MODEL_STRATEGIES: dict[type[KavachModel], SearchStrategy[Any]] = {
         candidate_id=st.just(f.CANDIDATE_ID),
         verdict=s.verdicts(),
         consensus=st.none() | CONSENSUS,
+        others=st.lists(OTHERS, max_size=2).map(tuple),
+    ),
+    OtherAnswer: OTHERS,
+    ModelOpinion: OPINIONS,
+    ModelReading: st.builds(
+        ModelReading,
+        provider=st.just("lab"),
+        model=st.just("org/model:8b"),
+        reasoning=st.sampled_from(["", "The driver binds it.", "मान बंधा है"]),
+        ledger_seq=st.none() | st.integers(0, 10_000),
+        from_cache=st.booleans(),
     ),
     SampleVote: VOTES,
     SecureExample: st.builds(

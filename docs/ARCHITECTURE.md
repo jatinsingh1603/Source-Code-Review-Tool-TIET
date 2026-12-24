@@ -252,6 +252,8 @@ Deterministic findings are never discarded because a model disagrees. The model'
 
 The engine's severity decides whether to ask and is never part of a prompt, because it would anchor the model. Every answer is recorded on the finding (`provenance.llm_reviews[].consensus`) with its own ledger entry. No vote and no second look can remove a finding.
 
+`llm.consensus_models` names further providers that judge the same findings. `llm/stages.py` reviews with one provider after the other, each through its own egress session, and `consensus.across_models` combines what they decided. Models that contradict each other decide nothing, and the finding shows both. The payload is prepared once, at the strictest level of all recipients ([ADR-0046](adr/0046-several-models-judge-the-same-finding.md)).
+
 ### 7.3 Discovery
 
 With `discover` in `llm.tasks` the model also looks where no rule fired ([ADR-0021](adr/0021-discovery-is-asked-for-and-kept-apart.md)). `analyse-taint` publishes the functions an entry point reaches (`taint.reachable`). `privacy-prepare` plans the most exposed of them that no code finding covers (`privacy/slicing/discovery.py`), up to `llm.discovery_limit`, and prepares each like any other slice, after all findings and within the same exposure budgets. `llm-review` asks about them last, then asks one question about each issue the model names, over the same payload (`llm.discovery_verify`). `restore` turns the pseudonyms and line numbers back.

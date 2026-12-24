@@ -127,8 +127,7 @@ def explain_command(
         project_root=loaded.project_root,
         protected=None if protection is None else protection.code_matcher(parsed_files(loaded)),
     )
-    _, provider = settings.llm.selected_provider()
-    tier = provider.effective_trust_tier
+    tier = engine.governing_tier(settings.llm.recipient_tiers())
     rule_id: str | None = None
     cwes: tuple[str, ...] = ()
     path = subject

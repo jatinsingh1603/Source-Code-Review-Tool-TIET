@@ -31,7 +31,7 @@ from codekavach.core.models.scan import Scan
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
-from codekavach.core.store.usage import reused_rows
+from codekavach.core.store.usage import read_usage, reused_rows
 from codekavach.privacy.attest import (
     PrivacyScore,
     ScoreInputs,
@@ -100,6 +100,8 @@ class Attestation(BaseModel):
     protected_content: int = 0  # candidates withheld because their file holds registered code
     on_site: int = 0  # candidates only the client's own model was shown (llm.local_provider)
     recipients: tuple[Recipient, ...] = ()  # in the order they were first asked
+    # How many payloads were sent to one provider, to two and so on, by the ledger.
+    providers_per_payload: dict[str, int] = Field(default_factory=dict)
     comments_retained: bool = False  # a payload kept comments and literals (L1)
     placeholders_by_type: dict[str, int] = Field(default_factory=dict)
     pseudonyms: int = 0
@@ -158,6 +160,7 @@ class Attestation(BaseModel):
             "withheld": self.withheld,
             "on_site": self.on_site,
             "recipients": [each.model_dump() for each in self.recipients],
+            "providers_per_payload": self.providers_per_payload,
             "levels_by_candidate": self.levels_by_candidate,
             "policy_hash": self.policy_hash,
             "policy_rules": self.policy_rules,
@@ -233,14 +236,19 @@ def _policy_lines(att: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _recipient_lines(recipients: tuple[Recipient, ...], on_site: int) -> list[str]:
-    """Who was asked, when the client's own model took part; nothing leaves with its requests."""
+def _recipient_lines(
+    recipients: tuple[Recipient, ...], on_site: int, shared: Mapping[str, int]
+) -> list[str]:
+    """Who was asked, when it was more than one provider, and what stayed on the network."""
     lines = []
     if on_site:
         lines.append(
             f"{on_site} candidate(s) were shown only to the model on the client's own network, "
             "and to no hosted provider."
         )
+    for number, payloads in sorted(shared.items()):
+        if number != "1":
+            lines.append(f"{count_words(payloads, 'payload')} went to {number} providers each.")
     if len(recipients) > 1:
         each = ", ".join(
             f"{r.requests} to {r.provider} "
@@ -290,7 +298,7 @@ def _text(att: dict[str, Any]) -> str:
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
         *_policy_lines(att),
         *_answers_lines(att),
-        *_recipient_lines(att["recipients"], att["on_site"]),
+        *_recipient_lines(att["recipients"], att["on_site"], att["shared"]),
         _chain_line(att),
         _score_line(att["score"]),
     ]
@@ -375,8 +383,13 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     except Exception:  # noqa: BLE001 - llm disabled
         _log.info("attestation_no_provider")
 
+    # by what the scan recorded: the settings may have changed since
+    judges = {
+        str(each.get("provider")) for each in read_usage(layout.root, scan_id).get("judges") or ()
+    }
     entries, head, blocked, tokens = 0, None, 0, 0
     asked: dict[str, Counter[str]] = {}
+    shown: dict[str, set[str]] = {}  # payload hash -> the providers it was sent to
     chain = check_chain(layout, (scan_id,), settings)
     ledger = open_reader(layout, settings=settings)
     reader: LedgerReader | None = ledger
@@ -384,13 +397,15 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         for record in ledger.records(scan_id):
             entries += 1
             head = record.entry_hash
-            provider, model = record.provider, record.model
+            if record.provider not in judges:  # the scan is named by the provider it chose
+                provider, model = record.provider, record.model
             seen = asked.setdefault(record.provider, Counter())
             # A response record repeats its request's prompt count; count each request once.
             if record.outcome.value == "sent":
                 tokens += record.token_counts.prompt
                 seen["tokens"] += record.token_counts.prompt
                 seen["requests"] += record.ref_seq is None
+                shown.setdefault(record.payload_hash, set()).add(record.provider)
             blocked += record.outcome.value == "blocked"
             seen["blocked"] += record.outcome.value == "blocked"
     except Exception:  # noqa: BLE001 - the chain check above has said that it is broken
@@ -406,6 +421,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
     answers_ok = told.verify().ok if told.exists else None
 
     recipients = tuple(_recipient(name, seen, settings) for name, seen in asked.items())
+    counted = Counter(len(providers) for providers in shown.values())
+    reach = {str(number): counted[number] for number in sorted(counted)}
     stays = {row.candidate_id for row in rows if row.on_site}
     if all(each.stayed for each in recipients):
         only_here: set[str] = set()  # nothing left at all: every payload is measured alike
@@ -493,7 +510,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         leak = f"not checked ({why})"
     else:
         leak = f"{count_words(len(terms), 'term')}, {count_words(occurrences, 'occurrence')}"
-    local = tier is TrustTier.LOCAL
+    local = tier is TrustTier.LOCAL and all(each.stayed for each in recipients)
     provider_terms = recipient_of(provider, settings) if provider else None
     text = _text(
         {
@@ -508,6 +525,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "unavailable": unavailable,
             "never_send": never_send,
             "recipients": recipients,
+            "shared": reach,
             "on_site": len(stays),
             "protected_content": protected,
             "comments_retained": comments_retained,
@@ -537,6 +555,7 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         never_send=never_send,
         on_site=len(stays),
         recipients=recipients,
+        providers_per_payload=reach,
         protected_content=protected,
         comments_retained=comments_retained,
         placeholders_by_type=dict(sorted(placeholders.items())),

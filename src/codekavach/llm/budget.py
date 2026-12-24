@@ -71,6 +71,31 @@ class Reservation:
     output_tokens: int
 
 
+@dataclass(frozen=True, slots=True)
+class Spent:
+    """What other models of the same scan used before; the limits are those of the scan."""
+
+    requests: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0  # without what a model without prices used
+
+    @classmethod
+    def of(cls, summaries: Sequence[Mapping[str, object]]) -> "Spent":
+        """The sum of the ``summary`` of each of them."""
+
+        def total(name: str) -> float:
+            values = (each.get(name) for each in summaries)
+            return sum(value for value in values if isinstance(value, int | float))
+
+        return cls(
+            int(total("requests")),
+            int(total("input_tokens")),
+            int(total("output_tokens")),
+            float(total("cost_usd")),
+        )
+
+
 @dataclass(slots=True)
 class ScanBudget:
     """What one scan has spent, against ``llm.budget``; safe to use from several threads."""
@@ -83,6 +108,7 @@ class ScanBudget:
     cache_hits: int = 0
     daily: DailySpend | None = None  # needed for ``max_cost_usd_per_day``
     stopped_by: str | None = None  # the limit that ended the scan's requests
+    before: Spent = Spent()
     _out: list[Reservation] = field(default_factory=list)
     _changed: threading.Condition = field(default_factory=threading.Condition)
 
@@ -96,20 +122,21 @@ class ScanBudget:
         held = [*(self._out if with_reserved else ()), need]
         more_in = sum(each.input_tokens for each in held)
         more_out = sum(each.output_tokens for each in held)
-        limits = self.limits
+        limits, before = self.limits, self.before
+        cost = self.prices.cost(self.input_tokens + more_in, self.output_tokens + more_out)
         totals: tuple[tuple[str, float | None, float | None], ...] = (
-            ("max_requests", limits.max_requests, self.requests + len(held)),
-            ("max_total_input_tokens", limits.max_total_input_tokens, self.input_tokens + more_in),
+            ("max_requests", limits.max_requests, before.requests + self.requests + len(held)),
+            (
+                "max_total_input_tokens",
+                limits.max_total_input_tokens,
+                before.input_tokens + self.input_tokens + more_in,
+            ),
             (
                 "max_total_output_tokens",
                 limits.max_total_output_tokens,
-                self.output_tokens + more_out,
+                before.output_tokens + self.output_tokens + more_out,
             ),
-            (
-                "max_cost_usd",
-                limits.max_cost_usd,
-                self.prices.cost(self.input_tokens + more_in, self.output_tokens + more_out),
-            ),
+            ("max_cost_usd", limits.max_cost_usd, None if cost is None else before.cost_usd + cost),
         )
         for name, limit, total in totals:
             if limit is not None and total is not None and total > limit:
@@ -226,6 +253,20 @@ class Estimate:
             f"up to {self.requests} requests, "
             f"{token_words(self.input_tokens, self.output_tokens, basis=self.input_basis)}, {cost}"
         )
+
+
+def together(estimates: Sequence[Estimate]) -> Estimate:
+    """The sum of what several models are asked; the cost is unknown when one of them is."""
+    costs = [each.cost_usd for each in estimates]
+    known = [cost for cost in costs if cost is not None]
+    measured = all(each.input_basis == INPUT_MEASURED for each in estimates)
+    return Estimate(
+        sum(each.requests for each in estimates),
+        sum(each.input_tokens for each in estimates),
+        sum(each.output_tokens for each in estimates),
+        sum(known) if len(known) == len(costs) else None,
+        INPUT_MEASURED if measured else INPUT_SIZE,
+    )
 
 
 def estimate_scan(

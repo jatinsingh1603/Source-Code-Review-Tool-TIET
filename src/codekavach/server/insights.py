@@ -384,8 +384,8 @@ def llm_runs(data: dict[str, Any], ledger: Sequence[dict[str, Any]]) -> list[dic
                     "source": "review",
                     "role": vote.get("role") or "sample",
                     "task": review.get("task"),
-                    "provider": review.get("provider"),
-                    "model": review.get("model"),
+                    "provider": vote.get("provider") or review.get("provider"),
+                    "model": vote.get("model") or review.get("model"),
                     "level": review.get("level"),
                     "verdict": _VERDICT_WORDS.get(value, "uncertain"),
                     "is_vulnerable": value,
@@ -414,6 +414,26 @@ def llm_runs(data: dict[str, Any], ledger: Sequence[dict[str, Any]]) -> list[dic
     return runs
 
 
+def _judges(review: dict[str, Any], models: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Each of several models that judged the finding: its decision, and its own words."""
+    said = {each.get("provider"): each for each in review.get("others") or []}
+    said[review.get("provider")] = review
+    return [
+        {
+            "provider": each.get("provider"),
+            "model": each.get("model"),
+            "is_vulnerable": each.get("is_vulnerable"),
+            "confidence": each.get("confidence"),
+            "samples": each.get("samples"),
+            "second_look": each.get("second_look"),
+            "failure": each.get("failure"),
+            "reasoning": (said.get(each.get("provider")) or {}).get("reasoning") or "",
+            "ledger_seq": (said.get(each.get("provider")) or {}).get("ledger_seq"),
+        }
+        for each in models
+    ]
+
+
 def consensus(data: dict[str, Any], runs: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
     """How the runs of the finding ``data`` voted (``None`` without a review)."""
     votes = [run for run in runs if run.get("source") == "review"]
@@ -424,12 +444,17 @@ def consensus(data: dict[str, Any], runs: Iterable[dict[str, Any]]) -> dict[str,
     decided = yes + no
     reviews = (data.get("provenance") or {}).get("llm_reviews") or [{}]
     stored = reviews[-1].get("consensus") or {}
+    models = _judges(reviews[-1], stored.get("models") or [])
+    sides = [each["is_vulnerable"] for each in models if each["is_vulnerable"] is not None]
+    counted = (sides.count(True), sides.count(False)) if models else (yes, no)
     return {
         "samples": len(votes),
         "votes_vulnerable": yes,
         "votes_safe": no,
         "abstained": len(votes) - decided,
-        "agreement": round(max(yes, no) / decided, 3) if decided else 0.0,
+        "agreement": round(max(counted) / sum(counted), 3) if any(counted) else 0.0,
+        "disagreement": bool(models) and all(counted),
+        "models": models,
         "tie": bool(stored.get("tie")),
         "second_look": stored.get("second_look"),
     }

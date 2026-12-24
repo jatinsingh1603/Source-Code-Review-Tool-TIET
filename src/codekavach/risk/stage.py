@@ -196,6 +196,7 @@ def _review_ref(
         confidence=usable.confidence,
         reasoning=usable.reasoning[:4000],
         consensus=usable.consensus,
+        others=usable.others,
         exploit_preconditions=usable.exploit_preconditions[:5],
         missing_facts=tuple(item.symbol for item in asked)[:9] if abstract else (),
         context_requests=()
@@ -726,7 +727,8 @@ def _tell_unreviewed(
         return
     if ctx.config.privacy.level is PrivacyLevel.L0 and llm.local_review() is None:
         return
-    offline = llm.selected_provider()[1].kind in OFFLINE_KINDS
+    chosen = (llm.selected_provider(), *llm.panel())
+    offline = all(each.kind in OFFLINE_KINDS for _, each in chosen)
     if ctx.no_send and offline:
         return
     total, reasons = unreviewed(ctx, candidates, verdicts)

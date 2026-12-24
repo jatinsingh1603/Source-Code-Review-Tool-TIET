@@ -292,6 +292,7 @@
   {% if v.verdict.injection %}<p class="small"><span class="chip">Possible prompt injection</span> {{ v.verdict.injection }}.</p>{% endif %}
   {% if v.verdict.reasoning %}<p>{{ v.verdict.reasoning }}</p>{% endif %}
   {% if v.verdict.votes %}<p class="muted small">How the model voted: {{ v.verdict.votes }}.</p>{% endif %}
+  {% if v.verdict.judges %}<ul class="preconditions">{% for judge in v.verdict.judges %}<li><strong>{{ judge.provider }} / {{ judge.model }}</strong>: {{ judge.decision }}{% if judge.reasoning %}<br>{{ judge.reasoning }}{% endif %}</li>{% endfor %}</ul>{% endif %}
   {% if v.verdict.evidence %}<p class="small">Evidence check: {{ v.verdict.evidence }}.</p>{% endif %}
   {% if v.verdict.needs %}<p class="muted small">To decide, the model still needed to see:</p><ul class="preconditions">{% for need in v.verdict.needs %}<li>{{ need }}</li>{% endfor %}</ul>{% endif %}
   {% if v.verdict.exploit_preconditions %}<p class="muted small">Exploitable when:</p><ul class="preconditions">{% for p in v.verdict.exploit_preconditions %}<li>{{ p }}</li>{% endfor %}</ul>{% endif %}

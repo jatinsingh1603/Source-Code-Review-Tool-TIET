@@ -182,8 +182,19 @@ DISCLOSURE_LABELS: Final = {
 }
 
 
+# Rows of ``privacy.context.panel_rows``: one set per provider of ``llm.consensus_models``.
+_JUDGE_LABELS: Final = {
+    "_findings": "Findings {} judged too",
+    "_lines": "Lines {} was shown",
+    "_fraction_pct": "Share of the repository {} was shown (%)",
+}
+
+
 def disclosure_label(name: str) -> str:
     """The reader-facing label of a disclosure figure from the egress ledger."""
+    for suffix, label in _JUDGE_LABELS.items():
+        if name.startswith("judge_") and name.endswith(suffix):
+            return label.format(name.removeprefix("judge_").removesuffix(suffix))
     return DISCLOSURE_LABELS.get(name, name.replace("_", " ").capitalize())
 
 

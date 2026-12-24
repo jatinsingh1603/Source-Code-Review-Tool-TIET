@@ -152,8 +152,8 @@ class EgressSession:
         only_provider: str | None = None,
         on_site: Collection[str] = (),
     ) -> None:
-        # the session of ``llm.local_provider`` names it here; any other session names the findings
-        # that only that provider may be shown
+        # the session of ``llm.local_provider`` and of each further judge names its provider here;
+        # every session but the first names the findings that only the local one may be shown
         self._only_provider = only_provider
         self._on_site = frozenset(on_site)
         # whose cached answers this scan may use; None: no salt is known, so none may be used
@@ -420,9 +420,9 @@ class EgressSession:
             waited += pause
 
     def _misrouted(self, provider: str, payload: SanitisedPayload) -> bool:
-        """Whether ``provider`` is not the one this payload was routed to."""
-        if self._only_provider is not None:
-            return provider != self._only_provider
+        """Whether ``provider`` is not one this payload was routed to."""
+        if self._only_provider is not None and provider != self._only_provider:
+            return True
         return str(payload.candidate_id) in self._on_site
 
     def _runs_command(self, provider_id: str) -> bool:

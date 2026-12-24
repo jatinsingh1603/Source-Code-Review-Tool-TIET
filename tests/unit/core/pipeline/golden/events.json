@@ -129,7 +129,8 @@
     "cost_microusd": 162000,
     "limit": "max_requests",
     "functions": 0,
-    "input_basis": "size"
+    "input_basis": "size",
+    "models": 1
   },
   {
     "event": "warning",

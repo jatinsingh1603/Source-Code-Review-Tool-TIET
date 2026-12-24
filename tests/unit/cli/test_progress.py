@@ -540,6 +540,7 @@ def test_the_llm_estimate_is_shown_in_every_mode() -> None:
         "seconds": 61,
         "input_basis": "size",
         "limit": "max_requests",
+        "models": 1,
     }
 
 

@@ -22,7 +22,7 @@ export function UndecidedNote({ verdict }: { verdict: LlmVerdict | null | undefi
   const split = !!votes && votes.votes_vulnerable + votes.votes_safe > 0;
   return (
     <div className="note" role="note">
-      <b>{t("undecidedNote.title")}</b> {split ? t("undecidedNote.disagreed") : t("undecidedNote.body")}
+      <b>{t("undecidedNote.title")}</b> {votes?.disagreement ? t("undecidedNote.models_disagree") : split ? t("undecidedNote.disagreed") : t("undecidedNote.body")}
       {needs.length > 0 && (
         <>
           <div style={{ marginTop: 6 }}>{t("undecidedNote.needed")}</div>

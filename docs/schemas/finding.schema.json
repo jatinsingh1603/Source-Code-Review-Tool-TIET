@@ -45,7 +45,7 @@
     },
     "ConsensusSummary": {
       "additionalProperties": false,
-      "description": "How the answers about one candidate voted, and what they decided together.\n\n``decision`` is null when they decided nothing: a tie, a dismissal the second look did not\nsupport, or answers that all abstained. Such a finding stands on its deterministic evidence\nand asks for a person.",
+      "description": "How the answers about one candidate voted, and what they decided together.\n\n``decision`` is null when they decided nothing: a tie, a dismissal the second look did not\nsupport, answers that all abstained, or models that contradict each other. Such a finding\nstands on its deterministic evidence and asks for a person.",
       "properties": {
         "decision": {
           "anyOf": [
@@ -57,6 +57,16 @@
             }
           ],
           "title": "Decision"
+        },
+        "models": {
+          "default": [],
+          "description": "Each model with what it decided, when llm.consensus_models names more.",
+          "items": {
+            "$ref": "#/$defs/ModelOpinion"
+          },
+          "maxItems": 4,
+          "title": "Models",
+          "type": "array"
         },
         "second_look": {
           "anyOf": [
@@ -87,7 +97,7 @@
           "items": {
             "$ref": "#/$defs/SampleVote"
           },
-          "maxItems": 6,
+          "maxItems": 24,
           "minItems": 1,
           "title": "Votes",
           "type": "array"
@@ -637,6 +647,16 @@
           "title": "Model",
           "type": "string"
         },
+        "others": {
+          "default": [],
+          "description": "What the other models of ``llm.consensus_models`` said; ``reasoning`` above is that of ``model``. How each of them decided is in ``consensus.models``.",
+          "items": {
+            "$ref": "#/$defs/ModelReading"
+          },
+          "maxItems": 3,
+          "title": "Others",
+          "type": "array"
+        },
         "prompt_hash": {
           "anyOf": [
             {
@@ -878,6 +898,140 @@
         "location"
       ],
       "title": "ModelDiscovery",
+      "type": "object"
+    },
+    "ModelOpinion": {
+      "additionalProperties": false,
+      "description": "What one of several models decided about a candidate, or why it gave no answer.",
+      "properties": {
+        "confidence": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Confidence"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z_]{1,40}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Why there is no answer: blocked, not_released, failed, over_budget and so on.",
+          "title": "Failure"
+        },
+        "is_vulnerable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What its own answers decided together; null when undecided or not answered.",
+          "title": "Is Vulnerable"
+        },
+        "model": {
+          "default": "",
+          "pattern": "^[!-~]{0,128}$",
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "pattern": "^[a-z][a-z0-9_]{0,31}$",
+          "title": "Provider",
+          "type": "string"
+        },
+        "samples": {
+          "default": 0,
+          "maximum": 6,
+          "minimum": 0,
+          "title": "Samples",
+          "type": "integer"
+        },
+        "second_look": {
+          "anyOf": [
+            {
+              "enum": [
+                "agreed",
+                "disagreed",
+                "undecided",
+                "unsupported",
+                "unanswered"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Second Look"
+        }
+      },
+      "required": [
+        "provider"
+      ],
+      "title": "ModelOpinion",
+      "type": "object"
+    },
+    "ModelReading": {
+      "additionalProperties": false,
+      "description": "What another model said about the finding, when several judged it (real names).",
+      "properties": {
+        "from_cache": {
+          "default": false,
+          "title": "From Cache",
+          "type": "boolean"
+        },
+        "ledger_seq": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ledger Seq"
+        },
+        "model": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "provider": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "reasoning": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Reasoning",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model"
+      ],
+      "title": "ModelReading",
       "type": "object"
     },
     "PrivacyLevel": {
@@ -1232,6 +1386,33 @@
           ],
           "default": null,
           "title": "Ledger Seq"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "pattern": "^[!-~]{0,128}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model"
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z0-9_]{0,31}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who answered, when several models were asked.",
+          "title": "Provider"
         },
         "role": {
           "default": "sample",

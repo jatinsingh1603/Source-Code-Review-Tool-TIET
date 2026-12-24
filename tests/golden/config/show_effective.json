@@ -246,6 +246,7 @@
       "max_retries": 2,
       "max_repair_attempts": 1,
       "consensus": 1,
+      "consensus_models": [],
       "consensus_tie": "abstain",
       "verify": "auto",
       "verify_share": 0.5,
@@ -1011,6 +1012,12 @@
       "contributors": []
     },
     "llm.consensus": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.consensus_models": {
       "layer": "default",
       "source": null,
       "line": null,

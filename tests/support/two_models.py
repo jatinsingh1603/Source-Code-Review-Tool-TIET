@@ -17,7 +17,7 @@ from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
-from codekavach.llm.providers.base import RawResponse
+from codekavach.llm.providers.base import ProviderError, RawResponse
 from tests.support.context_scan import (
     PASSPHRASE_VARIABLE,
     STAGES,
@@ -31,6 +31,7 @@ from tests.support.ingest import SALT_HEX, stages_registry
 
 HOUSE = "house"
 HOSTED = "vendor"
+THIRD = "other"
 QUERY = """\
 def {name}(cursor, {arg}):
     cursor.execute("SELECT a FROM b WHERE c = " + {arg})
@@ -50,6 +51,7 @@ class Model(ScriptedProvider):
         super().__init__(script=script or (lambda _prompt: verdict(True, confidence="high"),))
         self.id = provider_id
         self.down = False
+        self.unusable = False  # its adapter cannot be built
 
     def respond(self, request: Any) -> RawResponse:
         if self.down:
@@ -66,6 +68,7 @@ class TwoModels:
     monkeypatch: pytest.MonkeyPatch
     house: Model = field(default_factory=lambda: Model(HOUSE))
     hosted: Model = field(default_factory=lambda: Model(HOSTED))
+    third: Model = field(default_factory=lambda: Model(THIRD))  # asked only when it is named
 
     @classmethod
     def of(
@@ -91,6 +94,12 @@ class TwoModels:
                         "model": "scripted-1",
                         "api_key": "env:CK_TEST_VENDOR_KEY",
                     },
+                    THIRD: {
+                        "kind": "anthropic",
+                        "preset": "anthropic",
+                        "model": "scripted-1",
+                        "api_key": "env:CK_TEST_VENDOR_KEY",
+                    },
                 },
                 **(llm or {}),
             },
@@ -109,12 +118,15 @@ class TwoModels:
         consent: bool = True,
         no_send: bool = False,
     ) -> ContextScan:
-        models = {HOUSE: self.house, HOSTED: self.hosted}
+        models = {HOUSE: self.house, HOSTED: self.hosted, THIRD: self.third}
         self.monkeypatch.setenv(PASSPHRASE_VARIABLE, "synthetic passphrase for tests only")
-        self.monkeypatch.setattr(
-            "codekavach.llm.stages.build_provider",
-            lambda provider_id, *_a, **_k: models[provider_id],
-        )
+
+        def build(provider_id: str, *_a: object, **_k: object) -> Model:
+            if models[provider_id].unusable:
+                raise ProviderError("no_adapter")
+            return models[provider_id]
+
+        self.monkeypatch.setattr("codekavach.llm.stages.build_provider", build)
         loaded = load_settings(
             target=self.root,
             env={

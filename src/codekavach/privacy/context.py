@@ -114,6 +114,20 @@ def on_site_rows(desk: Desk, findings: int) -> tuple[tuple[str, str], ...]:
     )
 
 
+PANEL_ROW: Final = "judge_"
+"""How the attestation rows of a provider of ``llm.consensus_models`` begin; its id follows."""
+
+
+def panel_rows(desk: Desk) -> tuple[tuple[str, str], ...]:
+    """What one more judge was shown, for the attestation; counts only."""
+    seen, name = desk.disclosure, f"{PANEL_ROW}{desk.provider_id}"
+    return (
+        (f"{name}_findings", str(desk.prepared)),
+        (f"{name}_lines", str(seen.union_lines)),
+        (f"{name}_fraction_pct", f"{seen.repo_pct:.2f}"),
+    )
+
+
 def policy_view(
     index: ParseIndex,
     policy: PolicyEngine,
@@ -191,6 +205,7 @@ class ContextService:
         rows: tuple[tuple[str, str], ...] = (),
         protected_values: ValueMatcher | None = None,
         local: Desk | None = None,
+        panel: Sequence[Desk] = (),
         on_site: Collection[str] = (),
         first: Collection[str] = (),
         release_limit: int | None = None,
@@ -198,6 +213,7 @@ class ContextService:
         # the default provider, and the client's own model when the settings name one
         self._desk = desk
         self._local = local
+        self._panel = {each.provider_id: each for each in panel}  # ``llm.consensus_models``
         self._on_site = frozenset(on_site)  # findings nobody but the local model may see
         self._first = set(first)  # findings the default provider has not been shown yet
         self._release_limit = release_limit
@@ -239,12 +255,16 @@ class ContextService:
             now.update(self._account.attestation_rows(self._desk.provider_id, self._scan_id))
             if self._local is not None:
                 now.update(on_site_rows(self._local, len(self._on_site)))
+            for each in self._panel.values():
+                now.update(panel_rows(each))
             now["context_requests"] = str(self.counts.requests)
             now["context_requests_refused"] = str(self.counts.refused)
         kept = [(name, now.pop(name, value)) for name, value in self._rows]
         return DisclosureRows(rows=(*kept, *now.items()))
 
-    def _of(self, *, local: bool) -> Desk:
+    def _of(self, *, local: bool, judge: str | None = None) -> Desk:
+        if judge is not None:
+            return self._panel[judge]
         if not local:
             return self._desk
         if self._local is None:
@@ -273,6 +293,28 @@ class ContextService:
             self._desk.prepared += 1
         return payload
 
+    def share(self, payload: SanitisedPayload, judge: str) -> SanitisedPayload | None:
+        """``payload``, counted as shown to ``judge``, one more provider that judges findings.
+
+        ``None`` for a finding that must stay or that the default provider may not see yet, and
+        when the exposure budget of ``judge`` has no room.
+        """
+        key = str(payload.candidate_id)
+        with self._lock:
+            slice_ = self._slices.get((key, payload.payload_hash))
+            if key in self._first or key in self._on_site or slice_ is None:
+                return None
+            desk = self._panel[judge]
+            plan = plan_for(payload.level)
+            if plan.sends_code and not desk.record(
+                self._account, self._scan_id, slice_, self._index
+            ):
+                _log.info("finding_not_shared", reason="aggregation_budget")
+                return None
+            self._account.save()
+            desk.prepared += 1
+        return payload
+
     def expand(
         self,
         payload: SanitisedPayload,
@@ -283,18 +325,20 @@ class ContextService:
         publish: Publish | None = None,
         stage: str = "llm-review",
         local: bool = False,
+        judge: str | None = None,
     ) -> SanitisedPayload | None:
         """A payload holding ``payload``'s slice and the requested code, or ``None``.
 
         ``None`` for every refusal and for every failure; the reason stays in this package.
-        ``local`` says that the client's own model is asking.
+        ``local`` says that the client's own model is asking, ``judge`` that one more provider is.
         """
+        desk = self._of(local=local, judge=judge)
         asked = requests[:MAX_CONTEXT_REQUESTS]
         with self._lock:
             made: Expansion | None = None
             added = 0
             try:
-                made, added = self._expand(payload, asked, store, symbols, self._of(local=local))
+                made, added = self._expand(payload, asked, store, symbols, desk)
             except Exception as error:  # noqa: BLE001 - fail closed; the text may quote code
                 _log.warning("context_round_failed", error_type=type(error).__name__)
                 made, added = None, 0
@@ -305,7 +349,7 @@ class ContextService:
                 self._made.append(made)
                 key = (str(made.payload.candidate_id), made.payload.payload_hash)
                 self._slices[key] = made.slice_
-            round_number = self._of(local=local).disclosure.rounds_used(str(payload.candidate_id))
+            round_number = desk.disclosure.rounds_used(str(payload.candidate_id))
         if publish is not None:
             publish(
                 ItemContext(
@@ -335,7 +379,7 @@ class ContextService:
         if not plan.sends_code:
             return None, 0  # L4 states facts and L0 sends nothing: neither may be widened
         key = str(payload.candidate_id)
-        if desk is self._desk and (key in self._on_site or key in self._first):
+        if desk is not self._local and (key in self._on_site or key in self._first):
             return None, 0  # the default provider was never shown it, so it cannot ask for more
         candidate = self._candidates[key]
         base = self._slices[key, payload.payload_hash]

@@ -158,6 +158,51 @@ def test_the_estimate_is_shown_before_the_first_request(
     assert result.stderr.index("LLM estimate for") < result.stderr.index("[llm-review] 1/3")
 
 
+JUDGE = """
+[llm.providers.second]
+kind = "openai-compatible"
+model = "second-model"
+base_url = "{url}"
+"""
+
+
+def test_several_judging_models_are_named_counted_and_asked(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 2)
+    settings = {
+        "llm": 'consensus_models = ["second"]\nverify = "off"\n',
+        "tail": JUDGE.format(url="http://127.0.0.1:8001/v1"),
+    }
+    result = scan(cli, root, "--json", **settings)
+    assert result.exit_code == 0, result.stderr
+    data = result.json["data"]
+    judge = {"id": "second", "model": "second-model", "remote": False}
+    assert data["provider"]["judges"] == [judge]
+    assert [body["model"] for body in server.bodies] == ["test-model"] * 2 + ["second-model"] * 2
+    usage = data["llm_usage"]
+    assert (usage["requests"], usage["judges"][0]["requests"]) == (2, 2)
+    assert usage["estimate"]["requests"] == 4
+    assert "second-model" in report_text(root)
+    said = scan(cli, root, "--progress", "plain", **settings)
+    assert "judged too by: second (local)" in said.stdout
+
+
+def test_a_hosted_judge_is_asked_nothing_without_consent(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 1)
+    settings = {
+        "llm": 'consensus_models = ["second"]\n',
+        "tail": JUDGE.format(url="https://llm.example.org/v1")
+        + '[privacy.egress]\nprovider_host_allowlist = ["llm.example.org"]\n',
+    }
+    result = scan(cli, root, "--json", **settings)
+    assert result.exit_code != 0
+    assert "second" in result.stdout + result.stderr
+    assert server.bodies == []
+
+
 def test_the_time_is_estimated_from_the_option_and_then_from_the_last_scan(
     cli: Cli, tmp_path: Path, server: Server
 ) -> None:

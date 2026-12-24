@@ -378,7 +378,8 @@ def _clamp_target(data: Mapping[str, Any], violation: Violation) -> tuple[str, A
     provider_id = _provider_of(violation.key)
     if provider_id is None:
         return violation.key, violation.clamp_to
-    if provider_id in {_get(data, "llm.default_provider"), _get(data, "llm.local_provider")}:
+    named = {_get(data, "llm.default_provider"), _get(data, "llm.local_provider")}
+    if provider_id in named | set(_get(data, "llm.consensus_models") or ()):
         return None  # the operator asked for this provider by name: disabling it would be a lie
     return f"llm.providers.{provider_id}.enabled", False
 

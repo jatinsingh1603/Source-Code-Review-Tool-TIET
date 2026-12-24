@@ -25,6 +25,7 @@ import { useShell } from "@/app/shell-context";
 import { ApiError } from "@/api/client";
 import { useFollowScanProject } from "@/app/useSelectedScan";
 import { InjectionNote } from "@/components/InjectionNote";
+import { ModelOpinions } from "@/components/ModelOpinions";
 import { UndecidedNote } from "@/components/UndecidedNote";
 import { EvidenceNote } from "@/components/EvidenceNote";
 import { enginesOf, locationOf, verdictOf } from "@/lib/domain";
@@ -1139,6 +1140,7 @@ function ReasonTab({
     typeof f.llm?.is_vulnerable !== "boolean" &&
     cons.votes_vulnerable + cons.votes_safe > 0;
   const look = cons?.second_look ? SECOND_LOOK[cons.second_look]?.() ?? null : null;
+  const opinions = cons?.models ?? [];
   const { scenario } = splitImpact(f.llm?.impact ?? null);
   return (
     <div className="stack s16">
@@ -1162,7 +1164,12 @@ function ReasonTab({
         <div>
           <div className="xs faint">{t("findingDetailPage.consensus")}</div>
           <span className="mono">
-            {split
+            {opinions.length > 0
+              ? t("findingDetailPage.models_answered", {
+                  answered: opinions.filter((each) => !each.failure).length,
+                  asked: opinions.length,
+                })
+              : split
               ? t("findingDetailPage.split", {
                   vulnerable: cons!.votes_vulnerable,
                   safe: cons!.votes_safe,
@@ -1185,6 +1192,7 @@ function ReasonTab({
       <InjectionNote verdict={f.llm} />
       <UndecidedNote verdict={f.llm} />
       <EvidenceNote check={f.llm?.check} />
+      <ModelOpinions opinions={opinions} />
       {look && <p className="sm muted">{look}</p>}
       <div>
         <h3 style={{ fontSize: 13, marginBottom: 4 }}>{t("findingDetailPage.rationale")}</h3>
@@ -1206,6 +1214,7 @@ function ReasonTab({
             <thead>
               <tr>
                 <th>{t("findingDetailPage.run")}</th>
+                {opinions.length > 0 && <th>{t("findingDetailPage.model")}</th>}
                 <th>{t("findingDetailPage.verdict")}</th>
                 <th className="num">{t("findingDetailPage.confidence")}</th>
                 <th>{t("findingDetailPage.payload")}</th>
@@ -1234,6 +1243,7 @@ function ReasonTab({
                         <span className="xs faint"> {t("findingDetailPage.second_look")}</span>
                       )}
                     </td>
+                    {opinions.length > 0 && <td className="mono sm">{r.model ?? "—"}</td>}
                     <td>
                       {vk ? (
                         <Verdict kind={vk.kind}>

@@ -212,6 +212,8 @@ _VERTEX_HOST = "aiplatform.googleapis.com"
 
 AGENTROUTER = "agentrouter"
 _LOCAL_KEY: Final = "llm.local_provider"
+_PANEL_KEY: Final = "llm.consensus_models"
+MAX_CONSENSUS_MODELS: Final = 3
 OPENROUTER_HOST: Final = "openrouter.ai"
 COMMANDS_NOT_ALLOWED: Final = "command_providers_not_allowed"  # llm.allow_command_providers is off
 
@@ -1395,8 +1397,18 @@ class LLMSettings(SectionModel):
     )
     consensus: Annotated[int, in_range(1, 5, "llm.consensus")] = Field(
         default=1,
-        description="Models or samples asked per candidate.",
+        description="Answers each model gives about a candidate; the majority decides.",
         json_schema_extra=bounds(1, 5),
+    )
+    consensus_models: tuple[ProviderId, ...] = Field(
+        default=(),
+        max_length=MAX_CONSENSUS_MODELS,
+        description=(
+            "Up to three more provider ids whose models judge each finding too. Every one of them "
+            "receives the payload, prepared at the strictest level that any of them needs. Models "
+            "that contradict each other leave the finding undecided, with every answer shown."
+        ),
+        json_schema_extra=restricted(),
     )
     consensus_tie: Literal["abstain", "keep_candidate"] = Field(
         default="abstain",
@@ -1541,7 +1553,36 @@ class LLMSettings(SectionModel):
             if not chosen.enabled:
                 raise ValueError(f"{UNKNOWN_PROVIDER} llm.default_provider names a disabled one")
         self._check_local_provider()
+        self._check_consensus_models()
         return self
+
+    def _check_consensus_models(self) -> None:
+        for number, name in enumerate(self.consensus_models):
+            key, chosen = f"{_PANEL_KEY}[{number}]", self.providers.get(name)
+            if chosen is None:
+                raise ValueError(f"{UNKNOWN_PROVIDER} {key} must be a key of llm.providers")
+            if not chosen.enabled:
+                raise ValueError(f"{UNKNOWN_PROVIDER} {key} names a disabled one")
+            if name in self.consensus_models[:number]:
+                raise ValueError(f"{INVALID} {key} names '{name}' a second time")
+            if name == self.local_provider:
+                raise ValueError(
+                    f"{INVALID} {key} names {_LOCAL_KEY}, which reviews the findings routed to it"
+                )
+
+    def panel(self) -> tuple[tuple[str, ProviderSettings], ...]:
+        """The providers of ``consensus_models`` that a scan asks besides the selected one."""
+        if not self.enabled or not self.consensus_models:
+            return ()
+        selected = self.selected_provider()[0]
+        return tuple(
+            (name, self.providers[name]) for name in self.consensus_models if name != selected
+        )
+
+    def recipient_tiers(self) -> tuple[TrustTier, ...]:
+        """The trust tier of every provider that is shown the same payload."""
+        chosen = (self.selected_provider(), *self.panel())
+        return tuple(dict.fromkeys(each.effective_trust_tier for _, each in chosen))
 
     def _check_local_provider(self) -> None:
         """``local_provider`` is one whose answers can be shown to stay on the client's network."""

@@ -221,6 +221,7 @@ timeout_seconds = 120
 max_retries = 2
 max_repair_attempts = 1
 consensus = 1
+consensus_models = []
 consensus_tie = "abstain"
 verify = "auto"
 verify_share = 0.5

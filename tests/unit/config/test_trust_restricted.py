@@ -25,6 +25,7 @@ DOCUMENTED = (
     "llm.require_zero_retention",
     "llm.provider_terms_file",
     "llm.local_provider",
+    "llm.consensus_models",
     "llm.routing",
     "engines.options.*.executable",
     "engines.options.*.args",

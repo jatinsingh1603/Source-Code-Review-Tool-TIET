@@ -239,7 +239,8 @@ class LlmEstimated(Event):
     ``functions`` counts the functions no rule flagged that discovery asks about. ``seconds`` is
     absent when nothing is known about how long this provider takes to answer. ``input_basis``
     is ``measured`` when ``input_tokens`` follows what this model reported in an earlier scan, and
-    ``size`` when only the size of the text is known.
+    ``size`` when only the size of the text is known. ``models`` is how many models are asked about
+    each candidate; the figures are for all of them.
     """
 
     kind: ClassVar[str] = "llm.estimated"
@@ -253,6 +254,7 @@ class LlmEstimated(Event):
     functions: int = 0
     seconds: int | None = None
     input_basis: str = "size"
+    models: int = 1
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

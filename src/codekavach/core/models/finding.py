@@ -41,7 +41,7 @@ from codekavach.core.models.paths import RepoPath
 from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.taxonomy import CweId, Reference, TaxonomyRef
 from codekavach.core.models.timeutil import UtcDatetime
-from codekavach.core.models.verdict import ConsensusSummary, Verification
+from codekavach.core.models.verdict import MAX_MODELS, ConsensusSummary, Verification
 
 CVSS4_VECTOR_PATTERN = r"^CVSS:4\.0(/[A-Za-z]{1,3}:[A-Za-z]+)+$"
 _CVSS4 = re.compile(CVSS4_VECTOR_PATTERN)
@@ -147,6 +147,18 @@ class ReviewContextRequest(KavachModel):
     reason: str = Field(default="", max_length=1000)
 
 
+class ModelReading(KavachModel):
+    """What another model said about the finding, when several judged it (real names)."""
+
+    DATA_CLASSIFICATION: ClassVar[DataClassification] = DataClassification.RAW
+
+    provider: str = Field(min_length=1, max_length=64)
+    model: str = Field(min_length=1, max_length=128)
+    reasoning: str = Field(default="", max_length=4000)
+    ledger_seq: int | None = Field(default=None, ge=0)
+    from_cache: bool = False
+
+
 class LLMReviewRef(KavachModel):
     """One LLM review of the finding, shown to the auditor; it never changes the status.
 
@@ -199,6 +211,14 @@ class LLMReviewRef(KavachModel):
         description=(
             "How every answer about the finding voted. ``is_vulnerable`` is what they decided "
             "together; null in findings stored before votes were kept."
+        ),
+    )
+    others: tuple[ModelReading, ...] = Field(
+        default=(),
+        max_length=MAX_MODELS - 1,
+        description=(
+            "What the other models of ``llm.consensus_models`` said; ``reasoning`` above is that "
+            "of ``model``. How each of them decided is in ``consensus.models``."
         ),
     )
     exploit_preconditions: tuple[str, ...] = Field(

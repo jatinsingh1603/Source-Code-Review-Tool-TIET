@@ -73,10 +73,18 @@ LLM_NEUTRAL_ALLOWLIST: Mapping[str, str] = {
     "ReviewHint": "an id, a severity and a flag that set how often to ask; never in a prompt",
     "SampleVote": "how one answer voted: flags, an enum and a ledger number",
     "ConsensusSummary": "how the answers voted together: flags and fixed words",
+    "ModelOpinion": "what one of several models decided: fixed words, counts and two names that "
+    "cannot hold a blank",
+    "model_word": "makes the name of a model fit for such a record; it reads settings only",
     "offer_supported_context": "narrows the context kinds of an answer schema; no client data",
 }
 # Allowed models above that must have no field for free text, so none can carry client code.
-LLM_TEXT_FREE_MODELS: tuple[str, ...] = ("ReviewHint", "SampleVote", "ConsensusSummary")
+LLM_TEXT_FREE_MODELS: tuple[str, ...] = (
+    "ReviewHint",
+    "SampleVote",
+    "ConsensusSummary",
+    "ModelOpinion",
+)
 # Files under src/codekavach/llm/ allowed to read files, with the written justification for each.
 # Paths are relative to the repository root. Neither reads client data: one reads a template that
 # ships in the package, the other reads recorded provider responses from a fixture directory.

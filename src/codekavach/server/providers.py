@@ -241,6 +241,16 @@ def _local(settings: "Settings") -> dict[str, Any] | None:
             "routing": settings.llm.routing.value}  # fmt: skip
 
 
+def _judges(settings: "Settings", default: str | None) -> list[dict[str, Any]]:
+    """The further providers that judge each finding too, and so receive the same payloads."""
+    from codekavach.config.models.llm import AUTO  # noqa: PLC0415
+
+    llm = settings.llm.model_copy(update={"default_provider": default or AUTO})
+    return [{"provider": name, "name": NAMES.get(name, name), "model": provider.model,
+             "host": provider.host, "local": not provider.is_remote}
+            for name, provider in llm.panel()]  # fmt: skip
+
+
 def selection(settings: "Settings", default: str | None) -> dict[str, Any]:
     """Which provider a scan uses, worked out by the same code that chooses it for a scan.
 
@@ -277,6 +287,7 @@ def selection(settings: "Settings", default: str | None) -> dict[str, Any]:
         "auto": {"provider": chosen, "name": NAMES.get(chosen, chosen), "fallback": fallback,
                  "tried": tried},
         "local": _local(settings),
+        "judges": _judges(settings, default),
         "allow_remote": llm.allow_remote,
         "require_zero_retention": llm.require_zero_retention,
     }  # fmt: skip

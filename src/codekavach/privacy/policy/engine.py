@@ -235,6 +235,22 @@ class PolicyEngine:
             self.resolve_many(distinct, tier, language=language, rule_id=rule_id, cwes=cwes)
         )
 
+    def governing_tier(self, tiers: Sequence[TrustTier]) -> TrustTier:
+        """The one of ``tiers`` with the strictest level.
+
+        A payload that several providers are shown is prepared as for this one. The trust tier is
+        one axis of a decision, which takes the strictest of all, so what is decided for this tier
+        is at least as strict as what is decided for any of the others.
+        """
+
+        def strictness(tier: TrustTier) -> tuple[int, int]:
+            levels = [self._settings.privacy.floor_for_tier(tier)]
+            if (stated := self._doc.provider_tiers.get(tier)) is not None:
+                levels.append(stated)
+            return PrivacyLevel.strictest(*levels).rank, tier.exposure
+
+        return max(tiers, key=strictness)
+
     def level_on_site(self, decision: PolicyDecision) -> PrivacyLevel | None:
         """The level a finding that may not leave is prepared at for the client's own model.
 

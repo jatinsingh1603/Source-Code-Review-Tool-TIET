@@ -20,6 +20,8 @@ triage verdict; extra consensus samples and context rounds use the same task.
 
 Votes (E23-03): the answers about one payload are combined by ``consensus.vote``; a tie, and a
 dismissal the second look did not support, leave the candidate undecided (``Outcome.consensus``).
+With ``llm.consensus_models`` every model reviews the candidate in this way on its own, and
+``judged_together`` combines what they decided.
 An answer that is already there is kept when a later sample is blocked or fails.
 
 Second look (``llm.verify``): when the outcome is a dismissal worth checking or has low confidence,
@@ -51,7 +53,7 @@ import math
 import threading
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from pydantic import BaseModel, ValidationError
 
@@ -65,13 +67,18 @@ from codekavach.core.models.verdict import (
     ContextRequest,
     DiscoveredHotspot,
     LLMVerdict,
+    ModelOpinion,
+    OtherAnswer,
     ReviewHint,
     ReviewProvenance,
     SampleVote,
     SecureExample,
+    model_word,
 )
 from codekavach.llm.consensus import (
     ConsensusResult,
+    ModelAnswer,
+    across_models,
     calibrate,
     needs_second_look,
     settle,
@@ -328,6 +335,7 @@ class Outcome:
     consensus: ConsensusSummary | None = None
     preconditions: tuple[str, ...] = ()
     discovered: tuple[DiscoveredHotspot, ...] = ()
+    others: tuple[OtherAnswer, ...] = ()  # what further models said (``llm.consensus_models``)
 
     @property
     def decision(self) -> bool | None:
@@ -1258,6 +1266,69 @@ def _summary(result: ConsensusResult, samples: Sequence[_Sample]) -> ConsensusSu
     )
 
 
+def judged_together(answers: Sequence[tuple[str, str, Outcome]]) -> Outcome:
+    """The outcome of one candidate that several models judged: ``(provider, model, outcome)``.
+
+    When none of them answered it is the outcome of the first, with its failure code. Otherwise
+    every model is recorded: what it decided, or why it gave no answer.
+    """
+    given = [each.verdict is not None and each.provenance is not None for *_, each in answers]
+    judged = [outcome for (*_, outcome), took in zip(answers, given, strict=True) if took]
+    if not judged:
+        return answers[0][2]
+    verdicts = [cast("LLMVerdict", each.verdict) for each in judged]
+    result = across_models(
+        [
+            ModelAnswer(verdict, each.decision)
+            for verdict, each in zip(verdicts, judged, strict=True)
+        ]
+    )
+    shown = judged[result.shown]
+    votes: list[SampleVote] = []
+    opinions: list[ModelOpinion] = []
+    for provider, model, outcome in answers:
+        summary, verdict, source = outcome.consensus, outcome.verdict, outcome.provenance
+        if verdict is None or source is None:
+            opinions.append(
+                ModelOpinion(
+                    provider=provider, model=model_word(model), failure=outcome.failure or "failed"
+                )
+            )
+            continue
+        own = summary.votes if summary is not None else ()
+        votes += [each.evolve(provider=provider, model=model_word(source.model)) for each in own]
+        opinions.append(
+            ModelOpinion(
+                provider=provider,
+                model=model_word(source.model),
+                is_vulnerable=outcome.decision,
+                confidence=verdict.confidence,
+                samples=len(own),
+                second_look=None if summary is None else summary.second_look,
+            )
+        )
+    first = shown.consensus
+    if first is None:
+        raise ValueError("a reviewed candidate has a record of its votes")
+    verdict = cast("LLMVerdict", shown.verdict)
+    return replace(
+        shown,
+        verdict=verdict.model_copy(update={"confidence": result.confidence}),
+        consensus=ConsensusSummary(
+            votes=tuple(votes),
+            decision=result.decision,
+            tie=first.tie,
+            second_look=first.second_look,
+            models=tuple(opinions),
+        ),
+        others=tuple(
+            OtherAnswer(verdict=said, provenance=cast("ReviewProvenance", each.provenance))
+            for said, each in zip(verdicts, judged, strict=True)
+            if each is not shown
+        ),
+    )
+
+
 def _enriched(verdict: LLMVerdict) -> bool:
     return bool(verdict.impact.strip() or verdict.remediation.strip())
 
@@ -1339,4 +1410,4 @@ def _remediation_text(answer: RemediateAnswer) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-__all__ = ["Outcome", "OutputReport", "Reviewer", "answer_text", "verdict_of"]
+__all__ = ["Outcome", "OutputReport", "Reviewer", "answer_text", "judged_together", "verdict_of"]

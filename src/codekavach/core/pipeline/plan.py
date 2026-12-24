@@ -201,16 +201,16 @@ def _plan(
 
 
 def _l0_without_local_provider(settings: Settings) -> bool:
-    """True when the level is L0 and no configured model is inside the trust boundary."""
+    """True when the level is L0 and a chosen model is outside the trust boundary."""
     if not settings.privacy.level.sends_nothing_external:
         return False
     if settings.llm.local_review() is not None:
         return False  # it reviews the L0 findings; the default provider gets none of them
     try:
-        _, provider = settings.llm.selected_provider()
+        tiers = settings.llm.recipient_tiers()
     except KeyError:
         return True
-    return provider.effective_trust_tier.value != "local"
+    return any(tier.value != "local" for tier in tiers)
 
 
 def build_plan(

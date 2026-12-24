@@ -87,7 +87,7 @@ Extra fields on `GET /findings/{id}`:
 | `change_label` | `change` in words. |
 | `suppression` | The entry that names the finding, or `null`: `{state, label, in_effect, source, source_label, rule, why, who, until, place, reason, sentence}`. Credentials in the justification are masked. |
 | `llm.runs[]` | `{source, role, task, provider, model, level, verdict, is_vulnerable, confidence, ledger_seq, outcome?}`: one row per answer the finding records (`role` is `sample` or `second_look`), then (for L roles) the other ledger calls of its candidates. |
-| `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement, tie, second_look}` over the answers. `second_look` is `agreed`, `disagreed`, `undecided`, `unsupported`, `unanswered` or `null`. |
+| `llm.consensus` | `{samples, votes_vulnerable, votes_safe, abstained, agreement, tie, second_look, disagreement, models}` over the answers. `second_look` is `agreed`, `disagreed`, `undecided`, `unsupported`, `unanswered` or `null`. With `llm.consensus_models`, `models` holds one `{provider, model, is_vulnerable, confidence, samples, second_look, failure, reasoning, ledger_seq}` per model, `failure` says why one gave no answer, `agreement` is over the models, and `disagreement` is `true` when one calls the code vulnerable and another one does not. |
 | `llm.check` | What this machine confirmed of the answer: `{rationale, problem, dismissal_set_aside, sanitiser, sanitiser_location, example, example_reason, discoveries_dropped}`, or `null` when the check did not run. `rationale` is `supported`, `unsupported` or `not_checked`; `sanitiser_location` is where the named check is or, with the problem `operation_not_shown`, the first step of the function that the model was not shown; `example` is `no_longer_fires`, `still_present`, `not_checked` or `null`. |
 | `llm.temperature` | Always `null`: the ledger does not record it. |
 | `llm.exploit_scenario`, `exploit_scenario` | The "Attack scenario" the explain task wrote, when it ran. |
@@ -160,7 +160,8 @@ chain must hold `recorded_head`, the last entry the database recorded when the s
 with `?expect_head=HASH` also that entry (64 hexadecimal characters, else
 `422 expect_head_invalid`).
 
-The attestation (`GET /scans/{id}/privacy/attestation.json`) also carries `assistant_answers`: how
+The attestation (`GET /scans/{id}/privacy/attestation.json`) also carries `providers_per_payload`
+(how many payloads went to one provider, to two and so on, keyed by that number) and `assistant_answers`: how
 many answers `codekavach-mcp` gave about the scan, their size, their tiers and whether the record of
 them verifies. They are no payloads to a provider and are not in any of the counts above.
 
@@ -276,7 +277,7 @@ is shown as `set by the operator`. `enabled`, `zero_retention` and `prices`
 
 | Method and path | Role | Response |
 |---|---|---|
-| `GET /providers/selection` | R | Which provider a scan would use now: `default` (`{provider, name, reason}`, for a scan that names none), `auto` (`{provider, name, fallback, tried: [{provider, name, state, reason}]}`, where `state` is `chosen`, `usable` or `skipped`), `allow_remote`, `require_zero_retention`. |
+| `GET /providers/selection` | R | Which provider a scan would use now: `default` (`{provider, name, reason}`, for a scan that names none), `auto` (`{provider, name, fallback, tried: [{provider, name, state, reason}]}`, where `state` is `chosen`, `usable` or `skipped`), `judges` (`[{provider, name, model, host, local}]`, the further models of `llm.consensus_models`, which receive the same payloads), `allow_remote`, `require_zero_retention`. |
 | `GET /providers/checks` | R | The last health check and the last conformance run of each provider, for the caller's organisation: `[{id, provider, kind, ok, at, by, model, latency_ms, ...}]`. |
 | `GET /providers/checks/{id}/ledger` | L | The egress ledger entries of one check: `[{seq, at, outcome, block_code, level, tokens_prompt, tokens_completion, payload_hash, entry_hash, prev_hash, payload}]`. The payload is the constant synthetic text. |
 | `POST /providers/{id}/test` | T | The health check. Also returns `check_id`. |

@@ -187,6 +187,7 @@
   "undecidedNote.body": "The model could not decide from the code it was allowed to see. This is not a sign that the code is safe; the finding keeps the rating of the engine that reported it.",
   "undecidedNote.disagreed": "The model's answers did not support one verdict. This is not a sign that the code is safe; the finding keeps the rating of the engine that reported it.",
   "undecidedNote.needed": "To decide, it still needed to see:",
+  "undecidedNote.models_disagree": "The models contradict each other, so none of them decides: read what each one said and check the code yourself.",
   "findingDetailPage.verdict": "Verdict",
   "findingsPage.assign": "Assign",
   "findingsPage.assign_to_a_reviewer": "Assign to a reviewer",
@@ -833,6 +834,7 @@
   "findingDetailPage.change": "Change",
   "findingDetailPage.suppression": "Suppression",
   "findingDetailPage.suppression_who": "Approved by: {who}. Until: {until}.",
+  "findingDetailPage.models_answered": "{answered} of {asked} models answered",
   "findingsPage.risk_ends_today": "Acceptance ends today",
   "findingsPage.risk_ends_tomorrow": "Acceptance ends tomorrow",
   "findingsPage.risk_ends_in_days": "Acceptance ends in {n} days",
@@ -1128,5 +1130,16 @@
   "protected.match_copy": "{function} (line {line}) is {pct}% the same as {label}",
   "protected.match_registered": "registered as {label}",
   "protected.match_not_compared": "could not be compared, so it is kept back",
-  "protected.auditors": "An auditor or administrator can change this."
+  "protected.auditors": "An auditor or administrator can change this.",
+  "modelOpinions.title": "What each model decided",
+  "modelOpinions.vulnerable": "Vulnerable",
+  "modelOpinions.not_vulnerable": "Not vulnerable",
+  "modelOpinions.with_confidence": "{verdict}, {confidence} confidence",
+  "modelOpinions.no_answer": "No usable answer",
+  "modelOpinions.blocked": "Not answered: the egress guard refused the request",
+  "modelOpinions.not_released": "Not asked: the exposure budget of this provider had no room",
+  "modelOpinions.not_asked": "Not asked: its adapter or its key is not usable",
+  "modelOpinions.over_budget": "Not answered: a limit of the model budget was reached",
+  "modelOpinions.refused": "Not answered: the model declined",
+  "modelOpinions.dry_run": "Not asked: nothing was sent"
 }

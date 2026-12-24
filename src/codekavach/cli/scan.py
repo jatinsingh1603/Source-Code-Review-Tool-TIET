@@ -120,6 +120,16 @@ class ProviderChoice:
     fallback_reason: str | None = None  # why ``auto`` chose ``mock``
     passed_over: tuple[tuple[str, str], ...] = ()  # the providers it could not use, with why
     on_site: "OnSiteChoice | None" = None  # the client's own model (``llm.local_provider``)
+    judges: "tuple[JudgeChoice, ...]" = ()  # who judges too (``llm.consensus_models``)
+
+
+@dataclass(frozen=True)
+class JudgeChoice:
+    """One more provider that judges every finding, and so receives the same payloads."""
+
+    id: str
+    model: str | None
+    remote: bool
 
 
 @dataclass(frozen=True)
@@ -300,7 +310,9 @@ def split_formats(values: Sequence[str]) -> tuple[str, ...]:
     return tuple(part.strip() for value in values for part in value.split(",") if part.strip())
 
 
-def _check_provider_key(out: Output, cli_ctx: "CliContext", provider_id: str) -> None:
+def _check_provider_key(
+    out: Output, cli_ctx: "CliContext", provider_id: str, *, judge: bool = False
+) -> None:
     """Warn, before any work, that a hosted provider's key reference does not resolve (E22).
 
     The scan still runs: the deterministic engines need no key, and the LLM stage then fails
@@ -315,7 +327,11 @@ def _check_provider_key(out: Output, cli_ctx: "CliContext", provider_id: str) ->
     out.warn(
         "provider_key_missing",
         f"provider '{provider_id}' has no API key ({where} is not set); "
-        "the scan continues without LLM review",
+        + (
+            "the other models judge the findings without it"
+            if judge
+            else "the scan continues without LLM review"
+        ),
     )
 
 
@@ -372,6 +388,7 @@ def resolve_provider(cli_ctx: "CliContext") -> ProviderChoice:
         fallback_reason=reason if str(cli_ctx.privacy_level.value) != "L0" else None,
         passed_over=llm.passed_over(),
         on_site=None if own is None else OnSiteChoice(own[0], own[1].model, llm.routing.value),
+        judges=tuple(JudgeChoice(name, each.model, each.is_remote) for name, each in llm.panel()),
     )
 
 
@@ -590,6 +607,9 @@ def usage_lines(usage: "Mapping[str, Any] | None") -> list[str]:
             lines = []  # only the local model was asked: its figures are the scan's
         text = usage_line(own)
         lines.append(None if text is None else f"{own.get('provider')} (your network): {text}")
+    for judge in (usage or {}).get("judges") or ():
+        text = usage_line(judge)
+        lines.append(None if text is None else f"{judge.get('provider')} (judges too): {text}")
     return [line for line in lines if line is not None]
 
 
@@ -761,6 +781,7 @@ def scan_data(
             "model": provider.model,
             "fallback_reason": provider.fallback_reason,
             "on_site": None if provider.on_site is None else asdict(provider.on_site),
+            "judges": [asdict(judge) for judge in provider.judges],
         },
         "notices": (result.llm_usage or {}).get("notices", []),
         "summary": {
@@ -866,11 +887,15 @@ def _renderer(
         if (own := provider.on_site) is not None:
             asked = "first" if own.routing == "local_first" else "about L0 findings"
             console.print(f"model on your network: {own.id}, asked {asked}", markup=False)
+        for judge in provider.judges:
+            where = "remote" if judge.remote else "local"
+            console.print(f"judged too by: {judge.id} ({where})", markup=False)
         for usage in usage_lines(result.llm_usage):
             console.print(usage, markup=False, soft_wrap=True)
         if (reviewed := review_line(result.llm_usage)) is not None:
             console.print(reviewed, markup=False, soft_wrap=True)
-        if provider.kind in LOCAL_KINDS and result.egress_sent:
+        to_others = any(judge.remote for judge in provider.judges)
+        if provider.kind in LOCAL_KINDS and result.egress_sent and not to_others:
             console.print(
                 "provider is local/mock: payloads were recorded but not transmitted", markup=False
             )
@@ -1166,8 +1191,21 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         )
     if consent.source != "not-required":
         out.info(f"remote egress to {provider.id} accepted via {consent.source}")
+    for judge in provider.judges:  # each of them receives the payloads too
+        agreed = ensure_egress_consent(
+            ctx,
+            provider_id=judge.id,
+            provider=cli_ctx.settings.llm.providers[judge.id],
+            level=cli_ctx.privacy_level,
+            accept=accept_egress,
+        )
+        if agreed.source != "not-required":
+            out.info(f"remote egress to {judge.id} accepted via {agreed.source}")
+            consent = agreed
     if provider.id is not None and not no_llm:
         _check_provider_key(out, cli_ctx, provider.id)
+        for judge in provider.judges:
+            _check_provider_key(out, cli_ctx, judge.id, judge=True)
         if str(cli_ctx.privacy_level.value) != "L0" or provider.on_site is not None:
             _check_vault_key(out, cli_ctx)
         _check_provider_settings(out, cli_ctx)

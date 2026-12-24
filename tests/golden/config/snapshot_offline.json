@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "9bab0b9f042e67598b8565c44aec7b8193a899be45ce2fbc79ff95326bdd0fd9",
+  "fingerprint": "ebed323432ff2227ef03e60bbb88bb95683cb3649f362015be0d6aae62bcb4a3",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -481,6 +481,12 @@
       "source": null
     },
     "llm.consensus": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.consensus_models": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1923,6 +1929,7 @@
       "cache": true,
       "cache_ttl_days": 30,
       "consensus": 1,
+      "consensus_models": [],
       "consensus_tie": "abstain",
       "default_provider": "mock",
       "defence": {

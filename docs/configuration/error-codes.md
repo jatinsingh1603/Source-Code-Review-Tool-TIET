@@ -104,13 +104,13 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 
 ### CK-CFG-031
 
-**Meaning.** A remote provider is selected while `llm.allow_remote` is false, or a hosted provider not declared `zero_retention` is selected while `llm.require_zero_retention` is true, or a provider of kind `cli-bridge` is selected while `llm.allow_command_providers` is false.
+**Meaning.** A remote provider is selected while `llm.allow_remote` is false, or a hosted provider not declared `zero_retention` is selected while `llm.require_zero_retention` is true, or a provider of kind `cli-bridge` is selected while `llm.allow_command_providers` is false. "Selected" also means named in `llm.consensus_models`.
 **Typical cause.** An organisation policy or a profile such as `airgapped` forbids remote use, or requires providers that keep no requests.
 **Fix.** Choose a local provider, declare `zero_retention = true` on a provider whose contract you have checked, or relax the policy where it permits. For a command, read [what it can do](../guide/providers.md#a-provider-that-is-a-command) before you set `llm.allow_command_providers = true` in your own configuration.
 
 ### CK-CFG-032
 
-**Meaning.** The privacy level is L0 (nothing leaves the machine) but the default provider is remote, and no `llm.local_provider` is named that could review instead.
+**Meaning.** The privacy level is L0 (nothing leaves the machine) but the default provider is remote, and no `llm.local_provider` is named that could review instead. The same is said of a remote provider in `llm.consensus_models`.
 **Typical cause.** A floor of L0 combined with a named remote provider.
 **Fix.** Select a local provider, name one as `llm.local_provider`, or lower the level where policy permits it.
 

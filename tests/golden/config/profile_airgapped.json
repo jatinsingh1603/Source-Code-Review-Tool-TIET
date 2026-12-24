@@ -116,6 +116,7 @@
     "cache": true,
     "cache_ttl_days": 30,
     "consensus": 1,
+    "consensus_models": [],
     "consensus_tie": "abstain",
     "default_provider": "auto",
     "defence": {

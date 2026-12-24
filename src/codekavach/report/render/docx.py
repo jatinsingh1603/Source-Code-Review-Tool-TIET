@@ -36,6 +36,7 @@ from codekavach.report.model.finding_view import (
     DISCOVERY_NOTE,
     EvidenceView,
     FindingView,
+    VerdictView,
     dropped_sentence,
 )
 from codekavach.report.model.scope import Target
@@ -320,6 +321,30 @@ def _snippet(b: _Builder, evidence: EvidenceView) -> None:
         b.shade(cells[1], fill)
 
 
+def _verdict(b: _Builder, verdict: VerdictView) -> None:
+    b.para(
+        f"Model assessment: {verdict.label}"
+        f"{'' if verdict.undecided else f' ({verdict.confidence} confidence)'}, "
+        f"{verdict.provider} / {verdict.model}",
+        bold=True,
+        colour=b.theme.accent,
+    )
+    if verdict.injection:
+        b.para(f"Possible prompt injection: {verdict.injection}.", bold=True)
+    if verdict.reasoning:
+        b.para(verdict.reasoning, italic=True)
+    if verdict.votes:
+        b.para(f"How the model voted: {verdict.votes}.")
+    for judge in verdict.judges:
+        b.para(f"{judge.provider} / {judge.model}: {judge.decision}.", bold=True)
+        if judge.reasoning:
+            b.para(judge.reasoning, italic=True)
+    if verdict.evidence:
+        b.para(f"Evidence check: {verdict.evidence}.")
+    if verdict.needs:
+        b.para("To decide, the model still needed to see: " + "; ".join(verdict.needs))
+
+
 def _finding(b: _Builder, v: FindingView) -> None:
     heading = b.doc.add_heading(level=3)
     heading.add_run(_xml(f"{v.report_id}  ")).font.color.rgb = b.rgb(b.theme.muted)
@@ -366,23 +391,7 @@ def _finding(b: _Builder, v: FindingView) -> None:
             [10, 24, 70, 70],
         )
     if v.verdict:
-        b.para(
-            f"Model assessment: {v.verdict.label}"
-            f"{'' if v.verdict.undecided else f' ({v.verdict.confidence} confidence)'}, "
-            f"{v.verdict.provider} / {v.verdict.model}",
-            bold=True,
-            colour=b.theme.accent,
-        )
-        if v.verdict.injection:
-            b.para(f"Possible prompt injection: {v.verdict.injection}.", bold=True)
-        if v.verdict.reasoning:
-            b.para(v.verdict.reasoning, italic=True)
-        if v.verdict.votes:
-            b.para(f"How the model voted: {v.verdict.votes}.")
-        if v.verdict.evidence:
-            b.para(f"Evidence check: {v.verdict.evidence}.")
-        if v.verdict.needs:
-            b.para("To decide, the model still needed to see: " + "; ".join(v.verdict.needs))
+        _verdict(b, v.verdict)
     b.para("Impact", bold=True, colour=b.theme.brand)
     b.para(v.impact)
     b.para("Remediation", bold=True, colour=b.theme.brand)

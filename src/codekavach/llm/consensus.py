@@ -19,6 +19,8 @@ medium or higher severity, a dismissal that contradicts a taint path without a s
 verdict given with low confidence. ``settle`` folds the answer in. A dismissal stands only when the
 second look repeats it and cites the line that makes the data safe.
 
+``across_models`` combines what several models decided (``llm.consensus_models``).
+
 ``calibrate`` lowers a stated confidence one band when the reviewed code tried to steer the model.
 Agreement between the answers is weighed once, when the finding is rated
 (``codekavach.risk.confidence``), and not here as well.
@@ -131,6 +133,66 @@ def vote(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class ModelAnswer:
+    """What one model decided about a candidate, and the answer whose words stand for it."""
+
+    verdict: LLMVerdict
+    decision: bool | None
+
+
+@dataclass(frozen=True, slots=True)
+class ModelsResult:
+    """What several models decided together; ``shown`` is the position of the answer to show."""
+
+    decision: bool | None
+    confidence: Confidence
+    shown: int
+
+
+def across_models(answers: Sequence[ModelAnswer]) -> ModelsResult:
+    """Combine what each of several models decided (at least one answered).
+
+    No model outranks another, and neither the order nor a name changes the result:
+
+    * models that contradict each other decide nothing, whatever ``llm.consensus_tie`` says about
+      the samples of one model. The case for the flaw is shown first, beside the other answer;
+    * a confirmation needs one model, when none dismisses;
+    * a dismissal needs every model that answered: one that is undecided keeps the finding open.
+
+    The confidence is the lowest on the deciding side.
+
+    Raises:
+        ValueError: ``answers`` is empty.
+    """
+    if not answers:
+        raise ValueError("across_models needs at least one answer")
+
+    def shown(side: Sequence[ModelAnswer]) -> int:
+        # the answer that also holds the impact and the fix, then the most confident one
+        best = max(
+            side,
+            key=lambda each: (
+                bool(each.verdict.impact.strip() or each.verdict.remediation.strip()),
+                _rank(each.verdict),
+                each.verdict.model_dump_json(),
+            ),
+        )
+        return next(position for position, each in enumerate(answers) if each is best)
+
+    yes = [each for each in answers if each.decision is True]
+    no = [each for each in answers if each.decision is False]
+    if yes and no:
+        return ModelsResult(None, Confidence.LOW, shown(yes))
+    if yes or len(no) == len(answers):
+        side = yes or no
+        lowest = min((each.verdict.confidence for each in side), key=_ORDER.index)
+        return ModelsResult(bool(yes), lowest, shown(side))
+    return ModelsResult(
+        None, Confidence.LOW, shown([each for each in answers if each.decision is None])
+    )
+
+
 def needs_second_look(result: ConsensusResult, hint: ReviewHint | None) -> bool:
     """Whether the outcome is one a second, adversarial request should check.
 
@@ -185,4 +247,13 @@ def calibrate(stated: Confidence, *, injection_suspected: bool = False) -> Confi
     return _ORDER[max(0, _ORDER.index(stated) - 1)]
 
 
-__all__ = ["ConsensusResult", "calibrate", "needs_second_look", "settle", "vote"]
+__all__ = [
+    "ConsensusResult",
+    "ModelAnswer",
+    "ModelsResult",
+    "across_models",
+    "calibrate",
+    "needs_second_look",
+    "settle",
+    "vote",
+]
