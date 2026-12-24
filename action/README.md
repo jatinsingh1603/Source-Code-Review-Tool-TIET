@@ -10,7 +10,7 @@ is recorded in [ADR-0041](../docs/adr/0041-the-action-runs-on-the-runner.md).
   with:
     fetch-depth: 0        # a pull request is compared with its base, which needs the history
     persist-credentials: false
-- uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@c61b46a95c679384b5ee16dbe4f96e07f31d0cd3 # main, 2026-12-24
+- uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@8779940c68e06922cf70f0189db98f04ccc9d2db # main, 2026-12-24
   with:
     provider: none        # or agentrouter, openai, anthropic, ...
     privacy-level: L3
