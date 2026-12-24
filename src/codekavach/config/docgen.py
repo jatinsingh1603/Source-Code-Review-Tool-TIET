@@ -56,6 +56,8 @@ _COMPARATOR_TEXT = {
     "_skips_protected": "may not skip a protected stage",
     "_switched_off": "may not switch it off",
     "_raised": "may not raise it",
+    "_lowered": "may not lower it",
+    "_asks_once": "may not switch it off",
     "_drops_items": "may not remove an entry",
     "_adds_disclosure": "may not add `discover` or `authz`",
 }

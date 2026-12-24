@@ -335,6 +335,14 @@ def _raised(candidate: Any, baseline: Any) -> bool:
     )
 
 
+def _lowered(candidate: Any, baseline: Any) -> bool:
+    return _raised(baseline, candidate)
+
+
+def _asks_once(candidate: Any, baseline: Any) -> bool:
+    return str(candidate) == "off" and str(baseline) != "off"
+
+
 def _drops_items(candidate: Any, baseline: Any) -> bool:
     new = set(split_csv(candidate)) if isinstance(candidate, list | str) else set()
     old = set(split_csv(baseline)) if isinstance(baseline, list | str) else set()
@@ -365,6 +373,15 @@ TIGHTEN_ONLY: Mapping[str, Comparator] = MappingProxyType(
         "llm.tasks": _adds_disclosure,
         "llm.discovery_limit": _raised,
         "llm.authz_groups": _raised,
+        # the scanned code may try to get a finding dismissed: it cannot also switch off the check
+        "llm.verify": _asks_once,
+        "llm.verify_share": _lowered,
+        # what the operator allows a scan to cost
+        "llm.budget.max_requests": _raised,
+        "llm.budget.max_total_input_tokens": _raised,
+        "llm.budget.max_total_output_tokens": _raised,
+        "llm.budget.max_cost_usd": _raised,
+        "llm.budget.max_cost_usd_per_day": _raised,
         "scan.follow_symlinks": _switched_on,
         "scan.skip_stages": _skips_protected,
         # E24-01: the prompt-injection defence only ever gets stricter below the user file

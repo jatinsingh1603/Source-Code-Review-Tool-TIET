@@ -27,6 +27,17 @@ def keys(candidate: dict[str, Any], base: dict[str, Any], prefix: str = "") -> l
 
 # (key, baseline sections, looser candidate, tighter-or-equal candidate)
 MATRIX: list[tuple[str, dict[str, Any], dict[str, Any], dict[str, Any]]] = [
+    ("llm.verify", {}, {"llm": {"verify": "off"}}, {"llm": {"verify": "auto"}}),
+    ("llm.verify_share", {}, {"llm": {"verify_share": 0.1}}, {"llm": {"verify_share": 1.0}}),
+    *(
+        (
+            f"llm.budget.{name}",
+            {"llm": {"budget": {name: 10}}},
+            {"llm": {"budget": {name: 11}}},
+            {"llm": {"budget": {name: 9}}},
+        )
+        for name in DEFAULTS["llm"]["budget"]
+    ),
     (
         "llm.defence.canary",
         {},
@@ -164,6 +175,9 @@ def test_table_covers_the_documented_keys() -> None:
         "llm.require_zero_retention",
         "llm.enabled",
         "llm.tasks",
+        "llm.verify",
+        "llm.verify_share",
+        *(f"llm.budget.{name}" for name in DEFAULTS["llm"]["budget"]),
         "llm.discovery_limit",
         "llm.authz_groups",
         "scan.follow_symlinks",

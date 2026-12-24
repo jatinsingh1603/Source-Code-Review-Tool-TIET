@@ -258,8 +258,8 @@ Language models and their providers.
 | `llm.consensus` | int | `1` | `CODEKAVACH_LLM__CONSENSUS` |  | Answers each model gives about a candidate; the majority decides. |
 | `llm.consensus_models` | list[str] | `[]` | `CODEKAVACH_LLM__CONSENSUS_MODELS` | restricted | Up to three more provider ids whose models judge each finding too. Every one of them receives the payload, prepared at the strictest level that any of them needs. Models that contradict each other leave the finding undecided, with every answer shown. |
 | `llm.consensus_tie` | abstain \| keep_candidate | `"abstain"` | `CODEKAVACH_LLM__CONSENSUS_TIE` |  | What a tied vote means: abstain leaves the finding undecided for a person, keep_candidate keeps it vulnerable with low confidence. The finding is reported either way. |
-| `llm.verify` | off \| auto | `"auto"` | `CODEKAVACH_LLM__VERIFY` |  | auto asks once more, from the other side, when the model dismisses a finding of medium or higher severity or a complete taint path, or answers with low confidence. The same payload is sent again, so no further code is disclosed; off never asks. |
-| `llm.verify_share` | float | `0.5` | `CODEKAVACH_LLM__VERIFY_SHARE` |  | Largest share of the reviewed candidates that may get a second look, 0 to 1. |
+| `llm.verify` | off \| auto | `"auto"` | `CODEKAVACH_LLM__VERIFY` | tighten-only | auto asks once more, from the other side, when the model dismisses a finding of medium or higher severity or a complete taint path, or answers with low confidence. The same payload is sent again, so no further code is disclosed; off never asks. |
+| `llm.verify_share` | float | `0.5` | `CODEKAVACH_LLM__VERIFY_SHARE` | tighten-only | Largest share of the reviewed candidates that may get a second look, 0 to 1. |
 | `llm.prompt_version` | str \| unset | unset | `CODEKAVACH_LLM__PROMPT_VERSION` |  | Pins every task's prompt template to this version (for example v1) to reproduce an earlier run; unset uses each task's current version. |
 | `llm.few_shot` | bool | `true` | `CODEKAVACH_LLM__FEW_SHOT` |  | Adds synthetic worked examples for the rule's CWE family to each prompt. |
 | `llm.few_shot_examples` | int | `2` | `CODEKAVACH_LLM__FEW_SHOT_EXAMPLES` |  | Worked examples per prompt when few_shot is on, 0 to 5. |
@@ -268,11 +268,11 @@ Language models and their providers.
 | `llm.review_only` | list[str] | `[]` | `CODEKAVACH_LLM__REVIEW_ONLY` |  | Finding fingerprints; when set, only those candidates are reviewed (the on-demand review of one finding). |
 | `llm.cache` | bool | `true` | `CODEKAVACH_LLM__CACHE` | volatile | Cache responses keyed on the payload hash. |
 | `llm.cache_ttl_days` | int | `30` | `CODEKAVACH_LLM__CACHE_TTL_DAYS` | volatile | Days a cached response is kept; an older one is deleted and asked again. |
-| `llm.budget.max_requests` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_REQUESTS` |  | Maximum LLM requests. |
-| `llm.budget.max_total_input_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_INPUT_TOKENS` |  | Maximum input tokens across all requests. |
-| `llm.budget.max_total_output_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_OUTPUT_TOKENS` |  | Maximum output tokens across all requests. |
-| `llm.budget.max_cost_usd` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD` |  | Maximum estimated cost in US dollars. |
-| `llm.budget.max_cost_usd_per_day` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD_PER_DAY` |  | Maximum estimated cost in US dollars across the scans of one UTC day. |
+| `llm.budget.max_requests` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_REQUESTS` | tighten-only | Maximum LLM requests. |
+| `llm.budget.max_total_input_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_INPUT_TOKENS` | tighten-only | Maximum input tokens across all requests. |
+| `llm.budget.max_total_output_tokens` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_TOTAL_OUTPUT_TOKENS` | tighten-only | Maximum output tokens across all requests. |
+| `llm.budget.max_cost_usd` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD` | tighten-only | Maximum estimated cost in US dollars. |
+| `llm.budget.max_cost_usd_per_day` | float \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_COST_USD_PER_DAY` | tighten-only | Maximum estimated cost in US dollars across the scans of one UTC day. |
 | `llm.defence.datamark` | bool | `false` | `CODEKAVACH_LLM__DEFENCE__DATAMARK` | restricted, tighten-only | Prefix every line of extra context and earlier answers with a per-request mark; the payload itself is never changed. |
 | `llm.defence.canary` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__CANARY` | restricted, tighten-only | Put a per-request canary in the prompt and discard an answer that repeats it. |
 | `llm.defence.canary_fail_closed` | bool | `true` | `CODEKAVACH_LLM__DEFENCE__CANARY_FAIL_CLOSED` | restricted, tighten-only | Stop every further model call in the scan once a canary has leaked. |
@@ -626,6 +626,13 @@ A project file, and a profile it selects, may tighten these keys but not loosen 
 | `llm.tasks` | a project file may not add `discover` or `authz` |
 | `llm.discovery_limit` | a project file may not raise it |
 | `llm.authz_groups` | a project file may not raise it |
+| `llm.verify` | a project file may not switch it off |
+| `llm.verify_share` | a project file may not lower it |
+| `llm.budget.max_requests` | a project file may not raise it |
+| `llm.budget.max_total_input_tokens` | a project file may not raise it |
+| `llm.budget.max_total_output_tokens` | a project file may not raise it |
+| `llm.budget.max_cost_usd` | a project file may not raise it |
+| `llm.budget.max_cost_usd_per_day` | a project file may not raise it |
 | `scan.follow_symlinks` | a project file may not switch it on |
 | `scan.skip_stages` | a project file may not skip a protected stage |
 | `llm.require_zero_retention` | a project file may not switch it off |
