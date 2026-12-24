@@ -517,9 +517,20 @@ def _shown_clauses(
 
 
 def shown_frameworks(data: dict[str, Any], frameworks: Collection[str] | None) -> list[str]:
-    """The keys of the selected frameworks that a stored finding maps to, sorted."""
-    clauses = _shown_clauses(data, ("compliance", "taxonomy"), frameworks)
-    return sorted({str(item["framework"]) for item in clauses})
+    """The keys of the selected frameworks that a stored finding maps to, sorted.
+
+    The list view asks this for every finding of a scan, so it reads the keys alone.
+    """
+    from codekavach.report.model.compliance import DEFAULT_FRAMEWORKS  # noqa: PLC0415
+
+    selected = {str(key) for key in (DEFAULT_FRAMEWORKS if frameworks is None else frameworks)}
+    mapped = {
+        str(item["scheme"])
+        for key in ("compliance", "taxonomy")
+        for item in _refs(data, key)
+        if item.get("scheme") and item.get("id")
+    }
+    return sorted(mapped & selected)
 
 
 def finding_detail(

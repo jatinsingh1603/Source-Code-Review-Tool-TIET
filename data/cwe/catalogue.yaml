@@ -176,8 +176,12 @@ weaknesses:
      summary: "Sessions or tokens stay valid too long, extending the window for reuse."}
   - {id: 614, name: "Sensitive Cookie in HTTPS Session Without 'Secure' Attribute", abstraction: variant, family: security-misconfiguration, owasp: A05, owasp_basis: official, asvs: [V3.4.1], capec: [102],
      summary: "A session cookie lacks the Secure attribute and may be sent over plain HTTP."}
+  - {id: 620, family: broken-authentication,
+     remediation: "Ask for the current password, or for a fresh sign-in with a second factor, before a password or an e-mail address is changed, and check it on the server. End the user's other sessions after the change and tell the user about it through the address held before."}
   - {id: 639, name: Authorization Bypass Through User-Controlled Key, abstraction: base, family: broken-access-control, owasp: A01, owasp_basis: official, asvs: [V4.2.1], capec: [],
      summary: "A record is looked up by an identifier from the request without checking that the user may access it (IDOR)."}
+  - {id: 640, family: broken-authentication,
+     remediation: "Send a random, single-use reset token that expires soon to an address already on file, store only its hash, and limit how often one can be requested. Do not use security questions, do not send the password itself, and give the same answer whether or not the account exists."}
   - {id: 643, name: "Improper Neutralization of Data within XPath Expressions ('XPath Injection')", abstraction: base, family: sql-injection, owasp: A03, owasp_basis: official, asvs: [V5.3.10], capec: [],
      summary: "An XPath query is built from external input without neutralisation.",
      remediation: "Pass untrusted values to the XPath engine as bound variables (for example lxml's xpath(expr, name=value)) instead of formatting them into the expression, or validate them against a strict allow-list of expected characters before use."}

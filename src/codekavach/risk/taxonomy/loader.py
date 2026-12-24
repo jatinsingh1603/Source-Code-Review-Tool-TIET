@@ -31,6 +31,8 @@ DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 BASELINE_GROUP: Final = "baseline"
 FALLBACK_FAMILY: Final = "unclassified"
 """The neutral family of a weakness we have no advice for: baseline controls only."""
+GENERIC_FAMILY: Final = "input-validation"
+"""The family whose advice says to look for the specific weakness behind missing validation."""
 
 Abstraction = Literal["pillar", "class", "base", "variant", "compound", "category"]
 Basis = Literal["official", "derived"]
@@ -185,15 +187,31 @@ class KnowledgeBase(_Data):
         return self.weaknesses.get(cwe)
 
     def primary(self, cwes: tuple[int, ...]) -> CweEntry | None:
-        """The first of ``cwes`` that has specific guidance, else the first one that is known.
+        """The one of ``cwes`` whose guidance fits best; the first one when several fit equally.
 
-        An advisory may list a broad category before the weakness it is about.
+        An advisory or an engine often lists a broad entry before the weakness it is about
+        ("CWE-20, CWE-89"). An entry gives way to a listed descendant of its own, missing input
+        validation gives way to any weakness with guidance, and one without guidance to all.
         """
         known = [entry for cwe in cwes if (entry := self.weaknesses.get(cwe)) is not None]
-        return next(
-            (entry for entry in known if entry.remediation or entry.family != FALLBACK_FAMILY),
-            known[0] if known else None,
-        )
+        above = {number for entry in known for number in self._ancestors(entry)}
+
+        def rank(entry: CweEntry) -> int:
+            if entry.remediation:
+                return 0
+            return {FALLBACK_FAMILY: 2, GENERIC_FAMILY: 1}.get(entry.family, 0)
+
+        return min(known, key=lambda entry: (rank(entry), entry.id in above), default=None)
+
+    def _ancestors(self, entry: CweEntry) -> set[int]:
+        """The numbers on the way from ``entry`` up to its pillar, itself left out."""
+        found: set[int] = set()
+        parent = entry.parent
+        while parent is not None and parent != entry.id and parent not in found:
+            found.add(parent)
+            above = self.weaknesses.get(parent)
+            parent = above.parent if above is not None else None
+        return found
 
     def family_for(self, cwes: tuple[int, ...]) -> Family:
         """The family of the primary CWE, else the neutral fallback family."""

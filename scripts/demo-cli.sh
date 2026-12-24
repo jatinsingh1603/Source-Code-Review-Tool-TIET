@@ -144,7 +144,7 @@ step "Privacy: side by side" "Original code left, exact payload right." \
   privacy inspect . --html "$OUT/inspect.html"
 
 step "Privacy: audit the ledger" "Hash chain, payload hashes, and a search for every planted term in every payload." \
-  "no listed secret or domain term occurs verbatim in anything prepared for a model, and the log cannot be edited unnoticed" -- \
+  "no listed secret or domain term occurs verbatim in anything prepared for a model, and an edit to a recorded entry is detected" -- \
   privacy ledger verify . --check-terms "$TERMS" --include-blocked
 
 step "Privacy: explain a decision" "Why was a value redacted or renamed?" \

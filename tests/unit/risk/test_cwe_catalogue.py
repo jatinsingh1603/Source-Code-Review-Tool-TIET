@@ -72,6 +72,8 @@ def test_every_cwe_a_finding_can_carry_is_known(kb: KnowledgeBase) -> None:
     [
         (415, "Release each allocation once"),
         (307, "Limit failed sign-in attempts"),
+        (620, "Ask for the current password"),
+        (640, "single-use reset token"),
         (88, "end-of-options marker"),
         (91, "XML library"),
         (113, "response API"),
@@ -129,6 +131,26 @@ def test_a_broad_category_does_not_hide_the_weakness(kb: KnowledgeBase) -> None:
     primary = kb.primary((417, 352))
     assert primary is not None
     assert primary.id == 352
+
+
+@pytest.mark.parametrize(
+    ("cwes", "expected"),
+    [
+        ((20, 89), 89),  # validation gives way to the weakness it enables
+        ((74, 77, 78), 78),  # an ancestor gives way to its descendant
+        ((284, 862), 862),
+        ((693, 20), 20),  # and any guidance is better than none
+        ((79, 89), 79),  # otherwise the order stands
+        ((1284, 787), 1284),  # advice of its own is not generic
+        ((999_999, 416), 416),
+    ],
+)
+def test_the_most_specific_weakness_decides(
+    kb: KnowledgeBase, cwes: tuple[int, ...], expected: int
+) -> None:
+    primary = kb.primary(cwes)
+    assert primary is not None
+    assert primary.id == expected
 
 
 def test_our_rows_agree_with_the_published_list(

@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from codekavach.server.db.engine import Database
 from codekavach.server.db.models import FindingRow, Project, ScanRow, utcnow
+from codekavach.server.finding_query import FindingFilters, list_findings
 from codekavach.server.insights import baseline_states, carry_triage, previous_scan, trends
 
 # Two branches scanned in turn: (id, branch, fingerprints found).
@@ -92,3 +93,18 @@ def test_a_database_of_an_older_release_gets_the_column(tmp_path: Path) -> None:
     with second.transaction() as session:
         session.add(ScanRow(id="s", project_id="p", git_branch="main"))
     second.dispose()
+
+
+def test_a_fixed_finding_lists_the_frameworks_its_own_scan_selected(db: Database) -> None:
+    refs = [{"scheme": key, "id": "1", "title": "x"} for key in ("pci-dss", "sebi")]
+    with db.transaction() as session:
+        for number in ("pull1-b", "pull2-a"):
+            row = session.get(FindingRow, number)
+            assert row is not None
+            row.data = {"compliance": refs}
+        session.flush()
+        page = list_findings(session, ["pull2"], FindingFilters(baseline_state="fixed,unchanged"),
+                             settings={}, frameworks_of=lambda _scan: ("sebi",))  # fmt: skip
+        shown = {item["id"]: (item["baseline_state"], item["frameworks"]) for item in page["items"]}
+    assert shown["pull1-b"] == ("fixed", ["sebi"])
+    assert shown["pull2-a"] == ("unchanged", ["sebi"])

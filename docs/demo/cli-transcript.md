@@ -438,7 +438,7 @@ chain intact: 30 records
 payloads: 15 checked, 0 mismatches
 terms: 31 checked, 0 skipped (too short), 0 occurrences
 verbatim check only; structural leakage is measured by 'codekavach eval leakage'
-  proves: no listed secret or domain term occurs verbatim in anything prepared for a model, and the log cannot be edited unnoticed
+  proves: no listed secret or domain term occurs verbatim in anything prepared for a model, and an edit to a recorded entry is detected
 
 == Step 9: Privacy: explain a decision ==
 Why was a value redacted or renamed?

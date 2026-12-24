@@ -200,8 +200,10 @@ def list_findings(
                 items.append(item)
     if filters.baseline_state and "fixed" in _split(filters.baseline_state) and fixed_ids:
         for row in session.scalars(select(FindingRow).where(FindingRow.id.in_(fixed_ids))):
+            owner = session.get(ScanRow, row.scan_id)
             item = enrich(row, folded={}, states={row.id: "fixed"}, has_baseline=True,
-                          policy=policy, scan_level=None)  # fmt: skip
+                          policy=policy, scan_level=None,
+                          frameworks=frameworks_of(owner) if owner else None)  # fmt: skip
             item["baseline_state"] = "fixed"
             if _matches(item, row.data or {}, filters):
                 items.append(item)

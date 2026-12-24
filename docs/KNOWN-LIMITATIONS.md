@@ -1,8 +1,7 @@
 # Known limitations
 
-Issues found in pre-demo audits and deliberately not fixed, because the fix would change
-demo-visible output or was too large to make safely before the code freeze. Each section is one
-audit angle.
+What the audits of the product found and what is still open, with the reason and, where there is
+one, the way round it. Each section is one audit angle.
 
 ## Risk data accuracy (CWE, OWASP, compliance, CVSS), 2026-11-15
 
@@ -177,12 +176,6 @@ and `docs/reference` and the dashboard's page texts were only searched for absol
 
 Not fixed:
 
-- **Step 8 of the terminal demo overstates the ledger (medium).** `scripts/demo-cli.sh` prints
-  "the log cannot be edited unnoticed" (also in `docs/demo/cli-transcript.md`). The chain is
-  unkeyed and not anchored outside the scan directory (`privacy/egress/ledger.py` says so): entries
-  cut off the end, or a chain recomputed by someone with write access, pass verification. The
-  auditor guide and the demo hub's questions now state this; the script line was left because it is
-  demo output. Accurate wording: "an edit to a recorded entry is detected".
 - **"Writes an HTML and PDF report" depends on the machine (low).** `README.md` and `DEMO1.md` say
   `codekavach demo` writes a PDF. Without the PDF engine's system libraries the run ends with exit
   0 and "skipped pdf: the PDF engine is not available"; XLSX and DOCX need the optional extras

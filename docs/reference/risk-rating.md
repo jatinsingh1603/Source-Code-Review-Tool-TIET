@@ -232,8 +232,10 @@ in a weakness family, which supplies the default vectors, the remediation and th
 weakness that fits no family is `unclassified`: the finding says that there is no specific guidance,
 gets a general default rating and is mapped to the baseline controls only.
 
-When a finding names several CWEs, the first one with guidance decides, so a broad category such as
-CWE-16 does not hide the weakness listed after it.
+When a finding names several CWEs, the first one decides, except that a broad entry does not hide a
+narrower one: an entry gives way to a listed descendant of its own, CWE-20 and the other validation
+entries give way to any weakness with guidance, and an entry without guidance gives way to all. A
+finding with "CWE-20, CWE-89" is rated and advised as SQL injection.
 
 ## Not implemented yet
 

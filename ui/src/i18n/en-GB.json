@@ -716,7 +716,7 @@
   "findingsPage.accept_until": "Accept until",
   "findingsPage.mark_false_positive": "Mark false positive",
   "findingsPage.false_positive_is_kept": "The finding is kept and marked as not a real issue. The reason is recorded in its activity history.",
-  "findingsPage.accept_until_help": "On this day the acceptance ends and the finding opens again.",
+  "findingsPage.accept_until_help": "The last day of the acceptance. After it the finding opens again.",
   "findingsPage.accept_until_past": "Choose a day after today.",
   "findingDetailPage.accepted_until": "Accepted until",
   "findingsPage.risk_ends_today": "Acceptance ends today",
