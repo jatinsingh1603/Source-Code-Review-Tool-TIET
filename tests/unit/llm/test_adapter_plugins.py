@@ -86,7 +86,8 @@ def test_two_distributions_with_one_name_are_both_named_and_neither_is_used(
     reason = refused(entry(), both)
     assert "acme-codekavach:acme=ck_acme_adapter:spec" in reason
     assert "other-codekavach:acme=ck_other:spec" in reason
-    assert resolve_adapter(entry(), ALLOWED).capabilities.context_window  # the operator can leave one of them out
+    # the operator can leave one of them out
+    assert resolve_adapter(entry(), ALLOWED).capabilities.context_window
 
 
 def test_a_plugin_cannot_take_over_a_built_in_kind(

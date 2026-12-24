@@ -103,6 +103,7 @@ These kinds need settings of your own, under an id you choose:
 | `litellm` | named by `api_key` | `base_url` of your proxy. It is an intermediary: also on this machine it counts as local only with an explicit `trust_tier`. |
 | `openai-compatible` | named by `api_key` | `base_url` of any other server or gateway. |
 | `cli-bridge` | none | `command`; see [a provider that is a command](#a-provider-that-is-a-command). |
+| `custom` | named by `api_key` | `base_url` and `adapter`, the name of an adapter from a plugin; see [an adapter from a plugin](#an-adapter-from-a-plugin). |
 
 ```toml
 [llm.providers.azure]
@@ -116,6 +117,34 @@ kind = "bedrock"
 region = "eu-west-1"
 model = "your-model-id"          # as the Bedrock console lists it
 ```
+
+### An adapter from a plugin
+
+A plugin can bring the adapter for a service that CodeKavach does not know. Install the plugin, allow its distribution by name and name its adapter:
+
+```toml
+[plugins]
+allow_distributions = ["acme-codekavach"]
+
+[llm.providers.acme]
+kind = "custom"
+adapter = "acme"
+base_url = "https://llm.acme.example"
+model = "acme-large"
+api_key = "env:ACME_API_KEY"
+```
+
+The adapter runs inside CodeKavach and is given the API key, so allow only a distribution you trust. A repository that is scanned cannot set either key. Each request passes the egress guard and the ledger like any other, and the provider counts as a public one until you set `trust_tier`. A plugin cannot replace an adapter that CodeKavach ships.
+
+When the adapter cannot be used, the scan sends nothing and names the reason:
+
+| Reason | What to do |
+|--------|------------|
+| `adapter_disabled` | `plugins.disable` holds `provider:<name>`. This also works for the kinds CodeKavach ships. |
+| `adapter_unavailable` | No installed distribution registers this name. Compare it with `codekavach plugins list`. |
+| `adapter_distribution_not_allowed` | Add the distribution to `plugins.allow_distributions`. |
+| `adapter_registered_twice` | Two allowed distributions register the name. Allow only one of them. |
+| `adapter_not_loaded`, `adapter_invalid` | The plugin fails to load, or does not register an adapter. Ask its author. |
 
 ### Using AgentRouter
 

@@ -51,7 +51,9 @@ def adapter(kind: str) -> LLMProvider:
 
 
 def test_every_kind_has_an_adapter() -> None:
-    assert set(REGISTRY) == {kind.value for kind in ProviderKind}
+    """``custom`` is the kind of the adapters that plugins bring; the settings name one."""
+    built_in = {kind.value for kind in ProviderKind} - {ProviderKind.CUSTOM.value}
+    assert set(REGISTRY) == built_in
 
 
 @pytest.mark.parametrize("kind", KINDS)
