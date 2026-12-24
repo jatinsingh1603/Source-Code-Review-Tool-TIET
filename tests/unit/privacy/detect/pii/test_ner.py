@@ -195,8 +195,8 @@ def test_an_entity_that_runs_out_of_its_string_is_left_out(installed: None) -> N
     text = "pay('Acme', 'Pune')\n"
 
     class Wide:
-        def __call__(self, piece: str) -> Doc:
-            return Doc([Ent("ORG", piece.index("Acme"), piece.index("Pune") + 4)])
+        def __call__(self, text: str) -> Doc:
+            return Doc([Ent("ORG", text.index("Acme"), text.index("Pune") + 4)])
 
     assert detect(NerDetector(loader=lambda model: Wide()), text, Language.PYTHON) == ()
 
