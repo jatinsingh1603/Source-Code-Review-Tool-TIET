@@ -48,5 +48,8 @@ def test_two_processes_with_one_salt_prepare_identical_payloads_and_another_salt
     assert first, "the fixture must yield payloads"
     assert first == second, "the same salt in two processes must give byte-identical payloads"
     other = _payload_hashes(SALT_B, hash_seed=1)
-    assert len(other) == len(first)
+    # A payload is listed once for each question asked about it, and the mock provider's verdict,
+    # which decides whether a second look is asked, depends on the payload: compare what was
+    # prepared, not how often it was sent.
+    assert len(set(other)) == len(set(first))
     assert set(other) != set(first), "another salt must change the payloads"
