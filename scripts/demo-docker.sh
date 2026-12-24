@@ -13,7 +13,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IMAGE="${CODEKAVACH_IMAGE:-ghcr.io/jatinsingh1603/codekavach:main}"
+IMAGE="${CODEKAVACH_IMAGE:-ghcr.io/jatinsingh1603/codekavach:latest}"
 PORT="${CODEKAVACH_PORT:-8080}"
 BASE="http://127.0.0.1:${PORT}"
 ADMIN_USER="${CODEKAVACH_ADMIN_USER:-admin}"
@@ -64,7 +64,8 @@ else
     cat >&2 <<EOF
 
 Could not pull ${IMAGE}. Either the package is private (the owner must set it public in the
-GitHub package settings), you are offline, or the image has not been published yet.
+GitHub package settings), you are offline, or no release has been published yet (the tag latest
+is the newest release; CODEKAVACH_IMAGE names another one).
 Offline rehearsal:  scripts/demo-docker.sh --build
 EOF
     exit 1

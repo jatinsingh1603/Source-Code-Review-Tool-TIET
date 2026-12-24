@@ -91,6 +91,22 @@ def test_there_is_one_compose_file() -> None:
     assert found == {"docker-compose.yml", "deploy/docker/compose.ghcr.yml"}
 
 
+def _tags_of_a_release() -> set[str]:
+    """The fixed tags the Images workflow sets on every ``v*`` tag, without a manual run."""
+    workflow = (ROOT / ".github" / "workflows" / "images.yml").read_text(encoding="utf-8")
+    raw = re.findall(r"type=raw,value=([\w.-]+),enable=\$\{\{ (.*?) \}\}", workflow)
+    return {tag for tag, when in raw if when == "startsWith(github.ref, 'refs/tags/v')"}
+
+
+@pytest.mark.parametrize("name", ["deploy/docker/compose.ghcr.yml", "scripts/demo-docker.sh"])
+def test_the_published_image_a_client_gets_by_default_is_the_newest_release(name: str) -> None:
+    """A tag that only a manual run moves would hand out whatever was last published by hand."""
+    text = (ROOT / name).read_text(encoding="utf-8")
+    defaults = re.findall(r"\$\{CODEKAVACH_IMAGE:-(ghcr\.io/[^}]+)\}", text)
+    assert defaults
+    assert {image.rpartition(":")[2] for image in defaults} <= _tags_of_a_release()
+
+
 def test_both_servers_are_built_from_the_checkout_and_hardened_alike() -> None:
     services = _compose()["services"]
     server, airgapped = services["codekavach"], services["codekavach-airgapped"]

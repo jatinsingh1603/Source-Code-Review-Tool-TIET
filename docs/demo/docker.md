@@ -4,7 +4,7 @@ Owning epic: E39 (issue E39-02). The full deployment guide is [`docs/guide/deplo
 
 One image, one command. The container holds the API server, the web dashboard and the CLI. State lives in the `codekavach-data` volume. Nothing leaves the machine unless you give it an LLM key.
 
-Image: `ghcr.io/jatinsingh1603/codekavach` (tags `<version>` and `latest` for a release; `sha-<short>` for every published build; `main` for the last build published by hand from the main branch; amd64 and arm64). Each published image carries an SBOM and a provenance attestation.
+Image: `ghcr.io/jatinsingh1603/codekavach` (tags `<version>` and `latest` for a release; `sha-<short>` for every published build; `main` only when a maintainer publishes a build of the main branch by hand, so no default uses it; amd64 and arm64). Each published image carries an SBOM and a provenance attestation.
 
 ## What to say
 
@@ -25,7 +25,7 @@ CODEKAVACH_ADMIN_PASSWORD=<your password> scripts/demo-docker.sh --seed
 Expected output (abridged):
 
 ```text
-Pulling ghcr.io/jatinsingh1603/codekavach:main ...
+Pulling ghcr.io/jatinsingh1603/codekavach:latest ...
 Waiting for http://127.0.0.1:8080/api/v1/health ... ok
 CodeKavach is running.
   Dashboard : http://127.0.0.1:8080
@@ -114,7 +114,7 @@ In a truly offline site, load the image from a file: on a connected machine `doc
 | Cannot reach the dashboard from another machine | The port binds to 127.0.0.1. Set `CODEKAVACH_BIND=0.0.0.0` and change the admin password first. |
 | Login fails | The admin password is fixed at first start in the data volume. `scripts/demo-docker.sh --down --purge` resets it. |
 | Vault unreadable after editing `.env` | `CODEKAVACH_VAULT_PASSPHRASE` changed. Restore the old value or purge the volume. |
-| Apple Silicon is slow | An old image without an arm64 build is running under emulation. Pull `:main` again. |
+| Apple Silicon is slow | An old image without an arm64 build is running under emulation. Pull the image again. |
 | `npm error Exit handler never called` while building locally | The default Docker build network stalls npm on some hosts. Build with `docker build --network host -f deploy/docker/Dockerfile.server -t codekavach:local .` (the demo script does this). The published image avoids the issue. |
 | Empty dashboard | Run `scripts/demo-docker.sh --seed`, or start a scan from the dashboard. |
 
