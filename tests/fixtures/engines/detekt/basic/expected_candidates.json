@@ -8,6 +8,12 @@
     "engine_severity": "low",
     "engine_version": "1.23.7",
     "fingerprint": "ckfp1:2e459a99a9253fc2e838172f609638c3",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "Main.kt",
+      "snippet_hash": "1f2085d5717b846533ab063b317f6d262e4414a2a4dadc54f8c6f9b7cb563a39",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "kotlin",

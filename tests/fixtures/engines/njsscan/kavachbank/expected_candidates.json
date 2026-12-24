@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "1.0.2",
     "fingerprint": "ckfp1:e663e2c71c8fd53cb015e4bf01041d8d",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/web/exporter.js",
+      "snippet_hash": "5a7703a075970a0a502c3ef27bed57216fddd52e41cb405b81bdf195b088c845",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "javascript",
@@ -45,6 +51,12 @@
     "engine_severity": "medium",
     "engine_version": "1.0.2",
     "fingerprint": "ckfp1:020daf659aa8fa7509b2d3306aec36b7",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/web/exporter.js",
+      "snippet_hash": "98a4f47041f83df2ca6f7f42bf3a2a6355a1f1e9bb3080aab071d5114123b7d1",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "javascript",
@@ -82,6 +94,12 @@
     "engine_severity": "high",
     "engine_version": "1.0.2",
     "fingerprint": "ckfp1:c542a9a484d4301df6f5131401f6dd7d",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/web/renderer.js",
+      "snippet_hash": "6fc010fe870f422eb9c3f439a425446270c1a06e1b9b21eaf6380e163b2b26d4",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "javascript",
@@ -119,6 +137,12 @@
     "engine_severity": "high",
     "engine_version": "1.0.2",
     "fingerprint": "ckfp1:cd85baa91d5da6712951ed380c88c4f5",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/web/renderer.js",
+      "snippet_hash": "71939370cec516d9a45bdcca2a16339eacfb9087fff49673de235dbf69cd1e12",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "javascript",

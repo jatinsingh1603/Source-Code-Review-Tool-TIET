@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "7.8.0",
     "fingerprint": "ckfp1:ab488dba7f7ecc618e57bf609c3f6cf8",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/main/java/org/example/vault/Sealer.java",
+      "snippet_hash": "12ed2345321188b28c217190fbfd353ae2199b4a204f3ec0a62fc1314af88079",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "java",
@@ -45,6 +51,12 @@
     "engine_severity": "medium",
     "engine_version": "7.8.0",
     "fingerprint": "ckfp1:71218fc15b30cb62f4313819973040f6",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/main/java/org/example/vault/Sealer.java",
+      "snippet_hash": "03eebe04d55a7f5a67863a7b458aa3f71a232f40d0e149f061e19af62d559fee",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "secret",
     "language": "java",

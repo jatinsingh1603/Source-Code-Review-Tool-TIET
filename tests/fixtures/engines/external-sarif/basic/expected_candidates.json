@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": null,
     "fingerprint": "ckfp1:ef974b929265c50155a0720c665a434f",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/views.py",
+      "snippet_hash": "3e3e53976484fff97997beb5868c8f3ccbdb4bdb7dfc911d550c7719f33e5f59",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "python",

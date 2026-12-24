@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:a92720e2b31828bb31f437a5699be09f",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+      "snippet_hash": "a873d007c7e2056702fa3f9d8fd8be27026585b9f2317c1593f5e54f27cc144a",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "java",
@@ -49,6 +55,12 @@
     "engine_severity": "medium",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:977f2e2791a7abf0f7d84092c1fc315c",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+      "snippet_hash": "301366e032b9dac69548abec49222b33ae1e92768bcd06476d90bf5046fa38d3",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "java",
@@ -90,6 +102,12 @@
     "engine_severity": "critical",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:69beb5c4b836213fa6936344d65ce881",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+      "snippet_hash": "6af04a04e152770481ce981f4b058a8740df5247965b52e017c17b21574a240d",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "java",
@@ -131,6 +149,12 @@
     "engine_severity": "low",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:c9b051c36bd1dedfbf178364c06a020f",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/java/org/example/ledger/StatementActivity.java",
+      "snippet_hash": "3103fe5899715d1884d300629fa42eb785a8c414ed77be1f09a8a405b90050a4",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "java",
@@ -172,6 +196,12 @@
     "engine_severity": "medium",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:f5d6898393a19565bf73594b4aaf09ca",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/AndroidManifest.xml",
+      "snippet_hash": "86e0a4d4f900f574d917587d8767680fdedc64da8e542a31f08b5a06c3fe389b",
+      "symbol": null
+    },
     "id": "cand-4",
     "kind": "vulnerability",
     "language": "xml",
@@ -213,6 +243,12 @@
     "engine_severity": "critical",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:fddd5c7a7abd052be20000434031612c",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/AndroidManifest.xml",
+      "snippet_hash": "86e0a4d4f900f574d917587d8767680fdedc64da8e542a31f08b5a06c3fe389b",
+      "symbol": null
+    },
     "id": "cand-5",
     "kind": "vulnerability",
     "language": "xml",
@@ -254,6 +290,12 @@
     "engine_severity": "critical",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:1aee6f24b22f07980d6901fccfb25113",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/AndroidManifest.xml",
+      "snippet_hash": "86e0a4d4f900f574d917587d8767680fdedc64da8e542a31f08b5a06c3fe389b",
+      "symbol": null
+    },
     "id": "cand-6",
     "kind": "vulnerability",
     "language": "xml",
@@ -295,6 +337,12 @@
     "engine_severity": "critical",
     "engine_version": "1.2.0",
     "fingerprint": "ckfp1:ee6c2df890d181dd5f5b60bec74299ea",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/src/main/AndroidManifest.xml",
+      "snippet_hash": "86e0a4d4f900f574d917587d8767680fdedc64da8e542a31f08b5a06c3fe389b",
+      "symbol": null
+    },
     "id": "cand-7",
     "kind": "vulnerability",
     "language": "xml",

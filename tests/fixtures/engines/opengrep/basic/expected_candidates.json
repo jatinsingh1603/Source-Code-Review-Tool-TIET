@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "1.33.1",
     "fingerprint": "ckfp1:2cb4eff83d52ae2fb02d9cc1a77d3cbe",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "9867178e39754d0a9269ea7d0e3c00b5e209e8d51eb77e229cc33b4aa04bb6dc",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "python",
@@ -45,6 +51,12 @@
     "engine_severity": "medium",
     "engine_version": "1.33.1",
     "fingerprint": "ckfp1:61660e96df20edc07dc01fb692690f7e",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.js",
+      "snippet_hash": "5a42a7fa30d2055ab83ab6943c1b2a1e68caf9b496b1955c3e40e946c615b564",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "javascript",

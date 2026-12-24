@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "6.8.0",
     "fingerprint": "ckfp1:287a4a124538a4dfa54ee841f32bf8bb",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "index.php",
+      "snippet_hash": "0d8ef5e80a1261b711c226b34e61e4356cd5ede064c4fc4e4284404b7ece9ba2",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "php",

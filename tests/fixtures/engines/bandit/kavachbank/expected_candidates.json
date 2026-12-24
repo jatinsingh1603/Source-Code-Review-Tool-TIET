@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:5f332121067bde1ea870a87170dbcf89",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/accounts.py",
+      "snippet_hash": "a3af4498df866c2db5e12c5fd37655249b3ef0df2ddf09df43063bed8fe63d3f",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "python",
@@ -45,6 +51,12 @@
     "engine_severity": "low",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:a223613e356d50990c07aded01519b64",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/reports.py",
+      "snippet_hash": "7d8752c4c7ea34c2c6d04a15aa31a1f25f62848f8c3c82528fd62439c01a225b",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "hotspot",
     "language": "python",
@@ -82,6 +94,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:f81604d348ca40aca0bce971b3c0278f",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/reports.py",
+      "snippet_hash": "05667c4d0001a25b2a0f44b38bde93b821680640380cc2af825e0ba9665bbe1a",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "python",
@@ -119,6 +137,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:4980f4f4417d5df3ad23b01e29f698ba",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/reports.py",
+      "snippet_hash": "d5d2610f5c9703a80185ef53c9311834cde128c4b20a5259f133eeb17352448b",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "python",
@@ -156,6 +180,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:d7a442224a09dad1c908d50d2891ec7a",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/security.py",
+      "snippet_hash": "f50a2f30595d9f88aadf781290441424dcaf49e820fdd1f913f35e08461643c9",
+      "symbol": null
+    },
     "id": "cand-4",
     "kind": "hotspot",
     "language": "python",
@@ -193,6 +223,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:4a006263520ed072b494943943856afa",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/security.py",
+      "snippet_hash": "20e0b0cf3dcb2905d8ee321dc2318ece0ca9ee35389d618817602fcd3aeb866f",
+      "symbol": null
+    },
     "id": "cand-5",
     "kind": "vulnerability",
     "language": "python",
@@ -230,6 +266,12 @@
     "engine_severity": "low",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:48da00f270584d4f04992d68f7061ace",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/serialisation.py",
+      "snippet_hash": "888eeaa6fc98f1969af4b734f9bba9fcdcf74bccfa51bee4aa74a3a2b527995c",
+      "symbol": null
+    },
     "id": "cand-6",
     "kind": "hotspot",
     "language": "python",
@@ -267,6 +309,12 @@
     "engine_severity": "medium",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:468e6c19ef999f21a9248d7c3c3727a3",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "services/api/serialisation.py",
+      "snippet_hash": "9aaa41a0d469c584758b569dbf173aa4165021b66b06f4b48994a244574f2105",
+      "symbol": null
+    },
     "id": "cand-7",
     "kind": "vulnerability",
     "language": "python",

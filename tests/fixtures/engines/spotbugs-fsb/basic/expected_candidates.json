@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "4.8.6",
     "fingerprint": "ckfp1:8fbbf90dc6d5e6d0afacb42fa8034374",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/main/java/org/example/tokens/TokenMaker.java",
+      "snippet_hash": "e4030aaac6b65373b5e4ae6e51545db5a6e58e0b7468d24953755a39b2e79745",
+      "symbol": "resetToken"
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "java",
@@ -45,6 +51,12 @@
     "engine_severity": "high",
     "engine_version": "4.8.6",
     "fingerprint": "ckfp1:79321143fada22f0ac7dd2eebe7ecb0f",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/main/java/org/example/tokens/TokenMaker.java",
+      "snippet_hash": "c72d6de4c8f2bbce95915b4ac3086e9b153b50fc2dd870cb93b94fa23899ba91",
+      "symbol": "archive"
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "java",

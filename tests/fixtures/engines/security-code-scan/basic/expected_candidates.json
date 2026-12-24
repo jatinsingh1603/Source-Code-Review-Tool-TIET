@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "5.6.7",
     "fingerprint": "ckfp1:ab62e7edc98073aff94b204508a181b9",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "Vault/Export.cs",
+      "snippet_hash": "9d0454dd2b2a2e6ff0e57657e7644a78ee803810d2c3f8d733d08e1e8f83eafa",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "csharp",

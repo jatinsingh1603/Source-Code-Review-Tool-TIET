@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "7.0.0",
     "fingerprint": "ckfp1:33cc6cebea4b6c912e5eb7322ec0dd25",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/controllers/users_controller.rb",
+      "snippet_hash": "9ea8dcb9124ff14a61ffbb9665f527930f669da15c7ce549eb0db5faa2ed34db",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "ruby",

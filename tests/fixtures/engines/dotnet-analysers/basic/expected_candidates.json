@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "8.0.404",
     "fingerprint": "ckfp1:319baeeb93db057b6b588aa9c0c00f2e",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "Ledger/Statements.cs",
+      "snippet_hash": "c8bff400b93e6c6539371c5f99311e9ac164997133462e715cd69c582f1cf2d3",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "csharp",
@@ -45,6 +51,12 @@
     "engine_severity": "medium",
     "engine_version": "8.0.404",
     "fingerprint": "ckfp1:ad73b7f5380dd1996cf38c6133652f32",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "Ledger/Statements.cs",
+      "snippet_hash": "df143a3bca879fbe46dd79de0e8dd775c1ba99b303373c93f616e961d0dd95f4",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "csharp",

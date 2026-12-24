@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "2.16.0",
     "fingerprint": "ckfp1:2af8276777b0b130e2df1613115930c5",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "vuln.cpp",
+      "snippet_hash": "faf6abc12cd4babd8e56e7cde7e76e4a018b940468a8384712e732357c4643cd",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "cpp",
@@ -45,6 +51,12 @@
     "engine_severity": "high",
     "engine_version": "2.16.0",
     "fingerprint": "ckfp1:276179a0b23f1ea0732fbfc3272228f5",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "vuln.cpp",
+      "snippet_hash": "6e5983d51b71f4c0c17175fc165694d1e63bc2125e488c7ae12d93b3918558d2",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "cpp",

@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "18.1.3",
     "fingerprint": "ckfp1:36c0f7e900b3e7db9329a27b7cb1d3d6",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/copy.c",
+      "snippet_hash": "505f6541818b8a71dab1bfee056c91b476e4a389cc16dd2bfb8cce3005d5ca8b",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "c",

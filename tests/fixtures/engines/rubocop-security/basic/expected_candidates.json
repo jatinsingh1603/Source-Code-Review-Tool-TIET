@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "1.69.2",
     "fingerprint": "ckfp1:926757d3b6326a8acb14cc6ec840c118",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/models/statement.rb",
+      "snippet_hash": "cf7c9db6e537f203c735c44ba480a7f27f212fb931dfa14e639562e5e2e249a5",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "ruby",
@@ -45,6 +51,12 @@
     "engine_severity": "medium",
     "engine_version": "1.69.2",
     "fingerprint": "ckfp1:2b0d82dca8547009dbcd7989aac468b7",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/models/statement.rb",
+      "snippet_hash": "1c0cd3b5db540e45a9020e0a934ca9828e30221ea29a05ab14d8f4ebf836a4e5",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "ruby",
@@ -82,6 +94,12 @@
     "engine_severity": "medium",
     "engine_version": "1.69.2",
     "fingerprint": "ckfp1:9af03cfb47698e9395c36ffd5e1b3b4e",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/models/statement.rb",
+      "snippet_hash": "75845504507810616cb5d7ba8a120e0794eda77b1ab8080ddbc9e5b6fa45f4e3",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "ruby",
@@ -119,6 +137,12 @@
     "engine_severity": "medium",
     "engine_version": "1.69.2",
     "fingerprint": "ckfp1:1337922dbc1c2ba820684898ef3c7cbe",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/models/statement.rb",
+      "snippet_hash": "58f17d1d81ad649f83b0fb018f59b39b1f62babcca424350678e475bcea9ea9e",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "ruby",
@@ -156,6 +180,12 @@
     "engine_severity": "medium",
     "engine_version": "1.69.2",
     "fingerprint": "ckfp1:8987ebd481d1cc51b10c429c8a39bcb8",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app/models/statement.rb",
+      "snippet_hash": "3b522fb8dd8632590a2bb78010fa0ad8973cb849816a8285082eb3bc239ecf7f",
+      "symbol": null
+    },
     "id": "cand-4",
     "kind": "vulnerability",
     "language": "ruby",

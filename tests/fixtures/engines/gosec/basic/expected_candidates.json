@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "2.22.0",
     "fingerprint": "ckfp1:c03cf81050e87d1060da1e002afa1dd3",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "main.go",
+      "snippet_hash": "5ec4e54a892af34a6d492d4687b4e7e1e685e99799b7561f5ca2ba529a679d53",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "go",

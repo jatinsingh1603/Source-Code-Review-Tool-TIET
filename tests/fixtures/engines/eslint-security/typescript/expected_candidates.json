@@ -8,6 +8,12 @@
     "engine_severity": "low",
     "engine_version": "9.39.5",
     "fingerprint": "ckfp1:807275e0fc09cfd551121743026679b3",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.ts",
+      "snippet_hash": "6f6fb3d47d2754e0740e579c8cac636cce1f6e8c59d70aae2cd56722780c611b",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "typescript",
@@ -45,6 +51,12 @@
     "engine_severity": "low",
     "engine_version": "9.39.5",
     "fingerprint": "ckfp1:f816d41f9a083d45f095e262477b2924",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.ts",
+      "snippet_hash": "709d173c5c309237e808ae38fe3c0d02118d95039eea795922ea5c073cb3e382",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "vulnerability",
     "language": "typescript",
@@ -82,6 +94,12 @@
     "engine_severity": "low",
     "engine_version": "9.39.5",
     "fingerprint": "ckfp1:1e587e24a1c0acc28cf5b9ea3df16297",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.ts",
+      "snippet_hash": "5a42a7fa30d2055ab83ab6943c1b2a1e68caf9b496b1955c3e40e946c615b564",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "typescript",
@@ -117,6 +135,12 @@
     "engine_severity": "medium",
     "engine_version": "9.39.5",
     "fingerprint": "ckfp1:f02dcc7a1768f38de9a1b51885440778",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.ts",
+      "snippet_hash": "01b354e061f491c2306e0061585cc8eb166cc4cdd3a240b90f585d77fc0d3762",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "typescript",

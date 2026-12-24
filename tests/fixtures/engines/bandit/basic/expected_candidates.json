@@ -8,6 +8,12 @@
     "engine_severity": "low",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:f30e904a5366d4909af0aaffb6676f2a",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "7d8752c4c7ea34c2c6d04a15aa31a1f25f62848f8c3c82528fd62439c01a225b",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "hotspot",
     "language": "python",
@@ -45,6 +51,12 @@
     "engine_severity": "low",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:a6bf7958030d63f9744869ad1ba11579",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "e6d309fae77bb16cf521766eea50f49e642c1f636690d2b8a96494d4abe341f8",
+      "symbol": null
+    },
     "id": "cand-1",
     "kind": "secret",
     "language": "python",
@@ -82,6 +94,12 @@
     "engine_severity": "medium",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:207b03ea0529a09e67f1cd5b11913fc4",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "9867178e39754d0a9269ea7d0e3c00b5e209e8d51eb77e229cc33b4aa04bb6dc",
+      "symbol": null
+    },
     "id": "cand-2",
     "kind": "vulnerability",
     "language": "python",
@@ -119,6 +137,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:0d50761538727f290d1deb1de60e8b69",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "6cdffd3440fd2ba970cba01ca871d6ab1aa4fd1633e2fee13c56ba9e6ee1ca08",
+      "symbol": null
+    },
     "id": "cand-3",
     "kind": "vulnerability",
     "language": "python",
@@ -156,6 +180,12 @@
     "engine_severity": "high",
     "engine_version": "1.9.4",
     "fingerprint": "ckfp1:e0712c54c7a72902cb6122242add771c",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "app.py",
+      "snippet_hash": "eac908ea8d784e1b98d0de6de9109cc4aad64a780ccb1628afa9d7180a9a150e",
+      "symbol": null
+    },
     "id": "cand-4",
     "kind": "vulnerability",
     "language": "python",

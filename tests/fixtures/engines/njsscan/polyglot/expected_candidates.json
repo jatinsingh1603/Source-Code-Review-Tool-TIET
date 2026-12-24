@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "1.0.2",
     "fingerprint": "ckfp1:df058ea9f883d31a4abc605cfa70e004",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "server.js",
+      "snippet_hash": "4ac2636106493f3a22361a10ab65d23dd67d2cdd2414f124e969e6032be9f6c2",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "javascript",

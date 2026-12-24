@@ -8,6 +8,12 @@
     "engine_severity": "high",
     "engine_version": "4.0.0",
     "fingerprint": "ckfp1:188dfef8a81ea5a2a7ee4e78b384aef3",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "src/run.c",
+      "snippet_hash": "10465b23078711b6572874473d44383eb4945b38d61013c6d189ef029634f915",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "c",

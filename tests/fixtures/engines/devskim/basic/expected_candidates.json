@@ -8,6 +8,12 @@
     "engine_severity": "medium",
     "engine_version": "1.0.0",
     "fingerprint": "ckfp1:d97975dbbbeb64d99998f8f0ee986cc5",
+    "fingerprint_basis": {
+      "occurrence": 0,
+      "path": "Program.cs",
+      "snippet_hash": "a493db1cb5c7d3544f46362e0c210b213d38443ca022257b14bc3706a62799a7",
+      "symbol": null
+    },
     "id": "cand-0",
     "kind": "vulnerability",
     "language": "csharp",
