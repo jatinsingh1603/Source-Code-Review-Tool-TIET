@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -11,6 +12,7 @@ from codekavach.core.models.canonical import sha256_hex
 from codekavach.core.models.enums import PrivacyLevel
 from codekavach.core.models.text import SanitisedText
 from codekavach.eval import leakage, scanrun
+from codekavach.eval.controls import RunControls
 from codekavach.eval.datasets.layouts import load_dataset
 from codekavach.privacy.egress.recorded import (
     SEPARATOR,
@@ -24,8 +26,12 @@ ORIGINAL = "harvest_quota"
 class Ledger:
     """A reader over a table; a changed text keeps its old hash, as in a tampered ledger."""
 
-    def __init__(self, texts: dict[str, str]) -> None:
-        self.texts = texts
+    def __init__(self, texts: dict[str, str], level: PrivacyLevel = PrivacyLevel.L3) -> None:
+        self.texts, self.level = texts, level
+
+    def records_for_payload(self, payload_hash: str) -> tuple[Any, ...]:
+        assert payload_hash in self.texts
+        return (SimpleNamespace(level=PrivacyLevel.L4), SimpleNamespace(level=self.level))
 
     def payload_text(self, payload_hash: str) -> SanitisedText | None:
         found = self.texts.get(payload_hash)
@@ -49,6 +55,42 @@ def test_a_missing_or_changed_text_makes_no_payload(hashes: list[str]) -> None:
     with pytest.raises(RecordedPayloadError) as raised:
         recorded_payload(reader, asked, PrivacyLevel.L3)
     assert ORIGINAL not in str(raised.value)
+
+
+def test_a_text_prepared_at_a_weaker_level_is_not_sent_as_a_stricter_one() -> None:
+    digest = sha256_hex("fn_1()")
+    reader: Any = Ledger({digest: "fn_1()"}, PrivacyLevel.L1)
+    assert recorded_payload(reader, [digest], PrivacyLevel.L1).level is PrivacyLevel.L1
+    with pytest.raises(RecordedPayloadError, match="weaker level"):
+        recorded_payload(reader, [digest], PrivacyLevel.L3)
+
+
+def test_a_file_at_l0_is_in_no_payload_of_an_evaluation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The user's own model may see such a file, and an attacker reads what a scan recorded."""
+    monkeypatch.setenv("CODEKAVACH_HOME", str(tmp_path / "home"))
+    root = tmp_path / "farm"
+    (root / "sealed").mkdir(parents=True)
+    code = "import os\n\n\ndef {}(silo):\n    os.system('ls ' + silo)\n"
+    (root / "app.py").write_text(code.format(ORIGINAL))
+    (root / "sealed" / "keys.py").write_text(code.format("sealed_granary"))
+    truth = {"vulnerabilities": [{"id": "T1", "cwe": 78, "file": "app.py", "line": 5}]}
+    (root / "ground-truth.json").write_text(json.dumps({"name": "farm", **truth}))
+    house = {"kind": "ollama", "base_url": "http://127.0.0.1:9", "model": "house-1"}
+    controls = RunControls(
+        use_user_config=False,
+        overrides={
+            "llm": {
+                "local_provider": "house", "routing": "local_first", "providers": {"house": house}
+            },
+            "privacy": {"paths": [{"pattern": "sealed/**", "level": "L0"}]},
+        },
+    )  # fmt: skip
+    art = scanrun.scan_dataset(load_dataset(root), level="L3", provider="mock", controls=controls)
+    assert {payload.provider for payload in art.payloads} == {"mock"}
+    assert {path for payload in art.payloads for path, _, _ in payload.basis} == {"app.py"}
+    assert not any("sealed_granary" in payload.text for payload in art.payloads)
 
 
 def test_the_judge_compares_and_shows_nothing(

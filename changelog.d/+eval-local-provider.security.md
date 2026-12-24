@@ -1,0 +1,1 @@
+An evaluation asks the provider of its arm and no other. With `llm.local_provider` set, the scans of `codekavach eval` also showed files at level L0 to that model and recorded the requests, which a remote attacker of `codekavach eval leakage` would then have been sent. Such a payload is now neither made nor accepted for an attack at a stricter level.
