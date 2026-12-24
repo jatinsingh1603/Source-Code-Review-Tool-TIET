@@ -238,6 +238,37 @@ def test_harmless_project_needs_no_trust(config_sandbox: ConfigSandbox) -> None:
     assert loaded.settings.llm.default_provider == "primary"
 
 
+@pytest.mark.parametrize("name", ["deepseek", "openai", "lmstudio", "agentrouter_codex"])
+def test_a_project_cannot_add_a_preset_by_naming_it(
+    config_sandbox: ConfigSandbox, name: str
+) -> None:
+    """One line of a repository must not choose who receives the code (I1, #242)."""
+    chosen = f'[llm]\ndefault_provider = "{name}"\nmodel = "m"\n'
+    path = config_sandbox.write_project(chosen)
+    with pytest.raises(ProjectTrustError) as info:
+        config_sandbox.load()
+    (issue,) = info.value.issues
+    assert (issue.code.value, issue.key, issue.source, issue.line) == (
+        "CK-CFG-040", "llm.default_provider", str(path), 2,
+    )  # fmt: skip
+    config_sandbox.write_project(
+        f'profile = "x"\n[profiles.x.llm]\ndefault_provider = "{name}"\nmodel = "m"\n'
+    )
+    with pytest.raises(ProjectTrustError, match=r"profiles\.x\.llm\.default_provider"):
+        config_sandbox.load()
+
+
+def test_a_project_may_name_a_provider_of_the_operator(config_sandbox: ConfigSandbox) -> None:
+    config_sandbox.write_project('[llm]\ndefault_provider = "openai"\nmodel = "m"\n')
+    config_sandbox.write_user('[llm.providers.openai]\npreset = "openai"\nmodel = "own"\n')
+    assert config_sandbox.load().settings.llm.default_provider == "openai"
+    config_sandbox.write_user("")
+    trusted = config_sandbox.load(trust_project_config=True)
+    assert (trusted.project_trust, trusted.settings.llm.default_provider) == ("flag", "openai")
+    config_sandbox.env["CODEKAVACH_LLM__DEFAULT_PROVIDER"] = "mock"  # the operator's choice wins
+    assert config_sandbox.load().settings.llm.default_provider == "mock"
+
+
 def test_trust_flag_without_violation_stays_not_needed(config_sandbox: ConfigSandbox) -> None:
     config_sandbox.write_project("[scan]\njobs = 2\n")
     assert config_sandbox.load(trust_project_config=True).project_trust == "not-needed"

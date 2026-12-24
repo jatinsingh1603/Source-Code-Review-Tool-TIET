@@ -12,7 +12,7 @@ $ codekavach providers test agentrouter
 ### Ids, presets and kinds
 
 - An **id** is the name you give to `--provider`, `llm.default_provider` and `providers test`. It is the name of a `[llm.providers.<id>]` table in your configuration, or the name of a preset.
-- A **preset** ships with CodeKavach: an address, a reference to a key and the request options of one service. You can name it without configuring anything. If it has no default model, add `--model`; CodeKavach does not choose one for you. `auto` never picks a preset that you have not configured.
+- A **preset** ships with CodeKavach: an address, a reference to a key and the request options of one service. You can name it without configuring anything. If it has no default model, add `--model`; CodeKavach does not choose one for you. `auto` never picks a preset that you have not configured, and the configuration file of a project that you have not trusted cannot name one.
 - A **kind** is the interface that a provider speaks. It is not an id: a provider of a kind such as `azure-openai` needs settings of yours, so it is [configured](#configuring-any-provider) under an id you choose.
 
 ```console

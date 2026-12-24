@@ -24,7 +24,7 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
@@ -37,6 +37,7 @@ from codekavach.config.errors import DEFAULT_SEVERITY, ConfigError, ConfigErrorC
 from codekavach.config.introspect import flatten_leaves, keys_with_marker
 from codekavach.config.merge import deep_merge
 from codekavach.config.models.base import split_csv
+from codekavach.config.models.llm import BUILTIN_PROVIDERS, PRESETS
 from codekavach.config.models.root import Settings
 from codekavach.config.paths import user_config_dir
 from codekavach.config.provenance import Layer
@@ -101,6 +102,9 @@ CONTAINED_PATH_KEYS: tuple[str, ...] = (
     "privacy.domain_terms_file",
     "engines.rule_paths[*]",
 )
+
+DEFAULT_PROVIDER_KEY = "llm.default_provider"
+_ABOVE = frozenset({"env", "cli"})  # the layers of the operator that win over a project
 
 TrustReason = Literal["flag", "env", "external-config", "store", "org-policy", "untrusted"]
 POLICY_FORBIDS_TRUST_HINT = (
@@ -216,10 +220,36 @@ def _contained_values(data: Mapping[str, Any]) -> Iterator[tuple[str, Any]]:
             yield base, node
 
 
+def _adds_a_provider(data: Mapping[str, Any], others: Sequence[Layer]) -> bool:
+    """Whether ``data`` names a preset as the default provider that only naming it would add.
+
+    That is a provider definition, which a project may not make: with one line it would choose who
+    receives the code, with a key the operator holds for something else. The two built-in providers
+    are not meant, because the operator enables them with a variable of CodeKavach's own.
+    """
+    name = _get(data, DEFAULT_PROVIDER_KEY)
+    if not isinstance(name, str) or name not in PRESETS or name in BUILTIN_PROVIDERS:
+        return False
+    for layer in others:
+        providers = _get(layer.data, "llm.providers")
+        if isinstance(providers, Mapping) and name in providers:
+            return False
+        if layer.name in _ABOVE and isinstance(_get(layer.data, DEFAULT_PROVIDER_KEY), str):
+            return False  # the operator chose another provider for this run
+    return True
+
+
 def check_restricted(
-    layer: Layer, *, project_root: Path, user_config: Path | None = None
+    layer: Layer,
+    *,
+    project_root: Path,
+    user_config: Path | None = None,
+    others: Sequence[Layer] = (),
 ) -> list[ConfigIssue]:
-    """One code-040 issue per restricted key or escaping path in the raw project layer."""
+    """One code-040 issue per restricted key or escaping path in the raw project layer.
+
+    ``others`` are the layers of the operator, where a provider the project names may be defined.
+    """
     issues: list[ConfigIssue] = []
     hint = _hint(project_root, user_config)
 
@@ -248,6 +278,12 @@ def check_restricted(
         for key, value in _contained_values(data):
             if isinstance(value, str) and _escapes(value, project_root):
                 add(f"{prefix}{key}", f"'{prefix}{key}': path escapes the project")
+        if _adds_a_provider(data, others):
+            add(
+                f"{prefix}{DEFAULT_PROVIDER_KEY}",
+                f"'{prefix}{DEFAULT_PROVIDER_KEY}' names a preset that you have not configured; "
+                "an untrusted project configuration may not add a provider",
+            )
     return issues
 
 
@@ -488,10 +524,21 @@ def baseline_origin(user: Layer | None) -> Callable[[str], str]:
 
 
 def project_violations(
-    project: Layer, *, project_root: Path, user: Layer | None, user_config: Path | None = None
+    project: Layer,
+    *,
+    project_root: Path,
+    user: Layer | None,
+    user_config: Path | None = None,
+    overlays: Sequence[Layer] = (),
 ) -> list[ConfigIssue]:
-    """Codes 040 and 041 for the raw project layer and every profile table it defines."""
-    issues = check_restricted(project, project_root=project_root, user_config=user_config)
+    """Codes 040 and 041 for the raw project layer and every profile table it defines.
+
+    ``overlays`` are the environment and command line layers of this run, if there is one.
+    """
+    others = [*([] if user is None else [user]), *overlays]
+    issues = check_restricted(
+        project, project_root=project_root, user_config=user_config, others=others
+    )
     baseline = baseline_settings(user)
     common: dict[str, Any] = {"source": project.source, "baseline_origin": baseline_origin(user)}
     data = {k: v for k, v in project.data.items() if k not in {"profile", "profiles"}}

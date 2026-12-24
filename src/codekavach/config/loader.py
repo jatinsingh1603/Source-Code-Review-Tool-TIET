@@ -452,7 +452,11 @@ def _check_layers(
     if raw_project is None:
         return (), project_trust
     issues = project_violations(
-        raw_project, project_root=project_root, user=raw_user, user_config=user_config
+        raw_project,
+        project_root=project_root,
+        user=raw_user,
+        user_config=user_config,
+        overlays=[layer for layer in layers if layer.name in {"env", "cli"}],
     )
     issues += _loosening_issues(
         layers,
