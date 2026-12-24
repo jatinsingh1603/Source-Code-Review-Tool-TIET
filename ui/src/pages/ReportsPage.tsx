@@ -273,7 +273,7 @@ export default function ReportsPage() {
             <div className="fld">
               <span className="lbl">{t("reportsPage.branding")}</span>
               <div className="dropzone">
-                <span className="sm muted">{settings?.org_name ?? "Organisation name"}</span>
+                <span className="sm muted">{settings?.org_name || t("reportsPage.no_organisation_name")}</span>
                 <span className="xs faint">{t("reportsPage.from_settings")}</span>
               </div>
             </div>
@@ -419,10 +419,12 @@ function CoverPage(p: {
             <td>{t("reportsPage.classification")}</td>
             <td>{p.classification}</td>
           </tr>
-          <tr>
-            <td>{t("reportsPage.prepared_by")}</td>
-            <td>{p.org}</td>
-          </tr>
+          {p.org && (
+            <tr>
+              <td>{t("reportsPage.prepared_by")}</td>
+              <td>{p.org}</td>
+            </tr>
+          )}
           <tr>
             <td title={t("reportsPage.sha_256_of_the_privacy")}>{t("reportsPage.attestation_digest")}</td>
             <td style={{ fontFamily: "'IBM Plex Mono', monospace", wordBreak: "break-all" }}>{p.digest ? `sha256 ${p.digest.slice(0, 6)}…${p.digest.slice(-4)}` : "—"}</td>

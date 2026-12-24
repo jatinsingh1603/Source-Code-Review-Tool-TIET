@@ -97,7 +97,7 @@ export default function SettingsPage() {
   const save = async () => {
     const mail = email.trim();
     if (mail && !EMAIL_RE.test(mail)) {
-      toast.error("Settings not saved", "The email address does not look right, for example name@thapar.edu.");
+      toast.error("Settings not saved", "The email address does not look right, for example name@example.com.");
       return;
     }
     writePrefs(prefs);
@@ -486,10 +486,6 @@ function OrgDefaults() {
       onSubmit={async (e) => {
         e.preventDefault();
         if (!form || floorBlocked) return;
-        if (!(form.org_name ?? "").trim()) {
-          toast.error("Defaults were not saved", "Enter the organisation name; it appears in the sidebar and on every report.");
-          return;
-        }
         try {
           await save.mutateAsync({
             default_provider: form.default_provider,
@@ -554,7 +550,10 @@ function OrgDefaults() {
             </div>
             <div className="fld">
               <label htmlFor="od-o">{t("settingsPage.organisation_name")}</label>
-              <input id="od-o" className="inp" maxLength={200} value={form.org_name ?? ""} onChange={(e) => setForm({ ...form, org_name: e.target.value })} />
+              <input id="od-o" className="inp" maxLength={200} value={form.org_name ?? ""} aria-describedby="od-o-help" onChange={(e) => setForm({ ...form, org_name: e.target.value })} />
+              <span id="od-o-help" className="xs faint">
+                {t("settingsPage.organisation_name_help")}
+              </span>
             </div>
           </div>
           {floorBlocked && (

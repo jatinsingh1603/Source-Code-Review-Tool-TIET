@@ -76,7 +76,7 @@ Light theme only, as designed. Fonts (IBM Plex Sans, Mono and Serif; Noto Sans D
 
 Severity is always a colour plus a marker shape plus a word; privacy levels are neutral grey with a five-bar meter.
 
-Values the API does not report are not invented: an element is derived from data the client has (for example the risk matrix from the findings) or shows an empty state. The Evaluation screen shows the committed sample results, labelled "Sample results", until the server has its own runs.
+Values the API does not report are not invented: an element is derived from data the client has (for example the risk matrix from the findings) or shows an empty state. The Evaluation screen shows the runs of its own server, or that there is none yet; only the hosted preview answers with the committed sample results, labelled "Sample results".
 
 ## Privacy levels in the interface
 

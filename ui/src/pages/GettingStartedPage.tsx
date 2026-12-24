@@ -3,7 +3,7 @@ import { t } from "@/i18n";
 import { Link, useNavigate } from "react-router-dom";
 import { useCurrentProject } from "@/app/project-context";
 import { useCan, useSession } from "@/app/session";
-import { useCreateProject, useFindings, useLedger, useLedgerEntry, usePrivacy, useReports, useScans, useStartScan } from "@/api/queries";
+import { useCreateProject, useFindings, useLedger, useLedgerEntry, usePrivacy, useReports, useSaveSettings, useScans, useSettings, useStartScan } from "@/api/queries";
 import type { Severity } from "@/api/types";
 import { chainStatus } from "@/lib/chain";
 import { isOpen, sevCounts, sortScans } from "@/lib/domain";
@@ -105,6 +105,7 @@ export default function GettingStartedPage() {
 
   return (
     <Content>
+      {can("settings:write") && <OrganisationName />}
       <section className="card" style={{ padding: 32, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
         <span className="sec-h">{t("gettingStartedPage.getting_started")}</span>
         <h1 style={{ fontSize: 28, fontWeight: 650, letterSpacing: "-0.02em" }}>{t("gettingStartedPage.review_your_first_project")}</h1>
@@ -162,6 +163,52 @@ export default function GettingStartedPage() {
 
       {lastDone && <LastRun scanId={lastDone.id} started={lastDone.started_at} finished={lastDone.finished_at} />}
     </Content>
+  );
+}
+
+/** Asks an administrator for the organisation's name while the server has none. */
+function OrganisationName() {
+  const settings = useSettings().data;
+  const save = useSaveSettings();
+  const toast = useToast();
+  const [name, setName] = useState("");
+  if (!settings || settings.org_name) return null;
+  const submit = async () => {
+    try {
+      await save.mutateAsync({ org_name: name.trim() });
+      toast.success("Organisation name saved", "Change it at any time in Settings.");
+    } catch {
+      /* shown below */
+    }
+  };
+  return (
+    <form
+      className="card stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <div>
+        <h2>{t("gettingStartedPage.name_your_organisation")}</h2>
+        <p className="sub">{t("gettingStartedPage.it_is_printed_on_every")}</p>
+      </div>
+      <div className="row" style={{ flexWrap: "wrap" }}>
+        <input
+          className="inp"
+          style={{ flex: "1 1 280px" }}
+          maxLength={200}
+          aria-label={t("gettingStartedPage.organisation_name")}
+          autoComplete="organization"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button type="submit" loading={save.isPending} disabled={!name.trim()}>
+          Save name
+        </Button>
+      </div>
+      {save.isError && <ErrorBanner what="The name was not saved." error={save.error} />}
+    </form>
   );
 }
 

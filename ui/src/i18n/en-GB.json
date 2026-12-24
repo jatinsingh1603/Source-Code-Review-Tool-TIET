@@ -751,5 +751,14 @@
   "integrationsPage.code_scanning": "Code scanning",
   "integrationsPage.code_scanning_text": "The GitHub Action below uploads the findings as SARIF.",
   "integrationsPage.pull_request_gate": "Pull request gate",
-  "integrationsPage.pull_request_gate_text": "The Action fails the job on open findings at or above the severity in fail-on."
+  "integrationsPage.pull_request_gate_text": "The Action fails the job on open findings at or above the severity in fail-on.",
+  "adminPage.name_not_set": "Not set",
+  "evaluationPage.an_admin_can_run_the": "An administrator can run the benchmark. It measures detection and leakage on this server.",
+  "evaluationPage.no_results_on_this_server": "No evaluation has run on this server yet",
+  "evaluationPage.run_the_benchmark_to_measure": "Run benchmark measures detection quality per privacy level, and what an attacker could recover from the payloads, on the bundled KavachBank application with the Mock provider. Nothing leaves this server.",
+  "gettingStartedPage.it_is_printed_on_every": "It is printed as \"Prepared by\" on every report and shown in the sidebar. Without it, reports name nobody.",
+  "gettingStartedPage.name_your_organisation": "Name your organisation",
+  "gettingStartedPage.organisation_name": "Organisation name",
+  "reportsPage.no_organisation_name": "No organisation name",
+  "settingsPage.organisation_name_help": "Printed as \"Prepared by\" on every report. Leave it empty to name nobody."
 }

@@ -11,7 +11,6 @@ interface ProjectCtx {
 
 const Ctx = createContext<ProjectCtx | null>(null);
 const KEY = "ck-current-project";
-const SAMPLE_ID = "prj_kavachbank_sample";
 
 /** The project selected in the top bar; pages default to its latest scan. */
 export function ProjectProvider({ children }: { children: ReactNode }) {
@@ -24,8 +23,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     }
   });
   const projects = useMemo(() => data ?? [], [data]);
-  // With no choice stored yet, open on the bundled KavachBank sample (the bundled sample application), else the newest.
-  const current = projects.find((p) => p.id === currentId) ?? projects.find((p) => p.id === SAMPLE_ID) ?? projects[0] ?? null;
+  // With no choice stored yet, open on the newest project.
+  const current = projects.find((p) => p.id === currentId) ?? projects[0] ?? null;
 
   useEffect(() => {
     // Adopt the fallback only while no valid choice is held: a page may have chosen a project

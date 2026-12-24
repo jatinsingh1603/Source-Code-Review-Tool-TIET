@@ -50,7 +50,7 @@ export default function AdminPage() {
   // An auditor reads the audit log here; everything else on this page is the admin's.
   const isAdmin = useSession().can("users:admin");
   useShell({
-    projectPill: settings?.org_name ?? "Organisation",
+    projectPill: settings?.org_name || "Organisation",
     levelPill: settings ? `Default ${settings.default_privacy_level} · ${LEVEL_NAME[settings.default_privacy_level]}` : undefined,
     hideProvider: true,
   });
@@ -942,7 +942,7 @@ function OrgDefaultsCard({ settings }: { settings: ReturnType<typeof useSettings
       {settings ? (
         <dl className="dl">
           <dt>{t("adminPage.name")}</dt>
-          <dd>{settings.org_name}</dd>
+          <dd>{settings.org_name || <span className="faint">{t("adminPage.name_not_set")}</span>}</dd>
           <dt>{t("adminPage.default_level")}</dt>
           <dd>
             {settings.default_privacy_level} · {LEVEL_NAME[settings.default_privacy_level]}
@@ -1041,7 +1041,7 @@ function inviteErrors(form: { username: string; email: string; password: string 
   const errors: InviteErrors = {};
   if (!/^[a-z0-9._-]{3,}$/i.test(form.username)) errors.username = "At least 3 letters, digits, dots, dashes or underscores.";
   const email = form.email.trim();
-  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = "Enter a full address, for example name@thapar.edu, or leave it empty.";
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) errors.email = "Enter a full address, for example name@example.com, or leave it empty.";
   if (form.password.length < 10) errors.password = "At least 10 characters."; // pragma: allowlist secret
   return errors;
 }

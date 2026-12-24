@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
 import { asEvaluation, Frontier, type EvaluationData, type GateLevel } from "@/components/Frontier";
-import { sampleEvaluation } from "@/lib/sampleEval";
-import { Button, Content, Empty, PageHeader, Skeleton, useToast } from "@/components/ui";
+import { Button, Content, Empty, ErrorBanner, PageHeader, Skeleton, useToast } from "@/components/ui";
 import { useSession } from "@/app/session";
 
 interface EvalJob {
@@ -125,8 +124,8 @@ export default function EvaluationPage() {
       setStarting(false);
     }
   };
-  const server = asEvaluation(q.data);
-  const data: EvaluationData = useMemo(() => server ?? sampleEvaluation(), [server]);
+  const measured = asEvaluation(q.data);
+  const data: EvaluationData = measured ?? {};
   const bench = data.benchmarks ?? [];
   const isDefault = (arm: string) => /L3/.test(arm) && !/mock/i.test(arm);
   const arms = bench.filter((b) => b.dataset === bench[0]?.dataset);
@@ -144,7 +143,7 @@ export default function EvaluationPage() {
         sub={t("evaluationPage.how_detection_quality_changes_with")}
         actions={
           <>
-            {data.sample !== false && <span className="chip">{t("evaluationPage.sample_results_replace_with_your")}</span>}
+            {data.sample && <span className="chip">{t("evaluationPage.sample_results_replace_with_your")}</span>}
             <Button
               onClick={run}
               disabled={running || !mayRun}
@@ -162,6 +161,14 @@ export default function EvaluationPage() {
       {q.isLoading ? (
         <div className="card">
           <Skeleton rows={3} />
+        </div>
+      ) : q.isError ? (
+        <ErrorBanner what="The evaluation results could not be loaded." error={q.error} />
+      ) : !measured ? (
+        <div className="card">
+          <Empty title={t("evaluationPage.no_results_on_this_server")}>
+            {mayRun ? t("evaluationPage.run_the_benchmark_to_measure") : t("evaluationPage.an_admin_can_run_the")}
+          </Empty>
         </div>
       ) : (
         <>

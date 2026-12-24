@@ -11,7 +11,6 @@ import { locationOf, sortScans } from "@/lib/domain";
 import { fmtBytesText, fmtInt, fmtLong, LEVEL_NAME, scanLabel } from "@/lib/display";
 import { matches, policyDoc, strictest } from "@/lib/policy";
 import { asEvaluation, Frontier } from "@/components/Frontier";
-import { sampleEvaluation } from "@/lib/sampleEval";
 import {
   Button,
   ButtonLink,
@@ -81,7 +80,7 @@ export default function PrivacyPage() {
   const findings = useFindings(scanId).data;
   const providers = useProviders().data;
   const evalQ = useOptional("evaluation", endpoints.evaluation);
-  const evaluation = useMemo(() => asEvaluation(evalQ.data) ?? sampleEvaluation(), [evalQ.data]);
+  const evaluation = useMemo(() => asEvaluation(evalQ.data), [evalQ.data]);
   const toast = useToast();
   const p = privacyQ.data;
 
@@ -350,11 +349,13 @@ export default function PrivacyPage() {
                   <p className="sub">{t("privacyPage.identifier_recovery_by_a_simulated")}</p>
                 </div>
                 <div className="row">
-                  {evaluation.sample !== false && <span className="chip">{t("privacyPage.sample_results")}</span>}
+                  {evaluation?.sample && <span className="chip">{t("privacyPage.sample_results")}</span>}
                   <MoreLink to="/evaluation">{t("privacyPage.method")}</MoreLink>
                 </div>
               </div>
-              {evaluation?.leakage?.length ? (
+              {evalQ.isError ? (
+                <ErrorBanner what="The evaluation results could not be loaded." error={evalQ.error} />
+              ) : evaluation?.leakage?.length ? (
                 <div className="stack" style={{ gap: 10 }}>
                   {evaluation.leakage.map((l) => (
                     <div key={l.level}>

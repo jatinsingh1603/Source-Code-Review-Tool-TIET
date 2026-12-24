@@ -1,11 +1,11 @@
 /**
  * The committed evaluation results (docs/research/results, copied to
  * src/data/sample-eval so the Docker build, which sees only ui/, can bundle
- * them; tests/sample-eval.test.ts keeps the copies identical), bundled so the
- * Evaluation and Privacy Centre screens can show measured numbers when the
- * server has no `GET /evaluation` yet. They are labelled "Sample results" in
- * the UI, as the design specifies. Nothing here is invented: every number is
- * read from the JSON files the evaluation harness wrote.
+ * them; tests/sample-eval.test.ts keeps the copies identical), for the hosted
+ * preview's `GET /evaluation`. They are labelled "Sample results" there. The
+ * dashboard of a server shows that server's own runs or none. Nothing here is
+ * invented: every number is read from the JSON files the evaluation harness
+ * wrote.
  */
 import mockResults from "@/data/sample-eval/kavachbank-mock-detection.json";
 import leakage from "@/data/sample-eval/kavachbank-mock-leakage.json";

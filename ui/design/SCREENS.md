@@ -192,6 +192,7 @@ Route `/start`. Shell; footer "Getting started" button highlighted (accent borde
    - 04 "See what the model saw" → Privacy Inspect; fact "{n} payloads recorded".
    - 05 "Verify the egress ledger" → Egress Ledger; fact "Chain verified".
    - 06 "Produce the audit report" → Reports.
+   An administrator of a server without an organisation name first sees a card `.stack`: h2 "Name your organisation", one input and "Save name".
 2. Card `.stack`: h2 "No code at hand?"; sub "Scan the bundled KavachBank sample application: Python and JavaScript with planted vulnerabilities and synthetic secrets. It runs at L3 with the Mock provider, so nothing leaves this server and no API key is needed."; button `play` "Scan the sample application".
 3. Row: h2 16/600 "Latest scan · 12 Nov 2026, 10:42 IST"; right `.st` green dot "Completed in 1 min 27 s".
 4. `.g-4` of four link cards (overline + `arrow-right` faint at the right):
@@ -650,7 +651,7 @@ Data:
 
 Route `/evaluation`. Shell, "Evaluation" active.
 
-1. Header: crumb "Organisation / Evaluation"; h1 "Evaluation"; sub "How detection quality changes with privacy level, and what an attacker can recover from the payloads."; chip "Sample results · replace with your runs" + "Run benchmark".
+1. Header: crumb "Organisation / Evaluation"; h1 "Evaluation"; sub "How detection quality changes with privacy level, and what an attacker can recover from the payloads."; chip "Sample results · replace with your runs" (hosted preview only) + "Run benchmark". A server without a run shows `.empty` "No evaluation has run on this server yet" instead of the sections below.
 2. "Benchmark results" (14/600) + xs faint "Precision, recall, F1 · 95% bootstrap confidence intervals"; table Dataset / Arm / Precision / Recall / F1 / "F1 with CI" (220 px `.ci-bar`, axis 0 to 1). Rows: KavachBank · 61 planted: "SAST only", "SAST + LLM · L4", **"SAST + LLM · L3"** (`tr.sel`, `.ci-bar.acc`, bold F1), "SAST + LLM · L2", "SAST + LLM · L1"; "Regression set · 412 cases" "SAST + LLM · L3".
 3. `.g-2`: card "Arms comparison" / "F1 on KavachBank by arm": `.hbar` rows "SAST only" (base), "+ LLM · L4", **"+ LLM · L3"** (accent), "+ LLM · L2", "+ LLM · L1"; xs faint "L3 keeps 96% of the F1 available at L1 while sending no whole files." Card "Privacy-utility frontier" / "F1 against identifier recovery rate": the SVG from Privacy Centre.
 4. "Attacker experiments" + xs faint "Simulated adversary holding every payload from one scan"; table Experiment (bold) / "What the attacker tries" (wrap, muted) / L2 / L3 / L4 / Reading: "Identifier recovery" (7.8% / 4.1% / 0.9%), "Business inference" (62% / 38% / 11%), "Stitching" (n/a / 18% / 2%), "Secret extraction" (0% / 0% / 0%). xs faint "These rates measure disclosure; they are not a guarantee. Re-run per codebase, as results depend on naming style and code structure."

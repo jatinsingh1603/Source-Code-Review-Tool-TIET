@@ -148,6 +148,8 @@ export function asEvaluation(d: unknown): EvaluationData | null {
   if (!d || typeof d !== "object") return null;
   const s = d as ServerEvaluation;
   if (s.available === false) return null;
+  // Only the hosted preview answers with sample results, already in this shape and labelled.
+  if (s.sample) return d as EvaluationData;
   const benchmarks = (s.benchmarks ?? [])
     .filter((b) => typeof b.f1 === "number")
     .map((b) => ({
@@ -169,7 +171,7 @@ export function asEvaluation(d: unknown): EvaluationData | null {
   const ran = s.leakage?.results?.provider;
   const defined = Object.values(levels)[0]?.identifier?.defined;
   return {
-    sample: s.sample ?? false,
+    sample: false,
     benchmarks,
     ...views,
     zeroLeak: s.zero_leak,

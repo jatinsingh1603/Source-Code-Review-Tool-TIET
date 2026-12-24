@@ -24,6 +24,7 @@ import type {
   Severity,
   User,
 } from "@/api/types";
+import { sampleEvaluation } from "@/lib/sampleEval";
 import {
   buildFinding,
   DEFAULT_POLICY,
@@ -158,7 +159,7 @@ function seed(): State {
     findings: new Map(),
     history: new Map(),
     ledgers: new Map(),
-    settings: { default_provider: "agentrouter", default_model: "deepseek-v4.1-flash", default_privacy_level: "L3", org_name: "Thapar Institute of Engineering & Technology" },
+    settings: { default_provider: "agentrouter", default_model: "deepseek-v4.1-flash", default_privacy_level: "L3", org_name: "Example Bank" },
     sealedKeys: [],
     policy: DEFAULT_POLICY,
     live: new Map(),
@@ -735,6 +736,8 @@ async function handle(method: string, path: string, opts: RequestOptions): Promi
     }
     return delay(state.settings);
   }
+
+  if (a === "evaluation" && !b && method === "GET") return delay(sampleEvaluation());
 
   // Only the policy document itself: /policy/explain, /policy/templates and /policy/validate
   // fall through to a 404, which the pages treat as "not available" and work out themselves.
