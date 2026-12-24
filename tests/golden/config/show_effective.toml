@@ -190,6 +190,7 @@ enabled = true
 enabled = true
 default_provider = "auto"
 allow_remote = true
+allow_command_providers = false
 require_zero_retention = false
 tasks = [
     "triage",
@@ -202,6 +203,9 @@ timeout_seconds = 120
 max_retries = 2
 max_repair_attempts = 1
 consensus = 1
+consensus_tie = "abstain"
+verify = "auto"
+verify_share = 0.5
 few_shot = true
 few_shot_examples = 2
 review_mode = "combined"
@@ -238,6 +242,7 @@ kind = "mock"
 enabled = true
 allow_insecure_http = false
 zero_retention = false
+command_allow_env = []
 
 [llm.providers.mock.options]
 

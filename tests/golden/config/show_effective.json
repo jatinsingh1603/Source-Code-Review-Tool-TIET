@@ -203,6 +203,7 @@
       "default_provider": "auto",
       "model": null,
       "allow_remote": true,
+      "allow_command_providers": false,
       "require_zero_retention": false,
       "provider_terms_file": null,
       "tasks": [
@@ -222,6 +223,9 @@
       "max_retries": 2,
       "max_repair_attempts": 1,
       "consensus": 1,
+      "consensus_tie": "abstain",
+      "verify": "auto",
+      "verify_share": 0.5,
       "prompt_version": null,
       "few_shot": true,
       "few_shot_examples": 2,
@@ -272,6 +276,7 @@
           "api_version": null,
           "cassette_dir": null,
           "command": null,
+          "command_allow_env": [],
           "price_input_per_mtok": null,
           "price_output_per_mtok": null,
           "options": {}
@@ -825,6 +830,12 @@
       "line": null,
       "contributors": []
     },
+    "llm.allow_command_providers": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.allow_remote": {
       "layer": "default",
       "source": null,
@@ -868,6 +879,12 @@
       "contributors": []
     },
     "llm.consensus": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.consensus_tie": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1029,6 +1046,12 @@
       "line": null,
       "contributors": []
     },
+    "llm.providers.mock.command_allow_env": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "llm.providers.mock.enabled": {
       "layer": "default",
       "source": null,
@@ -1144,6 +1167,18 @@
       "contributors": []
     },
     "llm.timeout_seconds": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.verify": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.verify_share": {
       "layer": "default",
       "source": null,
       "line": null,
