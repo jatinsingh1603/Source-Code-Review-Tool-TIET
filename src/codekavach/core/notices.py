@@ -21,6 +21,7 @@ KEY_NOT_ACCEPTED: Final = "key_not_accepted"
 NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
+NOT_REVIEWED: Final = "code_findings_not_reviewed"
 ENGINE_NOTE: Final = "engine_note"
 IGNORE_RULES_CHANGED: Final = "ignore_rules_changed"
 BASE_UNKNOWN: Final = "base_unknown"
@@ -165,6 +166,70 @@ def no_answer(provider_id: str) -> Notice:
         f"Provider {provider_id} answered no request of this scan. The findings are reported "
         f"without its review. `codekavach providers test {provider_id}` says what is wrong.",
     )
+
+
+# Findings that are settled before a review: nothing is prepared, so nothing can be sent.
+BEFORE_CHANGE: Final = "existed_before_change"
+SUPPRESSED: Final = "finding_suppressed"
+KNOWN: Final = "finding_in_baseline"
+SETTLED: Final = frozenset({BEFORE_CHANGE, SUPPRESSED, KNOWN})
+WITHHELD_BY_POLICY: Final = "withheld_by_policy"
+NOT_SENT: Final = "nothing_sent"
+STEP_FAILED: Final = "step_failed"
+_UNREVIEWED_REASONS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "llm_review_limit": (
+            "over the limit of reviews for one scan (llm.review_limit or the scan's own limit, or "
+            "llm.defence.max_candidates_per_scan)"
+        ),
+        WITHHELD_BY_POLICY: "kept back by the privacy level or the never-send policy",
+        NOT_SENT: "nothing was sent, because this was a dry run",
+        STEP_FAILED: "a step of the scan that prepares or sends the code failed",
+        "privacy_slice_failed": "no code could be cut out for them",
+        "privacy_slice_language": "in a language the slicer does not support",
+        "privacy_slice_unavailable": "no usable piece of code could be cut around them",
+        "privacy_detector_unavailable": "a detector that privacy.detect requires is not available",
+        "egress_blocked": "blocked by the egress guard",
+        "llm_payload_too_long": "longer than llm.defence.max_payload_lines",
+        "llm_budget_exhausted": "a limit of llm.budget was reached first",
+        "llm_prompt_too_large": "too long for the context window of the model",
+        "llm_output_truncated": "the answer was cut off at the output limit",
+        "llm_output_invalid": "the answer could not be used",
+        "llm_request_failed": "the request to the provider failed",
+        "llm_refused": "the model declined to answer",
+        "no_answer": "no answer was recorded",
+        "llm_defence_halted": "requests stopped after a canary leaked (llm.defence)",
+    }
+)
+
+
+def code_findings_not_reviewed(total: int, reasons: Mapping[str, int]) -> Notice:
+    """How many of the ``total`` code findings the model gave no answer about, and why.
+
+    ``reasons`` counts them by failure code. Findings without code to send (a secret, a dependency,
+    a configuration setting) are not code findings and are not counted, and neither are those that
+    needed no review (``SETTLED``).
+    """
+    left = sum(reasons.values())
+    ordered = sorted(reasons.items(), key=lambda pair: (-pair[1], pair[0]))
+    words = [(_UNREVIEWED_REASONS.get(code, code.replace("_", " ")), n) for code, n in ordered]
+    why = "; ".join(text if len(words) == 1 else f"{text} ({n})" for text, n in words)
+    noun = "code finding was" if total == 1 else "code findings were"
+    return Notice(
+        NOT_REVIEWED,
+        f"{left} of {total} {noun} not reviewed by the model: {why}. "
+        f"{'It keeps its' if left == 1 else 'They keep their'} rating from the analysis alone.",
+    )
+
+
+def time_words(seconds: int | None) -> str:
+    """How long a model review may take, for the line that announces it."""
+    if seconds is None:
+        return "time unknown (no earlier scan here has measured this provider)"
+    if seconds < 90:
+        return f"up to about {seconds} seconds"
+    minutes = (seconds + 59) // 60
+    return f"up to about {minutes} minutes"
 
 
 def response_stored(provider_id: str) -> Notice:

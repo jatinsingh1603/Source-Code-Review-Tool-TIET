@@ -35,7 +35,7 @@
         "The review identified 12 findings (1 critical, 4 high, 4 medium, 2 low, 1 informational). 11 remain open; one is suppressed or known from the baseline and listed with the reason. The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 10 findings are supported by a complete source-to-sink data-flow trace."
       ],
       "provenance": "template",
-      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
+      "template_hash": "97b495dbd848b3c33d90d4809be0f2296a90fbbb9dd7248d0171e18065a8642f",
       "template_version": "v1"
     },
     {
@@ -54,7 +54,7 @@
       "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
+      "template_hash": "97b495dbd848b3c33d90d4809be0f2296a90fbbb9dd7248d0171e18065a8642f",
       "template_version": "v1"
     },
     {
@@ -70,7 +70,7 @@
         "The most frequent weakness classes are CWE-89 SQL Injection (2); CWE-798 Use of Hard-coded Credentials (1); CWE-1395 Dependency on Vulnerable Third-Party Component (1). By OWASP Top 10 category the largest group is A03 Injection (12 findings). Recurring classes indicate a missing shared control rather than isolated mistakes, so the recommendations below address the control as well as each instance."
       ],
       "provenance": "template",
-      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
+      "template_hash": "97b495dbd848b3c33d90d4809be0f2296a90fbbb9dd7248d0171e18065a8642f",
       "template_version": "v1"
     },
     {
@@ -93,7 +93,7 @@
       "ledger_seq": null,
       "paragraphs": [],
       "provenance": "template",
-      "template_hash": "0e8d5653f865fda2f2d56d4254d5ac8280732ef42427b1968e092d78df2477fd",
+      "template_hash": "97b495dbd848b3c33d90d4809be0f2296a90fbbb9dd7248d0171e18065a8642f",
       "template_version": "v1"
     }
   ],

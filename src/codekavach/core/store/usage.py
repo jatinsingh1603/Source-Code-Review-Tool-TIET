@@ -5,6 +5,7 @@ holds counts, a provider id, reason codes and notices, never a payload or a resp
 """
 
 import json
+import math
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Final
@@ -13,6 +14,7 @@ from codekavach.core.notices import Notice
 from codekavach.core.store.layout import StateLayout, atomic_write_bytes
 
 USAGE_FILE: Final = "llm-usage.json"
+PACE_FILE: Final = "llm-pace.json"  # seconds per request, by "<provider> <model>"
 
 
 def usage_path(state_dir: Path, scan_id: str) -> Path:
@@ -61,3 +63,49 @@ def add_notices(state_dir: Path, scan_id: str, notices: Iterable[Notice]) -> Non
     if len(found) > len(known):
         entries = [{"code": item.code, "message": item.message} for item in found.values()]
         write_usage(state_dir, scan_id, {"notices": entries})
+
+
+def replace_notice(state_dir: Path, scan_id: str, code: str, notice: Notice | None) -> None:
+    """Record ``notice`` instead of an earlier one with ``code``; ``None`` only removes that one.
+
+    For a notice that counts something: a scan that is resumed counts again.
+    """
+    known = read_notices(state_dir, scan_id)
+    kept = [item for item in known if item.code != code]
+    found = [*kept, *([] if notice is None else [notice])]
+    if found != list(known):
+        entries = [{"code": item.code, "message": item.message} for item in found]
+        write_usage(state_dir, scan_id, {"notices": entries})
+
+
+def _paces(state_dir: Path) -> dict[str, Any]:
+    try:
+        document = json.loads((state_dir / PACE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return document if isinstance(document, dict) else {}
+
+
+def read_pace(state_dir: Path, provider: str, model: str) -> float | None:
+    """How many seconds a request took in the last scan with this provider and model, if known."""
+    seconds = _paces(state_dir).get(f"{provider} {model}")
+    if isinstance(seconds, bool) or not isinstance(seconds, int | float):
+        return None
+    return float(seconds) if math.isfinite(seconds) and seconds > 0 else None
+
+
+def record_pace(state_dir: Path, provider: str, model: str, seconds: float) -> None:
+    """Keep the measured seconds per request of a scan for the estimate of the next one."""
+    document = {**_paces(state_dir), f"{provider} {model}": round(max(seconds, 0.001), 3)}
+    atomic_write_bytes(state_dir / PACE_FILE, json.dumps(document, sort_keys=True).encode("utf-8"))
+
+
+def share_pace(source: Path, target: Path) -> None:
+    """Add what the state directory ``source`` measured to ``target``.
+
+    The server gives every scan a state directory of its own and carries the pace from one to the
+    next.
+    """
+    if measured := _paces(source):
+        document = json.dumps({**_paces(target), **measured}, sort_keys=True)
+        atomic_write_bytes(target / PACE_FILE, document.encode("utf-8"))

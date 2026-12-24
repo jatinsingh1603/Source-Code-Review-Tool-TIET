@@ -75,12 +75,14 @@ def executive_summary(
     model: str | None,
     offline: str | None = None,
     change: str = "",
+    not_reviewed: str | None = None,
 ) -> tuple[NarrativeBlock, ...]:
     """The executive summary blocks: overview, posture, key findings, recommendations.
 
     ``provider`` is a live model provider; ``offline`` names an offline one (``mock`` or
     ``replay``), in which case the summary says plainly that no model reviewed the code.
     ``change`` says what a change scan was compared with and what came of it.
+    ``not_reviewed`` is the sentence about the code findings the model did not see, if any.
     """
     counts = ", ".join(
         f"{count} {name}" for name, count in facts.by_severity if count and name != "info"
@@ -141,7 +143,11 @@ def executive_summary(
         NarrativeBlock(
             id="overview",
             heading="Overview",
-            paragraphs=(overview, f"{found} {stance}{taint}{model_text}"),
+            paragraphs=(
+                overview,
+                f"{found} {stance}{taint}{model_text}",
+                *((not_reviewed,) if not_reviewed else ()),
+            ),
             facts_used=("total", "by_severity", "files_analysed", "lines_analysed", "posture"),
         )
     ]

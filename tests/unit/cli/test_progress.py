@@ -512,6 +512,7 @@ ESTIMATE = LlmEstimated(
     output_tokens=60000,
     cost_microusd=792_000,
     limit="max_requests",
+    seconds=61,
 )
 
 
@@ -520,7 +521,8 @@ def test_the_llm_estimate_is_shown_in_every_mode() -> None:
     PlainRenderer(write=lines.append).handle(ESTIMATE)
     assert lines == [
         "LLM estimate for 40 candidates: up to 41 requests, about 96000 input and 60000 output "
-        "tokens, about $0.7920; llm.budget.max_requests may stop the review before it is complete"
+        "tokens, about $0.7920, up to about 61 seconds; llm.budget.max_requests may stop the "
+        "review before it is complete"
     ]
     console = Console(record=True, force_terminal=False, width=400)
     BarRenderer(console).handle(ESTIMATE)
@@ -534,6 +536,7 @@ def test_the_llm_estimate_is_shown_in_every_mode() -> None:
         "input_tokens": 96000,
         "output_tokens": 60000,
         "cost_usd": 0.792,
+        "seconds": 61,
         "limit": "max_requests",
     }
 

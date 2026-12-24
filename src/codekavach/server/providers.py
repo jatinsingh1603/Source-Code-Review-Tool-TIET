@@ -205,6 +205,7 @@ def list_providers(
                 "prices": _prices(provider),
                 "retention_note": note,
                 "terms": terms,
+                "review_limit": settings.llm.effective_review_limit(provider),
             }
         )  # fmt: skip
     return rows

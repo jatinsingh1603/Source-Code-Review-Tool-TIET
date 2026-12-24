@@ -382,6 +382,36 @@ def test_concurrency_setting(monkeypatch: pytest.MonkeyPatch) -> None:
     assert concurrency(preset, offline=False) == 16
 
 
+def test_commands_run_side_by_side_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CODEKAVACH_LLM_CONCURRENCY", raising=False)
+    entry = {"kind": "cli-bridge", "model": "m", "command": ["tool"]}
+    command = ProviderSettings.model_validate(entry)
+    assert concurrency(command, offline=False) == 3
+    for name in ("agentrouter_claude", "agentrouter_codex"):
+        assert concurrency(ProviderSettings.model_validate({"preset": name}), offline=False) == 3
+    one = ProviderSettings.model_validate({**entry, "options": {"concurrency": 1}})
+    assert concurrency(one, offline=False) == 1
+    monkeypatch.setenv("CODEKAVACH_LLM_CONCURRENCY", "many")  # not a number: the setting counts
+    assert concurrency(one, offline=False) == 1
+
+
+@pytest.mark.parametrize(
+    ("option", "value"),
+    [
+        ("concurrency", 0),
+        ("concurrency", 17),
+        ("concurrency", "fast"),
+        ("review_limit", -1),
+        ("review_limit", "all"),
+        ("seconds_per_request", 0),
+    ],
+)
+def test_a_pace_option_outside_its_range_is_refused(option: str, value: object) -> None:
+    entry = {"kind": "mock", "options": {option: value}}
+    with pytest.raises(ValueError, match=option):
+        LLMSettings.model_validate({"providers": {"p": entry}})
+
+
 # --- the lifecycle --------------------------------------------------------------------------------
 
 

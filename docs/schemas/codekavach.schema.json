@@ -1589,7 +1589,7 @@
             }
           ],
           "default": null,
-          "description": "Review only the N most severe candidates; 0 reviews all; unset uses the provider's review_limit option (agentrouter: 8).",
+          "description": "Review only the N most severe candidates; 0 reviews all. Unset uses the provider's review_limit option, and without one every candidate is reviewed.",
           "maximum": 100000,
           "minimum": 0,
           "title": "Review Limit"

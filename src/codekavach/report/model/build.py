@@ -34,7 +34,7 @@ from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.core.models.timeutil import utc_now
-from codekavach.core.notices import MOCK_FALLBACK, Notice, is_engine_notice
+from codekavach.core.notices import MOCK_FALLBACK, NOT_REVIEWED, Notice, is_engine_notice
 from codekavach.core.pipeline import keys
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.base import ArtefactError
@@ -482,7 +482,7 @@ def _limitations(
     items.extend(
         Limitation(
             id=f"L-{number}",
-            kind="coverage" if is_engine_notice(notice) else "model",
+            kind="coverage" if is_engine_notice(notice) or notice.code == NOT_REVIEWED else "model",
             statement=notice.message,
         )
         for number, notice in enumerate(notices, len(items) + 1)
@@ -696,6 +696,14 @@ def build_report_document(
         model=scan.model,
         offline=offline,
         change=change.sentence if change.asked else "",
+        not_reviewed=next(
+            (
+                notice.message
+                for notice in (ledger_summary.notices if ledger_summary else ())
+                if notice.code == NOT_REVIEWED
+            ),
+            None,
+        ),
     )
     narrative_fallback = None
     if model_summary is not None:

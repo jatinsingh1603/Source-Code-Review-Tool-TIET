@@ -265,6 +265,7 @@ command_allow_env = ["HOUSE_TOOL_TOKEN"]                 # nothing else is passe
 - The program reads the prompt from standard input and prints the JSON object that the prompt describes; a fenced block is accepted. It exits with 0. Any other exit code counts as a failed request (`command_failed`), and what it printed is not shown.
 - No shell reads `command`. `{model}` stands for the model. Do not write a key into it: other users of the machine can read command lines. Pass the key in a variable that `command_allow_env` names.
 - The program starts in an empty private directory, with a private home directory, and sees `PATH`, the locale, the time zone and the variables you name. Variables of CodeKavach (`CODEKAVACH_*`), any other variable from which your configuration reads a secret of the vault or of an integration, and the tokens of code hosts are refused there.
+- Up to three run at once (`options.concurrency`). Each passes the guard and gets its ledger entries before it starts, one after the other. After an interrupt no further one is started; what already runs may finish its answer.
 - It is ended, with the processes of its group, after `llm.timeout_seconds`, when it prints more than 8 MiB, after it has answered, and when you interrupt a scan twice. A process that it moves into a session of its own is not reached.
 - A program that is found inside the project under review is not started.
 - Its tier is `public`. If it answers on your own machine or your own server, say so with `trust_tier = "local"` or `"private"`. With `llm.allow_remote = false` only a `local` one is accepted.
@@ -308,6 +309,9 @@ These exist in `options` only:
 | `structured_mode` | Pins how the answer's shape is asked for: `json_schema` (the default where it exists), `tool` (a strict tool the model may call), `forced_tool` (for Claude models older than structured outputs), `json_object` or `prompt`. The [provider reference](../reference/providers.md) lists the modes of each kind. |
 | `context_window` | The model's context window in tokens, for a model whose window differs from the adapter's assumption. A prompt that does not fit is not sent. For Ollama it is also the upper limit of `num_ctx`; the default is 32768. |
 | `wire_api` | `responses` or `chat`, for `openai`, `openai-compatible`, `litellm`, `xai` and `azure-openai`. |
+| `concurrency` | How many findings are reviewed at once, 1 to 16. The default is 3 for a [command](#a-provider-that-is-a-command) and 1 for any other provider. Each command is a process of its own; a vendor's client can take several hundred MB of memory. `CODEKAVACH_LLM_CONCURRENCY` wins over it for one run. |
+| `review_limit` | Review only that many findings of a scan, the most severe first; 0 for all. `llm.review_limit` wins over it. No preset sets one. |
+| `seconds_per_request` | How long this provider takes for one answer, for the time estimate until a scan has measured it. |
 | `data_collection` | For OpenRouter only: `deny` (the default) asks it to use only companies that neither keep nor train on requests, `allow` lifts that. With `zero_retention = true` on the provider the request also asks for zero-retention endpoints only (`zdr`). |
 
 When a provider answers 400 or 422, the request is sent again in another form: without the setting the answer names, with the output limit or the context window it states, or with the next weaker structured mode. If the new form is refused for another reason, one more change is made; if the answer is the same, none is. Each request passes the egress guard and the ledger, so the ledger shows all of them. What worked is used for the rest of the scan. After two candidates for which no change helped, no more changes are tried. A mode you pinned is not changed.
@@ -336,12 +340,15 @@ max_cost_usd = 5.0
 
 Without prices the cost shows as unknown, and a cost limit gives the warning [CK-CFG-080](../configuration/error-codes.md#ck-cfg-080).
 
+Every code finding goes to the model unless you set a limit: `llm.review_limit`, or the choice **Model review** when you start a scan in the dashboard. Before the first request CodeKavach prints the number of requests, the tokens, the cost and the time, so that you can stop a scan that would take too long. The time is the number of requests multiplied by the time one took in the last scan with this provider and model, divided by how many run at once. Without an earlier scan it comes from `seconds_per_request`; the AgentRouter presets set it to what was measured with that gateway. Otherwise the time is given as unknown.
+
 The estimate printed before the first request is an upper figure for the requests that are planned. A second look (`llm.verify`) is counted for the share `llm.verify_share` of the findings, although only some answers call for one. It does not count retries, further context rounds or hidden reasoning, and answers from the cache cost nothing.
 
 ### When a candidate was not reviewed
 
 | Code | Meaning | What to do |
 |------|---------|------------|
+| `llm_review_limit` | The finding is less severe than those within the limit you set. | Raise or remove `llm.review_limit`, or ask for one finding on its page. |
 | `llm_budget_exhausted` | A limit of `llm.budget` was reached; the candidate was not sent. | Raise the limit, or review fewer candidates with `llm.review_limit`. |
 | `llm_output_truncated` | The answer was cut off, also with twice the room. | Raise `max_output_tokens`, or lower `reasoning_effort`. |
 | `llm_prompt_too_large` | The prompt does not fit the context window. It was not sent, or the provider refused it for its length. | Set `context_window` to the model's real window, or use a model with a larger one. |
@@ -351,10 +358,11 @@ The estimate printed before the first request is an upper figure for the request
 
 ### Notices about the model review
 
-Seven things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
+Eight things change what the verdicts of a scan are worth, so they are said by the scan command, in its JSON (`data.notices`), on the scan's page and among the limitations of the report:
 
 | Code | Meaning | What to do |
 |------|---------|------------|
+| `code_findings_not_reviewed` | The model gave no answer about some of the code findings. The message says how many of how many, and why: a limit you set, the privacy level or the never-send policy, code that could not be cut out, a request that was blocked or failed, or a dry run. It also stands in the executive summary of the report. Secrets, dependencies and configuration findings have no code to show and are not counted. | See [when a candidate was not reviewed](#when-a-candidate-was-not-reviewed). |
 | `provider_fallback_mock` | `default_provider = "auto"` found no provider it may use, so the mock provider answered. Its verdicts are illustrative. The message names each provider that was passed over and the reason: remote not allowed, commands not allowed, zero retention required, or no key; or that none is configured. `data.provider.fallback_reason` holds it for scripts. | Configure a provider, or name one with `--provider`. |
 | `provider_endpoint_refused` | `auto` chose a provider whose host the egress settings do not permit, so every request was blocked. (A provider you name yourself is refused before the scan, with CK-CFG-034.) | Do what the message says: usually add the host to `privacy.egress.provider_host_allowlist`. |
 | `model_not_available` | The provider answered that it does not know the model, or does not offer it to your key. Such an answer is not retried. If the model has not answered before, no further candidate is sent. | Set `llm.providers.<id>.model` (or `--model` for one run) to a model your key may use. |

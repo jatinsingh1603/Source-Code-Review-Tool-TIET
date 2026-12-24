@@ -9,6 +9,7 @@ import signal
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -277,6 +278,46 @@ def test_a_second_interrupt_leaves_no_command_behind(tmp_path: Path) -> None:
         signal.raise_signal(signal.SIGINT)
         scan.join(timeout=20)
     assert seen == {"ended": True, "deleted": True} and not scan.is_alive()
+
+
+def test_several_commands_keep_the_ledger_in_order(tmp_path: Path) -> None:
+    """One lock guards, records and starts; the answers may come in any order."""
+    slow = "import random; time.sleep(0.05 + random.random() / 5); sys.stdout.write('answer')"
+    tool = write_command(tmp_path / "bin", "tool", slow)
+    settings = configured({"command": [str(tool)]})
+    payload, task = probe_payload(), TriageTask()
+    adapter = build_adapter("tool", settings.llm.providers["tool"], llm=settings.llm)
+    request = adapter.prepare(task, payload)
+    session = EgressSession(
+        settings=settings,
+        state_dir=tmp_path / "state",
+        vault=_NoOriginals(),
+        scan_id=SCAN,
+        consent=GRANTED,
+    )
+
+    def one(_: int) -> str:
+        return session.dispatch(
+            request,
+            provider="tool",
+            model=request.model,
+            task="triage",
+            payload=payload,
+            static_text=(*task.static_text(payload), *request.static_text),
+        ).kind
+
+    with session, ThreadPoolExecutor(max_workers=4) as pool:
+        assert list(pool.map(one, range(8))) == ["answered"] * 8
+    reader = open_reader(StateLayout(tmp_path / "state"), settings=settings)
+    records = list(reader.records(SCAN))
+    assert [record.seq for record in records] == list(range(1, 17))
+    sent = [record.seq for record in records if record.outcome == SENT]
+    answered = [record.ref_seq or 0 for record in records if record.outcome == COMPLETED]
+    assert len(sent) == 8 and sorted(answered) == sent
+    assert all(r.ref_seq < r.seq for r in records if r.outcome == COMPLETED and r.ref_seq)
+    assert reader.verify_chain().ok
+    directories = {run["cwd"] for run in read_runs(tool.parent)}
+    assert len(directories) == 8 and not [each for each in directories if Path(each).exists()]
 
 
 def test_a_command_that_does_not_read_its_input_is_not_waited_for(tmp_path: Path) -> None:

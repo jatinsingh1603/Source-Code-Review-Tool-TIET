@@ -179,6 +179,8 @@ STOPPED_MESSAGE: Final = (
 
 def estimate_words(data: dict[str, Any]) -> str:
     """What the model review is expected to use, for the scan log (counts only)."""
+    from codekavach.core.notices import time_words  # noqa: PLC0415
+
     cost = data.get("cost_microusd")
     priced = f"about ${cost / 1_000_000:.4f}" if isinstance(cost, int) else "cost unknown"
     functions = data.get("functions")
@@ -187,7 +189,7 @@ def estimate_words(data: dict[str, Any]) -> str:
     words = (
         f"Model review of {data.get('candidates')} candidates{beside}: up to "
         f"{data.get('requests')} requests, about {data.get('input_tokens')} input and "
-        f"{data.get('output_tokens')} output tokens, {priced}"
+        f"{data.get('output_tokens')} output tokens, {priced}, {time_words(data.get('seconds'))}"
     )
     if data.get("limit"):
         words += f"; llm.budget.{data['limit']} may stop it before it is complete"
@@ -806,8 +808,10 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
     from codekavach.config import load_settings  # noqa: PLC0415
     from codekavach.core.pipeline.context import ConsentDecision  # noqa: PLC0415
     from codekavach.core.pipeline.events import InMemoryEventBus  # noqa: PLC0415
+    from codekavach.core.pipeline.items import guard_extra  # noqa: PLC0415
     from codekavach.core.pipeline.runner import run_scan  # noqa: PLC0415
     from codekavach.core.pipeline.salt import ScanSalt  # noqa: PLC0415
+    from codekavach.core.store.usage import share_pace  # noqa: PLC0415
 
     state = job.state
     env = scan_env(state.config.home_dir, state.passphrase_env)
@@ -839,6 +843,8 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
         progress.log.append("log", {"level": "warning", "message": floor_words})
     bus = InMemoryEventBus()
     unsubscribe = bus.subscribe(progress.handle)
+    with guard_extra(lambda: _log.info("llm_pace_not_read")):
+        share_pace(state.config.data_dir, paths.state_dir)
     try:
         outcome = run_scan(
             loaded,
@@ -852,6 +858,8 @@ def _run_pipeline(  # noqa: PLR0917 - the parts of one run
             ingest_options=ingest or None,
             policy_file=server_policy(state.config.data_dir),
         )
+        with guard_extra(lambda: _log.info("llm_pace_not_kept")):
+            share_pace(outcome.state_dir, state.config.data_dir)
     finally:
         unsubscribe()
     return outcome, loaded.settings

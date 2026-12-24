@@ -14,6 +14,11 @@ the session is the one object that sees payload text. ``payloads.hints`` beside 
 review a candidate is worth (the engine's severity, whether a taint path is complete); it decides
 the number of requests and never reaches a prompt.
 
+Several candidates are reviewed at once where the provider allows it (``concurrency``): each
+request passes the guard and gets its ledger entries under the session's lock, the verdicts are
+published in review order whatever order the answers come in, and after a cancellation no further
+request is started, so what is still running is at most one request per worker.
+
 ``discovery.payloads`` holds the functions no rule flagged (issue 247). They are asked about after
 every candidate, and what the model suggests goes to ``discovery.raw``, never to ``verdicts.raw``.
 
@@ -27,6 +32,7 @@ other candidates go on. ``llm.enabled = false`` publishes an empty list and open
 """
 
 import importlib
+import math
 import os
 import queue
 from collections import Counter
@@ -40,7 +46,12 @@ from typing import Final, cast
 from pydantic import BaseModel
 
 from codekavach.config import Settings
-from codekavach.config.models.llm import ProviderSettings, VerifyMode
+from codekavach.config.models.llm import (
+    MAX_CONCURRENCY,
+    LLMSettings,
+    ProviderSettings,
+    VerifyMode,
+)
 from codekavach.core.log import get_logger
 from codekavach.core.models.access import RouteAnswer
 from codekavach.core.models.payload import SanitisedPayload
@@ -57,9 +68,20 @@ from codekavach.core.pipeline.items import (
 )
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
-from codekavach.core.store.usage import add_notices, read_usage, write_usage
+from codekavach.core.store.usage import (
+    add_notices,
+    read_pace,
+    read_usage,
+    record_pace,
+    write_usage,
+)
 from codekavach.llm.cache import CACHE_DIR, ResponseCache
-from codekavach.llm.defence.output import OutputRejected, check_text, prompt_shingles
+from codekavach.llm.defence.output import (
+    OutputRejected,
+    check_text,
+    clean_prose,
+    prompt_shingles,
+)
 from codekavach.llm.lifecycle import BUDGET_EXHAUSTED, ManagedSession
 from codekavach.llm.preflight import preflight
 from codekavach.llm.providers.base import (
@@ -177,30 +199,47 @@ _FAILURE_CODES: Final = {
 def _write_usage(
     state_dir: Path, scan_id: str, usage: dict[str, object], managed: ManagedSession
 ) -> None:
-    """Keep the scan's request, token and cache-hit counts and its notices (E22-03)."""
+    """Keep the scan's request, token and cache-hit counts, its pace and its notices (E22-03)."""
     try:
         write_usage(state_dir, scan_id, usage)
         add_notices(state_dir, scan_id, managed.notices)
+        if managed.timed:
+            record_pace(state_dir, *managed.pace_key, managed.answer_seconds / managed.timed)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
         _log.info("llm_usage_not_written", error_type=type(error).__name__)
 
 
-def _announce_estimate(
+def seconds_per_request(
+    state_dir: Path | None, provider_id: str, provider: ProviderSettings, model: str
+) -> float | None:
+    """How long one request takes: as the last scan here measured it, else as the entry says it."""
+    measured = None if state_dir is None else read_pace(state_dir, provider_id, model)
+    stated = provider.options.get("seconds_per_request")
+    return measured or (float(stated) if stated is not None else None)
+
+
+def _announce_estimate(  # noqa: PLR0917 - what one line of the estimate is made of
     ctx: RunContext,
     provider: ProviderSettings,
     payloads: Sequence[SanitisedPayload],
     discovery: Sequence[SanitisedPayload] = (),
     routes: Sequence[SanitisedPayload] = (),
+    pace: float | None = None,
+    workers: int = 1,
 ) -> dict[str, object]:
     """Log and publish what the review is expected to use, before anything is sent."""
     planned = preflight(payloads, ctx.config, provider, discovery, routes)
     estimate = planned.estimate
     cost = estimate.cost_usd
+    at_once = max(1, min(workers, len(payloads) or len(discovery)))
+    seconds = None if pace is None else math.ceil(estimate.requests * pace / at_once)
     figures: dict[str, object] = {
         "requests": estimate.requests,
         "input_tokens": estimate.input_tokens,
         "output_tokens": estimate.output_tokens,
         "cost_usd": None if cost is None else round(cost, 6),
+        "seconds": seconds,
+        "at_once": at_once,
         "limit": planned.limit,
     }
     _log.info("llm_preflight_estimate", summary=estimate.describe(), **figures)
@@ -215,6 +254,7 @@ def _announce_estimate(
                 input_tokens=estimate.input_tokens,
                 output_tokens=estimate.output_tokens,
                 cost_microusd=None if cost is None else round(cost * 1_000_000),
+                seconds=seconds,
                 limit=planned.limit,
             )
         )
@@ -241,7 +281,6 @@ def _hints(ctx: RunContext) -> dict[str, ReviewHint]:
 
 
 CONCURRENCY_VARIABLE = "CODEKAVACH_LLM_CONCURRENCY"
-MAX_CONCURRENCY = 16
 
 
 def _verdict_token(outcome: Outcome) -> str:
@@ -269,17 +308,17 @@ def _announce(ctx: RunContext, item: str, outcome: Outcome, done: int, total: in
 def concurrency(provider: ProviderSettings, *, offline: bool) -> int:
     """How many candidates are reviewed at once (E22-03).
 
-    ``CODEKAVACH_LLM_CONCURRENCY`` wins, then the provider's ``options.concurrency``; the default
-    is one. Offline providers always use one worker, so a mock or replay run stays sequential.
+    ``CODEKAVACH_LLM_CONCURRENCY`` wins when it is a number, then ``LLMSettings.concurrency``: the
+    provider's ``options.concurrency``, else three for a command provider and one for any other.
+    Offline providers always use one worker, so a mock or replay run stays sequential.
     """
     if offline:
         return 1
-    raw = os.environ.get(CONCURRENCY_VARIABLE) or provider.options.get("concurrency", 1)
     try:
-        value = int(raw)
-    except (TypeError, ValueError):
-        value = 1
-    return max(1, min(MAX_CONCURRENCY, value))
+        asked = int(os.environ.get(CONCURRENCY_VARIABLE, ""))
+    except ValueError:
+        return LLMSettings.concurrency(provider)
+    return max(1, min(MAX_CONCURRENCY, asked))
 
 
 def _discover(
@@ -408,11 +447,15 @@ class LlmReviewStage:
         provider = build_provider(
             provider_id, provider_settings, model=ctx.config.llm.model, llm=ctx.config.llm
         )
-        estimate = (
-            None
-            if isinstance(provider, OfflineProvider)
-            else _announce_estimate(ctx, provider_settings, payloads, discovery, routes)
-        )
+        offline = isinstance(provider, OfflineProvider)
+        workers = concurrency(provider_settings, offline=offline)
+        estimate = None
+        if not offline:
+            model = ctx.config.llm.model or provider_settings.model or ""
+            pace = seconds_per_request(ctx.state_dir, provider_id, provider_settings, model)
+            estimate = _announce_estimate(
+                ctx, provider_settings, payloads, discovery, routes, pace, workers
+            )
         verdicts: list[CandidateVerdict] = []
         with _open_session(ctx, request_timeout(ctx.config, provider_settings)) as opened:
             egress, expand = opened
@@ -438,6 +481,8 @@ class LlmReviewStage:
                 labels="coarse"
                 if ctx.config.privacy.redact.coarse_for(provider_settings.effective_trust_tier)
                 else "exact",
+                before_send=ctx.check_cancelled,
+                sleep=ctx.cancellation.wait,  # an interrupt ends a pause before a retry
             )
             session = cast("EgressSession", managed)
 
@@ -478,7 +523,6 @@ class LlmReviewStage:
 
             # One reviewer per worker: a reviewer's tasks keep per-call state (the injection
             # report of the last render), so reviewers are never shared between threads.
-            workers = concurrency(provider_settings, offline=isinstance(provider, OfflineProvider))
             reviewers: queue.SimpleQueue[Reviewer] = queue.SimpleQueue()
             pool = [make_reviewer() for _ in range(workers)]
             for each in pool:
@@ -681,4 +725,12 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
     if not isinstance(answer, SummariseAnswer):
         return SummaryOutcome(None, LLM_OUTPUT_INVALID, ledger_seq=result.ledger_seq)
     _log.info("llm_summary_done", provider=provider.id, ledger_seq=result.ledger_seq)
-    return SummaryOutcome(answer, ledger_seq=result.ledger_seq)
+    told = answer.model_copy(
+        update={
+            "headline": clean_prose(answer.headline),
+            "summary": clean_prose(answer.summary),
+            "top_risks": tuple(filter(None, map(clean_prose, answer.top_risks))),
+            "next_steps": tuple(filter(None, map(clean_prose, answer.next_steps))),
+        }
+    )
+    return SummaryOutcome(told, ledger_seq=result.ledger_seq)

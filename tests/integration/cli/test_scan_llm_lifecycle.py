@@ -136,6 +136,8 @@ def test_a_budget_that_ends_half_way_leaves_the_rest_to_the_deterministic_result
     # nothing is dropped, and the report says which candidates the model did not see, and why
     assert data["summary"]["findings_total"] >= 40
     assert "llm_budget_exhausted" in report_text(root)
+    said = warned(result)["code_findings_not_reviewed"]
+    assert said.startswith(f"{left} of 40 code findings were not reviewed by the model: a limit")
 
 
 def test_the_estimate_is_shown_before_the_first_request(
@@ -148,7 +150,19 @@ def test_the_estimate_is_shown_before_the_first_request(
     assert "LLM estimate for" in result.stderr
     line = next(each for each in result.stderr.splitlines() if "LLM estimate for" in each)
     assert "input and" in line and "about $" in line and "cost unknown" not in line
+    assert "time unknown" in line  # nothing has measured this server yet
     assert result.stderr.index("LLM estimate for") < result.stderr.index("[llm-review] 1/3")
+
+
+def test_the_time_is_estimated_from_the_option_and_then_from_the_last_scan(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    root = make_project(tmp_path / "app", 4)
+    stated = "options = { seconds_per_request = 100, concurrency = 2 }\n"
+    first = scan(cli, root, "--json", provider=stated).json["data"]["llm_usage"]["estimate"]
+    assert (first["at_once"], first["seconds"]) == (2, first["requests"] * 100 // 2)
+    second = scan(cli, root, "--json", provider=stated).json["data"]["llm_usage"]["estimate"]
+    assert 0 < second["seconds"] < 100  # as the answers of the first scan really took
 
 
 def test_a_server_that_refuses_a_setting_still_gives_verdicts_and_each_request_is_ledgered(
@@ -265,7 +279,10 @@ def test_a_model_the_provider_does_not_offer_is_asked_for_once(
     assert len(server.bodies) == 1  # the other candidates would get the same answer
     assert "llm.providers.server.model" in warned(result)["model_not_available"]
     notices = result.json["data"]["notices"]
-    assert [notice["code"] for notice in notices] == ["model_not_available"]
+    assert [notice["code"] for notice in notices] == [
+        "model_not_available",
+        "code_findings_not_reviewed",
+    ]
     assert "does not offer the model test-model" in report_text(root)
 
 
@@ -277,7 +294,11 @@ def test_a_scan_without_a_provider_says_so_in_its_json_and_its_report(
     settings.write_text('[reporting]\nformats = ["json"]\n', encoding="utf-8")
     result = cli(["--config", str(settings), "scan", str(root), "--fail-on", "none", "--json"])
     assert result.exit_code == 0, result.stderr
-    (notice,) = result.json["data"]["notices"]
+    # without a passphrase or a keyring there is no vault, so nothing could be prepared either
+    notice, unseen = result.json["data"]["notices"]
+    assert unseen["message"].startswith(
+        "1 of 1 code finding was not reviewed by the model: a step of the scan"
+    )
     assert notice["code"] == "provider_fallback_mock"
     limitations = json.loads(report_text(root))["limitations"]
     said = [item["statement"] for item in limitations]

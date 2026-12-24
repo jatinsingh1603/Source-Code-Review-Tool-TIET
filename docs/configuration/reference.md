@@ -259,7 +259,7 @@ Language models and their providers.
 | `llm.few_shot` | bool | `true` | `CODEKAVACH_LLM__FEW_SHOT` |  | Adds synthetic worked examples for the rule's CWE family to each prompt. |
 | `llm.few_shot_examples` | int | `2` | `CODEKAVACH_LLM__FEW_SHOT_EXAMPLES` |  | Worked examples per prompt when few_shot is on, 0 to 5. |
 | `llm.review_mode` | combined \| separate \| auto | `"combined"` | `CODEKAVACH_LLM__REVIEW_MODE` |  | combined asks triage, impact and fix in one request per candidate; separate asks triage, explain and remediate apart; auto is combined for providers marked serial. |
-| `llm.review_limit` | int \| unset | unset | `CODEKAVACH_LLM__REVIEW_LIMIT` |  | Review only the N most severe candidates; 0 reviews all; unset uses the provider's review_limit option (agentrouter: 8). |
+| `llm.review_limit` | int \| unset | unset | `CODEKAVACH_LLM__REVIEW_LIMIT` |  | Review only the N most severe candidates; 0 reviews all. Unset uses the provider's review_limit option, and without one every candidate is reviewed. |
 | `llm.review_only` | list[str] | `[]` | `CODEKAVACH_LLM__REVIEW_ONLY` |  | Finding fingerprints; when set, only those candidates are reviewed (the on-demand review of one finding). |
 | `llm.cache` | bool | `true` | `CODEKAVACH_LLM__CACHE` | volatile | Cache responses keyed on the payload hash. |
 | `llm.budget.max_requests` | int \| unset | unset | `CODEKAVACH_LLM__BUDGET__MAX_REQUESTS` |  | Maximum LLM requests. |

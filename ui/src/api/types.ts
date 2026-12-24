@@ -688,6 +688,8 @@ export interface ProviderInfo {
   preset?: string | null;
   /** What to set before this provider can be used: its variables, or an egress setting. */
   hint?: string | null;
+  /** The most code findings one scan sends to it, as the operator configured it; null for all. */
+  review_limit?: number | null;
   /** Who receives the payloads and what they keep, in the server's words. */
   retention_note?: string;
   terms?: { operator: string | null; aggregator: boolean; verified: boolean | null; docs_url: string | null; checked: string | null };

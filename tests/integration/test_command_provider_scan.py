@@ -2,6 +2,8 @@
 
 import json
 import os
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -9,15 +11,21 @@ import pytest
 
 from codekavach.config import load_settings
 from codekavach.config.trust import is_restricted
-from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.models.candidate import Candidate
+from codekavach.core.models.enums import EgressOutcome, ScanStatus
+from codekavach.core.pipeline import keys
+from codekavach.core.pipeline.cancel import CancellationToken
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.core.pipeline.runner import run_scan
 from codekavach.core.pipeline.salt import ScanSalt
+from codekavach.core.store.usage import read_pace
 from codekavach.privacy.attestation import build_attestation
+from codekavach.privacy.restore.models import RestoredVerdict
+from codekavach.privacy.stages import review_rank
 from codekavach.report.model.build import build_report_document
 from codekavach.report.narrative.llm import request_model_summary
 from tests.support.cli import run_cli
-from tests.support.commands import read_runs, write_command
+from tests.support.commands import prints, read_runs, write_command
 from tests.support.context_scan import (
     PASSPHRASE_VARIABLE,
     STAGES,
@@ -97,6 +105,105 @@ def test_a_scan_is_reviewed_by_the_command(monkeypatch: pytest.MonkeyPatch, tmp_
     assert review.is_vulnerable is True and review.ledger_seq == sent.seq
     reasoning = done.verdict().reasoning
     assert "checked is joined to the query" in reasoning and "var_" not in reasoning
+
+
+def many_queries(tmp_path: Path, count: int) -> Path:
+    text = """\
+def balanceN(cursor, accountN):
+    cursor.execute("SELECT xN FROM t WHERE id = " + accountN)
+"""
+    files = {f"app/view{n}.py": text.replace("N", str(n)) for n in range(count)}
+    return write_project(tmp_path, files)
+
+
+# Runs for {seconds}, and at first until {together} are running: a slow machine changes nothing.
+TIMED = """
+met = os.path.join(here, "met")
+open(os.path.join(here, f"running-{{os.getpid()}}"), "w").close()
+began = time.time()
+while not os.path.exists(met) and time.time() < began + 30:
+    if sum(name.startswith("running-") for name in os.listdir(here)) >= {together}:
+        open(met, "w").close()
+    time.sleep(0.02)
+time.sleep({seconds})
+os.remove(os.path.join(here, f"running-{{os.getpid()}}"))
+with open(os.path.join(here, "spans"), "a") as log:
+    log.write(f"{{began}} {{time.time()}}\\n")
+"""
+PLAIN = prints(
+    {
+        "is_vulnerable": True,
+        "confidence": "high",
+        "cwe": [89],
+        "reasoning": "The value is joined to the query.",
+        "impact": "",
+        "remediation": "",
+        "needs_context": [],
+        "cited_lines": [],
+    }
+)
+
+
+def spans(tool: Path) -> list[tuple[float, float]]:
+    """When each command that answered started and ended."""
+    lines = (tool.parent / "spans").read_text(encoding="utf-8").splitlines()
+    return sorted((float(line.split()[0]), float(line.split()[1])) for line in lines)
+
+
+@pytest.mark.parametrize("workers", [None, 1])
+def test_commands_run_side_by_side_up_to_the_limit(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, workers: int | None
+) -> None:
+    """Six requests of a second: about a third of the time with the default of three at once."""
+    tool = write_command(
+        tmp_path / "bin", "tool", TIMED.format(seconds=1, together=workers or 3) + PLAIN
+    )
+    llm = bridge(tool)
+    if workers is not None:
+        llm["providers"]["tool"]["options"] = {"concurrency": workers}
+    done = scan(monkeypatch, many_queries(tmp_path, 6), llm)
+    ran = spans(tool)
+    assert len(ran) == 6
+    most = max(sum(start <= at < end for start, end in ran) for at, _ in ran)
+    assert most == (workers or 3)
+    alone = sum(end - start for start, end in ran)
+    together = max(end for _, end in ran) - ran[0][0]
+    assert together < alone * 0.8 if workers is None else together >= alone
+
+    records = done.ledger()
+    assert [record.seq for record in records] == list(range(1, 13))
+    assert done.reader.verify_chain().ok
+    # published in review order, whatever order the answers came in
+    queue = sorted(done.store.get_list(keys.CANDIDATES, Candidate), key=review_rank)
+    reviewed = done.store.get_list(keys.VERDICTS_RESTORED, RestoredVerdict)
+    assert [each.candidate_id for each in reviewed] == [each.id for each in queue]
+    # the pace of these requests is known to the next scan of the same state directory
+    pace = read_pace(done.outcome.state_dir, "tool", "local-model")
+    assert pace is not None and pace >= 1
+
+
+def test_an_interrupt_starts_no_further_command(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """What already runs ends and is recorded as answered; the rest is never sent."""
+    tool = write_command(tmp_path / "bin", "tool", TIMED.format(seconds=2, together=1) + PLAIN)
+    root, token = many_queries(tmp_path, 8), CancellationToken()
+
+    def interrupt() -> None:
+        while not read_runs(tool.parent):
+            time.sleep(0.02)
+        token.cancel()
+
+    waiting = threading.Thread(target=interrupt, daemon=True)
+    waiting.start()
+    done = scan(monkeypatch, root, bridge(tool), cancellation=token)
+    waiting.join(timeout=5)
+    assert done.outcome.scan.status is ScanStatus.CANCELLED
+    started = len(read_runs(tool.parent))
+    assert 1 <= started <= 3
+    outcomes = [record.outcome for record in done.ledger()]
+    assert outcomes.count(EgressOutcome.SENT) == outcomes.count(EgressOutcome.COMPLETED) == started
+    assert done.reader.verify_chain().ok
 
 
 def test_the_attestation_says_what_a_command_can_do(

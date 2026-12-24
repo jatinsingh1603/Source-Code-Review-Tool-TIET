@@ -206,15 +206,20 @@ _JSON_MODE: Final[Mapping[str, str | int | float | bool]] = MappingProxyType(
 # The model AgentRouter is asked for unless the entry or ``--model`` names one. The gateway decides
 # which models a key may use, and its list changes.
 AGENTROUTER_MODEL: Final = "deepseek-v4.1-flash"
+# How many commands of a ``cli-bridge`` provider run at once unless ``options.concurrency`` says
+# otherwise. Each is a program of its own that mostly waits for its vendor; a vendor client can take
+# several hundred MB of memory, so the number is small.
+COMMAND_CONCURRENCY: Final = 3
+MAX_CONCURRENCY: Final = 16
 _GATEWAY_PACE: Final[Mapping[str, str | int | float | bool]] = MappingProxyType(
     {
-        "concurrency": 1,  # the gateway answers one request at a time per key
-        # Serial and slow (about 10 to 15 s a request): one combined review request per candidate,
-        # and the eight most severe candidates unless the scan or llm.review_limit says otherwise.
+        # Slow: one combined review request per candidate, also with review_mode = "auto".
         "serial": True,
-        "review_limit": 8,
         # An answer can take minutes, and the gateway keeps working on a request that is abandoned.
         "timeout_seconds": 300,
+        # Measured on 2026-12-24 with AGENTROUTER_MODEL: 12 requests, one after another, in 349 s.
+        # Used for the time estimate until a scan has measured its own (llm.preflight).
+        "seconds_per_request": 29,
     }
 )
 
@@ -234,6 +239,7 @@ PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
                     # effort is asked for: room for both, rather than a cut-off answer.
                     "max_output_tokens": 16384,
                     **_GATEWAY_PACE,
+                    "concurrency": 1,  # the gateway answers one direct request at a time per key
                 }
             ),
             description="AgentRouter gateway (OpenAI Responses API)",
@@ -983,6 +989,12 @@ REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = Map
         "data_collection": (lambda value: value in {"deny", "allow"}, "deny or allow"),
         "price_input_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
         "price_output_per_mtok": (_number(0.0, 1e6), "a number from 0 to 1000000"),
+        "concurrency": (
+            _whole(1, MAX_CONCURRENCY),
+            f"a whole number from 1 to {MAX_CONCURRENCY}",
+        ),
+        "review_limit": (_whole(0, 100_000), "a whole number from 0 to 100000 (0: all)"),
+        "seconds_per_request": (_number(0.1, 3600.0), "a number of seconds from 0.1 to 3600"),
     }
 )
 
@@ -1276,8 +1288,8 @@ class LLMSettings(SectionModel):
     review_limit: Annotated[int, in_range(0, 100_000, "llm.review_limit")] | None = Field(
         default=None,
         description=(
-            "Review only the N most severe candidates; 0 reviews all; unset uses the provider's "
-            "review_limit option (agentrouter: 8)."
+            "Review only the N most severe candidates; 0 reviews all. Unset uses the provider's "
+            "review_limit option, and without one every candidate is reviewed."
         ),
         json_schema_extra=bounds(0, 100_000),
     )
@@ -1405,6 +1417,17 @@ class LLMSettings(SectionModel):
         if candidates is not None and (limit or candidates) > cap:
             return cap
         return limit
+
+    @staticmethod
+    def concurrency(provider: ProviderSettings) -> int:
+        """How many candidates are reviewed at once with ``provider``.
+
+        ``options.concurrency``; without it ``COMMAND_CONCURRENCY`` for a command provider and one
+        for a provider that is reached over a connection.
+        """
+        default = COMMAND_CONCURRENCY if provider.kind is ProviderKind.CLI_BRIDGE else 1
+        value = provider.options.get("concurrency", default)
+        return max(1, min(MAX_CONCURRENCY, int(value)))
 
     @property
     def discovers(self) -> bool:

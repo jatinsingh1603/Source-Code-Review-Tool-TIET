@@ -29,9 +29,9 @@ export default function ScanLaunchPage() {
   const [providerId, setProviderId] = useState("");
   const [model, setModel] = useState("");
   const [dryRun, setDryRun] = useState(false);
-  // Quick review for remote providers (serial gateways answer one request at a time); every
-  // candidate for a local model. The rest keep their deterministic evidence and can be reviewed
-  // one by one from the finding page.
+  // Every code finding goes to the model unless the operator set a limit or the person who starts
+  // the scan chooses one. The rest keep their deterministic evidence and can be reviewed one by one
+  // from the finding page.
   const [reviewLimit, setReviewLimit] = useState<number | null>(null);
   // Off unless chosen: discovery shows the model code that no finding asked for.
   const [lookFurther, setLookFurther] = useState(0);
@@ -72,7 +72,7 @@ export default function ScanLaunchPage() {
 
   const floorBlocked = !!provider?.min_level && level !== "L0" && !atLeastAsStrict(level, provider.min_level);
   const summary = egressSummary(level, provider, !dryRun);
-  const limit = reviewLimit ?? (provider && !provider.local ? 8 : 0);
+  const configuredLimit = provider?.review_limit ?? 0;
 
   const lastFull = sortScans(scansQ.data ?? []).find(isFullScan);
   // An archive has no history to name a branch of.
@@ -91,7 +91,7 @@ export default function ScanLaunchPage() {
           model: level === "L0" ? undefined : model || undefined,
           send: level === "L0" ? false : !dryRun,
           ...(diff ? { mode: "diff" as const, ...(byRef ? { diff_ref: diffRef.trim() } : {}) } : {}),
-          ...(level === "L0" ? {} : { review_limit: limit, discovery_limit: lookFurther }),
+          ...(level === "L0" ? {} : { ...(reviewLimit === null ? {} : { review_limit: reviewLimit }), discovery_limit: lookFurther }),
         },
       });
       toast.success("Scan started", "Opening the live view.");
@@ -225,16 +225,19 @@ export default function ScanLaunchPage() {
           </div>
           <div className="fld">
             <label htmlFor="sc-r">{t("scanLaunchPage.model_review")}</label>
-            <select id="sc-r" className="inp" value={limit} disabled={level === "L0"} onChange={(e) => setReviewLimit(Number(e.target.value))}>
+            <select id="sc-r" className="inp" value={reviewLimit ?? ""} disabled={level === "L0"} onChange={(e) => setReviewLimit(e.target.value === "" ? null : Number(e.target.value))}>
+              <option value="">{configuredLimit ? t("scanLaunchPage.configured_limit", { count: configuredLimit }) : t("scanLaunchPage.every_candidate_default")}</option>
               <option value={3}>{t("scanLaunchPage.quick_review_3_most_severe")}</option>
-              <option value={8}>{t("scanLaunchPage.standard_the_8_most_severe")}</option>
+              <option value={8}>{t("scanLaunchPage.the_8_most_severe")}</option>
               <option value={20}>{t("scanLaunchPage.the_20_most_severe_candidates")}</option>
-              <option value={0}>{t("scanLaunchPage.every_candidate")}</option>
+              {configuredLimit > 0 && <option value={0}>{t("scanLaunchPage.every_candidate")}</option>}
             </select>
             <span className="xs faint">
               {level === "L0"
                 ? "No model at L0."
-                : "Candidates not sent keep their engine evidence; review any of them later from the finding page."}
+                : reviewLimit || (reviewLimit === null && configuredLimit)
+                  ? t("scanLaunchPage.limit_means")
+                  : t("scanLaunchPage.no_limit_means")}
             </span>
           </div>
           <div className="fld">

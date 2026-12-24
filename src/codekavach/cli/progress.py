@@ -130,6 +130,12 @@ def _finished_line(event: "StageFinished", separator: str) -> str:
     return f"{separator}{_seconds(event.duration_ms):.1f}s{cached}"
 
 
+def _time_words(seconds: int | None) -> str:
+    from codekavach.core.notices import time_words  # noqa: PLC0415 - keeps the start-up short
+
+    return time_words(seconds)
+
+
 def estimate_line(event: "LlmEstimated") -> str:
     """What the model review is expected to use, in one line, before it starts."""
     cost = (
@@ -142,7 +148,7 @@ def estimate_line(event: "LlmEstimated") -> str:
     line = (
         f"LLM estimate for {event.candidates} candidates{beside}: up to {event.requests} "
         f"requests, about {event.input_tokens} input and {event.output_tokens} output tokens, "
-        f"{cost}"
+        f"{cost}, {_time_words(event.seconds)}"
     )
     if event.limit is not None:
         line += f"; llm.budget.{event.limit} may stop the review before it is complete"
@@ -236,6 +242,7 @@ def json_fields(event: "Event") -> "dict[str, JsonValue] | None":
             "input_tokens": estimate.input_tokens,
             "output_tokens": estimate.output_tokens,
             "cost_usd": None if cost is None else cost / 1_000_000,
+            "seconds": estimate.seconds,
             "limit": estimate.limit,
         }
     elif kind == SCAN_FINISHED:

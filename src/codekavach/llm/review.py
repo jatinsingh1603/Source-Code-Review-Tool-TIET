@@ -79,9 +79,11 @@ from codekavach.llm.consensus import (
 )
 from codekavach.llm.defence.injection import new_canary
 from codekavach.llm.defence.output import (
+    NO_REASON,
     OutputRejected,
     OutputReport,
     check_text,
+    clean_prose,
     prompt_shingles,
     scrub_text,
     validate_verdict,
@@ -532,7 +534,7 @@ class Reviewer:
                 _log.info("llm_output_reask", attempt=attempt + 1)
         return None, "invalid"
 
-    def _triage_attempt(  # noqa: PLR0911, PLR0912 - one return per outcome of the call
+    def _triage_attempt(  # noqa: PLR0911, PLR0912, PLR0915 - one return per outcome of the call
         self,
         payload: SanitisedPayload,
         facts: CandidateFacts,
@@ -591,7 +593,10 @@ class Reviewer:
                 shingles=self._shingles[name],
                 known_tokens=task.last_tokens,
                 line_count=task.last_line_count,
+                own=task.last_own_words,
             )
+            if _report.fields_with_request_talk:
+                _log.info("llm_output_request_talk", fields=_report.fields_with_request_talk)
             if _report.mentions_dropped:
                 self.counts.mentions_dropped += _report.mentions_dropped
                 _log.info("llm_output_unknown_mentions", dropped=_report.mentions_dropped)
@@ -670,7 +675,8 @@ class Reviewer:
                 check_text(item, canaries=(self._canary,), shingles=self._shingles[name])
             except OutputRejected:
                 continue
-            kept.append(scrub_text(item)[:200])
+            if said := clean_prose(item, self._task(name).last_own_words):
+                kept.append(said[:200])
         return tuple(kept)
 
     def _parse(
@@ -967,12 +973,13 @@ class Reviewer:
     ) -> tuple[DiscoveredHotspot, ...]:
         """The issues of ``answer`` that name a weakness and a line the payload has."""
         lines = payload.text.line_count
+        own = self._task(DISCOVER_TASK).last_own_words
         found = tuple(
             DiscoveredHotspot(
                 line=item.line,
                 cwe=item.cwe,
-                title=scrub_text(item.title),
-                reason=scrub_text(item.reason)[:300],
+                title=clean_prose(item.title, own) or f"Possible CWE-{item.cwe}",
+                reason=clean_prose(item.reason, own)[:300] or NO_REASON,
             )
             for item in answer.hotspots
             if item.cwe > 0 and item.line <= lines
@@ -1111,12 +1118,14 @@ class Reviewer:
         if "explain" in self._enabled and not written:
             explained = self._enrich_call("explain", ExplainAnswer, payload, facts, prior)
             if explained is not None:
-                impact = scrub_text(_impact_text(explained))
+                own = self._task("explain").last_own_words
+                impact = clean_prose(_impact_text(explained), own)
                 done = True
         if "remediate" in self._enabled and not written:
             fixed = self._enrich_call("remediate", RemediateAnswer, payload, facts, prior)
             if fixed is not None:
-                remediation = scrub_text(_remediation_text(fixed))
+                own = self._task("remediate").last_own_words
+                remediation = clean_prose(_remediation_text(fixed), own)
                 example = _example(fixed.secure_example, fixed.secure_example_language)
                 done = True
         cwe = verdict.cwe

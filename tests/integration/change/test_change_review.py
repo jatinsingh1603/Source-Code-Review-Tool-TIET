@@ -14,8 +14,10 @@ import pytest
 
 from codekavach.core.models import Candidate, ChangeState, Finding
 from codekavach.core.models.enums import EgressOutcome
+from codekavach.core.notices import NOT_REVIEWED
 from codekavach.core.pipeline import keys
 from codekavach.core.store.layout import StateLayout
+from codekavach.core.store.usage import read_notices
 from tests.support.context_scan import (
     STAGES,
     ContextScan,
@@ -120,6 +122,9 @@ def test_the_ledger_holds_what_the_change_introduced_or_exposed(
     assert reviewed_paths(scan) == {"caller.py", "new.py"}
     old = sum(1 for f in findings(scan) if f.change is ChangeState.EXISTING)
     assert reasons(scan) == {"existed_before_change": old}
+    # a finding that needed no review is not one the model missed
+    notices = read_notices(scan.outcome.state_dir, scan.scan_id)
+    assert NOT_REVIEWED not in {notice.code for notice in notices}
     assert not StateLayout(scan.outcome.state_dir).base_dir(scan.scan_id).exists()
 
 

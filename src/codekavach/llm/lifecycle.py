@@ -143,9 +143,14 @@ class ManagedSession:
         cache: ResponseCache | None,
         max_retries: int,
         labels: str = "",
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: Callable[[float], object] = time.sleep,
         rng: random.Random | None = None,
+        before_send: Callable[[], None] | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        # called before every request, a retry included; raises once the scan is cancelled
+        self._before_send = before_send
+        self._clock = clock
         self._session = session
         self._kind = provider_settings.kind.value
         self._budget = budget
@@ -166,6 +171,9 @@ class ManagedSession:
         self._notices: dict[str, Notice] = {}
         self.retries = 0
         self.adjusted = 0  # requests rebuilt after the provider refused or cut one off
+        self.answer_seconds = 0.0  # the time the answered requests took, each on its own
+        self.timed = 0  # how many they were
+        self.pace_key = ("", "")  # the provider and the model of those requests
 
     @classmethod
     def for_settings(
@@ -178,6 +186,8 @@ class ManagedSession:
         max_retries: int,
         state_dir: Path | None = None,
         labels: str = "",
+        before_send: Callable[[], None] | None = None,
+        sleep: Callable[[float], object] = time.sleep,
     ) -> "ManagedSession":
         """A managed session with a fresh budget over ``limits`` (``llm.budget``)."""
         daily = None if state_dir is None else DailySpend(state_dir)
@@ -189,6 +199,8 @@ class ManagedSession:
             cache=cache,
             max_retries=max_retries,
             labels=labels,
+            before_send=before_send,
+            sleep=sleep,
         )
 
     @property
@@ -307,6 +319,8 @@ class ManagedSession:
         need = self._worst_case(request)
         attempt = 0
         while True:
+            if self._before_send is not None:
+                self._before_send()
             if self._stopped is not None:
                 return Dispatch("failed", error_kind=self._stopped)
             if not offline:
@@ -319,7 +333,11 @@ class ManagedSession:
             try:
                 if renew is not None:  # the wait for budget or a backoff can outlive a signature
                     request = replace(request, headers=renew())
-                result = self._decoded(request, self._session.dispatch(request, **options))
+                started = self._clock()
+                result = self._session.dispatch(request, **options)
+                if not offline:
+                    self._time(result, self._clock() - started, options)
+                result = self._decoded(request, result)
                 used = self._used(need, result)
             finally:
                 if not offline:
@@ -339,6 +357,14 @@ class ManagedSession:
                 self.retries += 1
             self._sleep(delay)
             attempt += 1
+
+    def _time(self, result: Dispatch, seconds: float, options: Mapping[str, Any]) -> None:
+        """Count how long an answered request took, for the estimate of the next scan."""
+        if result.kind == "answered" and 200 <= (result.status or 0) < 300:
+            with self._lock:
+                self.answer_seconds += seconds
+                self.timed += 1
+                self.pace_key = (str(options.get("provider")), str(options.get("model")))
 
     @staticmethod
     def _rebuilt(request: PreparedRequest, change: Adjustment) -> PreparedRequest | None:

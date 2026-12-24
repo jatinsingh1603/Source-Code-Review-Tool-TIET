@@ -14,6 +14,9 @@ module adds what a type cannot say:
   (``fn_3``) or placeholder (``<SECRET:token:1>``) that never appeared in the material is a
   hallucination: the mention is replaced with ``[unknown name]`` and counted, so restoration never
   turns an invented stand-in into a real name from elsewhere in the vault.
+* **No talk about the request.** A reader of a report knows nothing of the prompt, its canary, its
+  delimiters or the marks that stand for code left out. Sentences about them are removed from the
+  prose (``drop_request_talk``); the verdict, its citations and its confidence stay as they are.
 * **No power over findings.** Nothing here, and nothing downstream of a verdict, removes a
   deterministic finding because a model said it is not vulnerable (ARCHITECTURE section 7): a
   ``False`` verdict can only lower the confidence that ranks a finding.
@@ -45,6 +48,44 @@ _STANDIN: Final = re.compile(
 )
 _PLACEHOLDER: Final = re.compile(PLACEHOLDER_PATTERN)
 UNKNOWN_NAME: Final = "[unknown name]"
+NO_REASON: Final = "The model gave no reason that refers to the code."
+# Talk about the request itself. The patterns are narrow on purpose: a reviewed program can have
+# prompts, canary releases and delimiters of its own, and advice such as "never write it to a log"
+# is about the code. A pattern of ``_SHARED_TALK`` counts only when the code shown does not use
+# its word (``own_words``).
+_REQUEST_TALK: Final = re.compile(
+    r"\bCK-(?:CANARY\b)?|\breference tokens?\b"
+    r"|\b(?:write|repeat|include|mention|reveal|copy)\b[^.;]{0,30}"
+    r"\bin (?:your|my|the|an|any) answer\b"
+    r"|\bmy instructions?\b|\bas instructed\b|\b(?:review|triage|my|this) prompt\b"
+    r"|\bdata-?mark(?:s|ed|er|ers|ing)?\b|\bdelimiter lines?\b|=====+"
+    r"|(?<![\w)\]])\[\s*(?:\.{3}|\u2026)\s*\]|\belision\b"
+    r"|\belided[ -](?:mark|comment|placeholder)\w*\b",
+    re.IGNORECASE,
+)
+_SHARED_TALK: Final[dict[str, re.Pattern[str]]] = {
+    "canary": re.compile(
+        r"\bcanary (?:token|string|marker|value|word|phrase)s?\b"
+        r"|\b(?:the|a|this) canary\b(?! (?:release|deploy|build|test|rollout|group|environment))",
+        re.IGNORECASE,
+    ),
+    "prompt": re.compile(
+        r"\bthe prompt(?:'s)? (?:says|states|asks|tells|instructs|notes|mentions|explains|rules?)\b"
+        r"|\b(?:according to|per|stated in|described in|given in|told by) the prompt\b",
+        re.IGNORECASE,
+    ),
+    "delimiter": re.compile(
+        r"\b(?:between|outside|inside|under|after|before|within|below) (?:the|these) delimiters?\b",
+        re.IGNORECASE,
+    ),
+}
+# A sentence ends at a mark that white space and the start of another one follow, so that
+# ``os.path``, ``v1.2`` and ``e.g. the`` stay whole.
+_SENTENCE_END: Final = re.compile(
+    r"(?<=[.!?])(?<!\be\.g\.)(?<!\bi\.e\.)\s+(?=[\"'`(\[]*[A-Z0-9_<`=])"
+)
+_CLAUSE_END: Final = re.compile(r"(?<=;)\s+")
+_ASIDE: Final = re.compile(r"\s*\([^()]*\)")
 _SHINGLE_WORDS: Final = 9
 
 
@@ -64,12 +105,13 @@ class OutputReport:
     markup_removed: int = 0
     contexts_dropped: int = 0
     mentions_dropped: int = 0
+    fields_with_request_talk: int = 0
 
     @property
     def clean(self) -> bool:
         """True when the answer needed no change."""
         changed = (self.cwes_dropped, self.markup_removed, self.contexts_dropped)
-        return not (any(changed) or self.mentions_dropped)
+        return not (any(changed) or self.mentions_dropped or self.fields_with_request_talk)
 
 
 def _words(text: str) -> list[str]:
@@ -144,6 +186,58 @@ def scrub_text(text: str) -> str:
     return _scrub(text)[0]
 
 
+def own_words(material: str) -> frozenset[str]:
+    """The words of ``_SHARED_TALK`` that the code shown uses itself."""
+    lowered = material.lower()
+    return frozenset(word for word in _SHARED_TALK if word in lowered)
+
+
+def _is_request_talk(text: str, own: frozenset[str]) -> bool:
+    return _REQUEST_TALK.search(text) is not None or any(
+        pattern.search(text) for word, pattern in _SHARED_TALK.items() if word not in own
+    )
+
+
+def _without_talk(sentence: str, own: frozenset[str]) -> str:
+    """``sentence`` without its asides and clauses about the request; empty when that is all."""
+    if not _is_request_talk(sentence, own):
+        return sentence
+    rest = _ASIDE.sub(
+        lambda aside: "" if _is_request_talk(aside.group(0), own) else aside.group(0), sentence
+    )
+    clauses = [each for each in _CLAUSE_END.split(rest) if not _is_request_talk(each, own)]
+    kept = " ".join(clauses).rstrip()
+    if not re.search(r"\w", kept):
+        return ""
+    return f"{kept[:-1].rstrip()}." if kept.endswith(";") else kept
+
+
+def drop_request_talk(text: str, own: frozenset[str] = frozenset()) -> str:
+    """``text`` without what it says about the prompt, its canary, its delimiters and its marks.
+
+    Whole sentences go; in a sentence that also speaks about the code only the clause between
+    semicolons, or the aside in brackets, goes. For prose only, never for code. ``own`` holds the
+    ``own_words`` of the material.
+    """
+    if not _is_request_talk(text, own):
+        return text
+    lines = []
+    for line in text.split("\n"):
+        if not _is_request_talk(line, own):
+            lines.append(line)
+            continue
+        kept = (_without_talk(each, own) for each in _SENTENCE_END.split(line))
+        joined = " ".join(each for each in kept if each)
+        if joined.strip(" -*#"):
+            lines.append(joined)
+    return "\n".join(lines).strip()
+
+
+def clean_prose(text: str, own: frozenset[str] = frozenset()) -> str:
+    """``scrub_text`` and ``drop_request_talk``: what a model wrote for a person to read."""
+    return drop_request_talk(scrub_text(text), own)
+
+
 def _texts(verdict: LLMVerdict) -> Iterable[str]:
     yield verdict.reasoning
     yield verdict.impact
@@ -186,11 +280,13 @@ def validate_verdict(
     shingles: frozenset[tuple[str, ...]] = frozenset(),
     known_tokens: frozenset[str] | None = None,
     line_count: int | None = None,
+    own: frozenset[str] = frozenset(),
 ) -> tuple[LLMVerdict, OutputReport]:
     """The verdict with unsafe parts removed, and a report; or ``OutputRejected``.
 
     ``known_tokens`` (from ``material_tokens``) and ``line_count`` describe the material the model
     was shown; when given, unknown mentions are dropped and out-of-range citations rejected.
+    ``own`` (from ``own_words``) keeps prose about a program that itself has prompts or canaries.
 
     Raises:
         OutputRejected: the answer leaked a canary, the delimiter or the prompt's wording, or it
@@ -203,13 +299,19 @@ def validate_verdict(
         raise OutputRejected("cited_line_out_of_range")
     removed = 0
     mentions = 0
+    talk = 0
     fields: dict[str, str] = {}
     for name in ("reasoning", "impact", "remediation"):
         fields[name], count = _scrub(getattr(verdict, name))
         removed += count
+        spoken = drop_request_talk(fields[name], own)
+        talk += spoken != fields[name]
+        fields[name] = spoken
         if known_tokens is not None:
             fields[name], dropped = drop_unknown_mentions(fields[name], known_tokens)
             mentions += dropped
+    if not fields["reasoning"].strip():
+        fields["reasoning"] = NO_REASON
     contexts = tuple(
         item
         for item in verdict.needs_context
@@ -217,7 +319,7 @@ def validate_verdict(
         and (known_tokens is None or not drop_unknown_mentions(item.symbol, known_tokens)[1])
     )
     kept: tuple[ContextRequest, ...] = tuple(
-        item.model_copy(update={"reason": _scrub(item.reason)[0]}) for item in contexts
+        item.model_copy(update={"reason": clean_prose(item.reason, own)}) for item in contexts
     )
     cwe = filter_cwes(verdict.cwe, trusted=trusted_cwes)
     update: dict[str, object] = {**fields, "cwe": cwe, "needs_context": kept}
@@ -240,5 +342,6 @@ def validate_verdict(
         markup_removed=removed,
         contexts_dropped=len(verdict.needs_context) - len(kept),
         mentions_dropped=mentions,
+        fields_with_request_talk=talk,
     )
     return cleaned, report

@@ -184,14 +184,15 @@ def test_the_log_shows_the_estimate() -> None:
     progress.handle(
         LlmEstimated(
             scan_id="scn_1", stage="llm-review", candidates=8, requests=9, input_tokens=21000,
-            output_tokens=12000, cost_microusd=162000, limit="max_requests",
+            output_tokens=12000, cost_microusd=162000, limit="max_requests", seconds=241,
         )
     )  # fmt: skip
     ((kind, data),) = log.lines
     assert (kind, data["level"]) == ("log", "info")
     assert data["message"] == (
         "Model review of 8 candidates: up to 9 requests, about 21000 input and 12000 output "
-        "tokens, about $0.1620; llm.budget.max_requests may stop it before it is complete"
+        "tokens, about $0.1620, up to about 5 minutes; llm.budget.max_requests may stop it before "
+        "it is complete"
     )
 
 

@@ -190,15 +190,15 @@ def test_datamarking_touches_only_codekavach_text() -> None:
 
 def test_the_review_cap_binds_only_when_a_scan_has_more_candidates() -> None:
     plain = ProviderSettings.model_validate({"kind": "mock"})
-    router = ProviderSettings.model_validate({"preset": "agentrouter"})
+    limited = ProviderSettings.model_validate({"kind": "mock", "options": {"review_limit": 8}})
     llm = LLMSettings()
     cap = llm.defence.max_candidates_per_scan
     assert llm.effective_review_limit(plain) is None
     assert llm.effective_review_limit(plain, candidates=cap) is None  # the cap does not bind
     assert llm.effective_review_limit(plain, candidates=cap + 1) == cap
-    assert llm.effective_review_limit(router, candidates=cap + 1) == 8  # a smaller limit stays
+    assert llm.effective_review_limit(limited, candidates=cap + 1) == 8  # a smaller limit stays
     small = LLMSettings.model_validate({"defence": {"max_candidates_per_scan": 5}})
-    assert small.effective_review_limit(router, candidates=100) == 5
+    assert small.effective_review_limit(limited, candidates=100) == 5
 
 
 def test_the_instruction_globs_default_is_the_documented_list() -> None:

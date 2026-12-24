@@ -28,6 +28,7 @@ from codekavach import __version__
 from codekavach.analysis.iac.directives import RULE_DIRECTIVE, RULE_HIDDEN_TEXT
 from codekavach.analysis.secrets.mask import mask_secret_values
 from codekavach.analysis.taint.stage import LANGUAGES as TAINT_LANGUAGES
+from codekavach.config.models.llm import ProviderKind
 from codekavach.config.models.root import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models.candidate import Candidate
@@ -64,15 +65,25 @@ from codekavach.core.models.summary import (
 )
 from codekavach.core.models.text import RawCode
 from codekavach.core.models.timeutil import utc_now
+from codekavach.core.notices import (
+    NOT_REVIEWED,
+    NOT_SENT,
+    SETTLED,
+    STEP_FAILED,
+    WITHHELD_BY_POLICY,
+    code_findings_not_reviewed,
+)
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
-from codekavach.core.pipeline.items import guard_item
+from codekavach.core.pipeline.items import LLM_OUTPUT_INVALID, guard_extra, guard_item
 from codekavach.core.pipeline.result import gaps
 from codekavach.core.pipeline.stage import StageCategory
 from codekavach.core.store.base import ArtefactTypeError
+from codekavach.core.store.usage import replace_notice
 from codekavach.ingest.encoding import read_source_text
 from codekavach.ingest.models import SourceFile
 from codekavach.privacy.egress.ledger import open_reader
+from codekavach.privacy.policy.records import PolicyDecisionRow
 from codekavach.privacy.restore.models import RestoredVerdict
 from codekavach.risk.assets import AssetProfile
 from codekavach.risk.context import RatingContext
@@ -92,6 +103,7 @@ from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotat
 _log = get_logger(__name__)
 
 RATE_FAILED: Final = "rate_failed"
+OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 MAX_SHOWN_EXAMPLE: Final = 3500  # with the longest guidance it still fits a finding's remediation
 
 
@@ -581,6 +593,66 @@ def _decisions(ctx: RunContext) -> dict[str, FindingDecision]:
     return {str(item.candidate_id): item.decision for item in found.decisions}
 
 
+# Kinds that come with no code of the application to show a model.
+WITHOUT_CODE: Final = frozenset(
+    {CandidateKind.SECRET, CandidateKind.DEPENDENCY, CandidateKind.MISCONFIGURATION}
+)
+
+
+# The stages between a candidate and its verdict; one that fails leaves every finding unreviewed.
+REVIEW_STEPS: Final = frozenset({"privacy-prepare", "llm-review", "restore"})
+
+
+def unreviewed(
+    ctx: RunContext, candidates: Sequence[Candidate], verdicts: dict[str, RestoredVerdict]
+) -> tuple[int, Counter[str]]:
+    """The code findings of the scan, and why the model gave no answer about some of them."""
+    answered = {key for key, verdict in verdicts.items() if not verdict.verdict_dropped}
+    dropped = verdicts.keys() - answered
+    failed = {item.item_id: item.error_code for item in ctx.item_failures.snapshot()}
+    code = [
+        str(each.id)
+        for each in candidates
+        if each.kind not in WITHOUT_CODE and failed.get(str(each.id)) not in SETTLED
+    ]
+    withheld: set[str] = set()
+    if ctx.artefacts.has(keys.POLICY_DECISIONS):
+        rows = ctx.artefacts.get_list(keys.POLICY_DECISIONS, PolicyDecisionRow)
+        withheld = {str(row.candidate_id) for row in rows if row.withheld}
+    left = [key for key in code if key not in answered]
+    otherwise = NOT_SENT if ctx.no_send else "no_answer"
+    if any(run.stage in REVIEW_STEPS and run.error_code for run in ctx.stage_runs()):
+        otherwise = STEP_FAILED
+    return len(code), Counter(
+        LLM_OUTPUT_INVALID
+        if key in dropped
+        else WITHHELD_BY_POLICY
+        if key in withheld
+        else failed.get(key, otherwise)
+        for key in left
+    )
+
+
+def _tell_unreviewed(
+    ctx: RunContext, candidates: Sequence[Candidate], verdicts: dict[str, RestoredVerdict]
+) -> None:
+    """Keep with the scan how many code findings the model did not see, for every reader of it.
+
+    Not for a scan without a model, for the dry run of a provider that answers on this machine, and
+    not for the review of chosen findings, which leaves the others out on purpose.
+    """
+    llm = ctx.config.llm
+    if ctx.state_dir is None or not llm.enabled or llm.review_only:
+        return
+    if ctx.config.privacy.level is PrivacyLevel.L0:
+        return
+    if ctx.no_send and llm.selected_provider()[1].kind in OFFLINE_KINDS:
+        return
+    total, reasons = unreviewed(ctx, candidates, verdicts)
+    notice = code_findings_not_reviewed(total, reasons) if reasons else None
+    replace_notice(ctx.state_dir, str(ctx.scan_id), NOT_REVIEWED, notice)
+
+
 class RateStage:
     """Turns candidates and their restored verdicts into rated findings and a scan summary."""
 
@@ -591,6 +663,7 @@ class RateStage:
         {
             keys.VERDICTS_RESTORED,
             keys.VERDICT_CHECKS,
+            keys.POLICY_DECISIONS,
             keys.FILES,
             keys.DISCLOSED,
             keys.DISCOVERY,
@@ -656,6 +729,8 @@ class RateStage:
             files_without_rules=without_rules,
             files_without_taint=without_taint,
         )
+        with guard_extra(lambda: _log.warning("not_reviewed_notice_not_written")):
+            _tell_unreviewed(ctx, candidates, verdicts)
         _log.info("findings_rated", findings=len(findings), candidates=len(candidates))
         ctx.artefacts.put(keys.FINDINGS, findings)
         ctx.artefacts.put(keys.SCAN_SUMMARY, summary)

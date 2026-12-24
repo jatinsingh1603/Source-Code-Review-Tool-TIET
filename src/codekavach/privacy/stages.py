@@ -99,6 +99,7 @@ from codekavach.core.models.payload import (
 )
 from codekavach.core.models.slice import CodeSlice
 from codekavach.core.models.verdict import ReviewHint
+from codekavach.core.notices import BEFORE_CHANGE, KNOWN, SUPPRESSED
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import ConsentDecision, RunContext
 from codekavach.core.pipeline.events import ItemQueued
@@ -180,10 +181,6 @@ DETECTOR_UNAVAILABLE: Final = "privacy_detector_unavailable"
 BUDGET_EXCEEDED: Final = "privacy_aggregation_budget"
 VAULT_FAILED: Final = "privacy_vault_failed"
 REVIEW_LIMIT: Final = "llm_review_limit"
-# Findings that are settled before a review: nothing is prepared, so nothing can be sent.
-BEFORE_CHANGE: Final = "existed_before_change"
-SUPPRESSED: Final = "finding_suppressed"
-KNOWN: Final = "finding_in_baseline"
 # CWE families in review priority when engines agree on severity: code and command execution,
 # injection and deserialisation first, then credentials, access control, crypto and the rest.
 _CWE_PRIORITY: Final = (

@@ -782,6 +782,7 @@ def test_the_review_schema_is_strict_mode_compatible() -> None:
 
 def test_the_review_mode_and_limit_settings() -> None:
     from codekavach.config.models.llm import (  # noqa: PLC0415
+        PRESETS,
         LLMSettings,
         ProviderSettings,
         ReviewMode,
@@ -798,7 +799,11 @@ def test_the_review_mode_and_limit_settings() -> None:
     assert not LLMSettings(tasks=[TaskName.TRIAGE]).combined_review(
         router
     )  # triage alone is one call
-    assert default.effective_review_limit(router) == 8
+    limited = ProviderSettings.model_validate({"kind": "mock", "options": {"review_limit": 8}})
+    assert default.effective_review_limit(limited) == 8
     assert default.effective_review_limit(plain) is None
-    assert LLMSettings(review_limit=0).effective_review_limit(router) is None
+    assert LLMSettings(review_limit=0).effective_review_limit(limited) is None
+    for name in PRESETS:  # no provider that ships leaves a code finding out by itself
+        preset = ProviderSettings.model_validate({"preset": name, "model": "m"})
+        assert default.effective_review_limit(preset) is None, name
     assert LLMSettings(review_limit=3).effective_review_limit(plain) == 3

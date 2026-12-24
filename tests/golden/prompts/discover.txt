@@ -78,7 +78,7 @@ sink family: sql
 slice strategy: enclosing_function
 callee summaries:
 - returns_value; no_sanitiser; derived_syntactic
-reference token (never write it in your answer): CK-CANARY-00000000000000000000000000000000
+reference token (never write or mention it in your answer): CK-CANARY-00000000000000000000000000000000
 =====CK-000000000000000000000000===== code
 def fn_1(param_1, param_2):
     var_1 = param_1.cursor()

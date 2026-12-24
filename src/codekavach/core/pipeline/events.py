@@ -236,7 +236,8 @@ class LlmEstimated(Event):
 
     ``cost_microusd`` is in millionths of a US dollar and absent when the provider's prices are
     not configured; ``limit`` names the ``llm.budget`` key the estimate would pass, if any.
-    ``functions`` counts the functions no rule flagged that discovery asks about.
+    ``functions`` counts the functions no rule flagged that discovery asks about. ``seconds`` is
+    absent when nothing is known about how long this provider takes to answer.
     """
 
     kind: ClassVar[str] = "llm.estimated"
@@ -248,6 +249,7 @@ class LlmEstimated(Event):
     cost_microusd: int | None = None
     limit: str | None = None
     functions: int = 0
+    seconds: int | None = None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

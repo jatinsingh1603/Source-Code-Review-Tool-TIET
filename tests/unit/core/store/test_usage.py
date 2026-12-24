@@ -5,10 +5,15 @@ from pathlib import Path
 from codekavach.core.models.ids import new_scan_id
 from codekavach.core.notices import Notice, fallback_notice, response_stored
 from codekavach.core.store.usage import (
+    PACE_FILE,
     add_notices,
     notices_of,
     read_notices,
+    read_pace,
     read_usage,
+    record_pace,
+    replace_notice,
+    share_pace,
     write_usage,
 )
 
@@ -37,3 +42,31 @@ def test_a_malformed_notice_is_left_out() -> None:
         Notice("a", "b"),
     )
     assert notices_of({"notices": "x"}) == notices_of({}) == ()
+
+
+def test_a_counted_notice_is_replaced_or_taken_back(tmp_path: Path) -> None:
+    scan_id = new_scan_id()
+    (tmp_path / "scans" / scan_id).mkdir(parents=True)
+    stored, first, second = response_stored("lab"), Notice("n", "3 of 9"), Notice("n", "1 of 9")
+    add_notices(tmp_path, scan_id, [stored, first])
+    replace_notice(tmp_path, scan_id, "n", second)  # a resumed scan counts again
+    assert read_notices(tmp_path, scan_id) == (stored, second)
+    replace_notice(tmp_path, scan_id, "n", None)
+    assert read_notices(tmp_path, scan_id) == (stored,)
+
+
+def test_the_pace_is_kept_per_provider_and_model_and_carried_over(tmp_path: Path) -> None:
+    one, two = tmp_path / "one", tmp_path / "two"
+    one.mkdir()
+    two.mkdir()
+    share_pace(one, two)
+    assert not (two / PACE_FILE).exists()  # nothing measured, nothing written
+    record_pace(one, "lab", "m-1", 12.34567)
+    record_pace(two, "lab", "m-2", 3)
+    share_pace(one, two)
+    assert (read_pace(two, "lab", "m-1"), read_pace(two, "lab", "m-2")) == (12.346, 3)
+    assert read_pace(two, "lab", "m-3") is None
+    (two / PACE_FILE).write_text('{"lab m-1": "fast", "lab m-2": -1}', encoding="utf-8")
+    assert read_pace(two, "lab", "m-1") is None and read_pace(two, "lab", "m-2") is None
+    (two / PACE_FILE).write_text("{", encoding="utf-8")
+    assert read_pace(two, "lab", "m-1") is None
