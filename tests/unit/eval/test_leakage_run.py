@@ -74,6 +74,18 @@ def scan_again(target: Path) -> str:
 # --- a stored scan ------------------------------------------------------------------------------
 
 
+def test_a_project_without_listed_terms_is_not_said_to_have_been_checked_for_them(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "bakery"
+    stored(root, "bakery")
+    note = leakage.gate_note(run_leakage(scan="latest", target=root))
+    assert note is not None and "lists no business term" in note
+    listed = RunControls(overrides={"privacy": {"domain_terms": ["halwa mandate"]}})
+    found = run_leakage(scan="latest", target=root, controls=listed)
+    assert found["zero_leak"] is True and leakage.gate_note(found) is None
+
+
 def test_the_corpus_is_the_ledger_of_the_scan_in_order(tmp_path: Path) -> None:
     root = tmp_path / "bakery"
     scan = stored(root, "bakery")
@@ -380,9 +392,17 @@ def test_real_code_is_not_sent_with_settings_that_show_more(
     assert refusals(synthetic=False, provider="lab") == {
         "sink-window-slices",
         "role-hints",
+        "exact-labels",
         "numbers-kept",
         "enums-kept",
         "security-keeplist",
     }
     assert refusals(synthetic=True, provider="lab") == set()
     assert refusals(synthetic=False, provider="mock") == set()
+
+
+def test_each_setting_a_variant_changes_is_known_to_show_more_or_less() -> None:
+    """A new variant must say which of its values shows more, or real code would be sent with it."""
+    variants = [*leakage.ABLATIONS.values(), *(arm for t in TECHNIQUES for arm in (t.on, t.off))]
+    changed = {key for extra in variants for key, _ in scanrun._leaves(extra)}
+    assert changed <= scanrun.SHOWS_MORE.keys()

@@ -76,6 +76,7 @@ SHOWS_MORE: Final[Mapping[str, Any]] = {
     "privacy.literals.enum_mode": "keep",
     "privacy.literals.security_vocabulary_keeplist": True,
     "privacy.pseudonym.role_hints": True,
+    "privacy.redact.label_detail": "exact",
     "privacy.pseudonym.link_mode": "per_scan",
     "privacy.slice.default_strategy": "sink_window",
     "privacy.perturb.normalise_layout": False,

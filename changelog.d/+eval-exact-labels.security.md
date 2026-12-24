@@ -1,0 +1,1 @@
+The `exact-labels` ablation of `codekavach eval leakage` is not run when code that is not synthetic would go to a remote provider: it named the exact type of each hidden value although the configuration sends only its class.
