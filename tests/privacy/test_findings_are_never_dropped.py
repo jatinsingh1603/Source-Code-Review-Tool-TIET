@@ -1,16 +1,20 @@
-"""Model review never removes a finding: the fingerprint set is the same with and without it.
+"""Nothing removes a finding: not the review of a model, a suppression or the baseline.
 
 E23-02. Compares fingerprint sets, not only counts, so a substitution is caught as well as a
 deletion. Verdicts of every kind are generated: confirmations, dismissals with and without a
-cited line, abstentions and dropped verdicts.
+cited line, abstentions and dropped verdicts. Suppressions and baseline entries of every kind,
+readable or not, only change the status, in a scan of a change too (ADR-0029).
 """
 
+import json
 from pathlib import Path
 
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
+from codekavach.analysis.aggregate.stage import AggregateStage
+from codekavach.core.models import AggregateDecisions, BaseAnalysis, ChangeSet
 from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.enums import Confidence, ContextKind, FindingStatus
 from codekavach.core.models.finding import Finding
@@ -95,3 +99,72 @@ def test_a_scan_where_the_model_dismisses_everything_still_reports_everything(
     findings = _rate(tmp_path, candidates, dismissals)
     assert sorted(f.fingerprint for f in findings) == sorted(c.fingerprint for c in candidates)
     assert all(f.confidence is Confidence.LOW for f in findings)
+
+
+_ENTRY = st.fixed_dictionaries(
+    {
+        "rule": st.sampled_from(["*", "py.*", "CWE-89", "nothing-has-this-id", "", 7]),
+        "path": st.sampled_from(["**", SAMPLE_PATH, "elsewhere/**"]),
+        "justification": st.sampled_from(["accepted by the board", ""]),
+        "expires": st.sampled_from([None, "2001-01-01", "2999-01-01", "soon"]),
+    }
+)
+_RULES = st.one_of(
+    st.none(),
+    st.just("suppressions: ["),
+    st.lists(_ENTRY, max_size=3).map(lambda entries: json.dumps({"suppressions": entries})),
+)
+
+
+@settings(
+    max_examples=60, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(
+    rules=_RULES,
+    rules_of_base=st.booleans(),
+    known=st.sets(st.integers(min_value=1, max_value=4)),
+    marker=st.sampled_from(["", "  # codekavach:ignore", "  # codekavach:ignore -- fine"]),
+    in_change=st.booleans(),
+)
+def test_no_suppression_or_baseline_entry_removes_a_finding(  # noqa: PLR0917 - drawn values
+    tmp_path: Path,
+    rules: str | None,
+    rules_of_base: bool,
+    known: set[int],
+    marker: str,
+    in_change: bool,
+) -> None:
+    candidates = _candidates(4)
+    own = tmp_path / ".codekavach"
+    own.mkdir(exist_ok=True)
+    (own / "suppressions.yaml").unlink(missing_ok=True)
+    if rules is not None:
+        (own / "suppressions.yaml").write_text(rules, encoding="utf-8")
+    entries = [{"fingerprint": candidates[n - 1].fingerprint} for n in known]
+    (own / "baseline.json").write_text(json.dumps({"entries": entries}), encoding="utf-8")
+    source = tmp_path / SAMPLE_PATH
+    source.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"line_{n} = {n}{marker}\n" for n in range(1, SAMPLE_LINE + 10)]
+    source.write_text("".join(lines), encoding="utf-8")
+    store = InMemoryArtefactStore()
+    store.put_part(keys.CANDIDATES_RAW, "analyse-rules", candidates)
+    if in_change:
+        store.put(keys.CHANGE_SET, ChangeSet(base="main", kind="commit", commit="a" * 40))
+        held = rules if rules_of_base else None
+        store.put(keys.BASE_ANALYSIS, BaseAnalysis(rule_files="compared", suppressions=held))
+    context = make_run_context(store=store, project_root=tmp_path)
+    AggregateStage().run(context.for_stage("aggregate"))
+    RateStage().run(context.for_stage("rate"))
+    findings = store.get_list(keys.FINDINGS, Finding)
+    assert sorted(f.fingerprint for f in findings) == sorted(c.fingerprint for c in candidates)
+    settled = store.get(keys.DECISIONS, AggregateDecisions).in_effect()
+    for finding, candidate in zip(
+        sorted(findings, key=lambda f: f.fingerprint),
+        sorted(candidates, key=lambda c: c.fingerprint),
+        strict=True,
+    ):
+        hidden = str(candidate.id) in settled
+        assert finding.status is (FindingStatus.SUPPRESSED if hidden else FindingStatus.OPEN)
+        assert (finding.decision is not None and finding.decision.in_effect) is hidden
+    if in_change and not rules_of_base:  # the change wrote every entry of both files itself
+        assert all(d.source == "inline" for d in settled.values())
