@@ -139,13 +139,11 @@ class Rig:
         self.guard = EgressGuard(ScannerRegistry([Clean()]), clock=self.clock)
         self.settings = settings_
         self.wire = wire or Wire()
-        self.sleeps: list[float] = []
         self.transport = Transport(
             self.guard,
             settings_,
             http_transport=httpx.MockTransport(self.wire),
             resolver=resolver(table),
-            sleep=self.sleeps.append,
         )
 
     def ticket(self, provider: str = "hosted", body: bytes = BODY) -> EgressTicket:
@@ -702,74 +700,6 @@ def test_no_public_function_can_turn_certificate_verification_off() -> None:
     source = inspect.getsource(transport_module)
     assert not re.search(r"verify\s*=", source)
     assert "ssl._create_unverified_context" not in source
-
-
-# --- retries -------------------------------------------------------------------------------
-
-
-def test_a_retry_takes_a_fresh_ticket_each_time_and_backs_off_with_jitter() -> None:
-    wire = Wire(httpx.Response(503), httpx.Response(503), httpx.Response(200, content=b"fine"))
-    rig = Rig(wire)
-    tickets: list[EgressTicket] = []
-
-    def issue() -> EgressTicket:
-        tickets.append(rig.ticket())
-        return tickets[-1]
-
-    response = rig.transport.send_with_retries(request(), issue)
-    assert response.body == b"fine"
-    assert len(tickets) == len({t.tag for t in tickets}) == 3
-    assert len(rig.sleeps) == 2
-    assert 0.25 <= rig.sleeps[0] <= 0.75
-    assert 0.5 <= rig.sleeps[1] <= 1.5
-
-
-def test_a_connection_error_is_retried_and_the_last_one_is_raised() -> None:
-    rig = Rig(Wire(httpx.ConnectError("refused")))
-    with pytest.raises(TransportError) as caught:
-        rig.transport.send_with_retries(request(), rig.ticket)
-    assert caught.value.kind == "connect"
-    assert len(rig.wire.requests) == 3  # one try and two retries
-
-
-def test_a_status_that_is_not_transient_is_not_retried() -> None:
-    rig = Rig(Wire(httpx.Response(400, content=b"bad request")))
-    response = rig.transport.send_with_retries(request(), rig.ticket)
-    assert response.status == 400
-    assert len(rig.wire.requests) == 1
-    assert rig.sleeps == []
-
-
-def test_a_content_policy_refusal_is_never_retried() -> None:
-    rig = Rig(Wire(httpx.Response(503, content=b"refused by policy")))
-    response = rig.transport.send_with_retries(
-        request(), rig.ticket, is_refusal=lambda r: b"policy" in r.body
-    )
-    assert response.status == 503
-    assert len(rig.wire.requests) == 1
-
-
-def test_the_last_transient_response_is_returned_when_retries_run_out() -> None:
-    rig = Rig(Wire(httpx.Response(429)))
-    response = rig.transport.send_with_retries(request(), rig.ticket, max_retries=1)
-    assert response.status == 429
-    assert len(rig.wire.requests) == 2
-
-
-def test_a_retry_whose_body_is_now_blocked_stops() -> None:
-    rig = Rig(Wire(httpx.Response(503)))
-    calls = 0
-
-    def issue() -> EgressTicket:
-        nonlocal calls
-        calls += 1
-        if calls == 2:
-            raise EgressBlocked("residual_secret")
-        return rig.ticket()
-
-    with pytest.raises(EgressBlocked):
-        rig.transport.send_with_retries(request(), issue)
-    assert len(rig.wire.requests) == 1
 
 
 # --- probe, dry run -------------------------------------------------------------------------

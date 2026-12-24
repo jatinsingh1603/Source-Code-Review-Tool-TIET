@@ -24,10 +24,12 @@ ticket. Certificate verification is always on and there is no argument that turn
 are never followed; the proxy comes from ``privacy.egress.proxy_url`` and never from the
 environment; the response is read with a size cap and a total deadline.
 
-**What it does not do.** It never writes the ledger: the caller writes ``sent`` or ``failed``
-around the call, so that the two responsibilities stay apart. It never logs a header value or a
-body byte (the log line carries method, host, path template, status, sizes, elapsed time and a
-payload-hash prefix), and no exception or ``repr`` carries one either.
+**What it does not do.** It never sends a request twice: a retry is a new request, which
+``codekavach.llm.lifecycle`` hands to the egress session, so the guard reads it again, it gets its
+own ticket and its own ledger entry. It never writes the ledger: the caller writes ``sent`` or
+``failed`` around the call, so that the two responsibilities stay apart. It never logs a header
+value or a body byte (the log line carries method, host, path template, status, sizes, elapsed
+time and a payload-hash prefix), and no exception or ``repr`` carries one either.
 
 **Limits, stated plainly.**
 
@@ -46,7 +48,6 @@ payload-hash prefix), and no exception or ``repr`` carries one either.
 
 import hashlib
 import ipaddress
-import random
 import re
 import socket
 import threading
@@ -86,11 +87,8 @@ ALLOWED_HEADERS: Final = frozenset(
 )
 _VERSION_HEADER: Final = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*-version$")
 MAX_RESPONSE_BYTES: Final = 8 * 1024 * 1024
-TRANSIENT_STATUSES: Final = frozenset({408, 429, 500, 502, 503, 504})
 _CONNECT_TIMEOUT_SECONDS: Final = 10.0
 _RESOLUTION_TTL_SECONDS: Final = 30.0
-_BACKOFF_BASE_SECONDS: Final = 0.5
-_BACKOFF_CAP_SECONDS: Final = 20.0
 # Kinds this module sends nothing for: two answer here, and a command has its own runner.
 _NO_CONNECTION_KINDS: Final = frozenset({"mock", "replay", "cli-bridge"})
 _PATH_ID: Final = re.compile(r"/(?!v\d+(?:\.\d+)*(?=/|$))[^/]*\d[^/]*")
@@ -397,8 +395,6 @@ class Transport:
         http_transport: httpx.BaseTransport | None = None,
         resolver: Callable[[str], Sequence[str]] = _addresses,
         clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], None] = time.sleep,
-        rng: random.Random | None = None,
         lock: "threading.Lock | None" = None,
     ) -> None:
         self._settings = settings
@@ -408,8 +404,6 @@ class Transport:
         self._client_lock = threading.Lock()
         self._policy = _Policy(guard, settings, resolver, clock)
         self._clock = clock
-        self._sleep = sleep
-        self._rng = rng if rng is not None else random.Random()  # noqa: S311 - jitter, not security
         self._http_transport = http_transport
         self._clients: dict[bool, httpx.Client] = {}
 
@@ -463,40 +457,6 @@ class Transport:
             dry_run=False,
         )
         return response, delivery
-
-    def send_with_retries(
-        self,
-        request: OutboundRequest,
-        issue_ticket: Callable[[], EgressTicket],
-        *,
-        payload_text: str | None = None,
-        max_retries: int | None = None,
-        is_refusal: Callable[[OutboundResponse], bool] = lambda _response: False,
-    ) -> OutboundResponse:
-        """Send, retrying only a connection error or a transient status.
-
-        ``issue_ticket`` is called before every attempt, the first included, and must return a
-        fresh ticket (it runs the guard again), so a retried body is scanned again. A response
-        that ``is_refusal`` calls a content-policy refusal is returned and never retried.
-        """
-        attempts = 1 + (self._settings.llm.max_retries if max_retries is None else max_retries)
-        for attempt in range(attempts):
-            last = attempt == attempts - 1
-            ticket = issue_ticket()
-            try:
-                response = self.send(request, ticket, payload_text=payload_text)
-            except TransportError as error:
-                if last or error.kind not in {"connect", "timeout"}:
-                    raise
-            else:
-                if last or response.status not in TRANSIENT_STATUSES or is_refusal(response):
-                    return response
-            self._sleep(self._backoff(attempt))
-        raise TransportError("retries_exhausted")  # pragma: no cover - the loop always returns
-
-    def _backoff(self, attempt: int) -> float:
-        base = min(_BACKOFF_CAP_SECONDS, _BACKOFF_BASE_SECONDS * (2**attempt))
-        return float(base * self._rng.uniform(0.5, 1.5))
 
     def probe(
         self,
