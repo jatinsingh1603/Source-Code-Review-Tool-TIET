@@ -5,11 +5,10 @@ the defining statements and of the statements that decide whether a line runs; t
 taint-path, backward and forward strategies cut.
 """
 
-import time
-
 import pytest
 
 from codekavach.core.models import Location
+from tests.support.perf import processor_seconds
 from tests.support.slicing import make_index
 
 WORKED = """def transfer(req, items):
@@ -223,7 +222,7 @@ def test_a_backward_walk_of_depth_20_over_500_lines_is_fast_once_the_index_exist
     index = make_index({"big.py": source}).defuse_of("big.py")
     last = at("big.py", 502)
     index.definitions_reaching(last, "v499")  # builds the flow of the function: once per file
-    started = time.perf_counter()
+    started = processor_seconds()
     line = 502
     name = "v499"
     for _ in range(20):
@@ -231,4 +230,4 @@ def test_a_backward_walk_of_depth_20_over_500_lines_is_fast_once_the_index_exist
         assert found
         line = found[0].start_line
         name = f"v{line - 3}"
-    assert time.perf_counter() - started < 0.030 * 3
+    assert processor_seconds() - started < 0.030 * 3

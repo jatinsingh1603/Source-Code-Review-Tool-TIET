@@ -1,11 +1,10 @@
 """Policy globs: ``**``, ``*``, ``?``, basename patterns, literal metacharacters, linear time."""
 
-import time
-
 import pytest
 
 from codekavach.privacy.policy.errors import PolicyError
 from codekavach.privacy.policy.globs import GlobMatcher, compile_pattern
+from tests.support.perf import processor_seconds
 
 CASES = [
     # ** at the start
@@ -76,6 +75,6 @@ def test_matcher_returns_indices_in_order() -> None:
 def test_pathological_pattern_is_linear() -> None:
     rx = compile_pattern("**/**/**/**/x")
     paths = ["/".join(["seg"] * (i % 40 + 1)) + "/y" for i in range(10_000)]
-    start = time.perf_counter()
+    start = processor_seconds()
     assert not any(rx.match(p) for p in paths)
-    assert time.perf_counter() - start < 2.0
+    assert processor_seconds() - start < 2.0

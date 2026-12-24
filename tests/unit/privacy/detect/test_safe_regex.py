@@ -1,11 +1,11 @@
 """``safe_compile`` rejects nested unbounded quantifiers (E08-01, CWE-1333)."""
 
 import re
-import time
 
 import pytest
 
 from codekavach.privacy.detect.safe_regex import UnsafePattern, safe_compile
+from tests.support.perf import processor_seconds
 
 NESTED = [
     "(a+)+",
@@ -60,9 +60,9 @@ def test_an_invalid_pattern_raises_the_regex_error() -> None:
 def test_an_unsafe_pattern_really_is_slow_and_the_rejected_form_is_not() -> None:
     """The reason for the rule: the same input that stalls ``(a+)+$`` is instant for ``a+$``."""
     evil = "a" * 26 + "!"
-    started = time.perf_counter()
+    started = processor_seconds()
     assert re.compile("a+$").search(evil) is None
-    assert time.perf_counter() - started < 0.5
+    assert processor_seconds() - started < 0.5
     with pytest.raises(UnsafePattern):
         safe_compile("(a+)+$")
 

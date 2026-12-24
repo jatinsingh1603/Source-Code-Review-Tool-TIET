@@ -8,7 +8,6 @@ used. The budgets are scaled by the performance factor.
 import io
 import os
 import tarfile
-import time
 from pathlib import Path
 
 import pytest
@@ -18,7 +17,7 @@ from codekavach.ingest.limits import IngestLimits
 from codekavach.ingest.sources.archive import safe_extract
 from codekavach.ingest.sources.git import GitSource
 from tests.support.hostile import all_files, git, has_git
-from tests.support.perf import assert_within_budget
+from tests.support.perf import assert_within_budget, processor_seconds
 
 EXTRACT_SECONDS = 60.0
 CLONE_SECONDS = 30.0
@@ -39,9 +38,9 @@ def test_a_two_hundred_megabyte_archive_of_twenty_thousand_entries(tmp_path: Pat
             info = tarfile.TarInfo(f"d{index % 200}/f{index}.bin")
             info.size = ENTRY_BYTES
             bundle.addfile(info, io.BytesIO(block))
-    started = time.perf_counter()
+    started = processor_seconds()
     root = safe_extract(archive, tmp_path / "out", limits())
-    elapsed = time.perf_counter() - started
+    elapsed = processor_seconds() - started
     assert len(all_files(root)) == ENTRIES
     assert_within_budget(elapsed, EXTRACT_SECONDS, label="200 MB archive extraction")
 
@@ -57,10 +56,10 @@ def test_a_depth_one_clone_of_a_fifty_megabyte_repository(tmp_path: Path) -> Non
     (remote / "app.py").write_text("x = 1\n", encoding="utf-8")
     git(remote, "add", "-A")
     git(remote, "commit", "-q", "-m", "big")
-    started = time.perf_counter()
+    started = processor_seconds()
     root = GitSource().materialise(
         remote.as_uri(), limits=limits(), into=tmp_path / "work" / "tree"
     )
-    elapsed = time.perf_counter() - started
+    elapsed = processor_seconds() - started
     assert (root / "app.py").exists()
     assert_within_budget(elapsed, CLONE_SECONDS, label="depth-1 clone of 50 MB")

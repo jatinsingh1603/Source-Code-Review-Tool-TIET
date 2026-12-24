@@ -1,10 +1,9 @@
 import statistics
-import time
 
 import pytest
 
 from codekavach.core.log.redaction import RedactionProcessor
-from tests.support.perf import budget
+from tests.support.perf import budget, processor_seconds
 
 PROCESSOR = RedactionProcessor()
 TYPICAL = {
@@ -26,9 +25,9 @@ ADVERSARIAL = ["a" * 100_000, "eyJ" + "A." * 50_000, "password=" + "x" * 100_000
 def test_typical_event_budget() -> None:
     costs = []
     for _ in range(2_000):
-        started = time.perf_counter()
+        started = processor_seconds()
         PROCESSOR(None, "info", TYPICAL)
-        costs.append(time.perf_counter() - started)
+        costs.append(processor_seconds() - started)
     median = statistics.median(costs)
     print(f"median redaction cost: {median * 1e6:.1f} microseconds")  # noqa: T201
     assert median <= budget(0.0005)
@@ -37,8 +36,8 @@ def test_typical_event_budget() -> None:
 @pytest.mark.perf
 @pytest.mark.parametrize("text", ADVERSARIAL, ids=["long", "jwt_like", "assignment"])
 def test_adversarial_inputs_budget(text: str) -> None:
-    started = time.perf_counter()
+    started = processor_seconds()
     PROCESSOR(None, "info", {"event": "e", "note": text, "exception": text})
-    elapsed = time.perf_counter() - started
+    elapsed = processor_seconds() - started
     print(f"adversarial input: {elapsed * 1000:.1f} ms")  # noqa: T201
     assert elapsed <= budget(0.05)

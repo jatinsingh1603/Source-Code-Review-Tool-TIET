@@ -10,11 +10,10 @@ import os
 import statistics
 import subprocess
 import sys
-import time
 
 import pytest
 
-from tests.support.perf import budget
+from tests.support.perf import budget, processor_seconds
 
 pytestmark = [
     pytest.mark.perf,
@@ -28,9 +27,9 @@ RUNS = 5
 def median_seconds(*argv: str) -> float:
     times = []
     for _ in range(RUNS + 1):
-        started = time.perf_counter()
+        started = processor_seconds()
         subprocess.run([sys.executable, "-m", "codekavach", *argv], capture_output=True, check=True)
-        times.append(time.perf_counter() - started)
+        times.append(processor_seconds() - started)
     return statistics.median(times[1:])  # the first run warms the file cache
 
 

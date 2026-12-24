@@ -4,14 +4,12 @@
 100,000 lines of source must build in 3 s, both scaled by CODEKAVACH_PERF_FACTOR.
 """
 
-import time
-
 import pytest
 
 from codekavach.analysis.sca.advisories import Mirror, match
 from codekavach.analysis.sca.model import Dependency, make_purl
 from codekavach.analysis.sca.reach import ReachIndex
-from tests.support.perf import assert_within_budget
+from tests.support.perf import assert_within_budget, processor_seconds
 
 pytestmark = pytest.mark.perf
 
@@ -49,9 +47,9 @@ def test_matching_5000_components_against_200k_advisories() -> None:
         )
         for n in range(COMPONENTS)
     ]
-    start = time.perf_counter()
+    start = processor_seconds()
     found = match(deps, mirror)
-    elapsed = time.perf_counter() - start
+    elapsed = processor_seconds() - start
     assert found
     assert_within_budget(elapsed, 10.0, label="sca match")
 
@@ -62,10 +60,10 @@ def test_import_index_over_100k_lines() -> None:
         for n in range(10_000)
     )
     assert body.count("\n") >= 100_000
-    start = time.perf_counter()
+    start = processor_seconds()
     index = ReachIndex()
     index.add_file("app.py", "python", body)
-    elapsed = time.perf_counter() - start
+    elapsed = processor_seconds() - start
     dep = Dependency(
         purl=make_purl("PyPI", "pkg42", "1.0"),
         name="pkg42",

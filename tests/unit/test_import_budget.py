@@ -11,13 +11,12 @@ import json
 import statistics
 import subprocess
 import sys
-import time
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from tests.support.perf import budget
+from tests.support.perf import budget, processor_seconds
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SAMPLE = REPO_ROOT / "tests" / "unit" / "tools" / "data" / "importtime_sample.txt"
@@ -108,11 +107,11 @@ def test_report_prints_twenty_rows() -> None:
 def test_start_up_within_budget() -> None:
     times = []
     for _ in range(6):
-        started = time.perf_counter()
+        started = processor_seconds()
         subprocess.run(
             [sys.executable, "-m", "codekavach", "--version"], capture_output=True, check=True
         )
-        times.append(time.perf_counter() - started)
+        times.append(processor_seconds() - started)
     median = statistics.median(times[1:])  # the first run warms the file cache
     limit = budget(0.5)
     if median > limit:

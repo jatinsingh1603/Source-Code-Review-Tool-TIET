@@ -3,8 +3,8 @@
 The issue sets 60 s for 200 candidates in privacy-prepare and 10 s for llm-review on the mock
 provider. The KavachBank fixture has about ten candidates, so:
 
-* privacy-prepare is projected: the stage time of the fixture run, fixed costs included, is scaled
-  to 200 candidates. The fixed costs (key derivation, detector set-up) make the projection
+* privacy-prepare is projected: the processor time of the stage in the fixture run, fixed costs
+  included, is scaled to 200 candidates. The fixed costs (key derivation, detector set-up) make the projection
   pessimistic, which is the safe direction for a budget;
 * llm-review is measured: 200 requests go through the real guard, ledger and mock provider of the
   fixture's vault, cycling over its payloads.
@@ -12,23 +12,23 @@ provider. The KavachBank fixture has about ten candidates, so:
 Budgets are scaled by the performance factor.
 """
 
-import time
 from functools import partial
 from pathlib import Path
 
 import pytest
 
 from codekavach.config import load_settings
+from codekavach.core.pipeline.context import RunContext
 from codekavach.llm.providers.mock import MockProvider
 from codekavach.llm.tasks.triage import TriageTask
-from codekavach.privacy.stages import open_egress_session
+from codekavach.privacy.stages import PrivacyPrepareStage, open_egress_session
 from tests.integration.test_privacy_pipeline import (
     ENV,
     PASSPHRASE_VARIABLE,
     copy_fixture,
     run_and_capture,
 )
-from tests.support.perf import assert_within_budget
+from tests.support.perf import assert_within_budget, processor_seconds, timed
 
 pytestmark = pytest.mark.perf
 CANDIDATES = 200
@@ -41,12 +41,19 @@ def test_the_two_stages_stay_within_their_budgets_at_200_candidates(
 ) -> None:
     monkeypatch.setenv(PASSPHRASE_VARIABLE, "synthetic passphrase for tests only")
     root: Path = copy_fixture(tmp_path_factory.mktemp("perf"))
+    seconds: list[float] = []
+    whole = PrivacyPrepareStage.run
+
+    def measured(self: PrivacyPrepareStage, ctx: RunContext) -> None:
+        seconds.append(timed(lambda: whole(self, ctx))[1])
+
+    monkeypatch.setattr(PrivacyPrepareStage, "run", measured)
     run = run_and_capture(root)
     count = len(run.payloads)
     assert count > 0
-    prepare = next(s for s in run.outcome.result.stage_runs if s.stage == "privacy-prepare")
+    (prepare,) = seconds
     assert_within_budget(
-        prepare.duration_ms / 1000 / count * CANDIDATES,
+        prepare / count * CANDIDATES,
         PREPARE_BUDGET_SECONDS,
         label="privacy-prepare projected to 200 candidates",
     )
@@ -60,7 +67,7 @@ def test_the_two_stages_stay_within_their_budgets_at_200_candidates(
         },
     )
     provider, task = MockProvider(), TriageTask()
-    started = time.perf_counter()
+    started = processor_seconds()
     with open_egress_session(
         settings=loaded.settings,
         state_dir=Path(run.outcome.state_dir),
@@ -81,5 +88,5 @@ def test_the_two_stages_stay_within_their_budgets_at_200_candidates(
             )
             assert result.kind == "answered"
     assert_within_budget(
-        time.perf_counter() - started, REVIEW_BUDGET_SECONDS, label="200 mock requests"
+        processor_seconds() - started, REVIEW_BUDGET_SECONDS, label="200 mock requests"
     )

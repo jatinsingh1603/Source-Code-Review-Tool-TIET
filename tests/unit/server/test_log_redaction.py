@@ -1,13 +1,13 @@
 """The access log keeps no sign-in code, no state and no bearer token, whatever the provider."""
 
 import logging
-import time
 
 import pytest
 
 pytest.importorskip("fastapi")
 
 from codekavach.server.middleware import ACCESS_LOGGER, install_log_redaction, redact_token
+from tests.support.perf import processor_seconds
 
 CALLBACKS = (
     "/api/v1/auth/google/callback",
@@ -35,9 +35,9 @@ def test_a_token_under_an_encoded_name_is_redacted_too() -> None:
 
 
 def test_a_hostile_address_does_not_slow_the_log() -> None:
-    started = time.perf_counter()
+    started = processor_seconds()
     redact_token("GET /" + "%" * 60_000 + "?" + "%5F&" * 15_000)
-    assert time.perf_counter() - started < 5
+    assert processor_seconds() - started < 5
 
 
 @pytest.mark.parametrize("path", CALLBACKS)

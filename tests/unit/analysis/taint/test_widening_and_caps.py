@@ -1,7 +1,6 @@
 """Widened summaries, the cap on summaries, blocked calls and what a summary may hold (E17-03)."""
 
 import json
-import time
 from dataclasses import asdict
 
 import pytest
@@ -16,6 +15,7 @@ from codekavach.analysis.taint.strings import callee_label, method_label
 from codekavach.analysis.taint.summary import MAX_WIDENED_REACHES, FunctionSummary
 from codekavach.config.models.taint import TaintSettings
 from codekavach.core.models import Language
+from tests.support.perf import processor_seconds
 from tests.support.taint import function_of, lower_source, shipped_catalogues
 
 # The path is dropped on the way round the cycle, so no propagation carries a parameter of
@@ -240,9 +240,9 @@ def test_callee_labels(callee: str, label: str, method: str) -> None:
 
 def test_a_label_of_a_hostile_callee_takes_linear_time() -> None:
     """Quadratic matching took over a minute on this text, which a scanned repository chooses."""
-    started = time.monotonic()
+    started = processor_seconds()
     callee_label("'\\" * 30_000)
-    assert time.monotonic() - started < 5
+    assert processor_seconds() - started < 5
 
 
 @given(st.text(alphabet="ab.()[]{}'\"`\\ \n#/*", max_size=40), st.sampled_from("'\"`"))

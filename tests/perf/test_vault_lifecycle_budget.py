@@ -5,7 +5,6 @@ over 50 000 records under 20 s; retention over 50 000 records under 10 s, each t
 1 s. The budgets are scaled by the performance factor.
 """
 
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from codekavach.privacy.vault.keys import KeySource, SecretBytes
 from codekavach.privacy.vault.lifecycle import apply_retention, rotate_key
 from codekavach.privacy.vault.salt import vault_path
 from codekavach.privacy.vault.store import Vault
-from tests.support.perf import assert_within_budget, measure
+from tests.support.perf import assert_within_budget, measure, processor_seconds
 
 KEY = SecretBytes(b"\x44" * 32)
 OTHER = SecretBytes(b"\x55" * 32)
@@ -74,11 +73,11 @@ def test_a_header_only_rotation_of_a_small_vault(tmp_path: Path) -> None:
 def test_a_data_key_rotation_over_fifty_thousand_records(tmp_path: Path) -> None:
     state = tmp_path / "state"
     fill(state)
-    started = time.perf_counter()
+    started = processor_seconds()
     result = rotate_key(state, key=KEY, new_key=OTHER, new_backend="ephemeral", new_data_key=True)
     assert result.records_reencrypted == SCANS * PER_SCAN
     assert_within_budget(
-        time.perf_counter() - started, DATA_ROTATION_SECONDS, label="data-key rotation"
+        processor_seconds() - started, DATA_ROTATION_SECONDS, label="data-key rotation"
     )
 
 
@@ -88,9 +87,9 @@ def test_retention_over_fifty_thousand_records(tmp_path: Path) -> None:
     fill(state)
     settings = Settings.model_validate({"privacy": {"vault": {"retention_days": 30}}})
     now = datetime.now(UTC) + timedelta(days=365)
-    started = time.perf_counter()
+    started = processor_seconds()
     result = apply_retention(state, settings, now=now)
-    elapsed = time.perf_counter() - started
+    elapsed = processor_seconds() - started
     assert result.records_removed == SCANS * PER_SCAN
     assert_within_budget(elapsed, RETENTION_SECONDS, label="retention")
     assert_within_budget(elapsed, TRANSACTION_SECONDS * SCANS, label="retention transactions")

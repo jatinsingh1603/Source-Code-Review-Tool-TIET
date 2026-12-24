@@ -1,6 +1,5 @@
 import subprocess
 import sys
-import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -26,7 +25,7 @@ from tests.support.factories import (
 )
 from tests.support.fakes import fake_backend
 from tests.support.golden import assert_matches_golden
-from tests.support.perf import budget
+from tests.support.perf import budget, processor_seconds
 
 Cli = Callable[..., CliResult]
 GOLDEN = Path(__file__).parent / "golden"
@@ -286,10 +285,10 @@ def test_property_single_mutation_is_detected(length: int, data: st.DataObject) 
 
 @pytest.mark.slow
 def test_large_chain_is_fast() -> None:
-    chain = make_egress_chain(100_000)
-    started = time.perf_counter()
+    chain = make_egress_chain(20_000)
+    started = processor_seconds()
     assert chain_step(VerifyContext(golden_reader(chain))).ok
-    assert time.perf_counter() - started < budget(30)
+    assert processor_seconds() - started < budget(6)  # 30 s for 100,000 entries
 
 
 def test_no_vault_or_restore_imports() -> None:

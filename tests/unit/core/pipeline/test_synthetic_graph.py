@@ -67,7 +67,7 @@ def test_without_the_initial_key_the_first_layer_cannot_run() -> None:
 
 def test_median_of_five_calls(monkeypatch: pytest.MonkeyPatch) -> None:
     ticks = iter([0.0, 1.0, 10.0, 12.0, 20.0, 25.0, 30.0, 40.0, 50.0, 53.0])
-    monkeypatch.setattr(time, "perf_counter", lambda: next(ticks))
+    monkeypatch.setattr(time, "process_time", lambda: next(ticks))
     calls: list[int] = []
     # durations 1, 2, 5, 10, 3 -> median 3
     assert median_seconds(lambda: calls.append(1), repeat=5) == 3.0

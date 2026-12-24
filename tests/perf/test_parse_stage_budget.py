@@ -7,7 +7,6 @@ JavaScript and TypeScript files, each with imports of every origin and many call
 directory tree.
 """
 
-import time
 from pathlib import Path
 
 import pytest
@@ -17,7 +16,7 @@ from codekavach.core.models import ScanStatus
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
 from codekavach.core.pipeline.salt import ScanSalt
 from tests.support.ingest import SALT_HEX, stages_registry
-from tests.support.perf import assert_within_budget
+from tests.support.perf import assert_within_budget, processor_seconds
 
 FILES = 5_000
 LINES_PER_FILE = 200
@@ -112,14 +111,14 @@ def build_repository(root: Path) -> None:
 
 def scan(repo: Path) -> tuple[ScanOutcome, float]:
     loaded = load_settings(target=repo, env={"CODEKAVACH_HOME": str(repo.parent / "home")})
-    started = time.perf_counter()
+    started = processor_seconds()
     outcome = run_scan(
         loaded,
         str(repo),
         salt=ScanSalt.from_hex(SALT_HEX),
         registry=stages_registry("ingest", "parse"),
     )
-    return outcome, time.perf_counter() - started
+    return outcome, processor_seconds() - started
 
 
 @pytest.mark.perf

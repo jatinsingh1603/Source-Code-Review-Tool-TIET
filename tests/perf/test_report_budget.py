@@ -8,7 +8,6 @@ PDF case is skipped where WeasyPrint's system libraries are absent. Skipped with
 """
 
 import os
-import time
 from pathlib import Path
 
 import pytest
@@ -21,7 +20,7 @@ from codekavach.report.render.html import HtmlRenderer
 from codekavach.report.render.pdf import PdfRenderer, PdfUnavailableError
 from tests.support.factories import make_finding, make_scan
 from tests.support.kavachbank import FIXTURE_ROOT
-from tests.support.perf import assert_within_budget
+from tests.support.perf import assert_within_budget, processor_seconds
 
 pytestmark = [
     pytest.mark.perf,
@@ -48,42 +47,42 @@ def _document(count: int = FINDINGS) -> ReportDocument:
 
 def test_fifty_findings_render_as_html_within_budget(tmp_path: Path) -> None:
     document = _document()
-    started = time.perf_counter()
+    started = processor_seconds()
     HtmlRenderer().render(document, tmp_path / "report.html")
-    assert_within_budget(time.perf_counter() - started, HTML_SECONDS, label="50-finding HTML")
+    assert_within_budget(processor_seconds() - started, HTML_SECONDS, label="50-finding HTML")
 
 
 def test_fifty_findings_render_as_pdf_within_budget(tmp_path: Path) -> None:
     document = _document()
-    started = time.perf_counter()
+    started = processor_seconds()
     try:
         PdfRenderer().render(document, tmp_path / "report.pdf")
     except PdfUnavailableError:
         pytest.skip("WeasyPrint or its system libraries are not installed")
-    assert_within_budget(time.perf_counter() - started, PDF_SECONDS, label="50-finding PDF")
+    assert_within_budget(processor_seconds() - started, PDF_SECONDS, label="50-finding PDF")
 
 
 def test_five_hundred_findings_stay_within_the_html_time_and_size_budget(tmp_path: Path) -> None:
     document = _document(LARGE)
-    started = time.perf_counter()
+    started = processor_seconds()
     out = HtmlRenderer().render(document, tmp_path / "report.html")
     assert_within_budget(
-        time.perf_counter() - started, LARGE_HTML_SECONDS, label="500-finding HTML"
+        processor_seconds() - started, LARGE_HTML_SECONDS, label="500-finding HTML"
     )
     assert out.stat().st_size < LARGE_HTML_BYTES
 
 
 def test_five_hundred_findings_render_as_pdf_within_budget(tmp_path: Path) -> None:
     document = _document(LARGE)
-    started = time.perf_counter()
+    started = processor_seconds()
     try:
         PdfRenderer().render(document, tmp_path / "report.pdf")
     except PdfUnavailableError:
         pytest.skip("WeasyPrint or its system libraries are not installed")
-    assert_within_budget(time.perf_counter() - started, LARGE_PDF_SECONDS, label="500-finding PDF")
+    assert_within_budget(processor_seconds() - started, LARGE_PDF_SECONDS, label="500-finding PDF")
 
 
 def test_the_demo_runs_within_budget(tmp_path: Path) -> None:
-    started = time.perf_counter()
+    started = processor_seconds()
     run_demo(str(FIXTURE_ROOT), tmp_path / "out")
-    assert_within_budget(time.perf_counter() - started, DEMO_SECONDS, label="the demo")
+    assert_within_budget(processor_seconds() - started, DEMO_SECONDS, label="the demo")

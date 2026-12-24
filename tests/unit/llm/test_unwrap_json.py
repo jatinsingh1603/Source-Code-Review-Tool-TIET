@@ -1,10 +1,9 @@
 """``unwrap_json`` removes one surrounding code fence, in linear time (#289)."""
 
-import time
-
 import pytest
 
 from codekavach.llm.providers.base import unwrap_json
+from tests.support.perf import processor_seconds
 
 
 @pytest.mark.parametrize(
@@ -27,6 +26,6 @@ def test_one_fence_is_removed(text: str, expected: str) -> None:
 def test_a_hostile_answer_is_unwrapped_quickly() -> None:
     """Many fence-like lines once made the lazy pattern backtrack; now it is one scan."""
     text = "```\n" + "\n`" * 200_000 + "``"
-    started = time.perf_counter()
+    started = processor_seconds()
     unwrap_json(text)
-    assert time.perf_counter() - started < 0.5
+    assert processor_seconds() - started < 0.5

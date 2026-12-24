@@ -136,7 +136,7 @@ Expected outputs live in a `golden/` directory next to the test that uses them a
 
 ## Performance budgets
 
-A `perf` test builds its input outside the timed region, then asserts `measure(fn) <= budget(seconds)` using `tests/support/perf.py` and prints the measured number. `measure` returns the best of three runs; `budget` scales the limit by `CODEKAVACH_PERF_FACTOR` (default 1.0; must be a positive number).
+A `perf` test builds its input outside the timed region, then asserts `measure(fn) <= budget(seconds)` using `tests/support/perf.py` and prints the measured number. Budgets are processor time, never wall-clock time, so that other work on the machine does not decide whether a test passes: `measure` returns the best of three runs, `timed` the result and the cost of one, and `processor_seconds` reads the clock itself, which includes threads and finished child processes. Where a cost shows better as a count (calls, reads, visited nodes), assert the count; `budget` scales the limit by `CODEKAVACH_PERF_FACTOR` (default 1.0; must be a positive number).
 
 ```python
 @pytest.mark.perf

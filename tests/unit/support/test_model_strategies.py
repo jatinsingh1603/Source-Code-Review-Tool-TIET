@@ -4,7 +4,6 @@ import hashlib
 import itertools
 import json
 import os
-import time
 from collections.abc import Callable
 from typing import Any
 
@@ -31,7 +30,7 @@ from codekavach.core.models.taint import TaintPath
 from codekavach.core.models.text import SanitisedText, split_lines
 from codekavach.core.models.verdict import LLMVerdict
 from tests.support import strategies as s
-from tests.support.perf import budget
+from tests.support.perf import budget, processor_seconds
 
 EXAMPLES = 200
 MODEL_STRATEGIES: dict[str, tuple[Callable[[], SearchStrategy[Any]], type[KavachModel]]] = {
@@ -76,9 +75,9 @@ def collect(
     def run(value: Any) -> None:
         seen.append(value)
 
-    started = time.perf_counter()
+    started = processor_seconds()
     run()
-    _DRAWN[key] = (seen, time.perf_counter() - started)
+    _DRAWN[key] = (seen, processor_seconds() - started)
     return seen
 
 
