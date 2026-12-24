@@ -9,7 +9,8 @@ repos:
     rev: v6.0.0
     hooks:
       - id: end-of-file-fixer
-        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/)
+        # Swagger UI stays byte for byte as published: test_api_docs.py checks its digests.
+        exclude: ^(fixtures/|tests/(.*/)?golden/|tests/fixtures/|docs/samples/|src/codekavach/server/static/swagger-ui/)
       - id: trailing-whitespace
         # Issue templates keep "- [ ] " and "Blocked by: " as fill-in prompts; vendored
         # scripts stay byte for byte as published.
@@ -20,6 +21,8 @@ repos:
       - id: check-yaml
         # Helm chart templates are Go templates that render to YAML; `helm lint` checks them.
         # mkdocs.yml names Python objects (`!!python/name:`), which only a syntax check accepts.
+        # What the chart renders (tests/golden/helm) is one file of several documents.
+        args: [--allow-multiple-documents]
         exclude: ^(deploy/helm/.*/templates/|mkdocs\.yml$)
       - id: check-yaml
         name: check yaml (syntax only, mkdocs.yml)
