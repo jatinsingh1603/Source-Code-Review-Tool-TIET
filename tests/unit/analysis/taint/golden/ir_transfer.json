@@ -2,6 +2,7 @@
   "path": "services/api/transfer.py",
   "language": "python",
   "lowering_version": "9",
+  "package": "",
   "functions": [
     {
       "name": "<module>",

@@ -30,6 +30,13 @@ class CatalogueKind(StrEnum):
     SOURCE = "source"
     SINK = "sink"
     SANITISER = "sanitiser"
+    GUARD = "guard"
+    PRINCIPAL = "principal"
+
+
+GUARD_TYPES: Final = ("identity", "role", "signature", "open")
+"""What a catalogued guard asks for: a known caller, a role or permission, a signed request, or
+nothing at all, which says that the route is meant to be open."""
 
 
 CONTEXTS: Final = (
@@ -115,6 +122,11 @@ class CatalogueEntry(_RuleModel):
     An entry whose last but one segment is a class also matches a call of that method on an object
     whose type is not known. With ``needs_type`` it does not, which suits a static method
     (``Files.delete``) and a method name that many classes have.
+
+    A guard is a decorator, dependency, middleware, base class or call of a library that turns a
+    request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
+    is calling: ``req.user``, with the ``seeds.object`` name of the request, or an imported name
+    such as ``flask_login.current_user``.
     """
 
     id: str = Field(pattern=RULE_ID_PATTERN, max_length=128)
@@ -150,15 +162,17 @@ class CatalogueEntry(_RuleModel):
             raise ValueError("context is outside the closed vocabulary")
         if any(item not in CONTEXTS for item in self.covers):
             raise ValueError("covers names a context outside the closed vocabulary")
+        if self.kind is CatalogueKind.GUARD and self.type not in GUARD_TYPES:
+            raise ValueError("the type of a guard is outside the closed vocabulary")
         return self
 
 
 class Catalogue(_RuleModel):
     """A ``catalogues/<language>/<framework>.yaml`` file.
 
-    Entries are listed under ``entry_points``, ``sources``, ``sinks`` and ``sanitisers``; the
-    older flat ``entries`` list with an explicit ``kind`` is accepted too. :meth:`items` returns
-    every entry with its ``kind`` filled in.
+    Entries are listed under ``entry_points``, ``sources``, ``sinks``, ``sanitisers``, ``guards``
+    and ``principals``; the older flat ``entries`` list with an explicit ``kind`` is accepted too.
+    :meth:`items` returns every entry with its ``kind`` filled in.
     """
 
     id: str | None = Field(default=None, pattern=RULE_ID_PATTERN, max_length=128)
@@ -168,6 +182,8 @@ class Catalogue(_RuleModel):
     sources: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
     sinks: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
     sanitisers: tuple[CatalogueEntry, ...] = Field(default=(), max_length=1000)
+    guards: tuple[CatalogueEntry, ...] = Field(default=(), max_length=500)
+    principals: tuple[CatalogueEntry, ...] = Field(default=(), max_length=500)
     entries: tuple[CatalogueEntry, ...] = Field(default=(), max_length=2000)
 
     @model_validator(mode="after")
@@ -177,6 +193,12 @@ class Catalogue(_RuleModel):
                 raise ValueError("only a source or a sanitiser may name every member of a class")
         return self
 
+    @model_validator(mode="after")
+    def _check_guards(self) -> Self:
+        if any(entry.type not in GUARD_TYPES for entry in self.guards):
+            raise ValueError("the type of a guard is outside the closed vocabulary")
+        return self
+
     def items(self) -> tuple[CatalogueEntry, ...]:
         """Every entry, with ``kind`` taken from its section when the entry gives none."""
         sections = (
@@ -184,6 +206,8 @@ class Catalogue(_RuleModel):
             (self.sources, CatalogueKind.SOURCE),
             (self.sinks, CatalogueKind.SINK),
             (self.sanitisers, CatalogueKind.SANITISER),
+            (self.guards, CatalogueKind.GUARD),
+            (self.principals, CatalogueKind.PRINCIPAL),
             (self.entries, None),
         )
         return tuple(

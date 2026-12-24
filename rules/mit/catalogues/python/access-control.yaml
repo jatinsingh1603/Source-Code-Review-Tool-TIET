@@ -1,0 +1,79 @@
+# Who may call a route: what turns a request away, and where the caller is kept. Read by the
+# access-control analysis (codekavach.analysis.authz), not by the taint engine.
+id: python.access-control
+language: python
+framework: access-control
+guards:
+  - {id: python.guard.flask-login-login-required, type: identity, symbol: flask_login.login_required}
+  - {id: python.guard.flask-login-fresh-login-required, type: identity, symbol: flask_login.fresh_login_required}
+  - {id: python.guard.flask-jwt-extended-jwt-required, type: identity, symbol: flask_jwt_extended.jwt_required}
+  - {id: python.guard.flask-jwt-extended-verify-jwt-in-request, type: identity, symbol: flask_jwt_extended.verify_jwt_in_request}
+  - {id: python.guard.flask-httpauth-httpbasic-auth-login-required, type: identity, symbol: flask_httpauth.HTTPBasicAuth.login_required}
+  - {id: python.guard.flask-httpauth-httptoken-auth-login-required, type: identity, symbol: flask_httpauth.HTTPTokenAuth.login_required}
+  - {id: python.guard.flask-httpauth-httpdigest-auth-login-required, type: identity, symbol: flask_httpauth.HTTPDigestAuth.login_required}
+  - {id: python.guard.flask-httpauth-multi-auth-login-required, type: identity, symbol: flask_httpauth.MultiAuth.login_required}
+  - {id: python.guard.flask-security-login-required, type: identity, symbol: flask_security.login_required}
+  - {id: python.guard.flask-security-auth-required, type: identity, symbol: flask_security.auth_required}
+  - {id: python.guard.flask-security-auth-token-required, type: identity, symbol: flask_security.auth_token_required}
+  - {id: python.guard.flask-jwt-jwt-required, type: identity, symbol: flask_jwt.jwt_required}
+  - {id: python.guard.authlib-integrations-flask-oauth2-resource-protector, type: identity, symbol: authlib.integrations.flask_oauth2.ResourceProtector}
+  - {id: python.guard.django-contrib-auth-decorators-login-required, type: identity, symbol: django.contrib.auth.decorators.login_required}
+  - {id: python.guard.django-contrib-auth-mixins-login-required-mixin, type: identity, symbol: django.contrib.auth.mixins.LoginRequiredMixin}
+  - {id: python.guard.django-contrib-auth-middleware-login-required-middleware, type: identity, symbol: django.contrib.auth.middleware.LoginRequiredMiddleware}
+  - {id: python.guard.rest-framework-permissions-is-authenticated, type: identity, symbol: rest_framework.permissions.IsAuthenticated}
+  - {id: python.guard.fastapi-security-oauth2-password-bearer, type: identity, symbol: fastapi.security.OAuth2PasswordBearer}
+  - {id: python.guard.fastapi-security-oauth2-authorization-code-bearer, type: identity, symbol: fastapi.security.OAuth2AuthorizationCodeBearer}
+  - {id: python.guard.fastapi-security-httpbearer, type: identity, symbol: fastapi.security.HTTPBearer}
+  - {id: python.guard.fastapi-security-httpbasic, type: identity, symbol: fastapi.security.HTTPBasic}
+  - {id: python.guard.fastapi-security-httpdigest, type: identity, symbol: fastapi.security.HTTPDigest}
+  - {id: python.guard.fastapi-security-apikey-header, type: identity, symbol: fastapi.security.APIKeyHeader}
+  - {id: python.guard.fastapi-security-apikey-query, type: identity, symbol: fastapi.security.APIKeyQuery}
+  - {id: python.guard.fastapi-security-apikey-cookie, type: identity, symbol: fastapi.security.APIKeyCookie}
+  - {id: python.guard.fastapi-security-open-id-connect, type: identity, symbol: fastapi.security.OpenIdConnect}
+  - {id: python.guard.fastapi-users-fast-apiusers-current-user, type: identity, symbol: fastapi_users.FastAPIUsers.current_user}
+  - {id: python.guard.starlette-authentication-requires, type: identity, symbol: starlette.authentication.requires}
+  - {id: python.guard.aiohttp-security-check-authorized, type: identity, symbol: aiohttp_security.check_authorized}
+  - {id: python.guard.aiohttp-security-login-required, type: identity, symbol: aiohttp_security.login_required}
+  - {id: python.guard.jwt-decode, type: identity, symbol: jwt.decode}
+  - {id: python.guard.jose-jwt-decode, type: identity, symbol: jose.jwt.decode}
+  - {id: python.guard.google-oauth2-id-token-verify-oauth2-token, type: identity, symbol: google.oauth2.id_token.verify_oauth2_token}
+  - {id: python.guard.firebase-admin-auth-verify-id-token, type: identity, symbol: firebase_admin.auth.verify_id_token}
+  - {id: python.guard.flask-principal-permission-require, type: role, symbol: flask_principal.Permission.require}
+  - {id: python.guard.flask-security-roles-required, type: role, symbol: flask_security.roles_required}
+  - {id: python.guard.flask-security-roles-accepted, type: role, symbol: flask_security.roles_accepted}
+  - {id: python.guard.flask-security-permissions-required, type: role, symbol: flask_security.permissions_required}
+  - {id: python.guard.flask-security-permissions-accepted, type: role, symbol: flask_security.permissions_accepted}
+  - {id: python.guard.aiohttp-security-check-permission, type: role, symbol: aiohttp_security.check_permission}
+  - {id: python.guard.aiohttp-security-has-permission, type: role, symbol: aiohttp_security.has_permission}
+  - {id: python.guard.django-contrib-auth-decorators-permission-required, type: role, symbol: django.contrib.auth.decorators.permission_required}
+  - {id: python.guard.django-contrib-auth-decorators-user-passes-test, type: role, symbol: django.contrib.auth.decorators.user_passes_test}
+  - {id: python.guard.django-contrib-auth-mixins-permission-required-mixin, type: role, symbol: django.contrib.auth.mixins.PermissionRequiredMixin}
+  - {id: python.guard.django-contrib-auth-mixins-user-passes-test-mixin, type: role, symbol: django.contrib.auth.mixins.UserPassesTestMixin}
+  - {id: python.guard.django-contrib-admin-views-decorators-staff-member-required, type: role, symbol: django.contrib.admin.views.decorators.staff_member_required}
+  - {id: python.guard.rest-framework-permissions-is-admin-user, type: role, symbol: rest_framework.permissions.IsAdminUser}
+  - {id: python.guard.rest-framework-permissions-django-model-permissions, type: role, symbol: rest_framework.permissions.DjangoModelPermissions}
+  - {id: python.guard.rest-framework-permissions-django-object-permissions, type: role, symbol: rest_framework.permissions.DjangoObjectPermissions}
+  - {id: python.guard.stripe-webhook-construct-event, type: signature, symbol: stripe.Webhook.construct_event}
+  - {id: python.guard.hmac-compare-digest, type: signature, symbol: hmac.compare_digest}
+  - {id: python.guard.twilio-request-validator-request-validator-validate, type: signature, symbol: twilio.request_validator.RequestValidator.validate}
+  - {id: python.guard.rest-framework-permissions-allow-any, type: open, symbol: rest_framework.permissions.AllowAny}
+  - {id: python.guard.django-contrib-auth-decorators-login-not-required, type: open, symbol: django.contrib.auth.decorators.login_not_required}
+principals:
+  - {id: python.principal.flask-login-current-user, type: principal, symbol: flask_login.current_user}
+  - {id: python.principal.flask-jwt-extended-current-user, type: principal, symbol: flask_jwt_extended.current_user}
+  - {id: python.principal.flask-jwt-extended-get-jwt-identity, type: principal, symbol: flask_jwt_extended.get_jwt_identity}
+  - {id: python.principal.flask-jwt-extended-get-jwt, type: principal, symbol: flask_jwt_extended.get_jwt}
+  - {id: python.principal.flask-jwt-extended-get-current-user, type: principal, symbol: flask_jwt_extended.get_current_user}
+  - {id: python.principal.flask-security-current-user, type: principal, symbol: flask_security.current_user}
+  - {id: python.principal.flask-jwt-current-identity, type: principal, symbol: flask_jwt.current_identity}
+  - {id: python.principal.flask-httpauth-httpbasic-auth-current-user, type: principal, symbol: flask_httpauth.HTTPBasicAuth.current_user}
+  - {id: python.principal.flask-httpauth-httptoken-auth-current-user, type: principal, symbol: flask_httpauth.HTTPTokenAuth.current_user}
+  - {id: python.principal.flask-session, type: principal, symbol: flask.session}
+  - {id: python.principal.flask-g-user, type: principal, symbol: flask.g.user}
+  - {id: python.principal.flask-g-current-user, type: principal, symbol: flask.g.current_user}
+  - {id: python.principal.request-user, type: principal, symbol: request.user}
+  - {id: python.principal.request-auth, type: principal, symbol: request.auth}
+  - {id: python.principal.request-session, type: principal, symbol: request.session}
+  - {id: python.principal.request-state-user, type: principal, symbol: request.state.user}
+  - {id: python.principal.aiohttp-security-authorized-userid, type: principal, symbol: aiohttp_security.authorized_userid}
+  - {id: python.principal.aiohttp-session-get-session, type: principal, symbol: aiohttp_session.get_session}

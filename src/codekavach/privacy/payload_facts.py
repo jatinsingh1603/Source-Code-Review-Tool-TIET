@@ -38,6 +38,7 @@ _OWN_ENGINES: Final = frozenset(
     {
         "codekavach.rules",
         "codekavach-taint",
+        "codekavach-authz",
         "codekavach-sca",
         "codekavach-secrets",
         "codekavach-iac",

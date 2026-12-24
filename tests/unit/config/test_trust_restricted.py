@@ -49,6 +49,7 @@ DOCUMENTED = (
     "privacy.slice.**",
     "privacy.ir.**",
     "taint.**",
+    "analysis.**",
     "plugins.**",
     "ingest.follow_symlinks",
     "scan.follow_symlinks",

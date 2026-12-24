@@ -68,6 +68,7 @@ src/codekavach/
     engines/           adapter base class + one module per external engine
     rules/             native rule DSL, matcher, pack loader
     taint/             lowering per language to one IR (lower/; declared types and vocabularies: ADR-0023), def-use, propagation, summaries, framework models
+    authz/             access control: routes, guards, owner checks (ADR-0028)
     secrets/           hardcoded-secret findings
     sca/               manifests, advisories, SBOM
     iac/               IaC, container, pipeline configuration
@@ -131,9 +132,15 @@ class Stage(Protocol):
 
 `RunContext` carries configuration, the artefact store, the event bus, the cancellation token and the budget. Stages are discovered through the `codekavach.stages` entry-point group, so third parties can add languages, engines, detectors, providers and renderers without touching the core.
 
-Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, secrets, SCA, IaC run concurrently), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
+Default stage order: `ingest`, `parse`, `analyse` (engines, rules, taint, access control, secrets, SCA, IaC; those that do not need each other run concurrently), `aggregate`, `privacy-prepare`, `llm-review`, `restore`, `verify`, `rate`, `report`, `sync`.
 
 Optional stage metadata, the failure policy, caching and the threading model are specified in docs/adr/0007-pipeline-contracts.md. The behaviour is documented in docs/reference/pipeline.md, and docs/reference/writing-a-stage.md is the guide for stage authors.
+
+### 4.1 Access control
+
+`analyse-authz` finds who may call each web route and who may see the record it names ([ADR-0028](adr/0028-access-control-is-analysed-on-its-own.md)). It reads the lowered functions of the taint stage. `extract.py` lists the routes with the entry-point catalogues and collects what stands in front of each: decorators, dependencies, class settings, routers and what they are mounted on, application middleware. `guards.py` decides whether each of these can turn a request away, by its code or by the catalogue `access-control.yaml`. `flow.py` summarises each function once: what it looks up, what it compares and what it returns, across calls. `ownership.py` applies the summaries to one route and asks whether the record that an identifier of the request names is compared with the caller. `decide.py` turns the answers into the four `authz.*` rules and into the access-control map (`authz.map`).
+
+The map holds route texts, handler names and guard names. It is raw client data like the slices: it is shown in the dashboard and in the report, no LLM stage may read it, and no integration gets it.
 
 ## 5. Core data model (summary)
 

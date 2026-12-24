@@ -10,8 +10,6 @@ from codekavach.analysis.rules.base import GeneratorRegistry
 from codekavach.analysis.rules.engine import NodeMatcher
 from codekavach.analysis.rules.matchers.command_injection import CommandInjectionMatcher
 from codekavach.analysis.rules.matchers.deserialisation import DeserialisationMatcher
-from codekavach.analysis.rules.matchers.direct_object_reference import DirectObjectReferenceMatcher
-from codekavach.analysis.rules.matchers.missing_authorization import MissingAuthorizationMatcher
 from codekavach.analysis.rules.matchers.path_traversal import PathTraversalMatcher
 from codekavach.analysis.rules.matchers.sql_injection import SqlInjectionMatcher
 from codekavach.analysis.rules.matchers.ssrf import SsrfMatcher
@@ -25,8 +23,6 @@ BUILTIN_MATCHERS: Final[tuple[NodeMatcher, ...]] = (
     SsrfMatcher(),
     DeserialisationMatcher(),
     WeakCryptoMatcher(),
-    MissingAuthorizationMatcher(),
-    DirectObjectReferenceMatcher(),
     XssMatcher(),
 )
 

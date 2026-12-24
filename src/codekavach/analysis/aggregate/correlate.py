@@ -2,7 +2,7 @@
 
 Two candidates describe the same weakness when they are in the same file, share a CWE and sit within
 ``LINE_WINDOW`` lines of each other, or when they have the same rule and place. The one from the
-most trusted analyser (taint with a path, then rules, then external engines, then the rest) is kept;
+most trusted analyser (taint with a path, then access control and rules, then the rest) is kept;
 the others are folded into it: their engines and rule ids are listed in
 ``aggregate.also_reported_by``
 and the kept candidate's confidence rises one step when two or more distinct engines agree.
@@ -16,7 +16,7 @@ from codekavach.core.models.enums import CandidateKind
 
 LINE_WINDOW: Final = 2
 MAX_LISTED: Final = 6
-_PRIORITY: Final = ("codekavach-taint", "codekavach-rules")
+_PRIORITY: Final = ("codekavach-taint", "codekavach-authz", "codekavach-rules")
 
 
 def _rank(candidate: Candidate) -> tuple[int, int, int]:

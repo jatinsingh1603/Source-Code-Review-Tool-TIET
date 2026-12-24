@@ -20,6 +20,18 @@
       "title": "AggregateSettings",
       "type": "object"
     },
+    "AnalysisSettings": {
+      "additionalProperties": false,
+      "description": "What the built-in analyses are told about the project.",
+      "properties": {
+        "authz": {
+          "$ref": "#/$defs/AuthzSettings",
+          "description": "Access control: routes, guards and owners."
+        }
+      },
+      "title": "AnalysisSettings",
+      "type": "object"
+    },
     "AnnexSettings": {
       "additionalProperties": false,
       "description": "``[reporting.annex]``: the compliance annex (E31-04).",
@@ -80,6 +92,23 @@
         "criticality"
       ],
       "title": "AssetRuleSettings",
+      "type": "object"
+    },
+    "AuthzSettings": {
+      "additionalProperties": false,
+      "description": "The access-control analysis.",
+      "properties": {
+        "public_routes": {
+          "description": "Routes anybody may call, such as '/rates' or 'GET /catalogue/*'.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Public Routes",
+          "type": "array",
+          "x-ck-restricted": true
+        }
+      },
+      "title": "AuthzSettings",
       "type": "object"
     },
     "BudgetSettings": {
@@ -1783,6 +1812,13 @@
       "additionalProperties": false,
       "description": "Built-in analysers (ARCHITECTURE ``analysis/``); all on by default.",
       "properties": {
+        "authz": {
+          "default": true,
+          "description": "Native access-control analysis: routes, guards and owner checks.",
+          "title": "Authz",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "iac": {
           "default": true,
           "description": "Native infrastructure-as-code checks.",
@@ -1861,6 +1897,10 @@
         "aggregate": {
           "$ref": "#/$defs/AggregateSettings",
           "description": "Baseline and suppression files applied after analysis."
+        },
+        "analysis": {
+          "$ref": "#/$defs/AnalysisSettings",
+          "description": "What the built-in analyses are told about the project."
         },
         "description": {
           "description": "One line saying what the profile is for.",
@@ -3566,6 +3606,10 @@
     "aggregate": {
       "$ref": "#/$defs/AggregateSettings",
       "description": "Baseline and suppression files applied after analysis."
+    },
+    "analysis": {
+      "$ref": "#/$defs/AnalysisSettings",
+      "description": "What the built-in analyses are told about the project."
     },
     "config_version": {
       "const": 1,

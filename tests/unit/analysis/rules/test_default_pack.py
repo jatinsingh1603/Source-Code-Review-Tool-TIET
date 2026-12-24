@@ -136,17 +136,11 @@ def test_the_rule_ids_name_their_language_and_class(pack: RulePack) -> None:
         assert directory != "default", rule.id
 
 
-def test_authorisation_hotspots_are_observations_with_low_confidence(pack: RulePack) -> None:
-    hotspots = [rule for rule in pack.rules if rule.kind == "hotspot"]
-    assert {rule.id for rule in hotspots} >= {
-        "python.authz.route-without-auth-decorator",
-        "python.authz.object-reference-unscoped",
-        "javascript.authz.route-without-auth",
-    }
-    for rule in hotspots:
-        assert rule.confidence.value == "low", rule.id
-        assert re.search(r"worth checking|who may call|owns it", rule.message), rule.id
-        assert {862, 863, 639} & set(rule.metadata.cwe), rule.id
+def test_no_pattern_decides_who_may_call_a_route(pack: RulePack) -> None:
+    """That needs the guards of the whole project: ``analysis/authz`` does it, with its own ids."""
+    assert [rule.id for rule in pack.rules if {862, 639} & set(rule.metadata.cwe)] == []
+    text = coverage.expected()
+    assert text.count("covered by the access-control analysis") == 6  # two weaknesses, 3 languages
 
 
 def test_every_file_under_rules_mit_declares_the_mit_licence(pack: RulePack) -> None:
@@ -180,7 +174,7 @@ def test_catalogues_load_and_cover_the_required_frameworks(catalogues: list[Path
         "javascript.koa",
     } <= set(loaded)
     for item in loaded.values():
-        assert item.sources or item.sinks or item.sanitisers or item.entry_points, item.id
+        assert item.items(), item.id
         assert item.id is not None and item.id.startswith(item.language), item.id
 
 
@@ -450,7 +444,7 @@ def test_public_names_are_dotted_api_names_of_languages_and_libraries(
         assert shape.match(name), name
         assert name.split(".")[0] in known_roots, name
     kinds = {entry.kind for catalogue in loaded for entry in catalogue.items() if entry.symbol}
-    assert kinds <= {CatalogueKind.SOURCE, CatalogueKind.SINK, CatalogueKind.SANITISER}
+    assert CatalogueKind.ENTRY_POINT not in kinds
 
 
 def test_an_entry_for_every_member_of_a_class_makes_only_the_class_public() -> None:

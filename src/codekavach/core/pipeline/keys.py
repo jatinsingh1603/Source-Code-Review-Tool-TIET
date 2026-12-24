@@ -19,6 +19,7 @@ Key                    Constant                Produced by                 Notes
 ``rules.coverage``     ``RULES_COVERAGE``      analyse-rules (E16)         language names
 ``taint.coverage``     ``TAINT_COVERAGE``      analyse-taint (E17-03)      counts only
 ``taint.reachable``    ``REACHABLE``           analyse-taint (issue 247)   raw code
+``authz.map``          ``AUTHZ_MAP``           analyse-authz (E17)         raw code, local only
 ``candidates.raw``     ``CANDIDATES_RAW``      analyse-* (E14 to E20)      multi-provider
 ``candidates``         ``CANDIDATES``          aggregate (E21)             raw code
 ``slices``             ``SLICES``              privacy-prepare (E13-02)    raw code
@@ -77,6 +78,9 @@ DISCOVERY_PLAN: Final = "discovery.plan"
 DISCOVERY_PAYLOADS: Final = "discovery.payloads"
 DISCOVERY_RAW: Final = "discovery.raw"
 DISCOVERY: Final = "discovery"
+# The access-control map (E17): route texts and the names of handlers and guards. It is shown on
+# this computer and in the report annex; no integration reads it and the model never sees it.
+AUTHZ_MAP: Final = "authz.map"
 CANDIDATES_RAW: Final = "candidates.raw"
 CANDIDATES: Final = "candidates"
 SLICES: Final = "slices"
@@ -121,6 +125,7 @@ RAW_CODE_KEYS: Final = frozenset(
         SYMBOLS,
         CALL_GRAPH,
         REACHABLE,
+        AUTHZ_MAP,
         DISCOVERY_PLAN,
         CANDIDATES_RAW,
         CANDIDATES,

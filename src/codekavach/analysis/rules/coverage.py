@@ -71,11 +71,14 @@ ABSENT_NOTES: Final = {
     20: "a generic weakness: rules map to the specific class instead",
     284: "a category weakness: rules map to CWE-862, CWE-863 and CWE-639",
     200: "needs data classification; belongs to the redaction layer and the reasoning step",
-    306: "needs the application's authentication design; reported as an authorisation hotspot",
+    306: "needs the application's authentication design; a route without a check is CWE-862",
     770: "needs resource-limit reasoning; not attempted by pattern rules",
     121: "stack versus heap placement is not decided by a pattern; see CWE-120 and CWE-787",
     122: "stack versus heap placement is not decided by a pattern; see CWE-120 and CWE-787",
 }
+ACCESS_CONTROL_CWES: Final = frozenset({862, 639})
+ACCESS_CONTROL_LANGUAGES: Final = frozenset({"python", "javascript", "typescript"})
+"""What ``analysis/authz`` finds without a rule of a pack, and where it looks."""
 MEMORY_CWES: Final = frozenset({787, 416, 125, 476, 120, 121, 122})
 MEMORY_UNSAFE: Final = frozenset({"c", "cpp"})
 LANGUAGE_ORDER: Final = (
@@ -108,6 +111,8 @@ def _cwe_rows(rules: Sequence[RuleDef], language: str) -> list[str]:
         count = sum(1 for rule in rules if number in rule.metadata.cwe)
         if count:
             status = "covered"
+        elif number in ACCESS_CONTROL_CWES and language in ACCESS_CONTROL_LANGUAGES:
+            status = "covered by the access-control analysis, not by a rule of the pack"
         elif number in MEMORY_CWES and language not in MEMORY_UNSAFE:
             status = "not applicable: a memory-safe language"
         else:

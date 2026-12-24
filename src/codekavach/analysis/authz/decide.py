@@ -1,0 +1,266 @@
+"""From the routes and their guards to the access-control map and the findings (E17).
+
+Owning epic: E17. ``analyse`` puts the parts together: the routes of the project (``extract.py``),
+what stands in front of each (``guards.py``), who may see the record it names (``ownership.py``).
+The rules are:
+
+* ``authz.unguarded_sibling``: at least two thirds of three or more routes of one group are guarded
+  and this one is not. One that only reads and names no record is a point to look at;
+* ``authz.unguarded_state_change``: a route that changes something is not guarded. Where nothing in
+  the project is guarded it is a point to look at, since the check may be in front of the service;
+* ``authz.object_without_owner_check``: a record is looked up by an identifier of the request and
+  nothing compares it with the caller;
+* ``authz.unverified_guard``: something is named like a guard and cannot be seen to refuse. It is
+  reported once, however many routes rely on it.
+
+A route is never reported by two of the first three rules: without a guard there is no caller to
+compare anything with.
+"""
+
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from codekavach.analysis.authz.extract import Extractor
+from codekavach.analysis.authz.flow import Flows
+from codekavach.analysis.authz.guards import Guards, LibraryGuards
+from codekavach.analysis.authz.model import Assessed, Judgement
+from codekavach.analysis.authz.ownership import Ownership
+from codekavach.analysis.authz.values import Values
+from codekavach.analysis.rules.pack import Catalogue
+from codekavach.analysis.rules.routes import listed, public_reason
+from codekavach.analysis.taint.frameworks import EntryPoints
+from codekavach.analysis.taint.load import LoadedProject
+from codekavach.core.models import Confidence, Location, Severity
+from codekavach.core.models.access import AccessMap, Endpoint, RouteGuard
+from codekavach.core.models.enums import CandidateKind
+
+SIBLING: Final = "authz.unguarded_sibling"
+STATE_CHANGE: Final = "authz.unguarded_state_change"
+NO_OWNER_CHECK: Final = "authz.object_without_owner_check"
+UNVERIFIED: Final = "authz.unverified_guard"
+RULES: Final = (SIBLING, STATE_CHANGE, NO_OWNER_CHECK, UNVERIFIED)
+MIN_GROUP: Final = 3
+MAX_ENDPOINTS: Final = 5_000
+MAX_GUARDS: Final = 32
+
+
+@dataclass(frozen=True, slots=True)
+class Issue:
+    """One finding of the analysis. The message quotes nothing from the code."""
+
+    rule: str
+    cwe: int
+    severity: Severity
+    confidence: Confidence
+    kind: CandidateKind
+    location: Location
+    message: str
+
+
+def assess(
+    project: LoadedProject, catalogues: tuple[Catalogue, ...], public_routes: Sequence[str] = ()
+) -> list[Assessed]:
+    """Every route of the project with its guards, its protection and its owner check."""
+    index = project.index
+    bindings = project.bindings(catalogues)
+    library = LibraryGuards(catalogues)
+    values = Values(index)
+
+    def is_principal(path: str, symbol: str) -> bool:
+        return library.is_principal(index.modules[path].language, symbol)
+
+    flows = Flows(values, bindings.__getitem__, is_principal)
+    guards = Guards(flows, library)
+    entries = EntryPoints(catalogues, index, index.packages())
+    ownership = Ownership(flows, entries, guards)
+    found: list[Assessed] = []
+    for route in Extractor(values, entries).routes():
+        item = Assessed(route)
+        for applied in route.applied:
+            judged = guards.judge(applied.written)
+            if judged is not None and (applied.kind, judged) not in item.guards:
+                item.guards.append((applied.kind, judged))
+        inline = ownership.assess(item)
+        if inline is not None:
+            item.guards.append(("inline", inline))
+        _protect(item, public_routes)
+        found.append(item)
+    ownership.settle(found)
+    return found
+
+
+def _protect(item: Assessed, public_routes: Sequence[str]) -> None:
+    route = item.route
+    real = [judged for _, judged in item.guards if not judged.open]
+    declared_open = any(judged.open for _, judged in item.guards)
+    reason = public_reason(route.text, changes_state=route.changes_state)
+    if listed(route.method, route.text, public_routes):
+        item.protection, item.note = "public", "listed by the operator"
+    elif declared_open:
+        item.protection, item.note = "open", "declared open in the code"
+    elif any(judged.status != "unverified" for judged in real):
+        item.protection = "guarded"
+    elif reason is not None:
+        item.protection, item.note = "public", reason
+    elif real:
+        item.protection = "unverified"
+    if item.protection in {"public", "open"}:
+        item.ownership, item.missing = "not_applicable", []
+
+
+def issues_of(found: Sequence[Assessed]) -> list[Issue]:
+    """The findings, at most one for each place and rule, in order of file and line."""
+    knows_callers = any(judged for item in found for _, judged in item.guards)
+    issues = [*_unguarded(found, knows_callers=knows_callers), *_unverified(found)]
+    without = {issue.location for issue in issues if issue.rule in {SIBLING, STATE_CHANGE}}
+    for item in found:
+        if item.route.location not in without:
+            issues += _ownerless(item)
+    unique: dict[tuple[str, Location], Issue] = {}
+    for issue in issues:
+        unique.setdefault((issue.rule, issue.location), issue)
+    return sorted(unique.values(), key=lambda i: (i.location.path, i.location.start_line, i.rule))
+
+
+def _unguarded(found: Sequence[Assessed], *, knows_callers: bool) -> list[Issue]:
+    groups: dict[str, list[Assessed]] = defaultdict(list)
+    for item in found:
+        if item.protection in {"guarded", "unverified", "unguarded"}:
+            groups[item.route.group].append(item)
+    issues: list[Issue] = []
+    for group in groups.values():
+        guarded = sum(item.protection != "unguarded" for item in group)
+        exception = len(group) >= MIN_GROUP and 3 * guarded >= 2 * len(group)
+        for item in group:
+            if item.protection != "unguarded":
+                continue
+            if exception:
+                matters = item.route.changes_state or bool(item.route.parameters)
+                issues.append(
+                    Issue(
+                        SIBLING,
+                        862,
+                        Severity.HIGH if matters else Severity.MEDIUM,
+                        Confidence.HIGH if matters else Confidence.LOW,
+                        CandidateKind.VULNERABILITY if matters else CandidateKind.HOTSPOT,
+                        item.route.location,
+                        "Nothing checks who is calling this route, although most routes registered "
+                        "with it have such a check.",
+                    )
+                )
+            elif item.route.changes_state:
+                issues.append(
+                    Issue(
+                        STATE_CHANGE,
+                        862,
+                        Severity.HIGH if knows_callers else Severity.LOW,
+                        Confidence.MEDIUM if knows_callers else Confidence.LOW,
+                        CandidateKind.VULNERABILITY if knows_callers else CandidateKind.HOTSPOT,
+                        item.route.location,
+                        "This route changes something and nothing checks who is calling."
+                        if knows_callers
+                        else "This route changes something and nothing checks who is calling. No "
+                        "route of the project has such a check, so confirm that one is made in "
+                        "front of the service.",
+                    )
+                )
+    return issues
+
+
+def _ownerless(item: Assessed) -> list[Issue]:
+    if item.ownership != "missing":
+        return []
+    guarded = item.protection != "unguarded"
+    message = (
+        "A record is looked up by an identifier from the request, and nothing compares its owner "
+        "with the caller."
+    )
+    return [
+        Issue(
+            NO_OWNER_CHECK,
+            639,
+            Severity.HIGH if guarded else Severity.LOW,
+            (Confidence.HIGH if missing.elsewhere else Confidence.MEDIUM)
+            if guarded
+            else Confidence.LOW,
+            CandidateKind.VULNERABILITY if guarded else CandidateKind.HOTSPOT,
+            missing.location,
+            message if guarded else f"{message} The route has no check of the caller either.",
+        )
+        for missing in item.missing
+    ]
+
+
+def _unverified(found: Sequence[Assessed]) -> list[Issue]:
+    issues: list[Issue] = []
+    seen: set[tuple[str, Location | None]] = set()
+    for item in found:
+        for _, judged in item.guards:
+            if judged.status != "unverified" or judged.open:
+                continue
+            if (judged.name, judged.location) in seen:
+                continue
+            seen.add((judged.name, judged.location))
+            of_project = judged.location is not None and judged.location != item.route.location
+            issues.append(
+                Issue(
+                    UNVERIFIED,
+                    862,
+                    Severity.MEDIUM if of_project else Severity.LOW,
+                    Confidence.MEDIUM if of_project else Confidence.LOW,
+                    CandidateKind.HOTSPOT,
+                    judged.location or item.route.location,
+                    "This is named like an access check, and its code never turns a request away."
+                    if judged.seen
+                    else "Routes rely on this access check, and its code is not in the project: "
+                    "confirm that it turns requests away.",
+                )
+            )
+    return issues
+
+
+def map_of(found: Sequence[Assessed]) -> AccessMap:
+    """What is kept and shown of the routes."""
+    return AccessMap(
+        endpoints=tuple(_endpoint(item) for item in found[:MAX_ENDPOINTS]),
+        omitted=max(0, len(found) - MAX_ENDPOINTS),
+    )
+
+
+def _endpoint(item: Assessed) -> Endpoint:
+    route = item.route
+    guards = [
+        RouteGuard(name=judged.name[:512], kind=kind, status=judged.status, role=judged.role)
+        for kind, judged in item.guards
+        if not judged.open
+    ]
+    return Endpoint(
+        method=route.method[:16],
+        path=route.text,
+        handler=route.name[:1024],
+        location=route.location,
+        framework=route.framework,
+        group=route.group[:2048],
+        guards=tuple(dict.fromkeys(guards))[:MAX_GUARDS],
+        parameters=route.parameters[:32],
+        changes_state=route.changes_state,
+        protection=item.protection,
+        ownership=item.ownership,
+        note=item.note,
+    )
+
+
+__all__ = [
+    "NO_OWNER_CHECK",
+    "RULES",
+    "SIBLING",
+    "STATE_CHANGE",
+    "UNVERIFIED",
+    "Issue",
+    "Judgement",
+    "assess",
+    "issues_of",
+    "map_of",
+]

@@ -125,6 +125,14 @@ Limits of the taint engine's lowering.
 | `taint.unknown_callee` | propagate \| block | `"propagate"` | `CODEKAVACH_TAINT__UNKNOWN_CALLEE` | restricted | What a call to an unresolved function does with tainted arguments: 'propagate' (the result is tainted, the path is marked uncertain) or 'block' (it is clean). |
 | `taint.explain` | bool | `false` | `CODEKAVACH_TAINT__EXPLAIN` | restricted | Record why each taint step was taken, for debugging a missed finding. |
 
+## `[analysis]`
+
+What the built-in analyses are told about the project.
+
+| Key | Type | Default | Environment variable | Markers | Description |
+|-----|------|---------|----------------------|---------|-------------|
+| `analysis.authz.public_routes` | list[str] | `[]` | `CODEKAVACH_ANALYSIS__AUTHZ__PUBLIC_ROUTES` | restricted | Routes anybody may call, such as '/rates' or 'GET /catalogue/*'. |
+
 ## `[sca]`
 
 Dependency analysis and its advisory mirror.
@@ -368,6 +376,7 @@ Which analysers run and how.
 | `engines.allow_build` | bool | `false` | `CODEKAVACH_ENGINES__ALLOW_BUILD` | restricted | Let build-tier engines (SpotBugs, the .NET analysers) run; off means no build command or bytecode analyser runs. |
 | `engines.native.rules` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__RULES` | restricted | Native pattern rules. |
 | `engines.native.taint` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__TAINT` | restricted | Native taint analysis. |
+| `engines.native.authz` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__AUTHZ` | restricted | Native access-control analysis: routes, guards and owner checks. |
 | `engines.native.secrets` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SECRETS` | restricted | Native secret detection. |
 | `engines.native.sca` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__SCA` | restricted | Native software composition analysis. |
 | `engines.native.iac` | bool | `true` | `CODEKAVACH_ENGINES__NATIVE__IAC` | restricted | Native infrastructure-as-code checks. |

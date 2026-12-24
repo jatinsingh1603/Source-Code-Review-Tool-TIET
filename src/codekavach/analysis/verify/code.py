@@ -13,9 +13,9 @@ from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
 from codekavach.analysis.taint.cache import lower_cached
 from codekavach.analysis.taint.catalogue import Binding
+from codekavach.analysis.taint.load import LANGUAGES, own_table, parsed_file
 from codekavach.analysis.taint.lowering import get_lowering
 from codekavach.analysis.taint.project import ProjectIndex
-from codekavach.analysis.taint.stage import LANGUAGES, own_table, parsed_file
 from codekavach.core.models import Language, Location
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext

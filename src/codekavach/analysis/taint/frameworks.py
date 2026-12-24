@@ -44,6 +44,7 @@ from codekavach.analysis.taint.catalogue import LANGUAGE_FAMILY
 from codekavach.analysis.taint.defuse import reads_of
 from codekavach.analysis.taint.ir import (
     Call,
+    CalleeRef,
     Const,
     Expr,
     IRFunction,
@@ -89,6 +90,7 @@ SCALARS: Final = frozenset(
 """The types of PHP that are no class."""
 MAX_DEPENDENCIES: Final = 8  # most dependencies followed one below the other
 MAX_UNWRAP: Final = 4
+MAX_CHAIN: Final = 16  # most calls of ``router.route('/x').get(a).post(b)`` followed
 MAX_ROUTE: Final = 2048  # a longer route text is not read for its parameters
 _LOG = get_logger("codekavach.analysis.taint.frameworks")
 
@@ -208,6 +210,29 @@ class _Registration:
 
     shape: Shape
     routes: list[str | None] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class RouteSite:
+    """One statement of the project that says a function or a class answers a route.
+
+    ``function`` is the function the statement is in, or the handler itself for a decorator.
+    ``arguments`` are the values after the route text, handlers and what runs before them.
+    """
+
+    shape: Shape
+    route: str | None
+    path: str
+    function: IRFunction
+    call: Call | None = None
+    decorator: str | None = None
+    arguments: tuple[Expr, ...] = ()
+
+    @property
+    def verb(self) -> str:
+        """The last name of what registers the route: ``get``, ``route``, ``path``."""
+        text = _callee(self.decorator) if self.call is None else self.call.callee.text
+        return (text or "").rpartition(".")[2]
 
 
 class EntryPoints:
@@ -509,13 +534,71 @@ class EntryPoints:
     def _find_registrations(self, path: str, module: IRModule, shapes: list[Shape]) -> None:
         for function in module.functions if shapes else ():
             made: dict[str, Call] = {}
-            for call in calls_of(function):
-                if call.result is not None:
-                    made[call.result.text] = call
+            for written in calls_of(function):
+                if written.result is not None:
+                    made[written.result.text] = written
+                call = _unchained(written, made)
                 names = _names(module, call.callee.text.removeprefix("new "))
                 for shape in shapes:
                     if any(shape.matches_name(name) for name in names):
                         self._register(path, function, call, shape, made)
+
+    def route_sites(self) -> list[RouteSite]:
+        """Every place where the project registers a handler for a route, in source order."""
+        return [
+            site
+            for path, module in self._index.modules.items()
+            for function in module.functions
+            for site in (
+                *self._decorated_sites(path, module, function),
+                *self._called_sites(path, module, function),
+            )
+        ]
+
+    def _decorated_sites(
+        self, path: str, module: IRModule, function: IRFunction
+    ) -> Iterable[RouteSite]:
+        imported = self._index.packages_of(path) if function.decorators else frozenset()
+        for decorator in function.decorators:
+            names, route = _names(module, _callee(decorator)), _decorator_route(decorator)
+            shapes = [
+                shape
+                for shape in self._rules(module).shapes.get("decorated", ())
+                if shape.entry.type == HTTP_HANDLER
+                and any(shape.matches_name(name) for name in names)
+                and (_plausible(shape, route) or self._computed_route(path, shape, decorator))
+            ]
+            if shapes:
+                best = min(shapes, key=lambda shape: _rank(shape, imported))
+                yield RouteSite(best, route, path, function, decorator=decorator)
+
+    def _called_sites(
+        self, path: str, module: IRModule, function: IRFunction
+    ) -> Iterable[RouteSite]:
+        shapes = [
+            shape
+            for shape in self._rules(module).shapes.get("registered", ())
+            if shape.entry.type == HTTP_HANDLER
+        ]
+        imported = self._index.packages_of(path) if shapes else frozenset()
+        made: dict[str, Call] = {}
+        for written in calls_of(function) if shapes else ():
+            if written.result is not None:
+                made[written.result.text] = written
+            call = _unchained(written, made)
+            names = _names(module, call.callee.text.removeprefix("new "))
+            fitting = [
+                (shape, route)
+                for shape in shapes
+                if any(shape.matches_name(name) for name in names)
+                and _plausible(shape, route := _call_route(shape, call))
+            ]
+            if fitting:
+                best, route = min(fitting, key=lambda item: _rank(item[0], imported))
+                position = best.arguments.index("$P") if "$P" in best.arguments else -1
+                rest = (value for at, value in enumerate(call.args) if at != position)
+                named = (value for _, value in call.kwargs)
+                yield RouteSite(best, route, path, function, call=call, arguments=(*rest, *named))
 
     def _register(
         self, path: str, function: IRFunction, call: Call, shape: Shape, made: dict[str, Call]
@@ -526,13 +609,9 @@ class EntryPoints:
             handlers = [*call.args[at - 1 :], *(value for _, value in call.kwargs)]
         else:
             handlers = list(call.args[at : at + 1])
-        route = None
-        if "$P" in tokens:
-            position = tokens.index("$P")
-            value = call.args[position] if position < len(call.args) else None
-            route = value.shape or "" if isinstance(value, Const) and value.kind == "str" else None
-            if not _plausible(shape, route):
-                return
+        route = _call_route(shape, call)
+        if "$P" in tokens and not _plausible(shape, route):
+            return
         for handler in handlers:
             for key in self._handlers(handler, path, function, made, MAX_UNWRAP):
                 target = self._index.functions.get(key)
@@ -575,8 +654,36 @@ class EntryPoints:
 # --- matching details ------------------------------------------------------------------------
 
 
-def _callee(decorator: str) -> str:
-    return re.sub(r"\s", "", decorator.partition("(")[0])
+def _call_route(shape: Shape, call: Call) -> str | None:
+    """The route text a registering call states, when it is a literal."""
+    position = shape.arguments.index("$P") if "$P" in shape.arguments else len(call.args)
+    value = call.args[position] if position < len(call.args) else None
+    return value.shape or "" if isinstance(value, Const) and value.kind == "str" else None
+
+
+def _unchained(call: Call, made: Mapping[str, Call]) -> Call:
+    """``router.route('/x').get(handler)`` as ``router.get('/x', handler)``; others as they are."""
+    owner = call.receiver
+    for _ in range(MAX_CHAIN):
+        before = made.get(owner.text) if owner is not None else None
+        if before is None or before is call:
+            return call
+        if before.callee.text.endswith(".route") and before.args and before.receiver is not None:
+            verb = call.callee.text.rpartition(".")[2]
+            callee = CalleeRef(text=f"{before.receiver.text}.{verb}"[:512])
+            return call.model_copy(
+                update={
+                    "callee": callee,
+                    "args": (before.args[0], *call.args),
+                    "receiver": before.receiver,
+                }
+            )
+        owner = before.receiver
+    return call
+
+
+def _callee(decorator: str | None) -> str:
+    return re.sub(r"\s", "", (decorator or "").partition("(")[0])
 
 
 def _names(module: IRModule, text: str) -> tuple[str, ...]:

@@ -119,7 +119,7 @@ def test_a_matcher_alone_reports_only_its_own_rule() -> None:
 
 def test_the_registry_looks_up_by_language_and_refuses_duplicates() -> None:
     registry = default_registry()
-    assert len(registry) == len(BUILTIN_MATCHERS) == 9
+    assert len(registry) == len(BUILTIN_MATCHERS) == 7
     assert registry.languages == {PY, JS}
     assert registry.for_language(Language.GO) == ()
     assert set(registry.for_language(PY)) == set(BUILTIN_MATCHERS)

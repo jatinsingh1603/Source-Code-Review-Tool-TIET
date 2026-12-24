@@ -290,57 +290,6 @@ POSITIVE = [
     """,
         [("js.static-iv", 3)],
     ),
-    # Missing authorisation (CWE-862)
-    (
-        "authz-flask",
-        PY,
-        """
-        @app.route("/api/accounts/<account_id>/close", methods=["POST"])
-        def close_account(account_id):
-            return accounts.close(account_id)
-    """,
-        [("py.missing-authorization", 3)],
-    ),
-    (
-        "authz-fastapi-router",
-        PY,
-        """
-        @router.get("/customers/{customer_id}")
-        def customer(customer_id):
-            return customers.load(customer_id)
-    """,
-        [("py.missing-authorization", 3)],
-    ),
-    (
-        "authz-express",
-        JS,
-        """
-        router.get('/accounts/:id/export', exportStatement);
-    """,
-        [("js.missing-authorization", 2)],
-    ),
-    # Insecure direct object reference (CWE-639)
-    (
-        "idor-flask",
-        PY,
-        """
-        @app.route("/api/accounts/<account_id>/statement")
-        @require_auth
-        def statement(account_id):
-            return accounts.get_statement(conn, account_id)
-    """,
-        [("py.insecure-direct-object-reference", 5)],
-    ),
-    (
-        "idor-express",
-        JS,
-        """
-        router.get('/accounts/:id', requireSession, (req, res) => {
-          Account.findById(req.params.id).then((a) => res.json(a));
-        });
-    """,
-        [("js.insecure-direct-object-reference", 3)],
-    ),
     # Reflected cross-site scripting (CWE-79)
     (
         "xss-template-string",
@@ -681,94 +630,7 @@ NEGATIVE = [
         }
     """,
     ),
-    # Missing authorisation
-    (
-        "authz-decorated",
-        PY,
-        """
-        @app.route("/api/accounts/<account_id>/close", methods=["POST"])
-        @login_required
-        def close_account(account_id):
-            return accounts.close(account_id)
-    """,
-    ),
-    (
-        "authz-not-account-scoped",
-        PY,
-        """
-        @app.route("/health")
-        def health():
-            return "ok"
-    """,
-    ),
-    (
-        "authz-inline-check",
-        PY,
-        """
-        @app.route("/api/accounts/<account_id>/close", methods=["POST"])
-        def close_account(account_id):
-            if g.user is None:
-                abort(401)
-            return accounts.close(account_id)
-    """,
-    ),
-    (
-        "authz-fastapi-depends",
-        PY,
-        """
-        @router.get("/customers/{customer_id}")
-        def customer(customer_id, user=Depends(current_user)):
-            return customers.load(customer_id)
-    """,
-    ),
-    (
-        "authz-express-middleware",
-        JS,
-        """
-        router.get('/accounts/:id/export', requireSession, exportStatement);
-    """,
-    ),
-    (
-        "authz-express-public",
-        JS,
-        """
-        router.get('/health', (req, res) => res.json({ ok: true }));
-    """,
-    ),
     # IDOR
-    (
-        "idor-owner-check",
-        PY,
-        """
-        @app.route("/api/accounts/<account_id>")
-        @require_auth
-        def account(account_id):
-            account = accounts.find_account_by_id(conn, account_id)
-            if account["owner_id"] != g.user["id"]:
-                abort(404)
-            return account
-    """,
-    ),
-    (
-        "idor-not-a-route",
-        PY,
-        """
-        def helper(account_id):
-            return accounts.find_account_by_id(conn, account_id)
-    """,
-    ),
-    (
-        "idor-js-owner-check",
-        JS,
-        """
-        router.get('/accounts/:id', requireSession, (req, res) => {
-          Account.findById(req.params.id).then((a) => {
-            if (a.ownerId !== req.user.id) { return res.sendStatus(404); }
-            res.json(a);
-          });
-        });
-    """,
-    ),
     # XSS
     (
         "xss-escaped",
@@ -855,8 +717,7 @@ def test_every_matcher_is_exercised_in_both_languages() -> None:
     }
     expected = {
         "sql-injection", "command-injection", "path-traversal", "ssrf", "insecure-deserialisation",
-        "weak-password-hash", "static-iv", "missing-authorization",
-        "insecure-direct-object-reference", "reflected-xss",
+        "weak-password-hash", "static-iv", "reflected-xss",
     }  # fmt: skip
     for language_prefix in ("py", "js"):
         assert {slug for prefix, slug in slugs if prefix == language_prefix} == expected

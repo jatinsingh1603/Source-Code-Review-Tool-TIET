@@ -1,0 +1,50 @@
+# Who may call a route: what turns a request away, and where the caller is kept. Read by the
+# access-control analysis (codekavach.analysis.authz), not by the taint engine.
+id: javascript.access-control
+language: javascript
+framework: access-control
+guards:
+  - {id: javascript.guard.passport-authenticate, type: identity, symbol: passport.authenticate}
+  - {id: javascript.guard.express-jwt, type: identity, symbol: express-jwt}
+  - {id: javascript.guard.express-jwt-expressjwt, type: identity, symbol: express-jwt.expressjwt}
+  - {id: javascript.guard.express-jwt-jwt, type: identity, symbol: express-jwt.jwt}
+  - {id: javascript.guard.koa-jwt, type: identity, symbol: koa-jwt}
+  - {id: javascript.guard.koa-passport-authenticate, type: identity, symbol: koa-passport.authenticate}
+  - {id: javascript.guard.express-oauth2-jwt-bearer-auth, type: identity, symbol: express-oauth2-jwt-bearer.auth}
+  - {id: javascript.guard.express-openid-connect-requires-auth, type: identity, symbol: express-openid-connect.requiresAuth}
+  - {id: javascript.guard.express-openid-connect-auth, type: identity, symbol: express-openid-connect.auth}
+  - {id: javascript.guard.connect-ensure-login-ensure-logged-in, type: identity, symbol: connect-ensure-login.ensureLoggedIn}
+  - {id: javascript.guard.express-basic-auth, type: identity, symbol: express-basic-auth}
+  - {id: javascript.guard.keycloak-connect-protect, type: identity, symbol: keycloak-connect.protect}
+  - {id: javascript.guard.jsonwebtoken-verify, type: identity, symbol: jsonwebtoken.verify}
+  - {id: javascript.guard.jose-jwt-verify, type: identity, symbol: jose.jwtVerify}
+  - {id: javascript.guard.nestjs-passport-auth-guard, type: identity, symbol: nestjs.passport.AuthGuard}
+  - {id: javascript.guard.supertokens-node-recipe-session-framework-express-verify-session, type: identity, symbol: supertokens-node.recipe.session.framework.express.verifySession}
+  - {id: javascript.guard.clerk-express-require-auth, type: identity, symbol: clerk.express.requireAuth}
+  - {id: javascript.guard.clerk-clerk-sdk-node-clerk-express-require-auth, type: identity, symbol: clerk.clerk-sdk-node.ClerkExpressRequireAuth}
+  - {id: javascript.guard.firebase-admin-auth-verify-id-token, type: identity, symbol: firebase-admin.auth.verifyIdToken}
+  - {id: javascript.guard.google-auth-library-oauth2-client-verify-id-token, type: identity, symbol: google-auth-library.OAuth2Client.verifyIdToken}
+  - {id: javascript.guard.express-jwt-permissions-check, type: role, symbol: express-jwt-permissions.check}
+  - {id: javascript.guard.express-oauth2-jwt-bearer-required-scopes, type: role, symbol: express-oauth2-jwt-bearer.requiredScopes}
+  - {id: javascript.guard.express-oauth2-jwt-bearer-claim-equals, type: role, symbol: express-oauth2-jwt-bearer.claimEquals}
+  - {id: javascript.guard.express-openid-connect-claim-equals, type: role, symbol: express-openid-connect.claimEquals}
+  - {id: javascript.guard.express-openid-connect-claim-includes, type: role, symbol: express-openid-connect.claimIncludes}
+  - {id: javascript.guard.express-openid-connect-claim-check, type: role, symbol: express-openid-connect.claimCheck}
+  - {id: javascript.guard.stripe-webhooks-construct-event, type: signature, symbol: stripe.webhooks.constructEvent}
+  - {id: javascript.guard.crypto-timing-safe-equal, type: signature, symbol: crypto.timingSafeEqual}
+  - {id: javascript.guard.twilio-validate-request, type: signature, symbol: twilio.validateRequest}
+  - {id: javascript.guard.twilio-webhook, type: signature, symbol: twilio.webhook}
+  - {id: javascript.guard.octokit-webhooks-verify, type: signature, symbol: octokit.webhooks.Webhooks.verify}
+  - {id: javascript.guard.svix-webhook-verify, type: signature, symbol: svix.Webhook.verify}
+principals:
+  - {id: javascript.principal.req-user, type: principal, symbol: req.user}
+  - {id: javascript.principal.req-session, type: principal, symbol: req.session}
+  - {id: javascript.principal.req-auth, type: principal, symbol: req.auth}
+  - {id: javascript.principal.req-current-user, type: principal, symbol: req.currentUser}
+  - {id: javascript.principal.res-locals-user, type: principal, symbol: res.locals.user}
+  - {id: javascript.principal.ctx-state-user, type: principal, symbol: ctx.state.user}
+  - {id: javascript.principal.ctx-state-session, type: principal, symbol: ctx.state.session}
+  - {id: javascript.principal.ctx-session, type: principal, symbol: ctx.session}
+  - {id: javascript.principal.ctx-user, type: principal, symbol: ctx.user}
+  - {id: javascript.principal.request-user, type: principal, symbol: request.user}
+  - {id: javascript.principal.request-session, type: principal, symbol: request.session}

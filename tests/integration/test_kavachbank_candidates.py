@@ -1,8 +1,9 @@
 """The KavachBank fixture through ``run_scan`` with the real stages (E13-01).
 
-ingest, parse, analyse-rules and aggregate run on a copy of ``fixtures/kavachbank``; the candidates
-are compared with the ground-truth manifest: every ``demo_1`` entry is found at the right file and
-within a small line tolerance, no negative control produces a candidate, and nothing else does.
+ingest, parse, analyse-rules, analyse-authz and aggregate run on a copy of ``fixtures/kavachbank``;
+the candidates are compared with the ground-truth manifest: every ``demo_1`` entry is found at the
+right file and within a small line tolerance, no negative control produces a candidate, and nothing
+else is reported but one true finding the manifest does not list.
 """
 
 import shutil
@@ -13,7 +14,7 @@ import pytest
 from codekavach.analysis.aggregate.stage import AggregateStage
 from codekavach.analysis.rules.stage import AnalyseRulesStage
 from codekavach.config import load_settings
-from codekavach.core.models import Candidate, CandidateKind, ScanStatus
+from codekavach.core.models import Candidate, CandidateKind, Confidence, ScanStatus
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.result import StageOutcome
 from codekavach.core.pipeline.runner import ScanOutcome, run_scan
@@ -29,7 +30,7 @@ from tests.support.kavachbank import (
 )
 
 LINE_TOLERANCE = 2
-STAGES = ("ingest", "parse", "analyse-rules", "aggregate")
+STAGES = ("ingest", "parse", "analyse-authz", "analyse-rules", "aggregate")
 
 
 def copy_fixture(into: Path) -> Path:
@@ -74,7 +75,7 @@ def near(candidate: Candidate, file: str, line: int) -> bool:
     return location.path == file and abs(location.start_line - line) <= LINE_TOLERANCE
 
 
-def test_the_four_stages_run_in_the_default_order_without_manual_ordering(
+def test_the_stages_run_in_the_default_order_without_manual_ordering(
     outcome: ScanOutcome,
 ) -> None:
     assert outcome.scan.status is ScanStatus.COMPLETED
@@ -102,17 +103,16 @@ def test_the_artefacts_have_the_documented_shapes(
     outcome: ScanOutcome, candidates: list[Candidate]
 ) -> None:
     parts = store_of(outcome).get_parts(keys.CANDIDATES_RAW, Candidate)
-    assert list(parts) == ["analyse-rules"]
-    assert sorted(c.fingerprint for c in parts["analyse-rules"]) == sorted(
+    assert sorted(parts) == ["analyse-authz", "analyse-rules"]
+    assert sorted(c.fingerprint for part in parts.values() for c in part) == sorted(
         c.fingerprint for c in candidates
     )
     assert candidates
     for candidate in candidates:
-        assert candidate.engine in {"codekavach.rules", "codekavach-rules"}
-        if candidate.engine == "codekavach-rules":
-            assert candidate.kind is CandidateKind.HOTSPOT  # only what the code matchers miss
+        assert candidate.engine in {"codekavach.rules", "codekavach-authz"}
+        if candidate.kind is CandidateKind.HOTSPOT:
+            assert candidate.engine == "codekavach-authz"
             continue
-        assert candidate.kind is CandidateKind.VULNERABILITY
         assert candidate.cwe and candidate.engine_severity is not None
         assert len(candidate.locations) == 1 and candidate.taint_path is None
 
@@ -153,16 +153,15 @@ def test_nothing_else_is_reported(candidates: list[Candidate]) -> None:
         for c in findings
         if not any(near(c, entry.file, entry.line) for entry in planted)
     ]
-    assert strays == []
-    assert len(findings) == len(planted)
-    # The default pack adds an observation where a planted flaw has a second reading: the close
-    # handler takes an account id and checks no owner (a hotspot, never asserted as a finding).
+    # The premium-account handler looks an account up by the number in the URL, as KB-VULN-009
+    # does, and compares it with nobody. It is planted for its injection only.
+    assert strays == [("services/api/handlers.py", 99, "authz.object_without_owner_check")]
+    assert len(findings) == len(planted) + 1
+    # Two pages without a session check among routes that have one: they only greet the reader.
     extra = [c for c in candidates if c.kind is CandidateKind.HOTSPOT]
-    # The premium-account handler (an object reference with no owner check) reads the same way.
-    assert [(c.primary_location.path, c.rule_id) for c in extra] == [
-        ("services/api/handlers.py", "python.authz.object-reference-unscoped"),
-        ("services/api/handlers.py", "python.authz.object-reference-unscoped"),
-    ]
+    assert [(c.primary_location.path, c.rule_id, c.engine_confidence) for c in extra] == [
+        ("services/web/routes.js", "authz.unguarded_sibling", Confidence.LOW)
+    ] * 2
 
 
 def test_a_second_scan_gives_the_same_fingerprints_in_the_same_order(

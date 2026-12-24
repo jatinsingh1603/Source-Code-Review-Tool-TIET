@@ -65,6 +65,7 @@ from tests.support.kavachbank import FIXTURE_ROOT, TERMS_PATH
 STAGES = (
     "ingest",
     "parse",
+    "analyse-authz",
     "analyse-rules",
     "aggregate",
     "privacy-prepare",
@@ -201,7 +202,7 @@ def sent(root: Path) -> Run:
     return run_and_capture(root)
 
 
-def test_the_eight_stages_complete_on_the_mock_provider(sent: Run) -> None:
+def test_the_stages_complete_on_the_mock_provider(sent: Run) -> None:
     assert sent.outcome.scan.status in {ScanStatus.COMPLETED, ScanStatus.COMPLETED_WITH_ERRORS}
     assert [run.stage for run in sent.outcome.result.stage_runs] == list(STAGES)
 
@@ -538,6 +539,12 @@ def _by_site(run: Run) -> dict[tuple[str, str, int], str]:
     return {sites[p.candidate_id]: p.text.expose() for p in run.payloads}
 
 
+def _fits(name: str, shown: str) -> bool:
+    """Whether ``shown`` is ``name`` with nothing changed but business words made placeholders."""
+    pattern = re.sub(r"<TERM:domain:\d+>", r"[A-Za-z]+", shown)
+    return re.fullmatch(pattern, name) is not None
+
+
 def test_l1_and_l2_send_whole_files_and_l3_a_subset(tmp_path: Path) -> None:
     """E25-02: L1 keeps the names of whole files, L2 pseudonymises them, L3 sends the least.
 
@@ -574,7 +581,10 @@ def test_l1_and_l2_send_whole_files_and_l3_a_subset(tmp_path: Path) -> None:
             named += 1
             l1_words = set(re.findall(r"\w+", texts["L1"][site]))
             l2_words = set(re.findall(r"\w+", texts["L2"][site]))
-            assert names <= l1_words  # L1: the file's own names are kept
+            shown = set(re.findall(r"def ([\w<>:]+)\(", texts["L1"][site]))
+            for name in names:  # L1: the file's own names are kept, but for a business word in them
+                assert any(_fits(name, text) for text in shown), name
+            assert names & l1_words
             assert not names & l2_words  # L2: every one of them is pseudonymised
     assert named
 

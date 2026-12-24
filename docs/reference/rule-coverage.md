@@ -3,7 +3,7 @@
 Generated from the shipped pack by `python -m codekavach.analysis.rules.coverage`;
 do not edit by hand.
 
-Pack `default` version 1.0.0: 154 rules. A category or weakness is
+Pack `default` version 1.0.0: 151 rules. A category or weakness is
 covered for a language when at least one rule of that language names it in its
 metadata; the count is rules, not findings, and says nothing about recall. A scan with
 no finding in an uncovered row means the rules did not look, not that the code is safe.
@@ -17,9 +17,9 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 
 | Language | Rules | Hotspots |
 |---|---|---|
-| python | 38 | 2 |
-| javascript | 25 | 1 |
-| typescript | 25 | 1 |
+| python | 36 | 0 |
+| javascript | 24 | 0 |
+| typescript | 24 | 0 |
 | java | 21 | 0 |
 | go | 15 | 0 |
 | php | 14 | 0 |
@@ -35,7 +35,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 
 | Category | Rules | Status |
 |---|---|---|
-| A01:2021 Broken Access Control | 4 | covered |
+| A01:2021 Broken Access Control | 2 | covered |
 | A02:2021 Cryptographic Failures | 10 | covered |
 | A03:2021 Injection | 11 | covered |
 | A04:2021 Insecure Design | 3 | covered |
@@ -53,7 +53,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-79 | Cross-site Scripting | 2 | covered |
 | CWE-89 | SQL Injection | 2 | covered |
 | CWE-352 | Cross-Site Request Forgery | 0 | not covered: needs knowledge of the framework's CSRF middleware across files |
-| CWE-862 | Missing Authorization | 1 | covered |
+| CWE-862 | Missing Authorization | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-787 | Out-of-bounds Write | 0 | not applicable: a memory-safe language |
 | CWE-22 | Path Traversal | 1 | covered |
 | CWE-416 | Use After Free | 0 | not applicable: a memory-safe language |
@@ -66,14 +66,14 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-121 | Stack-based Buffer Overflow | 0 | not applicable: a memory-safe language |
 | CWE-502 | Deserialization of Untrusted Data | 2 | covered |
 | CWE-122 | Heap-based Buffer Overflow | 0 | not applicable: a memory-safe language |
-| CWE-863 | Incorrect Authorization | 2 | covered |
+| CWE-863 | Incorrect Authorization | 0 | not covered: no rule yet |
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
-| CWE-639 | Authorization Bypass Through User-Controlled Key | 1 | covered |
+| CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-770 | Allocation of Resources Without Limits or Throttling | 0 | not covered: needs resource-limit reasoning; not attempted by pattern rules |
 
 ## javascript
@@ -82,7 +82,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 
 | Category | Rules | Status |
 |---|---|---|
-| A01:2021 Broken Access Control | 3 | covered |
+| A01:2021 Broken Access Control | 2 | covered |
 | A02:2021 Cryptographic Failures | 5 | covered |
 | A03:2021 Injection | 8 | covered |
 | A04:2021 Insecure Design | 1 | covered |
@@ -100,7 +100,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-79 | Cross-site Scripting | 3 | covered |
 | CWE-89 | SQL Injection | 1 | covered |
 | CWE-352 | Cross-Site Request Forgery | 0 | not covered: needs knowledge of the framework's CSRF middleware across files |
-| CWE-862 | Missing Authorization | 1 | covered |
+| CWE-862 | Missing Authorization | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-787 | Out-of-bounds Write | 0 | not applicable: a memory-safe language |
 | CWE-22 | Path Traversal | 1 | covered |
 | CWE-416 | Use After Free | 0 | not applicable: a memory-safe language |
@@ -113,14 +113,14 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-121 | Stack-based Buffer Overflow | 0 | not applicable: a memory-safe language |
 | CWE-502 | Deserialization of Untrusted Data | 1 | covered |
 | CWE-122 | Heap-based Buffer Overflow | 0 | not applicable: a memory-safe language |
-| CWE-863 | Incorrect Authorization | 1 | covered |
+| CWE-863 | Incorrect Authorization | 0 | not covered: no rule yet |
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
-| CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
+| CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-770 | Allocation of Resources Without Limits or Throttling | 0 | not covered: needs resource-limit reasoning; not attempted by pattern rules |
 
 ## typescript
@@ -129,7 +129,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 
 | Category | Rules | Status |
 |---|---|---|
-| A01:2021 Broken Access Control | 3 | covered |
+| A01:2021 Broken Access Control | 2 | covered |
 | A02:2021 Cryptographic Failures | 5 | covered |
 | A03:2021 Injection | 8 | covered |
 | A04:2021 Insecure Design | 1 | covered |
@@ -147,7 +147,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-79 | Cross-site Scripting | 3 | covered |
 | CWE-89 | SQL Injection | 1 | covered |
 | CWE-352 | Cross-Site Request Forgery | 0 | not covered: needs knowledge of the framework's CSRF middleware across files |
-| CWE-862 | Missing Authorization | 1 | covered |
+| CWE-862 | Missing Authorization | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-787 | Out-of-bounds Write | 0 | not applicable: a memory-safe language |
 | CWE-22 | Path Traversal | 1 | covered |
 | CWE-416 | Use After Free | 0 | not applicable: a memory-safe language |
@@ -160,14 +160,14 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-121 | Stack-based Buffer Overflow | 0 | not applicable: a memory-safe language |
 | CWE-502 | Deserialization of Untrusted Data | 1 | covered |
 | CWE-122 | Heap-based Buffer Overflow | 0 | not applicable: a memory-safe language |
-| CWE-863 | Incorrect Authorization | 1 | covered |
+| CWE-863 | Incorrect Authorization | 0 | not covered: no rule yet |
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
-| CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
+| CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | covered by the access-control analysis, not by a rule of the pack |
 | CWE-770 | Allocation of Resources Without Limits or Throttling | 0 | not covered: needs resource-limit reasoning; not attempted by pattern rules |
 
 ## java
@@ -211,7 +211,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -258,7 +258,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -305,7 +305,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -352,7 +352,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -399,7 +399,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -446,7 +446,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 1 | covered |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -493,7 +493,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 0 | not covered: no rule yet |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |
@@ -540,7 +540,7 @@ The names of the catalogue sources, sinks and sanitisers are the public names a 
 | CWE-20 | Improper Input Validation | 0 | not covered: a generic weakness: rules map to the specific class instead |
 | CWE-284 | Improper Access Control | 0 | not covered: a category weakness: rules map to CWE-862, CWE-863 and CWE-639 |
 | CWE-200 | Exposure of Sensitive Information | 0 | not covered: needs data classification; belongs to the redaction layer and the reasoning step |
-| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; reported as an authorisation hotspot |
+| CWE-306 | Missing Authentication for Critical Function | 0 | not covered: needs the application's authentication design; a route without a check is CWE-862 |
 | CWE-918 | Server-Side Request Forgery | 0 | not covered: no rule yet |
 | CWE-77 | Command Injection | 0 | not covered: no rule yet |
 | CWE-639 | Authorization Bypass Through User-Controlled Key | 0 | not covered: no rule yet |

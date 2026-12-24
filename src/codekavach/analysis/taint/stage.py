@@ -29,15 +29,13 @@ empty otherwise.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
-from functools import partial
-from pathlib import Path
+from dataclasses import replace
 from typing import Final
 
 from codekavach.analysis.rules.loader import load_packs
 from codekavach.analysis.rules.pack import Catalogue, RulePack
-from codekavach.analysis.taint.cache import cache_key, catalogue_digest, lower_cached
-from codekavach.analysis.taint.catalogue import Binding, Entries
+from codekavach.analysis.taint.cache import catalogue_digest
+from codekavach.analysis.taint.catalogue import Binding
 from codekavach.analysis.taint.explain import Trace, write_dump, write_summary_dump
 from codekavach.analysis.taint.frameworks import EntryPoints
 from codekavach.analysis.taint.interproc import (
@@ -47,8 +45,14 @@ from codekavach.analysis.taint.interproc import (
     compute_summaries,
     make_lookup,
 )
-from codekavach.analysis.taint.ir import IRFunction, IRModule
-from codekavach.analysis.taint.lowering import LoweringUnavailable, get_lowering
+from codekavach.analysis.taint.ir import IRFunction
+from codekavach.analysis.taint.load import (
+    LANGUAGES,
+    LoadedFile,
+    LoadedProject,
+    hand_over,
+    load_project,
+)
 from codekavach.analysis.taint.path import PathResult, build_path_result
 from codekavach.analysis.taint.propagate import (
     Budget,
@@ -69,53 +73,15 @@ from codekavach.core.models.discovery import ReachableFunction
 from codekavach.core.models.enums import CandidateKind
 from codekavach.core.models.fingerprint import FingerprintParts, fingerprint_fields, snippet_hash
 from codekavach.core.models.summary import TaintCoverage
-from codekavach.core.models.text import split_lines
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.context import RunContext
 from codekavach.core.pipeline.memo import memo_key
 from codekavach.core.pipeline.stage import StageCategory
-from codekavach.core.store.base import ArtefactMissingError
-from codekavach.ingest.models import SourceFile
-from codekavach.parsing.imports import DefaultImportResolver, attach_imports, load_path_aliases
-from codekavach.parsing.models import ParsedFile
-from codekavach.parsing.parser import parse
-from codekavach.parsing.spec import REGISTRY
-from codekavach.parsing.symbols import SymbolsArtefact, SymbolTable, build_symbol_table
 
 TAINT_ENGINE: Final = "codekavach-taint"
 TAINT_ERROR: Final = "taint_error"
 TAINT_TIMEOUT: Final = "taint_timeout"
-LANGUAGES: Final = frozenset(
-    {
-        Language.PYTHON,
-        Language.JAVASCRIPT,
-        Language.TYPESCRIPT,
-        Language.JAVA,
-        Language.GO,
-        Language.PHP,
-    }
-)
 _log = get_logger("codekavach.analysis.taint.stage")
-
-
-def parsed_file(
-    file: SourceFile, ast: Mapping[str, ParsedFile] | None, root: Path, ctx: RunContext
-) -> ParsedFile:
-    """``file`` as the parse stage left it, or parsed again with the same limits."""
-    if ast is not None:
-        try:
-            return ast[file.path]
-        except KeyError:
-            pass  # the parse stage skipped it; try once ourselves, with the same limits
-    text = (root / file.path).read_bytes().decode(file.encoding or "utf-8", errors="replace")
-    return parse(file.path, file.language, text, settings=ctx.config.parsing)
-
-
-def own_table(parsed: ParsedFile, ctx: RunContext) -> SymbolTable:
-    """A symbol table with imports, for a file the parse stage left out."""
-    table = build_symbol_table(parsed, REGISTRY.get(parsed.language))
-    resolver = DefaultImportResolver(parsed.language)
-    return attach_imports(table, parsed, resolver, project_root=ctx.source_root)
 
 
 def _class_names(catalogues: tuple[Catalogue, ...]) -> frozenset[str]:
@@ -258,16 +224,6 @@ def candidates_for(  # noqa: PLR0917 - the arguments are the facts of one file a
     return found
 
 
-@dataclass(frozen=True)
-class _Loaded:
-    """One lowered file with its source lines."""
-
-    file: SourceFile
-    module: IRModule
-    lines: list[str]
-    key: str  # the lowering key: identifies this file's content for the summary cache
-
-
 class AnalyseTaintStage:
     """Taint analysis of Python, JavaScript and TypeScript projects (E17-02, E17-03)."""
 
@@ -290,31 +246,10 @@ class AnalyseTaintStage:
             ctx.artefacts.put(keys.REACHABLE, [])
             return
         catalogues = self._catalogues(ctx)
-        files = sorted(
-            (f for f in ctx.artefacts.get_list(keys.FILES, SourceFile) if f.language in LANGUAGES),
-            key=lambda f: f.path,
-        )
-        symbols = ctx.artefacts.get(keys.SYMBOLS, SymbolsArtefact)
-        ast = self._ast(ctx)
-        loaded: list[_Loaded] = []
-        unavailable: set[Language] = set()
-        for done, file in enumerate(files, start=1):
-            ctx.check_cancelled()
-            if file.path in symbols.skipped:
-                continue
-            try:
-                loaded.append(self._load(ctx, file, ast, symbols.tables.get(file.path)))
-            except LoweringUnavailable:
-                unavailable.add(file.language)
-            except Exception:  # noqa: BLE001 - a broken file must not lose the others
-                _log.warning("taint_file_failed", file=file.sha256[:16])
-                ctx.fail_item(f"file:{file.sha256[:16]}", TAINT_ERROR)
-            if done % 100 == 0:
-                ctx.emit_progress(done, len(files), "files")
-        for language in sorted(unavailable, key=lambda item: item.value):
-            _log.info("taint_language_unavailable", language=language.value)
-        candidates, coverage = self._analyse(ctx, loaded, catalogues)
-        ctx.emit_progress(len(files), len(files), "files")
+        project = load_project(ctx)
+        loaded = project.files
+        candidates, coverage = self._analyse(ctx, project, catalogues)
+        ctx.emit_progress(len(loaded), len(loaded), "files")
         ctx.artefacts.put_part(keys.CANDIDATES_RAW, self.name, candidates)
         ctx.artefacts.put(keys.TAINT_COVERAGE, coverage)
 
@@ -322,64 +257,16 @@ class AnalyseTaintStage:
         packs = self._packs if self._packs is not None else load_packs(ctx.config)
         return tuple(catalogue for pack in packs for catalogue in pack.catalogues)
 
-    def _load(
-        self,
-        ctx: RunContext,
-        file: SourceFile,
-        ast: Mapping[str, ParsedFile] | None,
-        table: SymbolTable | None,
-    ) -> "_Loaded":
-        settings = ctx.config.taint
-        lowering = get_lowering(file.language, settings)
-        parsed = parsed_file(file, ast, ctx.source_root, ctx)
-        module = lower_cached(
-            ctx.memo,
-            file.sha256,
-            parsed,
-            table if table is not None else own_table(parsed, ctx),
-            lowering,
-            settings,
-        )
-        lines = split_lines(parsed.source.expose())
-        key = cache_key(file.sha256, parsed, lowering, settings)
-        return _Loaded(file, module, lines, key)
-
     def _analyse(
-        self, ctx: RunContext, loaded: list["_Loaded"], catalogues: tuple[Catalogue, ...]
+        self, ctx: RunContext, project: LoadedProject, catalogues: tuple[Catalogue, ...]
     ) -> tuple[list[Candidate], TaintCoverage]:
         """Summaries over the whole project first, then every function with them."""
         settings = ctx.config.taint
         block = settings.unknown_callee == "block"
-        index = ProjectIndex(
-            path_aliases=load_path_aliases(
-                ctx.source_root,
-                [i.module.path for i in loaded if i.file.language is not Language.PYTHON],
-            ),
-            root_name=ctx.source_root.resolve().name,
-        )
-        for item in loaded:
-            index.add(item.module)
-        index.settle()
-        loaded = [replace(item, module=index.modules[item.module.path]) for item in loaded]
+        loaded, index = project.files, project.index
         packages = index.packages()
         own_classes = index.class_names()
-        indexed = {
-            language: Entries(catalogues, language, packages)
-            for language in {module.language for module in index.modules.values()}
-        }
-        bindings = {
-            path: Binding(
-                catalogues,
-                module.aliases,
-                module.language,
-                packages=packages,
-                internal=index.internal_names(path),
-                own_classes=own_classes,
-                narrowed=partial(index.narrowed, path),
-                entries=indexed[module.language],
-            )
-            for path, module in index.modules.items()
-        }
+        bindings = project.bindings(catalogues)
         named = {name for item in catalogues for e in item.items() for name in e.requires}
         cache = SummaryCache(
             ctx.memo,
@@ -414,7 +301,7 @@ class AnalyseTaintStage:
         entries = EntryPoints(catalogues, index, packages, summaries)
         ctx.artefacts.put(keys.REACHABLE, self._reachable(ctx, index, entries))
         lines_by_path = {item.module.path: item.lines for item in loaded}
-        found: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
+        found: list[tuple[LoadedFile, IRFunction, int, FlowWitness]] = []
         calls_blocked = 0
         for item in loaded:
             ctx.check_cancelled()
@@ -432,9 +319,11 @@ class AnalyseTaintStage:
                     calls_blocked += max(len(dropped), seen)
                 found.extend((item, function, position, flow) for flow in flows)
         kept = self._cap(found, settings.max_paths_per_sink)
+        if ctx.config.engines.native.authz:  # the next stage reads the same project
+            hand_over(ctx, project)
         candidates: list[Candidate] = []
         grouped: dict[tuple[str, int], list[FlowWitness]] = {}
-        owners: dict[tuple[str, int], tuple[_Loaded, IRFunction]] = {}
+        owners: dict[tuple[str, int], tuple[LoadedFile, IRFunction]] = {}
         for item, function, position, flow in kept:
             key = (item.module.path, position)
             grouped.setdefault(key, []).append(flow)
@@ -473,18 +362,18 @@ class AnalyseTaintStage:
 
     @staticmethod
     def _cap(
-        found: list[tuple["_Loaded", IRFunction, int, FlowWitness]], limit: int
-    ) -> list[tuple["_Loaded", IRFunction, int, FlowWitness]]:
+        found: list[tuple[LoadedFile, IRFunction, int, FlowWitness]], limit: int
+    ) -> list[tuple[LoadedFile, IRFunction, int, FlowWitness]]:
         """At most ``limit`` flows per sink occurrence across the project, the shortest first."""
         groups: dict[
-            tuple[str, int, int, str], list[tuple[_Loaded, IRFunction, int, FlowWitness]]
+            tuple[str, int, int, str], list[tuple[LoadedFile, IRFunction, int, FlowWitness]]
         ] = {}
         for entry in found:
             loc = entry[3].sink_location
             groups.setdefault(
                 (loc.path, loc.start_line, loc.start_col or 0, entry[3].sink.entry.id), []
             ).append(entry)
-        kept: list[tuple[_Loaded, IRFunction, int, FlowWitness]] = []
+        kept: list[tuple[LoadedFile, IRFunction, int, FlowWitness]] = []
         for key in sorted(groups):
             ranked = sorted(groups[key], key=lambda e: (e[3].sort_key, e[0].module.path, e[2]))
             kept.extend(ranked[:limit])
@@ -493,7 +382,7 @@ class AnalyseTaintStage:
     @staticmethod
     def _function(  # noqa: PLR0917 - one call site; a bundle type would only rename the list
         ctx: RunContext,
-        item: "_Loaded",
+        item: LoadedFile,
         function: IRFunction,
         index: int,
         binding: Binding,
@@ -535,12 +424,5 @@ class AnalyseTaintStage:
             ctx.fail_item(label, TAINT_ERROR)
         return []
 
-    @staticmethod
-    def _ast(ctx: RunContext) -> Mapping[str, ParsedFile] | None:
-        if not ctx.artefacts.has(keys.AST):
-            return None
-        try:
-            value = ctx.artefacts.get_object(keys.AST)
-        except ArtefactMissingError:
-            return None
-        return value if isinstance(value, Mapping) else None
+
+__all__ = ["LANGUAGES", "TAINT_ENGINE", "AnalyseTaintStage", "candidates_for"]

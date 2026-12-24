@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from codekavach.analysis.rules.coverage import ACCESS_CONTROL_CWES
 from codekavach.analysis.rules.dsl import RuleDef
 from codekavach.analysis.rules.loader import load_pack
 from codekavach.analysis.rules.matcher import Matcher
@@ -22,7 +23,8 @@ SAFE = ROOT / "tests" / "fixtures" / "rules" / "safe"
 LANGUAGES = {".py": Language.PYTHON, ".js": Language.JAVASCRIPT}
 TOLERANCE = 2
 
-# The rule ids that answer each planted CWE of the sample application.
+# The rule ids that answer each planted CWE of the sample application. Who may call a route is not
+# decided by a pattern: tests/integration/authz checks those two against the same manifest.
 EXPECTED = {
     89: {"python.sqli.cursor-execute-concat"},
     78: {"python.injection.subprocess-shell", "python.injection.os-command"},
@@ -31,8 +33,6 @@ EXPECTED = {
     502: {"python.deser.untrusted-load"},
     327: {"python.crypto.weak-hash"},
     329: {"python.crypto.static-iv"},
-    862: {"python.authz.route-without-auth-decorator"},
-    639: {"python.authz.object-reference-unscoped"},
     79: {"javascript.xss.response-html-from-input"},
 }
 
@@ -64,6 +64,8 @@ def test_every_planted_weakness_is_found_by_a_shipped_rule(
 ) -> None:
     missing = []
     for planted in load_manifest().planted_vulnerabilities:
+        if planted.cwe in ACCESS_CONTROL_CWES:
+            continue
         wanted = EXPECTED[planted.cwe]
         near = [
             rule
@@ -84,15 +86,6 @@ def test_no_negative_control_is_reported(hits: dict[str, list[tuple[int, str]]])
             if abs(line - control.line) <= 1
         )
     assert reported == []
-
-
-def test_the_authorisation_findings_are_hotspots(hits: dict[str, list[tuple[int, str]]]) -> None:
-    pack = load_pack(PACK_DIR)
-    kinds = {rule.id: rule.kind for rule in pack.rules}
-    for items in hits.values():
-        for _, rule in items:
-            if rule.startswith("python.authz."):
-                assert kinds[rule] == "hotspot"
 
 
 def test_a_clean_set_of_handlers_produces_no_finding() -> None:

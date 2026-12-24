@@ -34,7 +34,12 @@ LANGUAGES = {
 }
 
 
-def project_context(root: Path, files: dict[str, str], state: Path | None = None) -> RunContext:
+def project_context(
+    root: Path,
+    files: dict[str, str],
+    state: Path | None = None,
+    settings: Settings | None = None,
+) -> RunContext:
     """A context for ``files`` written under ``root``; other suffixes are written, not analysed."""
     sources = []
     for name, code in files.items():
@@ -53,7 +58,7 @@ def project_context(root: Path, files: dict[str, str], state: Path | None = None
                     encoding="utf-8",
                 )
             )
-    base = make_run_context(settings=Settings(), project_root=root)
+    base = make_run_context(settings=settings or Settings(), project_root=root)
     memo = DiskItemMemo(StateLayout(state)) if state is not None else None
     ctx = base.for_stage(STAGE, memo=memo) if memo is not None else base.for_stage(STAGE)
     ctx.artefacts.put(keys.FILES, sources)

@@ -41,6 +41,7 @@ BUILTIN_STAGES = frozenset(
         "parse",
         "analyse-rules",
         "analyse-taint",
+        "analyse-authz",
         "analyse-engines",
         "analyse-sca",
         "analyse-secrets",

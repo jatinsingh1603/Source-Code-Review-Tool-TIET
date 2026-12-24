@@ -9,6 +9,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 from codekavach.config.models.aggregate import AggregateSettings, SecretsSettings
+from codekavach.config.models.analysis import AnalysisSettings
 from codekavach.config.models.base import restricted
 from codekavach.config.models.engines import EnginesSettings
 from codekavach.config.models.eval import EvalSettings
@@ -70,6 +71,10 @@ class Settings(BaseSettings):
     )
     taint: TaintSettings = Field(
         default_factory=TaintSettings, description="Limits of the taint engine's lowering."
+    )
+    analysis: AnalysisSettings = Field(
+        default_factory=AnalysisSettings,
+        description="What the built-in analyses are told about the project.",
     )
     sca: ScaSettings = Field(
         default_factory=ScaSettings, description="Dependency analysis and its advisory mirror."

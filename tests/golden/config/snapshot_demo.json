@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "8a5721d756639f4cd33dc4a2fa755fce54391fde822a3e7374e0fd2ddb037828",
+  "fingerprint": "22bbd2c0e13d9ddd244533160a583e783bbb32d30f4594e2eae3af49eee22eaf",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -11,6 +11,12 @@
       "source": null
     },
     "aggregate.suppressions_file": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "analysis.authz.public_routes": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -35,6 +41,12 @@
       "source": null
     },
     "engines.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "engines.native.authz": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1691,12 +1703,18 @@
       "baseline_file": ".codekavach/baseline.json",
       "suppressions_file": ".codekavach/suppressions.yaml"
     },
+    "analysis": {
+      "authz": {
+        "public_routes": []
+      }
+    },
     "config_version": 1,
     "engines": {
       "allow_build": false,
       "disabled": [],
       "enabled": [],
       "native": {
+        "authz": true,
         "iac": true,
         "rules": true,
         "sca": true,

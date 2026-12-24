@@ -78,6 +78,7 @@ STAGE_LABELS: Final = {
     "ingest": "Ingesting files",
     "parse": "Parsing code",
     "analyse-secrets": "Scanning for secrets",  # pragma: allowlist secret
+    "analyse-authz": "Checking who may call each route",
     "analyse-iac": "Checking infrastructure as code",
     "analyse-sca": "Checking dependencies against OSV",
     "analyse-engines": "Running external engines",

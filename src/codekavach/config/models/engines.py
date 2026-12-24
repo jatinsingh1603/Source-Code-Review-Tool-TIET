@@ -63,6 +63,11 @@ class NativeEngines(SectionModel):
     taint: bool = Field(
         default=True, description="Native taint analysis.", json_schema_extra=restricted()
     )
+    authz: bool = Field(
+        default=True,
+        description="Native access-control analysis: routes, guards and owner checks.",
+        json_schema_extra=restricted(),
+    )
     secrets: bool = Field(
         default=True, description="Native secret detection.", json_schema_extra=restricted()
     )

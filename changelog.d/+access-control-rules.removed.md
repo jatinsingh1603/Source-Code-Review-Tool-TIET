@@ -1,0 +1,1 @@
+The rules `py.missing-authorization`, `js.missing-authorization`, `py.insecure-direct-object-reference` and `js.insecure-direct-object-reference` and the three authorisation hotspot rules are replaced by the `authz.*` rules of the access-control analysis. A baseline or suppression that names an old rule no longer matches.

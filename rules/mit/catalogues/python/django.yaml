@@ -69,6 +69,7 @@ entry_points:
         - ReadOnlyModelViewSet
     requires: [django, rest_framework]
     seeds: {attributes: [kwargs, args]}
+  - {id: python.django.router-register, type: http_handler, pattern: "$ROUTER.register($P, $H, ...)", requires: [rest_framework], seeds: {params: after_first, object: request}}
   - {id: python.django.api-view, type: http_handler, pattern: "@api_view(...)\ndef $F(request, ...): ...", requires: [django, rest_framework], seeds: {params: after_first, object: request}}
   - {id: python.django.action, type: http_handler, pattern: "@action(...)\ndef $F(self, request, ...): ...", requires: [django, rest_framework], seeds: {params: after_first, object: request}}
 sources:

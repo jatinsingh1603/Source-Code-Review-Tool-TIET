@@ -70,6 +70,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0025](0025-a-diff-scan-never-stands-for-the-project.md) | A diff scan never stands for the project | Proposed | 2026-12-24 | | #272 |
 | [0026](0026-business-words-are-mined-and-hidden.md) | Business words are mined from the code and hidden without being listed | Proposed | 2026-12-24 | | #253 |
 | [0027](0027-imported-sarif-belongs-to-the-project.md) | An imported SARIF log belongs to the project | Proposed | 2026-12-24 | | #272 |
+| [0028](0028-access-control-is-analysed-on-its-own.md) | Who may call a route is decided from the guards of the whole project | Proposed | 2026-12-24 | | #235 |
 
 ### Amendment records
 

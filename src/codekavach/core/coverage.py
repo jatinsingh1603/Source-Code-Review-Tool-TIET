@@ -41,6 +41,7 @@ NARROWED: Final[Mapping[str, str]] = MappingProxyType(
 )
 _NATIVE: Final = (
     ("rules", "pattern rules"),
+    ("authz", "access-control analysis"),
     ("secrets", "secret detection"),
     ("sca", "dependency analysis"),
     ("iac", "infrastructure-as-code checks"),

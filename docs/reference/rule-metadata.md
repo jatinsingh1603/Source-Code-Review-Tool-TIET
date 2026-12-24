@@ -105,9 +105,9 @@ The ``pack.yaml`` file of a pack.
 
 A ``catalogues/<language>/<framework>.yaml`` file.
 
-Entries are listed under ``entry_points``, ``sources``, ``sinks`` and ``sanitisers``; the
-older flat ``entries`` list with an explicit ``kind`` is accepted too. :meth:`items` returns
-every entry with its ``kind`` filled in.
+Entries are listed under ``entry_points``, ``sources``, ``sinks``, ``sanitisers``, ``guards``
+and ``principals``; the older flat ``entries`` list with an explicit ``kind`` is accepted too.
+:meth:`items` returns every entry with its ``kind`` filled in.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -118,6 +118,8 @@ every entry with its ``kind`` filled in.
 | `sources` | `tuple[CatalogueEntry, ...]` | no | Symbols that return untrusted data. |
 | `sinks` | `tuple[CatalogueEntry, ...]` | no | Symbols that are dangerous with untrusted data. |
 | `sanitisers` | `tuple[CatalogueEntry, ...]` | no | Symbols that neutralise data, with the contexts they cover. |
+| `guards` | `tuple[CatalogueEntry, ...]` | no | What a library offers to turn a request away; `type` is `identity`, `role`, `signature` or `open`. |
+| `principals` | `tuple[CatalogueEntry, ...]` | no | Where a framework keeps who is calling, such as `req.user`. |
 | `entries` | `tuple[CatalogueEntry, ...]` | no | Flat list of entries that each give their own `kind`. |
 
 ## CatalogueEntry
@@ -151,11 +153,16 @@ An entry whose last but one segment is a class also matches a call of that metho
 whose type is not known. With ``needs_type`` it does not, which suits a static method
 (``Files.delete``) and a method name that many classes have.
 
+A guard is a decorator, dependency, middleware, base class or call of a library that turns a
+request away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who
+is calling: ``req.user``, with the ``seeds.object`` name of the request, or an imported name
+such as ``flask_login.current_user``.
+
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `id` | `str` | yes | Entry id, referenced from rules and taint specs. |
-| `kind` | `CatalogueKind | None` | no | `entry_point`, `source`, `sink` or `sanitiser`; set by the section the entry is listed in. |
-| `type` | `str` | no | What kind of source or entry point, such as `http_param`. |
+| `kind` | `CatalogueKind | None` | no | `entry_point`, `source`, `sink`, `sanitiser`, `guard` or `principal`; set by the section the entry is listed in. |
+| `type` | `str` | no | What kind of source, entry point or guard, such as `http_param` or `identity`. |
 | `symbol` | `str | None` | no | Fully qualified dotted name, matched against the imports of the file. |
 | `pattern` | `str | None` | no | Code pattern that identifies the entry; use instead of `symbol`. |
 | `arg` | `int | None` | no | Index of the dangerous argument of a sink. |

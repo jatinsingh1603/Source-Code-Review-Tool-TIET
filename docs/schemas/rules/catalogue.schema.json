@@ -2,7 +2,7 @@
   "$defs": {
     "CatalogueEntry": {
       "additionalProperties": false,
-      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.\n\n``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``\nlimits an entry to projects that import one of the listed packages. The taint engine reads both,\nand ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may\ngive ``seeds.object`` too.\n\nA sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,\n``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and\n``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code\n(``$where``), so being text does not make it harmless. With ``text_only`` an object literal is\nharmless as a whole, because the library binds its values, and only text is dangerous\n(``where(\"a = \" + x)`` and not ``where({a: x})``). A sanitiser with ``binds`` is a method\nthat passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only\nthat argument. The\n``covers`` of a source are the contexts in which the value is harmless as it arrives. The symbol\nof a source may end in ``.*``: every member of an object of that class but the ``skip_keys``\n(``$request->name`` of Laravel). That of a sanitiser may too: every method of the class, such as\none that gives rows of the database.\n\nAn entry whose last but one segment is a class also matches a call of that method on an object\nwhose type is not known. With ``needs_type`` it does not, which suits a static method\n(``Files.delete``) and a method name that many classes have.",
+      "description": "One entry point, source, sink or sanitiser, referred to by id from rules and taint specs.\n\nAn entry names code either by ``symbol`` (a fully qualified dotted name, matched against the\nimports of the file) or by a ``pattern`` (a rule pattern). ``context`` is the output context\nof a sink and ``covers`` the contexts a sanitiser is adequate for; both draw on ``CONTEXTS``.\n``kind`` is taken from the section of the catalogue file the entry is listed in.\n\n``names`` limits a metavariable of an entry-point pattern to the listed names and ``requires``\nlimits an entry to projects that import one of the listed packages. The taint engine reads both,\nand ``seeds`` for the parameters of an entry point; a source that is a decorated parameter may\ngive ``seeds.object`` too.\n\nA sink may say more exactly where its dangerous text is: ``kwargs`` names keyword arguments,\n``keys`` the only keys of an object argument that count (``{text: ..., values: ...}``) and\n``skip_keys`` the keys below which nothing counts. ``text_keys`` are keys whose value is code\n(``$where``), so being text does not make it harmless. With ``text_only`` an object literal is\nharmless as a whole, because the library binds its values, and only text is dangerous\n(``where(\"a = \" + x)`` and not ``where({a: x})``). A sanitiser with ``binds`` is a method\nthat passes its arguments, not its receiver, to the driver as bound values; with ``arg``, only\nthat argument. The\n``covers`` of a source are the contexts in which the value is harmless as it arrives. The symbol\nof a source may end in ``.*``: every member of an object of that class but the ``skip_keys``\n(``$request->name`` of Laravel). That of a sanitiser may too: every method of the class, such as\none that gives rows of the database.\n\nAn entry whose last but one segment is a class also matches a call of that method on an object\nwhose type is not known. With ``needs_type`` it does not, which suits a static method\n(``Files.delete``) and a method name that many classes have.\n\nA guard is a decorator, dependency, middleware, base class or call of a library that turns a\nrequest away; its ``type`` is one of ``GUARD_TYPES``. A principal is where a framework keeps who\nis calling: ``req.user``, with the ``seeds.object`` name of the request, or an imported name\nsuch as ``flask_login.current_user``.",
       "properties": {
         "arg": {
           "anyOf": [
@@ -190,7 +190,9 @@
         "entry_point",
         "source",
         "sink",
-        "sanitiser"
+        "sanitiser",
+        "guard",
+        "principal"
       ],
       "title": "CatalogueKind",
       "type": "string"
@@ -295,7 +297,7 @@
   "$id": "urn:codekavach:schema:rules-catalogue:1",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "A ``catalogues/<language>/<framework>.yaml`` file.\n\nEntries are listed under ``entry_points``, ``sources``, ``sinks`` and ``sanitisers``; the\nolder flat ``entries`` list with an explicit ``kind`` is accepted too. :meth:`items` returns\nevery entry with its ``kind`` filled in.",
+  "description": "A ``catalogues/<language>/<framework>.yaml`` file.\n\nEntries are listed under ``entry_points``, ``sources``, ``sinks``, ``sanitisers``, ``guards``\nand ``principals``; the older flat ``entries`` list with an explicit ``kind`` is accepted too.\n:meth:`items` returns every entry with its ``kind`` filled in.",
   "properties": {
     "entries": {
       "default": [],
@@ -320,6 +322,15 @@
       "title": "Framework",
       "type": "string"
     },
+    "guards": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CatalogueEntry"
+      },
+      "maxItems": 500,
+      "title": "Guards",
+      "type": "array"
+    },
     "id": {
       "anyOf": [
         {
@@ -338,6 +349,15 @@
       "maxLength": 32,
       "title": "Language",
       "type": "string"
+    },
+    "principals": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CatalogueEntry"
+      },
+      "maxItems": 500,
+      "title": "Principals",
+      "type": "array"
     },
     "sanitisers": {
       "default": [],

@@ -1,104 +1,100 @@
-"""Route recognition shared by the authorisation and object-reference matchers.
+"""What a route text says: its parameters, and whether anybody has to be able to reach it.
 
-Owning epic: E13. MVP; extended by E16.
-
-A Python route is a function decorated with ``@app.route("/path")`` or ``@router.get("/path")``
-(Flask, FastAPI, Blueprint); a JavaScript route is a call such as ``router.get("/path", ...)``
-(Express, Koa router). The path is what tells an account-scoped route from ``/health`` or
-``/login``: a route is *account-scoped* when its path names accounts, customers, loans, transfers,
-statements, payments, beneficiaries or cards.
+Owning epic: E13; since E17 the routes themselves are found by ``analysis.taint.frameworks`` and
+``analysis.authz.extract``, so that the project has one recogniser of routes. A route is public by
+its text when it is where a caller without a session begins (a sign-in, a password reset) or when it
+says whether the service is up and changes nothing. The operator lists others in
+``analysis.authz.public_routes``.
 """
 
 import re
-from dataclasses import dataclass
+from collections.abc import Sequence
+from fnmatch import fnmatchcase
 from typing import Final
 
-from tree_sitter import Node
-
-from codekavach.analysis.rules.syntax import (
-    CALL_TYPES,
-    call_arguments,
-    callee_name,
-    is_static_string,
-    last_segment,
-    static_text,
-    text_of,
+PATH_PARAMETER: Final = re.compile(
+    r"<(?:[A-Za-z_]\w*(?:\([^()<>]{0,200}\))?:)?(\w+)>"
+    r"|\{(\w+)(?::[^{}]{0,200})?\}"
+    r"|\(\?P<(\w+)>"
+    r"|(?<![(?]):([A-Za-z_]\w*)"
 )
-
-HTTP_VERBS: Final = frozenset(
-    {"get", "post", "put", "patch", "delete", "route", "api_route", "all"}
+MAX_ROUTE: Final = 2048
+_WORD: Final = re.compile(r"[a-z]+|\d+")
+_VERSION: Final = re.compile(r"v\d+(\.\d+)?|api|rest|public")
+SIGN_IN: Final = frozenset(
+    {"login", "logon", "signin", "logout", "signout", "signup", "sso", "saml", "oauth", "oauth2",
+     "oidc", "openid"}
+)  # fmt: skip
+"""Words that name a sign-in wherever they stand."""
+ACCOUNT_STEPS: Final = frozenset(
+    {"register", "token", "tokens", "refresh", "forgot", "forgotten", "reset", "password", "verify",
+     "confirm", "activate", "callback", "session", "sessions", "authorize", "authenticate", "auth",
+     "otp", "code", "mfa", "2", "fa"}
+)  # fmt: skip
+"""Words that name one only next to another word of a sign-in: ``/auth/callback`` is one, and
+``/payments/callback`` is not."""
+ACCOUNT_CONTEXT: Final = frozenset(
+    {"auth", "account", "accounts", "user", "users", "identity", "email", "password", "session"}
 )
-ACCOUNT_SCOPED: Final = re.compile(
-    r"account|customer|loan|transfer|statement|payment|beneficiar|card|deposit", re.IGNORECASE
-)
-PATH_PARAMETER: Final = re.compile(r"<(?:[A-Za-z_]+:)?(\w+)>|\{(\w+)\}|:(\w+)")
+PROOF: Final = frozenset({"token", "code", "hash", "otp", "secret", "signature", "uid", "uidb64"})
+"""What a link in a mail carries: ``/reset/:token`` is a step of a sign-in, ``/tokens/:id`` not."""
+HEALTH: Final = frozenset(
+    {"health", "healthz", "healthcheck", "livez", "live", "liveness", "readyz", "ready",
+     "readiness", "ping", "version", "metrics", "favicon", "robots", "openapi", "swagger", "csrf"}
+)  # fmt: skip
 
 
-@dataclass(frozen=True, slots=True)
-class Route:
-    """A recognised route: its path and the node of the call that declares it."""
-
-    path: str
-    declaration: Node
-
-    @property
-    def parameters(self) -> frozenset[str]:
-        """The names in the path: ``<id>``, ``<int:id>``, ``{id}`` or ``:id``."""
-        return frozenset(
-            name for match in PATH_PARAMETER.finditer(self.path) for name in match.groups() if name
-        )
-
-    @property
-    def is_account_scoped(self) -> bool:
-        """Whether the path names something a caller must be authorised to touch."""
-        return ACCOUNT_SCOPED.search(self.path) is not None
+def parameters_of(route: str) -> tuple[str, ...]:
+    """The names in a route text: ``<id>``, ``<int:id>``, ``{id}``, ``(?P<id>...)`` or ``:id``."""
+    found = (name for m in PATH_PARAMETER.finditer(route[:MAX_ROUTE]) for name in m.groups())
+    return tuple(dict.fromkeys(name for name in found if name))
 
 
-def route_of_call(call: Node) -> Route | None:
-    """The route ``call`` declares (``app.route("/x")``, ``router.get("/x", h)``), or ``None``."""
-    if call.type not in CALL_TYPES:
+def joined(*parts: str) -> str:
+    """Route texts one after the other, with one slash and no anchors between them."""
+    plain = (part.strip("/").removeprefix("^").removesuffix("$").strip("/") for part in parts)
+    return f"/{'/'.join(part for part in plain if part)}"[:MAX_ROUTE]
+
+
+def _words(segment: str) -> set[str]:
+    named = re.sub(r"sign[-_](in|out|up)", r"sign\1", segment)
+    named = re.sub(r"log[-_](in|out|on)", r"log\1", named)
+    return set(_WORD.findall(named))
+
+
+def public_reason(route: str, *, changes_state: bool) -> str | None:
+    """Why anybody may have to reach ``route``, or ``None`` when nothing says so."""
+    text = PATH_PARAMETER.sub("", route.lower())
+    segments = [part for part in re.split(r"[/^$.]+", text) if part]
+    if not segments:
         return None
-    name = callee_name(call)
-    if name is None or "." not in name or last_segment(name).lower() not in HTTP_VERBS:
-        return None
-    arguments, _ = call_arguments(call)
-    if not arguments or not is_static_string(arguments[0]):
-        return None
-    path = static_text(arguments[0])
-    return Route(path, call) if path.startswith("/") else None
-
-
-def _declares_route(expression: Node) -> bool:
-    return route_of_call(expression) is not None
-
-
-def python_route(function_definition: Node) -> Route | None:
-    """The route a decorated Python function serves, or ``None``."""
-    parent = function_definition.parent
-    if parent is None or parent.type != "decorated_definition":
-        return None
-    for decorator in parent.named_children:
-        if decorator.type != "decorator":
-            continue
-        expression = decorator.named_children[0] if decorator.named_children else None
-        route = route_of_call(expression) if expression is not None else None
-        if route is not None:
-            return route
+    last = _words(segments[-1])
+    if last & SIGN_IN or (len(segments) > 1 and _words(segments[-2]) & SIGN_IN):
+        return "sign-in"
+    if last == {"callback"} and "auth" in segments[:-1]:  # /auth/google/callback
+        return "sign-in"
+    named = {word for name in parameters_of(route) for word in _words(name.lower())}
+    if named and not named & PROOF:
+        last = set()
+    if last and last <= ACCOUNT_STEPS | ACCOUNT_CONTEXT and last & ACCOUNT_STEPS:
+        before = [part for part in segments[:-1] if not _VERSION.fullmatch(part)]
+        near = _words(before[-1]) if before else set()
+        if not before or near & ACCOUNT_CONTEXT or len(last) > 1:
+            return "sign-in"
+    if not changes_state and any(_words(part) & HEALTH for part in segments[-2:]):
+        return "health"
     return None
 
 
-def decorator_text(function_definition: Node) -> str:
-    """The text of every decorator except the route declaration itself."""
-    parent = function_definition.parent
-    if parent is None or parent.type != "decorated_definition":
-        return ""
-    texts: list[str] = []
-    for decorator in parent.named_children:
-        expression = decorator.named_children[0] if decorator.named_children else None
-        if (
-            decorator.type == "decorator"
-            and expression is not None
-            and not _declares_route(expression)
-        ):
-            texts.append(text_of(expression))
-    return "\n".join(texts)
+def listed(method: str, route: str, patterns: Sequence[str]) -> bool:
+    """Whether a pattern of the operator covers the route: ``/rates``, ``GET /catalogue/*``."""
+    for pattern in patterns:
+        verb, blank, text = pattern.partition(" ")
+        if blank and verb.isupper():
+            if verb != method:
+                continue
+        else:
+            text = pattern
+        if fnmatchcase(route, text.strip()):
+            return True
+    return False

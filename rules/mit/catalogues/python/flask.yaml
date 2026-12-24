@@ -11,6 +11,7 @@ entry_points:
     requires: [flask]
     seeds: {params: path}
   - {id: python.flask.add-url-rule, type: http_handler, pattern: "$APP.add_url_rule($P, ..., $H)", seeds: {params: path}}
+  - {id: python.flask.add-resource, type: http_handler, pattern: "$API.add_resource($H, $P, ...)", requires: [flask_restful, flask_restx, flask_restplus]}
   - id: python.flask.method-view
     type: http_handler
     pattern: "class $C($BASE):\n    def $VERB(self, ...): ..."

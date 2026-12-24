@@ -218,6 +218,7 @@ class ProjectIndex:
     _named_classes: dict[tuple[str, str], list[FunctionKey]] = field(default_factory=dict)
     _narrowed: dict[FunctionKey, frozenset[str]] = field(default_factory=dict)
     _settled_names: dict[FunctionKey, frozenset[str]] = field(default_factory=dict)
+    _packages_of: dict[str, frozenset[str]] = field(default_factory=dict)
     _nesting: int = 0
 
     def add(self, module: IRModule) -> None:
@@ -1123,6 +1124,51 @@ class ProjectIndex:
         """The simple names of the classes the project defines in languages with packages."""
         return frozenset(name for _, name in self._named_classes)
 
+    def imported_values(self, name: str, path: str) -> list[tuple[str, Parts]]:
+        """Where the value that an import of ``path`` binds to ``name`` can be defined.
+
+        Each is a file and the name there, which is empty for a whole Python module. Unlike
+        ``resolve`` this also answers for a variable, such as a router another file creates.
+        """
+        item = self._imports[path].get(name)
+        if item is not None:
+            return self._import_sites(item, path)
+        return [
+            (where, (*parts, name)[-1:] if self.modules[path].language == "python" else parts)
+            for star in self._stars[path]
+            if star.bound is None
+            for where, parts in self._import_sites(star.model_copy(update={"member": name}), path)
+        ]
+
+    def module_value(
+        self, specifier: str, path: str, member: str | None = None
+    ) -> list[tuple[str, Parts]]:
+        """The same for ``require(specifier)`` and for ``member`` of a dotted Python module."""
+        return self._import_sites(IRImport(module=specifier, member=member), path)
+
+    def _import_sites(self, item: IRImport, path: str) -> list[tuple[str, Parts]]:
+        member = () if item.member in (None, "*") else (str(item.member),)
+        if self.modules[path].language != "python":
+            target = self.js_module(item.module, path)
+            if target is None:
+                return []
+            default = (*EXPORTS, "default")
+            if member in {(), ("default",)}:
+                return [(target, option) for option in (default, EXPORTS)]
+            return [(target, (*option, *member)) for option in (EXPORTS, default)]
+        level = len(item.module) - len(item.module.lstrip("."))
+        names = tuple(name for name in item.module[level:].split(".") if name)
+        wanted = (*names, *member)
+        return [
+            (found, wanted[split:])
+            for split in range(len(wanted), len(names) - 1, -1)
+            for found in self._python_files(wanted[:split], level, path)
+        ]
+
+    def binding(self, name: str, path: str) -> Parts | None:
+        """The name of ``path`` that the exported or renamed ``name`` stands for."""
+        return names_in(self._bindings[path].get(name, ""))
+
     def _python_files(self, names: Parts, level: int, caller: str) -> list[str]:
         """The files a module name can mean, the likeliest first."""
         if level:
@@ -1227,7 +1273,13 @@ class ProjectIndex:
         return frozenset().union(*map(self.packages_of, self.modules))
 
     def packages_of(self, path: str) -> frozenset[str]:
-        """The packages the file ``path`` imports by name."""
+        """The packages the file ``path`` imports by name, read once and then remembered."""
+        known = self._packages_of.get(path)
+        if known is None:
+            known = self._packages_of[path] = self._read_packages(path)
+        return known
+
+    def _read_packages(self, path: str) -> frozenset[str]:
         module = self.modules[path]
         python = module.language == "python"
         names = [item.module for item in module.imports]

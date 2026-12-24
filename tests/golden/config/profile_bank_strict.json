@@ -3,12 +3,18 @@
     "baseline_file": ".codekavach/baseline.json",
     "suppressions_file": ".codekavach/suppressions.yaml"
   },
+  "analysis": {
+    "authz": {
+      "public_routes": []
+    }
+  },
   "config_version": 1,
   "engines": {
     "allow_build": false,
     "disabled": [],
     "enabled": [],
     "native": {
+      "authz": true,
       "iac": true,
       "rules": true,
       "sca": true,
