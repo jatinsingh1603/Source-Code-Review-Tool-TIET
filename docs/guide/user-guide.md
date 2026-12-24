@@ -6,31 +6,27 @@ CodeKavach reviews source code for security problems with the help of a large la
 
 ## 1. Install
 
-You need one of two things.
-
-**Docker (recommended for the dashboard).** Docker with the compose plugin and git.
+You need git, and either Docker with the compose plugin or a machine on which the script may install [uv](https://docs.astral.sh/uv/) in your home directory.
 
 ```console
 $ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
 $ cd codekavach
-$ cp .env.example .env
-$ docker compose up -d --build
-$ docker compose ps             # wait for (healthy)
-$ docker compose logs codekavach   # shows the first password of admin, once
+$ ./setup.sh          # Windows: .\setup.ps1
 ```
 
-Open <http://127.0.0.1:8080> and log in as `admin` with the password from the log, or the one you put in `.env` as `CODEKAVACH_ADMIN_PASSWORD`. You choose a new password at once; see [First sign-in](deploy.md#first-sign-in). Later you can sign in with your user name or your e-mail address.
+The script starts the server and prints the address of the dashboard and the first password. Open the address and sign in as `admin` with that password. You choose a new password at once; see [First sign-in](deploy.md#first-sign-in). Later you can sign in with your user name or your e-mail address.
 
-**uv (command line, or the server from a checkout).** [uv](https://docs.astral.sh/uv/) installs Python 3.12 for you.
+`./setup.sh --check` tests the installation, `--stop` stops the server and `--help` lists every option; [Installation](install.md) explains them and the manual steps.
+
+**The command line alone.** [uv](https://docs.astral.sh/uv/) installs Python 3.12 for you.
 
 ```console
 $ uv sync --all-extras
 $ uv run codekavach --version
 $ uv run codekavach doctor              # checks your setup, prints what to fix
-$ uv run codekavach serve --host 127.0.0.1 --port 8080   # dashboard and API
 ```
 
-Longer instructions, including the air-gapped bundle, are in [Installation](install.md) and [Deployment](deploy.md).
+The air-gapped bundle and the deployment on a server are in [Installation](install.md) and [Deployment](deploy.md).
 
 ## 2. Your first scan, offline
 
@@ -132,7 +128,7 @@ The exit code of `scan` reflects the `fail_on` severity gate, which makes it usa
 
 | Symptom | What to do |
 |---------|------------|
-| Dashboard does not load | `docker compose ps` should say `(healthy)`; read `docker compose logs codekavach`. |
+| Dashboard does not load | Run `./setup.sh --status` and `./setup.sh --check`. With Docker, `docker compose ps` should say `(healthy)`; read `docker compose logs codekavach`. More in [Installation](install.md#troubleshooting). |
 | Provider **Test** fails | Check the key variable is set in `.env` and the container was recreated (`docker compose up -d`). Use `mock` meanwhile. |
 | Scan finishes with 0 payloads sent | The scan ran with **Send** off, or the egress guard blocked the payloads; see the Privacy Centre for the blocked count and reason. |
 | A payload is blocked | A recorded secret, listed domain term or original identifier was found in it. This is the guard working. Raise the level or add the path to `never-send`. |

@@ -11,6 +11,17 @@ Privacy here is measured, not promised. Every request that leaves the machine pa
 you pick, from L0 (nothing leaves) to L4 (only abstract facts), decides what may be sent. What the
 tool still cannot protect is written down in [known limits](about/known-limits.md).
 
+## Set it up
+
+```console
+$ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
+$ cd codekavach
+$ ./setup.sh          # Windows: .\setup.ps1
+```
+
+The script starts the dashboard on this machine and prints its address and the first password. What
+it needs and does is in [Installation](guide/install.md).
+
 ## Where to start
 
 | You are | Start with |

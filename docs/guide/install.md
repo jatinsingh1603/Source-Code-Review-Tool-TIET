@@ -2,7 +2,43 @@
 
 Owning epic: E39 (issues E39-01, E39-02). Deploying the dashboard on a server or a cluster: [`deploy.md`](deploy.md).
 
-Three ways in, from the least to the most set-up:
+## One command
+
+```console
+$ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
+$ cd codekavach
+$ ./setup.sh                   # Linux, macOS and WSL
+PS> .\setup.ps1                # Windows, in PowerShell
+```
+
+The script starts the dashboard on `http://127.0.0.1:8080` (the next free port when 8080 is taken) and prints the address and the first password of `admin`. You choose your own password at the first sign-in ([First sign-in](deploy.md#first-sign-in)). It needs no administrator rights.
+
+- With Docker running and Compose v2 present it builds the image and starts the container. `--pull` takes the published image instead, once a release has been published.
+- Without Docker, or with `--local`, it runs from the checkout. It needs [uv](https://docs.astral.sh/uv/), which it offers to install in your home directory, and Node 20 or newer to build the web pages. Without Node the server runs with the REST API only.
+
+Run it again after `git pull` to update: it keeps the mode, port, settings and data, and restarts the server only when the version or a setting changed.
+
+| `setup.sh` | `setup.ps1` | What it does |
+|------------|-------------|--------------|
+| `--docker`, `--local` | `-Docker`, `-Local` | Choose the mode |
+| `--port N` | `-Port N` | Port of the dashboard; refused when it is in use |
+| `--sample` | `-Sample` | Add the bundled KavachBank sample project |
+| `--api-key-file FILE` | `-ApiKeyFile FILE` | Store the AgentRouter key from the first line of a file |
+| `--data-dir DIR` | `-DataDir DIR` | Local mode: where the data lives |
+| `--project-name NAME` | `-ProjectName NAME` | Docker mode: Compose project name, for a second installation |
+| `--check` | `-Check` | Run `codekavach doctor`, an offline self-test and a request to the server |
+| `--status`, `--stop` | `-Status`, `-Stop` | Say where the server runs; stop it and keep the data |
+| `--uninstall` | `-Uninstall` | Remove it. The data goes only when you say so, or with `--purge` |
+
+`--help` lists every option. A key or password is refused as an argument, because other users could read it in the process list. Settings and the key are kept in `.env` (Docker) or in `setup.env` in the data directory (local), which only your user can read.
+
+The local data directory is `~/.local/share/codekavach` on Linux, `~/Library/Application Support/codekavach` on macOS and `%LOCALAPPDATA%\codekavach` on Windows. Where the machine has no usable keyring, local mode also writes a passphrase for the pseudonym vault of the command line, and a `config.toml` that names it when you have none; `--uninstall --purge` removes both.
+
+If Windows refuses to run the script, start it with `powershell -ExecutionPolicy Bypass -File .\setup.ps1`.
+
+## Other ways
+
+The rest of this page has the steps behind the script and the installation without a network:
 
 | Way | You need | You get |
 |-----|----------|---------|
@@ -10,9 +46,9 @@ Three ways in, from the least to the most set-up:
 | From a checkout with uv | Python 3.12 or 3.13, [uv](https://docs.astral.sh/uv/), git | The CLI; `codekavach serve` for the dashboard |
 | Air-gapped bundle | Docker, or Python 3.12, on a machine with no network | Either of the above, installed from local files only |
 
-Supported platforms: Linux (x86-64 and arm64) and macOS. Windows through WSL 2 or Docker Desktop.
+Supported platforms: Linux (x86-64 and arm64) and macOS, and Windows through Docker Desktop or WSL 2. `setup.ps1` also has a local mode for Windows itself. It is tested in PowerShell 7 on Linux, and the test suite of the product does not run on Windows, so prefer Docker Desktop or WSL 2 there.
 
-## Docker Compose (recommended for the dashboard)
+## Docker Compose by hand
 
 ```console
 $ git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
@@ -65,6 +101,21 @@ it). Without them the scan still runs; the coverage notes say which code went un
 | SpotBugs + FindSecBugs | SpotBugs 4.8 with `findsecbugs-plugin*.jar` in its `plugin` folder | compiled classes or jars in the tree | bytecode-level Java and Kotlin checks |
 | .NET analysers | the .NET 8 SDK | `dotnet restore` (the sandbox has no network) | CA2100, CA3xxx and CA5xxx findings in C# |
 | Security Code Scan | `dotnet tool install --global security-scan` | `dotnet restore` | a cross-check only; unmaintained since 2022 |
+
+## Troubleshooting
+
+| Symptom | What to do |
+|---------|------------|
+| `port ... is in use by another program` | Choose another one with `--port`, or leave the option out: the script then takes the next free port. |
+| The image build or `uv sync` cannot reach the network | Behind a proxy, set `HTTPS_PROXY` before you run the script (local mode), `npm config set proxy http://HOST:PORT` for the web pages, and the [proxy settings of Docker](https://docs.docker.com/engine/cli/proxy/) for the build. |
+| `npm error Exit handler never called` in the image build | Docker's build network stalls npm on some hosts. Build with `docker build --network host -f deploy/docker/Dockerfile.server -t codekavach:local .`, then `docker compose up -d --no-build`. |
+| `could not pull` with `--pull` | No release has been published yet, or the network is down. Leave `--pull` out to build the image from the checkout. |
+| The dashboard address shows no web pages | Local mode was set up without Node 20. Install it and run the script again. |
+| PDF reports are missing | Install Pango ([table above](#from-a-checkout-with-uv)). On Windows see the [WeasyPrint instructions](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html#windows); the Docker image has everything. |
+| The first password is lost | Docker: `docker compose exec codekavach codekavach admin reset-password`. Local: the script prints the command when you run it again. |
+| `a Compose project named ... belongs to another folder` | Another checkout runs under that name. Give this one its own with `--project-name`. |
+| `CODEKAVACH_ADMIN_PASSWORD ... needs at least 10 characters` | Choose a longer one in the file named, or leave it empty and the server makes one. |
+| Anything else | `./setup.sh --check` names the failing part. The server log is `docker compose logs codekavach`, or `server.log` in the local data directory. |
 
 ## Using a real model
 

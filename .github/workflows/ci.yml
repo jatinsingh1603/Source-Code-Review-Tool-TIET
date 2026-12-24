@@ -391,6 +391,49 @@ jobs:
           CODEKAVACH_IMAGE: codekavach:ci-smoke
         run: deploy/docker/compose-smoke.sh
 
+  setup-scripts:
+    # The first command of a new user, on a clean runner and with the real tools (issue #11):
+    # set-up, health checks and self-test, stop, removal. tests/integration/test_setup_scripts.py
+    # covers the paths between them with stand-ins. setup.ps1 runs in PowerShell 7 on Linux here:
+    # nothing in this job says how it behaves on Windows.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+      - name: setup.sh, local mode
+        run: |
+          ./setup.sh --local --yes --sample
+          ./setup.sh --yes | tee second.txt
+          grep -q "already running with this version" second.txt
+          ./setup.sh --check
+          ./setup.sh --stop
+          ./setup.sh --local --uninstall --purge --yes
+          test ! -e "$HOME/.local/share/codekavach"
+      - name: setup.ps1, local mode (PowerShell 7 on Linux)
+        shell: pwsh
+        run: |
+          ./setup.ps1 -Local -Yes -Port 8090
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./setup.ps1 -Check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          ./setup.ps1 -Local -Uninstall -Purge -Yes
+      - name: setup.sh, Docker mode
+        run: |
+          ./setup.sh --docker --yes
+          test "$(stat -c %a .env)" = 600
+          ./setup.sh --check
+          ./setup.sh --uninstall --purge --yes
+          test ! -e .env
+
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -606,7 +649,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, build, licences, demo, detector-eval, provider-conformance, docs, airgapped]
+    needs: [lint, typecheck, contracts, hooks, commits, test, perf, privacy-suite, hostile, fuzz, ui, docker, setup-scripts, build, licences, demo, detector-eval, provider-conformance, docs, airgapped]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

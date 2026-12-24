@@ -18,24 +18,26 @@ CodeKavach finds vulnerabilities in source code with deterministic engines, lets
 
 ## Quickstart
 
-**With Docker** (dashboard, REST API and CLI in one container; needs Docker with the compose plugin):
+One command sets up the dashboard, the REST API and the CLI, starts the server and prints the address and the first password:
 
 ```bash
-cp .env.example .env          # add CODEKAVACH_AGENTROUTER_API_KEY for a real model
-docker compose up -d --build  # then open http://127.0.0.1:8080 and log in as admin
-docker compose logs codekavach  # shows the first password of admin once; you choose your own at sign-in
+git clone https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git codekavach
+cd codekavach
+./setup.sh                    # Linux, macOS, WSL
+.\setup.ps1                   # Windows (PowerShell)
 ```
 
-**With uv** (CLI, or the server from a checkout; uv installs Python 3.12 if needed):
+It uses Docker when Docker is running, and otherwise sets up a local installation with [uv](https://docs.astral.sh/uv/) (and Node 20 for the web pages). `./setup.sh --check` tests the installation, `--stop` stops it, `--help` lists the rest. Run it again after `git pull` to update. The manual steps, the options and the troubleshooting table are in [Installation](docs/guide/install.md).
+
+**The CLI alone**, with uv (which installs Python 3.12 if needed):
 
 ```bash
 uv sync --all-extras
 uv run codekavach demo --out demo-out                      # offline, mock provider, writes an HTML and PDF report
 uv run codekavach scan PATH --provider mock                    # scan your own project in the terminal
-uv run codekavach serve --host 127.0.0.1 --port 8080       # dashboard at http://127.0.0.1:8080
 ```
 
-The sample project **KavachBank (sample)** is ready to scan in the dashboard. Without a key, scan with the `mock` or `replay` provider; nothing leaves the machine. With a key: `uv run codekavach scan PATH --provider agentrouter --accept-egress`. AgentRouter is a gateway: it receives every payload in addition to the vendor of the model, and its terms have not been verified by this project. Read [Using AgentRouter](docs/guide/providers.md#using-agentrouter) before you send client code.
+A new server has no project: add your own under **Getting started**, or the bundled KavachBank sample with `./setup.sh --sample`. Without a key, scan with the `mock` or `replay` provider; nothing leaves the machine. With a key: `uv run codekavach scan PATH --provider agentrouter --accept-egress`. AgentRouter is a gateway: it receives every payload in addition to the vendor of the model, and its terms have not been verified by this project. Read [Using AgentRouter](docs/guide/providers.md#using-agentrouter) before you send client code.
 
 ## Documentation
 

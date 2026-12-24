@@ -3,7 +3,9 @@
 This section gets CodeKavach installed and a first scan done, without a model key and without any
 network access.
 
-1. [Install](../guide/install.md) from a checkout, from a wheel, or with Docker.
+1. Clone the repository and run `./setup.sh`, or `.\setup.ps1` on Windows. It starts the dashboard
+   with Docker or from the checkout and prints the address and the first password. The other ways
+   are in [Installation](../guide/install.md).
 2. Run the offline demo, which scans the bundled sample application at the default privacy level
    with a [stub](../glossary.md#stub) provider: see [the demo](../demo/README.md).
 3. Read the sample report in [KavachBank sample](../samples/kavachbank/report.md) to see what a

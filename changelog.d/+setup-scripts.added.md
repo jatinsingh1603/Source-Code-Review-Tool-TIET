@@ -1,0 +1,1 @@
+One command sets up CodeKavach from a clone: `./setup.sh` on Linux, macOS and WSL, `.\setup.ps1` on Windows. It uses Docker or a local installation, starts the dashboard, prints the address and the first password, and can check, stop, update and remove the installation.
