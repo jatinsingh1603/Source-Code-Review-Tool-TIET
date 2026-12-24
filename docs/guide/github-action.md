@@ -38,7 +38,7 @@ jobs:
         with:
           fetch-depth: 0       # a pull request is compared with its base
           persist-credentials: false
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa56b16eccbe65795eb96f292dbab98edb8db8aa # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@cae4abaf2f8138b70799df26c9ef78ee0790aa16 # main, 2026-12-24
         with:
           target: .
           provider: none
@@ -87,7 +87,7 @@ old findings.
 2. Replace the scan step:
 
 ```yaml
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa56b16eccbe65795eb96f292dbab98edb8db8aa # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@cae4abaf2f8138b70799df26c9ef78ee0790aa16 # main, 2026-12-24
         with:
           target: .
           # A fork gets no secrets: its pull requests use the deterministic engines only.

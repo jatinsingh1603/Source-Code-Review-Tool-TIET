@@ -15,7 +15,7 @@ jobs:
         with:
           fetch-depth: 0          # the change is compared with its base, which needs the history
           persist-credentials: false
-      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@fa56b16eccbe65795eb96f292dbab98edb8db8aa # main, 2026-12-24
+      - uses: jatinsingh1603/Source-Code-Review-Tool-TIET/action@cae4abaf2f8138b70799df26c9ef78ee0790aa16 # main, 2026-12-24
         id: ck
         with:
           provider: none          # deterministic analysis; no key is present on this trigger
