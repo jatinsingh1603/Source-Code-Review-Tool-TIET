@@ -238,6 +238,48 @@ spec:
                   name: codekavach-secrets
                   key: OPENROUTER_API_KEY
                   optional: true
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: GROQ_API_KEY
+                  optional: true
+            - name: TOGETHER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: TOGETHER_API_KEY
+                  optional: true
+            - name: FIREWORKS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: FIREWORKS_API_KEY
+                  optional: true
+            - name: DEEPSEEK_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: DEEPSEEK_API_KEY
+                  optional: true
+            - name: DASHSCOPE_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: DASHSCOPE_API_KEY
+                  optional: true
+            - name: ZAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: ZAI_API_KEY
+                  optional: true
+            - name: MOONSHOT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: codekavach-secrets
+                  key: MOONSHOT_API_KEY
+                  optional: true
             - name: AZURE_OPENAI_API_KEY
               valueFrom:
                 secretKeyRef:

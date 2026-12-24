@@ -199,6 +199,9 @@ class ProviderPreset:
     command: tuple[str, ...] = ()  # the program of a cli-bridge preset
 
 
+_JSON_MODE: Final[Mapping[str, str | int | float | bool]] = MappingProxyType(
+    {"structured_mode": "json_object"}
+)
 # The model AgentRouter is asked for unless the entry or ``--model`` names one. The gateway decides
 # which models a key may use, and its list changes.
 AGENTROUTER_MODEL: Final = "deepseek-v4.1-flash"
@@ -286,9 +289,58 @@ PRESETS: Mapping[str, ProviderPreset] = MappingProxyType(
         "ollama": ProviderPreset(
             "ollama", ProviderKind.OLLAMA, OLLAMA_DEFAULT_URL, None, description="Ollama server",
         ),
+        "ollama_openai": ProviderPreset(
+            "ollama_openai", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:11434/v1", None,
+            description="Ollama through its OpenAI-compatible /v1 endpoint",
+        ),
+        # The older spelling, which is not a provider id because of its hyphen.
         "ollama-openai": ProviderPreset(
             "ollama-openai", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:11434/v1", None,
             description="Ollama through its OpenAI-compatible /v1 endpoint",
+        ),
+        "sglang": ProviderPreset(
+            "sglang", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:30000/v1", None,
+            description="SGLang local server",
+        ),
+        "llama_cpp": ProviderPreset(
+            "llama_cpp", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:8080/v1", None,
+            description="llama.cpp local server (llama-server)",
+        ),
+        "localai": ProviderPreset(
+            "localai", ProviderKind.OPENAI_COMPATIBLE, "http://127.0.0.1:8080/v1", None,
+            description="LocalAI local server",
+        ),
+        # Hosted OpenAI-compatible services (RESOURCE.md). DeepSeek and Z.ai document JSON mode and
+        # no schema, so they are not asked for one first.
+        "deepseek": ProviderPreset(
+            "deepseek", ProviderKind.OPENAI_COMPATIBLE, "https://api.deepseek.com", None,
+            api_key="env:DEEPSEEK_API_KEY", options=_JSON_MODE, description="DeepSeek API",
+        ),
+        "model_studio": ProviderPreset(
+            "model_studio", ProviderKind.OPENAI_COMPATIBLE,
+            "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", None,
+            api_key="env:DASHSCOPE_API_KEY",
+            description="Alibaba Cloud Model Studio, Singapore region",
+        ),
+        "zai": ProviderPreset(
+            "zai", ProviderKind.OPENAI_COMPATIBLE, "https://api.z.ai/api/paas/v4", None,
+            api_key="env:ZAI_API_KEY", options=_JSON_MODE, description="Z.ai (GLM models)",
+        ),
+        "moonshot": ProviderPreset(
+            "moonshot", ProviderKind.OPENAI_COMPATIBLE, "https://api.moonshot.ai/v1", None,
+            api_key="env:MOONSHOT_API_KEY", description="Moonshot AI (Kimi models)",
+        ),
+        "groq": ProviderPreset(
+            "groq", ProviderKind.OPENAI_COMPATIBLE, "https://api.groq.com/openai/v1", None,
+            api_key="env:GROQ_API_KEY", description="Groq",
+        ),
+        "together": ProviderPreset(
+            "together", ProviderKind.OPENAI_COMPATIBLE, "https://api.together.ai/v1", None,
+            api_key="env:TOGETHER_API_KEY", description="Together AI",
+        ),
+        "fireworks": ProviderPreset(
+            "fireworks", ProviderKind.OPENAI_COMPATIBLE, "https://api.fireworks.ai/inference/v1",
+            None, api_key="env:FIREWORKS_API_KEY", description="Fireworks AI",
         ),
     }
 )  # fmt: skip
@@ -379,6 +431,41 @@ def _ollama_entry(env: Mapping[str, str]) -> dict[str, Any]:
 
 def _builtin_entry(provider_id: str) -> dict[str, Any]:
     return _ollama_entry(os.environ) if provider_id == OLLAMA else {"preset": provider_id}
+
+
+def _unknown_provider(name: str) -> str:
+    """Why ``default_provider`` names nothing, and what would."""
+    said = (
+        f"{UNKNOWN_PROVIDER} llm.default_provider must be auto, a key of llm.providers or a preset"
+    )
+    if name in {kind.value for kind in ProviderKind}:
+        return f'{said}; "{name}" is a kind: define a provider with kind = "{name}" and name that'
+    return f"{said} ({', '.join(preset for preset in sorted(PRESETS) if '-' not in preset)})"
+
+
+def _add_named_preset(llm: Mapping[str, Any], providers: dict[str, Any]) -> None:
+    """Add the preset that ``default_provider`` names, or give a built-in one its model.
+
+    Only a provider that somebody named is added, so ``auto`` never finds a preset. A preset has an
+    address and a key reference; the model is the one thing that only the operator can choose.
+    """
+    name = llm.get("default_provider")
+    if not isinstance(name, str) or name not in PRESETS or "-" in name:  # no provider id has one
+        return
+    if name in providers and (
+        name not in BUILTIN_PROVIDERS or not isinstance(providers[name], dict)
+    ):
+        return
+    entry = providers[name] = dict(providers.get(name, {"preset": name}))
+    if PRESETS[name].model is not None:
+        return
+    if llm.get("model"):
+        entry.setdefault("model", llm["model"])  # --model names it
+    if entry.get("preset") == name and not entry.get("model"):
+        raise ValueError(
+            f"{MISSING_FIELD} llm.providers.{name}.model is required: CodeKavach chooses no model "
+            f"for you, so name one with --model, or set it in [llm.providers.{name}]"
+        )
 
 
 def _builtin_enabled(provider_id: str) -> bool:
@@ -1183,6 +1270,7 @@ class LLMSettings(SectionModel):
     @model_validator(mode="before")
     @classmethod
     def _inject_mock(cls, value: Any) -> Any:
+        """Add ``mock``, the built-in providers, and the preset that ``default_provider`` names."""
         if not isinstance(value, dict):
             return value
         providers = value.get("providers", {})
@@ -1197,9 +1285,8 @@ class LLMSettings(SectionModel):
             named = value.get("default_provider") == builtin
             if named or _builtin_enabled(builtin):
                 added[builtin] = _builtin_entry(builtin)
-                if named and builtin == OLLAMA and value.get("model"):
-                    added[builtin].setdefault("model", value["model"])  # --model names it
-        if len(added) == len(providers):
+        _add_named_preset(value, added)
+        if added == providers:
             return value
         return {**value, "providers": added}
 
@@ -1235,10 +1322,7 @@ class LLMSettings(SectionModel):
         if self.default_provider != AUTO:
             chosen = self.providers.get(self.default_provider)
             if chosen is None:
-                raise ValueError(
-                    f"{UNKNOWN_PROVIDER} llm.default_provider must be auto or a key of "
-                    "llm.providers"
-                )
+                raise ValueError(_unknown_provider(self.default_provider))
             if not chosen.enabled:
                 raise ValueError(f"{UNKNOWN_PROVIDER} llm.default_provider names a disabled one")
         return self

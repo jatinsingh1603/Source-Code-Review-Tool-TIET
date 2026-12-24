@@ -338,10 +338,17 @@ def describe_provider(
 
 
 def recorded_provider(provider_id: str, settings: Settings) -> ProviderSettings | None:
-    """The provider a stored scan names: as configured now, or as built in, or ``None``."""
+    """The provider a stored scan names: as configured now, or as built in, or ``None``.
+
+    A hosted preset counts as built in. One for a server on this machine does not: that the scan's
+    payloads stayed here would be a guess once the provider is not configured any more.
+    """
     provider = settings.llm.providers.get(provider_id)
     if provider is None and provider_id in BUILTIN_PROVIDERS:
         provider = builtin_provider(provider_id)
+    if provider is None and provider_id in PRESETS:
+        preset = ProviderSettings(preset=provider_id)  # type: ignore[call-arg]
+        provider = preset if preset.is_remote else None
     if provider is None and provider_id in {kind.value for kind in _OFFLINE}:
         provider = ProviderSettings(kind=ProviderKind(provider_id))
     return provider

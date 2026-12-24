@@ -37,7 +37,14 @@ What each provider's own page said on the day it was read. It is not a contract:
 | preset `agentrouter_claude` | AgentRouter | yes | unknown | unknown | unknown | not read |
 | preset `agentrouter_codex` | AgentRouter | yes | unknown | unknown | unknown | not read |
 | preset `agentrouter` | AgentRouter | yes | unknown | unknown | unknown | not read |
+| preset `deepseek` | DeepSeek | no | depends | depends | not-found | [2026-12-24](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) |
+| preset `fireworks` | Fireworks AI | no | 0 | unknown | self-service | [2026-12-24](https://docs.fireworks.ai/guides/security_compliance/data_handling) |
+| preset `groq` | Groq | no | 30 | unknown | self-service | [2026-12-24](https://console.groq.com/docs/your-data) |
+| preset `model_studio` | Alibaba Cloud | no | depends | no | not-found | [2026-12-24](https://www.alibabacloud.com/help/en/model-studio/privacy-notice) |
+| preset `moonshot` | Moonshot AI | no | depends | depends | agreement | [2026-12-24](https://platform.kimi.ai/docs/agreement/modeluse) |
 | preset `openrouter` | OpenRouter | yes | depends | depends | self-service | [2026-12-24](https://openrouter.ai/docs/guides/privacy/provider-logging) |
+| preset `together` | Together AI | no | depends | no | self-service | [2026-12-24](https://docs.together.ai/docs/administration/privacy) |
+| preset `zai` | Z.ai (Jingsheng Hengxing Technology, Singapore) | no | depends | depends | agreement | [2026-12-24](https://docs.z.ai/legal-agreement/privacy-policy) |
 
 - kind `anthropic`: zero retention leaves out Claude Opus 5.6, Claude Fable 5 to 5.2 and Claude Mythos 5 to 5.2, unless your organisation qualifies.
 - kind `anthropic`: zero retention leaves out content flagged as a violation of the usage policy, kept for up to 2 years.
@@ -54,8 +61,18 @@ What each provider's own page said on the day it was read. It is not a contract:
 - preset `agentrouter_claude`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
 - preset `agentrouter_codex`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
 - preset `agentrouter`: The gateway answers only the clients on its own list and names itself for individual developers: read its terms, and ask it for access when it refuses CodeKavach.
+- preset `deepseek`: The policy says that personal data is stored in the People's Republic of China, is used to train its models with a right to opt out, and is kept as long as necessary.
+- preset `fireworks`: zero retention leaves out the Batch API, and the Responses API unless the request sets store to false.
+- preset `fireworks`: Prompts and answers of open models are not logged or stored without your opt-in; the Responses API keeps them for up to 30 days by default.
+- preset `groq`: zero retention leaves out batch jobs and fine-tuning, which are then unavailable.
+- preset `groq`: Inference requests are not kept by default. They may be logged for up to 30 days to solve errors or to investigate abuse, unless you switch that off.
+- preset `model_studio`: The page says that data of model calls is stored as the law requires, and does not say for how long. The region follows the address.
+- preset `moonshot`: The terms allow the use of content to improve the services. Restrictions on training need a separate written agreement, and zero retention is for enterprise customers.
 - preset `openrouter`: zero retention leaves out plugins and tools, which follow the terms of whoever runs them.
 - preset `openrouter`: OpenRouter says that it stores no prompts unless you switch logging on; the company that serves the model follows its own policy, which differs per model.
+- preset `together`: zero retention leaves out passthrough models, which another company serves and which need prompt storage.
+- preset `together`: New organisations start with zero retention. With prompt storage on, requests are kept until you delete them. Passthrough models are served by another company.
+- preset `zai`: Requests and answers of the API are kept as far as needed to provide it, prevent abuse and obey the law, without a number of days. They train models only as needed for safety, abuse prevention and feedback.
 
 ## Presets
 
@@ -67,14 +84,25 @@ A provider entry with `preset = "<name>"` takes the preset's endpoint, model, ke
 | `agentrouter_claude` | `cli-bridge` | https://agentrouter.org | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
 | `agentrouter_codex` | `cli-bridge` | https://agentrouter.org/v1 | deepseek-v4.1-flash | env:CODEKAVACH_AGENTROUTER_API_KEY |
 | `anthropic` | `anthropic` | https://api.anthropic.com | - | kind default |
+| `deepseek` | `openai-compatible` | https://api.deepseek.com | - | env:DEEPSEEK_API_KEY |
+| `fireworks` | `openai-compatible` | https://api.fireworks.ai/inference/v1 | - | env:FIREWORKS_API_KEY |
 | `gemini` | `gemini` | https://generativelanguage.googleapis.com/v1beta | - | kind default |
+| `groq` | `openai-compatible` | https://api.groq.com/openai/v1 | - | env:GROQ_API_KEY |
+| `llama_cpp` | `openai-compatible` | http://127.0.0.1:8080/v1 | - | kind default |
 | `lmstudio` | `openai-compatible` | http://127.0.0.1:1234/v1 | - | kind default |
+| `localai` | `openai-compatible` | http://127.0.0.1:8080/v1 | - | kind default |
+| `model_studio` | `openai-compatible` | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 | - | env:DASHSCOPE_API_KEY |
+| `moonshot` | `openai-compatible` | https://api.moonshot.ai/v1 | - | env:MOONSHOT_API_KEY |
 | `ollama` | `ollama` | http://127.0.0.1:11434 | - | kind default |
 | `ollama-openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | - | kind default |
+| `ollama_openai` | `openai-compatible` | http://127.0.0.1:11434/v1 | - | kind default |
 | `openai` | `openai` | https://api.openai.com/v1 | - | kind default |
 | `openrouter` | `openai-compatible` | https://openrouter.ai/api/v1 | - | env:OPENROUTER_API_KEY |
+| `sglang` | `openai-compatible` | http://127.0.0.1:30000/v1 | - | kind default |
+| `together` | `openai-compatible` | https://api.together.ai/v1 | - | env:TOGETHER_API_KEY |
 | `vllm` | `openai-compatible` | http://127.0.0.1:8000/v1 | - | kind default |
 | `xai` | `xai` | https://api.x.ai/v1 | - | kind default |
+| `zai` | `openai-compatible` | https://api.z.ai/api/paas/v4 | - | env:ZAI_API_KEY |
 
 ## Built-in providers
 

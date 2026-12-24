@@ -167,6 +167,21 @@ def test_unknown_disabled_and_adapterless_providers_exit_2(
     assert probe.calls == []
 
 
+def test_a_preset_is_tested_by_its_name(cli: Cli, project: Path, probe: FakeProbe) -> None:
+    """A preset that is not configured works with ``--model``, under the same rules (#242)."""
+    result = run(cli, project, "vllm", "--model", "m-1")
+    assert result.exit_code == 0, result.stderr
+    (call,) = probe.calls
+    assert call["settings"].llm.providers["vllm"].host == "127.0.0.1"
+    missing = run(cli, project, "vllm")
+    assert missing.exit_code == 2 and "--model" in missing.stderr
+    hosted = run(cli, project, "groq", "--model", "m-1")
+    assert hosted.exit_code == 3 and "groq" in hosted.stderr
+    command = run(cli, project, "agentrouter_claude", "--accept-egress")
+    assert command.exit_code == 2 and "allow_command_providers" in command.stderr
+    assert len(probe.calls) == 1
+
+
 def test_remote_provider_is_refused_offline(cli: Cli, project: Path, probe: FakeProbe) -> None:
     offline = run(cli, project, "primary", "--offline", "--accept-egress")
     assert offline.exit_code == 3

@@ -64,7 +64,7 @@ The service runs with `read_only: true`, `no-new-privileges` and all capabilitie
 
 ### Hosted providers
 
-AgentRouter needs its key only. Any other hosted provider needs two things: its key in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `AZURE_OPENAI_API_KEY`, `VERTEX_ACCESS_TOKEN`, or the three `AWS_*` variables), and its definition in a second git-ignored file, `.env.providers`:
+AgentRouter needs its key only. Any other hosted provider needs two things: its key in `.env` (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` or `GOOGLE_API_KEY`, `XAI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`, `DEEPSEEK_API_KEY`, `DASHSCOPE_API_KEY`, `ZAI_API_KEY`, `MOONSHOT_API_KEY`, `AZURE_OPENAI_API_KEY`, `VERTEX_ACCESS_TOKEN`, or the three `AWS_*` variables), and its definition in a second git-ignored file, `.env.providers`:
 
 ```bash
 # .env.providers: a provider named "claude" at the vendor's own endpoint

@@ -78,10 +78,11 @@ def settings_for_provider(
     """``settings`` with ``provider_id`` (and ``model``) chosen for one run, validated again.
 
     Validating again (not ``model_copy``) is what adds a built-in provider such as
-    ``agentrouter`` when it is named, and what rejects an unknown id.
+    ``agentrouter``, or any preset, when it is named, and what rejects an unknown id.
 
     Raises:
-        ProviderNotConfigured: ``provider_id`` is neither configured nor built in.
+        ProviderNotConfigured: ``provider_id`` is neither configured nor a preset.
+        ValueError: it is one, and something it needs is missing, such as a model.
     """
     document = settings.model_dump(mode="python", exclude_none=False)
     llm = dict(document.get("llm", {}))
@@ -92,6 +93,8 @@ def settings_for_provider(
     try:
         return Settings.model_validate(document)
     except ValueError:
+        if provider_id in settings.llm.providers or provider_id in PRESETS:
+            raise
         raise ProviderNotConfigured(provider_id, tuple(sorted(settings.llm.providers))) from None
 
 

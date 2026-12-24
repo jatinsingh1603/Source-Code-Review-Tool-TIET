@@ -157,5 +157,100 @@ presets:
   xai: {same_as: xai}
   ollama: {same_as: ollama}
   ollama-openai: {same_as: ollama}
+  ollama_openai: {same_as: ollama}
+  sglang: {same_as: ollama}
+  llama_cpp: {same_as: ollama}
+  localai: {same_as: ollama}
+  deepseek:
+    operator: DeepSeek
+    hosting: vendor
+    hosts: [api.deepseek.com]
+    retention_days: depends
+    training: depends
+    zero_retention: not-found
+    note: >-
+      The policy says that personal data is stored in the People's Republic of China, is used to
+      train its models with a right to opt out, and is kept as long as necessary.
+    docs_url: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
+    checked: 2026-12-24
+  model_studio:
+    operator: Alibaba Cloud
+    hosting: vendor
+    hosts: ["dashscope*.aliyuncs.com", "*.dashscope.aliyuncs.com", "*.maas.aliyuncs.com"]
+    retention_days: depends
+    training: "no"
+    zero_retention: not-found
+    note: >-
+      The page says that data of model calls is stored as the law requires, and does not say for how
+      long. The region follows the address.
+    docs_url: https://www.alibabacloud.com/help/en/model-studio/privacy-notice
+    checked: 2026-12-24
+  zai:
+    operator: Z.ai (Jingsheng Hengxing Technology, Singapore)
+    hosting: vendor
+    hosts: [api.z.ai]
+    retention_days: depends
+    training: depends
+    zero_retention: agreement
+    note: >-
+      Requests and answers of the API are kept as far as needed to provide it, prevent abuse and
+      obey the law, without a number of days. They train models only as needed for safety, abuse
+      prevention and feedback.
+    docs_url: https://docs.z.ai/legal-agreement/privacy-policy
+    checked: 2026-12-24
+  moonshot:
+    operator: Moonshot AI
+    hosting: vendor
+    hosts: [api.moonshot.ai]
+    retention_days: depends
+    training: depends
+    zero_retention: agreement
+    note: >-
+      The terms allow the use of content to improve the services. Restrictions on training need a
+      separate written agreement, and zero retention is for enterprise customers.
+    docs_url: https://platform.kimi.ai/docs/agreement/modeluse
+    checked: 2026-12-24
+  groq:
+    operator: Groq
+    hosting: vendor
+    hosts: [api.groq.com]
+    retention_days: 30
+    training: unknown
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - batch jobs and fine-tuning, which are then unavailable
+    note: >-
+      Inference requests are not kept by default. They may be logged for up to 30 days to solve
+      errors or to investigate abuse, unless you switch that off.
+    docs_url: https://console.groq.com/docs/your-data
+    checked: 2026-12-24
+  together:
+    operator: Together AI
+    hosting: vendor
+    hosts: [api.together.ai, api.together.xyz]
+    retention_days: depends
+    training: "no"
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - passthrough models, which another company serves and which need prompt storage
+    note: >-
+      New organisations start with zero retention. With prompt storage on, requests are kept until
+      you delete them. Passthrough models are served by another company.
+    docs_url: https://docs.together.ai/docs/administration/privacy
+    checked: 2026-12-24
+  fireworks:
+    operator: Fireworks AI
+    hosting: vendor
+    hosts: [api.fireworks.ai]
+    retention_days: 0
+    training: unknown
+    zero_retention: self-service
+    zero_retention_exclusions:
+      - the Batch API, and the Responses API unless the request sets store to false
+    note: >-
+      Prompts and answers of open models are not logged or stored without your opt-in; the Responses
+      API keeps them for up to 30 days by default.
+    docs_url: https://docs.fireworks.ai/guides/security_compliance/data_handling
+    checked: 2026-12-24
   lmstudio: {same_as: ollama}
   vllm: {same_as: ollama}

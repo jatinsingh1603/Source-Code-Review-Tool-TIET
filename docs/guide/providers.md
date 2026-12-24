@@ -9,16 +9,44 @@ $ codekavach providers list
 $ codekavach providers test agentrouter
 ```
 
+### Ids, presets and kinds
+
+- An **id** is the name you give to `--provider`, `llm.default_provider` and `providers test`. It is the name of a `[llm.providers.<id>]` table in your configuration, or the name of a preset.
+- A **preset** ships with CodeKavach: an address, a reference to a key and the request options of one service. You can name it without configuring anything. If it has no default model, add `--model`; CodeKavach does not choose one for you. `auto` never picks a preset that you have not configured.
+- A **kind** is the interface that a provider speaks. It is not an id: a provider of a kind such as `azure-openai` needs settings of yours, so it is [configured](#configuring-any-provider) under an id you choose.
+
+```console
+$ export GROQ_API_KEY=...
+$ codekavach providers test groq --model openai/gpt-oss-120b
+$ codekavach scan . --provider groq --model openai/gpt-oss-120b --privacy-level L3
+```
+
+The same preset in the configuration, where you can change any part of it:
+
+```toml
+[llm.providers.groq]
+preset = "groq"
+model = "openai/gpt-oss-120b"
+```
+
 In the dashboard: **Providers**, **Run health checks** (each configured provider is tested; one without its key is skipped and shows **Key missing**).
 
 ## Local providers (nothing leaves the machine)
 
-| Provider | Use |
-|----------|-----|
-| `mock` | Canned answers; for demonstrations and checking the pipeline. It has no judgement, so its verdicts say nothing about your code. |
-| `replay` | Answers from recorded cassettes (for example `fixtures/kavachbank/cassettes`). Reproducible offline demos and tests. |
-| `ollama` | A model served by [Ollama](https://ollama.com) on this machine or in the compose `local-llm` profile. Local only on a loopback address; on any other host it is remote and needs consent and the host allow-list. |
-| `vllm`, `lmstudio`, `ollama-openai` | Local OpenAI-compatible servers (presets). |
+| Id | Address | Use |
+|----|---------|-----|
+| `mock` | none | Answers made up on this machine from the engine's finding, to check the pipeline. It has no judgement, so its verdicts say nothing about your code. |
+| `ollama` | `http://127.0.0.1:11434` | A model served by [Ollama](https://ollama.com) on this machine or in the compose `local-llm` profile. Local only on a loopback address; on any other host it is remote and needs consent and the host allow-list. |
+| `ollama_openai` | `http://127.0.0.1:11434/v1` | The same server through its OpenAI-compatible interface. |
+| `vllm` | `http://127.0.0.1:8000/v1` | [vLLM](https://docs.vllm.ai). |
+| `sglang` | `http://127.0.0.1:30000/v1` | [SGLang](https://github.com/sgl-project/sglang). |
+| `llama_cpp` | `http://127.0.0.1:8080/v1` | `llama-server` of [llama.cpp](https://github.com/ggml-org/llama.cpp). |
+| `localai` | `http://127.0.0.1:8080/v1` | [LocalAI](https://localai.io). |
+| `lmstudio` | `http://127.0.0.1:1234/v1` | LM Studio. |
+
+The CodeKavach server also uses port 8080. When it runs on the same machine as llama.cpp or LocalAI, start one of them on another port and set `base_url`.
+
+The kind `replay` answers from recorded files in the directory that `cassette_dir` names (for example `fixtures/kavachbank/cassettes`), for reproducible offline runs and tests.
 
 **Ollama from the environment.** When `OLLAMA_HOST` and `CODEKAVACH_OLLAMA_MODEL` are set, a provider named `ollama` exists without any configuration file. `OLLAMA_HOST` is read as Ollama reads it (`host`, `host:port` or a URL). A server that is not on this machine is a `private` provider: put its host on the allow-list. `CODEKAVACH_OLLAMA_TRUST_TIER=local` says that it does run on this machine, in another container. With `--provider ollama --model <name>` the model variable is not needed. `auto` never chooses this provider. A `[llm.providers.ollama]` entry of your own replaces it.
 
@@ -38,18 +66,46 @@ Local models mean the lowest disclosure (L0 sends nothing), at the price of weak
 
 A hosted provider receives prepared payloads. What it keeps, whether it trains on them and whether it passes them on is a matter of its terms and your contract: see [what a provider does with payloads](#what-a-provider-does-with-payloads), and check your own contract before use.
 
-| Id | Kind | Key variable | Notes |
-|----|------|--------------|-------|
-| `agentrouter` | OpenAI Responses API gateway | `CODEKAVACH_AGENTROUTER_API_KEY` | An intermediary; read [Using AgentRouter](#using-agentrouter) first. Preset: base URL `https://agentrouter.org/v1`, model `deepseek-v4.1-flash`, Responses wire format. |
-| `agentrouter_claude`, `agentrouter_codex` | A command | `CODEKAVACH_AGENTROUTER_API_KEY` | AgentRouter through the Claude Code or Codex CLI that you installed; off until `llm.allow_command_providers` is set. |
+| Id | Service | Key variable | Notes |
+|----|---------|--------------|-------|
+| `agentrouter` | AgentRouter, OpenAI Responses API | `CODEKAVACH_AGENTROUTER_API_KEY` | An intermediary; read [Using AgentRouter](#using-agentrouter) first. Its default model is `deepseek-v4.1-flash`. |
+| `agentrouter_claude`, `agentrouter_codex` | AgentRouter through a command | `CODEKAVACH_AGENTROUTER_API_KEY` | Runs the Claude Code or Codex CLI that you installed; off until `llm.allow_command_providers` is set. |
 | `openai` | OpenAI | `OPENAI_API_KEY` | Responses API; `options.wire_api = "chat"` uses Chat Completions. |
 | `anthropic` | Anthropic Messages API | `ANTHROPIC_API_KEY` | Some models need 30-day retention; see [models and retention](#anthropic-models-and-retention). |
-| `gemini`, `vertex` | Google | `GEMINI_API_KEY` / Vertex credentials | |
+| `gemini` | Google Gemini API | `GEMINI_API_KEY` | |
 | `xai` | xAI | `XAI_API_KEY` | |
-| `bedrock` | AWS Bedrock (Converse) | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `aws_profile` | Needs `region`. |
-| `azure-openai` | Azure OpenAI | `AZURE_OPENAI_API_KEY` | For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
-| `openrouter` | OpenAI-compatible | `OPENROUTER_API_KEY` | An intermediary. Chat completions. |
-| `litellm`, `openai-compatible` | Any gateway | per provider | Point `base_url` at your gateway. A LiteLLM proxy is an intermediary: also on this machine it counts as local only with an explicit `trust_tier`. |
+| `openrouter` | OpenRouter | `OPENROUTER_API_KEY` | An intermediary. Chat completions. |
+| `groq` | Groq | `GROQ_API_KEY` | Serves open-weight models. |
+| `together` | Together AI | `TOGETHER_API_KEY` | Serves open-weight models. Its passthrough models are run by another company. |
+| `fireworks` | Fireworks AI | `FIREWORKS_API_KEY` | Serves open-weight models. |
+| `deepseek` | DeepSeek | `DEEPSEEK_API_KEY` | Data is stored in the People's Republic of China. JSON mode, because the service documents no schema. |
+| `model_studio` | Alibaba Cloud Model Studio | `DASHSCOPE_API_KEY` | The Singapore region. For another region, or the address of your own workspace, set `base_url`. |
+| `zai` | Z.ai (GLM models) | `ZAI_API_KEY` | JSON mode, because the service documents no schema. |
+| `moonshot` | Moonshot AI (Kimi models) | `MOONSHOT_API_KEY` | |
+
+These kinds need settings of your own, under an id you choose:
+
+| Kind | Key variable | What to set |
+|------|--------------|-------------|
+| `azure-openai` | `AZURE_OPENAI_API_KEY` | `base_url` of your resource, and `model` or `azure_deployment`. For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
+| `bedrock` | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `aws_profile` | `region`. Uses the Converse API. |
+| `vertex` | `VERTEX_ACCESS_TOKEN` | `options.project` and `options.location`. |
+| `litellm` | named by `api_key` | `base_url` of your proxy. It is an intermediary: also on this machine it counts as local only with an explicit `trust_tier`. |
+| `openai-compatible` | named by `api_key` | `base_url` of any other server or gateway. |
+| `cli-bridge` | none | `command`; see [a provider that is a command](#a-provider-that-is-a-command). |
+
+```toml
+[llm.providers.azure]
+kind = "azure-openai"
+base_url = "https://my-resource.openai.azure.com"
+azure_deployment = "reviewer"
+model = "your-model"             # the model behind the deployment
+
+[llm.providers.aws]
+kind = "bedrock"
+region = "eu-west-1"
+model = "your-model-id"          # as the Bedrock console lists it
+```
 
 ### Using AgentRouter
 

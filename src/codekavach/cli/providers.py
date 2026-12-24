@@ -22,6 +22,7 @@ project file and opens no connection. A provider's raw error body is never print
 providers echo request headers or parts of the key; only a reason code and its hint are shown.
 """
 
+import dataclasses
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Annotated, Any, Final
 
@@ -31,7 +32,7 @@ from rich.console import Console
 from codekavach.cli.backends import load_backend
 from codekavach.cli.completion import complete_provider
 from codekavach.cli.consent import EgressConsent, ensure_egress_consent
-from codekavach.cli.context import CliContext, get_context
+from codekavach.cli.context import CONTEXT_KEY, CliContext, get_context
 from codekavach.cli.errors import (
     BackendUnavailableError,
     PrivacyBlockError,
@@ -549,6 +550,39 @@ def _state_dir(cli_ctx: CliContext) -> Any:
         return None
 
 
+def _with_named_preset(
+    ctx: typer.Context, cli_ctx: CliContext, provider_id: str | None, model: str | None
+) -> CliContext:
+    """The context in which a preset that is not configured exists, as ``--provider`` adds it.
+
+    Raises:
+        ConfigError: the preset lacks a model, or the configuration forbids it.
+    """
+    from codekavach.config.models.llm import (  # noqa: PLC0415
+        AGENTROUTER,
+        OLLAMA,
+        PRESETS,
+    )
+
+    known = provider_id in PRESETS and provider_id not in cli_ctx.settings.llm.providers
+    # these two say themselves which variable enables them; ollama needs none beside a model
+    waits = provider_id == AGENTROUTER or (provider_id == OLLAMA and model is None)
+    if not known or waits:
+        return cli_ctx
+    chosen = dict(cli_ctx.cli_overrides.data)
+    chosen["llm"] = {**chosen.get("llm", {}), "default_provider": provider_id}
+    if model is not None:
+        chosen["llm"]["model"] = model
+    named = dataclasses.replace(
+        cli_ctx,
+        provider=provider_id,
+        model=model or cli_ctx.model,
+        cli_overrides=dataclasses.replace(cli_ctx.cli_overrides, data=chosen),
+    )
+    ctx.find_root().meta[CONTEXT_KEY] = named
+    return named
+
+
 def _targets(
     cli_ctx: CliContext, out: Output, provider_id: str | None, everything: bool
 ) -> list[str]:
@@ -598,6 +632,7 @@ def test_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     out = get_output(ctx)
     if everything and provider_id is not None:
         raise UsageError("pass a provider id or --all, not both", code="usage")
+    cli_ctx = _with_named_preset(ctx, cli_ctx, provider_id, model)
     targets = _targets(cli_ctx, out, provider_id, everything)
     maybe_show_first_run_notice(ctx)
     # Every refusal happens before the first probe: nothing is sent for a run that is not allowed.

@@ -75,7 +75,7 @@ $ export CODEKAVACH_AGENTROUTER_API_KEY=...        # or add it to .env for compo
 $ uv run codekavach scan fixtures/kavachbank --provider agentrouter
 ```
 
-Only the sanitised payloads recorded in the scan's egress ledger are sent. Without a key, use `--provider mock` (local, deterministic) or `--provider replay` (recorded answers).
+Only the sanitised payloads recorded in the scan's egress ledger are sent. Without a key, use `--provider mock` (local, deterministic), or configure a provider of kind `replay` (recorded answers; see the [provider guide](providers.md#local-providers-nothing-leaves-the-machine)).
 
 ## Air-gapped bundle
 
