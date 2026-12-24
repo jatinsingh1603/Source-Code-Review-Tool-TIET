@@ -233,6 +233,7 @@
         "authz": 0.25
       },
       "discovery_limit": 20,
+      "authz_groups": 10,
       "discovery_verify": true,
       "temperature": null,
       "max_output_tokens": 8192,
@@ -915,6 +916,12 @@
       "contributors": []
     },
     "llm.allow_remote": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.authz_groups": {
       "layer": "default",
       "source": null,
       "line": null,

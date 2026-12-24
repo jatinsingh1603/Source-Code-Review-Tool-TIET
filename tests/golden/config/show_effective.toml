@@ -212,6 +212,7 @@ tasks = [
     "summarise",
 ]
 discovery_limit = 20
+authz_groups = 10
 discovery_verify = true
 max_output_tokens = 8192
 timeout_seconds = 120
