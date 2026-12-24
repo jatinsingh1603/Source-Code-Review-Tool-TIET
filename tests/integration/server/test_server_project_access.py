@@ -6,6 +6,7 @@ member; these tests cover who decides, and what follows for memberships and assi
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -16,7 +17,6 @@ from fastapi.testclient import TestClient
 from codekavach.server.app import create_app
 from codekavach.server.db.models import FindingRow, ProjectMember, ScanRow
 from tests.integration.server.test_server_organisations import (
-    ADMIN,
     API,
     Headers,
     _account,
@@ -26,6 +26,7 @@ from tests.integration.server.test_server_organisations import (
     _member,
     _org,
 )
+from tests.support.server import ADMIN_PASSWORD as ADMIN
 
 
 @pytest.fixture
@@ -42,10 +43,10 @@ def _project(client: TestClient, by: Headers, **more: object) -> str:
 
 
 def _seen(client: TestClient, by: Headers, project: str) -> bool:
-    listed = project in client.get(f"{API}/projects", headers=by).text
+    listed = project in str(client.get(f"{API}/projects", headers=by).text)
     status = client.get(f"{API}/projects/{project}", headers=by).status_code
     assert (status == 200) is listed and status in {200, 404}
-    return listed
+    return bool(listed)
 
 
 def test_an_administrator_decides_who_sees_a_restricted_project(client: TestClient) -> None:
@@ -127,7 +128,10 @@ def test_a_finding_goes_only_to_somebody_who_sees_its_project(client: TestClient
         session.add(FindingRow(id="fnd_1", scan_id="scn_1", title="t", severity="high",
                                severity_rank=4, path="a.py", line=1, engine="rules",
                                fingerprint="f", data={}))  # fmt: skip
-    one = lambda: client.patch(f"{API}/findings/fnd_1", json={"assignee": "dev"}, headers=admin)  # noqa: E731
+
+    def one() -> Any:
+        return client.patch(f"{API}/findings/fnd_1", json={"assignee": "dev"}, headers=admin)
+
     many = client.post(f"{API}/findings/bulk", json={"ids": ["fnd_1"], "assignee": "dev"},
                        headers=admin)  # fmt: skip
     for refused in (one(), many):

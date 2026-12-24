@@ -42,9 +42,8 @@ def _admin(client: TestClient) -> dict[str, str]:
 
 
 def _login(client: TestClient, name: str, password: str) -> int:
-    return client.post(
-        f"{API}/auth/login", json={"username": name, "password": password}
-    ).status_code
+    answer = client.post(f"{API}/auth/login", json={"username": name, "password": password})
+    return int(answer.status_code)
 
 
 def test_wrong_guesses_elsewhere_do_not_block_the_administrator(client: TestClient) -> None:

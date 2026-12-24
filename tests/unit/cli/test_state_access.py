@@ -1,5 +1,6 @@
 """Who may open the state directory on Windows, read from an access list (``doctor``)."""
 
+import shutil
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,8 +47,8 @@ def windows(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 
     fake = SimpleNamespace(name="nt", environ={"PATH": "x"})
     monkeypatch.setattr(state_access, "os", fake)
-    monkeypatch.setattr(state_access.shutil, "which", lambda name: f"C:/{name}.exe")
-    monkeypatch.setattr(state_access.subprocess, "run", run)
+    monkeypatch.setattr(shutil, "which", lambda name: f"C:/{name}.exe")
+    monkeypatch.setattr(subprocess, "run", run)
     return said
 
 
