@@ -491,7 +491,11 @@ def preflight(
         PrivacyBlockError: ``command_providers_not_allowed``, ``remote_not_allowed`` or
             ``consent_required`` (exit 3).
     """
-    from codekavach.config.models.llm import builtin_hint, builtin_provider  # noqa: PLC0415
+    from codekavach.config.models.llm import (  # noqa: PLC0415
+        builtin_hint,
+        builtin_provider,
+        other_provider_names,
+    )
 
     llm = cli_ctx.settings.llm
     provider = llm.providers.get(provider_id)
@@ -509,7 +513,7 @@ def preflight(
             code="unknown_provider",
             hint="providers: "
             + ", ".join(sorted({name for name, _, _ in _listed_providers(cli_ctx.settings)}))
-            + " (codekavach providers list shows each one)",
+            + f" (codekavach providers list shows each one); {other_provider_names(provider_id)}",
         )
     if not provider.enabled:
         raise UsageError(f"provider '{provider_id}' is disabled", code="provider_disabled")

@@ -17,6 +17,7 @@ from codekavach.config import Settings
 from codekavach.config.introspect import has_marker, iter_fields
 from codekavach.config.merge import deep_merge
 from codekavach.config.plaintext import SECRET_KEY_NAME, find_plaintext_secrets
+from codekavach.config.provider_terms import recorded_provider
 from codekavach.config.snapshot import (
     DEFAULT_SECTIONS,
     SECRET_REFERENCE_FIELDS,
@@ -331,3 +332,21 @@ def test_a_stored_scan_keeps_the_providers_it_was_made_with(
     assert with_scanned_providers(today, tmp_path / "gone") is today
     path.write_text("{", encoding="utf-8")
     assert with_scanned_providers(today, path) is today
+
+
+def test_a_scan_by_a_remote_ollama_server_is_not_described_as_local_later(
+    config_sandbox: ConfigSandbox, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The address of the built-in provider comes from a variable that may be gone (#241)."""
+    path = tmp_path / "config-snapshot.json"
+    monkeypatch.setenv("OLLAMA_HOST", "https://ollama.example.test")
+    monkeypatch.setenv("CODEKAVACH_OLLAMA_MODEL", "m")
+    write_snapshot(build_snapshot(config_sandbox.load(), codekavach_version="0"), path)
+    monkeypatch.delenv("OLLAMA_HOST")
+    today = config_sandbox.load().settings
+    recorded = recorded_provider("ollama", today)
+    assert recorded is not None
+    assert not recorded.is_remote
+    then = recorded_provider("ollama", with_scanned_providers(today, path))
+    assert then is not None
+    assert (then.host, then.is_remote) == ("ollama.example.test", True)

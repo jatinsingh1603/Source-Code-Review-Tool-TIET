@@ -440,14 +440,28 @@ def _builtin_entry(provider_id: str) -> dict[str, Any]:
     return _ollama_entry(os.environ) if provider_id == OLLAMA else {"preset": provider_id}
 
 
+def _kind_hint(name: str) -> str | None:
+    if name not in {kind.value for kind in ProviderKind}:
+        return None
+    return f'"{name}" is a kind: define a provider with kind = "{name}" and name that'
+
+
+def _preset_names() -> str:
+    return ", ".join(preset for preset in sorted(PRESETS) if "-" not in preset)
+
+
+def other_provider_names(name: str) -> str:
+    """What besides the configured providers can be named instead of the unknown ``name``."""
+    return _kind_hint(name) or f"a preset works by its name, with --model: {_preset_names()}"
+
+
 def _unknown_provider(name: str) -> str:
     """Why ``default_provider`` names nothing, and what would."""
     said = (
         f"{UNKNOWN_PROVIDER} llm.default_provider must be auto, a key of llm.providers or a preset"
     )
-    if name in {kind.value for kind in ProviderKind}:
-        return f'{said}; "{name}" is a kind: define a provider with kind = "{name}" and name that'
-    return f"{said} ({', '.join(preset for preset in sorted(PRESETS) if '-' not in preset)})"
+    hint = _kind_hint(name)
+    return f"{said}; {hint}" if hint else f"{said} ({_preset_names()})"
 
 
 def _add_named_preset(llm: Mapping[str, Any], providers: dict[str, Any]) -> None:
