@@ -378,3 +378,28 @@ def test_renaming_identifiers_does_not_change_a_structural_match(
         f'    {cursor}.execute("SELECT 1 WHERE a = \'" + {owner} + "\'")\n'
     )
     assert lines_of(code, matches_of(code, WORKED)) == [2]
+
+
+def test_a_pattern_whose_words_are_not_in_the_file_is_tried_at_no_node(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The words are looked for once per file, whether the clause stands in any, all or none."""
+    tried: list[str] = []
+    match_at = Matcher.match_at
+
+    def counted(self: Matcher, pattern: Any, node: Any, env: Any = None) -> Any:
+        tried.append(pattern.text)
+        return match_at(self, pattern, node, env)
+
+    monkeypatch.setattr(Matcher, "match_at", counted)
+    code = "\n".join(f"run(a{n})" for n in range(50)) + "\n"
+    absent, present = {"pattern": "launch($X)"}, {"pattern": "run($X)"}
+    assert matches_of(code, {"any": [absent]}) == [] and tried == []
+    assert matches_of(code, {"all": [absent, present]}) == [] and tried == []
+    found = matches_of(code, {"all": [present], "none": [absent]})
+    assert len(found) == 50 and set(tried) == {"run($X)"}
+
+
+def test_a_regex_beside_an_absent_pattern_still_sees_the_nodes_of_the_pattern() -> None:
+    clauses = [{"pattern": "launch($X)"}, {"pattern_regex": "^run"}]
+    assert [m.node_type for m in matches_of("run(a)\n", {"any": clauses})] == ["call"]

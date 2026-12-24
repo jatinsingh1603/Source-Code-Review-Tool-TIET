@@ -1,0 +1,1 @@
+Rules, taint propagation and the egress scanners are faster again: a rule whose words do not occur in a file is no longer tried at every node of it, branches that did not touch a value are not merged again, and a repeated literal is judged once.

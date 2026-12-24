@@ -35,7 +35,7 @@ import binascii
 from bisect import bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, NamedTuple
 
 from codekavach.core.models import Confidence, Language, PlaceholderKind, RawCode, RepoPath
 from codekavach.privacy.detect.base import TypedSpan
@@ -64,8 +64,7 @@ _HEX: Final = safe_compile(r"(?:[0-9a-fA-F]{2})+")
 _JWT_SHAPE: Final = safe_compile(r"eyJ[A-Za-z0-9_\-]{4,}\.[A-Za-z0-9_\-]+(?:\.[A-Za-z0-9_\-]*)?")
 
 
-@dataclass(frozen=True)
-class _Piece:
+class _Piece(NamedTuple):
     """One literal: its contents' character range in the text and its quote character."""
 
     start: int
@@ -245,8 +244,11 @@ class ComposedSecretDetector:
                     if mapped is not None:
                         found.append((*mapped, span))
             candidates.extend(view.joined())
+        decoded: dict[str, TypedSpan | None] = {}  # the same literal often stands many times
         for start, end, value in candidates:
-            hit = self._encoded(value, path=path, language=language)
+            if value not in decoded:
+                decoded[value] = self._encoded(value, path=path, language=language)
+            hit = decoded[value]
             if hit is not None:
                 found.append((start, end, hit))
         offsets = ByteOffsets(raw)

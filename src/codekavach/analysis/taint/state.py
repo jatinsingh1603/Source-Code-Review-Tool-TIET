@@ -99,7 +99,7 @@ Facts = dict[str, Fact]
 
 def _prefer(left: Fact, right: Fact) -> Fact:
     """Merge two facts of one origin: shorter chain, weaker clearing, union of guards."""
-    if left is right:
+    if left is right:  # the usual case where two branches meet that did not touch the value
         return left
     first, second = (left, right) if len(left.chain) <= len(right.chain) else (right, left)
     guards = tuple(dict.fromkeys(first.guards + second.guards))[:MAX_GUARDS]
@@ -170,7 +170,7 @@ def with_guard(facts: Facts, line: int) -> Facts:
     out: Facts = {}
     for origin, fact in facts.items():
         guards = fact.guards if line in fact.guards else (*fact.guards, line)
-        out[origin] = replace(fact, guards=guards[:MAX_GUARDS])
+        out[origin] = Fact(fact.value, fact.chain, fact.cleared, guards[:MAX_GUARDS])
     return out
 
 
@@ -270,8 +270,11 @@ class TaintState:
     def join(self, other: "TaintState") -> "TaintState":
         """The state holding the facts of both."""
         joined: dict[str, tuple[Place, Facts]] = dict(self.entries)
-        for name, (place, facts) in other.entries.items():
+        for name, entry in other.entries.items():
             existing = joined.get(name)
+            place, facts = entry
+            if existing is entry and len(facts) <= MAX_ORIGINS:
+                continue
             joined[name] = (place, merge(existing[1], facts) if existing else facts)
         return TaintState(joined)
 

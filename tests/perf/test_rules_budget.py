@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from codekavach.analysis.rules import loader
 from codekavach.analysis.rules.dsl import RuleDef
 from codekavach.analysis.rules.loader import load_pack
 from codekavach.analysis.rules.matcher import Matcher
@@ -32,7 +33,12 @@ def test_1000_rules_and_20_catalogues_load_in_under_400_ms(tmp_path: Path) -> No
     pack = write_pack(
         tmp_path, rules=rules, catalogues={f"python/fw{n}.yaml": catalogue(n) for n in range(20)}
     )
-    assert measure(lambda: load_pack(pack), repeat=3) < budget(0.4)
+
+    def load() -> None:
+        loader._packs.clear()  # a pack whose files did not change is not read again
+        load_pack(pack)
+
+    assert measure(load, repeat=3) < budget(0.4)
 
 
 # --- the matcher (E16-02) ---------------------------------------------------------------------

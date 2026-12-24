@@ -157,8 +157,8 @@ class FragmentDetector:
 
     def may_match(self, facts: TextFacts) -> bool:
         """False when no END line and no unbroken word as long as a full line is in the text."""
-        return "PRIVATE KEY" in facts.text or any(
-            len(word) >= MIN_WIDTH for word in facts.text.split()
+        return (
+            "PRIVATE KEY" in facts.text or max(map(len, facts.text.split()), default=0) >= MIN_WIDTH
         )
 
     def detect(self, text: RawCode, *, path: RepoPath, language: Language) -> list[TypedSpan]:

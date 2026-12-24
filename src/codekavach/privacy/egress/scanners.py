@@ -56,6 +56,7 @@ because a stale automaton would pass a new original.
 import re
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Final
 
@@ -259,14 +260,8 @@ class OriginalMatcher:
         """``(count, first_offset)`` over ``text``; ``(0, -1)`` when nothing matches."""
         count, first = 0, -1
         if self._words is not None:
-            runs: dict[str, list[int]] = {}
-            for match in _WORD.finditer(text):
-                seen = runs.get(match.group())
-                if seen is None:
-                    runs[match.group()] = [1, match.start()]
-                else:
-                    seen[0] += 1
-            for run, (times, position) in runs.items():
+            positions: dict[str, int] = {}
+            for run, times in Counter(_WORD.findall(text)).items():
                 if self._public_run is not None and self._public_run(run):
                     continue
                 whole_only = run in self._tool_words
@@ -274,6 +269,10 @@ class OriginalMatcher:
                     if whole_only and (start, end) != (0, len(run)):
                         continue  # a part of the tool's own word, not a name of the client
                     count += times
+                    if not positions:  # where each run occurs first; a clean text never needs it
+                        for match in _WORD.finditer(text):
+                            positions.setdefault(match.group(), match.start())
+                    position = positions[run]
                     if first < 0 or position + start < first:
                         first = position + start
         if self._other is not None:

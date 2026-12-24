@@ -25,7 +25,7 @@ A snippet with several statements is a sequence pattern.
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Final
 
@@ -187,16 +187,14 @@ class CompiledPattern:
     root: PNode
     items: tuple[PItem, ...]
     required: tuple[bytes, ...] = ()
+    anchor_kind: str = field(init=False)
+    """Node type the matcher looks for in a target tree."""
+    is_sequence: bool = field(init=False)
+    """True for a pattern of several statements."""
 
-    @property
-    def anchor_kind(self) -> str:
-        """Node type the matcher looks for in a target tree."""
-        return self.roots[0].type
-
-    @property
-    def is_sequence(self) -> bool:
-        """True for a pattern of several statements."""
-        return len(self.roots) > 1
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "anchor_kind", self.roots[0].type)
+        object.__setattr__(self, "is_sequence", len(self.roots) > 1)
 
 
 def rewrite(text: str) -> tuple[str, frozenset[str]]:

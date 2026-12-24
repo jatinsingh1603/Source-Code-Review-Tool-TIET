@@ -179,9 +179,12 @@ def blank_security_strings(text: str) -> str:
     For a check that searches a payload for original names: the word stays findable everywhere
     outside such a literal.
     """
-    return _QUOTED.sub(
-        lambda match: (
-            " " * len(match.group(0)) if is_security_string(match.group(0)) else match.group(0)
-        ),
-        text,
-    )
+    blanked: dict[str, str] = {}  # the same literal often stands many times
+
+    def blank(match: re.Match[str]) -> str:
+        literal = match.group(0)
+        if literal not in blanked:
+            blanked[literal] = " " * len(literal) if is_security_string(literal) else literal
+        return blanked[literal]
+
+    return _QUOTED.sub(blank, text)

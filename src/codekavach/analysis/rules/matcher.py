@@ -182,6 +182,8 @@ class Matcher:
         self._language = self._catalogue_language = Language.PYTHON
         self._stack: list[str] = []
         self._patterns: dict[tuple[str, Language], CompiledPattern] = {}
+        self._text = b""  # the file being matched
+        self._possible: dict[str, bool] = {}
         self._aliases: dict[str, str] = {}
         self._prefixes: dict[
             tuple[str, Language], tuple[dict[str, list[CatalogueEntry]], list[str]]
@@ -236,6 +238,14 @@ class Matcher:
         found = self._patterns.get(key)
         if found is None:
             found = self._patterns[key] = compile_pattern(text, self._language)
+        return found
+
+    def _is_possible(self, pattern: CompiledPattern) -> bool:
+        """Whether the file holds every word that a node must hold to match ``pattern``."""
+        found = self._possible.get(pattern.text)
+        if found is None:
+            found = pattern.is_sequence or all(word in self._text for word in pattern.required)
+            self._possible[pattern.text] = found
         return found
 
     # --- structural matching --------------------------------------------------------------
@@ -450,7 +460,7 @@ class Matcher:
         if clause.pattern is not None:
             pattern = self._pattern(clause.pattern)
             self._cl_partial, self._cl_props = False, {}
-            env = self.match_at(pattern, node, shared)
+            env = self.match_at(pattern, node, shared) if self._is_possible(pattern) else None
             if env is None or not self._constraints_hold(rule, clause, env, shared):
                 return None
             self._partial = self._partial or self._cl_partial
@@ -471,7 +481,7 @@ class Matcher:
         assert text is not None  # noqa: S101 - narrowed by the caller
         pattern = self._pattern(text)
         found: Env | None = None
-        ancestor: Node | None = node
+        ancestor: Node | None = node if self._is_possible(pattern) else None
         while ancestor is not None and found is None:
             env = self.match_at(pattern, ancestor, shared)
             if env is not None and self._constraints_hold(rule, clause, env, shared):
@@ -518,9 +528,13 @@ class Matcher:
             rule.match.any
             or tuple(c for c in rule.match.all if c.pattern is not None or c.ref is not None)[:1]
         )
+        # Without a regex or another rule among them, a clause that cannot match offers no node.
+        only_patterns = all(clause.pattern is not None for clause in clauses)
         kinds: set[str] = set()
         for clause in clauses:
             if clause.pattern is not None:
+                if only_patterns and not self._is_possible(self._pattern(clause.pattern)):
+                    continue
                 kinds.add(self._pattern(clause.pattern).anchor_kind)
             elif clause.ref is not None and clause.ref not in seen and clause.ref in self._rules:
                 kinds |= self.anchor_kinds(self._rules[clause.ref], seen | {clause.ref})
@@ -541,6 +555,8 @@ class Matcher:
         self._language = parsed.language
         self._catalogue_language = _CATALOGUE_LANGUAGE.get(parsed.language, parsed.language)
         self._aliases = import_aliases(parsed.tree.root_node, parsed.language)
+        self._text = parsed.tree.root_node.text or b""
+        self._possible = {}
         self._rules = {rule.id: rule for rule in rules}
         applicable = [rule for rule in rules if parsed.language.value in rule.languages]
         index: dict[str, list[Node]] | None = None

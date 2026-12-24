@@ -116,3 +116,21 @@ def test_join_of_states_and_equality() -> None:
     assert set(joined.entries) == {"a", "b"}
     assert joined == right.join(left)
     assert left != joined
+
+
+def test_joining_states_that_share_a_value_keeps_it() -> None:
+    """Branches that did not touch a value hold the same facts, and nothing is built for them."""
+    shared, other = {"o": fact(1, 2)}, {"p": fact(3)}
+    left = TaintState({"x": (Place(base="x"), shared)})
+    right = left.copy()
+    right.write(Place(base="y"), other)
+    joined = left.join(right)
+    assert joined.entries["x"][1] is shared
+    assert joined.entries["y"][1] == other
+    assert merge(shared, shared)["o"] is shared["o"]
+
+
+def test_joining_keeps_the_limit_of_origins_for_a_shared_value() -> None:
+    many = {f"o{n}": fact(*range(1, n + 2)) for n in range(MAX_ORIGINS + 3)}
+    state = TaintState({"x": (Place(base="x"), many)})
+    assert len(state.join(state.copy()).entries["x"][1]) == MAX_ORIGINS
