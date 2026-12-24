@@ -14,7 +14,6 @@ does not open the vault (I3): a scan without readable findings is refused as ``s
 """
 
 import hashlib
-import inspect
 import os
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -155,14 +154,6 @@ def display_path(path: Path) -> str:
         return str(path)
 
 
-def _takes_context(renderer: Renderer) -> bool:
-    """Whether ``renderer.render`` accepts the ``context`` keyword of the built-in renderers."""
-    try:
-        return "context" in inspect.signature(renderer.render).parameters
-    except (TypeError, ValueError):
-        return False
-
-
 def render_one(
     renderer: Renderer,
     name: str,
@@ -171,19 +162,20 @@ def render_one(
     *,
     overwrite: bool,
     context: object = None,
+    project_root: Path | None = None,
 ) -> RenderedFile:
     """Render one format; a failure becomes an entry with a reason code and no error text.
 
-    ``context`` (the ``reporting`` settings) is handed to a renderer that takes it, so the annex
-    follows ``reporting.annex.frameworks``; a two-argument plugin renderer keeps working.
+    ``context`` (the ``reporting`` settings) reaches a renderer as it does in a scan, with the theme
+    it names; a two-argument plugin renderer keeps working.
     """
     if destination.exists() and not overwrite:
         return RenderedFile(name, destination, status="failed", reason_code="file_exists")
     try:
-        if context is not None and _takes_context(renderer):
-            renderer.render(document, destination, context=context)  # type: ignore[call-arg]
-        else:
-            renderer.render(document, destination)
+        draw = load_backend(
+            "codekavach.report.render.base", "render_document", feature="report renderers"
+        )
+        draw(renderer, document, destination, context, project_root=project_root)
         data = destination.read_bytes()
         if os.name != "nt":
             destination.chmod(REPORT_FILE_MODE)
@@ -204,6 +196,7 @@ def render_all(
     overwrite: bool,
     fail_fast: bool,
     context: object = None,
+    project_root: Path | None = None,
 ) -> list[RenderedFile]:
     """Render ``formats`` in order; continue after a failure unless ``fail_fast``."""
     output_dir.mkdir(mode=REPORT_DIR_MODE, parents=True, exist_ok=True)
@@ -212,7 +205,15 @@ def render_all(
         renderer = registry.get(name)
         destination = output_dir / f"{stem}.{renderer.extension.lstrip('.')}"
         files.append(
-            render_one(renderer, name, document, destination, overwrite=overwrite, context=context)
+            render_one(
+                renderer,
+                name,
+                document,
+                destination,
+                overwrite=overwrite,
+                context=context,
+                project_root=project_root,
+            )
         )
         if fail_fast and files[-1].status != "written":
             break
@@ -549,6 +550,7 @@ def report_command(  # noqa: PLR0915, PLR0917 - Typer maps each parameter to one
         overwrite=overwrite,
         fail_fast=fail_fast,
         context=settings.reporting,
+        project_root=loaded.project_root,
     )
     if previous is not None and (baseline is not None or DELTA_FORMAT in requested):
         files.extend(

@@ -393,6 +393,7 @@ include_maturity = true
 
 [reporting.integrity]
 write_manifest = true
+sign_pdf = false
 
 [engines]
 enabled = []

@@ -396,6 +396,7 @@ include_maturity = true   # default
 
 [reporting.integrity]
 write_manifest = true     # default
+sign_pdf = false          # default
 
 [engines]
 enabled = []              # default

@@ -204,11 +204,15 @@ ships.
 
 | Package | Licence |
 |---|---|
+| aiohappyeyeballs | PSF-2.0 |
+| aiohttp | Apache-2.0 AND MIT |
+| aiosignal | Apache-2.0 |
 | alembic | MIT |
 | annotated-doc | MIT |
 | annotated-types | MIT |
 | anyio | MIT |
 | asn1crypto | MIT |
+| attrs | MIT |
 | brotli | MIT |
 | brotlicffi | MIT |
 | certifi | MPL-2.0 |
@@ -217,8 +221,10 @@ ships.
 | colorama | BSD-3-Clause |
 | cryptography | Apache-2.0 OR BSD-3-Clause |
 | cssselect2 | BSD-3-Clause |
+| docxtpl | LGPL-2.1-only |
 | fastapi | MIT |
 | fonttools | MIT |
+| frozenlist | Apache-2.0 |
 | h11 | MIT |
 | httpcore | BSD-3-Clause |
 | httpx | BSD-3-Clause |
@@ -235,16 +241,21 @@ ships.
 | markupsafe | BSD-3-Clause |
 | mdurl | MIT |
 | more-itertools | MIT |
+| multidict | Apache-2.0 |
 | opentelemetry-api | Apache-2.0 |
+| oscrypto | MIT |
 | pg8000 | BSD-3-Clause |
 | pillow | MIT-CMU |
 | platformdirs | MIT |
+| propcache | Apache-2.0 |
 | pycparser | BSD-3-Clause |
 | pydantic | MIT |
 | pydantic-core | MIT |
 | pydantic-settings | MIT |
 | pydyf | BSD-3-Clause |
 | pygments | BSD-2-Clause |
+| pyhanko | MIT |
+| pyhanko-certvalidator | MIT |
 | pyphen | LGPL-2.1-or-later |
 | python-dateutil | BSD-3-Clause |
 | python-docx | MIT |
@@ -271,10 +282,13 @@ ships.
 | typing-extensions | PSF-2.0 |
 | typing-inspection | MIT |
 | tzdata | Apache-2.0 |
+| tzlocal | MIT |
+| uritools | MIT |
 | uvicorn | BSD-3-Clause |
 | weasyprint | BSD-3-Clause |
 | webencodings | BSD-3-Clause |
 | xlsxwriter | BSD-2-Clause |
+| yarl | Apache-2.0 |
 | zopfli | Apache-2.0 |
 
 ## Licence texts of the dashboard's packages

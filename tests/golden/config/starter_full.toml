@@ -557,7 +557,7 @@ level = "L3"
 #~ Report formats, destination and cover details.
 #~ Which reports are written and how.
 [reporting]
-#~ Report formats to write.
+#~ Report formats to write. annex is the compliance annex on its own; delta compares with the scan that reporting.delta.previous_scan names.
 # formats = ["html", "sarif", "json"]
 #~ Directory for reports, relative to the project root.
 # output_dir = "codekavach-report"
@@ -630,9 +630,9 @@ level = "L3"
 
 #~ The Word document.
 [reporting.docx]
-#~ Client Word template (.docx) filled through the package docxtpl, which you install yourself (pip install docxtpl); unset builds the document programmatically.
+#~ Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.
 #? template = ""
-#~ Build the document programmatically when docxtpl is not installed, instead of failing the docx format.
+#~ Build the document programmatically when the template extra is not installed, instead of failing the docx format.
 # template_fallback = false
 #~ Insert a table-of-contents field that Word fills when the document opens.
 # include_toc_field = true
@@ -666,6 +666,12 @@ level = "L3"
 # write_manifest = true
 #~ Secret reference to the Ed25519 private key (PEM PKCS#8, no passphrase) that signs the integrity manifest and the privacy attestation; a server without one uses a key it made for itself.
 #? signing_key_ref = ""
+#~ Sign the PDF report with the certificate of certificate_ref, through the optional report-signing extra. No time-stamping service is asked.
+# sign_pdf = false
+#~ Secret reference to the PKCS#12 file with the signing key and its certificate: file:/path/signer.p12, or an environment variable or keyring entry that holds the file in Base64.
+#? certificate_ref = ""
+#~ Secret reference to the passphrase of certificate_ref, when it has one.
+#? certificate_passphrase_ref = ""
 
 #~ Deterministic analysers and their options.
 #~ Which analysers run and how.

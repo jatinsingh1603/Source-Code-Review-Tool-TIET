@@ -88,6 +88,7 @@ If the title matches a `Reserved` row, the helper uses that number and changes t
 | [0044](0044-a-change-is-checked-before-the-commit.md) | A change is checked before the commit | Proposed | 2026-12-24 | | #290 |
 | [0045](0045-a-change-of-the-vault-key-is-journalled.md) | A change of the vault key is journalled | Proposed | 2026-12-24 | | #213 (E10-03) |
 | [0046](0046-several-models-judge-the-same-finding.md) | Several models judge the same finding | Proposed | 2026-12-24 | | #247 |
+| [0048](0048-optional-report-libraries-and-pdf-signatures.md) | The optional report libraries and how a PDF is signed | Proposed | 2026-12-24 | | #292 |
 
 ### Amendment records
 

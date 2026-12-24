@@ -20,6 +20,11 @@ def message(error: ValidationError) -> str:
     return str(details.get("ctx", {}).get("error", details["msg"]))
 
 
+def test_the_annex_and_the_delta_are_formats() -> None:
+    reporting = ReportingSettings.model_validate({"formats": "annex,delta"})
+    assert reporting.formats == [ReportFormat.annex, ReportFormat.delta]
+
+
 def test_defaults() -> None:
     reporting = Settings().reporting
     assert reporting.formats == [ReportFormat.html, ReportFormat.sarif, ReportFormat.json]
@@ -79,8 +84,6 @@ def test_enum_member_names_follow_values() -> None:
         {"title": "x" * 201},
         {"auditor": ""},
         # annex and delta are renderer names, reachable with --format, not settings values (E31-04)
-        {"formats": ["annex"]},
-        {"formats": ["delta"]},
         {"docx": {"template": "client.dotm"}},
         {"annex": {"frameworks": ["hipaa"]}},
         {"delta": {"previous_scan": ""}},
@@ -136,10 +139,12 @@ def test_the_signing_key_is_a_secret_reference_not_a_path() -> None:
         ReportingSettings.model_validate({"integrity": {"signing_key_ref": "/home/me/key.pem"}})
 
 
-def test_no_setting_asks_for_a_signature_nobody_makes() -> None:
-    """A signature inside the PDF was a setting that could only fail."""
-    with pytest.raises(ValidationError):
-        ReportingSettings.model_validate({"integrity": {"sign_pdf": True}})
+def test_the_certificate_is_a_reference_and_never_the_key_itself() -> None:
+    integrity = {"sign_pdf": True, "certificate_ref": "env:P12"}
+    assert ReportingSettings.model_validate({"integrity": integrity}).integrity.sign_pdf
+    for name in ("certificate_ref", "certificate_passphrase_ref"):
+        with pytest.raises(ValidationError, match="CK-CFG-011"):
+            ReportingSettings.model_validate({"integrity": {name: "MIIKagIBAzCCCi"}})
 
 
 def test_no_image_evidence_fields() -> None:

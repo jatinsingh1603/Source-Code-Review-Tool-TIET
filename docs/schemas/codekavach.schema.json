@@ -466,13 +466,13 @@
             }
           ],
           "default": null,
-          "description": "Client Word template (.docx) filled through the package docxtpl, which you install yourself (pip install docxtpl); unset builds the document programmatically.",
+          "description": "Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically.",
           "title": "Template",
           "x-ck-restricted": true
         },
         "template_fallback": {
           "default": false,
-          "description": "Build the document programmatically when docxtpl is not installed, instead of failing the docx format.",
+          "description": "Build the document programmatically when the template extra is not installed, instead of failing the docx format.",
           "title": "Template Fallback",
           "type": "boolean"
         }
@@ -1399,8 +1399,45 @@
     },
     "IntegritySettings": {
       "additionalProperties": false,
-      "description": "``[reporting.integrity]``: the SHA-256 manifest and its signature (E31-04).",
+      "description": "``[reporting.integrity]``: the SHA-256 manifest, its signature and the one of the PDF.",
       "properties": {
+        "certificate_passphrase_ref": {
+          "anyOf": [
+            {
+              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Secret reference to the passphrase of certificate_ref, when it has one.",
+          "title": "Certificate Passphrase Ref",
+          "x-ck-restricted": true
+        },
+        "certificate_ref": {
+          "anyOf": [
+            {
+              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Secret reference to the PKCS#12 file with the signing key and its certificate: file:/path/signer.p12, or an environment variable or keyring entry that holds the file in Base64.",
+          "title": "Certificate Ref",
+          "x-ck-restricted": true
+        },
+        "sign_pdf": {
+          "default": false,
+          "description": "Sign the PDF report with the certificate of certificate_ref, through the optional report-signing extra. No time-stamping service is asked.",
+          "title": "Sign Pdf",
+          "type": "boolean",
+          "x-ck-restricted": true
+        },
         "signing_key_ref": {
           "anyOf": [
             {
@@ -3138,7 +3175,9 @@
         "json",
         "csv",
         "xlsx",
-        "markdown"
+        "markdown",
+        "annex",
+        "delta"
       ],
       "title": "ReportFormat",
       "type": "string"
@@ -3196,7 +3235,7 @@
           "description": "The Word document."
         },
         "formats": {
-          "description": "Report formats to write.",
+          "description": "Report formats to write. annex is the compliance annex on its own; delta compares with the scan that reporting.delta.previous_scan names.",
           "items": {
             "$ref": "#/$defs/ReportFormat"
           },

@@ -55,6 +55,9 @@ REASON_CODES: Final = frozenset(
         "output_too_large",
         "unsupported_language",
         "missing_baseline",
+        "missing_certificate",
+        "invalid_certificate",
+        "signing_failed",
         "endpoint_not_allowed",
     }
 )
@@ -153,7 +156,8 @@ def render_document(
     frameworks from it, so every caller that has settings renders through this function; a plugin
     renderer written to the two-argument protocol keeps working unchanged. A renderer that takes a
     ``theme`` gets the one ``reporting.theme`` and ``reporting.chart_style`` choose; a theme file is
-    looked for in ``project_root`` and ``reporting.template_dir``.
+    looked for in ``project_root`` and ``reporting.template_dir``. A renderer that takes a
+    ``project_root`` gets it too.
     """
     try:
         parameters = inspect.signature(renderer.render).parameters
@@ -166,7 +170,9 @@ def render_document(
         options["context"] = settings
     if "theme" in parameters and isinstance(settings, ReportingSettings):
         options["theme"], _ = load_theme(settings, project_root=project_root)
-    return Path(renderer.render(document, target, **options))
+    if "project_root" in parameters:
+        options["project_root"] = project_root
+    return Path(renderer.render(document, target, **options) or target)
 
 
 def renderer_requires(renderer: object) -> tuple[str, ...]:

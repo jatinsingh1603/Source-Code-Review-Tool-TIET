@@ -444,7 +444,10 @@
       },
       "integrity": {
         "write_manifest": true,
-        "signing_key_ref": null
+        "signing_key_ref": null,
+        "sign_pdf": false,
+        "certificate_ref": null,
+        "certificate_passphrase_ref": null
       }
     },
     "engines": {
@@ -1995,6 +1998,24 @@
       "contributors": []
     },
     "reporting.include_secure_examples": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.certificate_passphrase_ref": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.certificate_ref": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "reporting.integrity.sign_pdf": {
       "layer": "default",
       "source": null,
       "line": null,

@@ -347,7 +347,7 @@ Which reports are written and how.
 
 | Key | Type | Default | Environment variable | Markers | Description |
 |-----|------|---------|----------------------|---------|-------------|
-| `reporting.formats` | list[html \| pdf \| docx \| sarif \| json \| csv \| xlsx \| markdown] | `["html", "sarif", "json"]` | `CODEKAVACH_REPORTING__FORMATS` |  | Report formats to write. |
+| `reporting.formats` | list[ReportFormat] | `["html", "sarif", "json"]` | `CODEKAVACH_REPORTING__FORMATS` |  | Report formats to write. annex is the compliance annex on its own; delta compares with the scan that reporting.delta.previous_scan names. |
 | `reporting.output_dir` | path | `"codekavach-report"` | `CODEKAVACH_REPORTING__OUTPUT_DIR` | volatile | Directory for reports, relative to the project root. |
 | `reporting.title` | str \| unset | unset | `CODEKAVACH_REPORTING__TITLE` |  | Report title; defaults to 'Secure Source Code Review: <project name>'. |
 | `reporting.classification` | str | `"Confidential"` | `CODEKAVACH_REPORTING__CLASSIFICATION` |  | Classification printed in header and footer. |
@@ -373,8 +373,8 @@ Which reports are written and how.
 | `reporting.html.max_bytes` | int | `50000000` | `CODEKAVACH_REPORTING__HTML__MAX_BYTES` |  | Byte cap of the HTML report. Over it, snippet context, flow notes and secure examples are dropped in that order, each recorded as a limitation; a finding is never dropped, and the render fails only if the cap is still exceeded. |
 | `reporting.pdf.tagged` | bool | `true` | `CODEKAVACH_REPORTING__PDF__TAGGED` |  | Ask the PDF engine for tagged, accessible output (PDF/UA-1). When the installed engine cannot produce it, the PDF is written untagged and the report says so. |
 | `reporting.pdf.page_size` | A4 \| Letter | `"A4"` | `CODEKAVACH_REPORTING__PDF__PAGE_SIZE` |  | Paper size of the PDF. |
-| `reporting.docx.template` | path \| unset | unset | `CODEKAVACH_REPORTING__DOCX__TEMPLATE` | restricted | Client Word template (.docx) filled through the package docxtpl, which you install yourself (pip install docxtpl); unset builds the document programmatically. |
-| `reporting.docx.template_fallback` | bool | `false` | `CODEKAVACH_REPORTING__DOCX__TEMPLATE_FALLBACK` |  | Build the document programmatically when docxtpl is not installed, instead of failing the docx format. |
+| `reporting.docx.template` | path \| unset | unset | `CODEKAVACH_REPORTING__DOCX__TEMPLATE` | restricted | Client Word template (.docx) filled through the optional report-docx-template extra; unset builds the document programmatically. |
+| `reporting.docx.template_fallback` | bool | `false` | `CODEKAVACH_REPORTING__DOCX__TEMPLATE_FALLBACK` |  | Build the document programmatically when the template extra is not installed, instead of failing the docx format. |
 | `reporting.docx.include_toc_field` | bool | `true` | `CODEKAVACH_REPORTING__DOCX__INCLUDE_TOC_FIELD` |  | Insert a table-of-contents field that Word fills when the document opens. |
 | `reporting.annex.standalone` | bool | `false` | `CODEKAVACH_REPORTING__ANNEX__STANDALONE` |  | Also write the annex as its own document beside the report. |
 | `reporting.annex.frameworks` | list[ComplianceFramework] | `[]` | `CODEKAVACH_REPORTING__ANNEX__FRAMEWORKS` |  | Frameworks the annex covers; empty uses reporting.compliance. |
@@ -385,6 +385,9 @@ Which reports are written and how.
 | `reporting.delta.previous_scan` | str \| unset | unset | `CODEKAVACH_REPORTING__DELTA__PREVIOUS_SCAN` | volatile | Scan id of the earlier scan the delta compares against; --baseline overrides it. |
 | `reporting.integrity.write_manifest` | bool | `true` | `CODEKAVACH_REPORTING__INTEGRITY__WRITE_MANIFEST` |  | Write report.manifest.json and SHA256SUMS over every rendered file. |
 | `reporting.integrity.signing_key_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__SIGNING_KEY_REF` | restricted | Secret reference to the Ed25519 private key (PEM PKCS#8, no passphrase) that signs the integrity manifest and the privacy attestation; a server without one uses a key it made for itself. |
+| `reporting.integrity.sign_pdf` | bool | `false` | `CODEKAVACH_REPORTING__INTEGRITY__SIGN_PDF` | restricted | Sign the PDF report with the certificate of certificate_ref, through the optional report-signing extra. No time-stamping service is asked. |
+| `reporting.integrity.certificate_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__CERTIFICATE_REF` | restricted | Secret reference to the PKCS#12 file with the signing key and its certificate: file:/path/signer.p12, or an environment variable or keyring entry that holds the file in Base64. |
+| `reporting.integrity.certificate_passphrase_ref` | secret reference \| unset | unset | `CODEKAVACH_REPORTING__INTEGRITY__CERTIFICATE_PASSPHRASE_REF` | restricted | Secret reference to the passphrase of certificate_ref, when it has one. |
 
 Defaults too long for the table:
 

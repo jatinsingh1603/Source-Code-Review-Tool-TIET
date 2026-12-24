@@ -19,6 +19,7 @@ import pytest
 from jinja2.sandbox import SandboxedEnvironment
 
 from codekavach.config import Settings
+from codekavach.config.models.reporting import ReportingSettings
 from codekavach.core.models.enums import Language, Severity
 from codekavach.core.models.evidence import Evidence
 from codekavach.core.models.ids import new_finding_id
@@ -165,7 +166,7 @@ def test_a_template_without_its_package_fails_with_the_package_named(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setitem(sys.modules, "docxtpl", None)
-    with pytest.raises(RenderError, match="pip install docxtpl") as caught:
+    with pytest.raises(RenderError, match="report-docx-template") as caught:
         DocxRenderer().render(document(), tmp_path / "r.docx", context=templated(tmp_path))
     assert caught.value.reason_code == "missing_optional_extra"
     assert not (tmp_path / "r.docx").exists()
@@ -269,3 +270,40 @@ def test_structural_golden_for_a_three_finding_document(tmp_path: Path) -> None:
         GOLDEN.write_text(text, encoding="utf-8")
         pytest.fail("golden written; review and commit it")
     assert text == GOLDEN.read_text(encoding="utf-8")
+
+
+def test_a_real_word_template_is_filled_and_runs_no_code_of_the_reviewed_text(
+    tmp_path: Path,
+) -> None:
+    docx = pytest.importorskip("docx")
+    template = docx.Document()
+    template.add_heading("{{ report.project }} for {{ report.prepared_for }}")
+    table = template.add_table(rows=3, cols=2)
+    table.rows[0].cells[0].text = "{%tr for f in findings %}"
+    table.rows[1].cells[0].text = "{{ f.id }}"
+    table.rows[1].cells[1].text = "{{ f.title }}"
+    table.rows[2].cells[0].text = "{%tr endfor %}"
+    template.save(str(tmp_path / "client.docx"))
+    context = ReportingSettings.model_validate({"docx": {"template": "client.docx"}})
+    title = "{{ report.__class__ }} <w:p/> & more"
+    out = DocxRenderer().render(
+        document(snippet_finding(3, title=title), snippet_finding(3, title="Second")),
+        tmp_path / "out" / "r.docx",
+        context=context,
+        project_root=tmp_path,
+    )
+    filled = docx.Document(str(out))
+    assert filled.paragraphs[0].text.startswith("KavachBank for ")
+    rows = [[cell.text for cell in row.cells] for row in filled.tables[0].rows]
+    assert [row[1] for row in rows] == [title, "Second"]
+
+
+def test_a_template_that_reaches_into_python_is_stopped(tmp_path: Path) -> None:
+    docx = pytest.importorskip("docx")
+    template = docx.Document()
+    template.add_paragraph("{{ report.items.__globals__['os'] }}")
+    template.save(str(tmp_path / "client.docx"))
+    context = ReportingSettings.model_validate({"docx": {"template": tmp_path / "client.docx"}})
+    with pytest.raises(RenderError) as caught:
+        DocxRenderer().render(document(), tmp_path / "r.docx", context=context)
+    assert caught.value.reason_code == "template_error"

@@ -22,6 +22,7 @@ pattern error would echo the input. Declare ``SecretRef`` fields only on models 
 rejected value as ``input_value``.
 """
 
+import base64
 import importlib
 import os
 import re
@@ -251,9 +252,9 @@ def _strip_one_newline(text: str) -> str:
     return text
 
 
-def _from_file(
+def _file_bytes(
     ref: str, locator: str, project_root: Path | None, warnings: list[ConfigIssue] | None
-) -> str | None:
+) -> bytes | None:
     path = Path(locator).expanduser()
     if project_root is not None and _inside(path, project_root):
         raise _error(ref, "the secret file is inside the project", hint=REPOSITORY_FILE_HINT)
@@ -264,10 +265,7 @@ def _from_file(
     info = path.stat()
     if info.st_size > MAX_SECRET_FILE_BYTES:
         raise _error(ref, f"the secret file is larger than {MAX_SECRET_FILE_BYTES} bytes")
-    try:
-        text = path.read_bytes().decode("utf-8")
-    except UnicodeDecodeError:
-        raise _error(ref, "the secret file is not valid UTF-8") from None
+    content = path.read_bytes()
     if sys.platform != "win32" and stat.S_IMODE(info.st_mode) & 0o044 and warnings is not None:
         warnings.append(
             ConfigIssue(
@@ -278,6 +276,19 @@ def _from_file(
                 hint=f"run: chmod 600 {path}",
             )
         )
+    return content
+
+
+def _from_file(
+    ref: str, locator: str, project_root: Path | None, warnings: list[ConfigIssue] | None
+) -> str | None:
+    content = _file_bytes(ref, locator, project_root, warnings)
+    if content is None:
+        return None
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise _error(ref, "the secret file is not valid UTF-8") from None
     return _strip_one_newline(text) or None
 
 
@@ -326,6 +337,35 @@ def resolve_secret(
     if value is None:
         raise _error(ref, "the secret reference is not set")
     return SecretStr(value)
+
+
+def resolve_secret_bytes(ref: str, *, project_root: Path | None = None) -> bytes:
+    """The bytes of a secret that is no text, such as a PKCS#12 file.
+
+    A ``file:`` reference names the file itself. An environment variable and a keyring hold text,
+    so there the value is the file in Base64.
+
+    Raises:
+        SecretResolutionError: as ``resolve_secret``, and CK-CFG-012 when the text is not Base64.
+    """
+    if ref.startswith("file:"):
+        try:
+            locator = parse_secret_ref(ref).locator
+            content = _file_bytes(ref, locator, project_root, None)
+        except ValueError:
+            raise _error(
+                ref, "malformed secret reference", code=ConfigErrorCode.CK_CFG_011
+            ) from None
+        except OSError:
+            raise _error(ref, "the secret file cannot be read") from None
+        if not content:
+            raise _error(ref, "the secret reference is not set")
+        return content
+    text = resolve_secret(ref, project_root=project_root).get_secret_value()
+    try:
+        return base64.b64decode("".join(text.split()), validate=True)
+    except ValueError:
+        raise _error(ref, "the value is not Base64") from None
 
 
 def effective_key_refs(kind: str, explicit: str | None) -> tuple[str, ...]:

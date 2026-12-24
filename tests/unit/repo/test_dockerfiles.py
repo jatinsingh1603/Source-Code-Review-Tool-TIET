@@ -201,3 +201,12 @@ def test_the_images_workflow_pins_every_action_and_pushes_on_tags_only() -> None
     build = next(step for step in job["steps"] if step.get("id") == "build")["with"]
     assert build["platforms"] == "linux/amd64,linux/arm64"
     assert build["sbom"] is True
+
+
+@pytest.mark.parametrize("name", ["Dockerfile.full", "Dockerfile.server"])
+def test_an_image_that_writes_reports_can_sign_them_and_fill_a_word_template(name: str) -> None:
+    installs = [line for line in _instructions(_text(name)) if "uv sync" in line]
+    assert installs
+    for line in installs:
+        extras = set(re.findall(r"--extra ([a-z-]+)", line))
+        assert {"reports", "report-signing", "report-docx-template"} <= extras

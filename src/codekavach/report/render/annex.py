@@ -2,9 +2,8 @@
 
 Owning epic: E31 (E31-04). Every output renders the one ``ComplianceAnnex`` model that
 ``build_annex`` makes, so the section inside the report and the standalone annex list the same
-rows. The renderer is registered as ``annex``; ``reporting.formats`` cannot list it yet because
-that setting is typed by the ``ReportFormat`` enum, so it is reached through
-``codekavach report --format annex``. The output follows the suffix of the target path:
+rows. The renderer is registered as ``annex``, a name of ``reporting.formats`` and of
+``codekavach report --format``. The output follows the suffix of the target path:
 ``.pdf`` writes a PDF through WeasyPrint, ``.docx`` a Word document, anything else HTML.
 
 Which frameworks appear comes from the render context: ``{"frameworks": [...]}``, or the

@@ -897,3 +897,22 @@ def test_unusable_mapping_tables_fail_the_check(
     entry = only(cli, project_dir, "risk:mapping-tables", env=env)
     assert (entry["status"], entry["required"]) == ("fail", False)
     assert "CODEKAVACH_DATA_DIR" in entry["remediation"]
+
+
+SIGNED = 'formats = ["pdf", "docx"]\n[reporting.integrity]\nsign_pdf = true\ncertificate_ref = '
+
+
+def test_a_signature_and_a_word_template_that_cannot_be_used_fail_beforehand(
+    cli: Cli, project: Path, tmp_path: Path
+) -> None:
+    (project / "codekavach.toml").write_text(
+        f'[reporting]\n{SIGNED}"env:NO_SUCH_P12"\n[reporting.docx]\ntemplate = "client.docx"\n',
+        encoding="utf-8",
+    )
+    found = rows(run(cli, project, "--category", "report"))
+    assert found["report:signing"]["status"] == "fail"
+    assert found["report:signing"]["details"]["reason"] == "invalid_certificate"
+    assert found["report:docx-template"]["status"] == "fail"
+    (project / "client.docx").write_bytes(b"a file")
+    found = rows(run(cli, project, "--category", "report"))
+    assert found["report:docx-template"]["status"] == "pass"

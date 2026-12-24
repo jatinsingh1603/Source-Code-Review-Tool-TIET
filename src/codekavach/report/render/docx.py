@@ -9,8 +9,8 @@ Headers carry the classification, footers the report id and a page-number field.
 table of contents when the document is opened and fields are updated (F9); the placeholder says
 so rather than pretending the page numbers are already there.
 
-A client Word template (``reporting.docx.template``) is filled through the package
-docxtpl, which the user installs (LGPL-2.1-only, so it is in no extra), in a sandboxed, autoescaping
+A client Word template (``reporting.docx.template``) is filled through docxtpl, the
+optional ``report-docx-template`` extra (LGPL-2.1-only, ADR-0048), in a sandboxed, autoescaping
 Jinja environment. Without it the format fails with ``missing_optional_extra``, unless
 ``template_fallback`` asks for the programmatic document instead.
 
@@ -49,7 +49,7 @@ from codekavach.report.render.theme import DEFAULT_THEME, Theme
 MONO: Final = "Consolas"
 CODE_STYLE: Final = "CodeKavach Code"
 KEEP_TOGETHER_LINES: Final = 40  # a longer snippet may break across pages, row by row
-TEMPLATE_PACKAGE: Final = "docxtpl"
+TEMPLATE_EXTRA: Final = "report-docx-template"
 # Characters XML 1.0 cannot carry (lxml refuses them): C0 controls other than tab, LF and CR,
 # lone surrogates and U+FFFE/U+FFFF. A form feed in scanned source is common.
 _XML_INVALID: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
@@ -818,10 +818,10 @@ def render_template(doc: ReportDocument, out: Path, template: Path, annex: Compl
             template file, ``template_error`` when the template does not render.
     """
     try:
-        docxtpl = importlib.import_module("docxtpl")  # in no extra: LGPL-2.1-only
+        docxtpl = importlib.import_module("docxtpl")  # optional extra, LGPL-2.1-only
     except ImportError as error:
         raise RenderError(
-            f"a Word template needs the package {TEMPLATE_PACKAGE}: pip install {TEMPLATE_PACKAGE}",
+            f"a Word template needs the extra {TEMPLATE_EXTRA} (docxtpl)",
             reason_code="missing_optional_extra",
         ) from error
     if not template.is_file():
@@ -850,9 +850,17 @@ class DocxRenderer:
     binary = True
 
     def render(
-        self, doc: ReportDocument, out: Path, *, theme: Theme | None = None, context: Any = None
+        self,
+        doc: ReportDocument,
+        out: Path,
+        *,
+        theme: Theme | None = None,
+        context: Any = None,
+        project_root: Path | None = None,
     ) -> Path:
         """Write ``doc`` to ``out``, through the client template when ``reporting.docx`` names one.
+
+        A relative path of the template is one of ``project_root``.
 
         Raises:
             DocxUnavailableError: python-docx is not installed.
@@ -862,6 +870,9 @@ class DocxRenderer:
         template = getattr(settings, "template", None)
         annex = annex_for(doc, context)
         if isinstance(template, Path):
+            template = template.expanduser()
+            if project_root is not None:
+                template = project_root / template
             try:
                 render_template(doc, out, template, annex)
             except RenderError as error:

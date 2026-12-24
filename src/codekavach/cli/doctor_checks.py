@@ -532,6 +532,42 @@ def _templates_outcome(settings: "Settings") -> Probe:
     return probe
 
 
+def _signing_outcome(settings: "Settings") -> Probe:
+    def probe(ctx: CliContext) -> Outcome:
+        check = load_backend(
+            "codekavach.report.render.signing", "check_signing", feature="the signature of a PDF"
+        )
+        root = ctx.target_hint if ctx.target_hint is not None else Path.cwd()
+        try:
+            check(settings.reporting.integrity, project_root=root)
+        except Exception as error:
+            code = getattr(error, "reason_code", None)
+            if code is None:
+                raise
+            return Outcome(CheckStatus.FAIL, str(error), {"reason": code})
+        return Outcome(CheckStatus.PASS, "the PDF report can be signed")
+
+    return probe
+
+
+def _docx_template_outcome(settings: "Settings") -> Probe:
+    def probe(ctx: CliContext) -> Outcome:
+        root = ctx.target_hint if ctx.target_hint is not None else Path.cwd()
+        template = root / Path(settings.reporting.docx.template or "").expanduser()
+        if importlib.util.find_spec("docxtpl") is None:
+            status = CheckStatus.WARN if settings.reporting.docx.template_fallback else None
+            return Outcome(
+                status or CheckStatus.FAIL,
+                "a Word template needs the report-docx-template extra (docxtpl)",
+                remediation="pip install 'codekavach[report-docx-template]'",
+            )
+        if not template.is_file():
+            return Outcome(CheckStatus.FAIL, "reporting.docx.template names no file")
+        return Outcome(CheckStatus.PASS, "the Word template can be used")
+
+    return probe
+
+
 def _theme_outcome(settings: "Settings") -> Probe:
     def probe(ctx: CliContext) -> Outcome:
         load = load_backend(
@@ -560,7 +596,8 @@ def report_checks(settings: "Settings") -> list[Check]:
     """The report checks of ``settings``.
 
     ``report:highlighting``, ``report:templates`` and ``report:theme`` always; ``report:pdf``
-    and ``report:fonts`` when ``reporting.formats`` includes ``pdf``.
+    and ``report:fonts`` when ``reporting.formats`` includes ``pdf``, ``report:signing`` when it is
+    to be signed, and ``report:docx-template`` when a Word template is configured.
     """
     checks: list[Check] = [
         _check("report:highlighting", REPORT, _highlighting_outcome),
@@ -572,6 +609,10 @@ def report_checks(settings: "Settings") -> list[Check]:
             _check("report:pdf", REPORT, _pdf_outcome),
             _check("report:fonts", REPORT, _fonts_outcome),
         ]
+        if settings.reporting.integrity.sign_pdf:
+            checks.append(_check("report:signing", REPORT, _signing_outcome(settings)))
+    if ReportFormat.docx in settings.reporting.formats and settings.reporting.docx.template:
+        checks.append(_check("report:docx-template", REPORT, _docx_template_outcome(settings)))
     return checks
 
 
@@ -621,6 +662,8 @@ REPORT_LIBRARIES: Final[Mapping[ReportFormat, tuple[str, ...]]] = {
     ReportFormat.pdf: ("jinja2", "weasyprint"),
     ReportFormat.docx: ("docx",),
     ReportFormat.xlsx: ("xlsxwriter",),
+    ReportFormat.annex: ("jinja2",),
+    ReportFormat.delta: ("jinja2",),
 }
 
 

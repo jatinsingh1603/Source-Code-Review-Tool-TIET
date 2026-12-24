@@ -42,6 +42,8 @@ class ReportFormat(StrEnum):
     csv = "csv"
     xlsx = "xlsx"
     markdown = "markdown"
+    annex = "annex"
+    delta = "delta"
 
 
 class ComplianceFramework(StrEnum):
@@ -262,15 +264,15 @@ class DocxSettings(SectionModel):
     template: Path | None = Field(
         default=None,
         description=(
-            "Client Word template (.docx) filled through the package docxtpl, which you install "
-            "yourself (pip install docxtpl); unset builds the document programmatically."
+            "Client Word template (.docx) filled through the optional "
+            "report-docx-template extra; unset builds the document programmatically."
         ),
         json_schema_extra=restricted(),
     )
     template_fallback: bool = Field(
         default=False,
         description=(
-            "Build the document programmatically when docxtpl is not installed, "
+            "Build the document programmatically when the template extra is not installed, "
             "instead of failing the docx format."
         ),
     )
@@ -358,7 +360,7 @@ class DeltaSettings(SectionModel):
 
 
 class IntegritySettings(SectionModel):
-    """``[reporting.integrity]``: the SHA-256 manifest and its signature (E31-04)."""
+    """``[reporting.integrity]``: the SHA-256 manifest, its signature and the one of the PDF."""
 
     write_manifest: bool = Field(
         default=True,
@@ -374,13 +376,39 @@ class IntegritySettings(SectionModel):
         json_schema_extra=restricted(),
     )
 
+    sign_pdf: bool = Field(
+        default=False,
+        description=(
+            "Sign the PDF report with the certificate of certificate_ref, through the optional "
+            "report-signing extra. No time-stamping service is asked."
+        ),
+        json_schema_extra=restricted(),
+    )
+    certificate_ref: SecretRef | None = Field(
+        default=None,
+        description=(
+            "Secret reference to the PKCS#12 file with the signing key and its certificate: "
+            "file:/path/signer.p12, or an environment variable or keyring entry that holds the "
+            "file in Base64."
+        ),
+        json_schema_extra=restricted(),
+    )
+    certificate_passphrase_ref: SecretRef | None = Field(
+        default=None,
+        description="Secret reference to the passphrase of certificate_ref, when it has one.",
+        json_schema_extra=restricted(),
+    )
+
 
 class ReportingSettings(SectionModel):
     """Which reports are written, where, and how much context they show."""
 
     formats: Annotated[list[ReportFormat], _enum_list(ReportFormat, "reporting.formats")] = Field(
         default_factory=lambda: [ReportFormat.html, ReportFormat.sarif, ReportFormat.json],
-        description="Report formats to write.",
+        description=(
+            "Report formats to write. annex is the compliance annex on its own; delta compares "
+            "with the scan that reporting.delta.previous_scan names."
+        ),
     )
     output_dir: Path = Field(
         # A string default keeps the JSON Schema serialisable; validate_default makes it a Path.

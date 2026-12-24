@@ -31,6 +31,7 @@ from codekavach.report.model.scope import Limitation
 from codekavach.report.render.annex import annex_for
 from codekavach.report.render.base import RenderError
 from codekavach.report.render.html import render_html
+from codekavach.report.render.signing import check_signing, signed
 from codekavach.report.render.theme import Theme
 
 _log = get_logger("codekavach.report")
@@ -93,13 +94,22 @@ class PdfRenderer:
         return check_prerequisites()
 
     def render(
-        self, doc: ReportDocument, out: Path, *, theme: Theme | None = None, context: Any = None
+        self,
+        doc: ReportDocument,
+        out: Path,
+        *,
+        theme: Theme | None = None,
+        context: Any = None,
+        project_root: Path | None = None,
     ) -> Path:
-        """Write ``doc`` to ``out``.
+        """Write ``doc`` to ``out``, signed when ``reporting.integrity.sign_pdf`` asks for it.
 
         Raises:
             PdfUnavailableError: WeasyPrint or its system libraries cannot be loaded.
+            RenderError: a signature was asked for and cannot be made (``signed``).
         """
+        integrity = getattr(context, "integrity", None)
+        check_signing(integrity, project_root=project_root)
         try:
             weasyprint = _import_weasyprint()
         except ImportError as error:
@@ -126,15 +136,17 @@ class PdfRenderer:
         self.notes = []
         if settings.pdf.tagged:
             try:
-                page(doc).write_pdf(str(out), pdf_variant=PDF_UA, pdf_tags=True)
-                return out
+                pdf = page(doc).write_pdf(pdf_variant=PDF_UA, pdf_tags=True)
             except (ValueError, TypeError, KeyError, NotImplementedError, AttributeError) as error:
                 _log.warning("report_pdf_untagged", reason=type(error).__name__)
                 self.notes.append(UNTAGGED_NOTE)
                 doc = doc.model_copy(
                     update={"limitations": (*doc.limitations, UNTAGGED_LIMITATION)}
                 )
-        page(doc).write_pdf(str(out))
+                pdf = page(doc).write_pdf()
+        else:
+            pdf = page(doc).write_pdf()
+        out.write_bytes(signed(pdf, integrity, project_root=project_root))
         return out
 
 

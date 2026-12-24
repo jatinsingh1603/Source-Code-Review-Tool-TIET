@@ -113,11 +113,11 @@ def test_an_engine_without_pdf_ua_falls_back_to_untagged_output(
         def __init__(self, *, string: str, url_fetcher: Any) -> None:
             self.string = string
 
-        def write_pdf(self, target: str, **options: Any) -> None:
+        def write_pdf(self, **options: Any) -> bytes:
             calls.append({"options": options, "untagged_note": "is untagged" in self.string})
             if "pdf_variant" in options:
                 raise ValueError("unknown variant")
-            Path(target).write_bytes(b"%PDF-1.7 fake")
+            return b"%PDF-1.7 fake"
 
     monkeypatch.setattr(pdf_module, "_import_weasyprint", lambda: type("W", (), {"HTML": FakeHtml}))
     renderer = PdfRenderer()

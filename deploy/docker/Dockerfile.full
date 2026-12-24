@@ -52,11 +52,11 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml hatch_build.py uv.lock README.md LICENSE NOTICE.md ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --no-install-project --extra reports
+    uv sync --locked --no-dev --no-install-project --extra reports --extra report-signing --extra report-docx-template
 COPY src ./src
 COPY data ./data
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --locked --no-dev --extra reports
+    uv sync --locked --no-dev --extra reports --extra report-signing --extra report-docx-template
 # A grammar wheel missing for this architecture fails here, loudly (INSIGHTS.md section 5.1).
 RUN set -eu; mkdir -p /licence-gate/present; \
     /app/.venv/bin/python -c "import tree_sitter_language_pack as p; p.get_parser('python')"; \

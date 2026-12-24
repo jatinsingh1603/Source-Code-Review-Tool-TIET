@@ -380,6 +380,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.report.render.markdown",
         "codekavach.report.render.pdf",
         "codekavach.report.render.sarif",
+        "codekavach.report.render.signing",
         "codekavach.report.render.stage",
         "codekavach.risk.severity",
         "codekavach.risk.assets",

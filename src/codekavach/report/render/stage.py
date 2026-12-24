@@ -86,6 +86,8 @@ class ReportStage:
         """Write each configured format below ``reporting.output_dir`` and record the files."""
         registry = renderer_registry(ctx.config)
         wanted = [item.value for item in ctx.config.reporting.formats]
+        if ctx.config.reporting.annex.standalone and ReportFormat.annex.value not in wanted:
+            wanted.append(ReportFormat.annex.value)
         known = {item.value for item in ReportFormat}
         unknown = [name for name in wanted if name not in known]
         if unknown:
@@ -123,7 +125,7 @@ class ReportStage:
                         renderer,
                         document,
                         target,
-                        ctx.config.reporting,
+                        _delta_context(ctx) if name == DELTA else ctx.config.reporting,
                         project_root=ctx.source_root,
                     )
                 except RenderError as error:
@@ -135,6 +137,27 @@ class ReportStage:
         if ctx.state_dir is not None:
             record_reports(ctx.state_dir, [Path(item.path) for item in outputs])
         ctx.artefacts.put(keys.REPORT_OUTPUTS, outputs)
+
+
+DELTA = ReportFormat.delta.value
+
+
+def _delta_context(ctx: RunContext) -> dict[str, Any]:
+    """The earlier scan ``reporting.delta.previous_scan`` names, for the delta renderer.
+
+    Empty when none is named or it is not stored, so that the renderer says ``missing_baseline``.
+    """
+    from codekavach.core.store.repositories import open_scan_lookup  # noqa: PLC0415 - SQLAlchemy
+
+    baseline = ctx.config.reporting.delta.previous_scan
+    if baseline is None or ctx.state_dir is None:
+        return {}
+    lookup = open_scan_lookup(ctx.state_dir)
+    scan = lookup.get(baseline)
+    findings = lookup.findings(baseline) if scan is not None else None
+    if scan is None or findings is None:
+        return {}
+    return {"previous": build_report_document(scan, findings, ctx.config, None)}
 
 
 NARRATIVE_ITEM = "narrative"
