@@ -25,7 +25,7 @@ from tests.support.ingest import SALT_HEX, stages_registry
 
 pytestmark = [pytest.mark.privacy, pytest.mark.slow]
 PASSPHRASE_VARIABLE = "CK_TEST_VAULT_PASSPHRASE"
-PACKAGES = ("privacy/vault", "privacy/egress")
+PACKAGES = ("privacy/vault", "privacy/egress", "ingest")
 TOLERATED_SHARE = 0.05
 """Refused requests of all requests. None is refused at the time of writing."""
 
