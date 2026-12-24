@@ -144,6 +144,10 @@ EXTRA_CANDIDATES: dict[str, list[Any]] = {
     "llm.default_provider": ["mock"],
     "engines.enabled": [["semgrep"]],
     "engines.disabled": [["semgrep"]],
+    "ingest.legacy_encoding": ["latin-1"],
+    "analysis.authz.public_routes": [["/health"]],
+    "risk.posture.weights": [{"critical": 50.0}],
+    "risk.confidence.llm_weight": [0.3],
 }
 
 

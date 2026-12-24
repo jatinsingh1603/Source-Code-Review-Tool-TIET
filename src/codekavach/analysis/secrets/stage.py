@@ -269,6 +269,8 @@ class AnalyseSecretsStage:
     requires = frozenset({keys.FILES})
     provides = frozenset({keys.CANDIDATES_RAW})
     category = StageCategory.ANALYSE
+    # With ``secrets.history`` it reads the git history, which grows while the files stay the same.
+    cacheable = False
 
     def run(self, ctx: RunContext) -> None:
         """Publish this stage's part of ``candidates.raw``."""

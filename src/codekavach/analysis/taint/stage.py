@@ -233,6 +233,8 @@ class AnalyseTaintStage:
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.TAINT_COVERAGE, keys.REACHABLE})
     category = StageCategory.ANALYSE
+    # The catalogues come from the rule packs on disk; lowering and summaries stay in the memo.
+    cacheable = False
 
     def __init__(self, packs: tuple[RulePack, ...] | list[RulePack] | None = None) -> None:
         self._packs = packs

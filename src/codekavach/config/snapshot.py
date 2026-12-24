@@ -39,7 +39,22 @@ if TYPE_CHECKING:
     from codekavach.config.loader import LoadedConfig
 
 FINGERPRINT_PREFIX = b"ck-fp-v1"
-DEFAULT_SECTIONS: tuple[str, ...] = ("project.languages", "scan", "engines", "privacy", "llm")
+DEFAULT_SECTIONS: tuple[str, ...] = (
+    "project.languages",
+    "scan",
+    "ingest",
+    "parsing",
+    "engines",
+    "secrets",
+    "taint",
+    "analysis",
+    "sca",
+    "aggregate",
+    "risk",
+    "privacy",
+    "llm",
+)
+"""Every section that can change what a scan finds. The stage cache and ``--resume`` rely on it."""
 SECRET_REFERENCE_FIELDS = frozenset({"api_key", "token", "passphrase"})
 _DROP = object()
 _INDEX = re.compile(r"\[\d+\]$")

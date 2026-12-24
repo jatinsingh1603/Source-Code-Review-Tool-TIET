@@ -1,0 +1,1 @@
+A rescan of unchanged code now uses the current advisory mirror, rule packs and settings. The stage cache served the old result after an advisory or a rule was added, or a `taint`, `analysis`, `sca`, `secrets` or `ingest` setting changed, so new problems were not reported.

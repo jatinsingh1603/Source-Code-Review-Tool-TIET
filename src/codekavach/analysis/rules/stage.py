@@ -278,6 +278,9 @@ class AnalyseRulesStage:
     optional_requires = frozenset({keys.AST, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, keys.RULES_COVERAGE})
     category = StageCategory.ANALYSE
+    # The rule packs are read from disk and are no input artefact. Each file's result is kept in the
+    # item memo under the checksums of the packs, so an unchanged file is not matched again.
+    cacheable = False
 
     def __init__(
         self,

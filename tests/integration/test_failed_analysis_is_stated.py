@@ -48,11 +48,13 @@ def project(tmp_path: Path) -> Path:
     return root
 
 
-def _scan(root: Path, engines: dict[str, Any] | None = None) -> tuple[list[Finding], list[str]]:
+def _scan(
+    root: Path, engines: dict[str, Any] | None = None, *, extra: dict[str, Any] | None = None
+) -> tuple[list[Finding], list[str]]:
     loaded = load_settings(
         target=root,
         env={"CODEKAVACH_HOME": str(root.parent / "home")},
-        cli_overrides={"engines": engines} if engines else {},
+        cli_overrides={**({"engines": engines} if engines else {}), **(extra or {})},
     )
     outcome: ScanOutcome = run_scan(
         loaded,
@@ -128,3 +130,13 @@ def test_a_second_scan_still_says_what_the_first_could_not_finish(
     first, second = _scan(project)[1], _scan(project)[1]
     assert first == second
     assert any("Some of the code was not analysed" in item for item in second)
+
+
+def test_a_changed_limit_is_not_answered_from_the_cache(project: Path) -> None:
+    assert _scan(project)[0]
+    loaded = {"taint": {"max_function_nodes": 100}}
+    long = "    x = " + " + ".join(["'a'"] * 200) + "\n"
+    app = project / "app.py"
+    app.write_text(app.read_text(encoding="utf-8") + "\ndef big():\n" + long, encoding="utf-8")
+    assert not any("did not look into" in item for item in _scan(project)[1])
+    assert any("did not look into 1 function" in item for item in _scan(project, extra=loaded)[1])

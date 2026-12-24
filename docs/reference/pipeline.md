@@ -369,7 +369,7 @@ A stale `candidates` artefact would hide findings, so a cacheable stage meets th
 2. its `version` is bumped whenever its logic changes;
 3. it does not depend on wall-clock time, randomness or environment variables.
 
-Only `parse`, `analyse`, `aggregate` and `rate` stages are cacheable by default. The built-in `aggregate` stage turns it off, because it reads the baseline, the suppressions file and the environment. A transient input (a parse tree) has no digest; the key of the stage that produced it stands in, and when that stage has no key the consumer is not cacheable in that run.
+Only `parse`, `analyse`, `aggregate` and `rate` stages are cacheable by default. These built-in stages turn it off, because they read something that is no artefact: `analyse-rules`, `analyse-taint` and `analyse-authz` (the rule packs), `analyse-sca` (the advisory mirror), `analyse-secrets` (the git history), `analyse-engines` (the installed engines), `analyse-base` and `aggregate` (the base of the change, the baseline and the suppressions file) and `rate` (which stages failed). The rules and taint stages keep their per-file work in the item memo. A transient input (a parse tree) has no digest; the key of the stage that produced it stands in, and when that stage has no key the consumer is not cacheable in that run.
 
 ### The item memo
 

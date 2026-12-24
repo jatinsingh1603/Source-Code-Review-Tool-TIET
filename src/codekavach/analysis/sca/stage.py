@@ -368,6 +368,8 @@ class AnalyseScaStage:
     optional_requires = frozenset({keys.SYMBOLS, keys.CALL_GRAPH})
     provides = frozenset({keys.CANDIDATES_RAW, sca_keys.DEPENDENCIES, sca_keys.SBOM})
     category = StageCategory.ANALYSE
+    # The advisory mirror changes while the code does not: a cached result would hide new advisories.
+    cacheable = False
 
     def run(self, ctx: RunContext) -> None:
         """Publish the inventory, the SBOM and this stage's part of ``candidates.raw``."""

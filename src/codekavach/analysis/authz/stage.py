@@ -74,6 +74,8 @@ class AnalyseAuthzStage:
     optional_requires = frozenset({keys.AST, keys.TAINT_COVERAGE})
     provides = frozenset({keys.CANDIDATES_RAW, keys.AUTHZ_MAP})
     category = StageCategory.ANALYSE
+    # The catalogues of guards and routes come from the rule packs on disk, which are no artefact.
+    cacheable = False
 
     def __init__(self, packs: Sequence[RulePack] | None = None) -> None:
         self._packs = packs

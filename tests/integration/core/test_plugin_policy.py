@@ -46,6 +46,7 @@ BUILTIN_STAGES = frozenset(
         "analyse-sca",
         "analyse-secrets",
         "analyse-iac",
+        "analyse-base",
         "aggregate",
         "privacy-prepare",
         "llm-review",
