@@ -79,6 +79,11 @@ class ScanPaths:
         return self.workspace / "settings.json"
 
     @property
+    def provider_json(self) -> Path:
+        """The provider the scan used, when only variables described it (``remember_provider``)."""
+        return self.workspace / "provider.json"
+
+    @property
     def reviews_json(self) -> Path:
         """Pipeline scan ids of the on-demand reviews run over this scan (``POST .../review``)."""
         return self.workspace / "reviews.json"
@@ -157,6 +162,34 @@ def scan_env(home: Path, passphrase_env: str) -> dict[str, str]:
     return env
 
 
+def remember_provider(paths: ScanPaths, settings: "Settings") -> None:
+    """Keep the address, model and tier of the built-in ``ollama`` provider beside the scan.
+
+    They come from variables (``OLLAMA_HOST`` and others) that may be changed or gone when the
+    scan is opened again, and its report must say who received the payloads of that scan.
+    """
+    from codekavach.config.models.llm import OLLAMA  # noqa: PLC0415
+
+    llm = settings.llm
+    provider = llm.providers.get(OLLAMA)
+    if not llm.enabled or llm.default_provider != OLLAMA or provider is None:
+        return
+    entry = provider.model_dump(mode="json", include={"kind", "allow_insecure_http"}) | {
+        "base_url": provider.endpoint,
+        "model": llm.model or provider.model,
+        "trust_tier": provider.effective_trust_tier.value,
+    }
+    paths.provider_json.write_text(json.dumps({OLLAMA: entry}), encoding="utf-8")
+
+
+def _with_remembered_provider(paths: ScanPaths, overrides: dict[str, Any]) -> dict[str, Any]:
+    if not paths.provider_json.is_file():
+        return overrides
+    known = json.loads(paths.provider_json.read_text(encoding="utf-8"))
+    llm = dict(overrides.get("llm") or {})
+    return {**overrides, "llm": {**llm, "providers": {**(llm.get("providers") or {}), **known}}}
+
+
 def load_scan_settings(paths: ScanPaths, home: Path, passphrase_env: str) -> "Settings":
     """The settings a stored scan ran with (overrides re-applied).
 
@@ -168,6 +201,7 @@ def load_scan_settings(paths: ScanPaths, home: Path, passphrase_env: str) -> "Se
     overrides: dict[str, Any] = {}
     if paths.settings_json.is_file():
         overrides = json.loads(paths.settings_json.read_text(encoding="utf-8"))
+    overrides = _with_remembered_provider(paths, overrides)
     env = scan_env(home, passphrase_env)
     try:
         return load_settings(target=paths.source, env=env, cli_overrides=overrides or None).settings

@@ -52,6 +52,7 @@ from codekavach.server.results import (
     policy_withheld,
     policy_withheld_code,
     read_findings,
+    remember_provider,
     scan_env,
     with_attestation,
 )
@@ -663,6 +664,7 @@ def _run_and_store(  # noqa: PLR0917 - the parts of one run
             else live
         )
         outcome, settings = _run_pipeline(job, scan, used, paths, progress, dirty)
+        remember_provider(paths, settings)
         if outcome.result.status.value == "cancelled" or job.token.is_cancelled:
             raise ScanCancelled
         if outcome.result.status.value == "failed":
