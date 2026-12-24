@@ -476,7 +476,7 @@ def _guarded(module: IRModule, flow: FlowWitness, binding: Binding) -> bool:
         if sites:
             view = FunctionFlow(function, sites)
             return any(
-                Reader(binding.words, view, gate.site).tells(
+                Reader(binding.words, view, gate.site, contexts_of([flow.sink.kind])).tells(
                     gate.branch.condition, holds=gate.holds
                 )
                 for gate, _ in view.gates

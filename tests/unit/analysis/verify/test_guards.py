@@ -206,6 +206,25 @@ class V:
         n12 = request.args.get("n")
         self.must(n12)
         cursor.execute("SELECT 12 WHERE a='" + n12 + "'")
+
+def g13(cursor):
+    n13 = request.args.get("n")
+    if not n13.startswith("user-"):
+        abort(400)
+    cursor.execute("SELECT 13 WHERE a='" + n13 + "'")
+
+def g14():
+    link = request.args.get("n")
+    host = urlparse(link).hostname
+    if not host.endswith(".example.com"):
+        abort(400)
+    return requests.get(link)
+
+def g15():
+    q = "/srv/files/" + request.args.get("n")
+    if not q.endswith(".txt"):
+        abort(404)
+    return open(q).read()
 """,
     "checked.js": """\
 const { exec } = require('child_process');
@@ -235,6 +254,11 @@ app.get('/d', (req, res) => {
 app.get('/e', (req, res) => {
   const h5 = req.query.host;
   if (h5 === 'a' || h5 === 'b') { exec('ping 5 ' + h5); }
+});
+app.get('/f', (req, res) => {
+  const h6 = req.query.host;
+  if (!h6.endsWith('.example.com')) { return res.status(400).end(); }
+  exec('ping 6 ' + h6);
 });
 """,
     "main.go": """\
@@ -349,6 +373,10 @@ CASES: list[tuple[str, str, str, str, RationaleProblem | None]] = [
     ("p", "checked.py", "startswith", "p.startswith", None),
     ("n11", "checked.py", "n11", "in n11", UNPROVEN),
     ("n12", "checked.py", "must", "self.must(n12)", None),
+    ("n13", "checked.py", "startswith", "n13.startswith", UNPROVEN),  # the rest is open
+    ("link", "checked.py", "endswith", "host.endswith", None),
+    ("q", "checked.py", "endswith", "q.endswith", UNPROVEN),  # ../../secret.txt
+    ("h6", "checked.js", "endsWith", "h6.endsWith", UNPROVEN),
     ("h1", "checked.js", "includes", "GOOD.includes", None),
     ("h2", "checked.js", "indexOf", "GOOD.indexOf", None),
     ("h3", "checked.js", "includes", "h3.includes", UNPROVEN),

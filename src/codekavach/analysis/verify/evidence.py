@@ -394,7 +394,9 @@ class PathView:
         gates = [gate for gate in flow.rejects(site) if self._counts(gate, flow)]
         words = self._binding(path).words
         if any(
-            Reader(words, flow, gate.site).tells(gate.branch.condition, holds=gate.holds)
+            Reader(words, flow, gate.site, self._contexts).tells(
+                gate.branch.condition, holds=gate.holds
+            )
             for gate in gates
         ):
             return _GOOD
@@ -443,7 +445,9 @@ class PathView:
         flow = FunctionFlow(body, ends, value=names)
         words = self._binding(path).words
         return any(
-            Reader(words, flow, gate.site).tells(gate.branch.condition, holds=gate.holds)
+            Reader(words, flow, gate.site, self._contexts).tells(
+                gate.branch.condition, holds=gate.holds
+            )
             for gate, _ in flow.gates
         )
 

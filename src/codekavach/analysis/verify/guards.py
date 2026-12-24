@@ -6,6 +6,8 @@ a missing value, and every hostile text passes it. ``tells`` reads the condition
 sense in which the program goes on to the call:
 
 * the value equals something, or is found in a list: that settles what it can be;
+* the value begins or ends with something: that settles where an address goes and in which directory
+  a file is, and nothing about the rest of a query, a command or a page;
 * a function that is given the value decided: ``fullmatch(pattern, name)``, ``is_safe(name)``. Its
   answer is taken for a check in both senses, because a pattern can describe good or bad text;
 * the value is there, is text, has a length, differs from one constant or is missing from a list:
@@ -60,14 +62,19 @@ text is somewhere in it."""
 _FINDS: Final = frozenset(
     {
         *("equals", "equalsIgnoreCase", "Equals", "EqualFold", "SequenceEqual", "compare_digest"),
-        *("startswith", "startsWith", "StartsWith", "HasPrefix", "str_starts_with"),
-        *("endswith", "endsWith", "EndsWith", "HasSuffix", "str_ends_with"),
         *("includes", "contains", "Contains", "ContainsKey", "containsKey", "__contains__", "has"),
         *("in_array", "array_key_exists", "array_search", "__getitem__"),
         *("indexOf", "IndexOf", "findIndex"),
     }
 )
 """Functions that compare a value with others: only a positive answer settles what it is."""
+_BEGINS: Final = frozenset(
+    {"startswith", "startsWith", "StartsWith", "HasPrefix", "str_starts_with", "hasPrefix"}
+)
+_ENDS: Final = frozenset(
+    {"endswith", "endsWith", "EndsWith", "HasSuffix", "str_ends_with", "hasSuffix"}
+)
+"""Functions that look at one end of a text."""
 
 _LEAVES: Final = frozenset(
     {
@@ -106,12 +113,15 @@ class View(Protocol):
 
 
 class Reader:
-    """Reads a condition that stands at ``site``."""
+    """Reads a condition that stands at ``site``; ``contexts``: where the value is dangerous."""
 
-    def __init__(self, words: Vocabulary, view: View, site: Site) -> None:
+    def __init__(
+        self, words: Vocabulary, view: View, site: Site, contexts: frozenset[str] = frozenset()
+    ) -> None:
         self._words = words
         self._view = view
         self._site = site
+        self._contexts = contexts
 
     def _is_value(self, place: Place) -> bool:
         return self._view.is_value(place, self._site)
@@ -119,7 +129,7 @@ class Reader:
     def _given(self, place: Place) -> list[tuple[Expr | Call, "Reader"]]:
         """What ``place`` was given, each with a reader for the statement that gave it."""
         return [
-            (item, Reader(self._words, self._view, site))
+            (item, Reader(self._words, self._view, site, self._contexts))
             for item, site in self._view.defined(place, self._site)
         ]
 
@@ -159,9 +169,11 @@ class Reader:
         given = [*call.args, *(value for _, value in call.kwargs)]
         in_arguments = any(self._reads(item) for item in given)
         in_receiver = call.receiver is not None and self._reads(call.receiver)
+        if name in _BEGINS | _ENDS:
+            settled = {"url", "path"} if name in _BEGINS else {"url"}
+            return holds and bool(settled & self._contexts) and (in_arguments or in_receiver)
         if name in _FINDS:
-            compares = name.lower().startswith(("equal", "start", "end", "hasprefix", "hassuffix"))
-            return holds and (in_arguments or (in_receiver and compares))
+            return holds and (in_arguments or (in_receiver and name.lower().startswith("equal")))
         return in_arguments or in_receiver
 
     def _compare(self, condition: Op, holds: bool, depth: int) -> bool:
