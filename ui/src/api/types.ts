@@ -687,6 +687,9 @@ export interface Settings {
   default_model?: string | null;
   default_privacy_level: PrivacyLevel;
   org_name: string;
+  /** Printed on every report. */
+  report_title?: string;
+  classification?: string;
   [k: string]: unknown;
 }
 

@@ -20,6 +20,27 @@ function walk(dir: string): string[] {
 
 const SRC = join(__dirname, "..", "src");
 
+/** Every sentence of the catalogue and every literal text of a page. */
+const COPY = [join(SRC, "i18n", "en-GB.json"), ...walk(SRC).filter((f) => f.endsWith(".tsx"))];
+
+describe("what a client can use", () => {
+  it.each([/not in this build/i, /not available (on this server )?yet/i, /\bcoming (soon|later|in)\b/i, /not implemented/i, /under construction/i])(
+    "no text says %s",
+    (word) => expect(COPY.filter((f) => word.test(readFileSync(f, "utf8"))).map((f) => f.slice(SRC.length + 1))).toEqual([]),
+  );
+
+  // A control that is always disabled is a promise the product does not keep. An input may be: the
+  // scan page shows what a scan was started with, and the settings page who you are.
+  it("no page has a button or a switch that can never be used", () => {
+    const dead = walk(join(SRC, "pages")).concat(walk(join(SRC, "components"))).flatMap((f) => {
+      const code = readFileSync(f, "utf8");
+      const tags = code.match(/<(button|Button|Toggle|input type="checkbox")\b(?:[^<>]|=>)*>/g) ?? [];
+      return tags.filter((tag) => /\s(disabled|readOnly)(\s|>|\/)/.test(tag)).map((tag) => `${f.slice(SRC.length + 1)}: ${tag}`);
+    });
+    expect(dead).toEqual([]);
+  });
+});
+
 describe("product wording", () => {
   // The dashboard is delivered as a product: nothing in it addresses a presenter or calls
   // itself a demonstration. The hosted build is a "Hosted preview".

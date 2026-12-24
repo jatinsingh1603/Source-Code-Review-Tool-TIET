@@ -25,7 +25,7 @@ def build(**reporting: object) -> ReportDocument:
     )
 
 
-@pytest.mark.parametrize("profile", ["full", "lean", "assurance"])
+@pytest.mark.parametrize("profile", ["full", "lean", "assurance", "executive", "compliance"])
 def test_each_profile_has_its_sections_and_keeps_every_finding(profile: str) -> None:
     doc = build(profile=profile)
     assert doc.sections == SECTION_ORDER[ReportProfile(profile)]

@@ -548,16 +548,14 @@ function LaunchSummary({
           ? (scan.engines as { id: string; status: string }[]).map((e) => `${ENGINE_NAME[e.id] ?? e.id}${e.status === "succeeded" ? "" : ` · ${e.status}`}`)
           : ENGINE_GROUPS
         ).map((g) => (
-          <label key={g} className="swrow">
-            <input type="checkbox" className="chk" checked readOnly aria-readonly="true" tabIndex={-1} onClick={(e) => e.preventDefault()} /> {g}
-          </label>
+          <span key={g} className="sm">
+            {g}
+          </span>
         ))}
         {rules.length > 0 && <span className="xs faint mono">rules: {rules.join(", ")}</span>}
       </div>
       <div className="hr" />
-      <label className="swrow">
-        <input type="checkbox" className="sw" checked={scan.send === false} readOnly disabled /> No-send (dry run)
-      </label>
+      <span className="sm">{scan.privacy_level === "L0" ? t("scanPage.nothing_leaves_at_l0") : scan.send === false ? t("scanPage.payloads_recorded_only") : t("scanPage.payloads_were_sent")}</span>
       <Link className="more" to={rerunLink(scan)}>
         Run again with changes <Icon name="arrow-right" />
       </Link>

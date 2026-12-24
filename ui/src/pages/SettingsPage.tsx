@@ -10,7 +10,7 @@ import { fmtDate, LEVEL_NAME } from "@/lib/display";
 import { atLeastAsStrict } from "@/lib/format";
 import { HOSTED_PREVIEW } from "@/lib/env";
 import { prefsFromServer, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
-import { Avatar, Button, Content, Segmented, Skeleton, useToast } from "@/components/ui";
+import { Avatar, Button, Content, Field, Input, Segmented, Skeleton, useToast } from "@/components/ui";
 import { newPasswordProblem } from "@/lib/validate";
 
 const SECTIONS: [string, string][] = [
@@ -452,6 +452,8 @@ function OrgDefaults() {
             default_model: form.default_model,
             default_privacy_level: form.default_privacy_level,
             org_name: (form.org_name ?? "").trim(),
+            ...(form.report_title?.trim() ? { report_title: form.report_title.trim() } : {}),
+            ...(form.classification?.trim() ? { classification: form.classification.trim() } : {}),
           });
           toast.success("Organisation defaults saved");
         } catch (err) {
@@ -515,6 +517,14 @@ function OrgDefaults() {
                 {t("settingsPage.organisation_name_help")}
               </span>
             </div>
+          </div>
+          <div className="g g-2">
+            <Field label={t("settingsPage.report_title")}>
+              {(id, d) => <Input id={id} aria-describedby={d} required maxLength={200} value={form.report_title ?? ""} onChange={(e) => setForm({ ...form, report_title: e.target.value })} />}
+            </Field>
+            <Field label={t("settingsPage.classification")} help={t("settingsPage.classification_help")}>
+              {(id, d) => <Input id={id} aria-describedby={d} required maxLength={64} value={form.classification ?? ""} onChange={(e) => setForm({ ...form, classification: e.target.value })} />}
+            </Field>
           </div>
           {floorBlocked && (
             <div id="od-l-err" className="banner warn sm" role="alert">

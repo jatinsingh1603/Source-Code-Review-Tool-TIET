@@ -2706,12 +2706,14 @@
         },
         "profile": {
           "default": "full",
-          "description": "Which sections the report carries: full, lean (summary and findings), assurance (no roadmap) or cert_in (needs document control, the compliance annex and the integrity manifest). Findings are never filtered by the profile.",
+          "description": "Which sections the report carries: full, lean (summary and findings), assurance (no roadmap), cert_in (needs document control, the compliance annex and the integrity manifest), executive (summary, roadmap and attestation, without the details of each finding) or compliance (scope, method, summary, attestation and annex). Findings are never filtered by the profile.",
           "enum": [
             "full",
             "lean",
             "assurance",
-            "cert_in"
+            "cert_in",
+            "executive",
+            "compliance"
           ],
           "title": "Profile",
           "type": "string"

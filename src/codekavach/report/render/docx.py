@@ -24,7 +24,7 @@ code point so they cannot reorder what the reader sees.
 
 import importlib
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -422,7 +422,205 @@ def _target(target: Target) -> str:
     return f"{target.repository} @ {target.commit[:12]}{changed}"
 
 
-def build_docx(  # noqa: PLR0912, PLR0915
+def _executive(b: _Builder, doc: ReportDocument) -> None:
+    """The counts by severity, the posture and the narrative."""
+    if doc.facts:
+        table = b.doc.add_table(rows=2, cols=5)
+        table.style = "Table Grid"
+        for index, (name, count) in enumerate(doc.facts.by_severity):
+            top = table.rows[0].cells[index]
+            top.text = ""
+            run = top.paragraphs[0].add_run(str(count))
+            run.bold, run.font.size = True, b.Pt(18)
+            b.severity_cell(table.rows[1].cells[index], name)
+        band = doc.facts.posture.lower().replace("moderate", "medium")
+        b.para(
+            f"Overall risk: {doc.facts.posture}", bold=True, size=13, colour=b.theme.severity(band)
+        )
+        if doc.posture is not None:
+            b.para(
+                f"Posture score {doc.posture.score} of 100, grade {doc.posture.grade} "
+                f"({doc.posture.method_version})."
+            )
+    for block in doc.executive:
+        if block.id != "overview":
+            b.doc.add_heading(_xml(block.heading), level=2)
+        for paragraph in block.paragraphs:
+            b.para(paragraph)
+        for item in block.bullets:
+            b.para(item, style="List Bullet")
+
+
+def _scope(b: _Builder, doc: ReportDocument) -> None:
+    """What was reviewed."""
+    if doc.scope:
+        b.kv(
+            [
+                ("Client", doc.scope.client_name),
+                ("Engagement", f"{doc.scope.engagement_id}: {doc.scope.engagement_type}"),
+                ("Period", f"{doc.scope.period_start} to {doc.scope.period_end}"),
+                *(("Target", _target(t)) for t in doc.scope.targets),
+                ("Files analysed", f"{doc.coverage.files_analysed} files, "
+                 f"{doc.coverage.lines_analysed:,} lines"),
+            ]
+        )  # fmt: skip
+        for objective in doc.scope.objectives:
+            b.para(objective, style="List Bullet")
+
+
+def _methodology(b: _Builder, doc: ReportDocument) -> None:
+    """The steps of the review and what each privacy level sends."""
+    b.table(
+        ["Phase", "Step", "Description"],
+        [[s.phase.value.title(), s.title, s.description] for s in doc.methodology.steps],
+        [24, 34, 116],
+    )
+    b.doc.add_heading("Privacy levels", level=2)
+    b.table(
+        ["Level", "Name", "What is sent"],
+        [[p.level, p.name, p.sends] for p in doc.methodology.privacy_levels],
+        [16, 40, 118],
+    )
+
+
+def _rating(b: _Builder, doc: ReportDocument) -> None:
+    """How severity, likelihood and impact are rated."""
+    b.table(
+        ["Severity", "CVSS", "Meaning"],
+        [[n.title(), band, m] for n, band, m in doc.rating_method.severity_scale],
+        [24, 24, 126],
+    )
+    b.para(doc.rating_method.cvss_nomenclature, size=8.5)
+    b.table(
+        ["#", "Likelihood", "Impact"],
+        [
+            [str(n), lt, it]
+            for (n, lt), (_, it) in zip(
+                doc.rating_method.likelihood_scale, doc.rating_method.impact_scale, strict=False
+            )
+        ],
+        [10, 82, 82],
+    )
+
+
+def _summary(b: _Builder, doc: ReportDocument) -> None:
+    """Every finding in one row."""
+    table = b.table(
+        ["ID", "Severity", "Title", "CWE", "Location", "Status"],
+        [
+            [v.report_id, "", v.title, v.cwe_label, v.location_label, v.status.replace("_", " ")]
+            for v in doc.views
+        ],
+        [24, 18, 60, 18, 40, 14],
+    )
+    for index, v in enumerate(doc.views, start=1):
+        b.severity_cell(b.cells(table.rows[index], table)[1], v.severity)
+    if doc.details_elsewhere and doc.views:
+        b.para(doc.details_elsewhere, size=8.5, colour=b.theme.muted)
+
+
+def _findings(b: _Builder, doc: ReportDocument) -> None:
+    """Each finding in full, then what the model suggested apart from them."""
+    for v in doc.views:
+        _finding(b, v)
+    if doc.discoveries or doc.discoveries_dropped:
+        b.doc.add_heading("Issues suggested by the model (unconfirmed)", level=2)
+        b.para(DISCOVERY_NOTE)
+    if doc.discoveries_dropped:
+        b.para(dropped_sentence(doc.discoveries_dropped))
+    if doc.discoveries:
+        b.table(
+            ["Near", "Suggested issue", "Status", "CWE", "Location"],
+            [
+                [
+                    d.near or "no finding",
+                    f"{d.title}. {d.reason}" if d.reason else d.title,
+                    d.status,
+                    f"CWE-{d.cwe}",
+                    f"{d.path}:{d.line}",
+                ]
+                for d in doc.discoveries
+            ],
+            [24, 58, 40, 18, 34],
+        )
+
+
+def _roadmap(b: _Builder, doc: ReportDocument) -> None:
+    """What to do, by priority."""
+    b.table(
+        ["Priority", "Timeline", "Weakness", "Action", "Findings"],
+        [
+            [r.priority, f"{r.lane} ({r.window})", r.theme, r.action, ", ".join(r.report_ids)]
+            for r in doc.roadmap
+        ],
+        [14, 28, 30, 70, 32],
+    )
+
+
+def _privacy(b: _Builder, doc: ReportDocument) -> None:
+    """What left the environment, from the egress ledger."""
+    att = doc.privacy_attestation
+    if att is None:
+        return
+    if att.offline_notice:
+        b.para(att.offline_notice, italic=True, colour=b.theme.high)
+    b.kv(
+        [
+            ("Privacy level", att.default_level),
+            ("Provider / model", f"{att.provider or 'none'} / {att.model or 'none'}"),
+            *((("Recipient of payloads", att.provider_terms),) if att.provider_terms else ()),
+            ("Ledger entries", str(att.ledger_entries)),
+            ("Payloads sent / blocked", f"{att.requests_sent} / {att.requests_blocked}"),
+            ("Tokens (prompt / completion)", f"{att.tokens_prompt} / {att.tokens_completion}"),
+            ("Placeholders", ", ".join(f"{k}: {n}" for k, n in att.placeholders_by_type)
+             or ("none" if att.placeholders_counted else "not counted")),
+            *((disclosure_label(k), v) for k, v in att.disclosure),
+            ("Ledger head hash", att.ledger_head_hash or "none"),
+            ("Chain verification", att.chain_text),
+            ("Zero-leak check", att.zero_leak.text),
+            ("Retention", att.retention),
+        ]
+    )  # fmt: skip
+    b.para(att.not_covered, size=8.5, colour=b.theme.muted)
+
+
+def _appendix(b: _Builder, doc: ReportDocument, annex: ComplianceAnnex | None) -> None:
+    """Tools, the compliance annex, the files reviewed and the limitations."""
+    b.doc.add_heading("A. Tools and versions", level=2)
+    b.table(
+        ["Tool", "Version", "Role"],
+        [[t.name, t.version, t.role] for t in doc.methodology.tools],
+        [50, 30, 94],
+    )
+    if not doc.brief:
+        add_annex_docx(
+            b,
+            annex if annex is not None else build_annex(doc),
+            heading="B. Compliance annex",
+            level=2,
+        )
+        if doc.coverage.files_reviewed:
+            b.doc.add_heading("C. Files reviewed", level=2)
+            for path in doc.coverage.files_reviewed:
+                b.para(path, size=8)
+    b.doc.add_heading("Limitations", level=2)
+    for limitation in doc.limitations:
+        b.para(f"{limitation.id} ({limitation.kind}): {limitation.statement}", style="List Bullet")
+
+
+_CHAPTERS: Final[dict[str, Callable[[_Builder, ReportDocument], None]]] = {
+    "executive": _executive,
+    "scope": _scope,
+    "methodology": _methodology,
+    "rating": _rating,
+    "summary": _summary,
+    "findings": _findings,
+    "roadmap": _roadmap,
+    "privacy": _privacy,
+}
+
+
+def build_docx(
     doc: ReportDocument,
     out: Path,
     theme: Theme,
@@ -480,166 +678,13 @@ def build_docx(  # noqa: PLR0912, PLR0915
         )
     b.doc.add_page_break()  # type: ignore[no-untyped-call]
 
-    b.doc.add_heading("1 Executive summary", level=1)
-    if doc.facts:
-        table = b.doc.add_table(rows=2, cols=5)
-        table.style = "Table Grid"
-        for index, (name, count) in enumerate(doc.facts.by_severity):
-            top = table.rows[0].cells[index]
-            top.text = ""
-            run = top.paragraphs[0].add_run(str(count))
-            run.bold, run.font.size = True, b.Pt(18)
-            b.severity_cell(table.rows[1].cells[index], name)
-        band = doc.facts.posture.lower().replace("moderate", "medium")
-        b.para(
-            f"Overall risk: {doc.facts.posture}", bold=True, size=13, colour=theme.severity(band)
-        )
-        if doc.posture is not None:
-            b.para(
-                f"Posture score {doc.posture.score} of 100, grade {doc.posture.grade} "
-                f"({doc.posture.method_version})."
-            )
-    for block in doc.executive:
-        if block.id != "overview":
-            b.doc.add_heading(_xml(block.heading), level=2)
-        for paragraph in block.paragraphs:
-            b.para(paragraph)
-        for item in block.bullets:
-            b.para(item, style="List Bullet")
-
-    b.doc.add_heading("2 Scope and approach", level=1)
-    if doc.scope:
-        b.kv(
-            [
-                ("Client", doc.scope.client_name),
-                ("Engagement", f"{doc.scope.engagement_id}: {doc.scope.engagement_type}"),
-                ("Period", f"{doc.scope.period_start} to {doc.scope.period_end}"),
-                *(("Target", _target(t)) for t in doc.scope.targets),
-                ("Files analysed", f"{doc.coverage.files_analysed} files, "
-                 f"{doc.coverage.lines_analysed:,} lines"),
-            ]
-        )  # fmt: skip
-        for objective in doc.scope.objectives:
-            b.para(objective, style="List Bullet")
-
-    b.doc.add_heading("3 Methodology", level=1)
-    b.table(
-        ["Phase", "Step", "Description"],
-        [[s.phase.value.title(), s.title, s.description] for s in doc.methodology.steps],
-        [24, 34, 116],
-    )
-    b.doc.add_heading("Privacy levels", level=2)
-    b.table(
-        ["Level", "Name", "What is sent"],
-        [[p.level, p.name, p.sends] for p in doc.methodology.privacy_levels],
-        [16, 40, 118],
-    )
-
-    b.doc.add_heading("4 Risk rating method", level=1)
-    b.table(
-        ["Severity", "CVSS", "Meaning"],
-        [[n.title(), band, m] for n, band, m in doc.rating_method.severity_scale],
-        [24, 24, 126],
-    )
-    b.para(doc.rating_method.cvss_nomenclature, size=8.5)
-    b.table(
-        ["#", "Likelihood", "Impact"],
-        [
-            [str(n), lt, it]
-            for (n, lt), (_, it) in zip(
-                doc.rating_method.likelihood_scale, doc.rating_method.impact_scale, strict=False
-            )
-        ],
-        [10, 82, 82],
-    )
-
-    b.doc.add_heading("5 Summary of findings", level=1)
-    table = b.table(
-        ["ID", "Severity", "Title", "CWE", "Location", "Status"],
-        [
-            [v.report_id, "", v.title, v.cwe_label, v.location_label, v.status.replace("_", " ")]
-            for v in doc.views
-        ],
-        [24, 18, 60, 18, 40, 14],
-    )
-    for index, v in enumerate(doc.views, start=1):
-        b.severity_cell(b.cells(table.rows[index], table)[1], v.severity)
-
-    b.doc.add_heading("6 Detailed findings", level=1)
-    for v in doc.views:
-        _finding(b, v)
-    if doc.discoveries or doc.discoveries_dropped:
-        b.doc.add_heading("Issues suggested by the model (unconfirmed)", level=2)
-        b.para(DISCOVERY_NOTE)
-    if doc.discoveries_dropped:
-        b.para(dropped_sentence(doc.discoveries_dropped))
-    if doc.discoveries:
-        b.table(
-            ["Near", "Suggested issue", "Status", "CWE", "Location"],
-            [
-                [
-                    d.near or "no finding",
-                    f"{d.title}. {d.reason}" if d.reason else d.title,
-                    d.status,
-                    f"CWE-{d.cwe}",
-                    f"{d.path}:{d.line}",
-                ]
-                for d in doc.discoveries
-            ],
-            [24, 58, 40, 18, 34],
-        )
-
-    b.doc.add_heading("7 Remediation roadmap", level=1)
-    b.table(
-        ["Priority", "Timeline", "Weakness", "Action", "Findings"],
-        [
-            [r.priority, f"{r.lane} ({r.window})", r.theme, r.action, ", ".join(r.report_ids)]
-            for r in doc.roadmap
-        ],
-        [14, 28, 30, 70, 32],
-    )
-
-    att = doc.privacy_attestation
-    if att:
-        b.doc.add_heading("8 Privacy attestation", level=1)
-        if att.offline_notice:
-            b.para(att.offline_notice, italic=True, colour=theme.high)
-        b.kv(
-            [
-                ("Privacy level", att.default_level),
-                ("Provider / model", f"{att.provider or 'none'} / {att.model or 'none'}"),
-                *((("Recipient of payloads", att.provider_terms),) if att.provider_terms else ()),
-                ("Ledger entries", str(att.ledger_entries)),
-                ("Payloads sent / blocked", f"{att.requests_sent} / {att.requests_blocked}"),
-                ("Tokens (prompt / completion)", f"{att.tokens_prompt} / {att.tokens_completion}"),
-                ("Placeholders", ", ".join(f"{k}: {n}" for k, n in att.placeholders_by_type)
-                 or ("none" if att.placeholders_counted else "not counted")),
-                *((disclosure_label(k), v) for k, v in att.disclosure),
-                ("Ledger head hash", att.ledger_head_hash or "none"),
-                ("Chain verification", att.chain_text),
-                ("Zero-leak check", att.zero_leak.text),
-                ("Retention", att.retention),
-            ]
-        )  # fmt: skip
-        b.para(att.not_covered, size=8.5, colour=theme.muted)
-
-    b.doc.add_heading("Appendices", level=1)
-    b.doc.add_heading("A. Tools and versions", level=2)
-    b.table(
-        ["Tool", "Version", "Role"],
-        [[t.name, t.version, t.role] for t in doc.methodology.tools],
-        [50, 30, 94],
-    )
-    add_annex_docx(
-        b, annex if annex is not None else build_annex(doc), heading="B. Compliance annex", level=2
-    )
-    if doc.coverage.files_reviewed:
-        b.doc.add_heading("C. Files reviewed", level=2)
-        for path in doc.coverage.files_reviewed:
-            b.para(path, size=8)
-    b.doc.add_heading("Limitations", level=2)
-    for limitation in doc.limitations:
-        b.para(f"{limitation.id} ({limitation.kind}): {limitation.statement}", style="List Bullet")
+    for number, (anchor, label) in enumerate(doc.chapters(), start=1):
+        if anchor == "appendix":
+            b.doc.add_heading(label, level=1)
+            _appendix(b, doc, annex)
+        else:
+            b.doc.add_heading(f"{number} {label}", level=1)
+            _CHAPTERS[anchor](b, doc)
     if toc is not None:
         _fill_contents(b, toc)
     props = b.doc.core_properties

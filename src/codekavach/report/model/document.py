@@ -37,6 +37,8 @@ class ReportProfile(StrEnum):
     LEAN = "lean"
     ASSURANCE = "assurance"
     CERT_IN = "cert_in"
+    EXECUTIVE = "executive"
+    COMPLIANCE = "compliance"
 
 
 # The sections of each profile, in reading order. The anchors are the HTML section ids.
@@ -78,7 +80,39 @@ SECTION_ORDER: Final[dict[ReportProfile, tuple[str, ...]]] = {
         "annex",
         "appendix",
     ),
+    ReportProfile.EXECUTIVE: (
+        "control",
+        "executive",
+        "summary",
+        "roadmap",
+        "privacy",
+        "appendix",
+    ),
+    ReportProfile.COMPLIANCE: (
+        "control",
+        "executive",
+        "scope",
+        "methodology",
+        "rating",
+        "summary",
+        "privacy",
+        "annex",
+        "appendix",
+    ),
 }
+# The numbered chapters, in reading order. Document control and the contents stand before them,
+# and the compliance annex is part of the appendices.
+CHAPTERS: Final = (
+    ("executive", "Executive summary"),
+    ("scope", "Scope and approach"),
+    ("methodology", "Methodology"),
+    ("rating", "Risk rating method"),
+    ("summary", "Summary of findings"),
+    ("findings", "Detailed findings"),
+    ("roadmap", "Remediation roadmap"),
+    ("privacy", "Privacy attestation"),
+    ("appendix", "Appendices"),
+)
 # Fields left out of the content hash: they change between two builds of the same scan.
 VOLATILE_FIELDS: Final = frozenset({"generated_at", "content_hash"})
 
@@ -243,6 +277,33 @@ class ReportDocument(KavachModel):
     def has_section(self, name: str) -> bool:
         """Whether the profile includes section ``name``."""
         return name in self.sections
+
+    def chapters(self) -> list[tuple[str, str]]:
+        """The anchor and the title of each numbered chapter of the profile, in order."""
+        return [
+            (anchor, label)
+            for anchor, label in CHAPTERS
+            if self.has_section(anchor)
+            and (anchor != "privacy" or self.privacy_attestation is not None)
+        ]
+
+    @property
+    def brief(self) -> bool:
+        """Whether the appendices leave out the compliance annex and the list of files."""
+        return self.profile is ReportProfile.EXECUTIVE
+
+    @property
+    def details_elsewhere(self) -> str | None:
+        """What a report without the detailed findings says about them."""
+        if self.has_section("findings"):
+            return None
+        text = "The evidence and the remediation of each finding are in the technical report."
+        if self.discoveries:
+            text += (
+                f" It also lists what the model suggested apart from the findings, unconfirmed "
+                f"({len(self.discoveries)})."
+            )
+        return text
 
     def view(self, finding_id: str) -> FindingView | None:
         """The view of the finding ``finding_id``."""

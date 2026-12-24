@@ -210,9 +210,11 @@
   <div><div class="chart-card"><h3 class="sub">OWASP Top 10 (2021) categories</h3>{{ charts.owasp }}</div></div>
 </div>
 <table id="summary-table"><thead><tr><th scope="col">ID</th><th scope="col">Severity</th><th scope="col">Title</th><th scope="col">CWE</th><th scope="col">Location</th><th scope="col">Risk</th><th scope="col">Status</th></tr></thead><tbody>
-{% for v in views %}<tr><td class="mono nowrap"><a href="#{{ v.report_id }}">{{ v.report_id }}</a></td><td><span class="sev sev-{{ v.severity }}">{{ v.severity }}</span></td><td>{{ v.title }}</td><td class="cwe">{{ v.cwe_label }}</td><td class="mono small">{{ v.location_label }}</td><td class="nowrap">{{ v.risk_score }} · {{ v.risk_band }}</td><td class="status">{{ v.status|replace('_', ' ') }}</td></tr>
+{% for v in views %}<tr><td class="mono nowrap">{% if "findings" in num %}<a href="#{{ v.report_id }}">{{ v.report_id }}</a>{% else %}{{ v.report_id }}{% endif %}</td><td><span class="sev sev-{{ v.severity }}">{{ v.severity }}</span></td><td>{{ v.title }}</td><td class="cwe">{{ v.cwe_label }}</td><td class="mono small">{{ v.location_label }}</td><td class="nowrap">{{ v.risk_score }} · {{ v.risk_band }}</td><td class="status">{{ v.status|replace('_', ' ') }}</td></tr>
 {% else %}<tr><td colspan="7">No findings were identified.</td></tr>{% endfor %}
 </tbody></table>
+{% if doc.details_elsewhere and views %}<p class="small muted">{{ doc.details_elsewhere }}</p>
+{% endif %}
 </section>
 {% endif %}
 
@@ -366,15 +368,17 @@
   <tr><th scope="row">Candidates</th><td>{{ doc.coverage.candidates_total }} (reviewed by model: {{ doc.coverage.candidates_reviewed_by_llm }})</td></tr>
   {% for code, count in doc.coverage.not_reviewed %}<tr><th scope="row">Not reviewed by the model: {{ code | not_reviewed_label }}</th><td>{{ count }}</td></tr>{% endfor %}
 </table>
-{% if doc.coverage.files_reviewed %}
+{% if doc.coverage.files_reviewed and not doc.brief %}
 <h3 id="appendix-files">C. Files reviewed</h3>
 <table><thead><tr><th scope="col">#</th><th scope="col">Path</th></tr></thead><tbody>
 {% for path in doc.coverage.files_reviewed %}<tr><td>{{ loop.index }}</td><td class="mono small">{{ path }}</td></tr>{% endfor %}
 </tbody></table>
 {% endif %}
+{% if not doc.brief %}
 <h3 id="appendix-compliance">{{ 'D' if doc.coverage.files_reviewed else 'C' }}. Compliance annex</h3>
 {% include "html/annex_section.html.j2" %}
-<h3 id="appendix-limitations">{{ 'E' if doc.coverage.files_reviewed else 'D' }}. Limitations</h3>
+{% endif %}
+<h3 id="appendix-limitations">{{ 'C' if doc.brief else 'E' if doc.coverage.files_reviewed else 'D' }}. Limitations</h3>
 <table><thead><tr><th scope="col">ID</th><th scope="col">Kind</th><th scope="col">Statement</th></tr></thead><tbody>
 {% for l in doc.limitations %}<tr><td>{{ l.id }}</td><td>{{ l.kind }}</td><td>{{ l.statement }}</td></tr>{% endfor %}
 </tbody></table>

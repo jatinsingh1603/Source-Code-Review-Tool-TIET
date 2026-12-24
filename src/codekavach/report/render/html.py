@@ -221,29 +221,6 @@ def chart_set(document: ReportDocument, theme: Theme) -> dict[str, Markup]:
     }
 
 
-_CHAPTERS: Final = (
-    ("executive", "Executive summary"),
-    ("scope", "Scope and approach"),
-    ("methodology", "Methodology"),
-    ("rating", "Risk rating method"),
-    ("summary", "Summary of findings"),
-    ("findings", "Detailed findings"),
-    ("roadmap", "Remediation roadmap"),
-    ("privacy", "Privacy attestation"),
-    ("appendix", "Appendices"),
-)
-
-
-def _toc(document: ReportDocument) -> list[tuple[str, str]]:
-    """The numbered chapters of the document's profile, in order."""
-    return [
-        (anchor, label)
-        for anchor, label in _CHAPTERS
-        if document.has_section(anchor)
-        and (anchor != "privacy" or document.privacy_attestation is not None)
-    ]
-
-
 # Bidirectional controls (Trojan Source): marks, embeddings, overrides and isolates.
 _BIDI: Final = re.compile(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 
@@ -351,8 +328,8 @@ def render_html(
         "script": Markup(_template_source("html/report.js")),  # noqa: S704 - packaged script
         "data_block": Markup(finding_data(views)),  # noqa: S704 - JSON with <, > and & escaped
         "charts": chart_set(document, chosen),
-        "toc": _toc(document),
-        "num": {anchor: index for index, (anchor, _) in enumerate(_toc(document), start=1)},
+        "toc": document.chapters(),
+        "num": {anchor: index for index, (anchor, _) in enumerate(document.chapters(), start=1)},
         "statuses": sorted({view.status for view in views}),
         "cwes": sorted({c for view in views for c in view.cwe}),
         "compliance": compliance_rows(document),

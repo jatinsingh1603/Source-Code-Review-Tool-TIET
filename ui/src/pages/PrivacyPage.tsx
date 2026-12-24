@@ -193,11 +193,6 @@ export default function PrivacyPage() {
             <div className="card">
               <div className="card-h">
                 <h2>{t("privacyPage.exposure_budget")}</h2>
-                <span title={t("privacyPage.budgets_are_set_in_the")}>
-                  <Button size="sm" disabled>
-                    Adjust
-                  </Button>
-                </span>
               </div>
               {!p ? (
                 <Skeleton rows={2} />
@@ -570,7 +565,7 @@ function ExposureBudget({ p, budgets }: { p: PrivacySummary; budgets?: Budgets |
           ? `${fmtBytesText(p.bytes_sent)} ${p.send === false || p.provider_tier === "local" ? "recorded (not transmitted)" : "sent"} in this scan. `
           : ""}
         {p.later_reviews?.payloads ? `${p.later_reviews.bytes_sent === null ? plural("privacyPage.payloads_count", p.later_reviews.payloads) : fmtBytesText(p.later_reviews.bytes_sent)} more sent later by Review with model. ` : ""}
-        Limits come from the privacy configuration on the server.
+        {t("privacyPage.budgets_are_set_in_the")}
       </p>
     </div>
   );

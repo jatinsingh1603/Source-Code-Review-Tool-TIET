@@ -83,9 +83,6 @@ export default function ProvidersPage() {
             >
               Run health checks
             </Button>
-            <Button variant="primary" disabled title={can("settings:write") ? "Providers are added in the server configuration (codekavach.toml)." : "Admins add providers."}>
-              + Add provider
-            </Button>
           </>
         }
       />

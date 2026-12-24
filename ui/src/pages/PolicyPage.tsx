@@ -282,23 +282,11 @@ export default function PolicyPage() {
             <div className="card stack">
               <h2>{t("policyPage.floor_level")}</h2>
               <p className="sub">{t("policyPage.scans_and_users_cannot_choose")}</p>
-              <div className="seg" aria-label={t("policyPage.floor_level")}>
-                {(["L1", "L2", "L3"] as PrivacyLevel[]).map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    disabled
-                    title={t("policyPage.the_floor_is_set_in")}
-                    className={doc.floor === l ? "on" : undefined}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </div>
-              <p className="xs faint">
+              <p className="sm">
                 {doc.floor
                   ? `Current floor ${doc.floor}.`
-                  : "No organisation floor in this policy. Each provider's trust tier sets its own minimum level (see Providers)."}
+                  : "No organisation floor in this policy. Each provider's trust tier sets its own minimum level (see Providers)."}{" "}
+                {t("policyPage.the_floor_is_set_in")}
               </p>
             </div>
             <div className="card stack">

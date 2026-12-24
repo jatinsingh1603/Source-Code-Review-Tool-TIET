@@ -52,6 +52,7 @@ from codekavach.server.reports import (
     ALIASES,
     LABELS,
     MEDIA_TYPES,
+    Audience,
     apply_statuses,
     available_formats,
     is_fresh,
@@ -944,11 +945,17 @@ def download_attestation(
 
 
 @router.get("/scans/{scan_id}/reports", dependencies=[ReportDep])
-def list_reports(scan_id: str, state: StateDep, session: SessionDep) -> dict[str, Any]:
+def list_reports(
+    scan_id: str,
+    state: StateDep,
+    session: SessionDep,
+    audience: Audience = Audience.TECHNICAL,
+) -> dict[str, Any]:
     """The report formats that can be downloaded for this scan, and the integrity manifest."""
     row = get_scan_row(session, scan_id)
-    formats = [fmt for fmt in available_formats() if fmt not in ALIASES]
-    reports = ScanPaths(Path(row.workspace)).reports if row.workspace else None
+    formats = [fmt for fmt in audience.formats(available_formats()) if fmt not in ALIASES]
+    reports = audience.folder(ScanPaths(Path(row.workspace)).reports) if row.workspace else None
+    query = "" if audience is Audience.TECHNICAL else f"?audience={audience.value}"
 
     def entry(fmt: str, path: Path | None) -> dict[str, Any]:
         done = path is not None and path.is_file()
@@ -964,13 +971,21 @@ def list_reports(scan_id: str, state: StateDep, session: SessionDep) -> dict[str
             "rendered": done,
             "size": path.stat().st_size if done and path is not None else None,
             "sha256": digest,
-            "url": f"/api/v1/scans/{scan_id}/reports/{fmt}",
+            "url": f"/api/v1/scans/{scan_id}/reports/{fmt}{query}",
         }
 
     items = [entry(fmt, report_file(reports, fmt) if reports else None) for fmt in formats]
     if formats:
         items.append(entry("manifest", reports / MANIFEST if reports else None))
-    return {"scan_id": scan_id, "ready": row.status == "completed", "formats": items}
+    return {
+        "scan_id": scan_id,
+        "audience": audience.value,
+        "ready": row.status == "completed",
+        "sections": audience.sections(scan_results(state, row).settings)
+        if row.status == "completed"
+        else [],
+        "formats": items,
+    }
 
 
 @router.get(
@@ -986,19 +1001,24 @@ def download_report(
     state: StateDep,
     session: SessionDep,
     inline: bool = False,
+    audience: Audience = Audience.TECHNICAL,
     principal: Any = ReportDep,
 ) -> Response:
     """Download the report in ``fmt``, rendered first when missing or older than the triage.
+
+    ``audience`` chooses the sections of a document (HTML, PDF, Word, Markdown): ``executive`` has
+    the summary, the roadmap and the attestation, ``compliance`` the scope, the method and the
+    annex, ``technical`` everything. Each lists every finding.
 
     A report that is not ready within the wait (20 seconds, or ``Prefer: wait=<seconds>``) answers
     202 with ``Retry-After`` and its progress. Rendering goes on; the same request sent again waits
     for it and then downloads it.
     """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt, _wait_seconds(request))
+    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience)
     if isinstance(target, ReportTask):
         return _still_rendering(scan_id, target)
-    return _report_response(request, state, session, row, principal, fmt, target, inline)
+    return _report_response(request, state, session, row, principal, fmt, target, inline, audience)
 
 
 REPORT_WAIT_SECONDS: Final = 20.0
@@ -1037,9 +1057,10 @@ class _ReportSource:
     project_name: str | None
     changed: datetime | None
     finished: datetime | None
+    folder: Path
 
     def file(self, fmt: str) -> Path:
-        return report_file(self.paths.reports, fmt)
+        return report_file(self.folder, fmt)
 
     def fresh(self, fmt: str) -> bool:
         return is_fresh(self.file(fmt), self.changed)
@@ -1054,7 +1075,7 @@ class _ReportSource:
             state_dir=self.paths.state_dir,
             findings=findings,
             settings=self.settings,
-            out_dir=self.paths.reports,
+            out_dir=self.folder,
             zero_leak=self.zero_leak,
             stem="report",
             project_name=self.project_name,
@@ -1062,7 +1083,12 @@ class _ReportSource:
         )
 
 
-def _report_source(state: ServerState, session: Session, row: ScanRow) -> _ReportSource:
+def _report_source(
+    state: ServerState,
+    session: Session,
+    row: ScanRow,
+    audience: Audience = Audience.TECHNICAL,
+) -> _ReportSource:
     paths, core_id = _completed(row)
     # The time of the last change is read first: a change made after that leaves the report stale.
     changed = state.reports_changed_at(as_utc(row.triage_updated_at))
@@ -1073,24 +1099,34 @@ def _report_source(state: ServerState, session: Session, row: ScanRow) -> _Repor
             item.id: item.status
             for item in session.scalars(select(FindingRow).where(FindingRow.scan_id == row.id))
         },
-        settings=state.report_settings(scan_results(state, row).settings),
+        settings=audience.settings(state.report_settings(scan_results(state, row).settings)),
         zero_leak=(row.privacy or {}).get("zero_leak"),
         project_name=_project_name(session, row),
         changed=changed,
         finished=as_utc(row.finished_at),
+        folder=audience.folder(paths.reports),
     )
 
 
 def _report_target(
-    state: ServerState, session: Session, row: ScanRow, fmt: str, seconds: float
+    state: ServerState,
+    session: Session,
+    row: ScanRow,
+    fmt: str,
+    seconds: float,
+    audience: Audience,
 ) -> Path | ReportTask:
     """The file of the report in ``fmt``, or the task that renders it after ``seconds``."""
     _completed(row)
     formats = available_formats()
     if fmt not in formats and not (fmt == "manifest" and formats):
         raise ApiError(404, "format_unavailable", f"no renderer for the format {fmt}")
-    source = _report_source(state, session, row)
-    target = source.paths.reports / MANIFEST if fmt == "manifest" else source.file(fmt)
+    formats = audience.formats(formats)
+    if fmt not in formats and fmt != "manifest":
+        raise ApiError(400, "format_without_audience",
+                       f"the {fmt} export is the same for every audience")  # fmt: skip
+    source = _report_source(state, session, row, audience)
+    target = source.folder / MANIFEST if fmt == "manifest" else source.file(fmt)
 
     def ready() -> bool:
         return _manifest_current(source, formats) if fmt == "manifest" else source.fresh(fmt)
@@ -1132,6 +1168,7 @@ def report_link(
     request: Request,
     state: StateDep,
     session: SessionDep,
+    audience: Audience = Audience.TECHNICAL,
     principal: Any = ReportDep,
 ) -> dict[str, Any] | JSONResponse:
     """A download link for the report that works once, without a token, for five minutes.
@@ -1141,7 +1178,7 @@ def report_link(
     report that is still being rendered answers 202, as its download does.
     """
     row = get_scan_row(session, scan_id)
-    target = _report_target(state, session, row, fmt, _wait_seconds(request))
+    target = _report_target(state, session, row, fmt, _wait_seconds(request), audience)
     if isinstance(target, ReportTask):
         return _still_rendering(scan_id, target)
     artefact = ReportArtefact(
@@ -1225,10 +1262,11 @@ def download_by_link(
         raise not_found("report")
     audit.record(state.db, actor="link", action="report.link_download", resource=artefact.id,
                  client=client_of(request), tenant_id=row.tenant_id)  # fmt: skip
+    kind = f"-{target.parent.name}" if target.parent.name in set(Audience) else ""
     return FileResponse(
         target,
         media_type=MEDIA_TYPES.get(artefact.format, "application/octet-stream"),
-        filename=f"codekavach-{row.id}.{target.name.split('.', 1)[-1]}",
+        filename=f"codekavach-{row.id}{kind}.{target.name.split('.', 1)[-1]}",
     )
 
 
@@ -1266,7 +1304,7 @@ def _render_manifest(
         state_dir=source.paths.state_dir,
         findings=findings,
         settings=source.settings,
-        out_dir=source.paths.reports,
+        out_dir=source.folder,
         files=files,
         project_name=source.project_name,
         changed_at=source.changed or source.finished,
@@ -1278,7 +1316,7 @@ def _manifest_current(source: _ReportSource, formats: list[str]) -> bool:
 
     The manifest is then served as it is, so an auditor's earlier download keeps matching its hash.
     """
-    manifest = source.paths.reports / MANIFEST
+    manifest = source.folder / MANIFEST
     if not is_fresh(manifest, source.changed):
         return False
     try:
@@ -1303,6 +1341,7 @@ def _report_response(
     fmt: str,
     target: Path,
     inline: bool,
+    audience: Audience,
 ) -> FileResponse:
     scan_id = row.id
     audit.record(state.db, actor=principal.username, action="report.download",
@@ -1311,7 +1350,8 @@ def _report_response(
     base = re.sub(r"[^A-Za-z0-9]+", "-", project.name if project else "project").strip("-")
     # "report.compliance.html" keeps its "compliance.html" so it never shares a name with the HTML.
     suffix = target.name.split(".", 1)[1] if target.name.startswith("report.") else target.name
-    filename = f"codekavach-{base.lower() or 'project'}-{scan_id}.{suffix}"
+    kind = "" if audience is Audience.TECHNICAL else f"-{audience.value}"
+    filename = f"codekavach-{base.lower() or 'project'}-{scan_id}{kind}.{suffix}"
     response = FileResponse(
         target,
         media_type=MEDIA_TYPES.get(fmt, "application/octet-stream"),

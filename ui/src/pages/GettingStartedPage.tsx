@@ -218,7 +218,7 @@ function LastRun({ scanId, started, finished }: { scanId: string; started?: stri
   const privacy = usePrivacy(scanId).data;
   const chain = privacy ? chainStatus(privacy) : undefined;
   const ledger = useLedger(scanId).data;
-  const reports = useReports(mayReport ? scanId : undefined).data;
+  const reports = useReports(mayReport ? scanId : undefined).data?.formats;
   const head = ledger?.find((e) => e.outcome === "sent" && e.finding_id);
   const entry = useLedgerEntry(scanId, head?.seq ?? null).data;
   const open = (findings ?? []).filter(isOpen);

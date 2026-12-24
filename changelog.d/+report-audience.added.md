@@ -1,0 +1,1 @@
+Reports can be made for an executive, a technical or a compliance reader, from the Reports page, with `?audience=` in the API, or as `reporting.profile`. Every one lists every finding. Word and Markdown reports now follow `reporting.profile` as HTML and PDF did; they used to carry every section. The report title and classification can be changed in Settings.

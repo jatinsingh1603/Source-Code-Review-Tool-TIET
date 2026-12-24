@@ -402,12 +402,14 @@ class ReportingSettings(SectionModel):
         default=True,
         description="Show CodeKavach's secure code example for each weakness class.",
     )
-    profile: Literal["full", "lean", "assurance", "cert_in"] = Field(
+    profile: Literal["full", "lean", "assurance", "cert_in", "executive", "compliance"] = Field(
         default="full",
         description=(
             "Which sections the report carries: full, lean (summary and findings), assurance "
-            "(no roadmap) or cert_in (needs document control, the compliance annex and the "
-            "integrity manifest). Findings are never filtered by the profile."
+            "(no roadmap), cert_in (needs document control, the compliance annex and the "
+            "integrity manifest), executive (summary, roadmap and attestation, without the "
+            "details of each finding) or compliance (scope, method, summary, attestation and "
+            "annex). Findings are never filtered by the profile."
         ),
     )
     snippet_context_lines: Annotated[int, in_range(0, 20, "reporting.snippet_context_lines")] = (

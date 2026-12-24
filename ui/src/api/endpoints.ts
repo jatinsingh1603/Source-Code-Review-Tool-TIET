@@ -207,7 +207,10 @@ export const endpoints = {
     api.post<LedgerVerifyResult>(`/scans/${enc(scanId)}/ledger/verify`),
 
   // reports
-  reports: async (scanId: string) => normaliseFormats(await api.get(`/scans/${enc(scanId)}/reports`)),
+  reports: async (scanId: string, audience: Audience = "technical"): Promise<ReportListing> => {
+    const listing = await api.get<unknown>(`/scans/${enc(scanId)}/reports`, forAudience(audience));
+    return { formats: normaliseFormats(listing), sections: (listing as { sections?: string[] }).sections ?? [] };
+  },
 
   // providers & settings
   providers: async () => unwrapList<ProviderInfo>(await api.get("/providers"), "providers"),
@@ -247,6 +250,14 @@ const FORMAT_LABELS: Record<string, string> = {
 const FORMAT_ORDER = ["html", "pdf", "docx", "xlsx", "compliance", "sarif", "json", "csv", "md", "markdown", "manifest"];
 
 export const ALL_REPORT_FORMATS = ["html", "pdf", "docx", "xlsx", "sarif", "json", "csv", "md"];
+
+/** Who a report is written for. The server chooses the sections; every audience gets every finding. */
+export type Audience = "technical" | "executive" | "compliance";
+export interface ReportListing {
+  formats: ReportFormat[];
+  sections: string[];
+}
+const forAudience = (audience: Audience) => (audience === "technical" ? {} : { audience });
 
 /** The reports listing may be a list of strings, of objects, or `{formats: [...]}`. */
 export function normaliseFormats(data: unknown): ReportFormat[] {
@@ -302,9 +313,11 @@ export async function fetchReport(
   scanId: string,
   fmt: string,
   onProgress?: (progress: ReportProgress) => void,
+  audience: Audience = "technical",
 ): Promise<{ blob: Blob; filename: string }> {
   const ask = () =>
     api.request<Response>("GET", `/scans/${enc(scanId)}/reports/${enc(fmt)}`, {
+      query: forAudience(audience),
       raw: true,
       wait: REPORT_WAIT_SECONDS,
     });

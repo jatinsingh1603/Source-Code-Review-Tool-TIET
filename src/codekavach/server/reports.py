@@ -20,6 +20,7 @@ import shutil
 import tempfile
 from collections.abc import Sequence
 from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final
 
@@ -57,6 +58,50 @@ LABELS: Final = {
     "compliance": "Compliance annex",
     "manifest": "Integrity manifest",
 }
+#: The formats a person reads. The others carry data, the same for every reader.
+DOCUMENTS: Final = frozenset({"html", "pdf", "docx", "md", "markdown"})
+
+
+class Audience(StrEnum):
+    """Who a report is written for; it decides the sections, never the findings."""
+
+    TECHNICAL = "technical"
+    """The sections of ``reporting.profile``: everything, unless the server is set otherwise."""
+    EXECUTIVE = "executive"
+    COMPLIANCE = "compliance"
+
+    def settings(self, settings: "Settings") -> "Settings":
+        """``settings`` with the report profile of this audience."""
+        if self is Audience.TECHNICAL:
+            return settings
+        reporting = settings.reporting.model_copy(update={"profile": self.value})
+        return settings.model_copy(update={"reporting": reporting})
+
+    def sections(self, settings: "Settings") -> list[str]:
+        """The titles of the sections a report for this audience has, in order."""
+        from codekavach.report.model.document import (  # noqa: PLC0415
+            CHAPTERS,
+            SECTION_ORDER,
+            ReportProfile,
+        )
+
+        reporting = self.settings(settings).reporting
+        titles = {"control": "Document control", **dict(CHAPTERS), "annex": "Compliance annex"}
+        names = SECTION_ORDER[ReportProfile(reporting.profile)]
+        attested = reporting.include_privacy_attestation
+        return [titles[name] for name in names if name != "privacy" or attested]
+
+    def folder(self, reports: Path) -> Path:
+        """Where the reports for this audience are kept, below a scan's ``reports``."""
+        return reports if self is Audience.TECHNICAL else reports / self.value
+
+    def formats(self, available: list[str]) -> list[str]:
+        """Those of the ``available`` formats that are written for this audience."""
+        if self is Audience.TECHNICAL:
+            return available
+        return [fmt for fmt in available if fmt in DOCUMENTS]
+
+
 #: Formats that only repeat another one under a second name (``markdown`` is ``md``).
 ALIASES: Final = {"markdown": "md"}
 
@@ -184,6 +229,8 @@ def render(
             # The scan was deleted meanwhile, and a renderer creates the folder it writes to.
             shutil.rmtree(out_dir, ignore_errors=True)
             with contextlib.suppress(OSError):
+                if out_dir.parent != scan_json.parent:  # the folder of one audience
+                    out_dir.parent.rmdir()
                 scan_json.parent.rmdir()
             raise FileNotFoundError("the scan was deleted while its report was rendered")
         if changed_at is not None:

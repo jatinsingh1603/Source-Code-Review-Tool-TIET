@@ -2,6 +2,7 @@
  * React Query hooks per resource. Query keys are stable tuples built by `qk`;
  * mutations invalidate by key rather than refetching everything.
  */
+import type { Audience } from "./endpoints";
 import {
   keepPreviousData,
   useMutation,
@@ -137,10 +138,10 @@ export const useLedgerEntry = (scanId: string | undefined, seq: number | null) =
   });
 };
 
-export const useReports = (scanId: string | undefined) =>
+export const useReports = (scanId: string | undefined, audience: Audience = "technical") =>
   useQuery({
-    queryKey: qk.reports(scanId ?? ""),
-    queryFn: () => endpoints.reports(scanId!),
+    queryKey: [...qk.reports(scanId ?? ""), audience],
+    queryFn: () => endpoints.reports(scanId!, audience),
     enabled: !!scanId,
   });
 

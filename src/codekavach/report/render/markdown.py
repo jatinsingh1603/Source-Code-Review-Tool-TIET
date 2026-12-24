@@ -72,11 +72,12 @@ def build_markdown(
         "|---|---|---|---|---|---|",
     ]
     rows = [
-        f"| [{md(v.report_id)}]({report_link}#{anchor(v.report_id)}) | {v.severity} | "
+        f"| {_finding_link(doc, v.report_id, report_link)} | {v.severity} | "
         f"{md(v.title)} | {md(v.cwe_label)} | `{md(v.location_label)}` | {md(v.status)} |"
         for v in doc.views
     ]
-    middle = "\n".join(_discovery_lines(doc) + _roadmap_lines(doc))
+    detailed = doc.has_section("findings")
+    middle = "\n".join((_discovery_lines(doc) if detailed else []) + _roadmap_lines(doc))
     tail_text = "\n".join(_tail_lines(doc))
     marker = f"\n{TRUNCATION_MARKER} See the [full report]({report_link}).\n"
     fixed = (
@@ -85,6 +86,7 @@ def build_markdown(
         + _size(tail_text)
         + _size(marker)
         + _size(_DETAILS_OPEN + _DETAILS_CLOSE)
+        + _size(doc.details_elsewhere or "")
         + 16
     )
     budget = limit - fixed - _size("\n".join(table)) - 2
@@ -96,7 +98,7 @@ def build_markdown(
         budget -= _size(row) + 1
     truncated = len(kept_rows) < len(rows)
     detail_text = ""
-    if not truncated and doc.views:
+    if not truncated and doc.views and detailed:
         for chunk in _detail_chunks(doc):
             if _size(detail_text) + _size(chunk) + 1 > budget:
                 truncated = True
@@ -104,13 +106,21 @@ def build_markdown(
             detail_text += chunk + "\n"
         if detail_text:
             detail_text = f"{_DETAILS_OPEN}{detail_text}{_DETAILS_CLOSE}"
-    parts = [head, "\n".join([*table, *kept_rows, ""]), middle, detail_text]
+    elsewhere = f"{doc.details_elsewhere}\n" if doc.details_elsewhere and doc.views else ""
+    parts = [head, "\n".join([*table, *kept_rows, ""]), elsewhere, middle, detail_text]
     text = "\n".join(part for part in parts if part)
     if truncated:
         text = text.rstrip("\n") + "\n" + marker
     if tail_text:
         text = text.rstrip("\n") + "\n\n" + tail_text
     return _clip(text.rstrip("\n") + "\n", limit, marker)
+
+
+def _finding_link(doc: ReportDocument, report_id: str, report_link: str) -> str:
+    """The id of a finding, linked to its details when the report has them."""
+    if not doc.has_section("findings"):
+        return md(report_id)
+    return f"[{md(report_id)}]({report_link}#{anchor(report_id)})"
 
 
 def _head_lines(doc: ReportDocument) -> list[str]:
@@ -155,7 +165,7 @@ def _posture(doc: ReportDocument) -> str:
 
 
 def _roadmap_lines(doc: ReportDocument) -> list[str]:
-    if not doc.roadmap:
+    if not doc.roadmap or not doc.has_section("roadmap"):
         return []
     return [
         "## Remediation roadmap",
@@ -221,7 +231,7 @@ def _detail_chunks(doc: ReportDocument) -> list[str]:
 
 def _tail_lines(doc: ReportDocument) -> list[str]:
     att = doc.privacy_attestation
-    if not att:
+    if not att or not doc.has_section("privacy"):
         return []
     return [
         "## Privacy attestation",

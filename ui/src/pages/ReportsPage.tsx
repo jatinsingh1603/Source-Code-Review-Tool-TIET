@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { t } from "@/i18n";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { useCan } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
 import { useFollowScanProject } from "@/app/useSelectedScan";
 import { useQueryClient } from "@tanstack/react-query";
 import { qk, useFindings, usePrivacy, useReports, useScan, useScans, useSettings } from "@/api/queries";
-import { downloadApiFile, fetchReport, saveBlob } from "@/api/endpoints";
+import { downloadApiFile, fetchReport, saveBlob, type Audience } from "@/api/endpoints";
 import { formatName, progressText } from "@/lib/reportProgress";
 import type { Finding, Scan, Severity } from "@/api/types";
 import { isFullScan, isOpen, sevCounts, sortScans } from "@/lib/domain";
@@ -14,6 +15,13 @@ import { fmtDate, fmtInt, fmtShort, scanLabel } from "@/lib/display";
 import { frameworkLabel } from "@/lib/format";
 import { CWE_SHORT } from "@/lib/taxonomy";
 import { Button, Content, Dialog, Empty, ErrorBanner, Hash, Icon, PageHeader, Skeleton, useToast } from "@/components/ui";
+
+const AUDIENCES: Audience[] = ["executive", "technical", "compliance"];
+const AUDIENCE: Record<Audience, { name: () => string; means: () => string }> = {
+  executive: { name: () => t("reportsPage.audience_executive"), means: () => t("reportsPage.audience_executive_means") },
+  technical: { name: () => t("reportsPage.audience_technical"), means: () => t("reportsPage.audience_technical_means") },
+  compliance: { name: () => t("reportsPage.audience_compliance"), means: () => t("reportsPage.audience_compliance_means") },
+};
 
 /**
  * The report being generated, kept outside the page: leaving Reports while a PDF renders and
@@ -54,11 +62,13 @@ export default function ReportsPage() {
   // A delta compares two full scans.
   const older = idx >= 0 && scan?.mode !== "diff" ? scans.slice(idx + 1).filter(isFullScan) : [];
   const baseline = baselineId === "" ? undefined : older.find((s) => s.id === baselineId) ?? older[0];
-  const reportsQ = useReports(scanId);
+  const [audience, setAudience] = useState<Audience>("technical");
+  const reportsQ = useReports(scanId, audience);
   const settings = useSettings().data;
   const findings = useFindings(scanId).data;
   const baseFindings = useFindings(baseline?.id).data;
   const privacy = usePrivacy(scanId).data;
+  const canSettings = useCan("settings:write");
   const toast = useToast();
   const qc = useQueryClient();
   const [chosen, setChosen] = useState<Set<string>>(new Set(["pdf", "docx", "sarif", "json"]));
@@ -66,7 +76,7 @@ export default function ReportsPage() {
   const busy = job !== null;
   const progress = job ? (job.scanId === scanId ? job.progress : `${scanLabel(job.scanId)}: ${job.progress}`) : null;
   const builderRef = useRef<HTMLFormElement>(null);
-  const formats = (reportsQ.data ?? []).filter((f) => f.format !== "markdown");
+  const formats = (reportsQ.data?.formats ?? []).filter((f) => f.format !== "markdown");
   const frameworks = useMemo(() => {
     const s = new Set<string>();
     for (const f of findings ?? []) {
@@ -85,6 +95,7 @@ export default function ReportsPage() {
   const generate = async () => {
     if (!scanId || generation) return;
     const forScan = scanId;
+    const forAudience = audience;
     setGeneration({ scanId: forScan, progress: "Starting." });
     let ok = 0;
     // The manifest hashes the other files, so it comes last.
@@ -97,7 +108,7 @@ export default function ReportsPage() {
         const say = (text: string) => setGeneration({ scanId: forScan, progress: `${i + 1} of ${order.length} · ${text}` });
         say(f.rendered ? `Downloading ${name}.` : `Rendering ${name}.`);
         try {
-          const { blob, filename } = await fetchReport(forScan, fmt, (p) => say(progressText(p)));
+          const { blob, filename } = await fetchReport(forScan, fmt, (p) => say(progressText(p)), forAudience);
           saveBlob(blob, filename);
           ok += 1;
         } catch (e) {
@@ -128,7 +139,7 @@ export default function ReportsPage() {
   const openHtml = async () => {
     if (!scanId) return;
     try {
-      const { blob } = await fetchReport(scanId, "html");
+      const { blob } = await fetchReport(scanId, "html", undefined, audience);
       // The sandbox blocks the report's scripts anyway; dropping them keeps the console clean.
       // Without its script the report's Expand all, Theme and Print buttons do nothing, so hide them.
       const hide = "<style>#ck-expand,#ck-theme,#ck-print{display:none}</style>";
@@ -178,7 +189,7 @@ export default function ReportsPage() {
               </tr>
             ) : (
               scans.slice(0, 8).map((s) => (
-                <ReportRow key={s.id} scan={s} selected={s.id === scanId} title={settings?.report_title as string | undefined} onOpen={() => select(s.id)} />
+                <ReportRow key={s.id} scan={s} selected={s.id === scanId} audience={audience} title={settings?.report_title} onOpen={() => select(s.id)} />
               ))
             )}
           </tbody>
@@ -207,17 +218,14 @@ export default function ReportsPage() {
             <h2>{t("reportsPage.report_builder")}</h2>
             <div className="fld">
               <span className="lbl">{t("reportsPage.audience")}</span>
-              <div className="seg">
-                <button type="button" disabled title={t("reportsPage.not_in_this_build_every")}>
-                  Executive
-                </button>
-                <button className="on" type="button">
-                  Technical
-                </button>
-                <button type="button" disabled title={t("reportsPage.not_in_this_build_choose")}>
-                  Compliance
-                </button>
+              <div className="seg" role="group" aria-label={t("reportsPage.audience")}>
+                {AUDIENCES.map((a) => (
+                  <button key={a} type="button" className={a === audience ? "on" : undefined} aria-pressed={a === audience} disabled={busy} onClick={() => setAudience(a)}>
+                    {AUDIENCE[a].name()}
+                  </button>
+                ))}
               </div>
+              <span className="xs faint">{AUDIENCE[audience].means()}</span>
             </div>
             <div className="fld">
               <label htmlFor="rb-base">{t("reportsPage.baseline_for_delta")}</label>
@@ -244,11 +252,9 @@ export default function ReportsPage() {
             </div>
             <div className="stack s6">
               <span className="lbl">{t("reportsPage.sections")}</span>
-              {["Document control", "Executive summary and risk matrix", "Scope and methodology", "Findings with evidence", "Remediation roadmap", "Compliance annex", "Privacy attestation"].map((s) => (
-                <label key={s} className="swrow" title={t("reportsPage.every_report_includes_these_sections")}>
-                  <input type="checkbox" className="chk" checked readOnly aria-readonly="true" onClick={(e) => e.preventDefault()} /> {s}
-                </label>
-              ))}
+              <ul className="stack s6 sm" style={{ margin: 0, paddingLeft: 18 }}>
+                {reportsQ.data?.sections.map((s) => <li key={s}>{s}</li>)}
+              </ul>
             </div>
             <div className="stack s6">
               <span className="lbl">{t("reportsPage.compliance_frameworks")}</span>
@@ -258,16 +264,14 @@ export default function ReportsPage() {
             </div>
             <div className="fld">
               <span className="lbl">{t("reportsPage.branding")}</span>
-              <div className="dropzone">
-                <span className="sm muted">{settings?.org_name || t("reportsPage.no_organisation_name")}</span>
-                <span className="xs faint">{t("reportsPage.from_settings")}</span>
-              </div>
-            </div>
-            <div className="fld">
-              <label htmlFor="rb-cls">{t("reportsPage.classification")}</label>
-              <select id="rb-cls" className="inp" disabled value="c" title={t("reportsPage.set_in_the_server_configuration")}>
-                <option value="c">{(settings?.classification as string) ?? "Confidential"}</option>
-              </select>
+              <span className="sm">
+                {settings?.org_name || t("reportsPage.no_organisation_name")} · {settings?.classification ?? "Confidential"}
+              </span>
+              {canSettings && (
+                <Link className="more" to="/settings#organisation">
+                  {t("reportsPage.change_in_settings")}
+                </Link>
+              )}
             </div>
             <div className="stack s6">
               <span className="lbl">{t("reportsPage.formats")}</span>
@@ -333,8 +337,8 @@ export default function ReportsPage() {
             <div className="g g-2 page-tray">
               <CoverPage
                 org={settings?.org_name ?? ""}
-                classification={(settings?.classification as string) ?? "Confidential"}
-                title={(settings?.report_title as string) ?? "Secure Source Code Review Report"}
+                classification={settings?.classification ?? "Confidential"}
+                title={settings?.report_title ?? "Secure Source Code Review Report"}
                 project={current?.name ?? ""}
                 scanId={scan.id}
                 files={scan.files}
@@ -508,10 +512,10 @@ function SummaryPage({
 }
 
 /** One row of the reports table: the formats already rendered for that scan and its manifest. */
-function ReportRow({ scan: s, selected, title, onOpen }: { scan: Scan; selected: boolean; title?: string; onOpen: () => void }) {
-  const q = useReports(s.id);
-  const rendered = (q.data ?? []).filter((f) => f.rendered && f.format !== "manifest" && f.format !== "markdown");
-  const manifest = (q.data ?? []).find((f) => f.format === "manifest");
+function ReportRow({ scan: s, selected, audience, title, onOpen }: { scan: Scan; selected: boolean; audience: Audience; title?: string; onOpen: () => void }) {
+  const q = useReports(s.id, audience);
+  const rendered = (q.data?.formats ?? []).filter((f) => f.rendered && f.format !== "manifest" && f.format !== "markdown");
+  const manifest = (q.data?.formats ?? []).find((f) => f.format === "manifest");
   return (
     <tr className={selected ? "sel" : undefined}>
       <td>
@@ -519,7 +523,7 @@ function ReportRow({ scan: s, selected, title, onOpen }: { scan: Scan; selected:
         <div className="xs faint">{title ?? "Secure code review"}</div>
       </td>
       <td className="mono sm">{scanLabel(s.id)}</td>
-      <td className="sm">{t("reportsPage.technical")}</td>
+      <td className="sm">{AUDIENCE[audience].name()}</td>
       <td>
         {/* A minimum width keeps the tags on two or three lines on a phone, not one tag per line. */}
         <div className="row" style={{ gap: 4, minWidth: 200 }}>

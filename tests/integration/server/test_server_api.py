@@ -8,6 +8,7 @@ import hashlib
 import io
 import json
 import logging
+import re
 import shutil
 import threading
 import time
@@ -412,6 +413,35 @@ def test_reports(
     assert missing.status_code == 404
     assert "markdown" not in formats  # an alias of md, listed once
     assert "manifest" in formats
+
+
+def test_a_report_is_written_for_the_audience_that_is_asked_for(
+    server: tuple[TestClient, Any], scan: dict[str, Any], users: dict[str, dict[str, str]]
+) -> None:
+    client, viewer = server[0], users["viewer"]
+    base = f"/api/v1/scans/{scan['id']}/reports"
+    titles = {}
+    for audience in ("technical", "executive", "compliance"):
+        listing = client.get(base, params={"audience": audience}, headers=viewer).json()
+        page = client.get(f"{base}/html", params={"audience": audience}, headers=viewer)
+        assert page.status_code == 200
+        found = re.findall(r'<h2><span class="num">\d+</span>([^<]+)</h2>', page.text)
+        # The dashboard says beforehand what the report then holds.
+        apart = {"Document control", "Compliance annex"}  # neither is a numbered chapter
+        assert found == [title for title in listing["sections"] if title not in apart]
+        titles[audience] = found
+        name = page.headers["content-disposition"]
+        assert (f"-{audience}." in name) is (audience != "technical")
+        offered = {item["format"] for item in listing["formats"]}
+        assert ("json" in offered) is (audience == "technical")
+    assert "Detailed findings" in titles["technical"]
+    assert "Detailed findings" not in titles["executive"] + titles["compliance"]
+    # One audience never replaces the file of another.
+    again = client.get(f"{base}/html", headers=viewer)
+    assert "Detailed findings" in again.text
+    refused = client.get(f"{base}/json", params={"audience": "executive"}, headers=viewer)
+    assert refused.json()["error"]["code"] == "format_without_audience"
+    assert client.get(f"{base}/html?audience=nobody", headers=viewer).status_code == 422
 
 
 def test_compliance_annex_never_replaces_the_html_report(
