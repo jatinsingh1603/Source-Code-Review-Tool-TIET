@@ -429,7 +429,7 @@ def _unlock(descriptor: int) -> None:
     fcntl.flock(descriptor, fcntl.LOCK_UN)
 
 
-class _FileLock:
+class FileLock:
     """Serialises appends: a process-wide lock per path, then an OS file lock that waits."""
 
     def __init__(self, path: Path) -> None:
@@ -765,6 +765,29 @@ class LedgerReader:
         cipher = self._cipher_for(header)
         return None if cipher is None else cipher.subkey(SEAL_KEY_LABEL)
 
+    def purpose_key(self, label: bytes) -> bytes | None:
+        """The key for one other record kept beside this ledger, named by ``label``.
+
+        ``None`` for a ledger that is absent or not encrypted.
+
+        Raises:
+            LedgerKeyError: the ledger's key is not available here.
+        """
+        cipher = self._cipher_for(self._load_header())
+        return None if cipher is None else cipher.subkey(label)
+
+    @property
+    def ledger_id(self) -> str | None:
+        """The random id of the ledger; ``None`` when there is none yet."""
+        header = self._load_header()
+        return None if header is None else header.ledger_id
+
+    @property
+    def is_encrypted(self) -> bool:
+        """Whether the ledger has a key at all."""
+        header = self._load_header()
+        return header is not None and header.encrypted
+
     def _seal_was_removed(self, header: _Header) -> bool:
         """True when a stored payload was written beside a sealed head the header denies."""
         if not self._payloads.is_dir():
@@ -1021,7 +1044,7 @@ class LedgerWriter(LedgerReader):
         self._key_source = key_source
         self._lock_path = self._dir / LOCK_FILE
         secure_mkdir(self._dir)
-        with _FileLock(self._lock_path):
+        with FileLock(self._lock_path):
             existing = self._load_header()
             if existing is None:
                 self._header_value = self._create_header()
@@ -1032,11 +1055,6 @@ class LedgerWriter(LedgerReader):
 
     def __repr__(self) -> str:
         return "LedgerWriter(<state directory>)"
-
-    def purpose_key(self, label: bytes) -> bytes | None:
-        """A key for one other purpose under the ledger's data key; ``None`` when not encrypted."""
-        cipher = self._cipher_for(self._current_header())
-        return None if cipher is None else cipher.subkey(label)
 
     def _create_header(self) -> _Header:
         ledger_id = secrets.token_hex(8)
@@ -1228,7 +1246,7 @@ class LedgerWriter(LedgerReader):
             data = payload.expose().encode("utf-8")
             if hashlib.sha256(data).hexdigest() != draft.payload_hash:
                 raise ValueError("the payload does not hash to its payload_hash")
-        with _FileLock(self._lock_path):
+        with FileLock(self._lock_path):
             header = self._current_header()
             previous = self._last_record()  # from the chain file; the index is not on this path
             if header.encrypted and not header.sealed:
@@ -1283,7 +1301,7 @@ class LedgerWriter(LedgerReader):
         ``payload_pruned``. Returns the number of bodies pruned.
         """
         cutoff = _stamp(older_than)
-        with _FileLock(self._lock_path):
+        with FileLock(self._lock_path):
             self._index.sync()
             hashes = self._index.read(
                 lambda conn: [

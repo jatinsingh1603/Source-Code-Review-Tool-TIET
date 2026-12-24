@@ -32,8 +32,8 @@ def test_no_tool_answers_unless_the_server_is_switched_on(
     message = {"id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
     result = call(message)["result"]
     assert result["isError"] is True
-    text = result["content"][0]["text"]
-    assert "integrations.mcp" in text
+    # The assistant learns that it is refused, not what the project file says.
+    assert "the configuration is invalid" in result["content"][0]["text"]
     (tmp_path / "codekavach.toml").unlink()
     result = call(message)["result"]
     assert result["isError"] is True and "switched off" in result["content"][0]["text"]
@@ -61,96 +61,56 @@ def test_serve_handles_bad_json() -> None:
     assert lines[0]["error"]["code"] == -32700 and lines[1]["result"] == {}
 
 
-FINDING = {
-    "id": "find_1",
-    "fingerprint": "ckfp1:" + "a" * 32,
-    "title": "SQL injection",
-    "severity": "high",
-    "status": "open",
-    "cwe": [89],
-    "description": "token = 'abcdefgh12345678'",
-    "locations": [{"path": "a.py", "start_line": 3}],
-    "evidence": [{"lines": [{"number": 3, "text": "password = 'hunter2hunter2'"}]}],
-    "provenance": {"engines": [{"rule_id": "py.sqli"}]},
-}
-
-
-def test_get_finding_withholds_code_by_default(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+def test_the_server_relays_the_recorded_answer_byte_for_byte(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(
-        server, "_cli", lambda args, cwd: {"ok": True, "data": {"findings": [FINDING]}}
-    )
-    monkeypatch.delenv(server.INCLUDE_CODE_ENV, raising=False)
-    result = call(
-        {
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "get_finding", "arguments": {"id": "find_1", "path": str(tmp_path)}},
-        }
-    )["result"]
-    text = result["content"][0]["text"]
-    assert "withheld" in text and "hunter2" not in text and "abcdefgh12345678" not in text
+    text = '{\n "id": "find_1"\n}'
+    calls: list[list[str]] = []
+
+    def cli(args: list[str], cwd: str) -> dict[str, Any]:
+        calls.append(args)
+        return {"ok": True, "data": {"answer": text, "entry": 4}}
+
+    monkeypatch.setattr(server, "_cli", cli)
+    arguments = {"id": "find_1", "path": str(tmp_path)}
+    params = {"name": "get_finding", "arguments": arguments}
+    result = call({"id": 1, "method": "tools/call", "params": params})["result"]
+    assert result == {"content": [{"type": "text", "text": text}], "isError": False}
+    assert calls == [
+        [
+            *("findings", str(tmp_path), "--audience", "assistant"),
+            *("--tool", "get_finding", "--id", "find_1"),
+        ]
+    ]
 
 
-def test_get_finding_masks_code_when_allowed(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+@pytest.mark.parametrize(
+    "data", [None, {}, {"answer": "text"}, {"entry": 1}, {"findings": [{"title": "Kestrel"}]}]
+)
+def test_output_that_is_no_recorded_answer_is_not_passed_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, data: Any
 ) -> None:
-    monkeypatch.setattr(
-        server, "_cli", lambda args, cwd: {"ok": True, "data": {"findings": [FINDING]}}
-    )
-    monkeypatch.setenv(server.INCLUDE_CODE_ENV, "1")
-    result = call(
-        {
-            "id": 1,
-            "method": "tools/call",
-            "params": {"name": "get_finding", "arguments": {"id": "find_1", "path": str(tmp_path)}},
-        }
-    )["result"]
-    text = result["content"][0]["text"]
-    assert "password" in text and "hunter2hunter2" not in text
+    monkeypatch.setattr(server, "_cli", lambda args, cwd: {"ok": True, "data": data})
+    params = {"name": "list_findings", "arguments": {"path": str(tmp_path)}}
+    result = call({"id": 1, "method": "tools/call", "params": params})["result"]
+    assert result["isError"] is True and "Kestrel" not in json.dumps(result)
 
 
-def test_list_filters_and_unknown_finding(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
-    low = {**FINDING, "id": "find_2", "severity": "low"}
-    monkeypatch.setattr(
-        server,
-        "_cli",
-        lambda args, cwd: {
-            "ok": True,
-            "data": {"findings": [FINDING, low], "failed_stages": ["analyse-taint"]},
-        },
-    )
-    args = {"path": str(tmp_path), "min_severity": "high"}
-    out = call(
-        {"id": 1, "method": "tools/call", "params": {"name": "list_findings", "arguments": args}}
-    )
-    listed = json.loads(out["result"]["content"][0]["text"])
-    assert (listed["total"], listed["failed_stages"]) == (1, ["analyse-taint"])
-    miss = call(
-        {
-            "id": 2,
-            "method": "tools/call",
-            "params": {"name": "get_finding", "arguments": {"id": "zzz", "path": str(tmp_path)}},
-        }
-    )
-    assert miss["result"]["isError"] is True
+def test_the_tools_say_that_details_are_withheld_and_why() -> None:
+    told = {tool["name"]: tool["description"] for tool in server.TOOLS}
+    for name in ("list_findings", "get_finding"):
+        assert "may be sent to your model's provider" in told[name]
+        assert "'open'" in told[name]
 
 
-def test_an_assistant_sees_the_decision_but_not_its_words(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+def test_the_old_switch_for_code_is_named_as_gone(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    decision = {"state": "suppressed", "justification": "Accepted in ticket 41"}
-    settled = {**FINDING, "status": "suppressed", "change": "existing", "decision": decision}
-    monkeypatch.setattr(
-        server, "_cli", lambda args, cwd: {"ok": True, "data": {"findings": [settled]}}
-    )
-    for name, more in (("list_findings", {}), ("get_finding", {"id": "find_1"})):
-        params = {"name": name, "arguments": {"path": str(tmp_path), **more}}
-        out = call({"id": 1, "method": "tools/call", "params": params})
-        text = out["result"]["content"][0]["text"]
-        assert '"decision": "suppressed"' in text and '"change": "existing"' in text
-        assert "ticket 41" not in text
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(server.OLD_CODE_ENV, "1")
+    monkeypatch.setattr(server, "serve", lambda: None)
+    server.main([])
+    assert "integrations.mcp.share_code" in capsys.readouterr().err
 
 
 def test_help_and_version_answer_without_serving(capsys: pytest.CaptureFixture[str]) -> None:

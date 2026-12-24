@@ -10,6 +10,7 @@ auto-fix or pull-request vocabulary: the project never modifies client code.
 """
 
 import re
+from enum import StrEnum
 from typing import Annotated, Literal, Self
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
@@ -151,6 +152,14 @@ class GitHubSettings(SectionModel):
         return self
 
 
+class AssistantTier(StrEnum):
+    """Where the model behind a coding assistant runs, and so how much it may read."""
+
+    PUBLIC = "public"
+    PRIVATE = "private"
+    LOCAL = "local"
+
+
 class McpSettings(SectionModel):
     """The local MCP server (``codekavach-mcp``) that coding assistants start.
 
@@ -164,6 +173,32 @@ class McpSettings(SectionModel):
             "the coding assistant that started the server."
         ),
     )
+    assistant_tier: AssistantTier = Field(
+        default=AssistantTier.PUBLIC,
+        description=(
+            "How much an assistant may read, by where its model runs. public: ids, severity, "
+            "weakness class, shipped rule text and lines, with a token for the file. private: "
+            "also title, description and advice, after secrets, personal data and domain terms are "
+            "replaced; names from the code stay. local: everything but the vault."
+        ),
+    )
+    share_paths: bool = Field(
+        default=False,
+        description="Name the file of a finding at tiers public and private; local always does.",
+    )
+    share_code: bool = Field(
+        default=False,
+        description=(
+            "Add the evidence lines of a finding, after the same replacements as its text. Needs "
+            "assistant_tier private or local."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _code_needs_a_tier(self) -> Self:
+        if self.share_code and self.assistant_tier is AssistantTier.PUBLIC:
+            raise ValueError("share_code needs assistant_tier private or local")
+        return self
 
 
 class IntegrationsSettings(SectionModel):

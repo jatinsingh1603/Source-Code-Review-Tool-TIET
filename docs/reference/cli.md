@@ -781,19 +781,20 @@ Global options apply.
 
 ## codekavach findings
 
-Print the findings of a stored scan (metadata and masked evidence only).
+Print the findings of a stored scan, or one of them with show ID.
 
-The project directory may be any directory of the scanned project; only findings in it are printed. Paths are relative to it, or to the top of the git repository with --format sarif. The JSON result also says what a change scan was compared with and who suppressed what.
+The project directory may be any directory of the scanned project; only findings in it are printed. Paths are relative to it, or to the top of the git repository with --format sarif. The JSON result also says what a change scan was compared with and who suppressed what. Evidence is masked in every format.
 
 ```text
-Usage: codekavach findings [OPTIONS] [target]
+Usage: codekavach findings [OPTIONS] [target] [finding]
 ```
 
 **Arguments**
 
 | Argument | Type | Default | Description |
 |---|---|---|---|
-| `TARGET` | TEXT | . | Project directory. |
+| `TARGET` | TEXT | . | Project directory, or show to print one finding. |
+| `FINDING` | TEXT |  | After show: the id of the finding to print in full. |
 
 **Options**
 
@@ -802,6 +803,12 @@ Usage: codekavach findings [OPTIONS] [target]
 | `--scan` | TEXT | latest | Scan id or latest. |
 | `--min-severity` | TEXT | info | Lowest severity to include. |
 | `--format` | TEXT | json | json (use with --json) or sarif. |
+| `--project` | TEXT | . | With show: the project directory. |
+| `--audience` | person \| assistant | person | assistant: the recorded answer codekavach-mcp gives to a coding assistant. |
+| `--tool` | TEXT | list_findings | With --audience assistant: scan, list_findings, get_finding, privacy_summary. |
+| `--id` | TEXT |  | With --audience assistant: the finding of get_finding. |
+| `--status` | TEXT |  | With --audience assistant: only findings in this status. |
+| `--limit` | INTEGER | 50 | With --audience assistant: findings to list. |
 
 Global options apply.
 

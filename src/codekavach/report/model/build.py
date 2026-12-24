@@ -41,6 +41,7 @@ from codekavach.core.store.base import ArtefactError
 from codekavach.core.store.layout import StateLayout
 from codekavach.core.store.usage import read_notices, reused_rows
 from codekavach.privacy.chain import check_chain
+from codekavach.privacy.egress.assistant_answers import open_answers
 from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
@@ -108,6 +109,7 @@ class LedgerSummary:
     chain_ok: bool | None = None
     chain_detail: str | None = None
     chain_guarantee: str | None = None
+    assistant_answers: str = ""
     requests_sent: int = 0
     requests_blocked: int = 0
     tokens_prompt: int = 0
@@ -262,6 +264,17 @@ def stored_decisions(state_dir: Path, scan_id: str) -> tuple[ChangeSet, Aggregat
         return ChangeSet(), AggregateDecisions()
 
 
+def _told(state_dir: Path, scan_id: str, settings: Settings) -> str:
+    """What the MCP server told coding assistants about the scan, in words; empty for nothing."""
+    answers = open_answers(state_dir, settings)
+    if not answers.exists:
+        return ""
+    if not (report := answers.verify()).ok:
+        return f"FAILED: the record does not verify, {report.detail}"
+    totals = answers.totals(scan_id)
+    return totals.sentence if totals.answers else ""
+
+
 def summarise_ledger(
     state_dir: Path, scan_id: str, settings: Settings, *, zero_leak: ZeroLeak | None = None
 ) -> LedgerSummary:
@@ -327,6 +340,7 @@ def summarise_ledger(
         chain_ok=chain.ok,
         chain_detail=chain.detail,
         chain_guarantee=chain.guarantee,
+        assistant_answers=_told(state_dir, scan_id, settings),
         requests_sent=sent,
         requests_blocked=blocked,
         tokens_prompt=prompt,
@@ -405,6 +419,7 @@ def _attestation(
         chain_ok=summary.chain_ok,
         chain_detail=summary.chain_detail,
         chain_guarantee=summary.chain_guarantee,
+        assistant_answers=summary.assistant_answers,
         requests_sent=summary.requests_sent,
         requests_blocked=summary.requests_blocked,
         tokens_prompt=summary.tokens_prompt,

@@ -230,6 +230,7 @@ def scan_with(
     stages: Sequence[str] = STAGES,
     ingest_options: dict[str, object] | None = None,
     salt: str = SALT_HEX,
+    persist: bool = False,
 ) -> ContextScan:
     """Scan ``root`` with ``provider`` answering; every stage is the shipped one."""
     monkeypatch.setenv(PASSPHRASE_VARIABLE, "synthetic passphrase for tests only")
@@ -248,7 +249,7 @@ def scan_with(
         str(root),
         salt=ScanSalt.from_hex(salt),
         registry=stages_registry(*stages),
-        persist=False,
+        persist=persist,
         ingest_options=ingest_options,
     )
     return ContextScan(outcome, loaded.settings)

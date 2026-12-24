@@ -320,6 +320,7 @@ source_modules =
     codekavach.report
     codekavach.risk
     codekavach.server
+    codekavach.privacy.assistant_view
     codekavach.privacy.attest
     codekavach.privacy.attestation
     codekavach.privacy.chain

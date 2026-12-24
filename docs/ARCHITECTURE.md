@@ -87,7 +87,8 @@ src/codekavach/
     ir/                abstract IR for L4
     vault/             encrypted mapping vault; lifecycle (status, key rotation, destroy, retention) and the optional key-management source
     restore/           de-pseudonymisation of model output, slice-to-file line mapping
-    egress/            guard (pre-flight leak checks), ledger (hash chain), seal (the ledger's sealed head), answers (the seal and the scope of cached answers), transport (the only way out)
+    assistant_view.py  what a coding assistant may be told about a finding, by tier
+    egress/            guard (pre-flight leak checks), ledger (hash chain), seal (the ledger's sealed head), answers (the seal and the scope of cached answers), assistant_answers (the record of what coding assistants were told), transport (the only way out)
   llm/
     providers/         base protocol + adapters
     tasks/             triage, discover, explain, remediate, classify, summarise
@@ -274,7 +275,7 @@ The report model follows the structure used by professional audit firms: cover a
 
 `integrations.github` offers: SARIF upload to code scanning, check runs and pull-request annotations, **issue sync** (one issue per finding, fingerprint marker for idempotency, labels for severity and CWE, closed automatically when a later scan no longer reports it) and **Projects v2 sync** (add items, set Status, Severity and Sprint fields). Issue creation is rate-limited and resumable. There is no automatic code fixing.
 
-The GitHub Action wraps the CLI in a container. The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the CLI on the same machine.
+The GitHub Action wraps the CLI in a container. The GitHub App adds webhooks, installation authentication and scheduled scans. The VS Code extension and the MCP server call the CLI on the same machine. What the MCP server tells a coding assistant may reach another model, so it relays only the recorded answers of `findings --audience assistant` ([ADR-0034](adr/0034-an-answer-to-a-coding-assistant-is-a-disclosure.md)).
 
 ### 9.1 Command line contract
 

@@ -76,6 +76,13 @@ Not fixed:
   instruction split over several lines. The code documents this as a mitigation, not immunity; the
   structural defences (one candidate per request, no tools, schema-bound output, findings
   kept whatever the model says) do not depend on it.
+- **The MCP server governs its own answers only (medium, by design).** A coding assistant that can open the
+  repository, or that can run `codekavach findings` in a shell, reads the findings and the code without
+  the server, and nothing of that is recorded. At the tier `private`, names of the client's code
+  stay in the text. Someone who deletes the record of answers together with its sealed end leaves
+  nothing that shows there was one; a report or an attestation made earlier still states the count.
+  Registered code is looked for in the files as they are now and in what the scan withheld. When a copy
+  was registered after the scan and its file was changed since, the finding is still told; scan again.
 - **Ordinary Markdown links and web addresses in model text are kept (low).** They hold no client
   name, but the address itself was chosen by the model. No renderer turns one into a link (plain
   text, autoescape, escaped Markdown), so it takes a reader copying it by hand.

@@ -15,7 +15,10 @@ of the chain is checked against its sealed head with the ledger's key, and the r
 that check could not be made. Neither command opens the vault or de-pseudonymises anything (I3);
 failures exit 3.
 
-``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads`` and, with
+Both commands also cover the record of what the MCP server told coding assistants
+(``privacy.egress.assistant_answers``), on a line of its own.
+
+``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads``, ``answers`` and, with
 ``--check-terms``, ``terms`` (E05-18), which searches stored payloads for listed sensitive terms
 without ever printing them. All steps run; the first failing step decides the error code.
 """
@@ -43,6 +46,7 @@ if TYPE_CHECKING:
     from codekavach.core.models.egress import EgressRecord
     from codekavach.core.models.text import SanitisedText
     from codekavach.core.store.layout import StateLayout
+    from codekavach.privacy.egress.assistant_answers import AnswerReader, AssistantAnswer
     from codekavach.privacy.egress.ledger import ChainReport
 
 LOCAL_KINDS = frozenset({"mock", "replay"})
@@ -400,14 +404,57 @@ def terms_step(context: VerifyContext) -> StepResult:
 
 
 VERBATIM_CAVEAT = "verbatim check only; structural leakage is measured by 'codekavach eval leakage'"
-VERIFY_STEPS: list[VerifyStep] = [chain_step, payloads_step, terms_step]
+
+
+def _answers(context: VerifyContext) -> "AnswerReader | None":
+    """The record of what coding assistants were told, when this project has one."""
+    from codekavach.privacy.egress.assistant_answers import AnswerReader  # noqa: PLC0415
+    from codekavach.privacy.egress.ledger import LedgerReader as StoredLedger  # noqa: PLC0415
+
+    if context.layout is None or not isinstance(context.reader, StoredLedger):
+        return None
+    answers = AnswerReader(context.layout, context.reader)
+    return answers if answers.exists else None
+
+
+def answers_step(context: VerifyContext) -> StepResult:
+    """Every recorded answer to a coding assistant must verify (runs only when there is one)."""
+    from codekavach.privacy.egress.seal import guarantee  # noqa: PLC0415
+
+    answers = _answers(context)
+    if answers is None:
+        return StepResult("answers", ok=True)
+    report, totals = answers.verify(), answers.totals()
+    data = {
+        "ok": report.ok,
+        "entries": report.entries,
+        "bytes": totals.bytes,
+        "by_tier": dict(totals.by_tier),
+        "seal": report.seal,
+        "reason": report.reason,
+    }
+    if not report.ok:
+        return StepResult(
+            "answers",
+            ok=False,
+            error_code="assistant_answers_broken",
+            message=f"the record of answers to coding assistants does not verify: {report.detail}",
+            data=data,
+        )
+    summary = f"assistant answers: {totals.sentence}; {guarantee(report.seal, 1)}"
+    return StepResult("answers", ok=True, data=data, summary=summary)
+
+
+VERIFY_STEPS: list[VerifyStep] = [chain_step, payloads_step, answers_step, terms_step]
 
 
 def run_verify(context: VerifyContext, steps: Iterable[VerifyStep]) -> list[StepResult]:
-    """Run the steps in order; the terms step runs only when terms files are given."""
+    """Run the steps in order; the terms and answers steps run only with something to check."""
     results: list[StepResult] = []
     for step in steps:
         if step is terms_step and not context.options.get("terms_files"):
+            continue
+        if step is answers_step and _answers(context) is None:
             continue
         results.append(step(context))
     return results
@@ -432,6 +479,11 @@ def verify_data(context: VerifyContext, results: list[StepResult]) -> dict[str, 
     return data
 
 
+def _has_content(context: VerifyContext, result: StepResult) -> bool:
+    """False for the payload line of a ledger that holds nothing."""
+    return bool(context.records) or result.name == "answers" or not result.ok
+
+
 def _finish_verify(out: Output, context: VerifyContext, results: list[StepResult]) -> None:
     for result in results:
         for code, message in result.warnings:
@@ -440,9 +492,8 @@ def _finish_verify(out: Output, context: VerifyContext, results: list[StepResult
     def render(console: Console) -> None:
         if context.records == 0 and all(result.ok for result in results):
             console.print(EMPTY_LEDGER, markup=False)
-            return
         for result in results:
-            if result.summary:
+            if result.summary and result.summary != EMPTY_LEDGER and _has_content(context, result):
                 console.print(result.summary, markup=False, soft_wrap=True)
 
     out.result(verify_data(context, results), human=render)
@@ -561,6 +612,14 @@ SHOW_HEADER = (
 )
 
 
+def _told(
+    layout: "StateLayout", reader: LedgerReader, scan_id: str | None
+) -> "tuple[AssistantAnswer, ...]":
+    """The recorded answers to coding assistants, about one scan or in all."""
+    answers = _answers(VerifyContext(reader=reader, layout=layout))
+    return () if answers is None else answers.records(scan_id)
+
+
 def _provider_kinds(ctx: typer.Context, providers: Iterable[str]) -> set[str]:
     llm = get_context(ctx).settings.llm
     kinds = set()
@@ -610,14 +669,22 @@ def show_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ]
     shown = selected if limit == 0 else selected[:limit]
     out = get_output(ctx)
+    told = _told(layout, reader, scan_filter)
     data = {
         "records": [to_jsonable(record) for record in shown],
         "total": len(selected),
         "shown": len(shown),
+        # another way out than a payload to a provider, so never added to the counts above
+        "assistant_answers": [to_jsonable(answer) for answer in told],
     }
     kinds = _provider_kinds(ctx, {record.provider for record in shown})
 
     def render(console: Console) -> None:
+        if told:
+            from codekavach.privacy.egress.assistant_answers import AnswerTotals  # noqa: PLC0415
+
+            sentence = AnswerTotals.of(told).sentence
+            console.print(f"assistant answers: {sentence}", markup=False, soft_wrap=True)
         if not shown:
             console.print("ledger is empty", markup=False)
             return

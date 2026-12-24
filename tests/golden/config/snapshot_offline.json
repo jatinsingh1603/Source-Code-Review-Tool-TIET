@@ -384,7 +384,25 @@
       "line": null,
       "source": null
     },
+    "integrations.mcp.assistant_tier": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
     "integrations.mcp.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.mcp.share_code": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "integrations.mcp.share_paths": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1853,7 +1871,10 @@
         "sarif_upload": false
       },
       "mcp": {
-        "enabled": false
+        "assistant_tier": "public",
+        "enabled": false,
+        "share_code": false,
+        "share_paths": false
       }
     },
     "llm": {

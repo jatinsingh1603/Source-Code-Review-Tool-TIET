@@ -226,6 +226,7 @@ is left with the control in place.
 | P9 Restore | I: invented stand-ins restored to real names | Only names in this payload's mapping are restored | E10, #248 | A model that guesses a real name in plain words |
 | P10 Renderers | T: model text becomes active content in HTML, Markdown or PDF | One escaping contract for every format | E31, #248 | Formats added without the contract |
 | P11 Integrations | I: report text notifies third parties | Mentions and references escaped; least-privilege tokens | E34, #248 | Content the operator chose to publish |
+| P11 Integrations | I: a coding assistant reads findings over MCP and sends them to its own model | Off by default; answers by tier, without names, prose or code unless the operator chose more; never-send and L0 files withheld; each answer recorded before it is given | E35, #290, ADR-0034 | An assistant that reads the repository or runs commands on its own |
 | D1 Vault | I: mapping read by another account | Encrypted at rest, private file modes | E10 | An attacker with the operator's account |
 | D2 Ledger | R, T: what was sent is denied or rewritten | Hash chain whose end is sealed with the ledger's key; the scan summary and the server's database keep the last entry's hash | E12 | A holder of the key, or an older copy of the whole directory, is found only by a head hash kept elsewhere |
 | D3 Databases | I: findings with evidence read by others | Private file modes; server roles | E32 | Backups outside the tool's control |

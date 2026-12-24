@@ -127,6 +127,16 @@
       "title": "AssetRuleSettings",
       "type": "object"
     },
+    "AssistantTier": {
+      "description": "Where the model behind a coding assistant runs, and so how much it may read.",
+      "enum": [
+        "public",
+        "private",
+        "local"
+      ],
+      "title": "AssistantTier",
+      "type": "string"
+    },
     "AuthzSettings": {
       "additionalProperties": false,
       "description": "The access-control analysis.",
@@ -1819,10 +1829,27 @@
       "additionalProperties": false,
       "description": "The local MCP server (``codekavach-mcp``) that coding assistants start.\n\nIt speaks over standard input and output only, so there is no address to configure.",
       "properties": {
+        "assistant_tier": {
+          "$ref": "#/$defs/AssistantTier",
+          "default": "public",
+          "description": "How much an assistant may read, by where its model runs. public: ids, severity, weakness class, shipped rule text and lines, with a token for the file. private: also title, description and advice, after secrets, personal data and domain terms are replaced; names from the code stay. local: everything but the vault."
+        },
         "enabled": {
           "default": false,
           "description": "Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server.",
           "title": "Enabled",
+          "type": "boolean"
+        },
+        "share_code": {
+          "default": false,
+          "description": "Add the evidence lines of a finding, after the same replacements as its text. Needs assistant_tier private or local.",
+          "title": "Share Code",
+          "type": "boolean"
+        },
+        "share_paths": {
+          "default": false,
+          "description": "Name the file of a finding at tiers public and private; local always does.",
+          "title": "Share Paths",
           "type": "boolean"
         }
       },

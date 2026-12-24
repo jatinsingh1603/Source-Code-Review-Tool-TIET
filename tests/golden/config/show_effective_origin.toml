@@ -230,6 +230,7 @@ few_shot_examples = 2     # default
 review_mode = "combined"  # default
 review_only = []          # default
 cache = true              # default
+cache_ttl_days = 30       # default
 
 [llm.task_shares]
 discover = 0.25           # default
@@ -447,6 +448,9 @@ checks = false            # default
 
 [integrations.mcp]
 enabled = false           # default
+assistant_tier = "public"  # default
+share_paths = false       # default
+share_code = false        # default
 
 [plugins]
 allow_distributions = []  # default

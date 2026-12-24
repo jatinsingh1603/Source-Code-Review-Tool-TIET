@@ -160,6 +160,10 @@ chain must hold `recorded_head`, the last entry the database recorded when the s
 with `?expect_head=HASH` also that entry (64 hexadecimal characters, else
 `422 expect_head_invalid`).
 
+The attestation (`GET /scans/{id}/privacy/attestation.json`) also carries `assistant_answers`: how
+many answers `codekavach-mcp` gave about the scan, their size, their tiers and whether the record of
+them verifies. They are no payloads to a provider and are not in any of the counts above.
+
 `GET /scans/{id}/ledger-verification?format=json|txt` (L): the same verification as a download.
 
 `GET /scans/{id}/privacy/attestation.json` (R, `report:read`): `{attestation, scan_id,

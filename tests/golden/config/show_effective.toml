@@ -227,6 +227,7 @@ few_shot_examples = 2
 review_mode = "combined"
 review_only = []
 cache = true
+cache_ttl_days = 30
 
 [llm.task_shares]
 discover = 0.25
@@ -444,6 +445,9 @@ checks = false
 
 [integrations.mcp]
 enabled = false
+assistant_tier = "public"
+share_paths = false
+share_code = false
 
 [plugins]
 allow_distributions = []

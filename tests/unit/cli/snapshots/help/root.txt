@@ -51,7 +51,7 @@
 │ providers   Inspect and test LLM providers.                                                      │
 │ plugins     Inspect installed plugins and check that their stages form a pipeline.               │
 │ sync        Send findings to a client system.                                                    │
-│ findings    Print the findings of a stored scan (metadata and masked evidence only).             │
+│ findings    Print the findings of a stored scan, or one of them with show ID.                    │
 │ eval        Run the detection and leakage evaluations.                                           │
 │ selftest    Check this installation offline: scan the sample project, verify the ledger, write a │
 │             report.                                                                              │

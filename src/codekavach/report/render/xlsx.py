@@ -377,6 +377,11 @@ class XlsxRenderer:
                 *((("Recipient of payloads", att.provider_terms),) if att.provider_terms else ()),
                 ("Ledger entries", str(att.ledger_entries)),
                 ("Payloads sent / blocked", f"{att.requests_sent} / {att.requests_blocked}"),
+                *(
+                    (("Told to coding assistants", att.assistant_answers),)
+                    if att.assistant_answers
+                    else ()
+                ),
                 ("Tokens (prompt)", str(att.tokens_prompt)),
                 ("Ledger head hash", att.ledger_head_hash or "none"),
                 ("Chain verification", att.chain_text),

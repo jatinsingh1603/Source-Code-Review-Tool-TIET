@@ -1,20 +1,35 @@
 
- Usage: codekavach findings [OPTIONS] [target]
+ Usage: codekavach findings [OPTIONS] [target] [finding]
 
- Print the findings of a stored scan (metadata and masked evidence only).
+ Print the findings of a stored scan, or one of them with show ID.
 
  The project directory may be any directory of the scanned project; only findings in it are
  printed. Paths are relative to it, or to the top of the git repository with --format sarif.
  The JSON result also says what a change scan was compared with and who suppressed what.
+ Evidence is masked in every format.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
-│   target      <str>  Project directory. [default: .]                                             │
+│   target       <str>  Project directory, or show to print one finding. [default: .]              │
+│   finding      <str>  After show: the id of the finding to print in full.                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
-│ --scan                  <str>  Scan id or latest. [default: latest]                              │
-│ --min-severity          <str>  Lowest severity to include. [default: info]                       │
-│ --format                <str>  json (use with --json) or sarif. [default: json]                  │
-│ --help          -h             Show this message and exit.                                       │
+│ --scan                  <str>               Scan id or latest. [default: latest]                 │
+│ --min-severity          <str>               Lowest severity to include. [default: info]          │
+│ --format                <str>               json (use with --json) or sarif. [default: json]     │
+│ --project               <str>               With show: the project directory. [default: .]       │
+│ --audience              <person|assistant>  assistant: the recorded answer codekavach-mcp gives  │
+│                                             to a coding assistant.                               │
+│                                             [default: person]                                    │
+│ --tool                  <str>               With --audience assistant: scan, list_findings,      │
+│                                             get_finding, privacy_summary.                        │
+│                                             [default: list_findings]                             │
+│ --id                    <str>               With --audience assistant: the finding of            │
+│                                             get_finding.                                         │
+│ --status                <str>               With --audience assistant: only findings in this     │
+│                                             status.                                              │
+│ --limit                 <int>               With --audience assistant: findings to list.         │
+│                                             [default: 50]                                        │
+│ --help          -h                          Show this message and exit.                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Global options ─────────────────────────────────────────────────────────────────────────────────╮
 │ --config                        PATH                        Configuration file to use instead of │

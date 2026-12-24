@@ -1,14 +1,19 @@
 """A local MCP server over stdio (newline-delimited JSON-RPC 2.0).
 
-Owning epic: E35.
+Owning epic: E35. Decision: ADR-0034.
 
 Tools: ``scan``, ``list_findings``, ``get_finding`` and ``privacy_summary``. The server talks to a
-coding assistant that may itself send what it reads to a model, so it exposes less than the CLI:
-no vault data and no ``privacy inspect`` output ever; evidence code lines only when the operator
-sets ``CODEKAVACH_MCP_INCLUDE_CODE=1`` (and then secret-looking tokens are still masked).
-``scan`` runs the local CLI as a child process; with a remote provider the usual consent gate of
-the CLI applies. It answers only when ``integrations.mcp.enabled`` is true. Run it with
-``codekavach-mcp``; ``python -m`` would import from the project the assistant works in.
+coding assistant that may send what it reads to a model of its own, so an answer is a disclosure.
+The server makes none itself: it relays, byte for byte, what ``codekavach findings --audience
+assistant`` prints. That command applies ``integrations.mcp.assistant_tier`` and the privacy policy
+and records each answer beside the egress ledger before it prints it; when it fails, the assistant
+gets an error code and no data.
+
+``scan`` runs the local CLI as a child process. The assistant may ask for a stricter privacy level
+than the configured one and for the configured provider, never for a weaker level or another
+provider; the usual consent gate of the CLI applies. The server starts, and answers, only when
+``integrations.mcp.enabled`` is true. Run it with ``codekavach-mcp``; ``python -m`` would import
+from the project the assistant works in.
 """
 
 import json
@@ -17,22 +22,31 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Final, TextIO
+from typing import TYPE_CHECKING, Any, Final, TextIO
 
 from codekavach import __version__
 from codekavach.core.notices import L1_SENDS_TERMS
-from codekavach.integrations.github.findings import SEVERITIES, mask_text
+from codekavach.integrations.github.findings import SEVERITIES
+
+if TYPE_CHECKING:
+    from codekavach.config import Settings
 
 PROTOCOL_VERSION: Final = "2024-11-05"
 SERVER_INFO: Final = {"name": "codekavach", "version": __version__}
-INCLUDE_CODE_ENV: Final = "CODEKAVACH_MCP_INCLUDE_CODE"
+OLD_CODE_ENV: Final = "CODEKAVACH_MCP_INCLUDE_CODE"  # no longer read
 ENABLED_ENV: Final = "CODEKAVACH_INTEGRATIONS__MCP__ENABLED"
+WITHHELD: Final = (
+    "What you read here may be sent to your model's provider, so details are withheld on purpose; "
+    "ask the person to run the command given under 'open' to see them, and do not guess them."
+)
 _PATH: Final = {"type": "string", "description": "Project directory (default: current directory)."}
 
 TOOLS: Final[list[dict[str, Any]]] = [
     {
         "name": "scan",
-        "description": "Scan a project with CodeKavach and return a severity summary.",
+        "description": (
+            "Scan a project with CodeKavach and return the number of findings by severity."
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -44,14 +58,20 @@ TOOLS: Final[list[dict[str, Any]]] = [
                 },
                 "provider": {
                     "type": "string",
-                    "description": "LLM provider id; omit for deterministic analysis only.",
+                    "description": (
+                        "Id of the provider this installation is configured to use; any other is "
+                        "refused. Omit it for deterministic analysis only."
+                    ),
                 },
             },
         },
     },
     {
         "name": "list_findings",
-        "description": "List the findings of the latest scan (no code, metadata only).",
+        "description": (
+            "List the findings of the latest scan. File names, titles and names from the code are "
+            f"left out unless the operator chose otherwise. {WITHHELD}"
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {
@@ -64,7 +84,11 @@ TOOLS: Final[list[dict[str, Any]]] = [
     },
     {
         "name": "get_finding",
-        "description": "Details of one finding: description, remediation, taxonomy, location.",
+        "description": (
+            "One finding: weakness class, rule, lines and general advice. The description and the "
+            "advice written about this code are left out unless the operator chose otherwise. "
+            f"{WITHHELD}"
+        ),
         "inputSchema": {
             "type": "object",
             "properties": {"path": _PATH, "id": {"type": "string"}},
@@ -84,6 +108,10 @@ class ToolError(Exception):
 
 
 def _cli(args: list[str], cwd: str) -> dict[str, Any]:
+    """The envelope of one CLI call; an error reaches the assistant as its code only.
+
+    A message may name a file or quote the configuration, so none is passed on.
+    """
     # -P: "python -m" would import from the working directory first, and that is the project under
     # review, so a file json.py in it would run here with the operator's rights.
     done = subprocess.run(
@@ -97,141 +125,128 @@ def _cli(args: list[str], cwd: str) -> dict[str, Any]:
     try:
         envelope: dict[str, Any] = json.loads(done.stdout)
     except ValueError:
-        raise ToolError(f"codekavach failed: {done.stderr.strip()[:300]}") from None
-    if envelope.get("errors") and "data" not in envelope:
-        raise ToolError(str(envelope["errors"][0].get("message")))
+        raise ToolError(_failure("no_result")) from None
+    if envelope.get("errors") and not envelope.get("data"):
+        raise ToolError(_failure(str(envelope["errors"][0].get("code"))))
     return envelope
 
 
-def _check_enabled(project: Path) -> None:
-    """Refuse unless the operator switched the server on: its answers go to an assistant."""
+ERRORS: Final = {
+    "scan_not_found": "no stored scan: run the scan tool first",
+    "finding_not_found": "the latest scan has no finding with this id",
+    "mcp_disabled": "the CodeKavach MCP server is switched off",
+    "answer_not_recorded": "the answer could not be recorded beside the egress ledger, so it is "
+    "not given; the person can run codekavach privacy ledger verify to see what is wrong",
+    "policy_unreadable": "the privacy policy cannot be read, so nothing is told",
+    "protected_content_unreadable": "the register of protected code cannot be read, so nothing is "
+    "told; the person can run codekavach privacy protect check to see what is wrong",
+}
+
+
+def _failure(code: str) -> str:
+    return ERRORS.get(code) or (
+        f"codekavach could not do this ({code}); the person can run it in a terminal to see why"
+    )
+
+
+def _settings(project: Path) -> "Settings":
+    """The settings of ``project``; refuses when the operator did not switch the server on."""
     from codekavach.config import ConfigError, load_settings  # noqa: PLC0415
 
     try:
-        enabled = load_settings(target=project).settings.integrations.mcp.enabled
-    except ConfigError as error:
-        raise ToolError(f"the configuration is invalid: {error}") from None
-    if not enabled:
+        settings = load_settings(target=project).settings
+    except ConfigError:
+        raise ToolError(
+            "the configuration is invalid; the person can run codekavach config validate to see why"
+        ) from None
+    if not settings.integrations.mcp.enabled:
         raise ToolError(
             "the CodeKavach MCP server is switched off; the operator turns it on with "
             "integrations.mcp.enabled = true in the user configuration, or with "
             f"{ENABLED_ENV}=true in the server's environment"
         )
+    return settings
 
 
-def _project(arguments: dict[str, Any]) -> str:
+def _project(arguments: dict[str, Any]) -> tuple[str, "Settings"]:
     path = Path(str(arguments.get("path") or ".")).resolve()
     if not path.is_dir():
-        raise ToolError(f"not a directory: {path}")
-    _check_enabled(path)
-    return str(path)
+        raise ToolError("path is not a directory")
+    return str(path), _settings(path)
 
 
-def _brief(finding: dict[str, Any]) -> dict[str, Any]:
-    loc = (finding.get("locations") or [{}])[0]
-    return {
-        "id": finding["id"],
-        "title": mask_text(finding["title"]),
-        "severity": finding["severity"],
-        "status": finding["status"],
-        "cwe": finding.get("cwe", []),
-        "path": loc.get("path"),
-        "line": loc.get("start_line"),
-        # Against the base of a change scan, and what a suppression or the baseline says; the
-        # justification is the client's own text and stays out of an assistant's context.
-        "change": finding.get("change"),
-        "decision": (finding.get("decision") or {}).get("state"),
-    }
+def _answer(project: str, tool: str, *options: str) -> str:
+    """The recorded answer of ``tool``, exactly as the CLI made it."""
+    args = ["findings", project, "--audience", "assistant", "--tool", tool, *options]
+    data = _cli(args, project).get("data")
+    text = data.get("answer") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not data or not data.get("entry"):
+        raise ToolError(_failure("answer_not_recorded"))
+    return text
 
 
-def _findings(arguments: dict[str, Any]) -> dict[str, Any]:
-    project = _project(arguments)
-    envelope = _cli(["findings", project], project)
-    if not envelope.get("ok"):
-        raise ToolError("no stored scan: run the scan tool first")
-    data: dict[str, Any] = envelope["data"]
-    return data
+def _scan_options(arguments: dict[str, Any], settings: "Settings") -> list[str]:
+    """The options of a scan, which may tighten what is configured and never loosen it."""
+    from codekavach.core.models.enums import PrivacyLevel  # noqa: PLC0415
+
+    options: list[str] = []
+    if wanted := arguments.get("privacy_level"):
+        floor = PrivacyLevel.strictest(settings.privacy.level, settings.privacy.min_level)
+        try:
+            level = PrivacyLevel(str(wanted))
+        except ValueError:
+            raise ToolError("privacy_level must be one of L0, L1, L2, L3, L4") from None
+        if not level.at_least(floor):
+            raise ToolError(
+                f"privacy level {level.value} is weaker than the configured {floor.value}; only "
+                "the operator can lower it"
+            )
+        options += ["--privacy-level", level.value]
+    if not (provider := arguments.get("provider")):
+        return [*options, "--no-llm"]
+    try:
+        configured = settings.llm.selected_provider()[0]
+    except Exception:  # noqa: BLE001 - none is configured, or the review is off
+        configured = None
+    if str(provider) != configured:
+        raise ToolError("only the provider this installation is configured to use may be asked for")
+    return [*options, "--provider", str(provider)]
 
 
-def tool_scan(arguments: dict[str, Any]) -> Any:
+def tool_scan(arguments: dict[str, Any]) -> str:
     """Run a scan and return counts."""
-    project = _project(arguments)
-    args = ["scan", project, "--fail-on", "critical"]
-    if arguments.get("privacy_level"):
-        args += ["--privacy-level", str(arguments["privacy_level"])]
-    if arguments.get("provider"):
-        args += ["--provider", str(arguments["provider"])]
-    else:
-        args.append("--no-llm")
-    data = _cli(args, project).get("data") or {}
-    return {
-        "scan_id": data.get("scan_id"),
-        "summary": data.get("summary"),
-        "failed_stages": data.get("degraded_stages") or [],
-        "privacy_level": data.get("privacy_level"),
-        "egress": data.get("egress"),
-    }
+    project, settings = _project(arguments)
+    options = _scan_options(arguments, settings)
+    data = _cli(["scan", project, "--fail-on", "critical", *options], project).get("data") or {}
+    return _answer(project, "scan", "--scan", str(data.get("scan_id") or "latest"))
 
 
-def tool_list_findings(arguments: dict[str, Any]) -> Any:
+def tool_list_findings(arguments: dict[str, Any]) -> str:
     """List findings, most severe first."""
-    data = _findings(arguments)
-    floor = SEVERITIES.index(str(arguments.get("min_severity") or "info"))
-    status = arguments.get("status")
-    chosen = [
-        f
-        for f in data["findings"]
-        if SEVERITIES.index(f["severity"]) >= floor and (not status or f["status"] == status)
-    ]
-    chosen.sort(key=lambda f: -SEVERITIES.index(f["severity"]))
-    limit = int(arguments.get("limit") or 50)
-    # Findings may be missing when a stage failed: an empty list is then no clean bill of health.
-    failed = list(data.get("failed_stages") or ())
-    return {
-        "total": len(chosen),
-        "failed_stages": failed,
-        "findings": [_brief(f) for f in chosen[:limit]],
-    }
+    project, _ = _project(arguments)
+    options = ["--min-severity", str(arguments.get("min_severity") or "info")]
+    if status := arguments.get("status"):
+        options += ["--status", str(status)]
+    try:
+        limit = int(arguments.get("limit") or 50)
+    except (TypeError, ValueError):
+        raise ToolError("limit must be a number from 1 to 200") from None
+    return _answer(project, "list_findings", *options, "--limit", str(limit))
 
 
-def tool_get_finding(arguments: dict[str, Any]) -> Any:
-    """One finding in detail; code lines only when the operator allowed them."""
-    findings = _findings(arguments)["findings"]
-    wanted = str(arguments.get("id"))
-    found = next((f for f in findings if wanted in (f["id"], f["fingerprint"])), None)
-    if found is None:
-        raise ToolError(f"no finding {wanted}")
-    detail = {
-        **_brief(found),
-        "description": mask_text(found.get("description", "")),
-        "remediation": mask_text(found.get("remediation", "")),
-        "owasp": [r.get("id") for r in found.get("owasp", [])],
-        "confidence": found.get("confidence"),
-        "rule": ((found.get("provenance") or {}).get("engines") or [{}])[0].get("rule_id"),
-        "fingerprint": found["fingerprint"],
-    }
-    if os.environ.get(INCLUDE_CODE_ENV) == "1":
-        lines = ((found.get("evidence") or [{}])[0]).get("lines", [])
-        detail["code"] = [{"line": x["number"], "text": mask_text(x["text"])} for x in lines]
-    else:
-        detail["code"] = f"withheld; set {INCLUDE_CODE_ENV}=1 on the server to include it"
-    return detail
+def tool_get_finding(arguments: dict[str, Any]) -> str:
+    """One finding, in the detail the operator allows."""
+    project, _ = _project(arguments)
+    return _answer(project, "get_finding", "--id", str(arguments.get("id") or ""))
 
 
-def tool_privacy_summary(arguments: dict[str, Any]) -> Any:
+def tool_privacy_summary(arguments: dict[str, Any]) -> str:
     """Ledger counts and integrity; never payload text."""
-    project = _project(arguments)
-    shown = _cli(["privacy", "ledger", "show"], project).get("data") or {}
-    checked = _cli(["privacy", "ledger", "verify"], project).get("data") or {}
-    return {
-        "payloads_sent": shown.get("total", 0),
-        "chain_ok": (checked.get("chain") or {}).get("ok"),
-        "payload_mismatches": len((checked.get("payloads") or {}).get("mismatched", [])),
-        "note": "content is never returned by this server",
-    }
+    project, _ = _project(arguments)
+    return _answer(project, "privacy_summary")
 
 
-HANDLERS: Final[dict[str, Callable[[dict[str, Any]], Any]]] = {
+HANDLERS: Final[dict[str, Callable[[dict[str, Any]], str]]] = {
     "scan": tool_scan,
     "list_findings": tool_list_findings,
     "get_finding": tool_get_finding,
@@ -270,8 +285,7 @@ def handle(message: dict[str, Any]) -> dict[str, Any] | None:  # noqa: PLR0911 -
         if handler is None:
             return fail(-32602, f"unknown tool {params.get('name')}")
         try:
-            result = handler(params.get("arguments") or {})
-            text, is_error = json.dumps(result, indent=1), False
+            text, is_error = handler(params.get("arguments") or {}), False
         except ToolError as error:
             text, is_error = str(error), True
         return ok({"content": [{"type": "text", "text": text}], "isError": is_error})
@@ -306,12 +320,16 @@ Start it from the assistant's MCP configuration, not by hand, for example:
   {"mcpServers": {"codekavach": {"command": "codekavach-mcp",
     "env": {"CODEKAVACH_INTEGRATIONS__MCP__ENABLED": "true"}}}}
 
-It answers only when integrations.mcp.enabled is true, as set above or in the user configuration,
+It starts only when integrations.mcp.enabled is true, as set above or in the user configuration,
 because the assistant may send what it reads to a model.
 
 Tools: scan, list_findings, get_finding, privacy_summary. No source file is changed; a scan writes
 to the state directory. No vault data (I3).
-Evidence code lines are left out unless CODEKAVACH_MCP_INCLUDE_CODE=1 is set.
+
+By default an answer holds no file name, no text about your code and no code. What more it may hold
+is set in the user configuration: integrations.mcp.assistant_tier (public, private or local),
+integrations.mcp.share_paths and integrations.mcp.share_code. Every answer is recorded beside the
+egress ledger: codekavach privacy ledger show.
 """
 
 
@@ -327,6 +345,16 @@ def main(argv: list[str] | None = None) -> None:
     if args:
         sys.stderr.write(f"codekavach-mcp takes no arguments (got {args[0]!r}); see --help\n")
         raise SystemExit(2)
+    try:
+        _settings(Path.cwd())
+    except ToolError as error:
+        sys.stderr.write(f"codekavach-mcp: {error}\n")
+        raise SystemExit(2) from None
+    if os.environ.get(OLD_CODE_ENV):
+        sys.stderr.write(
+            f"codekavach-mcp: {OLD_CODE_ENV} is no longer read; set integrations.mcp.share_code "
+            "with assistant_tier private or local\n"
+        )
     if sys.stdin.isatty():
         # Typed in a terminal, the server would sit silently waiting for JSON-RPC.
         sys.stderr.write(

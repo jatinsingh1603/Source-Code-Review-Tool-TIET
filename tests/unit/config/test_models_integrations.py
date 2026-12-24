@@ -124,7 +124,17 @@ def test_labels_prefix(prefix: str) -> None:
 
 def test_the_mcp_server_has_no_setting_without_effect() -> None:
     # It speaks over stdio only; an address to listen on would be a setting that does nothing.
-    assert set(McpSettings.model_fields) == {"enabled"}
+    # The other four are proved by tests/privacy/test_mcp_exit.py.
+    fields = {"enabled", "assistant_tier", "share_paths", "share_code"}
+    assert set(McpSettings.model_fields) == fields
+
+
+def test_an_assistant_is_told_the_least_by_default_and_no_code_at_the_public_tier() -> None:
+    mcp = McpSettings()
+    assert (mcp.assistant_tier.value, mcp.share_paths, mcp.share_code) == ("public", False, False)
+    with pytest.raises(ValidationError, match="share_code needs"):
+        McpSettings(share_code=True)
+    assert McpSettings.model_validate({"assistant_tier": "private", "share_code": True}).share_code
 
 
 def test_section_is_restricted() -> None:

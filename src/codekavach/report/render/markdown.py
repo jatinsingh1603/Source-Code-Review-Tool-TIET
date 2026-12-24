@@ -284,6 +284,11 @@ def _tail_lines(doc: ReportDocument) -> list[str]:
         f"- Ledger entries: {att.ledger_entries}; sent {att.requests_sent}, blocked "
         f"{att.requests_blocked}",
         *([f"- Answers reused from the response cache, not sent: {reused}"] if reused else []),
+        *(
+            [f"- Told to coding assistants: {md(att.assistant_answers)}"]
+            if att.assistant_answers
+            else []
+        ),
         f"- Ledger head: `{md(att.ledger_head_hash or 'none')}`; chain {md(att.chain_text)}",
         f"- Zero-leak check: {md(att.zero_leak.text)}",
     ]

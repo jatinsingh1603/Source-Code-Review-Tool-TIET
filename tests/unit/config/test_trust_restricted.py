@@ -101,6 +101,8 @@ def test_documented_list_is_the_union_of_patterns_and_markers() -> None:
         "reporting.template_dir",
         "integrations.github.repository",
         "integrations.mcp.enabled",
+        "integrations.mcp.assistant_tier",
+        "integrations.mcp.share_code",
         "privacy.vault.key_source",
         "privacy.vault.retention_days",
         "privacy.public_allowlist_extra",

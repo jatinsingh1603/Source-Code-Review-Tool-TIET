@@ -780,6 +780,12 @@ level = "L3"
 [integrations.mcp]
 #~ Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server.
 # enabled = false
+#~ How much an assistant may read, by where its model runs. public: ids, severity, weakness class, shipped rule text and lines, with a token for the file. private: also title, description and advice, after secrets, personal data and domain terms are replaced; names from the code stay. local: everything but the vault.
+# assistant_tier = "public"
+#~ Name the file of a finding at tiers public and private; local always does.
+# share_paths = false
+#~ Add the evidence lines of a finding, after the same replacements as its text. Needs assistant_tier private or local.
+# share_code = false
 
 #~ Which installed plugins may load.
 #~ Which installed plugins may load.

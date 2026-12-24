@@ -94,7 +94,10 @@
       "token": null
     },
     "mcp": {
-      "enabled": false
+      "assistant_tier": "public",
+      "enabled": false,
+      "share_code": false,
+      "share_paths": false
     }
   },
   "llm": {

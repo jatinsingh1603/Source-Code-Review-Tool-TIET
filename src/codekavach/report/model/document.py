@@ -187,6 +187,8 @@ class PrivacyAttestation(KavachModel):
     chain_ok: bool | None = None
     chain_detail: str | None = None
     chain_guarantee: str | None = None  # what a verified chain was checked against
+    # What codekavach-mcp told coding assistants, in words; empty when it told nothing.
+    assistant_answers: str = ""
     requests_sent: int = Field(default=0, ge=0)
     requests_blocked: int = Field(default=0, ge=0)
     tokens_prompt: int = Field(default=0, ge=0)

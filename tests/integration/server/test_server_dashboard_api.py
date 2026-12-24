@@ -273,7 +273,8 @@ def test_manifest_and_attestation_verify_with_the_public_key_the_server_hands_ou
 ) -> None:
     client, state = server
     key = client.get(f"{API}/report-signing-key", headers=admin).json()
-    assert client.get(f"{API}/report-signing-key").status_code == 401
+    # a client of its own: the shared one may hold the session cookie of another test
+    assert TestClient(client.app).get(f"{API}/report-signing-key").status_code == 401
     public = tmp_path / "signer.pub"
     public.write_text(key["public_key"], encoding="ascii")
     assert "PRIVATE" not in json.dumps(key)

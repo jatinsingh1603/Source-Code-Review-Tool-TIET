@@ -40,6 +40,7 @@ from codekavach.privacy.attest import (
     surface_of,
 )
 from codekavach.privacy.chain import NOT_CHECKED_TEXT, ChainCheck, ChainStatus, check_chain
+from codekavach.privacy.egress.assistant_answers import AnswerTotals, open_answers
 from codekavach.privacy.egress.ledger import LedgerReader, open_reader
 from codekavach.privacy.levels import plan_for
 from codekavach.privacy.policy.records import PolicyDecisionRow
@@ -96,6 +97,8 @@ class Attestation(BaseModel):
     chain_entries: int = 0  # entries of the whole ledger, which holds every scan of the project
     ledger_entries: int = 0
     ledger_head_hash: str | None = None
+    assistant_answers: AnswerTotals = AnswerTotals()  # what codekavach-mcp told about this scan
+    answers_ok: bool | None = None  # None: there was no answer to verify
     zero_leak: ZeroLeakResult = ZeroLeakResult()
     levels_by_candidate: dict[str, int] = Field(default_factory=dict)
     policy_hash: str | None = None
@@ -144,6 +147,12 @@ class Attestation(BaseModel):
             "disclosure": self.disclosure,
             "ledger_head_hash": self.ledger_head_hash,
             "ledger_entries": self.ledger_entries,
+            "assistant_answers": {
+                "answers": self.assistant_answers.answers,
+                "bytes": self.assistant_answers.bytes,
+                "by_tier": dict(self.assistant_answers.by_tier),
+                "verified": self.answers_ok,
+            },
             "attestation_text": self.attestation_text,
         }
 
@@ -222,6 +231,16 @@ def _score_line(score: int | None) -> str:
     return f"Privacy score {score}/100 (summary of named components; see score_components)."
 
 
+def _answers_lines(att: dict[str, Any]) -> list[str]:
+    """What a coding assistant was told about the scan; it is no payload to a provider."""
+    totals: AnswerTotals = att["answers"]
+    if att["answers_ok"] is False:
+        return ["The record of answers to coding assistants does NOT verify."]
+    if not totals.answers:
+        return []
+    return [f"Separately from these payloads, the MCP server gave {totals.sentence}."]
+
+
 def _text(att: dict[str, Any]) -> str:
     lines = [
         f"Scan {att['scan_id']} was prepared at privacy level {att['level']} "
@@ -230,6 +249,7 @@ def _text(att: dict[str, Any]) -> str:
         f"the egress guard and {att['withheld']} withheld by policy{_unavailable(att)}.",
         f"Disclosed {att['pct']}% of repository lines; residual-term check: {att['leak']}.",
         *_policy_lines(att),
+        *_answers_lines(att),
         _chain_line(att),
         _score_line(att["score"]),
     ]
@@ -322,6 +342,10 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         raise UnknownScanError(f"nothing is stored about scan {scan_id!r}")
     if entries and provider:
         tier = recorded_tier(provider, settings)  # of the scan's provider, not of today's default
+
+    told = open_answers(layout, settings)
+    answers = told.totals(scan_id)
+    answers_ok = told.verify().ok if told.exists else None
 
     payload_levels: list[PrivacyLevel] = []
     placeholders: Counter[str] = Counter()
@@ -421,6 +445,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
             "pct": f"{pct:.2f}",
             "leak": leak,
             "chain": chain,
+            "answers": answers,
+            "answers_ok": answers_ok,
             "entries": entries,
             "policy_hash": next(iter(hashes))[:16] if len(hashes) == 1 else None,
             "score": score.score,
@@ -452,6 +478,8 @@ def build_attestation(  # noqa: PLR0912, PLR0915 - one linear gather-and-summari
         chain_entries=chain.entries,
         ledger_entries=entries,
         ledger_head_hash=head,
+        assistant_answers=answers,
+        answers_ok=answers_ok,
         zero_leak=ZeroLeakResult(
             checked=checked, terms_checked=len(terms), occurrences=occurrences
         ),

@@ -454,6 +454,9 @@ External systems that receive findings.
 | `integrations.github.sarif_upload` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__SARIF_UPLOAD` | restricted | Upload SARIF to code scanning when --sarif is not given. |
 | `integrations.github.checks` | bool | `false` | `CODEKAVACH_INTEGRATIONS__GITHUB__CHECKS` | restricted | Create a check run with annotations when --checks is not given. |
 | `integrations.mcp.enabled` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__ENABLED` | restricted | Let the MCP server answer about this project: scan it, and hand its findings to the coding assistant that started the server. |
+| `integrations.mcp.assistant_tier` | public \| private \| local | `"public"` | `CODEKAVACH_INTEGRATIONS__MCP__ASSISTANT_TIER` | restricted | How much an assistant may read, by where its model runs. public: ids, severity, weakness class, shipped rule text and lines, with a token for the file. private: also title, description and advice, after secrets, personal data and domain terms are replaced; names from the code stay. local: everything but the vault. |
+| `integrations.mcp.share_paths` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__SHARE_PATHS` | restricted | Name the file of a finding at tiers public and private; local always does. |
+| `integrations.mcp.share_code` | bool | `false` | `CODEKAVACH_INTEGRATIONS__MCP__SHARE_CODE` | restricted | Add the evidence lines of a finding, after the same replacements as its text. Needs assistant_tier private or local. |
 
 ## `[plugins]`
 

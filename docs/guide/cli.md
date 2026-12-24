@@ -280,6 +280,25 @@ A scan is stored with the project, which is the directory of `codekavach.toml` o
 - `scanned_directory` in the JSON result is the directory the scan read, relative to the project (`.` for all of it). `complete` is `false` when the scan or the directory you asked for covers only part of the project, the scan was narrowed with `--diff-files-only` or `--subproject`, or a stage of it failed (`failed_stages` names it). `change` says what a `--diff-since` scan was compared with and counts its findings by state; `suppressed_and_known` lists what a suppression or the baseline names, with who approved it, why and until when, and every entry that has no effect. `sync github` closes no issue of a scan that is not `complete`, because a finding that is absent may only not have been looked for.
 - The fingerprint of a finding includes its path from the project directory, so a scan of the whole project and a scan of one of its directories give the same defect the same fingerprint, and a baseline or an issue made from one covers the other. A directory with its own `codekavach.toml` is a project of its own. Baselines and issues of older versions, whose paths started at the scanned directory, are still recognised ([ADR-0020](../adr/0020-fingerprints-start-at-the-project-root.md)).
 
+### One finding in full, and what a coding assistant may read
+
+```console
+$ codekavach findings show find_01ABC...            # one finding with its text and code, for you
+$ codekavach findings show find_01ABC... --project services/pay
+```
+
+`codekavach-mcp` lets a coding assistant scan a project and read its findings. The assistant may send what it reads to the provider of its model, so the server is off until you set `integrations.mcp.enabled = true` in your user configuration, and what it tells depends on where that model runs:
+
+| `integrations.mcp.assistant_tier` | The assistant reads |
+|---|---|
+| `public` (default) | Id, severity, status, weakness class, engine, lines, the text of a rule that ships with CodeKavach, a token for the file and the command above for you to run. No file name, no title, no text about your code and no text of your own rules. |
+| `private` | Also the title, the description and the advice, after secrets, personal data and your listed domain terms were replaced. Names of functions and tables stay in them. |
+| `local` | The whole finding, for a model that runs on this machine. |
+
+`share_paths = true` adds file names, and `share_code = true` adds the evidence lines at `private` and `local`. A finding in a file that your [policy](privacy-policy.md) keeps from every model gives only its id and severity at every tier, and one in a file at L0 at every tier but `local`. The same holds for code and values that you registered with `codekavach privacy protect`, and for the copies of that code. A finding in a file at L4 is told as at `public`, except at `local`. An assistant can ask for a scan at a stricter privacy level than yours, not at a weaker one, and only with the provider you configured.
+
+Every answer is recorded beside the egress ledger before it is given: the tool, the tier, the finding ids, the size and the SHA-256, but no text of it. `codekavach privacy ledger show` and `verify`, the reports and the attestation list these answers apart from the payloads. When an answer cannot be recorded, for example because the key of the ledger is not available, the assistant gets an error and no data. The settings govern this server only: an assistant that can open your files or run commands reads them without it.
+
 ### Baselines, suppressions, secrets and diffs
 
 These commands work on stored scans and local files; none of them opens a connection.

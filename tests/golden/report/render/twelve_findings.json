@@ -2352,6 +2352,7 @@
     }
   ],
   "privacy_attestation": {
+    "assistant_answers": "",
     "chain_detail": null,
     "chain_guarantee": null,
     "chain_ok": null,

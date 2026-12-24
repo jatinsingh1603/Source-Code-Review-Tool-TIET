@@ -252,6 +252,7 @@
       "review_limit": null,
       "review_only": [],
       "cache": true,
+      "cache_ttl_days": 30,
       "budget": {
         "max_requests": null,
         "max_total_input_tokens": null,
@@ -498,7 +499,10 @@
         "checks": false
       },
       "mcp": {
-        "enabled": false
+        "enabled": false,
+        "assistant_tier": "public",
+        "share_paths": false,
+        "share_code": false
       }
     },
     "plugins": {
@@ -904,7 +908,25 @@
       "line": null,
       "contributors": []
     },
+    "integrations.mcp.assistant_tier": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.mcp.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.mcp.share_code": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.mcp.share_paths": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -959,6 +981,12 @@
       "contributors": []
     },
     "llm.cache": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.cache_ttl_days": {
       "layer": "default",
       "source": null,
       "line": null,

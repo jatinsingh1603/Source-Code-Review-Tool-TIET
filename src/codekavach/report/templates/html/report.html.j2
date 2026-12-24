@@ -359,7 +359,8 @@
   <tr><th scope="row">Comments and literals sent</th><td>{{ 'yes, at L1' if att.comments_retained else 'no' }}</td></tr>
   <tr><th scope="row">Ledger entries</th><td>{{ att.ledger_entries }}{% for outcome, count in att.entries_by_outcome %}; {{ outcome }}: {{ count }}{% endfor %}</td></tr>
   <tr><th scope="row">Payloads sent / blocked</th><td>{{ att.requests_sent }} / {{ att.requests_blocked }}</td></tr>
-  <tr><th scope="row">Tokens (prompt / completion)</th><td>{{ '{:,}'.format(att.tokens_prompt) }} / {{ '{:,}'.format(att.tokens_completion) }}</td></tr>
+  {% if att.assistant_answers %}<tr><th scope="row">Told to coding assistants</th><td>{{ att.assistant_answers }}</td></tr>
+  {% endif %}<tr><th scope="row">Tokens (prompt / completion)</th><td>{{ '{:,}'.format(att.tokens_prompt) }} / {{ '{:,}'.format(att.tokens_completion) }}</td></tr>
   <tr><th scope="row">Placeholders by type</th><td>{% if att.placeholders_counted %}{% for name, count in att.placeholders_by_type %}<span class="chip">{{ name }}: {{ count }}</span>{% else %}none{% endfor %}{% else %}not counted (ledger key not available to the report){% endif %}</td></tr>
   {% for name, value in att.disclosure %}<tr><th scope="row">{{ name|disclosure_label }}</th><td>{{ value }}</td></tr>{% else %}
   <tr><th scope="row">Disclosure</th><td>not recorded for this scan</td></tr>{% endfor %}
