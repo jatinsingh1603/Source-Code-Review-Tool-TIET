@@ -393,16 +393,21 @@ def _java_import(node: Node) -> list[RawImport]:
 _JAVA_HANDLERS: Final = {"import_declaration": _java_import}
 
 _GO_VERSION_SUFFIX: Final = re.compile(r"v\d+")
+_GOPKG_VERSION: Final = re.compile(r"\.v\d+(?:-unstable)?\Z")
 
 
 def _go_default_name(path: str) -> str | None:
-    """The package name an import without an alias binds: the last path element, not ``v2``."""
+    """The package name an import without an alias binds: the last path element, without a version.
+
+    ``example.com/x/v2`` is ``x`` and ``gopkg.in/yaml.v3`` is ``yaml``.
+    """
     parts = [part for part in path.split("/") if part]
     if parts and _GO_VERSION_SUFFIX.fullmatch(parts[-1]) and len(parts) > 1:
         parts.pop()
     if not parts:
         return None
-    name = parts[-1].removeprefix("go-").removesuffix(".go").replace("-", "_").replace(".", "_")
+    last = _GOPKG_VERSION.sub("", parts[-1])
+    name = last.removeprefix("go-").removesuffix(".go").replace("-", "_").replace(".", "_")
     return name if name.isidentifier() else None
 
 
@@ -475,10 +480,14 @@ _CS_NAMES: Final = frozenset({"identifier"})
 
 
 def _csharp_using(node: Node) -> list[RawImport]:
-    """``using A.B;`` imports a namespace; ``using X = A.B;`` binds the alias ``X``."""
+    """``using A.B;`` imports a namespace; ``using X = A.B;`` binds the alias ``X``.
+
+    ``using static A.B.C;`` takes every static member of the class ``C``, as Java's
+    ``import static a.b.C.*;`` does, and is stated in the same way.
+    """
     alias = node.child_by_field_name("name")
     target = next((c for c in node.named_children if alias is None or c.id != alias.id), None)
-    if target is None or any(not c.is_named and c.type == "static" for c in node.children):
+    if target is None:
         return []
     module = ".".join(_text(x) for x in _leaf_names(target, _CS_NAMES))
     if not module:

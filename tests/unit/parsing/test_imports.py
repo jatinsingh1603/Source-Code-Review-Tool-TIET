@@ -471,6 +471,10 @@ def test_go_imports_are_extracted_with_alias_blank_and_dot_forms() -> None:
             . "strings"
             _ "embed"
             "github.com/acme/other/v3"
+            "gopkg.in/yaml.v3"
+            "gopkg.in/square/go-jose.v2"
+            "gopkg.in/check.v1-unstable"
+            "github.com/nats-io/nats.go"
         )
         """,
     )
@@ -480,6 +484,10 @@ def test_go_imports_are_extracted_with_alias_blank_and_dot_forms() -> None:
         ("strings", "*", None, None),
         ("embed", None, None, None),
         ("github.com/acme/other/v3", None, None, "other"),
+        ("gopkg.in/yaml.v3", None, None, "yaml"),
+        ("gopkg.in/square/go-jose.v2", None, None, "jose"),
+        ("gopkg.in/check.v1-unstable", None, None, "check"),
+        ("github.com/nats-io/nats.go", None, None, "nats"),
     ]
 
 
@@ -610,9 +618,15 @@ def test_csharp_usings_import_namespaces_and_bind_aliases() -> None:
         using System.Text;
         using Db = Acme.Billing.Data;
         using static System.Math;
+        global using static Acme.Billing.Rates;
         """,
     )
-    assert raws == [("System.Text", "*", None, None), ("Acme.Billing.Data", None, "Db", "Db")]
+    assert raws == [
+        ("System.Text", "*", None, None),
+        ("Acme.Billing.Data", None, "Db", "Db"),
+        ("System.Math", "*", None, None),
+        ("Acme.Billing.Rates", "*", None, None),
+    ]
 
 
 @pytest.fixture
