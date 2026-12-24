@@ -2,13 +2,11 @@
 
 Owning epic: E06.
 
-A directory is walked in place; nothing is copied. A single file is copied into the scratch
-directory so that discovery, which walks a directory, treats it like any other tree and the
-original is never touched. The copy is refused above ``ingest.max_file_size_bytes`` before any
-byte is read.
+Both are read in place; nothing is copied. For a single file the directory that holds it is
+returned, and :meth:`LocalPathSource.only` names the file, so that its findings carry the path the
+project knows and are the same findings a scan of the whole project makes.
 """
 
-import shutil
 from pathlib import Path
 from typing import ClassVar
 
@@ -22,7 +20,12 @@ class LocalPathSource:
     owns_root: ClassVar[bool] = False
 
     def materialise(self, target: str, *, limits: IngestLimits, into: Path) -> Path:
-        """Return ``target`` itself when it is a directory, else ``into`` holding a copy of it."""
+        """``target`` when it is a directory, else the directory that holds it; ``into`` is unused.
+
+        Raises:
+            LimitExceededError: the single file is above ``ingest.max_file_size_bytes``.
+            UnsupportedSource: ``target`` is not an existing directory or file.
+        """
         try:
             path = Path(target)
             if path.is_dir():
@@ -31,10 +34,14 @@ class LocalPathSource:
                 raise UnsupportedSource("the target is not an existing directory or file")
             if path.stat().st_size > limits.max_file_size_bytes:
                 raise LimitExceededError(LimitKind.FILE_SIZE, limits.max_file_size_bytes)
-            into.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, into / path.name)
         except (OSError, ValueError) as error:
             if isinstance(error, UnsupportedSource):
                 raise
             raise UnsupportedSource("the target cannot be read as a local path") from None
-        return into
+        return path.resolve().parent
+
+    @staticmethod
+    def only(target: str) -> str | None:
+        """The name of the one file to read, or ``None`` when ``target`` is a directory."""
+        path = Path(target)
+        return None if path.is_dir() else path.resolve().name

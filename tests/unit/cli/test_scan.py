@@ -34,9 +34,10 @@ def test_target_validation(tmp_path: Path) -> None:
     assert check_target(str(archive)) == archive
     for url in ("https://example.invalid/r.git", "git@example.invalid:r.git", "ssh://h/r"):
         assert check_target(url) is None
-    for bad in (str(tmp_path / "missing"), "", str(tmp_path / "file.txt")):
-        if bad.endswith("file.txt"):
-            Path(bad).write_text("x")
+    source = tmp_path / "app.py"
+    source.write_text("x = 1\n")
+    assert check_target(str(source)) == source
+    for bad in (str(tmp_path / "missing"), "", str(tmp_path / "missing.py")):
         with pytest.raises(UsageError) as error:
             check_target(bad)
         assert error.value.code == "target_not_found"

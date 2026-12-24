@@ -62,6 +62,7 @@ class DiscoveryReport:
     subproject_excluded: int = 0
     subprojects: tuple[tuple[str, str], ...] = ()
     submodules_not_scanned: tuple[str, ...] = ()
+    single_file: bool = False
     unsupported: dict[str, int] = field(default_factory=dict)
     unread: set[str] = field(default_factory=set)
 
@@ -86,6 +87,7 @@ class DiscoveryReport:
             "subproject_excluded": self.subproject_excluded,
             "subprojects": [list(item) for item in self.subprojects],
             "submodules_not_scanned": list(self.submodules_not_scanned),
+            "single_file": self.single_file,
             "unsupported": dict(sorted(self.unsupported.items())),
         }
 
@@ -216,6 +218,7 @@ def discover(
     own_reports: Mapping[Path, str] = MappingProxyType({}),
     project_root: Path | None = None,
     ignore_root: Path | None = None,
+    only: str | None = None,
 ) -> list[SourceFile]:
     """Discover every readable, non-excluded text file under ``root``, sorted by path.
 
@@ -228,6 +231,8 @@ def discover(
     findings. Other files beside a report are the client's and are read. ``project_root`` is where
     the globs of ``scan.include`` and ``scan.exclude`` start when ``root`` is a directory below it.
     ``ignore_root`` is the tree whose ignore files count, when they are not those of ``root``.
+    ``only`` is the one file of ``root`` the caller named: nothing else is walked, and no ignore
+    rule or glob leaves out what somebody asked for by name.
 
     Raises:
         LimitExceededError: the limit on the number of files or on their total size was exceeded
@@ -238,7 +243,11 @@ def discover(
     ignores = IgnoreSet.from_root(ignore_root or root, ingest)
     scope = ScanScope(settings, root, project_root)
     report = report if report is not None else DiscoveryReport()
-    candidates = _walk(root, limits, ignores, report, scope, own_output=_below(root, own_output))
+    if only is None:
+        own = _below(root, own_output)
+        candidates = _walk(root, limits, ignores, report, scope, own_output=own)
+    else:
+        candidates = [(root / only, only)]
 
     files: list[SourceFile] = []
     total_bytes = 0

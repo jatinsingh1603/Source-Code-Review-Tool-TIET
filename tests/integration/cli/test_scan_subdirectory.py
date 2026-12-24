@@ -7,12 +7,15 @@ repository root, by an absolute path, and from inside it must report the same fi
 LLM is off, so the test opens no connection.
 """
 
+import json
 import shutil
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from codekavach.config import load_settings
+from codekavach.integrations.store import load_scan
 from tests.support.cli import run_cli
 from tests.support.hostile import git, has_git
 
@@ -64,3 +67,56 @@ def test_a_subdirectory_of_a_checkout_is_scanned_like_the_subproject(
     }[how]
     data = scan([target], cwd)
     assert data["summary"]["findings_total"] == by_subproject
+
+
+def findings(cwd: Path) -> dict[str, str]:
+    """The fingerprint of each finding of the report in ``cwd``, with its path in the project."""
+    document = json.loads((cwd / "codekavach-report" / "report.json").read_text(encoding="utf-8"))
+    return {f["fingerprint"]: f["fingerprint_path"] for f in document["findings"]}
+
+
+def test_a_single_file_is_scanned_where_it_lies(tmp_path: Path) -> None:
+    """The findings of ``scan services/pay/app.py`` are those a scan of the project makes there."""
+    root = tmp_path / "repo"
+    pay = root / "services" / "pay"
+    pay.mkdir(parents=True)
+    code = (
+        "import os\nfrom flask import request\n\n\ndef {0}():\n    os.system(request.args['h'])\n"
+    )
+    (pay / "app.py").write_text(code.format("ping"), encoding="utf-8")
+    (pay / "other.py").write_text(code.format("other"), encoding="utf-8")
+    (root / ".gitignore").write_text("app.py\n", encoding="utf-8")
+    git(root, "init", "-q")
+    git(root, "add", "-A", "-f")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-qm", "init")
+
+    data = scan(["app.py"], pay)
+    assert data["summary"]["findings_total"] > 0
+    alone = findings(root)
+    assert set(alone.values()) == {
+        "services/pay/app.py"
+    }  # and an ignore rule does not hide a named file
+
+    (root / ".gitignore").unlink()
+    scan([str(pay)], pay)
+    whole = findings(root)
+    assert {fp for fp, path in whole.items() if path == "services/pay/app.py"} == set(alone)
+    assert "services/pay/other.py" in whole.values()
+
+
+def test_the_scan_of_one_file_does_not_stand_for_its_directory(tmp_path: Path) -> None:
+    root = tmp_path / "repo"
+    (root / "lib").mkdir(parents=True)
+    (root / ".git").mkdir()
+    (root / "lib" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    scan([str(root / "lib" / "a.py")], root)
+    stored = load_scan(root, load_settings(target=root).settings)
+    assert (stored.subdirectory, stored.narrowed, stored.complete) == ("lib", True, False)
+
+
+def test_a_target_without_text_says_that_nothing_was_analysed(tmp_path: Path) -> None:
+    (tmp_path / "data.bin").write_bytes(bytes(range(256)) * 8)
+    result = run_cli(
+        ["scan", "data.bin", "--no-llm", "--offline"], cwd=tmp_path, home=tmp_path / "home"
+    )
+    assert "nothing_scanned" in result.stderr

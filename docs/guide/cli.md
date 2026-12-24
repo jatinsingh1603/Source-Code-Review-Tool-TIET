@@ -106,16 +106,17 @@ The `offline` profile switches the severity gate off (`threshold: none`). A scan
 
 ### Other targets and narrower scans
 
-The target can also be an archive, a git URL or standard input:
+The target can also be one file, an archive, a git URL or standard input:
 
 ```console
+$ codekavach scan services/pay/app.py
 $ codekavach scan code.tar.gz
 $ codekavach scan https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET.git --ref v1.2 --git-credential env:GIT_TOKEN
 $ cat handler.py | codekavach scan - --stdin-filename handler.py
 $ codekavach scan . --diff-since main --subproject services/api
 ```
 
-An archive is extracted into a private directory under the scan state, with limits on size, entry count, compression ratio and path shape; an entry that would leave that directory, and every link, is refused or skipped. A clone is shallow (`--depth`, default 1), runs no hooks, checks out no symlinks and fetches no submodule or LFS object; the credential is read from the reference you give and sent to git through its environment. `--diff-since` reviews a change; the next section describes it. `--subproject` is repeatable and takes a directory that holds a detected manifest. What a narrowing left out is recorded in the `ingest.coverage` artefact and stated in the limitations section of the report, so a smaller scan is not reported as a complete one. A `not_analysed` warning after the scan names the files that were too large or not readable, the languages without rules or data-flow analysis, and the engines and stages the configuration switched off. The working directory is removed at the end of the scan; `--keep-state` keeps it. A local repository is only read: git fetches nothing for it and runs no program that its configuration names. If that configuration names a content filter of its own, the uncommitted-changes flag is not known and `--diff-since` cannot compare: every finding counts, with a warning.
+A file you name is scanned where it lies, also when an ignore rule matches it; nothing beside it is read, so a data flow that crosses into another file is not seen, and its scan never closes a finding of another file. An archive is extracted into a private directory under the scan state, with limits on size, entry count, compression ratio and path shape; an entry that would leave that directory, and every link, is refused or skipped. A clone is shallow (`--depth`, default 1), runs no hooks, checks out no symlinks and fetches no submodule or LFS object; the credential is read from the reference you give and sent to git through its environment. `--diff-since` reviews a change; the next section describes it. `--subproject` is repeatable and takes a directory that holds a detected manifest. What a narrowing left out is recorded in the `ingest.coverage` artefact and stated in the limitations section of the report, so a smaller scan is not reported as a complete one. A `not_analysed` warning after the scan names the files that were too large or not readable, the languages without rules or data-flow analysis, and the engines and stages the configuration switched off. The working directory is removed at the end of the scan; `--keep-state` keeps it. A local repository is only read: git fetches nothing for it and runs no program that its configuration names. If that configuration names a content filter of its own, the uncommitted-changes flag is not known and `--diff-since` cannot compare: every finding counts, with a warning.
 
 ### Review a change
 

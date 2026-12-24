@@ -79,14 +79,15 @@ def test_a_single_file_target_is_ingested() -> None:
     assert [f.path for f in store.get_list(keys.FILES, SourceFile)] == ["only.py"]
 
 
-def test_a_single_file_target_is_copied_under_the_scan_state_directory(tmp_path: Path) -> None:
-    root = make_tree({"only.py": "x = 1\n"})
+def test_a_single_file_target_is_read_in_place_and_nothing_beside_it(tmp_path: Path) -> None:
+    root = make_tree({"only.py": "x = 1\n", "beside.py": "y = 2\n"})
     state = tmp_path / "state"
     state.mkdir()
-    _run(str(root / "only.py"), state_dir=state)
-    copies = list(state.rglob("only.py"))
-    assert len(copies) == 1
-    assert copies[0].parent.name == "source"
+    store, _ = _run(str(root / "only.py"), state_dir=state)
+    assert [f.path for f in store.get_list(keys.FILES, SourceFile)] == ["only.py"]
+    assert list(state.rglob("only.py")) == []
+    coverage = store.get_json(keys.INGEST_COVERAGE)
+    assert isinstance(coverage, dict) and coverage["single_file"] is True
 
 
 def test_an_empty_tree_warns_and_writes_empty_artefacts() -> None:

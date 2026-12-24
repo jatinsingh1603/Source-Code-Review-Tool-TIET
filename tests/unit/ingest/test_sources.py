@@ -24,17 +24,18 @@ def test_a_directory_is_returned_in_place_without_copying(tmp_path: Path) -> Non
     assert not scratch.exists()
 
 
-def test_a_single_file_is_copied_into_the_scratch_directory(tmp_path: Path) -> None:
+def test_a_single_file_is_read_from_the_directory_that_holds_it(tmp_path: Path) -> None:
     original = tmp_path / "one.py"
     original.write_text("x = 1\n", encoding="utf-8")
     scratch = tmp_path / "scratch"
     root = LocalPathSource().materialise(str(original), limits=_limits(), into=scratch)
-    assert root == scratch
-    assert (scratch / "one.py").read_text(encoding="utf-8") == "x = 1\n"
-    assert original.read_text(encoding="utf-8") == "x = 1\n"
+    assert root == tmp_path.resolve()
+    assert not scratch.exists()
+    assert LocalPathSource.only(str(original)) == "one.py"
+    assert LocalPathSource.only(str(tmp_path)) is None
 
 
-def test_a_file_over_the_size_limit_is_refused_before_copying(tmp_path: Path) -> None:
+def test_a_file_over_the_size_limit_is_refused(tmp_path: Path) -> None:
     big = tmp_path / "big.py"
     big.write_text("x = 1\n" * 100, encoding="utf-8")
     scratch = tmp_path / "scratch"

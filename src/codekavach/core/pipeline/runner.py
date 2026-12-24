@@ -231,15 +231,20 @@ def _coverage(store: ArtefactStore, project_root: Path | None) -> dict[str, str 
     """What the scan read of the project: ``subdirectory`` and ``partial`` of the scan record.
 
     Both come from ``scan.target``. A target that is not a directory of the project (a URL, an
-    archive, one file) covers no sub-directory a later command could name.
+    archive) covers no sub-directory a later command could name. One file covers its directory in
+    part, so what is absent from its findings is not known to be fixed.
     """
     value = store.get_json(keys.TARGET) if store.has(keys.TARGET) else None
     seeded = value if isinstance(value, dict) else {}
     options, target = seeded.get("options"), seeded.get("target")
     narrowed = isinstance(options, dict) and any(options.get(n) for n in _NARROWING_OPTIONS)
     subdirectory: str | None = None
-    if project_root is not None and isinstance(target, str) and Path(target).is_dir():
-        subdirectory = subdirectory_of(Path(target), project_root)
+    read = store.get_json(keys.INGEST_COVERAGE) if store.has(keys.INGEST_COVERAGE) else None
+    single = isinstance(read, dict) and read.get("single_file") is True
+    narrowed = narrowed or single
+    path = Path(target) if isinstance(target, str) else None
+    if project_root is not None and path is not None and (path.is_dir() or single):
+        subdirectory = subdirectory_of(path.resolve().parent if single else path, project_root)
         try:
             subdirectory = subdirectory and normalise_repo_path(subdirectory)
         except ValueError:  # a control character in its name must not lose a finished scan

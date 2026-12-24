@@ -1561,7 +1561,7 @@ Usage: codekavach scan [OPTIONS] [target]
 
 | Argument | Type | Default | Description |
 |---|---|---|---|
-| `TARGET` | TEXT | . | Directory, archive or git URL to scan. |
+| `TARGET` | TEXT | . | Directory, file, archive or git URL to scan. |
 
 **Options**
 

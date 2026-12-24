@@ -52,7 +52,7 @@ from codekavach.ingest.filters import Exclusions, globs_root
 from codekavach.ingest.models import SourceFile
 
 UNKNOWN_ID_WARNING: Final = "engine_unknown_id"
-_NARROWED: Final = ("diff_excluded", "subproject_excluded")
+_NARROWED: Final = ("diff_excluded", "subproject_excluded", "single_file")
 _log = get_logger("codekavach.analysis.engines.stage")
 
 

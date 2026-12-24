@@ -217,10 +217,12 @@ def check_target(target: str) -> Path | None:
     if target and (REMOTE_TARGET.match(target) or target.endswith(".git")):
         return None
     path = Path(target) if target else None
-    if path is not None and (
-        path.is_dir() or (path.is_file() and target.lower().endswith(ARCHIVE_SUFFIXES))
-    ):
+    if path is not None and (path.is_dir() or path.is_file()):
         return path
+    if path is not None and path.exists():
+        raise UsageError(
+            f"scan target is neither a directory nor a file: {target}", code="target_not_found"
+        )
     raise UsageError(f"scan target does not exist: {target}", code="target_not_found")
 
 
@@ -776,6 +778,8 @@ def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
         name, _, engine = stage.partition(":")
         what = f"engine {engine} did not finish" if engine else f"stage {name} failed"
         out.warn("stage_degraded", f"{what}; the scan continued without it")
+    if result.summary is not None and result.summary.files_scanned == 0:
+        out.warn("nothing_scanned", "the target holds no text file to scan; nothing was analysed")
     for note in warning_notes(result.summary, settings):
         out.warn("not_analysed", note)
     if result.egress_blocked:
@@ -822,7 +826,9 @@ def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
 
 def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     ctx: typer.Context,
-    target: Annotated[str, typer.Argument(help="Directory, archive or git URL to scan.")] = ".",
+    target: Annotated[
+        str, typer.Argument(help="Directory, file, archive or git URL to scan.")
+    ] = ".",
     fail_on: Annotated[
         FailOn | None,
         typer.Option("--fail-on", case_sensitive=False, help="Severity that fails the scan."),

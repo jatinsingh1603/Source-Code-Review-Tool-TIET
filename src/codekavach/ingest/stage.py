@@ -19,6 +19,7 @@ later stage reads files from it (``ctx.source_root``) and the runner removes it 
 (unless ``--keep-state``). **Narrowing** (``--subproject``, ``--diff-files-only``) is applied after
 ``discover``; a third artefact, ``ingest.coverage``, records what was left out and why. A requested
 sub-project that matches nothing fails the stage, because an empty scan reads as a clean one.
+A target that is one file is read where it lies, and nothing beside it is.
 
 **A change** (``--diff-since``) is described in ``ingest.change_set``: the base and the changed
 lines. The whole tree stays in ``files``, because a change can break code it does not touch; only
@@ -35,8 +36,7 @@ archive holds a ``.git`` directory, because nothing shows that its files belong 
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Final
@@ -66,13 +66,13 @@ from codekavach.ingest.models import SourceFile
 from codekavach.ingest.options import IngestOptions
 from codekavach.ingest.sources.base import Source
 from codekavach.ingest.sources.git import GitSource
+from codekavach.ingest.sources.local import LocalPathSource
 from codekavach.ingest.sources.selection import select_source
 from codekavach.ingest.sources.workdir import remove_tree
 from codekavach.ingest.subprojects import detect_subprojects, select_subprojects
 
 PROGRESS_MIN_SECONDS: Final = 0.25
 PROGRESS_MIN_FILES: Final = 500
-SOURCE_DIR: Final = "source"
 SHEBANG_BYTES: Final = 256
 
 
@@ -109,16 +109,6 @@ def _target_of(ctx: RunContext) -> tuple[str, IngestOptions]:
         raise ValueError("the scan.target artefact has no target")
     options = value.get("options") if isinstance(value, dict) else None
     return target, IngestOptions.from_mapping(options)
-
-
-@contextmanager
-def _scratch(ctx: RunContext) -> Iterator[Path]:
-    """Where a source may copy a single-file target: the scan's state directory, else a temp dir."""
-    if ctx.state_dir is not None:
-        yield StateLayout(ctx.state_dir).scan_dir(ctx.scan_id) / SOURCE_DIR
-        return
-    with tempfile.TemporaryDirectory(prefix="codekavach-ingest-") as name:
-        yield Path(name)
 
 
 def _working_root(ctx: RunContext) -> tuple[Path, Path]:
@@ -237,11 +227,13 @@ def _read_from_target(ctx: RunContext, target: str) -> None:
     """Make later stages read a local directory target, not the project root above it.
 
     ``scan sub/dir`` inside a project whose configuration lives higher up discovers the files of
-    ``sub/dir`` only, so the engines' read-only view and the parsers must start there too.
+    ``sub/dir`` only, so the engines' read-only view and the parsers must start there too. A
+    single file is read from the directory that holds it.
     """
-    path = Path(target)
-    if path.is_dir() and path.resolve() != ctx.project_root.resolve():
-        ctx.scan_root.set(path.resolve())
+    path = Path(target).resolve()
+    directory = path if path.is_dir() else path.parent
+    if directory != ctx.project_root.resolve():
+        ctx.scan_root.set(directory)
 
 
 def _revision(
@@ -316,9 +308,11 @@ class IngestStage:
             root = _materialise(ctx, source, target, limits)
             files = find(root, project_root=globs_root(root, ctx.project_root, ctx.state_dir))
         else:
-            with _scratch(ctx) as into:
-                root = source.materialise(target, limits=limits, into=into)
-                files = find(root, project_root=globs_root(root, ctx.project_root, ctx.state_dir))
+            root = source.materialise(target, limits=limits, into=Path())
+            only = LocalPathSource.only(target)
+            report.single_file = only is not None
+            find = partial(find, only=only)
+            files = find(root, project_root=globs_root(root, ctx.project_root, ctx.state_dir))
             _read_from_target(ctx, target)
         report.submodules_not_scanned = unfetched_submodules(root)
         if report.submodules_not_scanned:

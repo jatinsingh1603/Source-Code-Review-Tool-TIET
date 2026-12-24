@@ -4,7 +4,7 @@
  Scan a code base and print a severity summary.
 
 ╭─ Arguments ──────────────────────────────────────────────────────────────────────────────────────╮
-│   target      <str>  Directory, archive or git URL to scan. [default: .]                         │
+│   target      <str>  Directory, file, archive or git URL to scan. [default: .]                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 ╭─ Options ────────────────────────────────────────────────────────────────────────────────────────╮
 │ --fail-on                                      <critical|high|medium|l  Severity that fails the  │
