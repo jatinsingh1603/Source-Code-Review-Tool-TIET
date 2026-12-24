@@ -35,6 +35,7 @@
       "timeout_seconds": 3600,
       "skip_stages": [],
       "fail_on": "high",
+      "fail_on_unread": null,
       "cache": true,
       "stage_timeout_seconds": 1800,
       "stage_timeouts": {},
@@ -295,6 +296,7 @@
           "trust_tier": null,
           "zero_retention": false,
           "terms": null,
+          "identity": null,
           "region": null,
           "aws_profile": null,
           "azure_deployment": null,
@@ -437,9 +439,7 @@
       },
       "integrity": {
         "write_manifest": true,
-        "signing_key_ref": null,
-        "sign_pdf": false,
-        "certificate_ref": null
+        "signing_key_ref": null
       }
     },
     "engines": {
@@ -500,7 +500,9 @@
         "parent_issue": false,
         "advisory_mode": false,
         "sarif_upload": false,
-        "checks": false
+        "checks": false,
+        "max_review_comments": 20,
+        "review_detail": "auto"
       },
       "mcp": {
         "enabled": false,
@@ -864,6 +866,12 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.max_review_comments": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.min_severity_for_issues": {
       "layer": "default",
       "source": null,
@@ -895,6 +903,12 @@
       "contributors": []
     },
     "integrations.github.repository": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.review_detail": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1195,6 +1209,12 @@
       "contributors": []
     },
     "llm.providers.mock.enabled": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "llm.providers.mock.identity": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -1906,18 +1926,6 @@
       "line": null,
       "contributors": []
     },
-    "reporting.integrity.certificate_ref": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
-    "reporting.integrity.sign_pdf": {
-      "layer": "default",
-      "source": null,
-      "line": null,
-      "contributors": []
-    },
     "reporting.integrity.signing_key_ref": {
       "layer": "default",
       "source": null,
@@ -2183,6 +2191,12 @@
       "contributors": []
     },
     "scan.fail_on": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "scan.fail_on_unread": {
       "layer": "default",
       "source": null,
       "line": null,

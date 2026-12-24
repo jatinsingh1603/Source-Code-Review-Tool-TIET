@@ -338,7 +338,7 @@ class DeltaSettings(SectionModel):
 
 
 class IntegritySettings(SectionModel):
-    """``[reporting.integrity]``: the SHA-256 manifest and the optional signatures (E31-04)."""
+    """``[reporting.integrity]``: the SHA-256 manifest and its signature (E31-04)."""
 
     write_manifest: bool = Field(
         default=True,
@@ -351,18 +351,6 @@ class IntegritySettings(SectionModel):
             "the integrity manifest and the privacy attestation; a server without one uses a key "
             "it made for itself."
         ),
-        json_schema_extra=restricted(),
-    )
-    sign_pdf: bool = Field(
-        default=False,
-        description=(
-            "Sign the PDF report through the optional report-signing extra; needs certificate_ref."
-        ),
-        json_schema_extra=restricted(),
-    )
-    certificate_ref: SecretRef | None = Field(
-        default=None,
-        description="Secret reference to the signing certificate bundle (PKCS#12), never a path.",
         json_schema_extra=restricted(),
     )
 

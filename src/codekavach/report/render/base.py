@@ -55,7 +55,6 @@ REASON_CODES: Final = frozenset(
         "output_too_large",
         "unsupported_language",
         "missing_baseline",
-        "missing_certificate",
         "endpoint_not_allowed",
     }
 )

@@ -388,7 +388,6 @@ include_maturity = true
 
 [reporting.integrity]
 write_manifest = true
-sign_pdf = false
 
 [engines]
 enabled = []
@@ -444,6 +443,8 @@ parent_issue = false
 advisory_mode = false
 sarif_upload = false
 checks = false
+max_review_comments = 20
+review_detail = "auto"
 
 [integrations.mcp]
 enabled = false

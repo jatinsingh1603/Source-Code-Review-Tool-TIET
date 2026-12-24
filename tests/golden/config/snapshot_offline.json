@@ -1376,18 +1376,6 @@
       "line": null,
       "source": null
     },
-    "reporting.integrity.certificate_ref": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
-    "reporting.integrity.sign_pdf": {
-      "contributors": [],
-      "layer": "default",
-      "line": null,
-      "source": null
-    },
     "reporting.integrity.signing_key_ref": {
       "contributors": [],
       "layer": "default",
@@ -2212,8 +2200,6 @@
       "include_privacy_attestation": true,
       "include_secure_examples": true,
       "integrity": {
-        "certificate_ref": null,
-        "sign_pdf": false,
         "signing_key_ref": null,
         "write_manifest": true
       },

@@ -140,7 +140,14 @@ def test_no_route_answers_that_it_is_not_implemented() -> None:
 
 
 def test_no_text_of_the_program_promises_a_later_version() -> None:
-    promises = ("delivered by", "in this build", "later epic", "has not landed", "until it lands")
+    promises = (
+        "delivered by",
+        "in this build",
+        "later epic",
+        "has not landed",
+        "until it lands",
+        "available in this version",
+    )
     found = [
         f"{path.relative_to(SOURCE)}: {promise}"
         for path in SOURCE.rglob("*.py")

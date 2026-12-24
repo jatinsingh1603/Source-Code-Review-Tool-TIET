@@ -68,8 +68,6 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "reporting.template_dir",
     "reporting.docx.template",
     "reporting.integrity.signing_key_ref",
-    "reporting.integrity.sign_pdf",
-    "reporting.integrity.certificate_ref",
     "integrations.**",
     "privacy.vault.**",
     "privacy.public_allowlist_extra",

@@ -1284,30 +1284,8 @@
     },
     "IntegritySettings": {
       "additionalProperties": false,
-      "description": "``[reporting.integrity]``: the SHA-256 manifest and the optional signatures (E31-04).",
+      "description": "``[reporting.integrity]``: the SHA-256 manifest and its signature (E31-04).",
       "properties": {
-        "certificate_ref": {
-          "anyOf": [
-            {
-              "pattern": "^(env:[A-Za-z_][A-Za-z0-9_]{0,127}|keyring:[A-Za-z0-9._@-]{1,128}(/[A-Za-z0-9._@-]{1,128})?|file:(/|~/|[A-Za-z]:[\\\\/]).+)$",
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Secret reference to the signing certificate bundle (PKCS#12), never a path.",
-          "title": "Certificate Ref",
-          "x-ck-restricted": true
-        },
-        "sign_pdf": {
-          "default": false,
-          "description": "Sign the PDF report through the optional report-signing extra; needs certificate_ref.",
-          "title": "Sign Pdf",
-          "type": "boolean",
-          "x-ck-restricted": true
-        },
         "signing_key_ref": {
           "anyOf": [
             {
