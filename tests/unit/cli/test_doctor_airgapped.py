@@ -97,6 +97,8 @@ def test_a_staged_machine_with_the_airgapped_profile_passes() -> None:
     tables = found["airgapped:mapping-tables"].details
     assert tables["retrieved"]
     assert tables["cwe_catalogue"]
+    assert isinstance(tables["frameworks"], dict)
+    assert tables["frameworks"]["pci-dss"] == "reviewed"
     sources = found["airgapped:osv-snapshot"].details["sources"]
     assert isinstance(sources, dict)
     row = sources["osv:PyPI"]

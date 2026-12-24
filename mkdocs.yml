@@ -140,6 +140,7 @@ nav:
       - guide/index.md
       - User guide: guide/user-guide.md
       - Auditor guide: guide/auditor-guide.md
+      - Compliance mapping: compliance-mapping.md
       - Admin guide: guide/admin-guide.md
       - Provider guide: guide/providers.md
       - Privacy policy guide: guide/privacy-policy.md

@@ -47,6 +47,7 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `plugins:load` | plugins | no | no | Every allowed plugin loads. |
 | `plugins:pipeline` | plugins | no | no | The installed stages resolve into a valid order. |
 | `rules:packs` | rules | yes | no | Every pack in `engines.rule_packs` is found and loads. It fails when an installation lacks its rule packs, because a scan would then find less. |
+| `risk:mapping-tables` | risk | no | no | The CWE, OWASP and compliance tables load; `details` carry their versions and, per framework, whether its mapping is `reviewed` or in `draft` review ([compliance mapping](../compliance-mapping.md)). Without them findings carry no standard and no clause. |
 | `engine:<name>` | engines | no | no | One check per external engine named in `engines.enabled`, `engines.disabled` or `engines.options`, and per installed engine when `engines.enabled` is empty. |
 | `provider:<id>:configured` | providers | no | no | One check per enabled provider: its secret reference resolves, by availability only. |
 | `provider:<id>:reachable` | providers | no | yes, for a remote provider | One check per enabled provider: a constant probe answers. Runs only with `--probe-providers`. |
@@ -57,12 +58,12 @@ The first twelve checks do not depend on the settings. The rest are built from t
 | `report:fonts` | report | no | no | A font that covers Devanagari is installed. Exists when `reporting.formats` includes `pdf`. |
 | `airgapped:grammars` | airgapped | yes | no | A tree-sitter grammar loads for every language in `project.languages`, or for the registered set when it is empty; `details` list each grammar version. |
 | `airgapped:rule-packs` | airgapped | yes | no | Every pack in `engines.rule_packs` is found and loads. |
-| `airgapped:mapping-tables` | airgapped | yes | no | The CWE, CAPEC, OWASP, ASVS and compliance tables under `data/` parse; `details` carry the retrieval date and the catalogue versions. |
+| `airgapped:mapping-tables` | airgapped | yes | no | The CWE, CAPEC, OWASP, ASVS and compliance tables under `data/` parse; `details` carry the retrieval date, the catalogue versions and each framework's review status. |
 | `airgapped:osv-snapshot` | airgapped | yes | no | An OSV advisory snapshot is staged in the mirror directory and matches its checksum; `details` give each source's date and age. `WARN` past `sca.mirror_max_age_days`. |
 | `airgapped:report-dependencies` | airgapped | yes | no | The libraries the formats in `reporting.formats` need import. |
 | `airgapped:vault-key` | airgapped | yes | no | The vault key source works without the network: a passphrase reference that resolves, or a usable OS keyring; `kms` fails. |
 | `airgapped:local-only` | airgapped | yes | no | The effective configuration needs no remote service: the selected provider is local, `llm.allow_remote` and `sca.online_lookup` are off, `sca.offline` is on and the GitHub integration is disabled. |
-| `<category>:settings` | rules, engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
+| `<category>:settings` | rules, risk, engines, providers, report, airgapped | no | no | A skipped placeholder that replaces the settings-driven checks when the configuration cannot be loaded; `config:valid` says why. |
 
 A check whose back end belongs to an epic that has not landed is `SKIP not available in this build`.
 

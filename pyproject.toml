@@ -9,7 +9,7 @@ description = "Privacy-preserving, LLM-assisted secure source code review"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE.md"]
 authors = [{ name = "CodeKavach contributors" }]
 keywords = ["security", "static-analysis", "code-review", "privacy", "llm", "sast"]
 classifiers = [
@@ -222,7 +222,7 @@ packages = ["src/codekavach"]
 # The sdist holds everything the wheel is built from, so a wheel can be built from it. ui/dist is
 # ignored by Git, so it is named as a build artefact; it is included when it exists.
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/data", "/rules", "/fixtures", "/docs/examples", "/ui/dist", "/tests", "/hatch_build.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/pyproject.toml"]
+include = ["/src", "/data", "/rules", "/fixtures", "/docs/examples", "/ui/dist", "/tests", "/hatch_build.py", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE.md", "/pyproject.toml"]
 artifacts = ["/ui/dist"]
 
 # Ignore policy: `# type: ignore[code]  # reason` only; ignore-without-code enforces the
@@ -419,7 +419,8 @@ exclude = ["*.md"]
 # only when "denied". An engineering control, not legal advice.
 [tool.codekavach.licences]
 allowed = ["MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", "PSF-2.0", "Python-2.0",
-           "MPL-2.0", "Unlicense", "0BSD", "Zlib", "CC0-1.0", "Unicode-3.0", "HPND"]
+           "MPL-2.0", "Unlicense", "0BSD", "Zlib", "CC0-1.0", "Unicode-3.0", "HPND",
+           "OFL-1.1"]  # OFL: the fonts of the dashboard; it allows shipping them with software
 review = ["LGPL-*", "EPL-*", "CDDL-*", "CC-BY-*"]
 denied = ["GPL-*", "AGPL-*", "SSPL-*", "BUSL-*", "CC-BY-NC-*", "CC-BY-SA-*", "Elastic-*", "Commons-Clause"]
 

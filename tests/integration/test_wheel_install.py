@@ -124,6 +124,13 @@ def test_a_scan_from_the_wheel_equals_a_scan_from_the_checkout(
     assert {line for _, _, line in wheel} >= {7, 8, 9}
 
 
+def test_the_wheel_carries_the_licence_and_the_notices(installed: Installed) -> None:
+    with zipfile.ZipFile(installed.wheel) as wheel:
+        for name in ("LICENSE", "NOTICE.md"):
+            (inside,) = (x for x in wheel.namelist() if x.endswith(f".dist-info/licenses/{name}"))
+            assert wheel.read(inside) == (REPO / name).read_bytes()
+
+
 def test_every_entry_point_of_the_wheel_loads(installed: Installed) -> None:
     done = installed.python(
         "-c",

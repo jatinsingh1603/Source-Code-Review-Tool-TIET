@@ -3,6 +3,7 @@
 import importlib.util
 import itertools
 import platform
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -182,9 +183,8 @@ def test_only_the_rule_packs_are_required_and_the_categories_agree() -> None:
         reporting={"formats": ["pdf"]},
     )
     checks = doctor_checks.external_checks(sample)
-    assert (
-        len(checks) == 1 + 1 + 4 + 3 + 2
-    )  # rules, one engine, mock and p with two each, 3 + 2 reports
+    # rules, mapping tables, one engine, mock and p with two each, 3 + 2 reports
+    assert len(checks) == 1 + 1 + 1 + 4 + 3 + 2
     assert [check.name for check in checks if check.required] == ["rules:packs"]
 
 
@@ -832,3 +832,38 @@ def test_the_engine_plugins_are_loaded_once_for_all_engine_checks(
     found = rows(run(cli, project, "--category", "engines"))
     assert len(found) == 5  # bandit and trivy are off; ghost, gitleaks and semgrep were probed
     assert len(loads) == 1
+
+
+# the CWE and compliance tables
+
+
+def test_the_mapping_check_says_which_frameworks_still_await_review(
+    cli: Cli, project_dir: Path
+) -> None:
+    entry = only(cli, project_dir, "risk:mapping-tables")
+    assert entry["status"] == "pass"
+    review = entry["details"]["frameworks"]
+    assert review["pci-dss"] == "reviewed"
+    drafts = sorted(key for key, status in review.items() if status == "draft")
+    assert drafts
+    assert f"mapping in draft review: {', '.join(drafts)}" in entry["summary"]
+
+
+@pytest.mark.parametrize("content", [None, "schema_version: ["], ids=["absent", "corrupt"])
+def test_unusable_mapping_tables_fail_the_check(
+    cli: Cli,
+    project_dir: Path,
+    tmp_path: Path,
+    content: str | None,
+) -> None:
+    from codekavach.risk.taxonomy.loader import default_data_dir  # noqa: PLC0415
+
+    data = tmp_path / "data"
+    shutil.copytree(default_data_dir(), data)
+    (data / "compliance" / "controls.yaml").unlink()
+    if content is not None:
+        (data / "compliance" / "controls.yaml").write_text(content, encoding="utf-8")
+    env = {"CODEKAVACH_DATA_DIR": str(data)}
+    entry = only(cli, project_dir, "risk:mapping-tables", env=env)
+    assert (entry["status"], entry["required"]) == ("fail", False)
+    assert "CODEKAVACH_DATA_DIR" in entry["remediation"]

@@ -74,6 +74,7 @@ def test_every_settings_driven_check_is_on_the_page_with_its_flags() -> None:
         seen.add(key)
     assert seen == {
         "rules:packs",
+        "risk:mapping-tables",
         "engine:<name>",
         "provider:<id>:configured",
         "provider:<id>:reachable",

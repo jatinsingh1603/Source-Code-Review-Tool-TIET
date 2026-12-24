@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 from codekavach import __version__
 from codekavach.config import Settings
@@ -87,6 +87,7 @@ from codekavach.report.narrative import AggregatedFacts, build_roadmap, executiv
 from codekavach.report.narrative.llm import ModelSummary, apply_model_summary
 from codekavach.report.narrative.maturity import build_maturity
 from codekavach.risk.posture import compute_posture, weights_from_settings
+from codekavach.risk.taxonomy.loader import load_knowledge_base
 
 _log = get_logger(__name__)
 DEFAULT_TITLE = "Secure Source Code Review"
@@ -439,11 +440,20 @@ def _revision_statement(scan: Scan) -> str:
     return "The code reviewed is the version identified by the commit above."
 
 
+NO_TABLES: Final = (
+    "The tables of weaknesses and standards could not be read for this scan or this report. "
+    "Findings may lack their OWASP category and their mapping to the clauses of a framework, and "
+    "their severity rests on general defaults instead of the vectors of their weakness family. A "
+    "clause without findings is no statement about it."
+)
+
+
 def _limitations(
     scan: Scan,
     settings: Settings | None,
     ledger: LedgerSummary | None,
     summary: ScanSummary | None = None,
+    findings: Sequence[Finding] = (),
 ) -> tuple[Limitation, ...]:
     items = [
         Limitation(
@@ -520,6 +530,9 @@ def _limitations(
         )
     for note in coverage_notes(summary, settings):
         items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=note))
+    unmapped = any(f.risk is not None and f.risk.knowledge_base_version is None for f in findings)
+    if unmapped or load_knowledge_base() is None:
+        items.append(Limitation(id=f"L-{len(items) + 1}", kind="mapping", statement=NO_TABLES))
     return tuple(items)
 
 
@@ -852,7 +865,7 @@ def build_report_document(
         facts=facts,
         executive=executive,
         roadmap=roadmap,
-        limitations=_limitations(scan, settings, ledger_summary, summary)
+        limitations=_limitations(scan, settings, ledger_summary, summary, ordered)
         + ((narrative_fallback,) if narrative_fallback else ()),
         profile=profile,
         summarised_only=len(ordered) - len(views),

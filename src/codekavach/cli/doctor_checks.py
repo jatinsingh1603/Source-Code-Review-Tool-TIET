@@ -89,7 +89,9 @@ ENGINES: Final = "engines"
 PROVIDERS: Final = "providers"
 REPORT: Final = "report"
 RULES: Final = "rules"
-CATEGORIES: Final = (RULES, ENGINES, PROVIDERS, REPORT)
+RISK: Final = "risk"
+CATEGORIES: Final = (RULES, RISK, ENGINES, PROVIDERS, REPORT)
+TABLES_HINT: Final = "reinstall CodeKavach, or correct CODEKAVACH_DATA_DIR"
 PACKS_HINT: Final = "reinstall CodeKavach, or correct engines.rule_packs"
 ENGINE_GROUP: Final = "codekavach.engines"
 PROBE_HINT: Final = "use --probe-providers"
@@ -590,10 +592,16 @@ def rule_checks(settings: "Settings") -> list[Check]:
     return [LocalCheck("rules:packs", RULES, probe, required=True, remediation=PACKS_HINT)]
 
 
+def risk_checks() -> list[Check]:
+    """``risk:mapping-tables``: without the tables findings carry no standard and no clause."""
+    return [_check("risk:mapping-tables", RISK, _mapping_tables, remediation=TABLES_HINT)]
+
+
 def external_checks(settings: "Settings", plan: ProbePlan | None = None) -> list[Check]:
-    """The checks of this module for ``settings``: rules, engines, providers, then report."""
+    """The checks of this module: rules, risk tables, engines, providers, then report."""
     return [
         *rule_checks(settings),
+        *risk_checks(),
         *engine_checks(settings),
         *provider_checks(settings, plan),
         *report_checks(settings),
@@ -793,11 +801,13 @@ def _mapping_tables(_ctx: CliContext) -> Outcome:
         "cwe_catalogue": base.catalogue_version,
         "owasp": base.owasp_version,
         "weaknesses": len(base.weaknesses),
-        "frameworks": [*sorted(base.frameworks)],
+        "frameworks": {key: base.frameworks[key].review for key in sorted(base.frameworks)},
     }
     if not retrieved:
         return Outcome(CheckStatus.FAIL, "the tables carry no snapshot date", details)
     summary = f"CWE {base.catalogue_version}, OWASP {base.owasp_version}, retrieved {retrieved}"
+    if drafts := [key for key in sorted(base.frameworks) if base.frameworks[key].review == "draft"]:
+        summary += f"; mapping in draft review: {', '.join(drafts)}"
     return Outcome(CheckStatus.PASS, summary, details)
 
 

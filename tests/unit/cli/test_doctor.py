@@ -330,6 +330,7 @@ def test_everything_passes_or_is_skipped_on_a_clean_machine(cli: Cli, project: P
     assert list(statuses) == [
         *LOCAL_NAMES,
         "rules:packs",
+        "risk:mapping-tables",
         *engines,
         "provider:mock:configured",
         "provider:mock:reachable",

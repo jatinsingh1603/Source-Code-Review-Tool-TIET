@@ -117,6 +117,8 @@ def test_the_bundle_holds_every_part_and_its_manifest_validates(
     assert manifest.built == "2026-12-18"
     paths = {component.path: component for component in manifest.components}
     for expected in (
+        "LICENSE",
+        "NOTICE.md",
         "data/SOURCES.yaml",
         "profile/airgapped.toml",
         "install.sh",

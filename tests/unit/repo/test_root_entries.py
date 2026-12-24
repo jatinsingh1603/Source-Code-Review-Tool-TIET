@@ -11,8 +11,9 @@ FILES = {
     ".dockerignore", ".editorconfig", ".env.example", ".gitattributes", ".gitignore",
     ".importlinter", ".pre-commit-config.yaml", ".pre-commit-hooks.yaml", ".python-version",
     ".secrets.baseline", ".taplo.toml", "AGENTS.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE",
-    "Makefile", "README.md", "REFERENCE.md", "RESOURCE.md", "SECURITY.md", "docker-compose.yml",
-    "hatch_build.py", "mkdocs.yml", "pyproject.toml", "setup.ps1", "setup.sh", "uv.lock",
+    "Makefile", "NOTICE.md", "README.md", "REFERENCE.md", "RESOURCE.md", "SECURITY.md",
+    "docker-compose.yml", "hatch_build.py", "mkdocs.yml", "pyproject.toml", "setup.ps1",
+    "setup.sh", "uv.lock",
 }  # fmt: skip
 DIRECTORIES = {
     ".devcontainer", ".github", ".vscode", "action", "changelog.d", "data", "deploy", "docs",

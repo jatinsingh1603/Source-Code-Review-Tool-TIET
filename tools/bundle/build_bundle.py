@@ -492,6 +492,8 @@ def _stage_content(stage: Path, root: Path, osv_mirror: Path | None, *, require_
 
 def _stage_installers(stage: Path, root: Path, image: Path | None) -> None:
     (stage / "profile").mkdir()
+    for terms in ("LICENSE", "NOTICE.md"):
+        shutil.copy2(root / terms, stage / terms)
     shutil.copy2(root / PROFILE_SOURCE, stage / "profile" / "airgapped.toml")
     (stage / "compose").mkdir()
     shutil.copy2(root / "docker-compose.yml", stage / "compose" / "docker-compose.yml")

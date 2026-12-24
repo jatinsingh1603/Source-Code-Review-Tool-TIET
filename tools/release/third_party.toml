@@ -1,0 +1,141 @@
+# What NOTICE.md says about work that is not a package: `tools/release/notices.py` reads this file.
+# Each notice is the wording of its publisher, read on the page at `url` on 24 December 2026.
+
+[[data]]
+name = "Common Weakness Enumeration (CWE)"
+used_for = "names, definitions and hierarchy of weaknesses (`data/cwe/`)"
+url = "https://cwe.mitre.org/about/termsofuse.html"
+# The copyright line and the licence are those stored in data/cwe/mitre.json.
+from_catalogue = true
+
+[[data]]
+name = "Common Attack Pattern Enumeration and Classification (CAPEC)"
+used_for = "identifiers of the attack patterns related to a weakness (`data/cwe/`)"
+url = "https://capec.mitre.org/about/termsofuse.html"
+notice = '''
+Copyright © 2007-2026, The MITRE Corporation. CAPEC and the CAPEC logo are trademarks of The MITRE
+Corporation.
+
+The MITRE Corporation (MITRE) hereby grants you a non-exclusive, royalty-free license to use Common
+Attack Pattern Enumeration and Classification (CAPEC™) for research, development, and commercial
+purposes. Any copy you make for such purposes is authorized provided that you reproduce MITRE's
+copyright designation and this license in any such copy.
+
+All documents and the information contained therein are provided on an "as is" basis and the
+contributor, the organization he/she represents or is sponsored by (if any), The MITRE Corporation,
+its board of trustees, officers, agents, and employees, disclaim all warranties, express or implied,
+including but not limited to any warranty that the use of the information therein will not infringe
+any rights or any implied warranties of merchantability or fitness for a particular purpose.
+'''
+
+[[data]]
+name = "Common Vulnerabilities and Exposures (CVE)"
+used_for = "identifiers of published vulnerabilities, in reports and in the advisory snapshot"
+url = "https://www.cve.org/Legal/TermsOfUse"
+notice = '''
+CVE Usage: MITRE hereby grants you a perpetual, worldwide, non-exclusive, no-charge, royalty-free,
+irrevocable copyright license to reproduce, prepare derivative works of, publicly display, publicly
+perform, sublicense, and distribute Common Vulnerabilities and Exposures (CVE™). Any copy you make
+for such purposes is authorized provided that you reproduce MITRE's copyright designation and this
+license in any such copy.
+
+All documents and the information contained therein are provided on an "as is" basis and the
+contributor, the organization he/she represents or is sponsored by (if any), The MITRE Corporation,
+its board of trustees, officers, agents, and employees, disclaim all warranties, express or implied,
+including but not limited to any warranty that the use of the information therein will not infringe
+any rights or any implied warranties of merchantability or fitness for a particular purpose.
+'''
+
+[[data]]
+name = "OWASP Top 10:2021, Application Security Verification Standard 4.0.3 and Cheat Sheet Series"
+used_for = "identifiers and titles of categories and requirements, and links (`data/taxonomy/`, `data/cwe/`)"
+url = "https://owasp.org/Top10/"
+notice = '''
+Published by the OWASP Foundation under the Creative Commons Attribution-ShareAlike 4.0 licence
+(https://creativecommons.org/licenses/by-sa/4.0/). Only identifiers and titles are reproduced, not
+the text of the documents.
+'''
+
+[[data]]
+name = "CVSS v4.0 reference calculator"
+used_for = "score tables (`codekavach/risk/cvss/_v4_tables.py`)"
+url = "https://github.com/FIRSTdotorg/cvss-v4-calculator"
+notice = '''
+Copyright (c) 2023 FIRST.ORG, Inc., Red Hat, and contributors
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+'''
+
+[[data]]
+name = "Common Vulnerability Scoring System (CVSS)"
+used_for = "severity vectors and scores"
+url = "https://www.first.org/cvss/"
+notice = '''
+CVSS is owned and managed by FIRST.Org, Inc. (FIRST), a US-based non-profit organization.
+'''
+
+[[data]]
+name = "OSV.dev and the databases it collects"
+used_for = "advisories about third-party packages, downloaded by `codekavach sca update` and carried by the air-gapped bundle; not part of the wheel"
+url = "https://google.github.io/osv.dev/data/"
+notice = '''
+Each advisory keeps the licence of the database it comes from: the GitHub Advisory Database (GHSA),
+the PyPI Advisory Database and the Go Vulnerability Database are under the Creative Commons
+Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/), the Rust Advisory Database
+under CC0 1.0. The page above lists every database with its licence.
+'''
+
+[[data]]
+name = "Known Exploited Vulnerabilities (KEV) catalogue"
+used_for = "vulnerabilities known to be exploited, downloaded by `codekavach sca update` and carried by the air-gapped bundle; not part of the wheel"
+url = "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt"
+notice = '''
+Published by CISA under the Creative Commons 0 1.0 licence. Its use here is no endorsement by CISA
+or DHS.
+'''
+
+[[data]]
+name = "Exploit Prediction Scoring System (EPSS)"
+used_for = "probability of exploitation, downloaded by `codekavach sca update` and carried by the air-gapped bundle; not part of the wheel"
+url = "https://www.first.org/epss/"
+notice = '''
+EPSS scores by FIRST.Org, Inc.
+'''
+
+[[bundled]]
+name = "Swagger UI"
+licence = "Apache-2.0"
+used_for = "the API documentation at `/api/docs`"
+files = [
+  "src/codekavach/server/static/swagger-ui/LICENSE",
+  "src/codekavach/server/static/swagger-ui/NOTICE",
+  "src/codekavach/server/static/swagger-ui/swagger-ui-bundle.js.LICENSE.txt",
+]
+
+# Licences of runtime packages that are installed on some systems only, so that this file can be
+# made and checked on any of them. Read from the package index.
+[elsewhere]
+brotlicffi = "MIT"
+colorama = "BSD-3-Clause"
+jeepney = "MIT"
+pywin32-ctypes = "BSD-3-Clause"
+secretstorage = "BSD-3-Clause"

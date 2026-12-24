@@ -78,6 +78,7 @@ OPTIONAL_GRAMMARS: Final = (
 )  # fmt: skip
 EXTERNAL_CATEGORIES: Final = (
     "rules",
+    "risk",
     "engines",
     "providers",
     "report",

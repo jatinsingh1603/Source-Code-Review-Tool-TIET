@@ -16,7 +16,7 @@ PYTEST_ARGS ?=
 
 .PHONY: help setup fmt fmt-check lint type contracts test test-unit test-integration test-e2e \
 	test-privacy test-security test-fuzz fuzz hostile privacy privacy-nightly privacy-record release-tag cov cov-privacy perf check lock-check build adr clean hooks hooks-update schemas schemas-check licences telemetry-check \
-	security security-offline security-snapshot security-tools \
+	security security-offline security-snapshot security-tools notices \
 	changelog-draft changelog-check docs-check docs docs-serve claims prepush
 
 help: ## Show this help
@@ -113,8 +113,12 @@ schemas-check: ## Check docs/schemas for drift and the models for missing migrat
 telemetry-check: ## Check uv.lock for telemetry packages against the deny list in pyproject.toml
 	uv run python tools/dev/check_no_telemetry.py
 
-licences: ## Check dependency licences against the policy in pyproject.toml (E01-30)
+licences: ## Check dependency licences against the policy in pyproject.toml, and NOTICE.md
 	uv run python tools/dev/check_licences.py
+	uv run python -m tools.release.notices --check
+
+notices: ## Write NOTICE.md again (after npm ci in ui/); read the diff
+	uv run python -m tools.release.notices
 
 # OSV-Scanner is a single executable for linux x86_64; elsewhere install it and set OSV_SCANNER.
 OSV_SCANNER ?= build/tools/osv-scanner
@@ -122,7 +126,7 @@ OSV_SNAPSHOT ?= build/osv
 
 security: ## Audit our own supply chain: pins, licences, advisories (online) and the workflow files
 	uv run python tools/dev/check_pins.py --write-export build/requirements.txt
-	uv run python tools/dev/check_licences.py
+	$(MAKE) licences
 	uv run python tools/dev/audit_dependencies.py --export build/requirements.txt \
 		--osv-scanner "$(OSV_SCANNER)" $(AUDIT_ARGS)
 	uv run --group audit zizmor --offline .github action
