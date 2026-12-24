@@ -1,0 +1,1 @@
+People who belong to several organisations choose the one they act in from the top bar; every request, upload and live stream then names it, and nothing of the organisation that was left stays on screen. Administrators add, re-role and remove the members of an organisation in Admin.

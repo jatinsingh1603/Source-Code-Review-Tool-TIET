@@ -1,5 +1,6 @@
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -10,7 +11,7 @@ import {
 } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { api } from "@/api/client";
+import { api, ApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { ASK_TIMEOUT_MS, openTabChannel, signOutNotice } from "@/app/tab-sync";
 import type { User } from "@/api/types";
@@ -30,6 +31,10 @@ interface Session {
   /** Hosted preview only: sign into the sample data as a Google account's name and email. */
   loginWithGooglePreview: (profile: GoogleProfile) => Promise<User>;
   logout: () => Promise<void>;
+  /** Take over a change of the account itself (name, organisations); the pages stay as they are. */
+  reload: () => Promise<void>;
+  /** Act in another organisation the user belongs to: everything on screen is read again. */
+  switchOrganisation: (id: string) => Promise<void>;
   /** Read the account again (after a change the server made part of the session). */
   refresh: () => Promise<void>;
 }
@@ -54,8 +59,21 @@ function adoptSsoToken(): void {
   signOutNotice.expired = false;
 }
 
+/** Who is signed in. When their chosen organisation has ended the client drops it, so ask again. */
+async function currentUser(): Promise<User> {
+  try {
+    return await endpoints.me();
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "tenant_forbidden") return endpoints.me();
+    throw e;
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  // Counts the changes of organisation. Everything below is built anew for each, so no page,
+  // form or selection of one organisation is left on screen, or sent, in another.
+  const [entered, setEntered] = useState(0);
   // Without a token of its own, a tab first asks the other open tabs (see tab-sync.ts).
   const [loading, setLoading] = useState<boolean>(() => {
     adoptSsoToken();
@@ -63,18 +81,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const signedIn = useRef(false);
+  signedIn.current = user !== null;
   const tabs = useRef<ReturnType<typeof openTabChannel> | null>(null);
 
   useEffect(() => {
     const channel = openTabChannel((m) => {
       if (m.type === "ask") {
         const token = api.getToken();
-        if (token) channel.post({ type: "token", token });
+        if (token) channel.post({ type: "token", token, organisation: api.getOrganisation() });
       } else if (m.type === "token") {
         if (api.getToken()) return;
         api.setToken(m.token);
-        endpoints
-          .me()
+        api.setOrganisation(m.organisation ?? null);
+        currentUser()
           .then(async (u) => {
             await withPrefs(u);
             setUser(u);
@@ -105,9 +125,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         navigate("/login", { replace: true, state: { from: routerPath() } });
       }
     });
+    api.onOrganisationLost(() => {
+      // Not while the session is still loading: `currentUser` then asks again itself.
+      if (!signedIn.current) return;
+      void endpoints.me().then((u) => {
+        qc.clear();
+        setUser(u);
+        setEntered((n) => n + 1);
+        navigate("/", { replace: true });
+      }, () => undefined);
+    });
     api.onPasswordChangeRequired(() => setUser((u) => (u ? { ...u, must_change_password: true } : u)));
     return () => {
       api.onUnauthorised(null);
+      api.onOrganisationLost(null);
       api.onPasswordChangeRequired(null);
     };
   }, [navigate, qc]);
@@ -126,8 +157,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return () => window.clearTimeout(t);
     }
     let live = true;
-    endpoints
-      .me()
+    currentUser()
       .then(async (u) => {
         await withPrefs(u);
         if (live) setUser(u);
@@ -173,6 +203,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     navigate("/login", { replace: true });
   }, [navigate, qc]);
 
+  const switchOrganisation = useCallback(
+    async (id: string) => {
+      const before = api.getOrganisation();
+      api.setOrganisation(id);
+      try {
+        const u = await endpoints.me();
+        qc.clear();
+        setUser(u);
+        setEntered((n) => n + 1);
+        // The address may name a scan or a finding of the organisation that was left.
+        navigate("/", { replace: true });
+      } catch (e) {
+        if (api.getOrganisation() === id) api.setOrganisation(before);
+        throw e;
+      }
+    },
+    [navigate, qc],
+  );
+
+  const reload = useCallback(async () => setUser(await endpoints.me()), []);
+
   const refresh = useCallback(async () => {
     const u = await endpoints.me();
     // Requests refused before the change must not stay on the pages as errors.
@@ -183,10 +234,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Session>(() => {
     const permissions = permissionsFor(user?.role, user?.permissions);
-    return { user, loading, permissions, can: (p) => permissions.has(p), login, loginWithGooglePreview, logout, refresh };
-  }, [user, loading, login, loginWithGooglePreview, logout, refresh]);
+    return { user, loading, permissions, can: (p) => permissions.has(p), login, loginWithGooglePreview, logout, refresh, reload, switchOrganisation };
+  }, [user, loading, login, loginWithGooglePreview, logout, refresh, reload, switchOrganisation]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={value}>
+      <Fragment key={entered}>{children}</Fragment>
+    </Ctx.Provider>
+  );
 }
 
 export function useSession(): Session {

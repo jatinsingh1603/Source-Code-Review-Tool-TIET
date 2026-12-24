@@ -26,6 +26,12 @@ Navigation is filtered by role for presentation; the server enforces every permi
 
 A user who opens a page their role does not allow sees an "Access denied" page naming the role required.
 
+## Organisations
+
+Somebody who belongs to several organisations sees the one they act in beside the project in the top bar and changes it there. The choice belongs to the browser tab. Every request, upload, download and live scan stream then names it (`X-CodeKavach-Tenant`), the dashboard starts again on the Overview, and what it had read of the organisation that was left is dropped, a vault passphrase included. When a membership ends, the next request returns the person to their own organisation.
+
+**Admin**, **Settings**, **Organisations** lists the organisations. **Members** shows who belongs to one, changes roles and removes people. Somebody who runs the server also adds existing accounts there; an administrator of one organisation creates accounts for it under **Users**.
+
 ## A walk-through of the pages
 
 1. **Overview.** Open findings by severity, the trend over completed scans, recent scans, and the privacy posture of the latest scan of the selected project (project switcher in the top bar).

@@ -10,6 +10,8 @@
  * - An organisation may keep the passphrase of its vaults to itself. A request the
  *   server refuses for want of it asks the user once and is sent again; the
  *   passphrase stays in this object, so a reload or signing out forgets it.
+ * - A person who belongs to several organisations acts in one at a time. The one chosen in
+ *   this tab goes with every request; without a choice the server takes their own.
  * - In mock mode every call is answered by the in-browser mock backend.
  */
 import { isMockMode } from "@/lib/env";
@@ -17,6 +19,7 @@ import { forbiddenText } from "@/lib/permissions";
 
 export const API_PREFIX = "/api/v1";
 const TOKEN_KEY = "ck-token";
+const ORGANISATION_KEY = "ck-organisation";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -184,9 +187,9 @@ export type MockHandler = (method: string, path: string, opts: RequestOptions) =
 
 type FetchLike = typeof fetch;
 
-function rememberedToken(): string | null {
+function remembered(key: string): string | null {
   try {
-    return globalThis.localStorage?.getItem(TOKEN_KEY) ?? null;
+    return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -194,6 +197,8 @@ function rememberedToken(): string | null {
 
 export class ApiClient {
   private token: string | null = null;
+  private organisation: string | null = null;
+  private organisationLostHandler: (() => void) | null = null;
   private unauthorisedHandler: (() => void) | null = null;
   private passwordChangeHandler: (() => void) | null = null;
   private mock: MockHandler | null = null;
@@ -206,7 +211,8 @@ export class ApiClient {
     private readonly storage: Storage | null = safeSessionStorage(),
   ) {
     try {
-      this.token = this.storage?.getItem(TOKEN_KEY) ?? rememberedToken();
+      this.token = this.storage?.getItem(TOKEN_KEY) ?? remembered(TOKEN_KEY);
+      this.organisation = this.storage?.getItem(ORGANISATION_KEY) ?? remembered(ORGANISATION_KEY);
     } catch {
       this.token = null;
     }
@@ -227,7 +233,7 @@ export class ApiClient {
   /** Store the session token; `remember` also keeps it across browser restarts ("Remember this device"). */
   setToken(token: string | null, remember = false): void {
     this.token = token;
-    if (!token) this.vaultPassphrase = null;
+    if (!token) this.setOrganisation(null);
     try {
       if (token) this.storage?.setItem(TOKEN_KEY, token);
       else this.storage?.removeItem(TOKEN_KEY);
@@ -236,6 +242,31 @@ export class ApiClient {
     } catch {
       /* storage unavailable: keep the token in memory only */
     }
+  }
+
+  /** The organisation every request names, or null for the account's own. */
+  getOrganisation(): string | null {
+    return this.organisation;
+  }
+
+  /** Act in another organisation from now on; it has a vault passphrase of its own. */
+  setOrganisation(id: string | null): void {
+    this.organisation = id;
+    this.vaultPassphrase = null;
+    try {
+      if (id) this.storage?.setItem(ORGANISATION_KEY, id);
+      else this.storage?.removeItem(ORGANISATION_KEY);
+      // Beside a remembered sign-in, so that the next browser start opens the same organisation.
+      if (id && remembered(TOKEN_KEY)) globalThis.localStorage?.setItem(ORGANISATION_KEY, id);
+      if (!id) globalThis.localStorage?.removeItem(ORGANISATION_KEY);
+    } catch {
+      /* storage unavailable: keep the choice in memory only */
+    }
+  }
+
+  /** Called when the chosen organisation no longer admits the user; the choice is then dropped. */
+  onOrganisationLost(handler: (() => void) | null): void {
+    this.organisationLostHandler = handler;
   }
 
   onUnauthorised(handler: (() => void) | null): void {
@@ -272,7 +303,10 @@ export class ApiClient {
   }
 
   authHeaders(): Record<string, string> {
-    return this.token ? { Authorization: `Bearer ${this.token}` } : {};
+    return {
+      ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      ...(this.organisation ? { "X-CodeKavach-Tenant": this.organisation } : {}),
+    };
   }
 
   /** Headers of a request that changes something and is not sent through `request` (uploads). */
@@ -346,6 +380,10 @@ export class ApiClient {
         message = `${message} Try again in ${retryAfter} s.`;
       }
       // Every refusal reads as the role it needs, in toasts as well as on pages.
+      if (env.code === "tenant_forbidden" && this.organisation && headers["X-CodeKavach-Tenant"] === this.organisation) {
+        this.setOrganisation(null);
+        this.organisationLostHandler?.();
+      }
       if (env.code === "password_change_required") this.passwordChangeHandler?.();
       else if (res.status === 403) message = forbiddenText(message, env.code);
       if (res.status === 401) this.handleUnauthorised(path);

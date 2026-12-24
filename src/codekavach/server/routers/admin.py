@@ -454,6 +454,30 @@ def _admin_tenant(session: Session, tenant_id: str, principal: Principal) -> Ten
     return tenant
 
 
+@router.get("/orgs/{tenant_id}/members")
+def members(
+    tenant_id: str, session: SessionDep, principal: Principal = AdminDep
+) -> list[dict[str, Any]]:
+    """The members of a tenant the caller administers, by user name, with their role in it."""
+    tenant = _admin_tenant(session, tenant_id, principal)
+    rows = session.execute(
+        select(User, Membership.role)
+        .join(Membership, Membership.user_id == User.id)
+        .where(Membership.tenant_id == tenant.id)
+        .order_by(User.username)
+    )
+    return [
+        {
+            "id": user.id,
+            "username": user.username,
+            "display_name": user.full_name or user.username,
+            "active": user.active,
+            "role": role,
+        }
+        for user, role in rows
+    ]
+
+
 @router.put("/orgs/{tenant_id}/members/{user_id}")
 def set_member(
     tenant_id: str,

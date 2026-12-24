@@ -886,6 +886,15 @@ export interface Tenant {
   role?: string | null;
 }
 
+/** One member of an organisation (`GET /orgs/{id}/members`). */
+export interface Member {
+  id: string;
+  username: string;
+  display_name: string;
+  active: boolean;
+  role: Role;
+}
+
 /** Who holds the key of an organisation's vaults; the server refuses what it cannot honour. */
 export interface VaultKeyChoice {
   vault_key_custody?: Tenant["vault_key_custody"];

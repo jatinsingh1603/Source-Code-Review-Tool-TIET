@@ -8,7 +8,7 @@ without a tenant's key, and how tenants are kept apart.
 
 A server holds one or more tenants (organisations). Every server has the tenant `default`,
 created on first start; rows written before tenancy existed belong to it. A server operator creates
-more with `POST /api/v1/orgs` and adds members with `PUT /api/v1/orgs/{id}/members/{user_id}`. A
+more in **Admin**, **Settings** (`POST /api/v1/orgs`) and adds members there (`PUT /api/v1/orgs/{id}/members/{user_id}`). A
 request acts in the caller's own tenant (the default one when they belong to it, else the one they
 joined first) unless it sends `X-CodeKavach-Tenant: <tenant id>`, and only a member of that tenant
 may send it (`403 tenant_forbidden` otherwise). An account that belongs to no tenant can do nothing

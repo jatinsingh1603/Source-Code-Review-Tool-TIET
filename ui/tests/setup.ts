@@ -41,3 +41,6 @@ globalThis.IntersectionObserver ??= class {
     return [];
   }
 } as unknown as typeof IntersectionObserver;
+
+// jsdom only prints "not implemented" for it.
+window.scrollTo = () => undefined;

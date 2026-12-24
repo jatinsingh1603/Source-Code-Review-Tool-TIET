@@ -38,7 +38,7 @@ const EVENTS: [string, string][] = [
 
 /** Settings (SCREENS.md §19): personal sections as anchors, plus organisation defaults for admins. */
 export default function SettingsPage() {
-  const { user, can } = useSession();
+  const { user, can, reload } = useSession();
   const toast = useToast();
   const qc = useQueryClient();
   const serverPrefs = useOptional("me-prefs", endpoints.myPreferences).data;
@@ -120,6 +120,7 @@ export default function SettingsPage() {
         void qc.invalidateQueries({ queryKey: ["notifications"] });
       }
       setDirty(false);
+      void reload().catch(() => undefined); // the top bar shows the new name
       toast.success("Settings saved");
     } catch (e) {
       toast.error("Settings not saved", e instanceof Error ? e.message : undefined);

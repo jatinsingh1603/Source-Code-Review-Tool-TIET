@@ -1,6 +1,8 @@
 /** One typed function per REST endpoint of the shared server contract. */
 import { api, ApiError, asSentence, parseErrorEnvelope } from "./client";
 import type {
+  Member,
+  Role,
   AssignableUser,
   Discoveries,
   Finding,
@@ -111,6 +113,9 @@ export const endpoints = {
   sweepRetention: () => api.post<RetentionSweep>("/retention/sweep"),
   orgs: () => optional(api.get<Tenant[]>("/orgs")),
   createOrg: (body: { name: string; slug: string } & VaultKeyChoice) => api.post<Tenant>("/orgs", body),
+  orgMembers: (id: string) => api.get<Member[]>(`/orgs/${enc(id)}/members`),
+  setMember: (id: string, user: string, role: Role) => api.put<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`, { role }),
+  removeMember: (id: string, user: string) => api.delete<unknown>(`/orgs/${enc(id)}/members/${enc(user)}`),
   setVaultKey: (id: string, body: VaultKeyChoice) => api.put<Tenant>(`/orgs/${enc(id)}/vault-key`, body),
   sealedKeys: () => optional(api.get<SealedKey[]>("/providers/keys")),
   sealedKeyTargets: () => optional(api.get<KeyTarget[]>("/providers/keys/targets")),

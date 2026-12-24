@@ -57,6 +57,7 @@ self:
 server:
   GET /api/v1/settings: read
   GET /api/v1/policy: read
+  GET /api/v1/intake: read  # what a project may be read from, and why not; no rows
   GET /api/v1/policy/templates: read
   POST /api/v1/providers/{provider_id}/test: provider:test
   GET /api/v1/providers/keys/targets: users:admin
@@ -203,9 +204,11 @@ tenant:
   POST /api/v1/users/{user_id}/revoke:
     permission: users:admin
     probes: [{operator: true}, {path: {user_id: "{member}"}, operator: true}]
+  GET /api/v1/users/assignable: {permission: "finding:triage", probes: [{members_see: true}]}
   GET /api/v1/tokens: {permission: "users:admin", probes: [{operator: true}]}
   DELETE /api/v1/tokens/{token_id}: {permission: "users:admin", probes: [{operator: true}]}
   GET /api/v1/orgs: {permission: "users:admin", probes: [{members_see: true}]}
+  GET /api/v1/orgs/{tenant_id}/members: {permission: "users:admin", probes: [{}]}
   PUT /api/v1/orgs/{tenant_id}/members/{user_id}:
     permission: users:admin
     probes:

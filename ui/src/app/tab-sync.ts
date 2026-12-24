@@ -6,7 +6,7 @@
  * tab without a token now asks the open tabs for theirs over a same-origin BroadcastChannel,
  * and signing out in one tab signs out the others. Closing every tab still ends the session.
  */
-export type TabMessage = { type: "ask" } | { type: "token"; token: string } | { type: "signed-out" };
+export type TabMessage = { type: "ask" } | { type: "token"; token: string; organisation?: string | null } | { type: "signed-out" };
 
 const CHANNEL = "codekavach-session";
 

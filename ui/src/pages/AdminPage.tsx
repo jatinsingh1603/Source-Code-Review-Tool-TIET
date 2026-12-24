@@ -9,6 +9,7 @@ import { useAudit, useCreateUser, useHealth, useOptional, useProviders, useSetti
 import { endpoints } from "@/api/endpoints";
 import { qk } from "@/api/queries";
 import { ROLES, type AuditEvent, type PersonalToken, type Role, type Tenant, type User, type VaultKeyChoice } from "@/api/types";
+import { MembersDialog } from "@/components/MembersDialog";
 import { roleLabel } from "@/lib/permissions";
 import { auditTarget, fmtBytesText, fmtDate, fmtInt, fmtShort, LEVEL_NAME } from "@/lib/display";
 import {
@@ -856,11 +857,13 @@ function VaultKeyDialog({ org, onClose }: { org: Tenant; onClose: () => void }) 
 export function TenantsCard() {
   const q = useOptional("orgs", endpoints.orgs);
   const mayAdd = useCan("settings:write");
+  const { reload } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
   const [form, setForm] = useState({ name: "", slug: "" });
   const [vaultKey, setVaultKey] = useState(OWN_KEY);
   const [changing, setChanging] = useState<Tenant | null>(null);
+  const [staffing, setStaffing] = useState<Tenant | null>(null);
   const [busy, setBusy] = useState(false);
   const slugOk = /^[a-z0-9][a-z0-9-]{1,62}$/.test(form.slug);
   const create = () => {
@@ -873,6 +876,7 @@ export function TenantsCard() {
           setForm({ name: "", slug: "" });
           setVaultKey(OWN_KEY);
           void qc.invalidateQueries({ queryKey: ["optional", "orgs"] });
+          void reload(); // the new organisation joins the switcher in the top bar
         },
         (e: Error) => toast.error("Not added", e.message),
       )
@@ -901,6 +905,11 @@ export function TenantsCard() {
               </span>
             </span>
             <span className="xs faint">{org.role ? roleLabel(org.role as Role) : ""}</span>
+            {org.role === "admin" && (
+              <Button size="sm" onClick={() => setStaffing(org)} aria-label={t("adminPage.members_of", { name: org.name })}>
+                {t("adminPage.members")}
+              </Button>
+            )}
             {mayAdd && (
               <Button size="sm" onClick={() => setChanging(org)} aria-label={t("adminPage.change_vault_key_of", { name: org.name })}>
                 {t("adminPage.change_vault_key")}
@@ -927,6 +936,7 @@ export function TenantsCard() {
           </div>
         </>
       )}
+      {staffing && <MembersDialog org={staffing} onClose={() => setStaffing(null)} />}
       {changing && <VaultKeyDialog org={changing} onClose={() => setChanging(null)} />}
       <p className="xs faint">{t("adminPage.projects_scans_and_findings_of")}</p>
     </div>

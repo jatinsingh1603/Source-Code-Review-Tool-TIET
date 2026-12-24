@@ -159,6 +159,22 @@ def test_only_an_operator_adds_an_account_that_is_not_a_member(client: TestClien
     assert _member(client, lead, acme, me["id"], "viewer") == 409
 
 
+def test_the_members_of_an_organisation_are_listed_for_its_administrators(
+    client: TestClient,
+) -> None:
+    admin = _login(client, "admin", ADMIN)
+    acme, other = _org(client, admin, "acme"), _org(client, admin, "other")
+    _account(client, _in(admin, acme), "lead", "admin")
+    _account(client, _in(admin, acme), "dev", "developer")
+    lead, dev = _login(client, "lead"), _login(client, "dev")
+    listed = client.get(f"{API}/orgs/{acme}/members", headers=lead).json()
+    assert [(row["username"], row["role"], row["active"]) for row in listed] == [
+        ("admin", "admin", True), ("dev", "developer", True), ("lead", "admin", True)]  # fmt: skip
+    assert set(listed[0]) == {"id", "username", "display_name", "active", "role"}
+    assert client.get(f"{API}/orgs/{other}/members", headers=lead).status_code == 404
+    assert client.get(f"{API}/orgs/{acme}/members", headers=dev).status_code == 403
+
+
 def test_a_role_change_takes_effect_for_every_account(client: TestClient) -> None:
     """The first administrator's role came from a membership the change did not touch."""
     admin = _login(client, "admin", ADMIN)

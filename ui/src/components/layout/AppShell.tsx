@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useState, type MouseEvent } from "react";
 import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { t } from "@/i18n";
 import { useSession } from "@/app/session";
 import { useCurrentProject } from "@/app/project-context";
 import { ShellProvider, useShellOverrides } from "@/app/shell-context";
@@ -12,7 +13,7 @@ import { fmtShort, LEVEL_NAME } from "@/lib/display";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
 import { pickDefault } from "@/app/useSelectedScan";
-import { Avatar, Icon, Logo, Skeleton, type IconName } from "@/components/ui";
+import { Avatar, Icon, Logo, Skeleton, useToast, type IconName } from "@/components/ui";
 import { usePopover } from "@/components/ui/Popover";
 import { CommandPalette } from "./CommandPalette";
 import { MockBar } from "./MockBar";
@@ -112,7 +113,11 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { can } = useSession();
   const { pathname } = useLocation();
   const version = useVersion().data?.version;
-  const org = useSettings().data?.org_name;
+  const { user } = useSession();
+  const orgName = useSettings().data?.org_name;
+  // The name in the settings is that of the default organisation.
+  const acting = user?.organisations?.find((o) => o.id === user.tenant_id);
+  const org = acting && acting.slug !== "default" ? acting.name : orgName;
   // Hide a heading when every item under it is hidden for this role.
   const visible: NavEntry[] = [];
   NAV.forEach((e, i) => {
@@ -194,6 +199,67 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
       </div>
     </aside>
+  );
+}
+
+/** The organisation the user acts in, for those who belong to several. */
+function OrganisationPill() {
+  const { user, switchOrganisation } = useSession();
+  const { open, toggle, close, ref } = usePopover();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const orgName = useSettings().data?.org_name;
+  const all = user?.organisations ?? [];
+  if (all.length < 2) return null;
+  const nameOf = (o: (typeof all)[number]) => (o.slug === "default" && orgName) || o.name || o.slug || o.id;
+  const current = all.find((o) => o.id === user?.tenant_id);
+  const enter = async (id: string, name: string) => {
+    close(true);
+    if (id === user?.tenant_id) return;
+    setBusy(true);
+    try {
+      await switchOrganisation(id);
+      toast.success(t("shell.now_acting_in", { name }));
+    } catch (e) {
+      toast.error(t("shell.organisation_not_changed"), e instanceof Error ? e.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ck-pop" ref={ref}>
+      <button
+        className="pill"
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={t("shell.organisation_is", { name: current ? nameOf(current) : "" })}
+        disabled={busy}
+        onClick={toggle}
+      >
+        <Icon name="users" />
+        {current ? nameOf(current) : t("shell.organisation")}
+        <Icon name="chevron-down" />
+      </button>
+      {open && (
+        <div className="ck-menu" role="listbox" aria-label={t("shell.organisations")}>
+          <div className="mh">{t("shell.organisations")}</div>
+          {all.map((o) => (
+            <button
+              key={o.id}
+              type="button"
+              role="option"
+              aria-selected={o.id === user?.tenant_id}
+              className={cn("mi", o.id === user?.tenant_id && "on")}
+              onClick={() => void enter(o.id, nameOf(o))}
+            >
+              {nameOf(o)}
+              <span className="xs faint">{roleLabel(o.role)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -437,6 +503,7 @@ function TopBar({ onSearch, navOpen, onMenu }: { onSearch: () => void; navOpen: 
       >
         <Icon name="menu" />
       </button>
+      <OrganisationPill />
       <ProjectPill />
       <LevelPill />
       <NetworkPill />
