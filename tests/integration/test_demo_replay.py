@@ -9,10 +9,10 @@ import pytest
 
 from codekavach.cli.demo_runner import CASSETTES, run_demo
 from tests.support.cassettes import stale
+from tests.support.demo import without_the_pdf  # noqa: F401 - a fixture
 from tests.support.kavachbank import FIXTURE_ROOT
 
-# Each test runs the whole KavachBank demo (one to two minutes on a loaded CI runner).
-pytestmark = [pytest.mark.slow, pytest.mark.timeout(420)]
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("without_the_pdf")]
 
 COMMITTED = FIXTURE_ROOT / CASSETTES
 

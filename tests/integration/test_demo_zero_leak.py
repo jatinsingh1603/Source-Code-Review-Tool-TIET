@@ -14,11 +14,11 @@ from codekavach.cli.term_check import load_terms
 from codekavach.config import load_settings
 from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.egress.ledger import open_reader
+from tests.support.demo import without_the_pdf  # noqa: F401 - a fixture
 from tests.support.kavachbank import FIXTURE_ROOT, TERMS_PATH, load_manifest, resolve_value_ref
 from tests.support.ledger_terms import assert_no_terms_in_ledger
 
-# Each test runs the whole KavachBank demo (one to two minutes on a loaded CI runner).
-pytestmark = [pytest.mark.slow, pytest.mark.timeout(420)]
+pytestmark = [pytest.mark.slow, pytest.mark.usefixtures("without_the_pdf")]
 
 
 @pytest.fixture(autouse=True)

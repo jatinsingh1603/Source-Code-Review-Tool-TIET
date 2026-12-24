@@ -258,11 +258,12 @@ def _ledger_reader_exists() -> bool:
     reason="needs the demo scan to write a ledger: the M1 privacy stages (E13-02) and E12",
 )
 @pytest.mark.slow
-@pytest.mark.timeout(600)  # a whole scan; the default limit was reached on a loaded machine
 def test_demo_terms(cli: Cli, tmp_path: Path) -> None:
     # A copy: a scan writes its state and reports below the project root, never into the repo.
     kavachbank = tmp_path / "kavachbank"
     shutil.copytree(KAVACHBANK_TERMS.parents[1], kavachbank)
     (kavachbank / ".git").mkdir()
-    assert cli(["scan", str(kavachbank), "--profile", "demo"]).exit_code == 0
+    # The terms are searched in the ledger, so the PDF report of the profile is not needed.
+    scan = ["scan", str(kavachbank), "--profile", "demo", "--format", "json"]
+    assert cli(scan).exit_code == 0
     assert verify(cli, kavachbank, "--check-terms", str(KAVACHBANK_TERMS)).exit_code == 0
