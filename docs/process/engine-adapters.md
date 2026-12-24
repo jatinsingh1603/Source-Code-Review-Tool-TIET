@@ -63,6 +63,7 @@ whatever temporary directory a run uses, which also keeps the cache key stable.
 | `homepage` | Where to read about the engine. |
 | `config_filenames` | Names or patterns of the engine's own configuration files; they are hidden from the engine. |
 | `silencers` | Pairs of an ASCII pattern and an ending: the comments and annotations by which code tells the engine to leave a result out. The ending is written over the end of each match in the engine's copy of the source, so nothing moves. Only for an engine that has no option against them. |
+| `obeys` | A pattern for the comments and annotations the engine obeys all the same. Where the code has one, a notice says that results of the engine may be missing. |
 | `expect_exit_codes` | Exit codes that mean the run worked (some engines exit 1 when they find issues). |
 | `code_flow_order` | `source_first` or `sink_first`; read by the SARIF conversion. |
 | `default_kind` | The `CandidateKind` of the engine's results. |
@@ -77,7 +78,8 @@ switch such comments off, with the engine's own option (`bandit`, `eslint-securi
 the suppressions of CodeKavach, where every report shows it
 ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). Two cases stay with the engine: `spotbugs-fsb` obeys
 `@SuppressFBWarnings`, which the compiler has put into the class files, and `security-code-scan` obeys
-a `#pragma warning disable` that names no rule.
+a `#pragma warning disable` that names no rule. When the code has one of these, the scan says that
+results of that engine may be missing.
 
 The manifest row, when there is one, takes precedence over the licence, hosting and weight facts
 in the spec, so a correction is a data change.

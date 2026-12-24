@@ -55,6 +55,7 @@ SPEC: Final = EngineSpec(
     config_filenames=("spotbugs-exclude.xml", "findbugs-exclude.xml"),
     expect_exit_codes=frozenset({0}),
     weight=3,
+    obeys=r"\bSuppressFBWarnings\b",  # the compiler wrote it into the class files
 )
 
 

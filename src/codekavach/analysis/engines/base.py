@@ -75,6 +75,9 @@ class EngineSpec:
     # that has no option against it: a pattern, and what is written over the end of its match in
     # the engine's copy of the source. The length stays the same, and so do all positions.
     silencers: tuple[tuple[str, str], ...] = ()
+    # An ASCII pattern for what the engine obeys all the same. Where the code has it, the scan says
+    # that results of the engine may be missing.
+    obeys: str = ""
     expect_exit_codes: frozenset[int] = frozenset({0})
     code_flow_order: CodeFlowOrder = "source_first"
     default_kind: CandidateKind = CandidateKind.VULNERABILITY
@@ -110,7 +113,7 @@ class EngineSpec:
         for filename in self.config_filenames:
             if not filename or "/" in filename or "\\" in filename or "\x00" in filename:
                 raise ValueError("config_filenames are bare file names or patterns")
-        for pattern, end in self.silencers:
+        for pattern, end in (*self.silencers, (self.obeys, "_")):
             if not end or not end.isascii() or not pattern.isascii():
                 raise ValueError("a silencer is an ASCII pattern and what its match ends with")
         if not self.expect_exit_codes:

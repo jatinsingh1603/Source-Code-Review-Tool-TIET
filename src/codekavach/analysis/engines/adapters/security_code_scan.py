@@ -47,6 +47,8 @@ SPEC: Final = EngineSpec(
         (r"#[ \t]*pragma[ \t]+warning[ \t]+disable(?=[^\r\n]*\bSCS)", "restore"),
         (r"\bSuppressMessage(?:Attribute)?\s*\(\s*\"[^\"\r\n]*\"\s*,\s*\"SCS", "_"),
     ),
+    # Without a rule id it is about every warning, and some builds do not survive those.
+    obeys=r"#[ \t]*pragma[ \t]+warning[ \t]+disable[ \t]*(?://[^\r\n]*)?(?=[\r\n]|\Z)",
 )
 
 

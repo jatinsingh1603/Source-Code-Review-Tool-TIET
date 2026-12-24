@@ -22,10 +22,15 @@ from codekavach.analysis.engines.adapters.rubocop_security import CONFIG_FILE as
 from codekavach.analysis.engines.adapters.rubocop_security import RubocopSecurityAdapter
 from codekavach.analysis.engines.adapters.security_code_scan import SecurityCodeScanAdapter
 from codekavach.analysis.engines.adapters.semgrep_ce import SemgrepCeAdapter
+from codekavach.analysis.engines.adapters.spotbugs import SpotbugsAdapter
 from codekavach.analysis.engines.base import EngineAdapter
 from codekavach.analysis.engines.manifest import load_manifest
 from codekavach.analysis.engines.sarif.errors import SarifFormatError
-from codekavach.analysis.engines.worktree import neutralise_repo_config, neutralise_silencers
+from codekavach.analysis.engines.worktree import (
+    neutralise_repo_config,
+    neutralise_silencers,
+    obeyed_silencers,
+)
 from codekavach.config import Settings
 from codekavach.core.models import Language
 from tests.support.engines import tree_files
@@ -233,6 +238,25 @@ def test_the_code_cannot_tell_an_engine_to_leave_a_result_out(
     assert source.read_bytes() == f"first\r\n{seen}\r\nlast\xff".encode("latin-1")
     assert len(silenced) == len(seen), "every position stays what it is"
     assert not source.stat().st_mode & 0o222 or sys.platform == "win32"
+
+
+@pytest.mark.parametrize(
+    ("adapter", "text", "obeyed"),
+    [
+        (SpotbugsAdapter(), b'@SuppressFBWarnings("SQL")', True),
+        (SpotbugsAdapter(), b"\xca\xfe\x00Lx/annotations/SuppressFBWarnings;\x00", True),
+        (SpotbugsAdapter(), b'@SuppressWarnings("unchecked")', False),
+        (SecurityCodeScanAdapter(), b"#pragma warning disable\r\nx();", True),
+        (SecurityCodeScanAdapter(), b"# pragma warning disable // for now", True),
+        (SecurityCodeScanAdapter(), b"#pragma warning disable CS1591\n", False),
+    ],
+)
+def test_what_an_engine_still_obeys_is_noticed(
+    adapter: EngineAdapter, text: bytes, obeyed: bool, tmp_path: Path
+) -> None:
+    (tmp_path / "code.bin").write_bytes(text)
+    found = obeyed_silencers(tmp_path, [adapter.spec, GosecAdapter().spec])
+    assert found == ({adapter.spec.id} if obeyed else set())
 
 
 def test_gosec_reports_what_a_comment_or_a_header_would_hide(tmp_path: Path) -> None:

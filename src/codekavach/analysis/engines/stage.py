@@ -37,6 +37,7 @@ from codekavach.analysis.engines.worktree import (
     materialise_readonly,
     neutralise_repo_config,
     neutralise_silencers,
+    obeyed_silencers,
     remove_view,
 )
 from codekavach.config import Settings
@@ -125,6 +126,13 @@ class AnalyseEnginesStage:
         )
         try:
             views = _views(ctx, adapters, scratch, files)
+            silenced = {
+                engine
+                for view in sorted(set(views.values()))
+                for engine in obeyed_silencers(
+                    view, [a.spec for a in adapters if views[a.spec.id] == view]
+                )
+            }
             runs = run_all(
                 adapters,
                 ctx,
@@ -147,7 +155,7 @@ class AnalyseEnginesStage:
                 cached=run.cached,
                 seconds=round(run.duration_seconds, 3),
             )
-            _tell(ctx, run)
+            _tell(ctx, run, silenced=run.engine in silenced)
             if run.status != "skipped" and (run.status != "ok" or run.error_code):
                 ctx.fail_item(run.engine, run.error_code or CODE_ERROR)
             # An engine also sees files that only help it to understand the reviewed ones.
@@ -158,7 +166,7 @@ class AnalyseEnginesStage:
         return found
 
 
-def _tell(ctx: RunContext, run: EngineRun) -> None:
+def _tell(ctx: RunContext, run: EngineRun, *, silenced: bool) -> None:
     """Keep what an engine did not look at with the scan, as a notice.
 
     An event holds a code and no sentence, so a note cannot be a warning event.
@@ -168,6 +176,11 @@ def _tell(ctx: RunContext, run: EngineRun) -> None:
         said.append(
             f"{run.engine} could not load the module graph and reported from the syntax tree "
             "only, so its coverage of this code is reduced."
+        )
+    if silenced and run.status == "ok":
+        said.append(
+            f"The code tells {run.engine} to leave out results, and {run.engine} obeys that. What "
+            "it left out is not in this scan."
         )
     if said and ctx.state_dir is not None:
         add_notices(ctx.state_dir, ctx.scan_id, [engine_notice(run.engine, " ".join(said))])

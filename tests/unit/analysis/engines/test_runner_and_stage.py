@@ -258,6 +258,22 @@ def test_the_engine_does_not_see_a_comment_that_silences_it(tmp_path: Path) -> N
     assert (ctx.project_root / "quiet.py").read_text(encoding="utf-8") == "x = 1  # fake-ignore\n"
 
 
+@pytest.mark.parametrize(("code", "said"), [("x = 1  # fake-hush\n", True), ("x = 1\n", False)])
+def test_a_comment_the_engine_still_obeys_is_a_gap_the_scan_names(
+    tmp_path: Path, code: str, said: bool
+) -> None:
+    registry = EngineRegistry()
+    registry.register(FakeAdapter("hushed", obeys=r"\bfake-hush\b"))
+    registry.register(FakeAdapter("other"))
+    ctx = make_engine_context(tmp_path, state=True)
+    (ctx.project_root / "hushed.py").write_text(code, encoding="utf-8")
+    make_stage(registry).run(ctx)
+    assert ctx.state_dir is not None
+    text = " ".join(n.message for n in read_notices(ctx.state_dir, ctx.scan_id))
+    assert ("The code tells hushed to leave out results" in text) is said
+    assert "tells other" not in text
+
+
 class DictMemo:
     """An in-memory ItemMemo that never stores a failed compute."""
 

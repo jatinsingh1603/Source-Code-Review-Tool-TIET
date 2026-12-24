@@ -171,6 +171,23 @@ def neutralise_silencers(view: Path, specs: Sequence[EngineSpec]) -> int:
     return altered
 
 
+def obeyed_silencers(view: Path, specs: Sequence[EngineSpec]) -> frozenset[str]:
+    """The ids of the engines that the code tells to say nothing in a way they still obey."""
+    left = {spec.id: re.compile(spec.obeys.encode("ascii")) for spec in specs if spec.obeys}
+    found: set[str] = set()
+    for current, _, names in os.walk(view):
+        for name in names:
+            waiting = left.keys() - found
+            if not waiting:
+                return frozenset(found)
+            path = Path(current) / name
+            if path.stat().st_size > SILENCER_MAX_BYTES:
+                continue
+            text = path.read_bytes()
+            found |= {engine for engine in waiting if left[engine].search(text)}
+    return frozenset(found)
+
+
 def _overwritten(end: bytes, match: re.Match[bytes]) -> bytes:
     """What ``match`` found, with ``end`` written over its last bytes."""
     found = match[0]
