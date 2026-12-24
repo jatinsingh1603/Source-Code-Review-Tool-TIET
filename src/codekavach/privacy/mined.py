@@ -11,18 +11,14 @@ name that stays in clear by design, which are the names of the public allowlist 
 library modules it imports (a package that is in neither may be the client's own); and the words of
 a string that is a credential, because a key is not vocabulary and the secret detectors own it.
 
-**Not applied by a scan.** :func:`applicable` also leaves out the words of the product's own
-instructions to the model (``risk``, ``accounts``). They stand in every request, so the guard would
-refuse every request for them. Listing such a word in ``privacy.domain_terms`` does redact it from
-the code.
+A word that CodeKavach's own instructions use as well (``account``, ``risk``) is hidden like any
+other: the redactor and the guard tell the client's text from what the tool wrote around it.
 
 The words are client data. They live in memory, in the detector of the scan; the attestation and
 the scan's figures hold their number.
 """
 
-import importlib.resources
-from collections.abc import Callable, Collection, Iterable, Mapping
-from functools import cache
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Final
 
@@ -42,27 +38,11 @@ from codekavach.privacy.detect.mining import (
 from codekavach.privacy.detect.runner import detect_all
 from codekavach.privacy.pseudonymise.allowlist import NoAllowlistError, PublicAllowlist
 
-PROMPTS: Final = ("llm", "prompts")
 MIN_KEY_LENGTH: Final = 8
 
 
 def _words(names: Iterable[str]) -> frozenset[str]:
     return frozenset(word for name in names for word in eligible_words(name))
-
-
-@cache
-def tool_words() -> frozenset[str]:
-    """The words of the instructions CodeKavach sends to a model."""
-    root = importlib.resources.files("codekavach").joinpath(*PROMPTS)
-    found: set[str] = set()
-    pending = [root]
-    while pending:
-        for entry in pending.pop().iterdir():
-            if entry.is_dir():
-                pending.append(entry)
-            elif entry.name.endswith((".md", ".txt", ".json", ".toml", ".yaml")):
-                found |= _words([entry.read_text(encoding="utf-8")])
-    return frozenset(found)
 
 
 def _public_words(
@@ -157,10 +137,6 @@ def keep_normalised(mined: tuple[MinedTerm, ...], min_score: float) -> tuple[Min
     return tuple(term for term in mined if term.score / best >= min_score)
 
 
-def applicable(
-    mined: Iterable[MinedTerm], *, reserved: Callable[[], Collection[str]] = tool_words
-) -> frozenset[str]:
-    """Every form of the mined terms that a scan can hide."""
-    taken = reserved()
-    free = [term.forms for term in mined if not any(word in taken for word in term.forms)]
-    return frozenset(word for forms in free for word in forms)
+def applicable(mined: Iterable[MinedTerm]) -> frozenset[str]:
+    """Every form of the mined terms, which is what a scan hides."""
+    return frozenset(word for term in mined for word in term.forms)

@@ -380,6 +380,27 @@ def test_no_domain_terms_means_no_hit() -> None:
     assert bound(DomainTermScanner()).scan(body_of("anything at all"), META) == ()
 
 
+def test_a_term_inside_a_word_of_the_tool_is_not_the_clients() -> None:
+    config = settings(domain_terms=["payload", "budget", "file"])
+    scanner = bound(DomainTermScanner(), config=config)
+    ours = "# codekavach_payload L3\n# file_2\nfunc_1()  # token_budget"
+    assert scanner.scan(json.dumps([ours]).encode(), META) == ()
+    for text in ("payload", "my_payload", "file_ledger", "budget"):
+        assert [hit.count for hit in scanner.scan(json.dumps([ours, text]).encode(), META)] == [
+            1
+        ], text
+
+
+def test_a_whole_word_of_the_abstract_facts_is_a_term_at_every_level_but_l4() -> None:
+    config = settings(domain_terms=["guard", "ledger"])
+    scanner = bound(DomainTermScanner(), config=config)
+    l4 = META.model_copy(update={"level": PrivacyLevel.L4})
+    text = "f1 guard position=argument"
+    assert len(scanner.scan(body_of(text), META)) == 1
+    assert scanner.scan(body_of(text), l4) == ()
+    assert len(scanner.scan(body_of(text + " api=ledger.post"), l4)) == 1
+
+
 def test_changing_the_term_list_rebuilds_the_detector() -> None:
     scanner = DomainTermScanner()
     scanner.bind(None, settings(domain_terms=["Phoenix Ledger"]))

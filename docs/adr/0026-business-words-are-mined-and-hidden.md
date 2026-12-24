@@ -31,7 +31,7 @@ Option 3, as the default of `privacy.domain_miner.apply`: `redact`. `guard` is o
 1. The prepare stage mines after parsing. Names come from every file and strings from the files with a candidate.
 2. A mined word matches only as a whole word of a name or a text. A listed term matches inside longer words too, because a person chose it.
 3. Never mined: keywords and builtins, every word of a public name that stays in clear, strings on the line of a detected secret, runs of the alphabet, and terms already listed.
-4. Mined but not applied: words of the product's own instructions to the model (`account`, `risk`). They stand in every request, so the guard would refuse all of them. Listing such a word redacts it from the code.
+4. A word that CodeKavach itself writes into a request (`account` in the instructions, `payload` in the header, `budget` in the label of a stub) is hidden in the client's code like any other. The redactor leaves the header, the file labels and the labels of stubs alone, and the guard does not count a word inside them. It still counts the same word anywhere else, and a label that is as a whole the word.
 5. The words live in memory only. The disclosure record, the attestation and the report hold their number.
 6. `privacy terms suggest --accept FILE` and `--write-top N` add words to the file of `privacy.domain_terms_file`, for a list that a person has decided on.
 
@@ -39,14 +39,14 @@ Option 3, as the default of `privacy.domain_miner.apply`: `redact`. `guard` is o
 
 - Positive: a scan without a list hides the client's vocabulary, and the guard checks every request for it.
 - Negative: at L1 a harmless word that is rare in general code (`greeting`) is hidden too, and the model reads a placeholder instead. At L2 and L3 names and strings are replaced anyway, so nothing more is lost.
-- Negative: `account` and the other words of point 4 leave in clear at L1 unless they are listed.
+- Negative: at L4 the payload is a list of facts from closed vocabularies, so a listed term that is one of those words (`guard`) says nothing about the client there and is not refused.
 - Negative: counting finds single words that are frequent. A term that occurs once, or whose words are all ordinary (`fixed deposit` without `deposit`), is found only by a person.
 - Neutral: the baseline of general code is Python code and its documentation, so a word that is usual only in other languages can be mined.
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)
 
 - `tests/unit/privacy/test_mined.py`: the business words of the sample are among the fifty best, and no credential or public name is proposed.
-- `tests/integration/privacy/test_optional_detectors.py`: a scan hides the mined words, the guard refuses them, and the record holds only a number.
+- `tests/integration/privacy/test_optional_detectors.py`: a scan hides the mined words, the guard refuses them, the record holds only a number, and words that the tool uses too are hidden at L1 to L4 without stopping a review.
 - The unit tests of `privacy.detect.build` cover the three values of the setting.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)

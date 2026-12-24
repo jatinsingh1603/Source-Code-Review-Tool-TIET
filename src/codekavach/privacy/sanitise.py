@@ -48,12 +48,16 @@ from codekavach.privacy.errors import PseudonymError, RedactionError
 from codekavach.privacy.payload_facts import facts_of
 from codekavach.privacy.pseudonymise.engine import Pseudonymiser
 from codekavach.privacy.pseudonymise.generator import PseudonymGenerator
+from codekavach.privacy.pseudonymise.linemap import LineKind, PayloadLayout
 from codekavach.privacy.pseudonymise.mapping import MappingBatch, MappingEntry
 from codekavach.privacy.redact.numbering import PlaceholderNumbering
 from codekavach.privacy.redact.redactor import RedactionResult, Redactor
+from codekavach.privacy.slicing.elide import comment_prefix
+from codekavach.privacy.slicing.stubs import PAYLOAD_VOCABULARY
 
 _RENAMED: Final = frozenset({PrivacyLevel.L2, PrivacyLevel.L3})
 _WORD: Final = re.compile(TERM_WORD.encode("ascii"))
+_RUN: Final = re.compile(rb"[\w$]+")
 
 
 _MARKER: Final = re.compile(
@@ -77,6 +81,44 @@ def _in_names(data: bytes, span: TypedSpan, names: Sequence[tuple[int, int]]) ->
         if at < 0 or names[at][1] < word.end():
             return False
     return True
+
+
+def _in_client_text(layout: PayloadLayout, spans: Sequence[TypedSpan]) -> tuple[TypedSpan, ...]:
+    """``spans`` without those that lie in what CodeKavach itself wrote around the code.
+
+    The header, a file label and the marker of left-out lines hold no client text, and the comments
+    of a stub are fixed words. A business word that one of them contains (``payload``, ``budget``)
+    is not the client's there, and replacing it would break the layout: every slice of a project
+    with that word failed.
+    """
+    if not spans:
+        return ()
+    starts: list[int] = []
+    lines: list[tuple[LineKind, bytes]] = []
+    total = 0
+    for line in layout.lines:
+        data = line.text.encode("utf-8")
+        starts.append(total)
+        lines.append((line.kind, data))
+        total += len(data) + 1
+    comment = comment_prefix(layout.language).encode()
+
+    def ours(span: TypedSpan) -> bool:
+        at = bisect_right(starts, span.start_byte) - 1
+        kind, data = lines[at]
+        first, last = span.start_byte - starts[at], span.end_byte - starts[at]
+        if last > len(data) or kind is LineKind.SEGMENT:
+            return False
+        if kind is not LineKind.STUB:
+            return True
+        return data.startswith(comment) and any(
+            word.start() <= first
+            and last <= word.end()
+            and word.group().decode() in PAYLOAD_VOCABULARY
+            for word in _RUN.finditer(data)
+        )
+
+    return tuple(span for span in spans if not ours(span))
 
 
 class SanitiseError(Exception):
@@ -142,6 +184,7 @@ class Sanitiser:
                 settings=self.settings,
                 registry=self.registry,
             )
+            spans = _in_client_text(layout, spans)
             spans = self._without_renamed_terms(slice_, level, layout.text, spans)
             redaction = Redactor().redact(
                 layout.text, spans, numbering=self.numbering, coarse=self.coarse

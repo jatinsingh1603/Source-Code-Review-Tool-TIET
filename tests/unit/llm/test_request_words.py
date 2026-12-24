@@ -45,7 +45,7 @@ def words_left(provider: object, task_name: str) -> set[str]:
     request = provider.prepare(bound, sent)  # type: ignore[attr-defined]
     static = (*bound.static_text(sent), *getattr(request, "static_text", ()))
     content = mask_static(request.body, static) or request.body
-    content = mask_envelope_values(mask_envelope_keys(content) or content, task_name)
+    content = mask_envelope_values(mask_envelope_keys(content) or content, task_name, "mock-1")
     escaped = json.dumps(sent.text.expose())[1:-1].encode()
     assert escaped in content  # the payload itself is never masked
     text = " ".join(view_of(content.replace(escaped, b" ")).matching_texts())
@@ -69,6 +69,12 @@ def test_no_adapter_writes_a_word_the_guard_would_search(kind: str) -> None:
             if effort is not None:
                 options["reasoning_effort"] = effort
             assert words_left(adapter(kind, **options), "review") == set(), (mode, effort)
+
+
+def test_the_name_of_the_model_is_not_taken_for_the_clients_word() -> None:
+    body = json.dumps({"model": "ledger-llm", "input": "ledger-llm of the client"}).encode()
+    assert mask_envelope_values(body, "triage", "ledger-llm").count(b"ledger-llm") == 1
+    assert mask_envelope_values(body, "triage").count(b"ledger-llm") == 2
 
 
 def test_a_client_value_that_looks_like_the_envelope_is_still_read() -> None:

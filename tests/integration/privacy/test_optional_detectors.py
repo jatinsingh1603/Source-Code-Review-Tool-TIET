@@ -5,8 +5,10 @@ leave as they are written unless a detector finds them. No model or engine is in
 recogniser gets a fake pipeline and the external engine a fake adapter.
 """
 
+import json
+import re
 import socket
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -98,9 +100,18 @@ class Result:
     rows: dict[str, str]
     sent: list[str]
     codes: set[str]
+    blocked: list[str]
 
 
-def scan(base: Path, detect: str = "", source: str = SOURCE) -> Result:
+def scan(
+    base: Path,
+    detect: str = "",
+    source: str = SOURCE,
+    *,
+    level: str = "L1",
+    tasks: Sequence[str] = ("triage",),
+    terms: Sequence[str] = (),
+) -> Result:
     root = base / "project"
     root.mkdir(parents=True)
     (root / ".git").mkdir()
@@ -111,13 +122,15 @@ def scan(base: Path, detect: str = "", source: str = SOURCE) -> Result:
         "CODEKAVACH_HOME": str(base / "home"),
         "CODEKAVACH_PRIVACY__VAULT__KEY_SOURCE": "passphrase",
         "CODEKAVACH_PRIVACY__VAULT__PASSPHRASE": f"env:{PASSPHRASE_VARIABLE}",
-        "CODEKAVACH_PRIVACY__LEVEL": "L1",
+        "CODEKAVACH_PRIVACY__LEVEL": level,
     }
     config = user_config_file(env)
     config.parent.mkdir(parents=True, exist_ok=True)
     config.write_text(
-        '[privacy]\nnever_send = ["keys/**"]\n[llm]\ndefault_provider = "mock"\n'
-        'tasks = ["triage"]\n' + (detect if "[" in detect[:1] else "[privacy.detect]\n" + detect),
+        f'[privacy]\nnever_send = ["keys/**"]\ndomain_terms = {json.dumps(terms)}\n'
+        '[llm]\ndefault_provider = "mock"\n'
+        f"tasks = {json.dumps(tasks)}\n"
+        + (detect if "[" in detect[:1] else "[privacy.detect]\n" + detect),
         encoding="utf-8",
     )
     loaded = load_settings(target=root, env=env)
@@ -134,11 +147,8 @@ def scan(base: Path, detect: str = "", source: str = SOURCE) -> Result:
     layout = StateLayout(outcome.state_dir)
     store = OnDiskArtefactStore.open_existing(layout, outcome.scan.id)
     reader = open_reader(layout, settings=loaded.settings)
-    hashes = {
-        record.payload_hash
-        for record in reader.records(outcome.scan.id)
-        if record.outcome is EgressOutcome.SENT
-    }
+    records = list(reader.records(outcome.scan.id))
+    hashes = {record.payload_hash for record in records if record.outcome is EgressOutcome.SENT}
     sent = [text.expose() for each in sorted(hashes) if (text := reader.payload_text(each))]
     return Result(
         outcome,
@@ -149,6 +159,7 @@ def scan(base: Path, detect: str = "", source: str = SOURCE) -> Result:
             for item in outcome.result.item_failures
             if item.stage == "privacy-prepare"
         },
+        [str(record.block_code) for record in records if record.outcome is EgressOutcome.BLOCKED],
     )
 
 
@@ -249,3 +260,38 @@ def test_without_the_miner_the_words_leave_at_l1_and_nothing_is_recorded(tmp_pat
     result = scan(tmp_path, MINER + '"off"\n', LEDGER)
     assert any("overdraft" in text for text in result.sent)
     assert "detector_mined_words" not in result.rows
+
+
+ACCOUNT = '''import sqlite3
+
+from flask import request
+
+
+def find_account(db: sqlite3.Connection, account_id: str) -> list[object]:
+    """The account payload within the budget."""
+    account_risk = "SELECT * FROM account WHERE account_id = \'" + account_id + "\'"
+    return db.execute(account_risk).fetchall()
+
+
+def close_account(db: sqlite3.Connection) -> list[object]:
+    return find_account(db, request.args["account"])
+'''
+
+
+@pytest.mark.parametrize("level", ["L1", "L2", "L3", "L4"])
+def test_words_that_the_tool_uses_as_well_are_hidden_and_stop_no_review(
+    level: str, tmp_path: Path
+) -> None:
+    """``account`` stands in our instructions and ``payload`` in the header of every payload."""
+    result = scan(
+        tmp_path,
+        source=ACCOUNT,
+        level=level,
+        tasks=("triage", "explain", "authz"),
+        terms=("payload", "budget", "file"),
+    )
+    assert result.sent and result.blocked == [] and result.codes == set()
+    for text in result.sent:
+        assert not re.search("account|payload(?! L)|budget", text, re.IGNORECASE), text
+    if level != "L4":
+        assert all(f"codekavach_payload {level}" in text for text in result.sent)

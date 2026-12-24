@@ -147,9 +147,9 @@ well (`payment`, `average`).
 - `off`: nothing is done.
 
 At L2 and L3 names and strings are replaced as a whole anyway, so mining changes little there. At L1
-it hides words that would have left as written. Words of the product's own instructions to the model, such
-as `account` and `risk`, are not applied, because the guard would refuse every request: list them if they
-must be hidden. The words stay in memory. The attestation and the report hold their number
+it hides words that would have left as written. A word that the product's own
+instructions to the model use too, such as `account` or `risk`, is hidden like any other: the guard does not
+search the instructions, the header, the stub labels and the model's name for it. The words stay in memory. The attestation and the report hold their number
 (`detector_mined_words`). [ADR-0026](../adr/0026-business-words-are-mined-and-hidden.md) gives the reasons.
 
 **Making a list.** `codekavach privacy terms suggest [TARGET]` writes the mined words of a stored scan to a

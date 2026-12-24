@@ -58,6 +58,7 @@ because a stale automaton would pass a new original.
 import re
 import threading
 import time
+from bisect import bisect_right
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Sequence
 from typing import Final
@@ -65,6 +66,7 @@ from typing import Final
 from codekavach.config import Settings
 from codekavach.core.log import get_logger
 from codekavach.core.models import Language, PlaceholderKind, PrivacyLevel, RawCode, TrustTier
+from codekavach.privacy import route_map
 from codekavach.privacy.detect.base import TypedSpan
 from codekavach.privacy.detect.build import DetectorSet, build_detectors
 from codekavach.privacy.detect.mask import PLACEHOLDER_MASK_PATTERN, blank_own_placeholders
@@ -79,6 +81,7 @@ from codekavach.privacy.egress.guard import (
 )
 from codekavach.privacy.egress.models import EgressMeta, LeakHit
 from codekavach.privacy.egress.textview import forget, normalise, view_of
+from codekavach.privacy.ir import render as ir_render
 from codekavach.privacy.levels import LEVEL_PLANS
 from codekavach.privacy.pseudonymise.allowlist import (
     NoAllowlistError,
@@ -119,6 +122,9 @@ _TOOL_WORDS: Final = PAYLOAD_VOCABULARY | frozenset(
     for text in (header_text(language, PrivacyLevel.L3), elision_marker(language))
     for word in re.findall(r"[a-z_]{3,}", text)
 )
+_BYTE_WORD: Final = re.compile(rb"[A-Za-z0-9_$]+")
+_OWN_WORDS: Final = frozenset(normalise(word) for word in _TOOL_WORDS)
+_CLOSED_WORDS: Final = ir_render.CLOSED_WORDS | route_map.CLOSED_WORDS
 
 
 def _words(text: str) -> list[str]:
@@ -408,11 +414,41 @@ def _best(results: Iterable[tuple[int, int]]) -> tuple[int, int]:
 # --- domain terms -----------------------------------------------------------------------------
 
 
+def _not_ours(text: str, spans: list[TypedSpan], *, closed: bool) -> list[TypedSpan]:
+    """``spans`` without the terms inside a word that the tool itself wrote (``_TOOL_WORDS``)."""
+    if not spans:
+        return spans
+    data = text.encode("utf-8")
+    starts: list[int] = []
+    ends: list[int] = []
+    for match in _BYTE_WORD.finditer(data):
+        starts.append(match.start())
+        ends.append(match.end())
+
+    def ours(span: TypedSpan) -> bool:
+        at = bisect_right(starts, span.start_byte) - 1
+        if at < 0 or span.end_byte > ends[at]:
+            return False
+        run = data[starts[at] : ends[at]].decode("ascii")
+        if closed and run.rstrip("0123456789").strip("_") in _CLOSED_WORDS:
+            return True
+        whole = (span.start_byte, span.end_byte) == (starts[at], ends[at])
+        return not whole and (run in _OWN_WORDS or _TOKEN.fullmatch(run) is not None)
+
+    return [span for span in spans if not ours(span)]
+
+
 class DomainTermScanner:
     """Blocks a body that contains a domain term, matched as E08-03 matches it.
 
     The terms are ``privacy.domain_terms``. The words this scan mined and a term detector that a
     plugin adds run as well (``detectors``).
+
+    **The tool's own words.** A term that is only a part of a word the tool writes into a payload
+    (``payload`` in the header, ``budget`` in a stub label, ``file`` in ``file_3``) is not the
+    client's text there; a term that is the whole word is still a hit, as for ``OriginalMatcher``.
+    At L4 the payload is a table or a list of facts made of closed vocabularies only, so there a
+    whole word of them is not a hit either.
     """
 
     id = "domain_term"
@@ -466,6 +502,7 @@ class DomainTermScanner:
             for each in (*((detector,) if self._present(text) else ()), *self._others):
                 spans.extend(each.detect(RawCode(text), path=_PATH, language=Language.UNKNOWN))
             spans = [span for span in spans if span.kind is PlaceholderKind.TERM]
+            spans = _not_ours(text, spans, closed=meta.level is PrivacyLevel.L4)
             results.append((len(spans), min((s.start_byte for s in spans), default=-1)))
         count, first = _best(results)
         return _hit(self.id, "domain_term", count, first) if count else ()

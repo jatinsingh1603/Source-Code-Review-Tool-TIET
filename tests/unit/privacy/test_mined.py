@@ -17,7 +17,6 @@ from codekavach.privacy.mined import (
     applicable,
     mine_repository,
     own_names,
-    tool_words,
     vocabulary_literals,
 )
 from tests.support.kavachbank import FIXTURE_ROOT
@@ -69,7 +68,7 @@ def test_the_business_words_of_the_sample_are_among_the_fifty_best() -> None:
 def test_every_word_a_scan_can_hide_is_applied() -> None:
     applied = applicable(mined_from_the_sample())
     assert {"settlement", "payment", "bonus", "cheque"} <= applied
-    assert {"account", "accounts"}.isdisjoint(applied)  # words of our own instructions
+    assert {"account", "accounts", "risk"} <= applied  # although our own instructions use them
 
 
 def test_no_credential_alphabet_or_public_name_is_proposed() -> None:
@@ -111,10 +110,6 @@ def test_a_listed_term_is_not_mined_again() -> None:
     options = {"languages": {Language.PYTHON}, "own_names": ()}
     assert mine_repository({"a.py": table}, (), settings=Settings(), **options)  # type: ignore[arg-type]
     assert mine_repository({"a.py": table}, (), settings=settings, **options) == ()  # type: ignore[arg-type]
-
-
-def test_the_words_of_every_prompt_are_reserved() -> None:
-    assert {"accounts", "exposed", "candidate"} <= tool_words()
 
 
 def test_the_project_is_called_by_its_setting_or_its_directory(tmp_path: Path) -> None:

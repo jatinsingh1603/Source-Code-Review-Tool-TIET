@@ -57,6 +57,11 @@ _ROW: Final = re.compile(
     rf'"cited_lines":\[{_COUNT}\]\}}'
 )
 
+CLOSED_WORDS: Final = frozenset(
+    word.strip("_") for word in re.findall(r"[a-z_]{3,}", (_HEAD.pattern + _ROW.pattern).lower())
+)
+"""Every word of the table, in lower case; a stand-in (``route_3``) counts without its number."""
+
 
 class RouteMapError(ValueError):
     """The table does not have its closed shape; nothing is built or sent."""

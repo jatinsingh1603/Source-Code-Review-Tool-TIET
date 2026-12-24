@@ -12,6 +12,7 @@ vocabulary members, integers and API names only, so a grammar test can prove the
 import re
 from typing import Final
 
+from codekavach.core.models import Language
 from codekavach.privacy.ir.schema import AbstractionError, Fact, FactBundle, FactKind
 from codekavach.privacy.ir.vocab import (
     NUMERIC_ATTRIBUTES,
@@ -47,6 +48,17 @@ _POSITIONS: Final = frozenset(f"position={member.value}" for member in PositionF
 _FACT_ID: Final = re.compile(r"f\d{1,4}")
 _API: Final = re.compile(r"api=[A-Za-z_$][\w$]{0,63}(?:\.[A-Za-z_$][\w$]{0,63}){0,4}")
 _NUMBER: Final = re.compile(r"\d{1,2}")
+CLOSED_WORDS: Final = frozenset(
+    word
+    for text in (
+        *(HEADER, "candidate cwe none language truncated yes clamped api"),
+        *(language.value for language in Language),
+        *(_VALUES | _KINDS | _POSITIONS),
+        *NUMERIC_ATTRIBUTES,
+    )
+    for word in re.findall(r"[a-z_]+", text.lower())
+)
+"""Every word of the rendering except the names of public APIs, in lower case."""
 _CANDIDATE: Final = re.compile(
     r"candidate: (?:cwe-none|cwe-\d{1,5}(?:,cwe-\d{1,5})*) language=[a-z][a-z0-9_+-]{0,23}"
 )

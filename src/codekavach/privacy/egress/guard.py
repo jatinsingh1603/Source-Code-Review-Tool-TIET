@@ -317,15 +317,18 @@ ENVELOPE_WORDS = frozenset(
 )
 
 
-def mask_envelope_values(body: bytes, task: str | None) -> bytes:
+def mask_envelope_values(body: bytes, task: str | None, model: str | None = None) -> bytes:
     """``body`` with the adapter's own words (``ENVELOPE_WORDS``, the task's name) as ``"null"``.
 
     The counterpart of ``mask_envelope_keys`` for values: ``"type":"json_schema"`` would block
     every request of a project that has a variable called ``schema``. Only an unescaped
     ``:"word"`` is replaced, which inside JSON text can only be a whole value: a quote inside a
-    string value is escaped, so client text can never be masked by this.
+    string value is escaped, so client text can never be masked by this. ``model`` is the name of
+    the model from the settings: a project whose own word is in it (``ledger-llm``) sends it anyway.
     """
     words = set(ENVELOPE_WORDS)
+    if model is not None:
+        words.add(model)
     if task is not None:
         words |= {task, f"{task}_verdict"}
     names = "|".join(sorted(map(re.escape, words)))
@@ -415,7 +418,11 @@ class EgressGuard:
                 scanned = self.registry.ids
                 content = mask_static(body, static_text)
                 masked = mask_envelope_keys(body if content is None else content)
-                content = content if masked is None else mask_envelope_values(masked, meta.task)
+                content = (
+                    content
+                    if masked is None
+                    else mask_envelope_values(masked, meta.task, meta.model)
+                )
                 hits, errored = self._scan(body, meta, settings, vault, content)
                 code = self._block_code(hits, errored or not scanned)
             decision = self._decide(meta, settings, code, hits)
