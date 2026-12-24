@@ -1,0 +1,21 @@
+# OWASP Top 10 for Business Logic Abuse (incubator project): written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-bla-top10"
+title: "OWASP Top 10 for Business Logic Abuse (incubator project)"
+version: "2025"
+applies: "all"
+source: "owasp-bla-top10"
+files_sha256: "82180f22ae99198efa0ff7a0c4e8a8382d5f14c61b98dfc3ae6a37c7f690c99c"
+published_sha256: "848b2fb0c021e884c10b11561739116f5f8b3a484b42c7ad12d4112eb5e1359b"
+rows:
+  - {id: "BLA1:2025", title: "Action Limit Overrun (ALO)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/action-limit-overrun.html", cwe: [367]}
+  - {id: "BLA2:2025", title: "Concurrent workflow order bypass (CWOB)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/workflow-order-bypass.html", cwe: [367, 368]}
+  - {id: "BLA3:2025", title: "Object state manipulations (OSM)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/object-state-manipulations.html", cwe: [192, 681, 704, 843, 1287]}
+  - {id: "BLA4:2025", title: "Malicious Logic Loop (MLL)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/malicious-logic-loop.html", cwe: [511, 606, 674, 835]}
+  - {id: "BLA5:2025", title: "Artifact Lifetime Exploitation (ALE)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/artifact-lifetime-exploitation.html", derived: [294, 613, 672]}
+  - {id: "BLA6:2025", title: "Missing Transition Validation (MTV)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/missing-transition-validation.html", cwe: [288, 691, 841]}
+  - {id: "BLA7:2025", title: "Resource Quota Violation (RQV)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/resource-quota-violation.html", cwe: [400, 770, 799]}
+  - {id: "BLA8:2025", title: "Internal State Disclosure (ISD)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/internal-state-disclosure.html", cwe: [200, 203, 1230]}
+  - {id: "BLA9:2025", title: "Broken Access Control (BAC)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/broken-access-control.html", cwe: [284, 639, 732, 862, 863]}
+  - {id: "BLA10:2025", title: "Shadow Function Abuse (SFA)", url: "https://owasp.org/www-project-top-10-for-business-logic-abuse/docs/the-top-10/shadow-function-abuse.html", cwe: [288]}

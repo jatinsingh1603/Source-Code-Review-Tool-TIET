@@ -105,10 +105,13 @@ from codekavach.risk.rating import RatingEngine
 from codekavach.risk.severity import load_policy, policy_from_settings
 from codekavach.risk.taxonomy.loader import Editions, load_knowledge_base
 from codekavach.risk.taxonomy.mapper import EMPTY, Annotations, StandardsAnnotator
+from codekavach.risk.taxonomy.standards import CodeFacts
 
 _log = get_logger(__name__)
 
 RATE_FAILED: Final = "rate_failed"
+REACHED_KINDS: Final = frozenset({CandidateKind.VULNERABILITY, CandidateKind.HOTSPOT})
+"""The findings about what code does, rather than about a file, a package or a secret in it."""
 NATIVE_ENGINES: Final = "codekavach"
 """The engine names of this product start with it; every other engine is a third party's."""
 OFFLINE_KINDS: Final = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
@@ -436,6 +439,8 @@ class Rater:
         self.snapshot_date: date | None = None
         self._snapshot: ExploitSnapshot | None = None
         self.annotator = StandardsAnnotator(knowledge_base) if knowledge_base else None
+        self.android = False
+        """Whether the scanned project holds an Android manifest; the stage says so."""
         # Unmasked text read only for the context heuristics; kept apart from the evidence cache,
         # which holds secret-masked text, so a report never receives unmasked code from here.
         self.raw: dict[str, RawCode | None] = {}
@@ -473,9 +478,19 @@ class Rater:
         origin: CweOrigin = "model" if not candidate.cwe else "rule" if native else "engine"
         return settle(named, self._published, origin=origin)
 
-    def annotations(self, cwe: tuple[int, ...]) -> Annotations:
-        """The taxonomy fields of ``cwe`` (empty without a knowledge base)."""
-        return self.annotator.annotations(cwe) if self.annotator is not None else EMPTY
+    def annotations(
+        self, cwe: tuple[int, ...], candidate: Candidate, context: RatingContext
+    ) -> Annotations:
+        """The taxonomy fields of ``cwe`` in ``candidate`` (empty without a knowledge base)."""
+        if self.annotator is None:
+            return EMPTY
+        facts = CodeFacts.of(
+            candidate.locations[0].path,
+            candidate.language.value,
+            network=candidate.kind in REACHED_KINDS and context.entry_point == "network",
+            android=self.android,
+        )
+        return self.annotator.annotations(cwe, facts)
 
 
 def _source(root: Path, path: str, cache: dict[str, RawCode | None]) -> RawCode | None:
@@ -500,7 +515,7 @@ def _context(
 
     def file_text(path: str) -> str | None:
         source = _source(ctx.source_root, path, rater.raw)
-        return None if source is None else str(source)
+        return None if source is None else source.expose()
 
     def read_line(path: str, line: int) -> str | None:
         text = file_text(path)
@@ -618,7 +633,7 @@ def build_finding(
     )
     severity = rating.severity
     emit_v31 = ctx.config.risk.cvss.emit_v31
-    notes = rater.annotations(cwe)
+    notes = rater.annotations(cwe, candidate, context)
     review = _review_ref(usable, check, steered=steered) if usable is not None else None
     impact_narrative = (usable.impact if usable else "") or (
         f"CVSS v4.0 {rating.cvss4_score} ({rating.nomenclature}); "
@@ -826,6 +841,10 @@ class RateStage:
         decisions = _decisions(ctx)
         cache: dict[str, RawCode | None] = {}
         rater = Rater(ctx.config)
+        files = (
+            ctx.artefacts.get_list(keys.FILES, SourceFile) if ctx.artefacts.has(keys.FILES) else []
+        )
+        rater.android = any(file.path.endswith("AndroidManifest.xml") for file in files)
         findings: list[Finding] = []
         for candidate in candidates:
             ctx.check_cancelled()
@@ -844,9 +863,6 @@ class RateStage:
                     )
                 )
         findings.sort(key=Finding.sort_key)
-        files = (
-            ctx.artefacts.get_list(keys.FILES, SourceFile) if ctx.artefacts.has(keys.FILES) else []
-        )
         rounds, expansions = _context_figures(ctx)
         taint = _taint_coverage(ctx)
         without_rules, without_taint = _uncovered(ctx, files)

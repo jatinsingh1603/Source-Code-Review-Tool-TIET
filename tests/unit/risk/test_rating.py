@@ -280,6 +280,22 @@ def test_configuration_weaknesses_get_advice_about_themselves(cwe: int, word: st
     assert "HttpOnly" not in notes.remediation and "Argon2id" not in notes.remediation
 
 
+def test_the_stage_sees_the_login_in_front_of_a_finding(tmp_path: Path) -> None:
+    source = tmp_path / SAMPLE_PATH
+    source.parent.mkdir(parents=True)
+    vectors = []
+    for guard in ("@login_required\n", "@cached\n"):
+        handler = f"from flask import request\n{guard}def handler():\n"
+        blank = "\n" * (SAMPLE_LINE - 4)
+        source.write_text(blank + handler + "    run()\n" * 5, encoding="utf-8")
+        store = InMemoryArtefactStore()
+        store.put(keys.CANDIDATES, [make_candidate(taint_path=None)])
+        RateStage().run(make_run_context(store=store, project_root=tmp_path).for_stage("rate"))
+        (finding,) = store.get_list(keys.FINDINGS, Finding)
+        vectors.append(Cvss4Vector.parse(finding.cvss4_vector or "").get("PR"))
+    assert vectors == ["L", "N"], "the guard was read from the redacted text of the file"
+
+
 def test_the_stage_populates_every_rating_field(tmp_path: Path) -> None:
     source = tmp_path / SAMPLE_PATH
     source.parent.mkdir(parents=True)

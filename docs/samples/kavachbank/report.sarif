@@ -881,36 +881,36 @@
               ]
             },
             {
-              "id": "taint.http_param.http",
-              "name": "ServerSideRequestForgery",
+              "id": "taint.http_param.path",
+              "name": "PathTraversal",
               "shortDescription": {
-                "text": "Data from a request parameter reaches an outbound request (fetch)"
+                "text": "Data from a request parameter reaches a file path (fs.createReadStream)"
               },
-              "helpUri": "https://cwe.mitre.org/data/definitions/918.html",
+              "helpUri": "https://cwe.mitre.org/data/definitions/22.html",
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
                 "tags": [
-                  "CWE-918",
+                  "CWE-22",
                   "OWASP-A01:2025",
                   "security"
                 ],
-                "security-severity": "7.8",
+                "security-severity": "8.7",
                 "precision": "high"
               },
               "fullDescription": {
-                "text": "Data from a request parameter reaches an outbound request (fetch). The server issues an outbound request to a URL that the caller chooses, without restricting the destination."
+                "text": "Data from a request parameter reaches a file path (fs.createReadStream). A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory."
               },
               "help": {
-                "text": "Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.\n\nRoute outbound calls through an egress proxy with an allow-list, and enforce IMDSv2 or the equivalent metadata protection on cloud hosts.",
-                "markdown": "**Fix now.** Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.\n\n**Prevent recurrence.** Route outbound calls through an egress proxy with an allow-list, and enforce IMDSv2 or the equivalent metadata protection on cloud hosts."
+                "text": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\nCentralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs.",
+                "markdown": "**Fix now.** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\n**Prevent recurrence.** Centralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs."
               },
               "relationships": [
                 {
                   "target": {
-                    "id": "CWE-918",
-                    "index": 31,
+                    "id": "CWE-22",
+                    "index": 1,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1049,48 +1049,6 @@
               ]
             },
             {
-              "id": "authz.object_without_owner_check",
-              "name": "AuthorisationBypassThroughUserControlledKeyIdor",
-              "shortDescription": {
-                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
-              },
-              "helpUri": "https://cwe.mitre.org/data/definitions/639.html",
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "properties": {
-                "tags": [
-                  "CWE-639",
-                  "OWASP-A01:2025",
-                  "security"
-                ],
-                "security-severity": "8.6",
-                "precision": "medium"
-              },
-              "fullDescription": {
-                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record."
-              },
-              "help": {
-                "text": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\nEnforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
-                "markdown": "**Fix now.** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\n**Prevent recurrence.** Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint."
-              },
-              "relationships": [
-                {
-                  "target": {
-                    "id": "CWE-639",
-                    "index": 24,
-                    "toolComponent": {
-                      "name": "CWE",
-                      "index": 0
-                    }
-                  },
-                  "kinds": [
-                    "superset"
-                  ]
-                }
-              ]
-            },
-            {
               "id": "authz.unguarded_sibling",
               "name": "MissingAuthorisation",
               "shortDescription": {
@@ -1133,36 +1091,78 @@
               ]
             },
             {
-              "id": "taint.http_param.path",
-              "name": "PathTraversal",
+              "id": "taint.http_param.http",
+              "name": "ServerSideRequestForgery",
               "shortDescription": {
-                "text": "Data from a request parameter reaches a file path (fs.createReadStream)"
+                "text": "Data from a request parameter reaches an outbound request (fetch)"
               },
-              "helpUri": "https://cwe.mitre.org/data/definitions/22.html",
+              "helpUri": "https://cwe.mitre.org/data/definitions/918.html",
               "defaultConfiguration": {
                 "level": "error"
               },
               "properties": {
                 "tags": [
-                  "CWE-22",
+                  "CWE-918",
                   "OWASP-A01:2025",
                   "security"
                 ],
-                "security-severity": "8.7",
+                "security-severity": "7.8",
                 "precision": "medium"
               },
               "fullDescription": {
-                "text": "Data from a request parameter reaches a file path (fs.createReadStream). A file-system path is built from data an external party controls without checking that the resolved path stays inside the intended directory."
+                "text": "Data from a request parameter reaches an outbound request (fetch). The server issues an outbound request to a URL that the caller chooses, without restricting the destination."
               },
               "help": {
-                "text": "Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\nCentralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs.",
-                "markdown": "**Fix now.** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.\n\n**Prevent recurrence.** Centralise file access behind a storage service that enforces containment, and run the process with a file-system view restricted to the data it needs."
+                "text": "Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.\n\nRoute outbound calls through an egress proxy with an allow-list, and enforce IMDSv2 or the equivalent metadata protection on cloud hosts.",
+                "markdown": "**Fix now.** Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.\n\n**Prevent recurrence.** Route outbound calls through an egress proxy with an allow-list, and enforce IMDSv2 or the equivalent metadata protection on cloud hosts."
               },
               "relationships": [
                 {
                   "target": {
-                    "id": "CWE-22",
-                    "index": 1,
+                    "id": "CWE-918",
+                    "index": 31,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "superset"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "authz.object_without_owner_check",
+              "name": "AuthorisationBypassThroughUserControlledKeyIdor",
+              "shortDescription": {
+                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/639.html",
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "CWE-639",
+                  "OWASP-A01:2025",
+                  "security"
+                ],
+                "security-severity": "8.6",
+                "precision": "low"
+              },
+              "fullDescription": {
+                "text": "A record is looked up by an identifier from the request, and nothing compares its owner with the caller. A record is retrieved by an identifier supplied by the caller without verifying that the caller is entitled to that record."
+              },
+              "help": {
+                "text": "Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\nEnforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint.",
+                "markdown": "**Fix now.** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.\n\n**Prevent recurrence.** Enforce object-level authorisation in a shared data-access layer and add negative authorisation tests for every resource endpoint."
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "CWE-639",
+                    "index": 24,
                     "toolComponent": {
                       "name": "CWE",
                       "index": 0
@@ -1942,6 +1942,25 @@
           ]
         }
       },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": [
+            {
+              "level": "warning",
+              "message": {
+                "text": "Some candidates were not reviewed by the model: no code slice to send (a secret or a dependency) (17); verify failed (23). They are still reported with their deterministic rating."
+              }
+            },
+            {
+              "level": "warning",
+              "message": {
+                "text": "Files and directories left out of the scan by choice: 1 excluded by scan.include, scan.exclude or as CodeKavach output."
+              }
+            }
+          ]
+        }
+      ],
       "taxonomies": [
         {
           "name": "CWE",
@@ -2184,7 +2203,7 @@
         }
       ],
       "automationDetails": {
-        "id": "codekavach/scan_01MAMN2ZRAFS4FQJYXRTQHQ183/"
+        "id": "codekavach/scan_01MAMVDAQ1FBZHEDJGY68N5TPT/"
       },
       "originalUriBaseIds": {
         "%SRCROOT%": {
@@ -4050,56 +4069,56 @@
           ]
         },
         {
-          "ruleId": "taint.http_param.http",
+          "ruleId": "taint.http_param.path",
           "ruleIndex": 20,
           "level": "error",
           "message": {
-            "text": "CK-2026-024: Data from a request parameter reaches an outbound request (fetch)"
+            "text": "CK-2026-024: Data from a request parameter reaches a file path (fs.createReadStream)"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "services/web/payments.js",
+                  "uri": "services/web/exporter.js",
                   "uriBaseId": "%SRCROOT%"
                 },
                 "region": {
-                  "startLine": 18,
-                  "endLine": 18,
+                  "startLine": 9,
+                  "endLine": 9,
                   "snippet": {
-                    "text": "  const response = await fetch(callbackUrl);\n"
+                    "text": "  fs.createReadStream(file).pipe(res);\n"
                   }
                 }
               },
               "logicalLocations": [
                 {
-                  "name": "fetchSettlementStatus",
+                  "name": "exportStatement",
                   "kind": "function"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:7fc708fccd8cf3d7f7f964dbb503e63a",
+            "codekavachFingerprint/v1": "ckfp1:8de48653d65d3e5631c019cbd733ba1b",
             "codekavachReportId/v1": "CK-2026-024"
           },
           "properties": {
             "report_id": "CK-2026-024",
             "severity": "high",
-            "security-severity": "7.8",
+            "security-severity": "8.7",
             "confidence": "high",
             "status": "open",
-            "likelihood": 4,
+            "likelihood": 5,
             "impact": 4,
-            "risk_score": 16,
+            "risk_score": 20,
             "detected_by": [
-              "codekavach-taint:taint.http_param.http"
+              "codekavach-taint:taint.http_param.path"
             ],
             "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:H/SI:L/SA:N",
-            "cvss4_score": 7.8,
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.7,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
             "llm_is_vulnerable": true,
@@ -4110,8 +4129,8 @@
           },
           "taxa": [
             {
-              "id": "CWE-918",
-              "index": 31,
+              "id": "CWE-22",
+              "index": 1,
               "toolComponent": {
                 "name": "CWE",
                 "index": 0
@@ -4135,15 +4154,15 @@
                       "location": {
                         "physicalLocation": {
                           "artifactLocation": {
-                            "uri": "services/web/routes.js",
+                            "uri": "services/web/exporter.js",
                             "uriBaseId": "%SRCROOT%"
                           },
                           "region": {
-                            "startLine": 24
+                            "startLine": 8
                           }
                         },
                         "message": {
-                          "text": "source: source req.query.callback; from the route handler at line 23"
+                          "text": "source: source req.query.file; from the route handler at line 7"
                         }
                       },
                       "nestingLevel": 0,
@@ -4153,33 +4172,15 @@
                       "location": {
                         "physicalLocation": {
                           "artifactLocation": {
-                            "uri": "services/web/routes.js",
+                            "uri": "services/web/exporter.js",
                             "uriBaseId": "%SRCROOT%"
                           },
                           "region": {
-                            "startLine": 24
+                            "startLine": 9
                           }
                         },
                         "message": {
-                          "text": "propagator: call fetchSettlementStatus arg 0"
-                        }
-                      },
-                      "nestingLevel": 0,
-                      "importance": "unimportant"
-                    },
-                    {
-                      "location": {
-                        "physicalLocation": {
-                          "artifactLocation": {
-                            "uri": "services/web/payments.js",
-                            "uriBaseId": "%SRCROOT%"
-                          },
-                          "region": {
-                            "startLine": 18
-                          }
-                        },
-                        "message": {
-                          "text": "sink: fetch arg 0"
+                          "text": "sink: fs.createReadStream arg 0"
                         }
                       },
                       "nestingLevel": 0,
@@ -4411,83 +4412,11 @@
           ]
         },
         {
-          "ruleId": "authz.object_without_owner_check",
+          "ruleId": "authz.unguarded_sibling",
           "ruleIndex": 24,
           "level": "error",
           "message": {
-            "text": "CK-2026-028: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/api/handlers.py",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 34,
-                  "endLine": 34,
-                  "snippet": {
-                    "text": "    statement = accounts.get_statement(conn, account_id)\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
-            "codekavachReportId/v1": "CK-2026-028"
-          },
-          "properties": {
-            "report_id": "CK-2026-028",
-            "severity": "high",
-            "security-severity": "8.6",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-authz:authz.object_without_owner_check"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.6,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_injection_suspected": false,
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
-          },
-          "taxa": [
-            {
-              "id": "CWE-639",
-              "index": 24,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2025",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 25,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-029: Nothing checks who is calling this route, although most routes registered with it have such a check."
+            "text": "CK-2026-028: Nothing checks who is calling this route, although most routes registered with it have such a check."
           },
           "locations": [
             {
@@ -4508,10 +4437,10 @@
           ],
           "partialFingerprints": {
             "codekavachFingerprint/v1": "ckfp1:f2a4c963e727e19f991a9aa360f2272e",
-            "codekavachReportId/v1": "CK-2026-029"
+            "codekavachReportId/v1": "CK-2026-028"
           },
           "properties": {
-            "report_id": "CK-2026-029",
+            "report_id": "CK-2026-028",
             "severity": "high",
             "security-severity": "8.6",
             "confidence": "medium",
@@ -4555,128 +4484,56 @@
           ]
         },
         {
-          "ruleId": "authz.object_without_owner_check",
-          "ruleIndex": 24,
+          "ruleId": "taint.http_param.http",
+          "ruleIndex": 25,
           "level": "error",
           "message": {
-            "text": "CK-2026-030: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+            "text": "CK-2026-029: Data from a request parameter reaches an outbound request (fetch)"
           },
           "locations": [
             {
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": "services/api/handlers.py",
+                  "uri": "services/web/payments.js",
                   "uriBaseId": "%SRCROOT%"
                 },
                 "region": {
-                  "startLine": 99,
-                  "endLine": 99,
+                  "startLine": 18,
+                  "endLine": 18,
                   "snippet": {
-                    "text": "    return jsonify(accounts.find_premium_account(conn, account_id))\n"
-                  }
-                }
-              }
-            }
-          ],
-          "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:1d0e8ed0fdd033c1cefa445d83209748",
-            "codekavachReportId/v1": "CK-2026-030"
-          },
-          "properties": {
-            "report_id": "CK-2026-030",
-            "severity": "high",
-            "security-severity": "8.6",
-            "confidence": "medium",
-            "status": "open",
-            "likelihood": 4,
-            "impact": 4,
-            "risk_score": 16,
-            "detected_by": [
-              "codekavach-authz:authz.object_without_owner_check"
-            ],
-            "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.6,
-            "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
-            "llm_provider": "mock",
-            "llm_model": "mock-1",
-            "llm_is_vulnerable": true,
-            "llm_verdict": "Confirmed vulnerable",
-            "llm_injection_suspected": false,
-            "llm_rationale": "not_checked",
-            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
-          },
-          "taxa": [
-            {
-              "id": "CWE-639",
-              "index": 24,
-              "toolComponent": {
-                "name": "CWE",
-                "index": 0
-              }
-            },
-            {
-              "id": "A01:2025",
-              "index": 0,
-              "toolComponent": {
-                "name": "OWASP Top 10",
-                "index": 1
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "taint.http_param.path",
-          "ruleIndex": 26,
-          "level": "error",
-          "message": {
-            "text": "CK-2026-031: Data from a request parameter reaches a file path (fs.createReadStream)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "services/web/exporter.js",
-                  "uriBaseId": "%SRCROOT%"
-                },
-                "region": {
-                  "startLine": 9,
-                  "endLine": 9,
-                  "snippet": {
-                    "text": "  fs.createReadStream(file).pipe(res);\n"
+                    "text": "  const response = await fetch(callbackUrl);\n"
                   }
                 }
               },
               "logicalLocations": [
                 {
-                  "name": "exportStatement",
+                  "name": "fetchSettlementStatus",
                   "kind": "function"
                 }
               ]
             }
           ],
           "partialFingerprints": {
-            "codekavachFingerprint/v1": "ckfp1:8de48653d65d3e5631c019cbd733ba1b",
-            "codekavachReportId/v1": "CK-2026-031"
+            "codekavachFingerprint/v1": "ckfp1:7fc708fccd8cf3d7f7f964dbb503e63a",
+            "codekavachReportId/v1": "CK-2026-029"
           },
           "properties": {
-            "report_id": "CK-2026-031",
+            "report_id": "CK-2026-029",
             "severity": "high",
-            "security-severity": "8.7",
+            "security-severity": "7.8",
             "confidence": "medium",
             "status": "open",
-            "likelihood": 5,
+            "likelihood": 4,
             "impact": 4,
-            "risk_score": 20,
+            "risk_score": 16,
             "detected_by": [
-              "codekavach-taint:taint.http_param.path"
+              "codekavach-taint:taint.http_param.http"
             ],
             "privacy_level": "L3",
-            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N",
-            "cvss4_score": 8.7,
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:L/VI:L/VA:N/SC:H/SI:L/SA:N",
+            "cvss4_score": 7.8,
             "cvss4_nomenclature": "CVSS-B",
-            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:N/A:N",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:L/I:L/A:N",
             "llm_provider": "mock",
             "llm_model": "mock-1",
             "llm_is_vulnerable": true,
@@ -4688,8 +4545,8 @@
           },
           "taxa": [
             {
-              "id": "CWE-22",
-              "index": 1,
+              "id": "CWE-918",
+              "index": 31,
               "toolComponent": {
                 "name": "CWE",
                 "index": 0
@@ -4713,15 +4570,15 @@
                       "location": {
                         "physicalLocation": {
                           "artifactLocation": {
-                            "uri": "services/web/exporter.js",
+                            "uri": "services/web/routes.js",
                             "uriBaseId": "%SRCROOT%"
                           },
                           "region": {
-                            "startLine": 8
+                            "startLine": 24
                           }
                         },
                         "message": {
-                          "text": "source: source req.query.file; from the route handler at line 7"
+                          "text": "source: source req.query.callback; from the route handler at line 23"
                         }
                       },
                       "nestingLevel": 0,
@@ -4731,15 +4588,33 @@
                       "location": {
                         "physicalLocation": {
                           "artifactLocation": {
-                            "uri": "services/web/exporter.js",
+                            "uri": "services/web/routes.js",
                             "uriBaseId": "%SRCROOT%"
                           },
                           "region": {
-                            "startLine": 9
+                            "startLine": 24
                           }
                         },
                         "message": {
-                          "text": "sink: fs.createReadStream arg 0"
+                          "text": "propagator: call fetchSettlementStatus arg 0"
+                        }
+                      },
+                      "nestingLevel": 0,
+                      "importance": "unimportant"
+                    },
+                    {
+                      "location": {
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "services/web/payments.js",
+                            "uriBaseId": "%SRCROOT%"
+                          },
+                          "region": {
+                            "startLine": 18
+                          }
+                        },
+                        "message": {
+                          "text": "sink: fetch arg 0"
                         }
                       },
                       "nestingLevel": 0,
@@ -4748,6 +4623,151 @@
                   ]
                 }
               ]
+            }
+          ]
+        },
+        {
+          "ruleId": "authz.object_without_owner_check",
+          "ruleIndex": 26,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-030: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/handlers.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 34,
+                  "endLine": 34,
+                  "snippet": {
+                    "text": "    statement = accounts.get_statement(conn, account_id)\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:91493baaed80422dd3f89c2fffe27d6b",
+            "codekavachReportId/v1": "CK-2026-030"
+          },
+          "properties": {
+            "report_id": "CK-2026-030",
+            "severity": "high",
+            "security-severity": "8.6",
+            "confidence": "low",
+            "status": "open",
+            "likelihood": 3,
+            "impact": 4,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-authz:authz.object_without_owner_check"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.6,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": true,
+            "llm_verdict": "Confirmed vulnerable",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
+            "llm_rationale": "not_checked",
+            "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
+          },
+          "taxa": [
+            {
+              "id": "CWE-639",
+              "index": 24,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "authz.object_without_owner_check",
+          "ruleIndex": 26,
+          "level": "error",
+          "message": {
+            "text": "CK-2026-031: A record is looked up by an identifier from the request, and nothing compares its owner with the caller."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "services/api/handlers.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 99,
+                  "endLine": 99,
+                  "snippet": {
+                    "text": "    return jsonify(accounts.find_premium_account(conn, account_id))\n"
+                  }
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "codekavachFingerprint/v1": "ckfp1:1d0e8ed0fdd033c1cefa445d83209748",
+            "codekavachReportId/v1": "CK-2026-031"
+          },
+          "properties": {
+            "report_id": "CK-2026-031",
+            "severity": "high",
+            "security-severity": "8.6",
+            "confidence": "low",
+            "status": "open",
+            "likelihood": 3,
+            "impact": 4,
+            "risk_score": 12,
+            "detected_by": [
+              "codekavach-authz:authz.object_without_owner_check"
+            ],
+            "privacy_level": "L3",
+            "cvss4_vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:H/VA:N/SC:N/SI:N/SA:N",
+            "cvss4_score": 8.6,
+            "cvss4_nomenclature": "CVSS-B",
+            "cvss31_vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:H/A:N",
+            "llm_provider": "mock",
+            "llm_model": "mock-1",
+            "llm_is_vulnerable": null,
+            "llm_verdict": "Undecided, needs human review",
+            "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it",
+            "llm_rationale": "not_checked"
+          },
+          "taxa": [
+            {
+              "id": "CWE-639",
+              "index": 24,
+              "toolComponent": {
+                "name": "CWE",
+                "index": 0
+              }
+            },
+            {
+              "id": "A01:2025",
+              "index": 0,
+              "toolComponent": {
+                "name": "OWASP Top 10",
+                "index": 1
+              }
             }
           ]
         },
@@ -6313,7 +6333,7 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 25,
+          "ruleIndex": 24,
           "level": "warning",
           "message": {
             "text": "CK-2026-051: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6361,6 +6381,7 @@
             "llm_is_vulnerable": true,
             "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
             "llm_rationale": "not_checked",
             "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
@@ -6385,7 +6406,7 @@
         },
         {
           "ruleId": "authz.unguarded_sibling",
-          "ruleIndex": 25,
+          "ruleIndex": 24,
           "level": "warning",
           "message": {
             "text": "CK-2026-052: Nothing checks who is calling this route, although most routes registered with it have such a check."
@@ -6433,6 +6454,7 @@
             "llm_is_vulnerable": true,
             "llm_verdict": "Confirmed vulnerable",
             "llm_injection_suspected": false,
+            "llm_votes": "2 of 2 runs: vulnerable; a second look from the other side agreed",
             "llm_rationale": "not_checked",
             "llm_example_check": "could not be checked: the engine that reported the finding cannot run on a piece of code"
           },
@@ -6873,8 +6895,8 @@
         }
       ],
       "properties": {
-        "report_id": "CK-RPT-2026-RTQHQ183",
-        "scan_id": "scan_01MAMN2ZRAFS4FQJYXRTQHQ183",
+        "report_id": "CK-RPT-2026-Y68N5TPT",
+        "scan_id": "scan_01MAMVDAQ1FBZHEDJGY68N5TPT",
         "scan_reference": null,
         "truncated": false,
         "limitations": []

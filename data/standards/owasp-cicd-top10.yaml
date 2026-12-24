@@ -1,0 +1,21 @@
+# OWASP Top 10 CI/CD Security Risks: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-cicd-top10"
+title: "OWASP Top 10 CI/CD Security Risks"
+version: "2022"
+applies: "pipeline"
+source: "owasp-cicd-top10"
+files_sha256: "fff38ba6340c08e3c6dd30eae114d13e5d34e0a120ad5f7406ab848d783868b7"
+published_sha256: "300769a926dce019c4f9bafee6703a854cecdb1d2b3de6dcebf851e4ce940ab7"
+rows:
+  - {id: "CICD-SEC-1", title: "Insufficient Flow Control Mechanisms", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-01-Insufficient-Flow-Control-Mechanisms"}
+  - {id: "CICD-SEC-2", title: "Inadequate Identity and Access Management", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-02-Inadequate-Identity-And-Access-Management"}
+  - {id: "CICD-SEC-3", title: "Dependency Chain Abuse", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse", derived: [427, 494, 829, 1104, 1357, 1395]}
+  - {id: "CICD-SEC-4", title: "Poisoned Pipeline Execution (PPE)", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-04-Poisoned-Pipeline-Execution", derived: [74, 77, 78, 94, 95]}
+  - {id: "CICD-SEC-5", title: "Insufficient PBAC (Pipeline-Based Access Controls)", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-05-Insufficient-PBAC", derived: [250, 266, 269, 272, 276, 732]}
+  - {id: "CICD-SEC-6", title: "Insufficient Credential Hygiene", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-06-Insufficient-Credential-Hygiene", derived: [200, 256, 259, 312, 321, 522, 532, 538, 798]}
+  - {id: "CICD-SEC-7", title: "Insecure System Configuration", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-07-Insecure-System-Configuration", derived: [1188]}
+  - {id: "CICD-SEC-8", title: "Ungoverned Usage of 3rd Party Services", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-08-Ungoverned-Usage-of-3rd-Party-Services"}
+  - {id: "CICD-SEC-9", title: "Improper Artifact Integrity Validation", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-09-Improper-Artifact-Integrity-Validation", derived: [345, 347, 353, 354]}
+  - {id: "CICD-SEC-10", title: "Insufficient Logging and Visibility", url: "https://owasp.org/www-project-top-10-ci-cd-security-risks/CICD-SEC-10-Insufficient-Logging-And-Visibility", derived: [223, 778]}

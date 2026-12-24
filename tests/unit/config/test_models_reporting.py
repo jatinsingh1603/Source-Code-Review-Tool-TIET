@@ -69,7 +69,7 @@ def test_enum_member_names_follow_values() -> None:
         {"formats": []},
         {"formats": ""},
         {"formats": ["png"]},
-        {"compliance": ["gdpr"]},
+        {"compliance": ["hipaa"]},
         {"snippet_context_lines": 21},
         {"snippet_context_lines": -1},
         {"logo": "cover.jpg"},
@@ -82,7 +82,7 @@ def test_enum_member_names_follow_values() -> None:
         {"formats": ["annex"]},
         {"formats": ["delta"]},
         {"docx": {"template": "client.dotm"}},
-        {"annex": {"frameworks": ["gdpr"]}},
+        {"annex": {"frameworks": ["hipaa"]}},
         {"delta": {"previous_scan": ""}},
     ],
 )

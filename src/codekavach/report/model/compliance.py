@@ -23,7 +23,7 @@ from codekavach.risk.taxonomy.loader import (
     KnowledgeBase,
     load_knowledge_base,
 )
-from codekavach.risk.taxonomy.mapper import StandardsAnnotator
+from codekavach.risk.taxonomy.mapper import CATEGORY_SCHEME, StandardsAnnotator
 
 DEFAULT_FRAMEWORKS: Final = ("owasp-top10", "cwe-top25", "pci-dss", "iso27001", "nist-ssdf")
 """The default of ``reporting.compliance``, used when the caller names no frameworks."""
@@ -93,6 +93,12 @@ def shown_clauses(
         )
         shown.setdefault((ref.scheme, clause.clause or title or ""), clause)
     return tuple(shown.values())
+
+
+def standard_schemes() -> frozenset[str]:
+    """The lists of weaknesses a report can print with a finding beside the compliance clauses."""
+    base = load_knowledge_base()
+    return frozenset() if base is None else frozenset({*base.standards, CATEGORY_SCHEME})
 
 
 def compliance_refs(finding: Finding) -> tuple[TaxonomyRef, ...]:

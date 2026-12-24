@@ -1,16 +1,16 @@
 {
   "schema": "codekavach.report-manifest/v2",
-  "report_id": "CK-RPT-2026-RTQHQ183",
-  "scan_id": "scan_01MAMN2ZRAFS4FQJYXRTQHQ183",
+  "report_id": "CK-RPT-2026-Y68N5TPT",
+  "scan_id": "scan_01MAMVDAQ1FBZHEDJGY68N5TPT",
   "scan_reference": null,
   "project": "KavachBank",
   "classification": "Confidential",
   "repository_commit": null,
   "repository_dirty": null,
-  "generated_at": "2026-12-24T18:31:47.368063Z",
+  "generated_at": "2026-12-24T20:22:24.633889Z",
   "generator": "codekavach",
   "generator_version": "0.1.0.dev0",
-  "config_hash": "7a9acef7f5c2b41d28f8bd64cb1d6c862b049f3b9d028220d7b3dbc3291c1625",
+  "config_hash": "cad894bc1064be94ce62961e0833693600c7ab48ec6b18ac9e4ac9d05ee41371",
   "privacy_level": "L3",
   "model_identifier": "mock/mock-1",
   "rule_pack_versions": [
@@ -61,62 +61,62 @@
       "4452d991583f4884c77897983163db665d70ba7d917bcdfbc34121d763c0388c"
     ]
   ],
-  "ledger_head_hash": "d21dbc6de3f0920b32894a4fb0224b408d908ffe2866fe8f379dc88a226318d0",
-  "document_content_hash": "0158bb558d78d56a7511a6c96d2d5c47cb879e16f19822aa9fb042c88a18def9",
+  "ledger_head_hash": "85b5f1518ee239fe371dfc981805400a56646c4f717cd14d23fa8f8cb6aed6ca",
+  "document_content_hash": "027ce2203d31cf7e09ad7a391692fa8b740187d550e6892c4e39921d6a8570dd",
   "files": [
     {
       "file": "report.compliance.html",
       "format": "compliance",
       "size_bytes": 68133,
-      "sha256": "986535430c5325e898bcc915cf21dfb0ab7262a95475b589b9a717bc8ded5933"
+      "sha256": "0cfa5c7256eb1803c6310b33e3f12299026b1827065a04df22bc9d9bc3e295a6"
     },
     {
       "file": "report.csv",
       "format": "csv",
-      "size_bytes": 60932,
-      "sha256": "d5ade9f63973ea1a6b086512a4767707478d29650a6a95ed7ec77db1166ceebe"
+      "size_bytes": 60926,
+      "sha256": "05a07c2bd77deea8bb652f8593854b47ac12a66e02cb1b2498cc4f6285c866ab"
     },
     {
       "file": "report.docx",
       "format": "docx",
-      "size_bytes": 107444,
-      "sha256": "c40d163b57e32946bb27d208a4347473e50ff3baee04c00e357ab09433531da9"
+      "size_bytes": 107231,
+      "sha256": "cbc37d6c61eb6a9859335b34487d6b409a6d7732bc894110a1a45edbde29ee68"
     },
     {
       "file": "report.html",
       "format": "html",
-      "size_bytes": 574708,
-      "sha256": "1b16267ec7a16f58a94c57f38a938494d3fb5a7ab556882919c4e43790ec53e2"
+      "size_bytes": 575251,
+      "sha256": "3b045dccaa201825480f0e5d6e32e0a2ab5f5fa6051f0cbe152f476a1f529384"
     },
     {
       "file": "report.json",
       "format": "json",
-      "size_bytes": 564278,
-      "sha256": "8d0e1f7c3e3df1a2f9df77b8a3a2de13efa526e23e4d284b72ca239ef6d7f25c"
+      "size_bytes": 566694,
+      "sha256": "b0ee4bb5093f7590616b74b03ac47926480d5813d6ae35b2729d65ea4ac7f186"
     },
     {
       "file": "report.md",
       "format": "markdown",
-      "size_bytes": 53486,
-      "sha256": "29c2383aa7c61fdddf630c40336c13911aecbebab8e998e57df1b780031ebefd"
+      "size_bytes": 54208,
+      "sha256": "affe15c5f3ef9f07e75d5d42ca82edb75187384ff9c97b602ac94230b597467f"
     },
     {
       "file": "report.pdf",
       "format": "pdf",
-      "size_bytes": 1854961,
-      "sha256": "5c1da731a2a5ba384d61658be4fecb5f715ed89d0fdac5f0d4b87396f0979d49"
+      "size_bytes": 1855510,
+      "sha256": "548cd991f11e39c27e799e9e59ca64486d08dd316d23beac54bfde2dec2c448c"
     },
     {
       "file": "report.sarif",
       "format": "sarif",
-      "size_bytes": 255678,
-      "sha256": "6759dc8ad048e42af1d0a4bab16329c41c3e519e66258810f87bae6e9369cabe"
+      "size_bytes": 256672,
+      "sha256": "5730f3093bd45194fe1a326206dcaccfd0aeb367ad4b7c41f47246f28d23012e"
     },
     {
       "file": "report.xlsx",
       "format": "xlsx",
-      "size_bytes": 37949,
-      "sha256": "f0ac27f29129ad65c9d9b7d1216b9dc4f1bcbe9a51fb76213bd8b1f028623412"
+      "size_bytes": 39399,
+      "sha256": "facacbc89c85a16c529249e10fb003b184699c8251c4baed6afcfd891c6c3869"
     }
   ],
   "failed": []

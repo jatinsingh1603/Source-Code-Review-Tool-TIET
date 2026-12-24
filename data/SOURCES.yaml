@@ -140,6 +140,139 @@ sources:
     publisher: the providers named in the table
     url: https://github.com/jatinsingh1603/Source-Code-Review-Tool-TIET/blob/main/RESOURCE.md
     used_for: retention days, training use and zero-retention programmes in data/llm/providers.yaml (summarised, not quoted)
+  owasp-api-top10:
+    title: "OWASP API Security Top 10 2023"
+    publisher: "OWASP Foundation"
+    version: "2023 (English edition, commit 33cea37 of 2026-09-21)"
+    url: "https://github.com/OWASP/API-Security/tree/master/editions/2023/en"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "identifiers, titles and the CWE numbers under each risk's references"
+  owasp-masvs:
+    title: "OWASP Mobile Application Security Verification Standard and Weakness Enumeration"
+    publisher: "OWASP Foundation"
+    version: "MASVS 2.1.0; MASWE 1.0.0"
+    url: "https://github.com/OWASP/masvs/releases/tag/v2.1.0"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "control identifiers and group titles of the MASVS; the CWE numbers that the MASWE gives for each control (https://github.com/OWASP/maswe/releases/tag/v1.0.0)"
+  sei-cert:
+    title: "SEI CERT Coding Standards for C, C++ and Java"
+    publisher: "Software Engineering Institute, Carnegie Mellon University; for C and Java as named by The MITRE Corporation in the CWE List"
+    version: "C and Java: CWE List 5.1 (2026-12-16); C++: commit 053d20a of 2026-12-22"
+    url: "https://github.com/cmu-sei/secure-coding-standards"
+    licence: "CC BY 4.0 (the standards); CWE terms of use (data/cwe/mitre.json)"
+    used_for: "identifiers and titles of the rules that name a weakness, and the CWE numbers: for C and Java from the taxonomy mappings of the CWE List, for C++ from the related guidelines on the page of each rule"
+  cwe-kev-top10:
+    title: "2025 CWE Top 10 KEV Weaknesses"
+    publisher: "The MITRE Corporation"
+    version: "2025 (page of 2026-01-27; the newest list)"
+    url: "https://cwe.mitre.org/top25/archive/2025/2025_kev_list.html"
+    licence: "CWE terms of use (data/cwe/mitre.json)"
+    used_for: "the ranked weaknesses behind the entries of CISA's catalogue of known exploited vulnerabilities"
+  opencre:
+    title: "OWASP OpenCRE, requirements linked to CWE"
+    publisher: "OWASP Integration Standards project"
+    version: "snapshot of 2026-12-24"
+    url: "https://www.opencre.org/rest/v1/standard/CWE"
+    licence: "CC0-1.0"
+    used_for: "identifiers and names of the requirements that the editors linked to a weakness; links made by machine are left out"
+  owasp-cicd-top10:
+    title: "OWASP Top 10 CI/CD Security Risks"
+    publisher: "OWASP Foundation"
+    version: "2022 (commit 74b2c79 of 2025-11-03)"
+    url: "https://github.com/OWASP/www-project-top-10-ci-cd-security-risks"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "identifiers and titles; the CWE numbers are our reading (derived)"
+  owasp-llm-top10:
+    title: "OWASP Top 10 for LLM Applications 2025"
+    publisher: "OWASP Gen AI Security Project"
+    version: "2025 (commit 99f4395 of 2026-08-05)"
+    url: "https://github.com/OWASP/www-project-top-10-for-large-language-model-applications/tree/main/2_0_vulns"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "identifiers and titles; the CWE numbers are our reading (derived)"
+  owasp-bla-top10:
+    title: "OWASP Top 10 for Business Logic Abuse"
+    publisher: "OWASP Foundation (incubator project)"
+    version: "2025 (commit 0fc4e1b of 2026-07-29)"
+    url: "https://github.com/OWASP/www-project-top-10-for-business-logic-abuse"
+    licence: "MIT (LICENSE.md of the repository); identifiers, titles and links only"
+    used_for: "identifiers, titles and the CWE numbers of each page; those of BLA5 are our reading (derived)"
+  owasp-wstg:
+    title: "OWASP Web Security Testing Guide"
+    publisher: "OWASP Foundation"
+    version: "4.2 (2020-12-03)"
+    url: "https://github.com/OWASP/wstg/releases/tag/v4.2"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "test identifiers and titles; the CWE numbers are our reading (derived)"
+  owasp-proactive-controls:
+    title: "OWASP Top 10 Proactive Controls"
+    publisher: "OWASP Foundation"
+    version: "2024 (commit 4f5cb10 of 2026-03-30)"
+    url: "https://github.com/OWASP/www-project-proactive-controls/tree/master/docs/the-top-10"
+    licence: "CC BY-SA 4.0 (identifiers, titles and links only)"
+    used_for: "identifiers, titles and the CWE numbers of C1; the others are our reading (derived)"
+  dpdp-2023:
+    title: "Digital Personal Data Protection Act, 2023 (No. 22 of 2023) and Digital Personal Data Protection Rules, 2025"
+    publisher: "Government of India, Ministry of Electronics and Information Technology"
+    version: "Act of 2023; Rules notified 2025-11-14"
+    url: "https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf"
+    licence: "Government publication; section numbers and headings only"
+    used_for: "section 8(5) of the Act and rule 6 of the Rules"
+  nist-sp-800-53:
+    title: "NIST SP 800-53 Rev. 5, Security and Privacy Controls for Information Systems and Organizations"
+    publisher: "NIST"
+    version: "Release 5.2.0 (OSCAL catalogue of 2026-10-22)"
+    url: "https://github.com/usnistgov/oscal-content/tree/main/nist.gov/SP800-53/rev5"
+    licence: "Public domain (17 U.S.C. 105)"
+    used_for: "control identifiers and titles"
+  aicpa-tsc-2017:
+    title: "2017 Trust Services Criteria (With Revised Points of Focus 2022), TSP Section 100"
+    publisher: "AICPA"
+    version: "2017, points of focus of 2022; the headings were read in the edition with the updates of March 2020"
+    url: "https://www.aicpa-cima.com/resources/download/2017-trust-services-criteria-with-revised-points-of-focus-2022"
+    licence: "Copyright AICPA; criterion numbers and series headings only"
+    used_for: "CC7.1 and CC8.1"
+  cis-controls-8.1:
+    title: "CIS Critical Security Controls, Control 16 Application Software Security"
+    publisher: "Center for Internet Security"
+    version: "8.1 (2024)"
+    url: "https://www.cisecurity.org/controls/application-software-security"
+    licence: "CC BY-NC-ND 4.0; control number and title only"
+    used_for: "control 16"
+  gdpr-2016:
+    title: "Regulation (EU) 2016/679 (General Data Protection Regulation)"
+    publisher: "European Union"
+    version: "2016-04-27"
+    url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj"
+    licence: "EUR-Lex reuse notice (CC BY 4.0); article numbers and headings only"
+    used_for: "articles 25 and 32"
+  dora-2022:
+    title: "Regulation (EU) 2022/2554 (Digital Operational Resilience Act)"
+    publisher: "European Union"
+    version: "2022-12-14"
+    url: "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"
+    licence: "EUR-Lex reuse notice (CC BY 4.0); article numbers and headings only"
+    used_for: "article 25(1)"
+  nis2-2022:
+    title: "Directive (EU) 2022/2555 (NIS2)"
+    publisher: "European Union"
+    version: "2022-12-14"
+    url: "https://eur-lex.europa.eu/eli/dir/2022/2555/oj"
+    licence: "EUR-Lex reuse notice (CC BY 4.0); article numbers and headings only"
+    used_for: "article 21(2)(d) and (e)"
+  mas-trm-2021:
+    title: "Technology Risk Management Guidelines"
+    publisher: "Monetary Authority of Singapore"
+    version: "January 2021"
+    url: "https://www.mas.gov.sg/regulation/guidelines/technology-risk-management-guidelines"
+    licence: "Copyright MAS; section number and heading only"
+    used_for: "section 6.1"
+  nydfs-500:
+    title: "Cybersecurity Requirements for Financial Services Companies, 23 NYCRR Part 500"
+    publisher: "New York State Department of Financial Services"
+    version: "Second amendment (2023-11-01)"
+    url: "https://www.law.cornell.edu/regulations/new-york/23-NYCRR-500.8"
+    licence: "Government regulation; section number and heading only"
+    used_for: "section 500.8"
 tables:
   data/cwe/mitre.json: [cwe, capec, cwe-top25, owasp-top10-2021, owasp-top10-2025]
   data/cwe/assignments.yaml: [cwe]
@@ -149,5 +282,15 @@ tables:
   data/taxonomy/owasp-asvs.yaml: [owasp-asvs]
   data/taxonomy/owasp-top10-2021.yaml: [owasp-top10-2021]
   data/taxonomy/owasp-top10-2025.yaml: [owasp-top10-2025]
-  data/compliance/controls.yaml: [pci-dss-4.0.1, iso-27001-2022, nist-sp-800-218, rbi-csf-2016, rbi-md-itgrca-2023, sebi-cscrf-2024, cert-in-directions-2022]
+  data/compliance/controls.yaml: [pci-dss-4.0.1, iso-27001-2022, nist-sp-800-218, rbi-csf-2016, rbi-md-itgrca-2023, sebi-cscrf-2024, cert-in-directions-2022, dpdp-2023, nist-sp-800-53, aicpa-tsc-2017, cis-controls-8.1, gdpr-2016, dora-2022, nis2-2022, mas-trm-2021, nydfs-500]
+  data/standards/owasp-api-top10.yaml: [owasp-api-top10]
+  data/standards/owasp-masvs.yaml: [owasp-masvs]
+  data/standards/sei-cert.yaml: [sei-cert]
+  data/standards/cwe-kev-top10.yaml: [cwe-kev-top10]
+  data/standards/opencre.yaml: [opencre]
+  data/standards/owasp-cicd-top10.yaml: [owasp-cicd-top10]
+  data/standards/owasp-llm-top10.yaml: [owasp-llm-top10]
+  data/standards/owasp-bla-top10.yaml: [owasp-bla-top10]
+  data/standards/owasp-wstg.yaml: [owasp-wstg]
+  data/standards/owasp-proactive-controls.yaml: [owasp-proactive-controls]
   data/llm/providers.yaml: [provider-terms]

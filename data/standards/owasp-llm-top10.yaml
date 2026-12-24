@@ -1,0 +1,21 @@
+# OWASP Top 10 for LLM Applications: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-llm-top10"
+title: "OWASP Top 10 for LLM Applications"
+version: "2025"
+applies: "all"
+source: "owasp-llm-top10"
+files_sha256: "356410ea027298b015190fdb48f1f789a1a922b9b5ebc6e4e43e4da14a5f3219"
+published_sha256: "046171621d1b46b80e1eba30529f1f70b4a2f4a278e6f5659a28e12d02afd084"
+rows:
+  - {id: "LLM01:2025", title: "Prompt Injection", url: "https://genai.owasp.org/llm-top-10/", derived: [1427]}
+  - {id: "LLM02:2025", title: "Sensitive Information Disclosure", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM03:2025", title: "Supply Chain", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM04:2025", title: "Data and Model Poisoning", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM05:2025", title: "Improper Output Handling", url: "https://genai.owasp.org/llm-top-10/", derived: [1426]}
+  - {id: "LLM06:2025", title: "Excessive Agency", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM07:2025", title: "System Prompt Leakage", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM08:2025", title: "Vector and Embedding Weaknesses", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM09:2025", title: "Misinformation", url: "https://genai.owasp.org/llm-top-10/"}
+  - {id: "LLM10:2025", title: "Unbounded Consumption", url: "https://genai.owasp.org/llm-top-10/", cwe: [400]}

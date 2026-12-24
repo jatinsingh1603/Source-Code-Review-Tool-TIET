@@ -291,7 +291,3 @@ model named:
   entries MITRE suggests. A model's number is dropped, and so is one that the CWE List does not have.
 
 Every number that was named is kept in the finding's `cwe-mapping` rows.
-
-## Not implemented yet
-
-The OpenCRE snapshot from the issue text is not built.

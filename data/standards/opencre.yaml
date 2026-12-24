@@ -1,0 +1,258 @@
+# OWASP OpenCRE: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "opencre"
+title: "OWASP OpenCRE"
+version: "2026-12-24"
+applies: "all"
+source: "opencre"
+files_sha256: "c6a2e18665a9fb5ed9ecc34a5e24c4a7f9417bba4f7c805ad56ad3b5a62f02ca"
+published_sha256: "3cc4433c72a11a1cb1be499496a6588cbbb2e17bf050032fc6005218efba02c7"
+rows:
+  - {id: "002-630", title: "Generate a new session token after authentication", url: "https://www.opencre.org/cre/002-630", cwe: [384]}
+  - {id: "002-801", title: "Use approved cryptographic algorithms for generation, seeding and verification", url: "https://www.opencre.org/cre/002-801", cwe: [327]}
+  - {id: "015-063", title: "Log access to sensitive data", url: "https://www.opencre.org/cre/015-063", cwe: [532]}
+  - {id: "027-210", title: "Create random GUIDs with cryptographically secure random number generators", url: "https://www.opencre.org/cre/027-210", cwe: [338]}
+  - {id: "027-555", title: "Enforce user passwords are of sufficient minimum length", url: "https://www.opencre.org/cre/027-555", cwe: [521]}
+  - {id: "028-254", title: "Secure auto-updates over full stack", url: "https://www.opencre.org/cre/028-254", cwe: [494]}
+  - {id: "031-447", title: "Whitelist all external (HTTP) input", url: "https://www.opencre.org/cre/031-447", cwe: [20]}
+  - {id: "036-147", title: "Configure HSTS configuration properly", url: "https://www.opencre.org/cre/036-147", cwe: [523]}
+  - {id: "036-275", title: "Make (centrally) available secure coding resources for programmers", url: "https://www.opencre.org/cre/036-275", cwe: [637]}
+  - {id: "036-725", title: "Set content HTTP response type", url: "https://www.opencre.org/cre/036-725", cwe: [173]}
+  - {id: "042-550", title: "Protect against mass parameter assignment attack", url: "https://www.opencre.org/cre/042-550", cwe: [915]}
+  - {id: "046-257", title: "Clear authentication data from client storage", url: "https://www.opencre.org/cre/046-257", cwe: [922]}
+  - {id: "048-612", title: "Encode user input before logging", url: "https://www.opencre.org/cre/048-612", cwe: [117]}
+  - {id: "052-821", title: "When using an authentication third party (CSP), relay last authentication event to other parties in the chain", url: "https://www.opencre.org/cre/052-821", cwe: [613]}
+  - {id: "053-751", title: "Force build pipeline to check outdated/insecure components", url: "https://www.opencre.org/cre/053-751", cwe: [1104]}
+  - {id: "060-472", title: "Use CSRF protection against authenticated functionality, add anti-automation controls for unauthenticated functionality", url: "https://www.opencre.org/cre/060-472", cwe: [352]}
+  - {id: "061-186", title: "Force uniform encoders and parsers throughout system", url: "https://www.opencre.org/cre/061-186", cwe: [116]}
+  - {id: "064-808", title: "Encode output context-specifically", url: "https://www.opencre.org/cre/064-808", cwe: [89]}
+  - {id: "065-388", title: "Configure X-Content-Type-Options properly", url: "https://www.opencre.org/cre/065-388", cwe: [116]}
+  - {id: "065-782", title: "Ensure session timeout (soft/hard)", url: "https://www.opencre.org/cre/065-782", cwe: [613]}
+  - {id: "067-050", title: "Do not log credentials or payment details", url: "https://www.opencre.org/cre/067-050", cwe: [532]}
+  - {id: "076-470", title: "Biometric authenticators only as secondary factors", url: "https://www.opencre.org/cre/076-470", cwe: [308]}
+  - {id: "077-781", title: "Use separately stored secret salt (pepper)", url: "https://www.opencre.org/cre/077-781", cwe: [916]}
+  - {id: "078-427", title: "Set the highest feasible work factor for bcrypt", url: "https://www.opencre.org/cre/078-427", cwe: [916]}
+  - {id: "082-327", title: "Inform users clearly about the collection and use of personal data,  and use it only after opt-in consent.", url: "https://www.opencre.org/cre/082-327", cwe: [285]}
+  - {id: "082-530", title: "Use unique random salt with sufficient entropy for each credential", url: "https://www.opencre.org/cre/082-530", cwe: [916]}
+  - {id: "101-217", title: "Use lookup secrets only once", url: "https://www.opencre.org/cre/101-217", cwe: [308]}
+  - {id: "102-811", title: "Communicate out of band multi factor authentication requests, codes or tokens independently and securely", url: "https://www.opencre.org/cre/102-811", cwe: [523]}
+  - {id: "103-707", title: "Allow unicode in passwords", url: "https://www.opencre.org/cre/103-707", cwe: [521]}
+  - {id: "112-273", title: "Scan untrusted files for malware", url: "https://www.opencre.org/cre/112-273", cwe: [509]}
+  - {id: "113-133", title: "Use centralized authentication mechanism", url: "https://www.opencre.org/cre/113-133", cwe: [306]}
+  - {id: "117-371", title: "Use a centralized access control mechanism", url: "https://www.opencre.org/cre/117-371", cwe: [284]}
+  - {id: "118-602", title: "Use a standard last-resort error handler for unhandled errors", url: "https://www.opencre.org/cre/118-602", cwe: [431]}
+  - {id: "122-287", title: "Ensure cryptographic elements can be upgraded or replaced", url: "https://www.opencre.org/cre/122-287", cwe: [326]}
+  - {id: "134-207", title: "Protect against XML/XPath injection", url: "https://www.opencre.org/cre/134-207", cwe: [643]}
+  - {id: "134-412", title: "Protect sensitive functionalities against race conditions", url: "https://www.opencre.org/cre/134-412", cwe: [367]}
+  - {id: "138-448", title: "Inform users for authentication renewal", url: "https://www.opencre.org/cre/138-448", cwe: [287]}
+  - {id: "145-310", title: "Sanitize, disable, or sandbox untrusted SVG scriptable content", url: "https://www.opencre.org/cre/145-310", cwe: [159]}
+  - {id: "146-706", title: "Enforce JSON schema before processing", url: "https://www.opencre.org/cre/146-706", cwe: [20]}
+  - {id: "152-725", title: "Limit access to admin/management functionality", url: "https://www.opencre.org/cre/152-725", cwe: [419]}
+  - {id: "154-031", title: "Harden application by excluding unwanted functionality", url: "https://www.opencre.org/cre/154-031", cwe: [507]}
+  - {id: "157-430", title: "Protect and clear cached sensitive data", url: "https://www.opencre.org/cre/157-430", cwe: [524]}
+  - {id: "158-874", title: "Allow long passwords", url: "https://www.opencre.org/cre/158-874", cwe: [521]}
+  - {id: "163-518", title: "Check uploaded archives for decompression attacks (eg zip bombs)", url: "https://www.opencre.org/cre/163-518", cwe: [409]}
+  - {id: "166-151", title: "Ensure that secure fail-safe is in place for access control", url: "https://www.opencre.org/cre/166-151", cwe: [285]}
+  - {id: "168-186", title: "Use out of band authentication requests, codes or tokens only once", url: "https://www.opencre.org/cre/168-186", cwe: [287]}
+  - {id: "171-222", title: "Check binary integrity before deployment", url: "https://www.opencre.org/cre/171-222", cwe: [494]}
+  - {id: "175-235", title: "Validate file type of data from untrusted sources", url: "https://www.opencre.org/cre/175-235", cwe: [434]}
+  - {id: "176-154", title: "Monitor expectation of usage intensity (e.g. number of requests)", url: "https://www.opencre.org/cre/176-154", cwe: [770]}
+  - {id: "184-284", title: "Log all security relevant events", url: "https://www.opencre.org/cre/184-284", cwe: [778]}
+  - {id: "186-540", title: "Do not expose data through HTTP verb", url: "https://www.opencre.org/cre/186-540", cwe: [319]}
+  - {id: "201-246", title: "Use multifactor authentication on administrative interfaces", url: "https://www.opencre.org/cre/201-246", cwe: [419]}
+  - {id: "206-254", title: "Use secure random to generate initial authentication codes", url: "https://www.opencre.org/cre/206-254", cwe: [330]}
+  - {id: "208-805", title: "Disable debug mode in production", url: "https://www.opencre.org/cre/208-805", cwe: [497]}
+  - {id: "217-112", title: "Minimize the number of parameters in a request", url: "https://www.opencre.org/cre/217-112", cwe: [233]}
+  - {id: "224-321", title: "Encrypt health data at rest", url: "https://www.opencre.org/cre/224-321", cwe: [311]}
+  - {id: "227-045", title: "Identify sensitive data and subject it to a policy", url: "https://www.opencre.org/cre/227-045", cwe: [200]}
+  - {id: "232-217", title: "Whitelist redirected/forwarded URLs", url: "https://www.opencre.org/cre/232-217", cwe: [601]}
+  - {id: "235-658", title: "Notify user about credential change", url: "https://www.opencre.org/cre/235-658", cwe: [304]}
+  - {id: "238-346", title: "Terminate all sessions when password is changed", url: "https://www.opencre.org/cre/238-346", cwe: [613]}
+  - {id: "240-274", title: "Log only non-sensitive data", url: "https://www.opencre.org/cre/240-274", cwe: [532]}
+  - {id: "248-646", title: "Disable insecure SSL/TLS versions", url: "https://www.opencre.org/cre/248-646", cwe: [326]}
+  - {id: "257-668", title: "Configure CSP configuration properly", url: "https://www.opencre.org/cre/257-668", cwe: [1021]}
+  - {id: "265-800", title: "Check source code and third party libraries to not contain malicious code", url: "https://www.opencre.org/cre/265-800", cwe: [511]}
+  - {id: "267-468", title: "Encrypt financial data at rest", url: "https://www.opencre.org/cre/267-468", cwe: [311]}
+  - {id: "268-088", title: "Limit query impact GraphQL/data layer expression DoS", url: "https://www.opencre.org/cre/268-088", cwe: [770]}
+  - {id: "268-100", title: "Configure Referrer-Policy properly", url: "https://www.opencre.org/cre/268-100", cwe: [116]}
+  - {id: "268-272", title: "Classify personal data regarding retention so that old or outdated data is deleted", url: "https://www.opencre.org/cre/268-272", cwe: [285]}
+  - {id: "270-634", title: "Send authentication secrets encrypted", url: "https://www.opencre.org/cre/270-634", cwe: [640]}
+  - {id: "273-600", title: "Segregate components of differing trust levels", url: "https://www.opencre.org/cre/273-600", cwe: [923]}
+  - {id: "278-413", title: "Mutually authenticate application components. Minimize privileges", url: "https://www.opencre.org/cre/278-413", cwe: [306]}
+  - {id: "284-521", title: "Enforce additional authorization and segregation of duties", url: "https://www.opencre.org/cre/284-521", cwe: [732]}
+  - {id: "287-251", title: "Use a unique challenge nonce of sufficient size", url: "https://www.opencre.org/cre/287-251", cwe: [330]}
+  - {id: "304-667", title: "Protect API against unauthorized access/modification (IDOR)", url: "https://www.opencre.org/cre/304-667", cwe: [639]}
+  - {id: "307-111", title: "Securely store files with untrusted origin", url: "https://www.opencre.org/cre/307-111", cwe: [552]}
+  - {id: "307-507", title: "Allow only trusted sources both build time and runtime; therefore perform integrity checks on all resources and code", url: "https://www.opencre.org/cre/307-507", cwe: [353]}
+  - {id: "314-131", title: "Use features in compile and build tools for executable security", url: "https://www.opencre.org/cre/314-131", cwe: [120]}
+  - {id: "314-701", title: "Whitelist file extensions served by web tier", url: "https://www.opencre.org/cre/314-701", cwe: [552]}
+  - {id: "316-272", title: "Whitelist CORS resources", url: "https://www.opencre.org/cre/316-272", cwe: [346]}
+  - {id: "317-743", title: "Do not use eval or dynamic code execution functions", url: "https://www.opencre.org/cre/317-743", cwe: [95]}
+  - {id: "327-505", title: "Change password with presence of old and new password", url: "https://www.opencre.org/cre/327-505", cwe: [620]}
+  - {id: "330-281", title: "Use least privilege OS accounts for system (components)", url: "https://www.opencre.org/cre/330-281", cwe: [250]}
+  - {id: "333-858", title: "Resist stolen credentials", url: "https://www.opencre.org/cre/333-858", cwe: [308]}
+  - {id: "333-888", title: "Do not expose data through API URLs", url: "https://www.opencre.org/cre/333-888", cwe: [598]}
+  - {id: "336-512", title: "Ensure integrity of DNS entries and domains", url: "https://www.opencre.org/cre/336-512", cwe: [350]}
+  - {id: "338-370", title: "Do not enforce password rotation rules or history requirements", url: "https://www.opencre.org/cre/338-370", cwe: [263]}
+  - {id: "340-375", title: "Use a dedicated secrets management solution", url: "https://www.opencre.org/cre/340-375", cwe: [798]}
+  - {id: "342-055", title: "Set \"samesite\" attribute for cookie-based session tokens", url: "https://www.opencre.org/cre/342-055", cwe: [1275]}
+  - {id: "342-764", title: "Only store hashed authentication codes", url: "https://www.opencre.org/cre/342-764", cwe: [256]}
+  - {id: "344-611", title: "Use centralized reusable security controls", url: "https://www.opencre.org/cre/344-611", cwe: [637]}
+  - {id: "346-640", title: "Generate multi-factor lookup secrets with sufficient entropy", url: "https://www.opencre.org/cre/346-640", cwe: [330]}
+  - {id: "354-752", title: "Prioritize strong multi-factor authenticators  (e.g. NOT SMS/mail) for critical access", url: "https://www.opencre.org/cre/354-752", cwe: [304]}
+  - {id: "354-753", title: "Do not offer weak (clear text) multi-factor authenticators by default", url: "https://www.opencre.org/cre/354-753", cwe: [287]}
+  - {id: "358-860", title: "Require proof of identity of the same level as during enrollment when recovering OTP or MFA", url: "https://www.opencre.org/cre/358-860", cwe: [308]}
+  - {id: "366-835", title: "Escape output against XSS", url: "https://www.opencre.org/cre/366-835", cwe: [79]}
+  - {id: "368-633", title: "Enforce least privilege", url: "https://www.opencre.org/cre/368-633", cwe: [285]}
+  - {id: "377-680", title: "Reject non-whitelisted content types", url: "https://www.opencre.org/cre/377-680", cwe: [434]}
+  - {id: "380-540", title: "Ensure business flows' thread safety/resistance to race conditions", url: "https://www.opencre.org/cre/380-540", cwe: [367]}
+  - {id: "384-344", title: "Store and serve user-uploaded files such that they cannot execute/damage server or client", url: "https://www.opencre.org/cre/384-344", cwe: [646]}
+  - {id: "387-848", title: "Parse JSON safely", url: "https://www.opencre.org/cre/387-848", cwe: [95]}
+  - {id: "402-133", title: "Do not expose session token in URL", url: "https://www.opencre.org/cre/402-133", cwe: [598]}
+  - {id: "404-126", title: "Use time-based OTP only once", url: "https://www.opencre.org/cre/404-126", cwe: [287]}
+  - {id: "405-411", title: "Avoid using of Origin header for authentication of access control", url: "https://www.opencre.org/cre/405-411", cwe: [346]}
+  - {id: "418-525", title: "Check source code and third party libraries to not contain timebombs", url: "https://www.opencre.org/cre/418-525", cwe: [511]}
+  - {id: "418-853", title: "Monitor unusual activities on system", url: "https://www.opencre.org/cre/418-853", cwe: [754]}
+  - {id: "421-513", title: "Ignore/at least validate filenames from untrusted origin (against RFD)", url: "https://www.opencre.org/cre/421-513", cwe: [641]}
+  - {id: "422-005", title: "Sanitize/sandbox user input where template-injection is a threat", url: "https://www.opencre.org/cre/422-005", cwe: [94]}
+  - {id: "426-842", title: "Verify the authenticity of both headers and payload", url: "https://www.opencre.org/cre/426-842", cwe: [345]}
+  - {id: "430-636", title: "Verify TLS certificates and trust chain", url: "https://www.opencre.org/cre/430-636", cwe: [295]}
+  - {id: "433-122", title: "Use nonces and initialization vectors only once", url: "https://www.opencre.org/cre/433-122", cwe: [326]}
+  - {id: "440-361", title: "Ensure that physical single factor OTP generator can be revoked fully immediately when lost", url: "https://www.opencre.org/cre/440-361", cwe: [613]}
+  - {id: "441-132", title: "Use weak crypto only for backwards compatibility", url: "https://www.opencre.org/cre/441-132", cwe: [326]}
+  - {id: "443-447", title: "Log access control decisions", url: "https://www.opencre.org/cre/443-447", cwe: [285]}
+  - {id: "455-358", title: "When storing session tokens in browser, use secure methods only", url: "https://www.opencre.org/cre/455-358", cwe: [539]}
+  - {id: "456-535", title: "Monitor for realistic \"human time\" business logic flows", url: "https://www.opencre.org/cre/456-535", cwe: [799]}
+  - {id: "456-636", title: "Add integrity check to SOAP payload", url: "https://www.opencre.org/cre/456-636", cwe: [345]}
+  - {id: "457-165", title: "Terminate session after logout", url: "https://www.opencre.org/cre/457-165", cwe: [613]}
+  - {id: "463-820", title: "Limit size and number of uploaded files", url: "https://www.opencre.org/cre/463-820", cwe: [770]}
+  - {id: "464-084", title: "Add CSRF protection for cookie based REST services", url: "https://www.opencre.org/cre/464-084", cwe: [352]}
+  - {id: "473-758", title: "Set sufficient anti-caching headers", url: "https://www.opencre.org/cre/473-758", cwe: [525]}
+  - {id: "480-071", title: "Prevent Click jacking through X-Frame-Options or CSP", url: "https://www.opencre.org/cre/480-071", cwe: [1021]}
+  - {id: "482-771", title: "Check boundaries against integer overflow weaknesses", url: "https://www.opencre.org/cre/482-771", cwe: [190]}
+  - {id: "482-866", title: "Encrypt personal data at rest", url: "https://www.opencre.org/cre/482-866", cwe: [311]}
+  - {id: "483-715", title: "White-list HTTP methods", url: "https://www.opencre.org/cre/483-715", cwe: [749]}
+  - {id: "483-883", title: "When using stateless tokens, ensure cryptographically secure characteristics", url: "https://www.opencre.org/cre/483-883", cwe: [345]}
+  - {id: "487-305", title: "Provide options to view entire password or last typed character", url: "https://www.opencre.org/cre/487-305", cwe: [521]}
+  - {id: "504-340", title: "Encrypt sensitive data with algorithms that provide both confidentiality and integrity", url: "https://www.opencre.org/cre/504-340", cwe: [327]}
+  - {id: "515-021", title: "Sandbox, containerize and/or isolate applications at the network level", url: "https://www.opencre.org/cre/515-021", cwe: [250]}
+  - {id: "524-446", title: "Mandate using multi factor authentication", url: "https://www.opencre.org/cre/524-446", cwe: [308]}
+  - {id: "524-603", title: "Limit modification of access controls to specifically authorized actors/users", url: "https://www.opencre.org/cre/524-603", cwe: [639]}
+  - {id: "525-361", title: "Authenticate by OTP token entry or user-initiated action on multi factor device", url: "https://www.opencre.org/cre/525-361", cwe: [308]}
+  - {id: "527-034", title: "Protect communication between application components", url: "https://www.opencre.org/cre/527-034", cwe: [319]}
+  - {id: "530-671", title: "Mutually authenticate application components", url: "https://www.opencre.org/cre/530-671", cwe: [295]}
+  - {id: "531-558", title: "Protect against LDAP injection", url: "https://www.opencre.org/cre/531-558", cwe: [90]}
+  - {id: "532-878", title: "Limit REST HTTP methods", url: "https://www.opencre.org/cre/532-878", cwe: [650]}
+  - {id: "533-516", title: "Encode output while preserving user input formatting", url: "https://www.opencre.org/cre/533-516", cwe: [176]}
+  - {id: "534-605", title: "Enforce natural sequence of business flows to avoid abuse", url: "https://www.opencre.org/cre/534-605", cwe: [841]}
+  - {id: "537-367", title: "Enable certification revocation", url: "https://www.opencre.org/cre/537-367", cwe: [299]}
+  - {id: "538-446", title: "Sanitize unstructured data", url: "https://www.opencre.org/cre/538-446", cwe: [138]}
+  - {id: "540-566", title: "Let application request minimal permissions", url: "https://www.opencre.org/cre/540-566", cwe: [272]}
+  - {id: "542-445", title: "Sanitize untrusted HTML input", url: "https://www.opencre.org/cre/542-445", cwe: [116]}
+  - {id: "542-488", title: "Use cryptographically secure random number generators", url: "https://www.opencre.org/cre/542-488", cwe: [338]}
+  - {id: "543-512", title: "Verify content-type for REST services", url: "https://www.opencre.org/cre/543-512", cwe: [436]}
+  - {id: "543-621", title: "Do not reveal the current password during password recovery", url: "https://www.opencre.org/cre/543-621", cwe: [640]}
+  - {id: "545-243", title: "Block execution/output of uploaded files", url: "https://www.opencre.org/cre/545-243", cwe: [434]}
+  - {id: "547-283", title: "Protect against LFI / RFI", url: "https://www.opencre.org/cre/547-283", cwe: [829]}
+  - {id: "551-054", title: "Use ephemeral secrets rather than static secrets", url: "https://www.opencre.org/cre/551-054", cwe: [798]}
+  - {id: "551-400", title: "Allow user revocation of Oauth tokens", url: "https://www.opencre.org/cre/551-400", cwe: [290]}
+  - {id: "553-413", title: "Support subscriber-provided authentication devices", url: "https://www.opencre.org/cre/553-413", cwe: [308]}
+  - {id: "555-048", title: "Log events sufficiently to recreate their order", url: "https://www.opencre.org/cre/555-048", cwe: [778]}
+  - {id: "558-807", title: "Mutually authenticate application and credential service provider", url: "https://www.opencre.org/cre/558-807", cwe: [319]}
+  - {id: "576-042", title: "Consistently apply authentication strength", url: "https://www.opencre.org/cre/576-042", cwe: [306]}
+  - {id: "576-651", title: "Validate new passwords are not in commonly breached passwords list", url: "https://www.opencre.org/cre/576-651", cwe: [521]}
+  - {id: "577-260", title: "Enforce integrity check for externally hosted assets (eg SRI)", url: "https://www.opencre.org/cre/577-260", cwe: [829]}
+  - {id: "581-525", title: "Use secure recovery mechanisms for forgotten passwords", url: "https://www.opencre.org/cre/581-525", cwe: [640]}
+  - {id: "582-541", title: "Re-authenticate before sensitive transactions", url: "https://www.opencre.org/cre/582-541", cwe: [306]}
+  - {id: "604-025", title: "Provide a password strength meter", url: "https://www.opencre.org/cre/604-025", cwe: [521]}
+  - {id: "605-735", title: "Authenticate all external connections", url: "https://www.opencre.org/cre/605-735", cwe: [287]}
+  - {id: "607-671", title: "Protect against JS or JSON injection attacks", url: "https://www.opencre.org/cre/607-671", cwe: [830]}
+  - {id: "611-051", title: "Enforce schema on XML structure/field", url: "https://www.opencre.org/cre/611-051", cwe: [20]}
+  - {id: "611-158", title: "Use static analysis tooling to detect potentially malicious actions", url: "https://www.opencre.org/cre/611-158", cwe: [749]}
+  - {id: "612-252", title: "Separate GraphQL (or similar) authorization logic from data layer", url: "https://www.opencre.org/cre/612-252", cwe: [285]}
+  - {id: "612-435", title: "Show generic message for security exceptions or unanticipated exceptions", url: "https://www.opencre.org/cre/612-435", cwe: [210]}
+  - {id: "614-353", title: "Store backups securely", url: "https://www.opencre.org/cre/614-353", cwe: [922]}
+  - {id: "615-744", title: "Protect against directory browsing/discovery attacks", url: "https://www.opencre.org/cre/615-744", cwe: [548]}
+  - {id: "617-524", title: "Do not store sensitive data on client (browser) storage", url: "https://www.opencre.org/cre/617-524", cwe: [922]}
+  - {id: "618-403", title: "Enforce authentication timeout when dealing with an authentication third party (CSP)", url: "https://www.opencre.org/cre/618-403", cwe: [613]}
+  - {id: "620-101", title: "Force output encoding for specific interpreter's context", url: "https://www.opencre.org/cre/620-101", cwe: [116]}
+  - {id: "622-203", title: "Store passwords salted and hashed", url: "https://www.opencre.org/cre/622-203", cwe: [916]}
+  - {id: "622-835", title: "Generate initial passwords with sufficient secure random, short expiration time and do not allow to reuse the initial password.", url: "https://www.opencre.org/cre/622-835", cwe: [330]}
+  - {id: "630-573", title: "Detect and protect against automation abuse", url: "https://www.opencre.org/cre/630-573", cwe: [770]}
+  - {id: "630-577", title: "Allow password helpers, including paste functionality", url: "https://www.opencre.org/cre/630-577", cwe: [521]}
+  - {id: "636-854", title: "Encrypt all communications", url: "https://www.opencre.org/cre/636-854", cwe: [319]}
+  - {id: "640-364", title: "Enforce access control on trusted parts/serverside", url: "https://www.opencre.org/cre/640-364", cwe: [602]}
+  - {id: "646-227", title: "Log and reject re-use of valid time-based OTP tokens and notify device holder.", url: "https://www.opencre.org/cre/646-227", cwe: [287]}
+  - {id: "646-462", title: "Sanitize, disable, or sandbox untrusted scriptable or template language content", url: "https://www.opencre.org/cre/646-462", cwe: [94]}
+  - {id: "650-560", title: "Enforce access control on trusted service layer", url: "https://www.opencre.org/cre/650-560", cwe: [602]}
+  - {id: "653-242", title: "Enforce schema on type/contents of structured data", url: "https://www.opencre.org/cre/653-242", cwe: [20]}
+  - {id: "657-084", title: "(SSRF) When depending on internal server input, use validation sanitization and whitelisting", url: "https://www.opencre.org/cre/657-084", cwe: [918]}
+  - {id: "660-052", title: "Validate max input/file sizes", url: "https://www.opencre.org/cre/660-052", cwe: [400]}
+  - {id: "660-867", title: "Implement business logic limits against identified business risks", url: "https://www.opencre.org/cre/660-867", cwe: [841]}
+  - {id: "664-080", title: "Enforce model-based authorization both at URI and final resource", url: "https://www.opencre.org/cre/664-080", cwe: [285]}
+  - {id: "664-571", title: "Ensure proper generation of secure random", url: "https://www.opencre.org/cre/664-571", cwe: [338]}
+  - {id: "668-364", title: "Log TLS connection failures", url: "https://www.opencre.org/cre/668-364", cwe: [544]}
+  - {id: "670-660", title: "Do not share unsynchronized state on high-value logic flows", url: "https://www.opencre.org/cre/670-660", cwe: [362]}
+  - {id: "673-475", title: "Disallow unsupported/deprecated client-side technologies", url: "https://www.opencre.org/cre/673-475", cwe: [477]}
+  - {id: "673-736", title: "Enable option to log out from all active session", url: "https://www.opencre.org/cre/673-736", cwe: [613]}
+  - {id: "674-425", title: "Use state of the art cryptographic configuration", url: "https://www.opencre.org/cre/674-425", cwe: [326]}
+  - {id: "675-168", title: "Sanitize filename metadata from untrusted origin if processing is required", url: "https://www.opencre.org/cre/675-168", cwe: [22]}
+  - {id: "681-823", title: "Defined lifetime of time-based one-time password", url: "https://www.opencre.org/cre/681-823", cwe: [613]}
+  - {id: "683-722", title: "Block direct execution of file metadata from untrusted origin", url: "https://www.opencre.org/cre/683-722", cwe: [78]}
+  - {id: "688-081", title: "Set \"secure\" attribute for cookie-based session tokens", url: "https://www.opencre.org/cre/688-081", cwe: [614]}
+  - {id: "704-530", title: "Enforce high entropy session tokens", url: "https://www.opencre.org/cre/704-530", cwe: [331]}
+  - {id: "713-683", title: "Protect logs against unauthorized access", url: "https://www.opencre.org/cre/713-683", cwe: [200]}
+  - {id: "715-223", title: "Ensure trusted origin of third party resources", url: "https://www.opencre.org/cre/715-223", cwe: [829]}
+  - {id: "715-304", title: "Zeroize sensitive information in memory after use", url: "https://www.opencre.org/cre/715-304", cwe: [226]}
+  - {id: "715-681", title: "Avoid password truncation, with exception of consecutive spaces", url: "https://www.opencre.org/cre/715-681", cwe: [521]}
+  - {id: "725-682", title: "Enable configurable alert against usage anomalies", url: "https://www.opencre.org/cre/725-682", cwe: [390]}
+  - {id: "727-043", title: "Ensure secure algorithms for generating session tokens", url: "https://www.opencre.org/cre/727-043", cwe: [331]}
+  - {id: "732-873", title: "Lock/precompile queries (parameterization) to avoid injection attacks", url: "https://www.opencre.org/cre/732-873", cwe: [89]}
+  - {id: "736-237", title: "Set metadata/content-Disposition for API responses", url: "https://www.opencre.org/cre/736-237", cwe: [116]}
+  - {id: "736-554", title: "Block serialization of content from untrusted clients", url: "https://www.opencre.org/cre/736-554", cwe: [502]}
+  - {id: "737-086", title: "Ignore/at least validate  filename metadata from untrusted origin (local file context, eg LFI)", url: "https://www.opencre.org/cre/737-086", cwe: [73]}
+  - {id: "742-056", title: "Ignore/at least validate  filename metadata from untrusted origin (remote file context, eg RFI)", url: "https://www.opencre.org/cre/742-056", cwe: [98]}
+  - {id: "742-431", title: "Use approved cryptographic algorithms", url: "https://www.opencre.org/cre/742-431", cwe: [327]}
+  - {id: "743-110", title: "Do not disclose technical information in HTTP header or response", url: "https://www.opencre.org/cre/743-110", cwe: [200]}
+  - {id: "743-237", title: "Validatie/enforce HTTP inputs (against HTTP parameter pollution attacks)", url: "https://www.opencre.org/cre/743-237", cwe: [235]}
+  - {id: "745-045", title: "Do not fall back to insecure protocols in TCP", url: "https://www.opencre.org/cre/745-045", cwe: [319]}
+  - {id: "746-705", title: "Limit/authorize user's access to functionality", url: "https://www.opencre.org/cre/746-705", cwe: [770]}
+  - {id: "751-176", title: "Offer password changing functionality", url: "https://www.opencre.org/cre/751-176", cwe: [620]}
+  - {id: "757-271", title: "Use source code control system with change traceability and access control", url: "https://www.opencre.org/cre/757-271", cwe: [284]}
+  - {id: "762-451", title: "Ensure users can remove or export their data", url: "https://www.opencre.org/cre/762-451", cwe: [212]}
+  - {id: "762-616", title: "Secure serialized objects (e.g. integrity checks)", url: "https://www.opencre.org/cre/762-616", cwe: [502]}
+  - {id: "764-507", title: "Restrict XML parsing (against XXE)", url: "https://www.opencre.org/cre/764-507", cwe: [611]}
+  - {id: "767-435", title: "Set the highest feasible iteration count for PBKDF2", url: "https://www.opencre.org/cre/767-435", cwe: [916]}
+  - {id: "767-701", title: "Verify strong TLS algorithms by testing", url: "https://www.opencre.org/cre/767-701", cwe: [326]}
+  - {id: "772-358", title: "Do not use password hints or secret questions", url: "https://www.opencre.org/cre/772-358", cwe: [640]}
+  - {id: "774-888", title: "Do not store secrets in the code", url: "https://www.opencre.org/cre/774-888", cwe: [798]}
+  - {id: "777-470", title: "Ignore/block execution logic from untrusted sources", url: "https://www.opencre.org/cre/777-470", cwe: [829]}
+  - {id: "782-234", title: "Clear policy compliant I/O requirements", url: "https://www.opencre.org/cre/782-234", cwe: [707]}
+  - {id: "786-224", title: "Authenticate encrypted data", url: "https://www.opencre.org/cre/786-224", cwe: [326]}
+  - {id: "801-310", title: "Use ABAC/FBAC on data/feature level, even when using RBAC for permissions", url: "https://www.opencre.org/cre/801-310", cwe: [284]}
+  - {id: "802-056", title: "Restrict excessive authentication", url: "https://www.opencre.org/cre/802-056", cwe: [307]}
+  - {id: "804-220", title: "Set httponly attribute for cookie-based session tokens", url: "https://www.opencre.org/cre/804-220", cwe: [1004]}
+  - {id: "806-367", title: "Encode output near the consuming interpreter", url: "https://www.opencre.org/cre/806-367", cwe: [116]}
+  - {id: "807-565", title: "Do not limit character types for password composition", url: "https://www.opencre.org/cre/807-565", cwe: [521]}
+  - {id: "808-425", title: "Notify users about anomalies in their usage patterns", url: "https://www.opencre.org/cre/808-425", cwe: [620]}
+  - {id: "813-610", title: "Do not use static secrets", url: "https://www.opencre.org/cre/813-610", cwe: [287]}
+  - {id: "814-322", title: "Whitelist data sources and sinks", url: "https://www.opencre.org/cre/814-322", cwe: [918]}
+  - {id: "816-631", title: "Ensure timely expiration of out of band authentication request, code, or tokens", url: "https://www.opencre.org/cre/816-631", cwe: [287]}
+  - {id: "817-808", title: "Deny new users by default", url: "https://www.opencre.org/cre/817-808", cwe: [276]}
+  - {id: "820-421", title: "Authenticate HTTP headers added by a trusted proxy or SSO device", url: "https://www.opencre.org/cre/820-421", cwe: [306]}
+  - {id: "824-732", title: "Force format strings as constants", url: "https://www.opencre.org/cre/824-732", cwe: [134]}
+  - {id: "831-563", title: "Avoid deserialization logic", url: "https://www.opencre.org/cre/831-563", cwe: [502]}
+  - {id: "831-570", title: "Use memory-safe functions exclusively", url: "https://www.opencre.org/cre/831-570", cwe: [120]}
+  - {id: "834-645", title: "Avoid unauthorized client data collection", url: "https://www.opencre.org/cre/834-645", cwe: [359]}
+  - {id: "838-636", title: "Check source code and third party libraries to not contain backdoors", url: "https://www.opencre.org/cre/838-636", cwe: [507]}
+  - {id: "841-710", title: "Log authentication decisions without exposing sensitive data", url: "https://www.opencre.org/cre/841-710", cwe: [778]}
+  - {id: "841-757", title: "Use approved cryptographic algorithms in generation, seeding and verification of OTPs", url: "https://www.opencre.org/cre/841-757", cwe: [326]}
+  - {id: "846-302", title: "Prevent caching of sensitive data in server components", url: "https://www.opencre.org/cre/846-302", cwe: [524]}
+  - {id: "848-711", title: "Enforce input validation on a trusted service layer", url: "https://www.opencre.org/cre/848-711", cwe: [602]}
+  - {id: "857-718", title: "Protect against OS command injection attack", url: "https://www.opencre.org/cre/857-718", cwe: [78]}
+  - {id: "860-084", title: "Sandbox third party libraries", url: "https://www.opencre.org/cre/860-084", cwe: [250]}
+  - {id: "863-636", title: "Use exception handling uniformly", url: "https://www.opencre.org/cre/863-636", cwe: [544]}
+  - {id: "878-880", title: "Perform cryptographic operations in constant time", url: "https://www.opencre.org/cre/878-880", cwe: [385]}
+  - {id: "881-321", title: "Store credentials securely", url: "https://www.opencre.org/cre/881-321", cwe: [522]}
+  - {id: "881-434", title: "Sanitize user input before passing content to mail systems (SMTP/IMAP injection)", url: "https://www.opencre.org/cre/881-434", cwe: [147]}

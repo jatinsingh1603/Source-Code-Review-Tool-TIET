@@ -507,7 +507,16 @@
         "sarif_upload": false,
         "checks": false,
         "max_review_comments": 20,
-        "review_detail": "auto"
+        "review_detail": "auto",
+        "app_id": null,
+        "app_private_key": null,
+        "webhook_secret": null,
+        "installation_id": null,
+        "schedule_cron": null,
+        "allow_repo_config": true,
+        "app_model_review": false,
+        "app_comments": true,
+        "app_max_concurrent_scans": 2
       },
       "mcp": {
         "enabled": false,
@@ -811,7 +820,43 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.allow_repo_config": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.api_url": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.app_comments": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.app_id": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.app_max_concurrent_scans": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.app_model_review": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.app_private_key": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -848,6 +893,12 @@
       "contributors": []
     },
     "integrations.github.group_below": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.installation_id": {
       "layer": "default",
       "source": null,
       "line": null,
@@ -925,7 +976,19 @@
       "line": null,
       "contributors": []
     },
+    "integrations.github.schedule_cron": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
     "integrations.github.token": {
+      "layer": "default",
+      "source": null,
+      "line": null,
+      "contributors": []
+    },
+    "integrations.github.webhook_secret": {
       "layer": "default",
       "source": null,
       "line": null,

@@ -453,6 +453,10 @@ sarif_upload = false      # default
 checks = false            # default
 max_review_comments = 20  # default
 review_detail = "auto"    # default
+allow_repo_config = true  # default
+app_model_review = false  # default
+app_comments = true       # default
+app_max_concurrent_scans = 2  # default
 
 [integrations.mcp]
 enabled = false           # default

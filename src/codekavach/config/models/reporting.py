@@ -58,6 +58,26 @@ class ComplianceFramework(StrEnum):
     rbi_itgrca = "rbi-itgrca"
     sebi = "sebi"
     cert_in = "cert-in"
+    dpdp = "dpdp"
+    nist_800_53 = "nist-800-53"
+    soc2 = "soc2"
+    cis_controls = "cis-controls"
+    gdpr = "gdpr"
+    dora = "dora"
+    nis2 = "nis2"
+    mas_trm = "mas-trm"
+    nydfs = "nydfs"
+    owasp_api_top10 = "owasp-api-top10"
+    owasp_masvs = "owasp-masvs"
+    owasp_cicd_top10 = "owasp-cicd-top10"
+    owasp_llm_top10 = "owasp-llm-top10"
+    owasp_bla_top10 = "owasp-bla-top10"
+    owasp_wstg = "owasp-wstg"
+    owasp_proactive_controls = "owasp-proactive-controls"
+    sei_cert = "sei-cert"
+    cwe_1400 = "cwe-1400"
+    cwe_kev_top10 = "cwe-kev-top10"
+    opencre = "opencre"
 
 
 def _enum_list(enum: type[StrEnum], key: str) -> BeforeValidator:
@@ -436,8 +456,12 @@ class ReportingSettings(SectionModel):
         ],
         description=(
             "Compliance frameworks shown with each finding and in the annex: owasp-top10, "
-            "owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf, rbi, rbi-itgrca, sebi, "
-            "cert-in. The last four are draft mappings, shown by title without a clause number."
+            "owasp-asvs, cwe-top25, capec, pci-dss, iso27001, nist-ssdf; the lists of weaknesses "
+            "owasp-api-top10, owasp-masvs, owasp-cicd-top10, owasp-llm-top10, owasp-bla-top10, "
+            "owasp-wstg, owasp-proactive-controls, sei-cert, cwe-1400, cwe-kev-top10, opencre; "
+            "and rbi, rbi-itgrca, sebi, cert-in, dpdp, nist-800-53, soc2, cis-controls, gdpr, "
+            "dora, nis2, mas-trm, nydfs, which are draft mappings, shown by title without a "
+            "clause number."
         ),
     )
 

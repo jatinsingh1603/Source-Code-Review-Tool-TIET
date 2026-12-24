@@ -1,0 +1,21 @@
+# OWASP Top 10 Proactive Controls: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-proactive-controls"
+title: "OWASP Top 10 Proactive Controls"
+version: "2024"
+applies: "all"
+source: "owasp-proactive-controls"
+files_sha256: "c9ebbb1825e6c9ddc45ed8d0ad0ed96bb4969b8ec1853d9c8e39261721a2fcb6"
+published_sha256: "09d68227be4dd1cb3ab30c95dc761c21cc0046de4786ea1590272ee2129b21bf"
+rows:
+  - {id: "C1", title: "Implement Access Control", url: "https://top10proactive.owasp.org/the-top-10/c1-accesscontrol/", cwe: [862, 863], derived: [269, 284, 285, 306, 425, 639]}
+  - {id: "C2", title: "Use Cryptography to Protect Data", url: "https://top10proactive.owasp.org/the-top-10/c2-crypto/", derived: [295, 297, 310, 311, 312, 319, 321, 326, 327, 328, 330, 338, 347, 759, 760, 916]}
+  - {id: "C3", title: "Validate all Input & Handle Exceptions", url: "https://top10proactive.owasp.org/the-top-10/c3-validate-input-and-handle-exceptions/", derived: [20, 22, 73, 74, 77, 78, 79, 80, 88, 89, 90, 91, 94, 95, 96, 98, 113, 116, 117, 134, 190, 209, 434, 502, 564, 601, 611, 643, 776, 915, 943, 1236, 1336]}
+  - {id: "C4", title: "Address Security from the Start", url: "https://top10proactive.owasp.org/the-top-10/c4-secure-architecture/"}
+  - {id: "C5", title: "Secure By Default Configurations", url: "https://top10proactive.owasp.org/the-top-10/c5-secure-by-default/", derived: [16, 276, 489, 732, 1188]}
+  - {id: "C6", title: "Keep your Components Secure", url: "https://top10proactive.owasp.org/the-top-10/c6-use-secure-dependencies/", derived: [829, 937, 1035, 1104, 1357, 1395]}
+  - {id: "C7", title: "Secure Digital Identities", url: "https://top10proactive.owasp.org/the-top-10/c7-secure-digital-identities/", derived: [287, 307, 384, 521, 522, 613, 620, 640, 1392, 1393]}
+  - {id: "C8", title: "Leverage Browser Security Features", url: "https://top10proactive.owasp.org/the-top-10/c8-leverage-browser-security-features/", derived: [352, 614, 693, 942, 1004, 1021, 1275]}
+  - {id: "C9", title: "Implement Security Logging and Monitoring", url: "https://top10proactive.owasp.org/the-top-10/c9-security-logging-and-monitoring/", derived: [117, 223, 532, 778]}
+  - {id: "C10", title: "Stop Server Side Request Forgery", url: "https://top10proactive.owasp.org/the-top-10/c10-stop-server-side-request-forgery/", derived: [918]}

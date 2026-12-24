@@ -1,0 +1,225 @@
+# SEI CERT Coding Standards: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "sei-cert"
+title: "SEI CERT Coding Standards"
+version: "2026-12-22"
+applies: "all"
+source: "sei-cert"
+files_sha256: "33c0191c446d0e97898f4c38bd37f3ab3247c4ac96fe7a3d9e716a97d01c733d"
+published_sha256: "d922697466e777c8dcec5376c87d15bf11c713ee0500f88a4c5b14ac4853288a"
+rows:
+  - {id: "ARR00-C", title: "Understand how arrays work", languages: ["c"], cwe: [119, 129]}
+  - {id: "ARR01-C", title: "Do not apply the sizeof operator to a pointer when taking the size of an array", languages: ["c"], cwe: [467]}
+  - {id: "ARR02-C", title: "Explicitly specify array bounds, even if implicitly defined by an initializer", languages: ["c"], cwe: [665]}
+  - {id: "ARR30-C", title: "Do not form or use out-of-bounds pointers or array subscripts", languages: ["c"], cwe: [119, 123, 125, 129, 786]}
+  - {id: "ARR32-C", title: "Ensure size arguments for variable length arrays are in a valid range", languages: ["c"], cwe: [758]}
+  - {id: "ARR36-C", title: "Do not subtract or compare two pointers that do not refer to the same array", languages: ["c"], cwe: [469]}
+  - {id: "ARR38-C", title: "Guarantee that library functions do not form invalid pointers", languages: ["c"], cwe: [119, 121, 123, 125, 129, 805]}
+  - {id: "ARR39-C", title: "Do not add or subtract a scaled integer to a pointer", languages: ["c"], cwe: [468]}
+  - {id: "CON31-C", title: "Do not destroy a mutex while it is locked", languages: ["c"], cwe: [667]}
+  - {id: "CON32-C", title: "Prevent data races when accessing bit-fields from multiple threads", languages: ["c"], cwe: [366]}
+  - {id: "CON33-C", title: "Avoid race conditions when using library functions", languages: ["c"], cwe: [330, 377, 676]}
+  - {id: "CON40-C", title: "Do not refer to an atomic variable twice in an expression", languages: ["c"], cwe: [366]}
+  - {id: "CON43-C", title: "Do not allow data races in multithreaded code", languages: ["c"], cwe: [366]}
+  - {id: "DCL06-C", title: "Use meaningful symbolic constants to represent literal values in program logic", languages: ["c"], cwe: [547]}
+  - {id: "DCL10-C", title: "Maintain the contract between the writer and caller of variadic functions", languages: ["c"], cwe: [628]}
+  - {id: "DCL30-C", title: "Declare objects with appropriate storage durations", languages: ["c"], cwe: [562]}
+  - {id: "ENV01-C", title: "Do not make assumptions about the size of an environment variable", languages: ["c"], cwe: [119]}
+  - {id: "ENV02-C", title: "Beware of multiple environment variables with the same effective name", languages: ["c"], cwe: [462]}
+  - {id: "ENV03-C", title: "Sanitize the environment when invoking external programs", languages: ["c"], cwe: [78, 88, 426]}
+  - {id: "ENV32-C", title: "All exit handlers must return normally", languages: ["c"], cwe: [705]}
+  - {id: "ENV33-C", title: "Do not call system()", languages: ["c"], cwe: [78, 88, 676]}
+  - {id: "ERR00-C", title: "Adopt and implement a consistent and comprehensive error-handling policy", languages: ["c"], cwe: [391, 544]}
+  - {id: "ERR04-C", title: "Choose an appropriate termination strategy", languages: ["c"], cwe: [705]}
+  - {id: "ERR07-C", title: "Prefer functions that support error checking over equivalent functions that don't", languages: ["c"], cwe: [20, 676]}
+  - {id: "ERR30-C", title: "Set errno to zero before calling a library function known to set errno, and check errno only after the function returns a value indicating failure", languages: ["c"], cwe: [456]}
+  - {id: "ERR33-C", title: "Detect and handle standard library errors", languages: ["c"], cwe: [252, 253, 391]}
+  - {id: "ERR34-C", title: "Detect errors when converting a string to a number", languages: ["c"], cwe: [391, 676, 758]}
+  - {id: "EXP00-C", title: "Use parentheses for precedence of operation", languages: ["c"], cwe: [783]}
+  - {id: "EXP05-C", title: "Do not cast away a const qualification", languages: ["c"], cwe: [704]}
+  - {id: "EXP08-C", title: "Ensure pointer arithmetic is used correctly", languages: ["c"], cwe: [468]}
+  - {id: "EXP30-C", title: "Do not depend on the order of evaluation for side effects", languages: ["c"], cwe: [758]}
+  - {id: "EXP33-C", title: "Do not read uninitialized memory", languages: ["c"], cwe: [758, 908]}
+  - {id: "EXP34-C", title: "Do not dereference null pointers", languages: ["c"], cwe: [476, 690]}
+  - {id: "EXP37-C", title: "Call functions with the correct number and type of arguments", languages: ["c"], cwe: [628, 685, 686]}
+  - {id: "EXP39-C", title: "Do not access a variable through a pointer of an incompatible type", languages: ["c"], cwe: [119, 125, 704, 843]}
+  - {id: "EXP45-C", title: "Do not perform assignments in selection statements", languages: ["c"], cwe: [480, 481]}
+  - {id: "EXP46-C", title: "Do not use a bitwise operator with a Boolean-like operand", languages: ["c"], cwe: [480]}
+  - {id: "FIO01-C", title: "Be careful using functions that use file names for identification", languages: ["c"], cwe: [367, 676]}
+  - {id: "FIO02-C", title: "Canonicalize path names originating from untrusted sources", languages: ["c"], cwe: [22, 41, 59]}
+  - {id: "FIO05-C", title: "Identify files using multiple file attributes", languages: ["c"], cwe: [37, 38, 39, 62, 64, 65]}
+  - {id: "FIO06-C", title: "Create files with appropriate access permissions", languages: ["c"], cwe: [276, 279, 732]}
+  - {id: "FIO15-C", title: "Ensure that file operations are performed in a secure directory", languages: ["c"], cwe: [379, 552]}
+  - {id: "FIO30-C", title: "Exclude user input from format strings", languages: ["c"], cwe: [20, 134]}
+  - {id: "FIO32-C", title: "Do not perform operations on devices that are only appropriate for files", languages: ["c"], cwe: [67]}
+  - {id: "FIO34-C", title: "Distinguish between characters read from a file and EOF or WEOF", languages: ["c"], cwe: [197]}
+  - {id: "FIO37-C", title: "Do not assume character data has been read", languages: ["c"], cwe: [119, 241]}
+  - {id: "FIO39-C", title: "Do not alternately input and output from a stream without an intervening flush or positioning call", languages: ["c"], cwe: [664]}
+  - {id: "FIO42-C", title: "Ensure files are properly closed when they are no longer needed", languages: ["c"], cwe: [403, 404, 459, 771, 772, 773, 775]}
+  - {id: "FIO46-C", title: "Do not access a closed file", languages: ["c"], cwe: [666, 672, 758, 910]}
+  - {id: "FIO47-C", title: "Use valid format strings", languages: ["c"], cwe: [134, 685, 686]}
+  - {id: "FLP03-C", title: "Detect and handle floating point errors", languages: ["c"], cwe: [369]}
+  - {id: "FLP32-C", title: "Prevent or detect domain and range errors in math functions", languages: ["c"], cwe: [391, 682]}
+  - {id: "FLP34-C", title: "Ensure that floating point conversions are within range of the new type", languages: ["c"], cwe: [197, 681]}
+  - {id: "INT02-C", title: "Understand integer conversion rules", languages: ["c"], cwe: [192, 197]}
+  - {id: "INT05-C", title: "Do not use input functions to convert character data if they cannot handle all possible inputs", languages: ["c"], cwe: [192, 197]}
+  - {id: "INT07-C", title: "Use only explicitly signed or unsigned char type for numeric values", languages: ["c"], cwe: [682]}
+  - {id: "INT13-C", title: "Use bitwise operators only on unsigned operands", languages: ["c"], cwe: [682]}
+  - {id: "INT15-C", title: "Use intmax_t or uintmax_t for formatted IO on programmer-defined integer types", languages: ["c"], cwe: [681]}
+  - {id: "INT18-C", title: "Evaluate integer expressions in a larger size before comparing or assigning to that size", languages: ["c"], cwe: [190]}
+  - {id: "INT30-C", title: "Ensure that unsigned integer operations do not wrap", languages: ["c"], cwe: [131, 190, 191, 680]}
+  - {id: "INT31-C", title: "Ensure that integer conversions do not result in lost or misinterpreted data", languages: ["c"], cwe: [192, 194, 195, 197, 681, 704]}
+  - {id: "INT32-C", title: "Ensure that operations on signed integers do not result in overflow", languages: ["c"], cwe: [129, 190, 191, 680]}
+  - {id: "INT33-C", title: "Ensure that division and remainder operations do not result in divide-by-zero errors", languages: ["c"], cwe: [369, 682]}
+  - {id: "INT34-C", title: "Do not shift an expression by a negative number of bits or by greater than or equal to the number of bits that exist in the operand", languages: ["c"], cwe: [682, 758]}
+  - {id: "INT35-C", title: "Evaluate integer expressions in a larger size before comparing or assigning to that size", languages: ["c"], cwe: [190, 681]}
+  - {id: "INT36-C", title: "Converting a pointer to integer or integer to pointer", languages: ["c"], cwe: [587, 704, 758]}
+  - {id: "MEM00-C", title: "Allocate and free memory in the same module, at the same level of abstraction", languages: ["c"], cwe: [415, 416]}
+  - {id: "MEM01-C", title: "Store a new value in pointers immediately after free()", languages: ["c"], cwe: [415, 416]}
+  - {id: "MEM03-C", title: "Clear sensitive information stored in reusable resources returned for reuse", languages: ["c"], cwe: [226, 244]}
+  - {id: "MEM04-C", title: "Do not perform zero length allocations", languages: ["c"], cwe: [687]}
+  - {id: "MEM06-C", title: "Ensure that sensitive data is not written out to disk", languages: ["c"], cwe: [528, 591]}
+  - {id: "MEM07-C", title: "Ensure that the arguments to calloc(), when multiplied, can be represented as a size_t", languages: ["c"], cwe: [128, 190]}
+  - {id: "MEM10-C", title: "Define and use a pointer validation function", languages: ["c"], cwe: [20]}
+  - {id: "MEM30-C", title: "Do not access freed memory", languages: ["c"], cwe: [415, 416, 666, 672, 758]}
+  - {id: "MEM31-C", title: "Free dynamically allocated memory when no longer needed", languages: ["c"], cwe: [401, 404, 415, 459, 771, 772]}
+  - {id: "MEM34-C", title: "Only free memory allocated dynamically", languages: ["c"], cwe: [590]}
+  - {id: "MEM35-C", title: "Allocate sufficient memory for an object", languages: ["c"], cwe: [131, 190, 467, 680, 789]}
+  - {id: "MSC00-C", title: "Compile cleanly at high warning levels", languages: ["c"], cwe: [563, 570, 571]}
+  - {id: "MSC06-C", title: "Be aware of compiler optimization when dealing with sensitive data", languages: ["c"], cwe: [14]}
+  - {id: "MSC07-C", title: "Detect and remove dead code", languages: ["c"], cwe: [561]}
+  - {id: "MSC10-C", title: "Character Encoding - UTF8 Related Issues", languages: ["c"], cwe: [176]}
+  - {id: "MSC14-C", title: "Do not introduce unnecessary platform dependencies", languages: ["c"], cwe: [758]}
+  - {id: "MSC15-C", title: "Do not depend on undefined behavior", languages: ["c"], cwe: [758]}
+  - {id: "MSC30-C", title: "Do not use the rand() function for generating pseudorandom numbers", languages: ["c"], cwe: [327, 330, 338, 676]}
+  - {id: "MSC32-C", title: "Properly seed pseudorandom number generators", languages: ["c"], cwe: [327, 330, 331]}
+  - {id: "MSC37-C", title: "Ensure that control never reaches the end of a non-void function", languages: ["c"], cwe: [758]}
+  - {id: "POS01-C", title: "Check for the existence of links when dealing with files", languages: ["c"], cwe: [59]}
+  - {id: "POS02-C", title: "Follow the principle of least privilege", languages: ["c"], cwe: [272]}
+  - {id: "POS30-C", title: "Use the readlink() function properly", languages: ["c"], cwe: [170]}
+  - {id: "POS33-C", title: "Do not use vfork()", languages: ["c"], cwe: [242]}
+  - {id: "POS34-C", title: "Do not call putenv() with a pointer to an automatic variable as the argument", languages: ["c"], cwe: [562, 686]}
+  - {id: "POS35-C", title: "Avoid race conditions while checking for the existence of a symbolic link", languages: ["c"], cwe: [363]}
+  - {id: "POS36-C", title: "Observe correct revocation order while relinquishing privileges", languages: ["c"], cwe: [696]}
+  - {id: "POS37-C", title: "Ensure that privilege relinquishment is successful", languages: ["c"], cwe: [273]}
+  - {id: "POS48-C", title: "Do not unlock or destroy another POSIX thread's mutex", languages: ["c"], cwe: [667]}
+  - {id: "POS54-C", title: "Detect and handle POSIX library errors", languages: ["c"], cwe: [252, 253, 391]}
+  - {id: "PRE09-C", title: "Do not replace secure functions with less secure functions", languages: ["c"], cwe: [684]}
+  - {id: "SIG00-C", title: "Mask signals handled by noninterruptible signal handlers", languages: ["c"], cwe: [432, 662]}
+  - {id: "SIG30-C", title: "Call only asynchronous-safe functions within signal handlers", languages: ["c"], cwe: [479]}
+  - {id: "SIG31-C", title: "Do not access shared objects in signal handlers", languages: ["c"], cwe: [662, 828]}
+  - {id: "SIG34-C", title: "Do not call signal() from within interruptible signal handlers", languages: ["c"], cwe: [479]}
+  - {id: "STR02-C", title: "Sanitize data passed to complex subsystems", languages: ["c"], cwe: [78, 88]}
+  - {id: "STR03-C", title: "Do not inadvertently truncate a null-terminated byte string", languages: ["c"], cwe: [170, 464]}
+  - {id: "STR06-C", title: "Do not assume that strtok() leaves the parse string unchanged", languages: ["c"], cwe: [464]}
+  - {id: "STR31-C", title: "Guarantee that storage for strings has sufficient space for character data and the null terminator", languages: ["c"], cwe: [119, 120, 121, 122, 123, 125, 193, 676]}
+  - {id: "STR32-C", title: "Do not pass a non-null-terminated character sequence to a library function that expects a string", languages: ["c"], cwe: [119, 123, 125, 170]}
+  - {id: "STR34-C", title: "Cast characters to unsigned types before converting to larger integer sizes", languages: ["c"], cwe: [704]}
+  - {id: "STR37-C", title: "Arguments to character handling functions must be representable as an unsigned char", languages: ["c"], cwe: [686, 704]}
+  - {id: "WIN30-C", title: "Properly pair allocation and deallocation functions", languages: ["c"], cwe: [590, 762]}
+  - {id: "CON50-CPP", title: "Do not destroy a mutex while it is locked", languages: ["cpp"], cwe: [667]}
+  - {id: "CON51-CPP", title: "Ensure actively held locks are released on exceptional conditions", languages: ["cpp"], cwe: [667]}
+  - {id: "CON53-CPP", title: "Avoid deadlock by locking in a predefined order", languages: ["cpp"], cwe: [764]}
+  - {id: "CON56-CPP", title: "Do not speculatively lock a non-recursive mutex that is already owned by the calling thread", languages: ["cpp"], cwe: [667]}
+  - {id: "CTR50-CPP", title: "Guarantee that container indices and iterators are within the valid range", languages: ["cpp"], cwe: [119, 129]}
+  - {id: "CTR52-CPP", title: "Guarantee that library functions do not overflow", languages: ["cpp"], cwe: [119, 805]}
+  - {id: "CTR54-CPP", title: "Do not subtract iterators that do not refer to the same container", languages: ["cpp"], cwe: [469]}
+  - {id: "CTR55-CPP", title: "Do not use an additive operator on an iterator if the result would overflow", languages: ["cpp"], cwe: [129]}
+  - {id: "ERR50-CPP", title: "Do not abruptly terminate the program", languages: ["cpp"], cwe: [754]}
+  - {id: "ERR51-CPP", title: "Handle all exceptions", languages: ["cpp"], cwe: [754]}
+  - {id: "ERR56-CPP", title: "Guarantee exception safety", languages: ["cpp"], cwe: [703, 754, 755]}
+  - {id: "ERR62-CPP", title: "Detect errors when converting a string to a number", languages: ["cpp"], cwe: [20, 676]}
+  - {id: "MEM50-CPP", title: "Do not access freed memory", languages: ["cpp"], cwe: [415, 416]}
+  - {id: "MEM51-CPP", title: "Properly deallocate dynamically allocated resources", languages: ["cpp"], cwe: [404, 415, 590, 762]}
+  - {id: "MEM52-CPP", title: "Detect and handle memory allocation errors", languages: ["cpp"], cwe: [252, 391, 476, 703, 754]}
+  - {id: "MEM56-CPP", title: "Do not store an already-owned pointer value in an unrelated smart pointer", languages: ["cpp"], cwe: [415, 416, 762]}
+  - {id: "MSC50-CPP", title: "Do not use std::rand() for generating pseudorandom numbers", languages: ["cpp"], cwe: [327]}
+  - {id: "MSC51-CPP", title: "Ensure your random number generator is properly seeded", languages: ["cpp"], cwe: [327, 330, 337]}
+  - {id: "DCL00-J", title: "Prevent class initialization cycles", languages: ["java"], cwe: [665]}
+  - {id: "ENV01-J", title: "Place all security-sensitive code in a single JAR and sign and seal it", languages: ["java"], cwe: [349]}
+  - {id: "ENV03-J", title: "Do not grant dangerous combinations of permissions", languages: ["java"], cwe: [732]}
+  - {id: "ERR00-J", title: "Do not suppress or ignore checked exceptions", languages: ["java"], cwe: [390]}
+  - {id: "ERR01-J", title: "Do not allow exceptions to expose sensitive information", languages: ["java"], cwe: [209, 497, 600]}
+  - {id: "ERR03-J", title: "Restore prior object state on method failure", languages: ["java"], cwe: [460]}
+  - {id: "ERR04-J", title: "Do not complete abruptly from a finally block", languages: ["java"], cwe: [584, 705]}
+  - {id: "ERR05-J", title: "Do not let checked exceptions escape from a finally block", languages: ["java"], cwe: [248, 460, 584, 705]}
+  - {id: "ERR06-J", title: "Do not throw undeclared checked exceptions", languages: ["java"], cwe: [248, 703]}
+  - {id: "ERR07-J", title: "Do not throw RuntimeException, Exception, or Throwable", languages: ["java"], cwe: [397]}
+  - {id: "ERR08-J", title: "Do not catch NullPointerException or any of its ancestors", languages: ["java"], cwe: [230, 232, 395, 690]}
+  - {id: "ERR09-J", title: "Do not allow untrusted code to terminate the JVM", languages: ["java"], cwe: [382]}
+  - {id: "EXP00-J", title: "Do not ignore values returned by methods", languages: ["java"], cwe: [252]}
+  - {id: "EXP01-J", title: "Never dereference null pointers", languages: ["java"], cwe: [479]}
+  - {id: "EXP02-J", title: "Use the two-argument Arrays.equals() method to compare the contents of arrays", languages: ["java"], cwe: [595]}
+  - {id: "EXP03-J", title: "Do not use the equality operators when comparing values of boxed primitives", languages: ["java"], cwe: [595, 597]}
+  - {id: "EXP04-J", title: "Do not pass arguments to certain Java Collections Framework methods that are a different type than the collection parameter type", languages: ["java"], cwe: [1235]}
+  - {id: "FIO00-J", title: "Do not operate on files in shared directories", languages: ["java"], cwe: [67, 377, 459]}
+  - {id: "FIO01-J", title: "Create files with appropriate access permission", languages: ["java"], cwe: [276, 279]}
+  - {id: "FIO03-J", title: "Create files with appropriate access permission", languages: ["java"], cwe: [732]}
+  - {id: "FIO04-J", title: "Release resources when they are no longer needed", languages: ["java"], cwe: [404, 405, 459, 770]}
+  - {id: "FIO10-J", title: "Ensure the array is filled when using read() to fill an array", languages: ["java"], cwe: [135]}
+  - {id: "FIO12-J", title: "Provide methods to read and write little-endian data", languages: ["java"], cwe: [198]}
+  - {id: "FIO13-J", title: "Do not log sensitive information outside a trust boundary", languages: ["java"], cwe: [359, 532]}
+  - {id: "IDS00-J", title: "Sanitize untrusted data passed across a trust boundary", languages: ["java"], cwe: [89, 116]}
+  - {id: "IDS01-J", title: "Normalize strings before validating them", languages: ["java"], cwe: [180, 289]}
+  - {id: "IDS02-J", title: "Canonicalize path names before validating them", languages: ["java"], cwe: [647]}
+  - {id: "IDS03-J", title: "Do not log unsanitized user input", languages: ["java"], cwe: [117, 144, 150]}
+  - {id: "IDS04-J", title: "Limit the size of files passed to ZipInputStream", languages: ["java"], cwe: [409]}
+  - {id: "IDS05-J", title: "Use a subset of ASCII for file and path names", languages: ["java"], cwe: [116]}
+  - {id: "IDS06-J", title: "Exclude user input from format strings", languages: ["java"], cwe: [134]}
+  - {id: "IDS07-J", title: "Do not pass untrusted, unsanitized data to the Runtime.exec() method", languages: ["java"], cwe: [78]}
+  - {id: "IDS08-J", title: "Sanitize untrusted data passed to a regex", languages: ["java"], cwe: [625]}
+  - {id: "IDS11-J", title: "Eliminate noncharacter code points before validation", languages: ["java"], cwe: [182]}
+  - {id: "IDS13-J", title: "Use compatible encodings on both sides of file or network IO", languages: ["java"], cwe: [838]}
+  - {id: "JNI00-J", title: "Define wrappers around native methods", languages: ["java"], cwe: [111]}
+  - {id: "JNI01-J", title: "Safely invoke standard APIs that perform tasks using the immediate caller's class loader instance (loadLibrary)", languages: ["java"], cwe: [111]}
+  - {id: "LCK00-J", title: "Use private final lock objects to synchronize classes that may interact with untrusted code", languages: ["java"], cwe: [412, 413]}
+  - {id: "LCK05-J", title: "Synchronize access to static fields that can be modified by untrusted code", languages: ["java"], cwe: [820]}
+  - {id: "LCK06-J", title: "Do not use an instance lock to protect shared static data", languages: ["java"], cwe: [667]}
+  - {id: "LCK07-J", title: "Avoid deadlock by requesting and releasing locks in the same order", languages: ["java"], cwe: [412]}
+  - {id: "LCK08-J", title: "Ensure actively held locks are released on exceptional conditions", languages: ["java"], cwe: [833]}
+  - {id: "LCK10-J", title: "Do not use incorrect forms of the double-checked locking idiom", languages: ["java"], cwe: [609]}
+  - {id: "MET01-J", title: "Never use assertions to validate method arguments", languages: ["java"], cwe: [617]}
+  - {id: "MET02-J", title: "Do not use deprecated or obsolete classes or methods", languages: ["java"], cwe: [589]}
+  - {id: "MET04-J", title: "Do not increase the accessibility of overridden or hidden methods", languages: ["java"], cwe: [487]}
+  - {id: "MET09-J", title: "Classes that define an equals() method must also define a hashCode() method", languages: ["java"], cwe: [581]}
+  - {id: "MET10-J", title: "Follow the general contract when implementing the compareTo() method", languages: ["java"], cwe: [573]}
+  - {id: "MET12-J", title: "Do not use finalizers", languages: ["java"], cwe: [568, 583, 586]}
+  - {id: "MSC00-J", title: "Use SSLSocket rather than Socket for secure data exchange", languages: ["java"], cwe: [311]}
+  - {id: "MSC02-J", title: "Generate strong random numbers", languages: ["java"], cwe: [327, 330, 332, 333, 336, 337]}
+  - {id: "MSC03-J", title: "Never hard code sensitive information", languages: ["java"], cwe: [259, 798]}
+  - {id: "MSC04-J", title: "Do not leak memory", languages: ["java"], cwe: [401]}
+  - {id: "MSC05-J", title: "Do not exhaust heap space", languages: ["java"], cwe: [400, 770]}
+  - {id: "MSC07-J", title: "Prevent multiple instantiations of singleton objects", languages: ["java"], cwe: [543]}
+  - {id: "NUM02-J", title: "Ensure that division and modulo operations do not result in divide-by-zero errors", languages: ["java"], cwe: [369]}
+  - {id: "NUM12-J", title: "Ensure conversions of numeric types to narrower types do not result in lost or misinterpreted data", languages: ["java"], cwe: [197, 681]}
+  - {id: "OBJ01-J", title: "Declare data members as private and provide accessible wrapper methods", languages: ["java"], cwe: [766]}
+  - {id: "OBJ04-J", title: "Provide mutable classes with copy functionality to safely allow passing instances to untrusted code", languages: ["java"], cwe: [374, 375]}
+  - {id: "OBJ05-J", title: "Defensively copy private mutable class members before returning their references", languages: ["java"], cwe: [375]}
+  - {id: "OBJ07-J", title: "Sensitive classes must not let themselves be copied", languages: ["java"], cwe: [491, 498]}
+  - {id: "OBJ08-J", title: "Do not expose private members of an outer class from within a nested class", languages: ["java"], cwe: [492]}
+  - {id: "OBJ09-J", title: "Compare classes and not class names", languages: ["java"], cwe: [486]}
+  - {id: "OBJ10-J", title: "Do not use public static nonfinal variables", languages: ["java"], cwe: [493, 500, 582]}
+  - {id: "SEC00-J", title: "Do not allow privileged blocks to leak sensitive information across a trust boundary", languages: ["java"], cwe: [266, 272]}
+  - {id: "SEC01-J", title: "Do not allow tainted variables in privileged blocks", languages: ["java"], cwe: [266, 272, 732]}
+  - {id: "SEC02-J", title: "Do not base security checks on untrusted sources", languages: ["java"], cwe: [302]}
+  - {id: "SEC06-J", title: "Do not rely on the default automatic signature verification provided by URLClassLoader and java.util.jar", languages: ["java"], cwe: [300, 319, 347, 470, 494]}
+  - {id: "SEC08-J", title: "Define wrappers around native methods", languages: ["java"], cwe: [111]}
+  - {id: "SEC09-J", title: "Do not base security checks on untrusted sources", languages: ["java"], cwe: [807]}
+  - {id: "SER00-J", title: "Maintain serialization compatibility during class evolution", languages: ["java"], cwe: [589]}
+  - {id: "SER01-J", title: "Do not deviate from the proper signatures of serialization methods", languages: ["java"], cwe: [502]}
+  - {id: "SER02-J", title: "Sign then seal sensitive objects before sending them outside a trust boundary", languages: ["java"], cwe: [319]}
+  - {id: "SER03-J", title: "Do not serialize unencrypted, sensitive data", languages: ["java"], cwe: [499, 502]}
+  - {id: "SER05-J", title: "Do not serialize instances of inner classes", languages: ["java"], cwe: [499]}
+  - {id: "SER06-J", title: "Make defensive copies of private mutable components during deserialization", languages: ["java"], cwe: [502]}
+  - {id: "SER08-J", title: "Do not use the default serialized form for implementation defined invariants", languages: ["java"], cwe: [502]}
+  - {id: "SER09-J", title: "Minimize privileges before deserializing from a privilege context", languages: ["java"], cwe: [250]}
+  - {id: "SER12-J", title: "Avoid memory and resource leaks during serialization", languages: ["java"], cwe: [400, 770]}
+  - {id: "THI00-J", title: "Do not invoke Thread.run()", languages: ["java"], cwe: [572]}
+  - {id: "THI05-J", title: "Do not use Thread.stop() to terminate threads", languages: ["java"], cwe: [705]}
+  - {id: "TPS00-J", title: "Use thread pools to enable graceful degradation of service during traffic bursts", languages: ["java"], cwe: [405, 410]}
+  - {id: "TPS03-J", title: "Ensure that tasks executing in a thread pool do not fail silently", languages: ["java"], cwe: [392]}
+  - {id: "VNA00-J", title: "Ensure visibility when accessing shared primitive variables", languages: ["java"], cwe: [413, 567, 667]}
+  - {id: "VNA02-J", title: "Ensure that compound operations on shared variables are atomic", languages: ["java"], cwe: [366, 413, 567, 667]}
+  - {id: "VNA03-J", title: "Do not assume that a group of calls to independently atomic methods is atomic", languages: ["java"], cwe: [362, 366, 662]}
+  - {id: "VNA05-J", title: "Ensure atomicity when reading and writing 64-bit values", languages: ["java"], cwe: [667]}

@@ -1,0 +1,21 @@
+# OWASP API Security Top 10: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-api-top10"
+title: "OWASP API Security Top 10"
+version: "2023"
+applies: "request-handler"
+source: "owasp-api-top10"
+files_sha256: "06e50fee79ef20d75a5f2d822ece9407213937dab846e628159e369dd3c68378"
+published_sha256: "cbcbc7417641331b9e345d5bdd5d12f0df39756a9b6dfcb00ddfe4eafc853dc0"
+rows:
+  - {id: "API1:2023", title: "Broken Object Level Authorization", url: "https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/", cwe: [285, 639], derived: [566]}
+  - {id: "API2:2023", title: "Broken Authentication", url: "https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/", cwe: [204, 307], derived: [287, 294, 306, 347, 384, 521, 522, 620, 640]}
+  - {id: "API3:2023", title: "Broken Object Property Level Authorization", url: "https://owasp.org/API-Security/editions/2023/en/0xa3-broken-object-property-level-authorization/", cwe: [213, 915]}
+  - {id: "API4:2023", title: "Unrestricted Resource Consumption", url: "https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/", cwe: [400, 770, 799], derived: [409, 776, 1333]}
+  - {id: "API5:2023", title: "Broken Function Level Authorization", url: "https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/", cwe: [285], derived: [425, 862, 863]}
+  - {id: "API6:2023", title: "Unrestricted Access to Sensitive Business Flows", url: "https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/"}
+  - {id: "API7:2023", title: "Server Side Request Forgery", url: "https://owasp.org/API-Security/editions/2023/en/0xa7-server-side-request-forgery/", cwe: [918]}
+  - {id: "API8:2023", title: "Security Misconfiguration", url: "https://owasp.org/API-Security/editions/2023/en/0xa8-security-misconfiguration/", cwe: [2, 16, 209, 319, 388, 444, 942], derived: [489, 756, 1188]}
+  - {id: "API9:2023", title: "Improper Inventory Management", url: "https://owasp.org/API-Security/editions/2023/en/0xa9-improper-inventory-management/", cwe: [1059]}
+  - {id: "API10:2023", title: "Unsafe Consumption of APIs", url: "https://owasp.org/API-Security/editions/2023/en/0xaa-unsafe-consumption-of-apis/", cwe: [20, 200, 319]}

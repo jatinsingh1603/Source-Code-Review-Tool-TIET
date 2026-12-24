@@ -33,6 +33,9 @@ The reports carry this wording themselves, from one place in the code
    review itself.
 5. Each control group lists the **clauses** of every framework (`data/compliance/controls.yaml`).
 
+Lists that name weaknesses themselves skip steps 3 to 5: a finding gets the entry that names its CWE.
+Some are about one kind of code, and apply to findings in such code only.
+
 A finding therefore gets the clauses of its family, not of its single CWE. A CWE that no table knows
 gets the `baseline` clauses only.
 
@@ -47,10 +50,40 @@ gets the `baseline` clauses only.
 | RBI Master Direction on IT Governance, 2023 | `rbi-itgrca` | the framework as a whole | draft |
 | SEBI CSCRF, 2024 | `sebi` | category | draft |
 | CERT-In Directions, 2022 | `cert-in` | direction | draft |
+| DPDP Act, 2023 and Rules, 2025 | `dpdp` | section, rule | draft |
+| NIST SP 800-53 Rev. 5 | `nist-800-53` | control | draft |
+| SOC 2 Trust Services Criteria, 2017 | `soc2` | series (CC7.1, CC8.1) | draft |
+| CIS Controls 8.1 | `cis-controls` | control 16 | draft |
+| GDPR | `gdpr` | article | draft |
+| DORA | `dora` | article | draft |
+| NIS2 | `nis2` | article | draft |
+| MAS TRM Guidelines, 2021 | `mas-trm` | section | draft |
+| NYDFS 23 NYCRR 500 | `nydfs` | section | draft |
 | OWASP Top 10:2025, or 2021 | `owasp-top10` | category | from the CWE list, or derived |
 | CWE Top 25 of 2026, 2025 or 2024 | `cwe-top25` | rank | official |
 | OWASP ASVS 5.0.0 | `owasp-asvs` | requirement | derived |
 | CAPEC | `capec` | attack pattern | from the CWE list |
+
+The lists of weaknesses, and the findings they apply to:
+
+| List | Key | Applies to | Weaknesses named by |
+|---|---|---|---|
+| OWASP API Security Top 10 2023 | `owasp-api-top10` | code that a network request reaches | OWASP; some derived |
+| OWASP WSTG 4.2 | `owasp-wstg` | code that a network request reaches | derived |
+| OWASP MASVS 2.1.0 | `owasp-masvs` | Swift, and Java or Kotlin in a project with an Android manifest | OWASP (MASWE 1.0.0) |
+| OWASP Top 10 CI/CD Security Risks | `owasp-cicd-top10` | workflow files of GitHub, GitLab, Azure, Bitbucket, CircleCI and Jenkins | derived |
+| OWASP Top 10 for LLM Applications 2025 | `owasp-llm-top10` | every finding | derived |
+| OWASP Top 10 for Business Logic Abuse 2025 | `owasp-bla-top10` | every finding | OWASP; one entry derived |
+| OWASP Top 10 Proactive Controls 2024 | `owasp-proactive-controls` | every finding | derived; C1 by OWASP |
+| SEI CERT Coding Standards | `sei-cert` | C, C++ and Java, each its own rules | the CWE List; for C++ the SEI |
+| CWE Comprehensive Categorization | `cwe-1400` | every finding | the CWE List |
+| CWE Top 10 KEV Weaknesses, 2025 | `cwe-kev-top10` | every finding | MITRE |
+| OpenCRE | `opencre` | every finding | the editors of OpenCRE |
+
+A request reaches a finding when the rate stage found a network entry point for it, the same fact that
+sets its attack vector. When no finding is in code that a list is about, the annex marks its entries
+as not assessed. `opencre`, `sei-cert` and longer lists are printed there with the entries that have a
+finding only.
 
 The full title, publisher, version and address of every document are in
 [`data/SOURCES.yaml`](../data/SOURCES.yaml). Only identifiers and short titles of a standard are
@@ -72,7 +105,7 @@ codekavach doctor --category risk
   default these are OWASP Top 10, CWE Top 25, PCI DSS, ISO/IEC 27001 and NIST SSDF.
 - `reporting.annex.frameworks` selects the tables of the compliance annex, when it should differ.
 
-A framework that was not selected is not shown. The annex is described in the
+Every other key of the tables above can be added. A framework that was not selected is not shown. The annex is described in the
 [auditor guide](guide/auditor-guide.md#11-the-compliance-annex).
 
 ## When the tables cannot be read

@@ -27,7 +27,7 @@ from codekavach.core.models.enums import ContextKind, Severity
 from codekavach.core.models.finding import Finding, LLMReviewRef, ModelDiscovery
 from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
 from codekavach.core.models.verdict import ConsensusSummary, Verification
-from codekavach.report.model.compliance import compliance_refs, shown_clauses
+from codekavach.report.model.compliance import compliance_refs, shown_clauses, standard_schemes
 from codekavach.report.model.decisions import DecisionView, change_label
 from codekavach.report.model.library import (
     CweEntry,
@@ -66,7 +66,23 @@ _FRAMEWORK_NAMES = {
     "dpdp": "DPDP Act 2023",
     "gdpr": "GDPR",
     "hipaa": "HIPAA",
-    "soc2": "SOC 2",
+    "soc2": "SOC 2 Trust Services Criteria",
+    "cis-controls": "CIS Controls",
+    "dora": "DORA",
+    "nis2": "NIS2 Directive",
+    "mas-trm": "MAS TRM Guidelines",
+    "nydfs": "NYDFS 23 NYCRR 500",
+    "owasp-api-top10": "OWASP API Security Top 10",
+    "owasp-masvs": "OWASP MASVS",
+    "owasp-cicd-top10": "OWASP Top 10 CI/CD Security Risks",
+    "owasp-llm-top10": "OWASP Top 10 for LLM Applications",
+    "owasp-bla-top10": "OWASP Top 10 for Business Logic Abuse",
+    "owasp-wstg": "OWASP Web Security Testing Guide",
+    "owasp-proactive-controls": "OWASP Top 10 Proactive Controls",
+    "sei-cert": "SEI CERT Coding Standards",
+    "cwe-1400": "CWE Comprehensive Categorization",
+    "cwe-kev-top10": "CWE Top 10 KEV Weaknesses",
+    "opencre": "OWASP OpenCRE",
 }
 SEVERITY_COLOURS = {
     "critical": "#7a1fa2",
@@ -705,6 +721,8 @@ def _owasp(finding: Finding, known: Weakness | None) -> tuple[ComplianceItem, ..
 
 
 def _compliance(finding: Finding, frameworks: Collection[str] | None) -> tuple[ComplianceItem, ...]:
+    lists = standard_schemes()
+    listed = (ref for ref in finding.taxonomy if ref.scheme in lists)
     return tuple(
         ComplianceItem(
             framework=_FRAMEWORK_NAMES.get(item.framework, item.framework.upper())
@@ -713,7 +731,7 @@ def _compliance(finding: Finding, frameworks: Collection[str] | None) -> tuple[C
             title=item.title,
             derived=item.derived,
         )
-        for item in shown_clauses(compliance_refs(finding), frameworks)
+        for item in shown_clauses((*compliance_refs(finding), *listed), frameworks)
     )
 
 

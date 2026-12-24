@@ -121,8 +121,11 @@ def test_every_framework_with_a_table_can_be_selected() -> None:
     base = load_knowledge_base()
     assert base is not None
     names = {item.value for item in ComplianceFramework}
-    assert names == set(base.frameworks) | {"owasp-top10", "owasp-asvs", "cwe-top25", "capec"}
-    assert set(DRAFTS) == {key for key, item in base.frameworks.items() if item.review == "draft"}
+    own = {"owasp-top10", "owasp-asvs", "cwe-top25", "capec", "cwe-1400"}
+    assert names == set(base.frameworks) | set(base.standards) | own
+    drafts = {key for key, item in base.frameworks.items() if item.review == "draft"}
+    assert drafts == set(base.frameworks) - {"pci-dss", "iso27001", "nist-ssdf"}
+    assert set(DRAFTS) < drafts
     assert tuple(item.value for item in Settings().reporting.compliance) == DEFAULT_FRAMEWORKS
 
 

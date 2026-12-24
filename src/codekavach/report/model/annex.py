@@ -22,7 +22,8 @@ from codekavach.core.models.taxonomy import TaxonomyRef, format_cwe
 from codekavach.report.model.compliance import DEFAULT_FRAMEWORKS
 from codekavach.report.model.document import ReportDocument
 from codekavach.risk.taxonomy.loader import Editions, KnowledgeBase, load_knowledge_base
-from codekavach.risk.taxonomy.mapper import StandardsAnnotator
+from codekavach.risk.taxonomy.mapper import CATEGORY_SCHEME, StandardsAnnotator
+from codekavach.risk.taxonomy.standards import APPLIES_TO, StandardTable
 
 AnnexStatus = Literal["evidence_provided", "no_findings", "not_assessed"]
 Review = Literal["reviewed", "draft"]
@@ -303,6 +304,100 @@ def _top25_framework(
     )
 
 
+MAX_FULL_TABLE: Final = 100
+"""A longer list is printed with the entries that have a finding only."""
+
+
+def _standard_framework(
+    table: StandardTable,
+    evidence: dict[tuple[str, str], tuple[list[str], str]],
+    *,
+    assessed: bool,
+) -> AnnexFramework:
+    """The entries of a list of weaknesses.
+
+    A list about one kind of code, of which no finding is in such code, was not assessed: the
+    review cannot tell "no mobile code" from "mobile code without a finding".
+    """
+    path = f"standards/{table.framework}.yaml"
+    found = {row.id for row in table.rows if (table.framework, row.id) in evidence}
+    weighed = assessed and (table.applies == "all" or bool(found))
+    whole = len(table.rows) <= MAX_FULL_TABLE
+    rows = []
+    for row in {row.id: row for row in table.rows if whole or row.id in found}.values():
+        basis = "official" if row.cwe else "derived"
+        ids, basis = evidence.get((table.framework, row.id), ([], basis))
+        rows.append(
+            _row(
+                row.id,
+                row.title,
+                ids,
+                basis=basis,
+                table=path,
+                version=table.version,
+                assessed=weighed,
+                reason=""
+                if not assessed
+                else f"The list is about {APPLIES_TO[table.applies]}, and no finding is in such "
+                "code.",
+            )
+        )
+    if not whole:
+        rows.append(
+            _row(
+                None,
+                f"The other {len(table.rows) - len(found)} entries of the list",
+                (),
+                basis="official",
+                table=path,
+                version=table.version,
+                assessed=False,
+                reason="Only entries with a finding are printed. The review does not look for "
+                "every entry of this list.",
+            )
+        )
+    return AnnexFramework(
+        key=table.framework,
+        title=table.title,
+        version=table.version,
+        mapping_table=path,
+        mapping_version=table.version,
+        rows=tuple(rows),
+    )
+
+
+def _category_framework(
+    kb: KnowledgeBase,
+    evidence: dict[tuple[str, str], tuple[list[str], str]],
+    *,
+    assessed: bool,
+) -> AnnexFramework:
+    """MITRE's categories of all weaknesses (view CWE-1400)."""
+    rows = []
+    for number in sorted({entry.group for entry in kb.weaknesses.values() if entry.group}):
+        clause = format_cwe(number)
+        ids, _basis = evidence.get((CATEGORY_SCHEME, clause), ([], "official"))
+        rows.append(
+            _row(
+                clause,
+                kb.weaknesses[number].name,
+                ids,
+                basis="official",
+                table=CWE_TABLE,
+                version=kb.catalogue_version,
+                assessed=assessed,
+            )
+        )
+    return AnnexFramework(
+        key=CATEGORY_SCHEME,
+        title="CWE Comprehensive Categorization",
+        version=kb.catalogue_version,
+        mapping_table=CWE_TABLE,
+        mapping_version=kb.catalogue_version,
+        rows=tuple(rows),
+    )
+
+
 def _untabled_framework(
     key: str, evidence: dict[tuple[str, str], tuple[list[str], str]]
 ) -> AnnexFramework:
@@ -378,6 +473,10 @@ def build_annex(
             built.append(_owasp_framework(kb, evidence, assessed=assessed))
         elif kb is not None and key == CWE_TOP25:
             built.append(_top25_framework(kb, evidence, assessed=assessed))
+        elif kb is not None and key == CATEGORY_SCHEME:
+            built.append(_category_framework(kb, evidence, assessed=assessed))
+        elif kb is not None and key in kb.standards:
+            built.append(_standard_framework(kb.standards[key], evidence, assessed=assessed))
         else:
             built.append(_untabled_framework(key, evidence))
     return ComplianceAnnex(

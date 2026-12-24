@@ -401,6 +401,7 @@ EXPECTED_MODULES: frozenset[str] = frozenset(
         "codekavach.risk.rating",
         "codekavach.risk.ranking",
         "codekavach.risk.taxonomy.mapper",
+        "codekavach.risk.taxonomy.standards",
         "codekavach.privacy.egress.answers",
         "codekavach.privacy.egress.guard",
         "codekavach.privacy.egress.ledger",

@@ -1,6 +1,6 @@
 # Secure Source Code Review: KavachBank
 
-**Report** CK-RPT-2026-RTQHQ183 · **Classification** Confidential · **Generated** 2026-12-24 18:30 UTC
+**Report** CK-RPT-2026-Y68N5TPT · **Classification** Confidential · **Generated** 2026-12-24 20:21 UTC
 
 **Overall risk: Critical** · 58 findings · posture score 0.0 of 100, grade E (ckposture1)
 
@@ -10,7 +10,7 @@
 
 ## Executive summary
 
-Example Client commissioned a secure source code review of KavachBank. The review was performed on 24 December 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 29 files and 936 lines of YAML, Python, JavaScript, Dockerfile, Terraform code were analysed.
+Example Client commissioned a secure source code review of KavachBank. The review was performed on 24 December 2026 with CodeKavach, using deterministic rule and taint analysis. No language model reviewed the code: the run used the offline mock provider, which answers on the machine without a model, so every finding and severity rests on the deterministic evidence. 29 files and 936 lines of JavaScript, Python code were analysed.
 
 The review identified 58 findings (11 critical, 26 high, 15 medium, 6 low). The overall security posture is rated critical: at least one weakness can be exploited to compromise the application or its data, and immediate action is required. 5 findings are supported by a complete source-to-sink data-flow trace.
 
@@ -69,14 +69,14 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 | [CK-2026-021](report.html#CK-2026-021) | high | Vulnerable dependency: requests 2.19.1 (CVE-2018-18074, CVE-2023-32681) | CWE-1395, CWE-522, CWE-200 | `services/api/requirements.txt:4` | open |
 | [CK-2026-022](report.html#CK-2026-022) | high | TLS certificate verification is disabled, enabling man-in-the-middle attacks. | CWE-295 | `services/api/settings.yaml:4` | open |
 | [CK-2026-023](report.html#CK-2026-023) | high | A deprecated protocol version (SSLv2/3, TLS 1.0 or 1.1) is allowed. | CWE-326 | `services/api/settings.yaml:5` | open |
-| [CK-2026-024](report.html#CK-2026-024) | high | Data from a request parameter reaches an outbound request (fetch) | CWE-918 | `services/web/payments.js:18` | open |
+| [CK-2026-024](report.html#CK-2026-024) | high | Data from a request parameter reaches a file path (fs.createReadStream) | CWE-22 | `services/web/exporter.js:9` | open |
 | [CK-2026-025](report.html#CK-2026-025) | high | S3 bucket 'statements' uses a public ACL. | CWE-732 | `infra/main.tf:3` | open |
 | [CK-2026-026](report.html#CK-2026-026) | high | Security group 'admin' allows ingress from the whole internet on an administrative or database port. | CWE-284 | `infra/main.tf:11` | open |
 | [CK-2026-027](report.html#CK-2026-027) | high | Database 'ledger' is publicly accessible. | CWE-668 | `infra/main.tf:19` | open |
-| [CK-2026-028](report.html#CK-2026-028) | high | A record is looked up by an identifier from the request, and nothing compares its owner with the caller. | CWE-639 | `services/api/handlers.py:34` | open |
-| [CK-2026-029](report.html#CK-2026-029) | high | Nothing checks who is calling this route, although most routes registered with it have such a check. | CWE-862 | `services/api/handlers.py:39` | open |
-| [CK-2026-030](report.html#CK-2026-030) | high | A record is looked up by an identifier from the request, and nothing compares its owner with the caller. | CWE-639 | `services/api/handlers.py:99` | open |
-| [CK-2026-031](report.html#CK-2026-031) | high | Data from a request parameter reaches a file path (fs.createReadStream) | CWE-22 | `services/web/exporter.js:9` | open |
+| [CK-2026-028](report.html#CK-2026-028) | high | Nothing checks who is calling this route, although most routes registered with it have such a check. | CWE-862 | `services/api/handlers.py:39` | open |
+| [CK-2026-029](report.html#CK-2026-029) | high | Data from a request parameter reaches an outbound request (fetch) | CWE-918 | `services/web/payments.js:18` | open |
+| [CK-2026-030](report.html#CK-2026-030) | high | A record is looked up by an identifier from the request, and nothing compares its owner with the caller. | CWE-639 | `services/api/handlers.py:34` | open |
+| [CK-2026-031](report.html#CK-2026-031) | high | A record is looked up by an identifier from the request, and nothing compares its owner with the caller. | CWE-639 | `services/api/handlers.py:99` | open |
 | [CK-2026-032](report.html#CK-2026-032) | high | Vulnerable dependency: Jinja2 2.10 (CVE-2019-10906, CVE-2020-28493, CVE-2024-22195) | CWE-1395, CWE-400, CWE-79 | `services/api/requirements.txt:3` | open |
 | [CK-2026-033](report.html#CK-2026-033) | high | A password is hashed with an algorithm that is broken or far too fast. | CWE-327 | `services/api/security.py:15` | open |
 | [CK-2026-034](report.html#CK-2026-034) | high | A block cipher is given a fixed initialisation vector instead of a random one. | CWE-329 | `services/api/security.py:27` | open |
@@ -105,6 +105,11 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 | [CK-2026-057](report.html#CK-2026-057) | low | Action reference in job 'build' is not pinned to a commit SHA, so a moved tag changes what runs. | CWE-829 | `.github/workflows/ci.yml:10` | open |
 | [CK-2026-058](report.html#CK-2026-058) | low | Action reference in job 'build' is not pinned to a commit SHA, so a moved tag changes what runs. | CWE-829 | `.github/workflows/ci.yml:15` | open |
 
+## What this scan did not cover
+
+- Some candidates were not reviewed by the model: no code slice to send (a secret or a dependency) (17); verify failed (23). They are still reported with their deterministic rating.
+- Files and directories left out of the scan by choice: 1 excluded by scan.include, scan.exclude or as CodeKavach output.
+
 ## Remediation roadmap
 
 | Priority | Timeline | Action | Findings |
@@ -119,17 +124,17 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 | P2 | Short term (within 30 days) | Upgrade the component to a fixed version, or remove it if it is not needed. | CK-2026-020, CK-2026-021, CK-2026-032, CK-2026-035, CK-2026-036, CK-2026-037 |
 | P2 | Short term (within 30 days) | Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs. | CK-2026-014, CK-2026-015, CK-2026-017, CK-2026-018 |
 | P2 | Short term (within 30 days) | Revoke and rotate the exposed credential immediately, then load it at run time from a secret manager or environment. | CK-2026-013, CK-2026-016, CK-2026-019 |
-| P2 | Short term (within 30 days) | Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own. | CK-2026-028, CK-2026-030 |
+| P2 | Short term (within 30 days) | Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own. | CK-2026-030, CK-2026-031 |
 | P2 | Short term (within 30 days) | Restrict the exposure to the intended network or principals. | CK-2026-027 |
 | P2 | Short term (within 30 days) | Re-enable certificate and hostname verification. | CK-2026-022 |
 | P2 | Short term (within 30 days) | Use at least 2048-bit RSA or 256-bit elliptic curves and AES-128 or stronger. | CK-2026-023 |
 | P2 | Short term (within 30 days) | Tighten the permissions to the owning principal only. | CK-2026-025 |
-| P2 | Short term (within 30 days) | Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny. | CK-2026-029 |
+| P2 | Short term (within 30 days) | Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny. | CK-2026-028 |
 | P2 | Short term (within 30 days) | Stop passing the command to a shell: call the program with an argument list (shell=False) and validate each argument against a strict allow-list. | CK-2026-012 |
-| P2 | Short term (within 30 days) | Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names. | CK-2026-031 |
+| P2 | Short term (within 30 days) | Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names. | CK-2026-024 |
 | P2 | Short term (within 30 days) | Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext. | CK-2026-034 |
 | P2 | Short term (within 30 days) | Add the missing access check, denying by default. | CK-2026-026 |
-| P2 | Short term (within 30 days) | Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution. | CK-2026-024 |
+| P2 | Short term (within 30 days) | Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution. | CK-2026-029 |
 | P2 | Short term (within 30 days) | Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login. | CK-2026-033 |
 | P3 | Medium term (within 90 days) | Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs. | CK-2026-038, CK-2026-039, CK-2026-042 |
 | P3 | Medium term (within 90 days) | Verify a pinned checksum or signature before executing downloaded artefacts. | CK-2026-040, CK-2026-045 |
@@ -260,7 +265,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/docker-compose.yml:4`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​59)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​63)
 
 ### CK-2026-015: Service 'api' mounts the Docker socket, which is root on the host.
 
@@ -268,7 +273,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/docker-compose.yml:6`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​45)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​49)
 
 ### CK-2026-016: Service 'api' sets KB_ADMIN_PASSWORD to a literal in the compose file; use an env file or secret store.
 
@@ -284,7 +289,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/k8s/api.yaml:15`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​47)
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​51)
 - **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
 ### CK-2026-018: Pod mounts a hostPath volume, exposing the node filesystem.
@@ -293,7 +298,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/k8s/api.yaml:18`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​41)
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​45)
 - **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
 ### CK-2026-019: Hard-coded credential: AWS access key (masked preview AK****** (20 chars), entropy 3.68 bits per character).
@@ -323,7 +328,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-295 · **OWASP:** A07:2025 Authentication Failures
 - **Location:** `services/api/settings.yaml:4`
 - **Remediation:** Re-enable certificate and hostname verification.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​35)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​39)
 
 ### CK-2026-023: A deprecated protocol version (SSLv2/3, TLS 1.0 or 1.1) is allowed.
 
@@ -331,15 +336,15 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-326 · **OWASP:** A04:2025 Cryptographic Failures
 - **Location:** `services/api/settings.yaml:5`
 - **Remediation:** Use at least 2048-bit RSA or 256-bit elliptic curves and AES-128 or stronger.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​33)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​37)
 
-### CK-2026-024: Data from a request parameter reaches an outbound request (fetch)
+### CK-2026-024: Data from a request parameter reaches a file path (fs.createReadStream)
 
-- **Severity:** high · **Risk:** 16 (high) · **Confidence:** high
-- **CWE:** CWE-918 · **OWASP:** A01:2025 Broken Access Control
-- **Location:** `services/web/payments.js:18`
-- **Remediation:** Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​61)
+- **Severity:** high · **Risk:** 20 (critical) · **Confidence:** high
+- **CWE:** CWE-22 · **OWASP:** A01:2025 Broken Access Control
+- **Location:** `services/web/exporter.js:9`
+- **Remediation:** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​69)
 
 ### CK-2026-025: S3 bucket 'statements' uses a public ACL.
 
@@ -347,7 +352,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-732 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `infra/main.tf:3`
 - **Remediation:** Tighten the permissions to the owning principal only.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​55)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​59)
 - **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-026: Security group 'admin' allows ingress from the whole internet on an administrative or database port.
@@ -365,18 +370,10 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-668 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `infra/main.tf:19`
 - **Remediation:** Restrict the exposure to the intended network or principals.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​51)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​55)
 - **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
-### CK-2026-028: A record is looked up by an identifier from the request, and nothing compares its owner with the caller.
-
-- **Severity:** high · **Risk:** 16 (high) · **Confidence:** medium
-- **CWE:** CWE-639 · **OWASP:** A01:2025 Broken Access Control
-- **Location:** `services/api/handlers.py:34`
-- **Remediation:** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​31)
-
-### CK-2026-029: Nothing checks who is calling this route, although most routes registered with it have such a check.
+### CK-2026-028: Nothing checks who is calling this route, although most routes registered with it have such a check.
 
 - **Severity:** high · **Risk:** 16 (high) · **Confidence:** medium
 - **CWE:** CWE-862 · **OWASP:** A01:2025 Broken Access Control
@@ -385,22 +382,32 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​21)
 - **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
-### CK-2026-030: A record is looked up by an identifier from the request, and nothing compares its owner with the caller.
+### CK-2026-029: Data from a request parameter reaches an outbound request (fetch)
 
 - **Severity:** high · **Risk:** 16 (high) · **Confidence:** medium
+- **CWE:** CWE-918 · **OWASP:** A01:2025 Broken Access Control
+- **Location:** `services/web/payments.js:18`
+- **Remediation:** Validate the destination against an allow-list of hosts and schemes and block private, loopback and link-local address ranges after DNS resolution.
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​65)
+- **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
+
+### CK-2026-030: A record is looked up by an identifier from the request, and nothing compares its owner with the caller.
+
+- **Severity:** high · **Risk:** 12 (high) · **Confidence:** low
+- **CWE:** CWE-639 · **OWASP:** A01:2025 Broken Access Control
+- **Location:** `services/api/handlers.py:34`
+- **Remediation:** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​33)
+- **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
+
+### CK-2026-031: A record is looked up by an identifier from the request, and nothing compares its owner with the caller.
+
+- **Severity:** high · **Risk:** 12 (high) · **Confidence:** low
 - **CWE:** CWE-639 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `services/api/handlers.py:99`
 - **Remediation:** Scope every lookup to the authenticated principal (for example WHERE owner_id = current_user) and return 404 for records the caller does not own.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​29)
-
-### CK-2026-031: Data from a request parameter reaches a file path (fs.createReadStream)
-
-- **Severity:** high · **Risk:** 20 (critical) · **Confidence:** medium
-- **CWE:** CWE-22 · **OWASP:** A01:2025 Broken Access Control
-- **Location:** `services/web/exporter.js:9`
-- **Remediation:** Resolve the final path and reject it unless it lies inside an allow-listed base directory; prefer opaque identifiers mapped server-side to file names.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​63)
-- **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​29)
+- **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
 ### CK-2026-032: Vulnerable dependency: Jinja2 2.10 (CVE-2019-10906, CVE-2020-28493, CVE-2024-22195)
 
@@ -415,7 +422,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-327 · **OWASP:** A04:2025 Cryptographic Failures
 - **Location:** `services/api/security.py:15`
 - **Remediation:** Hash passwords with a slow, salted, memory-hard function such as Argon2id, scrypt or bcrypt, and migrate existing hashes on next login.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​37)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​41)
 - **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-034: A block cipher is given a fixed initialisation vector instead of a random one.
@@ -424,7 +431,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-329 · **OWASP:** A04:2025 Cryptographic Failures
 - **Location:** `services/api/security.py:27`
 - **Remediation:** Generate a fresh random IV (or nonce) for every encryption with a CSPRNG and store it alongside the ciphertext.
-- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​93)
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​101)
 - **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
 ### CK-2026-035: Vulnerable dependency: lodash 4.17.15 (CVE-2021-23337, CVE-2020-8203, CVE-2020-28500)
@@ -454,7 +461,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `.github/workflows/ci.yml:5`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​91)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​99)
 
 ### CK-2026-039: The container runs as root (no non-root USER in the final stage).
 
@@ -462,7 +469,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/Dockerfile:1`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​83)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​91)
 
 ### CK-2026-040: ADD fetches a remote URL with no integrity check; use COPY plus a verified download.
 
@@ -470,7 +477,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-494 · **OWASP:** A08:2025 Software or Data Integrity Failures
 - **Location:** `deploy/Dockerfile:3`
 - **Remediation:** Verify a pinned checksum or signature before executing downloaded artefacts.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​79)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​87)
 
 ### CK-2026-041: Service 'api' shares the host network namespace.
 
@@ -478,7 +485,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-668 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `deploy/docker-compose.yml:5`
 - **Remediation:** Restrict the exposure to the intended network or principals.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​89)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​97)
 
 ### CK-2026-042: Pod security context runs as UID 0.
 
@@ -486,7 +493,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-250 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `deploy/k8s/api.yaml:25`
 - **Remediation:** Run the component as a non-root user, drop the privileged flag and grant only the capabilities it needs.
-- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​75)
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​83)
 - **How the model voted:** 2 of 2 runs: not vulnerable; a second look repeated the dismissal but cited no line that supports it
 
 ### CK-2026-043: CORS allows every origin ('*'); any website can call this API from a user's browser.
@@ -495,7 +502,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-942 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `services/api/settings.yaml:3`
 - **Remediation:** Restrict allowed origins to a known list.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​81)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​89)
 
 ### CK-2026-044: Vulnerable dependency: express 4.16.0 (CVE-2024-29041, CVE-2024-43796)
 
@@ -510,7 +517,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-494 · **OWASP:** A08:2025 Software or Data Integrity Failures
 - **Location:** `deploy/Dockerfile:4`
 - **Remediation:** Verify a pinned checksum or signature before executing downloaded artefacts.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​97)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​105)
 
 ### CK-2026-046: Hard-coded credential (masked preview ad****** (12 chars), entropy 3.08 bits per character).
 
@@ -525,7 +532,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-311 · **OWASP:** A06:2025 Insecure Design
 - **Location:** `infra/main.tf:18`
 - **Remediation:** Encrypt the data in transit with TLS and at rest with a managed key.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​85)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​93)
 - **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-048: Hard-coded credential (masked preview hu****** (14 chars), entropy 2.81 bits per character).
@@ -541,7 +548,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-489 · **OWASP:** A02:2025 Security Misconfiguration
 - **Location:** `services/api/settings.yaml:2`
 - **Remediation:** Disable debug mode and remove debug endpoints from production builds.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​99)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​107)
 
 ### CK-2026-050: Data from a request parameter reaches HTML output (res.send)
 
@@ -549,7 +556,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-79 · **OWASP:** A05:2025 Injection
 - **Location:** `services/web/renderer.js:18`
 - **Remediation:** Encode output for its HTML context (or use a template engine with auto-escaping) and never send raw request data with res.send or equivalent.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​71)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​79)
 - **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-051: Nothing checks who is calling this route, although most routes registered with it have such a check.
@@ -558,7 +565,8 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-862 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `services/web/routes.js:13`
 - **Remediation:** Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​69)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​75)
+- **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-052: Nothing checks who is calling this route, although most routes registered with it have such a check.
 
@@ -566,7 +574,8 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-862 · **OWASP:** A01:2025 Broken Access Control
 - **Location:** `services/web/routes.js:14`
 - **Remediation:** Add the authentication and authorisation guard used elsewhere in the service to this route, defaulting to deny.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​67)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​71)
+- **How the model voted:** 2 of 2 runs: vulnerable; a second look from the other side agreed
 
 ### CK-2026-053: Base image uses the floating 'latest' tag or no tag, so builds are not reproducible and may pull an unreviewed image.
 
@@ -574,7 +583,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-1104 · **OWASP:** A03:2025 Software Supply Chain Failures
 - **Location:** `deploy/Dockerfile:1`
 - **Remediation:** Pin the component to a reviewed version or digest and replace unmaintained components.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​105)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​113)
 
 ### CK-2026-054: Container 'api' has no resource limits.
 
@@ -582,7 +591,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-770 · **OWASP:** n/a
 - **Location:** `deploy/k8s/api.yaml:21`
 - **Remediation:** Set explicit limits (request size, rate, timeouts, container resources).
-- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​101)
+- **Model assessment:** Undecided, needs human review (mock-1, ledger entry #​109)
 - **Evidence check:** Needs review: the model called this not vulnerable, but it could not be checked because of an error. The finding keeps its rank
 
 ### CK-2026-055: Container 'api' uses a floating image tag.
@@ -591,7 +600,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-1104 · **OWASP:** A03:2025 Software Supply Chain Failures
 - **Location:** `deploy/k8s/api.yaml:22`
 - **Remediation:** Pin the component to a reviewed version or digest and replace unmaintained components.
-- **Model assessment:** Assessed not vulnerable (mock-1, ledger entry #​103)
+- **Model assessment:** Assessed not vulnerable (mock-1, ledger entry #​111)
 
 ### CK-2026-056: Hard-coded credential: Razorpay key ID (masked preview rz****** (23 chars), entropy 4.26 bits per character).
 
@@ -606,7 +615,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-829 · **OWASP:** A08:2025 Software or Data Integrity Failures
 - **Location:** `.github/workflows/ci.yml:10`
 - **Remediation:** Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​109)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​117)
 
 ### CK-2026-058: Action reference in job 'build' is not pinned to a commit SHA, so a moved tag changes what runs.
 
@@ -614,7 +623,7 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 - **CWE:** CWE-829 · **OWASP:** A08:2025 Software or Data Integrity Failures
 - **Location:** `.github/workflows/ci.yml:15`
 - **Remediation:** Do not check out untrusted code in privileged workflows; pin third-party actions to a full commit SHA and reduce the token permissions.
-- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​107)
+- **Model assessment:** Confirmed vulnerable (mock-1, ledger entry #​115)
 
 
 </details>
@@ -622,6 +631,6 @@ The most frequent weakness classes are CWE-798 Use of Hard-coded Credentials (11
 ## Privacy attestation
 
 - Privacy level: L3; provider mock / mock-1
-- Ledger entries: 110; sent 55, blocked 0
-- Ledger head: `d21dbc6de3f0920b32894a4fb0224b408d908ffe2866fe8f379dc88a226318d0`; chain verified: every entry links to its predecessor and its hash recomputes; checked with the ledger's key
+- Ledger entries: 118; sent 59, blocked 0
+- Ledger head: `85b5f1518ee239fe371dfc981805400a56646c4f717cd14d23fa8f8cb6aed6ca`; chain verified: every entry links to its predecessor and its hash recomputes; checked with the ledger's key
 - Zero-leak check: 31 listed terms searched in every ledger payload: no occurrence

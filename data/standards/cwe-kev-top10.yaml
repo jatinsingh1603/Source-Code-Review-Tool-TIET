@@ -1,0 +1,21 @@
+# CWE Top 10 KEV Weaknesses: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "cwe-kev-top10"
+title: "CWE Top 10 KEV Weaknesses"
+version: "2025"
+applies: "all"
+source: "cwe-kev-top10"
+files_sha256: "255a3a589ce1e270c68efd5d015f998493986c125152912f02c1461d8e8f49da"
+published_sha256: "ea8a873293724f96b67f7e8f03bb512ea51e0c6354d6813e4abc02a878ae3764"
+rows:
+  - {id: "#1", title: "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')", url: "https://cwe.mitre.org/data/definitions/78.html", cwe: [78]}
+  - {id: "#2", title: "CWE-416: Use After Free", url: "https://cwe.mitre.org/data/definitions/416.html", cwe: [416]}
+  - {id: "#3", title: "CWE-787: Out-of-bounds Write", url: "https://cwe.mitre.org/data/definitions/787.html", cwe: [787]}
+  - {id: "#4", title: "CWE-306: Missing Authentication for Critical Function", url: "https://cwe.mitre.org/data/definitions/306.html", cwe: [306]}
+  - {id: "#5", title: "CWE-502: Deserialization of Untrusted Data", url: "https://cwe.mitre.org/data/definitions/502.html", cwe: [502]}
+  - {id: "#6", title: "CWE-22: Improper Limitation of a Pathname to a Restricted Directory ('Path Traversal')", url: "https://cwe.mitre.org/data/definitions/22.html", cwe: [22]}
+  - {id: "#7", title: "CWE-94: Improper Control of Generation of Code ('Code Injection')", url: "https://cwe.mitre.org/data/definitions/94.html", cwe: [94]}
+  - {id: "#8", title: "CWE-288: Authentication Bypass Using an Alternate Path or Channel", url: "https://cwe.mitre.org/data/definitions/288.html", cwe: [288]}
+  - {id: "#9", title: "CWE-122: Heap-based Buffer Overflow", url: "https://cwe.mitre.org/data/definitions/122.html", cwe: [122]}
+  - {id: "#10", title: "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')", url: "https://cwe.mitre.org/data/definitions/79.html", cwe: [79]}

@@ -26,6 +26,7 @@ from codekavach.core.models.base import DataClassification, KavachModel
 from codekavach.core.models.taxonomy import CweId, Reference
 from codekavach.risk.cvss.v4 import Cvss4Vector
 from codekavach.risk.cvss.v31 import Cvss31Vector
+from codekavach.risk.taxonomy.standards import StandardTable, parse_standards
 
 _log = get_logger(__name__)
 # The C parser of libyaml when PyYAML has it: the same safe subset, several times as fast.
@@ -196,6 +197,8 @@ class KnowledgeBase(_Data):
     asvs: dict[str, str]
     """Every requirement of the ASVS (``v5.0.0-1.2.4``) with the title of its section."""
     asvs_version: str
+    standards: dict[str, StandardTable]
+    """The lists of weaknesses under ``data/standards/`` by framework."""
     frameworks: dict[str, Framework]
     groups: dict[str, tuple[Control, ...]]
     sources: dict[str, Source]
@@ -212,6 +215,16 @@ class KnowledgeBase(_Data):
                 raise ValueError(f"CWE-{entry.id} names unknown OWASP category {entry.owasp}")
             if unknown := [number for number in entry.asvs if number not in self.asvs]:
                 raise ValueError(f"CWE-{entry.id} names unknown ASVS requirement {unknown[0]}")
+        return self
+
+    @model_validator(mode="after")
+    def _check_standards(self) -> "KnowledgeBase":
+        for table in self.standards.values():
+            if table.source not in self.sources:
+                raise ValueError(f"{table.framework!r} names unknown source {table.source!r}")
+            named = {cwe for row in table.rows for cwe in (*row.cwe, *row.derived)}
+            if unknown := sorted(named - set(self.weaknesses)):
+                raise ValueError(f"{table.framework!r} names unknown weaknesses {unknown}")
         return self
 
     @model_validator(mode="after")
@@ -444,6 +457,9 @@ def parse_knowledge_base(directory: Path, editions: Editions = NEWEST) -> Knowle
                 for number in section["requirements"]
             },
             asvs_version=str(asvs["version"]),
+            standards=parse_standards(
+                {path: _read(path) for path in sorted((directory / "standards").glob("*.yaml"))}
+            ),
             frameworks={
                 key: Framework(id=key, **value) for key, value in compliance["frameworks"].items()
             },

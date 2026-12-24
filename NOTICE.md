@@ -63,6 +63,45 @@ Published by the OWASP Foundation under the Creative Commons Attribution-ShareAl
 the text of the documents.
 ```
 
+### OWASP API Security Top 10, MASVS and MASWE, WSTG, Top 10 CI/CD Security Risks, Top 10 for LLM Applications, Top 10 Proactive Controls
+
+Used for identifiers and titles of risks, controls and tests, and links (`data/standards/`). Source: <https://owasp.org/projects/>
+
+```text
+Published by the OWASP Foundation under the Creative Commons Attribution-ShareAlike 4.0 licence
+(https://creativecommons.org/licenses/by-sa/4.0/). Only identifiers and titles are reproduced, not
+the text of the documents. The Top 10 for Business Logic Abuse, of which the same is reproduced, is
+under the MIT licence.
+```
+
+### OWASP OpenCRE
+
+Used for identifiers and names of the requirements linked to a weakness (`data/standards/opencre.yaml`). Source: <https://www.opencre.org/>
+
+```text
+Published under the Creative Commons 0 1.0 licence.
+```
+
+### SEI CERT Coding Standards
+
+Used for identifiers and titles of rules (`data/standards/sei-cert.yaml`). Source: <https://github.com/cmu-sei/secure-coding-standards>
+
+```text
+© 2026 Carnegie Mellon University. The SEI CERT® Coding Standards are licensed under the Creative
+Commons Attribution 4.0 licence (https://creativecommons.org/licenses/by/4.0/). Only identifiers and
+titles are reproduced. Carnegie Mellon and CERT are registered trademarks of Carnegie Mellon
+University.
+```
+
+### NIST SP 800-53 Rev. 5, OSCAL catalogue
+
+Used for identifiers and titles of controls (`data/compliance/controls.yaml`). Source: <https://github.com/usnistgov/oscal-content>
+
+```text
+A work of the United States Government, not subject to copyright protection in the United States
+(17 U.S.C. 105). Its use here is no endorsement by NIST.
+```
+
 ### CVSS v4.0 reference calculator
 
 Used for score tables (`codekavach/risk/cvss/_v4_tables.py`). Source: <https://github.com/FIRSTdotorg/cvss-v4-calculator>

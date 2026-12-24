@@ -1,0 +1,35 @@
+# OWASP MASVS: written by tools/dev/gen_standard_tables.py from the published files.
+# cwe: weaknesses the publisher names. derived: CodeKavach's reading, edited by hand here.
+schema_version: 1
+framework: "owasp-masvs"
+title: "OWASP MASVS"
+version: "2.1.0"
+applies: "mobile"
+source: "owasp-masvs"
+files_sha256: "68df11ebae580feeab55236f44c47942b8f162d079c0ec4e274dc1a7d70997dc"
+published_sha256: "88848732a59101e3bc4fd19880e430576d1ab82f0a5545c0dc3f2cb5967447f5"
+rows:
+  - {id: "MASVS-STORAGE-1", title: "Storage", url: "https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-1/", cwe: [200, 284, 312, 313, 318, 321, 540, 732, 798, 921, 922]}
+  - {id: "MASVS-STORAGE-2", title: "Storage", url: "https://mas.owasp.org/MASVS/controls/MASVS-STORAGE-2/", cwe: [22, 79, 94, 200, 209, 212, 284, 306, 312, 313, 359, 497, 532, 668, 669, 732, 749, 829, 862, 863, 917, 921, 922, 923, 926, 927, 939, 940]}
+  - {id: "MASVS-CRYPTO-1", title: "Cryptography", url: "https://mas.owasp.org/MASVS/controls/MASVS-CRYPTO-1/", cwe: [208, 287, 295, 323, 325, 326, 327, 328, 329, 330, 332, 337, 338, 347, 354, 780, 807, 1240]}
+  - {id: "MASVS-CRYPTO-2", title: "Cryptography", url: "https://mas.owasp.org/MASVS/controls/MASVS-CRYPTO-2/", cwe: [200, 208, 284, 285, 287, 306, 312, 313, 318, 319, 321, 323, 324, 325, 326, 327, 329, 330, 331, 337, 338, 354, 477, 522, 602, 603, 732, 759, 760, 780, 807, 863, 916, 922]}
+  - {id: "MASVS-AUTH-1", title: "Authentication and Authorization", url: "https://mas.owasp.org/MASVS/controls/MASVS-AUTH-1/", cwe: [287, 306, 326, 327, 522, 749, 862, 863, 923, 926, 939, 940, 1240]}
+  - {id: "MASVS-AUTH-2", title: "Authentication and Authorization", url: "https://mas.owasp.org/MASVS/controls/MASVS-AUTH-2/", cwe: [284, 285, 287, 288, 306, 312, 319, 326, 522, 602, 603, 863, 922]}
+  - {id: "MASVS-AUTH-3", title: "Authentication and Authorization", url: "https://mas.owasp.org/MASVS/controls/MASVS-AUTH-3/", cwe: [284, 285, 287, 306, 451, 522, 613, 778]}
+  - {id: "MASVS-NETWORK-1", title: "Network Communication", url: "https://mas.owasp.org/MASVS/controls/MASVS-NETWORK-1/", cwe: [287, 295, 297, 319, 326, 327, 1240]}
+  - {id: "MASVS-NETWORK-2", title: "Network Communication", url: "https://mas.owasp.org/MASVS/controls/MASVS-NETWORK-2/", cwe: [295]}
+  - {id: "MASVS-PLATFORM-1", title: "Platform Interaction", url: "https://mas.owasp.org/MASVS/controls/MASVS-PLATFORM-1/", cwe: [200, 306, 668, 749, 829, 862, 863, 917, 923, 926, 927, 939, 940]}
+  - {id: "MASVS-PLATFORM-2", title: "Platform Interaction", url: "https://mas.owasp.org/MASVS/controls/MASVS-PLATFORM-2/", cwe: [22, 79, 94, 200, 489, 601, 669, 749, 829]}
+  - {id: "MASVS-PLATFORM-3", title: "Platform Interaction", url: "https://mas.owasp.org/MASVS/controls/MASVS-PLATFORM-3/", cwe: [200, 306, 359, 1021]}
+  - {id: "MASVS-CODE-1", title: "Code Quality", url: "https://mas.owasp.org/MASVS/controls/MASVS-CODE-1/", cwe: [451, 693, 1021, 1104, 1357]}
+  - {id: "MASVS-CODE-2", title: "Code Quality", url: "https://mas.owasp.org/MASVS/controls/MASVS-CODE-2/", cwe: [602, 693]}
+  - {id: "MASVS-CODE-3", title: "Code Quality", url: "https://mas.owasp.org/MASVS/controls/MASVS-CODE-3/", cwe: [287, 326, 327, 477, 506, 507, 511, 522, 1240, 1357, 1395]}
+  - {id: "MASVS-CODE-4", title: "Code Quality", url: "https://mas.owasp.org/MASVS/controls/MASVS-CODE-4/", cwe: [20, 22, 73, 79, 89, 116, 200, 345, 348, 349, 471, 494, 502, 601, 611, 669, 829, 917, 924, 939]}
+  - {id: "MASVS-RESILIENCE-1", title: "Resilience Against Reverse Engineering and Tampering", url: "https://mas.owasp.org/MASVS/controls/MASVS-RESILIENCE-1/", cwe: [693, 1326]}
+  - {id: "MASVS-RESILIENCE-2", title: "Resilience Against Reverse Engineering and Tampering", url: "https://mas.owasp.org/MASVS/controls/MASVS-RESILIENCE-2/", cwe: [347, 471, 693]}
+  - {id: "MASVS-RESILIENCE-3", title: "Resilience Against Reverse Engineering and Tampering", url: "https://mas.owasp.org/MASVS/controls/MASVS-RESILIENCE-3/", cwe: [319, 489, 497, 540, 693, 912, 1295]}
+  - {id: "MASVS-RESILIENCE-4", title: "Resilience Against Reverse Engineering and Tampering", url: "https://mas.owasp.org/MASVS/controls/MASVS-RESILIENCE-4/", cwe: [489, 1326]}
+  - {id: "MASVS-PRIVACY-1", title: "Privacy", url: "https://mas.owasp.org/MASVS/controls/MASVS-PRIVACY-1/", cwe: [250, 359]}
+  - {id: "MASVS-PRIVACY-2", title: "Privacy", url: "https://mas.owasp.org/MASVS/controls/MASVS-PRIVACY-2/", cwe: [359]}
+  - {id: "MASVS-PRIVACY-3", title: "Privacy", url: "https://mas.owasp.org/MASVS/controls/MASVS-PRIVACY-3/", cwe: [359, 494, 1357]}
+  - {id: "MASVS-PRIVACY-4", title: "Privacy", url: "https://mas.owasp.org/MASVS/controls/MASVS-PRIVACY-4/", cwe: [200, 285, 358, 359]}

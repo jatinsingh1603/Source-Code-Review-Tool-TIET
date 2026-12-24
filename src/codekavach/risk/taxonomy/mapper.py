@@ -1,9 +1,10 @@
 """Turn the knowledge base into a finding's OWASP, ASVS, CAPEC, compliance and reference fields.
 
 Owning epic: E29. ``StandardsAnnotator.annotations`` returns, for a tuple of CWEs, the
-``owasp``, ``taxonomy`` (ASVS, CAPEC, CWE Top 25), ``compliance`` and ``references`` values and
-the default remediation text. Every row records whether the mapping is official (the source
-document maps it) or derived (our interpretation), so reports can say which is which.
+``owasp``, ``taxonomy`` (ASVS, CAPEC, CWE Top 25, the lists of ``standards``), ``compliance`` and
+``references`` values and the default remediation text. Every row records whether the mapping is
+official (the source document maps it) or derived (our interpretation), so reports can say which is
+which.
 """
 
 from dataclasses import dataclass
@@ -12,10 +13,13 @@ from typing import Final
 from codekavach.core.log import get_logger
 from codekavach.core.models.taxonomy import Reference, TaxonomyRef, format_cwe
 from codekavach.risk.taxonomy.loader import KnowledgeBase
+from codekavach.risk.taxonomy.standards import NOTHING_KNOWN, CodeFacts, standard_refs
 
 _log = get_logger(__name__)
 
 MAX_CAPEC: Final = 6
+CATEGORY_SCHEME: Final = "cwe-1400"
+"""MITRE's Comprehensive Categorization, in which each weakness has one category."""
 _OWASP_SCHEME: Final = "owasp-top10"
 
 
@@ -40,15 +44,16 @@ class StandardsAnnotator:
 
     def __init__(self, knowledge_base: KnowledgeBase) -> None:
         self.kb = knowledge_base
-        self._cache: dict[tuple[int, ...], Annotations] = {}
+        self._cache: dict[tuple[tuple[int, ...], CodeFacts], Annotations] = {}
 
-    def annotations(self, cwes: tuple[int, ...]) -> Annotations:
-        """The annotations of ``cwes`` (memoised per CWE tuple)."""
-        if cwes not in self._cache:
-            self._cache[cwes] = self._build(cwes)
-        return self._cache[cwes]
+    def annotations(self, cwes: tuple[int, ...], facts: CodeFacts = NOTHING_KNOWN) -> Annotations:
+        """The annotations of ``cwes`` in code like ``facts`` says (memoised)."""
+        key = (cwes, facts)
+        if key not in self._cache:
+            self._cache[key] = self._build(cwes, facts)
+        return self._cache[key]
 
-    def _build(self, cwes: tuple[int, ...]) -> Annotations:
+    def _build(self, cwes: tuple[int, ...], facts: CodeFacts) -> Annotations:
         kb = self.kb
         owasp: list[TaxonomyRef] = []
         taxonomy: list[TaxonomyRef] = []
@@ -115,6 +120,19 @@ class StandardsAnnotator:
                         url=f"https://capec.mitre.org/data/definitions/{capec}.html",
                     ),
                 )
+            if entry.group is not None:
+                add(
+                    taxonomy,
+                    TaxonomyRef(
+                        scheme=CATEGORY_SCHEME,
+                        id=format_cwe(entry.group),
+                        title=kb.weaknesses[entry.group].name,
+                        version=kb.catalogue_version,
+                        basis="official",
+                        url=kb.weaknesses[entry.group].url,
+                    ),
+                )
+        taxonomy.extend(standard_refs(kb.standards, cwes, facts))
         family = kb.family_for(cwes)
         compliance = tuple(
             TaxonomyRef(
