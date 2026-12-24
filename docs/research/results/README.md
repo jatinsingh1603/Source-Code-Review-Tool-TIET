@@ -17,6 +17,15 @@ A slow test repeats the leakage runs and fails when these files no longer descri
 | `leakage-L2-L4/` | blind, L2 to L4 with the ablations: the attacks, which do not run while a level leaks | the same |
 | `leakage-supplied/` | supplied, L1 to L4: the list of planted terms was given | the same |
 
+One command repeats these runs and the one of `llm-redactor-wl4/`, and replaces the files here and the
+copies the dashboard shows as sample results. It takes about 15 minutes and needs a clean checkout:
+
+```bash
+uv run python tools/research/publish_results.py
+```
+
+The runs one by one:
+
 ```text
 codekavach eval detection --dataset kavachbank --level L1 --level L2 --level L3 --level L4 --out DIR
 codekavach eval techniques --out DIR
