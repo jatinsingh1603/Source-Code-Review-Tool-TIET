@@ -25,6 +25,12 @@ allowed_base_url_hosts = ["llm.internal.examplebank.example"]
 allow_github = true
 allowed_github_api_hosts = ["api.github.com"]
 
+[findings]
+forbid_wildcard_suppression = true  # a suppression names the one rule it is about
+forbid_inline_suppression = false   # true: suppressions in the reviewed file only, not in code
+max_suppression_days = 365          # every suppression ends within a year
+forbid_project_baseline = false     # true: only a baseline named by the operator counts
+
 [project_config]
 allow_trust = false                 # restricted keys in project files are never accepted
 

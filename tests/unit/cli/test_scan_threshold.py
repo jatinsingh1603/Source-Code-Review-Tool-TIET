@@ -16,11 +16,21 @@ from codekavach.cli.scan import (
     final_exit_code,
     threshold_lines,
 )
-from codekavach.core.models.enums import Confidence, FindingStatus, PrivacyLevel, Severity
+from codekavach.core.models import ChangeSet
+from codekavach.core.models.enums import (
+    ChangeState,
+    Confidence,
+    FindingStatus,
+    PrivacyLevel,
+    Severity,
+)
 from codekavach.core.models.finding import Finding, LLMReviewRef
 from codekavach.core.models.ids import new_finding_id
+from codekavach.core.pipeline import keys
+from codekavach.core.store.artefacts import OnDiskArtefactStore
+from codekavach.core.store.layout import StateLayout
 from tests.support.cli import CliResult
-from tests.support.factories import make_finding
+from tests.support.factories import SCAN_ID, make_finding
 from tests.support.scan_stub import install_stub
 
 Cli = Callable[..., CliResult]
@@ -91,6 +101,18 @@ def test_counts_worst_and_generators() -> None:
     disabled = evaluate_threshold(findings, "none")
     assert (disabled.exceeded, disabled.counted_at_or_above) == (False, 0)
     assert (disabled.fail_on, disabled.worst, disabled.not_counted) == ("none", Severity.HIGH, 1)
+
+
+def test_the_gate_new_leaves_out_what_the_base_has_too() -> None:
+    states = {state: finding(Severity.HIGH).evolve(change=state) for state in ChangeState}
+    assert {s for s in states if s.counts} == set(ChangeState) - {ChangeState.EXISTING}
+    for state, item in states.items():
+        new = evaluate_threshold([item], Severity.HIGH, "new")
+        assert new.exceeded is state.counts
+        assert new.existing == (0 if state.counts else 1)
+        assert evaluate_threshold([item], Severity.HIGH, "all").exceeded
+    # a finding without a state counts: nobody compared it with a base
+    assert evaluate_threshold([finding(Severity.HIGH)], Severity.HIGH, "new").exceeded
 
 
 def test_an_llm_verdict_does_not_lower_the_gate() -> None:
@@ -252,7 +274,83 @@ def test_fail_on_values(
 
 def test_counted_number_in_json(cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     result = run_scan_cli(cli, project, monkeypatch, HIGH_AND_LOW, "--fail-on", "low", "--json")
-    assert result.json["data"]["threshold"] == {"fail_on": "low", "exceeded": True, "counted": 2}
+    assert result.json["data"]["threshold"] == {
+        "fail_on": "low",
+        "exceeded": True,
+        "counted": 2,
+        "gate": "all",
+    }
+
+
+@pytest.mark.parametrize(
+    ("args", "exit_code", "gate"),
+    [
+        (("--diff-since", "main"), 0, "new"),
+        (("--diff-since", "main", "--gate", "all"), 1, "all"),
+        ((), 1, "all"),
+        (("--gate", "new"), 2, None),
+    ],
+)
+def test_the_default_gate_follows_diff_since(  # noqa: PLR0917
+    cli: Cli,
+    project: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    args: tuple[str, ...],
+    exit_code: int,
+    gate: str | None,
+) -> None:
+    old = finding(Severity.CRITICAL).evolve(change=ChangeState.EXISTING)
+    low = finding(Severity.LOW).evolve(change=ChangeState.EXPOSED)
+    result = run_scan_cli(cli, project, monkeypatch, [old, low], *args, "--json")
+    assert result.exit_code == exit_code, result.stdout
+    if gate is not None:
+        assert result.json["data"]["threshold"]["gate"] == gate
+
+
+def test_the_summary_names_the_groups_and_the_suppressions(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def decided(state: str, status: FindingStatus) -> Finding:
+        decision = {"state": state, "source": "file", "justification": "agreed"}
+        return finding(Severity.LOW, status).evolve(decision=decision, change=ChangeState.EXISTING)
+
+    findings = [
+        finding(Severity.HIGH).evolve(change=ChangeState.EXPOSED),
+        finding(Severity.HIGH).evolve(change=ChangeState.EXISTING),
+        decided("suppressed", FindingStatus.SUPPRESSED),
+        decided("proposed", FindingStatus.OPEN),
+        decided("refused", FindingStatus.OPEN),
+    ]
+    state_dir = project / ".codekavach"
+    store = OnDiskArtefactStore(StateLayout(state_dir), SCAN_ID)
+    store.put(keys.CHANGE_SET, ChangeSet(base="main", kind="files"))
+    human = run_scan_cli(cli, project, monkeypatch, findings, "--diff-since", "main")
+    text = " ".join(human.stdout.split())
+    assert "change since main: 0 introduced, 1 exposed elsewhere, 4 existed before" in text
+    assert "(not counted)" in text
+    assert "1 finding(s) suppressed and 0 known" in text
+    assert "this change tries to suppress 1 finding(s); they still count" in text
+    assert "1 finding(s) have a suppression that the organisation policy does not allow" in text
+    machine = run_scan_cli(cli, project, monkeypatch, findings, "--diff-since", "main", "--json")
+    assert machine.json["data"]["change"] == {
+        "base": "main", "introduced": 0, "exposed": 1, "existing": 4, "unknown": 0,
+    }  # fmt: skip
+    assert machine.json["data"]["decisions"] == {
+        "suppressed": 1, "known": 0, "proposed": 1, "refused": 1,
+    }  # fmt: skip
+
+
+def test_a_gate_does_not_pass_on_findings_it_cannot_read(
+    cli: Cli, project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    state_dir = project / ".codekavach"
+    install_stub(monkeypatch, findings=[finding(Severity.HIGH)], state_dir=state_dir)
+    for blob in (state_dir / "cache" / "blobs").rglob("*"):
+        if blob.is_file():
+            blob.write_bytes(b"damaged")
+    result = cli(["scan", str(project)])
+    assert result.exit_code == 4
+    assert "findings_unreadable" in result.stderr
 
 
 def test_not_counted_findings_do_not_fail(

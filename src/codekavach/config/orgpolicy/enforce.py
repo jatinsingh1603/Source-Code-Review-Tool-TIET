@@ -3,11 +3,13 @@
 Owning epic: E03.
 
 Enforcement works on ``settings.model_dump(mode="json")`` so that the loader can re-validate the
-result with every section validator. Two rules only ever tighten and are applied, never reported:
-``privacy.min_level`` raises the floor and ``privacy.never_send`` adds globs
-(``apply_additions``). Every other rule is a check (``check_policy``): a configuration that
-breaks it is a violation, reported with the origin of the offending value. Levels, booleans,
-provider ids, kinds and host names are printed; other free text is not (CWE-532).
+result with every section validator. Some rules only ever tighten and are applied, never reported:
+``privacy.min_level`` raises the floor, ``privacy.never_send`` adds globs and the rules of
+``findings`` switch on the limits of ``[aggregate]`` (``apply_additions``). An entry that breaks
+such a limit does not stop a scan: the finding counts and the report says why. Every other rule is
+a check (``check_policy``): a configuration that breaks it is a violation, reported with the origin
+of the offending value. Levels, booleans, provider ids, kinds and host names are printed; other
+free text is not (CWE-532).
 
 In ``enforcement = "clamp"`` mode (E03-30, ``clamp_policy``) clampable violations are fixed
 instead: a level is raised to the floor, an extra allow-list is emptied, remote use or the GitHub
@@ -66,13 +68,38 @@ def locked_keys_of(policy: OrgPolicy) -> set[str]:
         keys.add("llm.allow_remote")
     if policy.integrations.allow_github is not None:
         keys.add("integrations.github.enabled")
+    keys |= {f"aggregate.{name}" for name in _finding_limits(policy)}
     return keys
+
+
+def _finding_limits(policy: OrgPolicy) -> dict[str, bool | int]:
+    """The limits of ``[aggregate]`` that ``policy`` asks for; the names are the same in both."""
+    asked = policy.findings.model_dump(exclude_none=True)
+    return {name: value for name, value in asked.items() if value is not False}
+
+
+def _tighter_findings(
+    settings_data: Mapping[str, Any], policy: OrgPolicy
+) -> tuple[dict[str, Any], set[str]]:
+    """``[aggregate]`` with the limits of ``policy``; of two longest times the shorter one."""
+    section = dict(settings_data.get("aggregate", {}))
+    changed: set[str] = set()
+    for name, asked in _finding_limits(policy).items():
+        current = section.get(name)
+        value = asked if name != "max_suppression_days" or current is None else min(current, asked)
+        if value != current:
+            section[name] = value
+            changed.add(f"aggregate.{name}")
+    return section, changed
 
 
 def apply_additions(
     settings_data: Mapping[str, Any], policy: OrgPolicy
 ) -> tuple[dict[str, Any], set[str]]:
-    """Raise the floor and add never-send globs; returns new data and the keys that changed."""
+    """Raise the floor, add never-send globs and set the limits on suppressions.
+
+    Returns new data and the keys that changed.
+    """
     privacy = dict(settings_data.get("privacy", {}))
     changed: set[str] = set()
     floor = policy.privacy.min_level
@@ -86,9 +113,11 @@ def apply_additions(
     if missing:
         privacy["never_send"] = [*existing, *missing]
         changed.add("privacy.never_send")
+    aggregate, limited = _tighter_findings(settings_data, policy)
+    changed |= limited
     if not changed:
         return dict(settings_data), changed
-    return {**settings_data, "privacy": privacy}, changed
+    return {**settings_data, "privacy": privacy, "aggregate": aggregate}, changed
 
 
 def _level_rules(data: Mapping[str, Any], policy: OrgPolicy, name: str) -> list[Violation]:

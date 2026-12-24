@@ -115,7 +115,32 @@ $ cat handler.py | codekavach scan - --stdin-filename handler.py
 $ codekavach scan . --diff-since main --subproject services/api
 ```
 
-An archive is extracted into a private directory under the scan state, with limits on size, entry count, compression ratio and path shape; an entry that would leave that directory, and every link, is refused or skipped. A clone is shallow (`--depth`, default 1), runs no hooks, checks out no symlinks and fetches no submodule or LFS object; the credential is read from the reference you give and sent to git through its environment. `--diff-since` takes a git ref or a scan id; when it cannot be resolved the scan covers everything and says so. `--subproject` is repeatable and takes a directory that holds a detected manifest. What a narrowing left out is recorded in the `ingest.coverage` artefact and stated in the limitations section of the report, so a smaller scan is not reported as a complete one. A `not_analysed` warning after the scan names the files that were too large or not readable, the languages without rules or data-flow analysis, and the engines and stages the configuration switched off. The working directory is removed at the end of the scan; `--keep-state` keeps it. A local repository is only read: git fetches nothing for it and runs no program that its configuration names. If that configuration names a content filter of its own, the uncommitted-changes flag is not known and `--diff-since` scans everything, with a warning.
+An archive is extracted into a private directory under the scan state, with limits on size, entry count, compression ratio and path shape; an entry that would leave that directory, and every link, is refused or skipped. A clone is shallow (`--depth`, default 1), runs no hooks, checks out no symlinks and fetches no submodule or LFS object; the credential is read from the reference you give and sent to git through its environment. `--diff-since` reviews a change; the next section describes it. `--subproject` is repeatable and takes a directory that holds a detected manifest. What a narrowing left out is recorded in the `ingest.coverage` artefact and stated in the limitations section of the report, so a smaller scan is not reported as a complete one. A `not_analysed` warning after the scan names the files that were too large or not readable, the languages without rules or data-flow analysis, and the engines and stages the configuration switched off. The working directory is removed at the end of the scan; `--keep-state` keeps it. A local repository is only read: git fetches nothing for it and runs no program that its configuration names. If that configuration names a content filter of its own, the uncommitted-changes flag is not known and `--diff-since` cannot compare: every finding counts, with a warning.
+
+### Review a change
+
+```console
+$ codekavach scan . --diff-since origin/main
+$ codekavach scan . --diff-since origin/main --gate all
+$ codekavach scan . --diff-since origin/main --diff-files-only
+```
+
+`--diff-since BASE` reads the whole project and then says which findings the change is answerable for. BASE is a git ref, or the id of an earlier scan of the project. The base commit is exported into a private directory in the state directory, analysed there by the same rules and engines, and removed; no model is asked about it. Uncommitted and untracked files belong to the change.
+
+| State | The finding |
+|-------|-------------|
+| `introduced` | is new, and the change wrote a line of it |
+| `exposed` | is new although its own lines did not change, for example because the change removed a check in another file |
+| `existing` | is in the base too |
+| `unknown` | could not be compared: the base cannot be read, or an engine gave no result for it |
+
+- **Gate.** `--gate new` is the default with `--diff-since`: existing findings are listed and do not fail the scan, all others count. `--gate all` counts every open finding.
+- **Review.** Only findings that count are prepared for a model. An existing one keeps its deterministic result and says "not reviewed: existed before this change".
+- **Suppressions.** An entry that the change adds to the suppressions file or the baseline, or an inline marker it adds, has no effect on its own findings; the summary says how many it names.
+- **No base.** A ref that does not exist, or a shallow clone without the commit, makes no finding old: every finding counts and a warning says why. Fetch the base first (`git fetch origin main`).
+- **Files only.** `--diff-files-only` reads the changed files and nothing else. It is faster and does not see what the change does to other files; every finding counts.
+
+The reasons are in [ADR-0028](../adr/0028-a-change-is-judged-by-its-base.md).
 
 ## 3 See exactly what would be sent
 
@@ -237,7 +262,7 @@ $ codekavach findings services/pay --format sarif   # the same as SARIF, for cod
 A scan is stored with the project, which is the directory of `codekavach.toml` or else the top of the git repository, also when it read only a directory below it. `findings`, `report`, `baseline create`, `diff` and `sync github` accept any directory of the project. `latest` is the newest scan that read all of that directory; without one it is the newest scan of a directory inside it.
 
 - `findings` prints only the findings that lie in the directory you name, with paths relative to it. The SARIF form and the issues of `sync github` name files from the top of the repository, because that is where GitHub looks for them.
-- `scanned_directory` in the JSON result is the directory the scan read, relative to the project (`.` for all of it). `complete` is `false` when the scan or the directory you asked for covers only part of the project, the scan was narrowed with `--diff-since` or `--subproject`, or a stage of it failed (`failed_stages` names it). `sync github` closes no issue then, because a finding that is absent may only not have been looked for.
+- `scanned_directory` in the JSON result is the directory the scan read, relative to the project (`.` for all of it). `complete` is `false` when the scan or the directory you asked for covers only part of the project, the scan was narrowed with `--diff-files-only` or `--subproject`, or a stage of it failed (`failed_stages` names it). `sync github` closes no issue then, because a finding that is absent may only not have been looked for.
 - The fingerprint of a finding includes its path from the project directory, so a scan of the whole project and a scan of one of its directories give the same defect the same fingerprint, and a baseline or an issue made from one covers the other. A directory with its own `codekavach.toml` is a project of its own. Baselines and issues of older versions, whose paths started at the scanned directory, are still recognised ([ADR-0020](../adr/0020-fingerprints-start-at-the-project-root.md)).
 
 ### Baselines, suppressions, secrets and diffs
@@ -253,8 +278,8 @@ $ codekavach secrets scan . --history
 $ codekavach diff scan_01H... latest --target .
 ```
 
-- `baseline create PATH` writes the fingerprints, rule ids and locations of a stored scan (`--scan ID`, default the latest) to `aggregate.baseline_file`, by default `.codekavach/baseline.json`. Later scans treat those findings as known. An existing baseline is replaced only with `--force`. The file holds no code and no secret values, so it can be committed. It is read again on every scan, also when no file changed. `baseline show` lists the entries and `baseline clear` deletes the file.
-- `suppress list PATH` lists the entries of `aggregate.suppressions_file` (default `.codekavach/suppressions.yaml`) and every inline `codekavach:ignore` marker, with the justification. An entry without a justification or past its `expires` date, and a marker without a reason, is shown as `invalid` or `expired` because it silences nothing. The `path` of an entry may start at the project directory or at the scanned one. The command exits 1 when any such entry exists.
+- `baseline create PATH` writes the fingerprints, rule ids and locations of a stored scan (`--scan ID`, default the latest) to `aggregate.baseline_file`, by default `.codekavach/baseline.json`. A finding that a suppression names is left out, because its entry may end. Later scans treat the recorded findings as known: they are listed as such, not counted by the gate and not sent for review. An existing baseline is replaced only with `--force`. The file holds no code and no secret values, so it can be committed. It is read again on every scan, also when no file changed. `baseline show` lists the entries and `baseline clear` deletes the file.
+- `suppress list PATH` lists the entries of `aggregate.suppressions_file` (default `.codekavach/suppressions.yaml`) and every inline `codekavach:ignore` marker, with the justification and who approved it. A suppressed finding stays in every report with those details; it is not counted by the gate and not sent for review. An inline marker names a rule, may name an end and gives a reason: `codekavach:ignore[rule] until 2027-01-31 -- reason`. An entry without a justification or past its `expires` date, and a marker without a reason, is shown as `invalid` or `expired` because it silences nothing. The `path` of an entry may start at the project directory or at the scanned one. The command exits 1 when any such entry exists.
 - `secrets scan PATH` runs the secret detectors over the files of a directory and prints one row per hit with the type, the confidence and a mask: at most the first two characters and the length. The value is not printed, logged or put in the JSON result. `--history` (or `secrets.history = true`) also reads the lines added by the last `secrets.history_max_commits` commits and reports credentials that are no longer in the working tree, with the short commit hash. The exit code is 1 when anything is found. A credential found in history is still valid until it is rotated; deleting the line does not revoke it.
 - `diff SCAN_A SCAN_B` compares two stored scans of the project in `--target` (default the current directory) by finding fingerprint and lists what is new in B, what is fixed (only in A) and how many are unchanged. A finding outside the directory that B read is counted as `not_scanned`, not as fixed. `latest` is accepted for either argument. The exit code is 1 when there are new findings, so a pipeline can gate on regressions.
 

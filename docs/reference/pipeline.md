@@ -120,12 +120,15 @@ Stages are wired together by key. A key matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9
 | `scan.target` | the runner | `{"target": ...}`; the initial key. |
 | `files` | `ingest` | Raw code. |
 | `languages` | `ingest` | |
+| `ingest.change_set` | `ingest` | Raw code: with `--diff-since`, the base and the changed lines and files. |
 | `scan.inventory` | `ingest` | Totals of the scanned files and the commit, branch and dirty flag of their repository; no path and no remote URL. An LLM stage may not read it. |
 | `ast` | `parse` | Transient; raw code. |
 | `symbols` | `parse` | Raw code. |
 | `callgraph` | `parse` | Raw code. |
 | `candidates.raw` | `analyse-*` | Multi-provider; raw code. |
+| `analysis.base` | `analyse-base` | Raw code: what the same analysers find in the base of a change, as hashes, rule ids and paths. An LLM stage may not read it. |
 | `candidates` | `aggregate` | Raw code. |
+| `aggregate.decisions` | `aggregate` | Raw code: the suppression or baseline entry that names a candidate, and whether it is in effect. |
 | `payloads.sanitised` | `privacy-prepare` | The payloads of the findings, for `llm-review`. |
 | `slices` | `privacy-prepare` | Raw code: the original slice of each payload. |
 | `payloads.index` | `privacy-prepare` | Each payload without its text. |

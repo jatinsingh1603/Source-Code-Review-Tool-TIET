@@ -36,6 +36,15 @@ def _rule_id(finding: dict[str, Any]) -> str:
     return str(first.get("rule_id", "")) if isinstance(first, dict) else ""
 
 
+def _suppressed(finding: dict[str, Any]) -> bool:
+    """Whether a suppression keeps this finding out of the gate.
+
+    It has its own entry with a reason and perhaps an end; in the baseline it would stay known
+    after that end.
+    """
+    return (finding.get("decision") or {}).get("state") == "suppressed"
+
+
 @baseline_app.command("create")
 def create_command(
     ctx: typer.Context,
@@ -43,7 +52,7 @@ def create_command(
     scan: Annotated[str, typer.Option("--scan", help="Scan id or latest.")] = "latest",
     force: Annotated[bool, typer.Option("--force", help="Replace an existing baseline.")] = False,
 ) -> None:
-    """Record the findings of a stored scan as the baseline."""
+    """Record the findings of a stored scan as the baseline, without the suppressed ones."""
     from codekavach.analysis.aggregate.baseline import finding_entry, write_entries  # noqa: PLC0415
     from codekavach.integrations.store import ScanNotFoundError, load_scan  # noqa: PLC0415
 
@@ -58,7 +67,7 @@ def create_command(
         stored = load_scan(target, settings, scan, paths_from=project_root_for(target))
     except ScanNotFoundError as error:
         raise UsageError(str(error), code="scan_not_found") from None
-    entries = [finding_entry(f, _rule_id(f)) for f in stored.findings]
+    entries = [finding_entry(f, _rule_id(f)) for f in stored.findings if not _suppressed(f)]
     count = write_entries(path, entries)
     name = path.relative_to(project_root_for(target)).as_posix()
     data = {"file": name, "scan_id": stored.scan_id, "entries": count}

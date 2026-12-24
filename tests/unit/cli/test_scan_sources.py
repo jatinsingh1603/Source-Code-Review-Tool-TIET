@@ -27,6 +27,7 @@ def flags(**given: object) -> dict[str, object]:
         "git_credential": None,
         "stdin_filename": None,
         "diff_since": None,
+        "diff_files_only": False,
         "include_deleted": False,
         "subprojects": (),
     }
@@ -44,6 +45,7 @@ def test_every_flag_is_carried_when_given() -> None:
         depth=3,
         git_credential="env:T",
         diff_since="main",
+        diff_files_only=True,
         include_deleted=True,
         subprojects=("a", "b"),
     ) == {
@@ -51,6 +53,7 @@ def test_every_flag_is_carried_when_given() -> None:
         "depth": 3,
         "git_credential": "env:T",
         "diff_since": "main",
+        "diff_files_only": True,
         "include_deleted": True,
         "subprojects": ["a", "b"],
     }
@@ -64,12 +67,13 @@ def test_every_flag_is_carried_when_given() -> None:
         {"target": "-"},
         {"target": "-", "stdin_filename": "a/b.py"},
         {"stdin_filename": "a.py"},
+        {"diff_files_only": True},
     ],
 )
 def test_a_bad_flag_is_a_usage_error(bad: dict[str, object]) -> None:
     with pytest.raises(UsageError) as raised:
         flags(**bad)
-    assert raised.value.code in {"ingest_option_invalid", "stdin_misuse"}
+    assert raised.value.code in {"ingest_option_invalid", "stdin_misuse", "diff_misuse"}
 
 
 def test_a_stdin_target_with_a_filename_is_accepted() -> None:

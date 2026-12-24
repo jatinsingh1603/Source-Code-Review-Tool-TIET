@@ -48,8 +48,10 @@ The scan renders its result first and decides the exit code afterwards, in one p
 - An external engine that did not finish, or that `engines.enabled` names and this installation does not have, counts as a failed stage.
 - The threshold is `--fail-on`, else `scan.fail_on` (`high` by default; the `demo` profile sets `none`). Accepted values are `critical`, `high`, `medium`, `low`, `info` and `none`.
 - Only findings with status `open` or `confirmed` count. Findings that are `suppressed`, `accepted_risk`, `false_positive` or `fixed` do not fail the scan; the summary prints how many were not counted.
+- `--gate new`, the default with `--diff-since`, leaves out the findings the base has too. Findings that the change `introduced` or `exposed` count, and so does every finding whose state is `unknown` because the base could not be analysed. `--gate all` counts every open finding.
+- A suppression or baseline entry that the change itself adds or alters has no effect: its finding stays `open`, counts, and the summary says how many findings the change tries to suppress ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)).
 - The gate compares the final severity of each finding. An LLM verdict does not lower it: a deterministic finding that a model judged harmless stays `open` until a person or a suppression rule changes its status.
-- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5}`.
+- The human summary ends with `threshold: high; 5 findings at or above it: failing (exit 1)` (or `passing`); the JSON `data` holds `"threshold": {"fail_on": "high", "exceeded": true, "counted": 5, "gate": "all"}`.
 - `--strict-privacy` makes a blocked payload exit 3. The guard refuses the payload with or without the flag.
 
 Diagnostics go to stderr as `error[<code>]: <message>`, optionally followed by `hint: ...`.

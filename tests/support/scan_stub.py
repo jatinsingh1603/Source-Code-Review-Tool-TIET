@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from codekavach.core.models import ScanStatus
+from codekavach.core.models import ScanStatus, ScanSummary
 from codekavach.core.models.finding import Finding
 from codekavach.core.pipeline import keys
 from codekavach.core.pipeline.result import PipelineResult, StageOutcome, StageRun
 from codekavach.core.store.artefacts import OnDiskArtefactStore
 from codekavach.core.store.layout import StateLayout
-from tests.support.factories import make_egress_totals, make_scan, make_summary
+from tests.support.factories import make_egress_totals, make_scan
 from tests.support.fakes import FakeScanOutcome, StubOrchestrator, fake_backend
 
 RUN_SCAN = "codekavach.core.pipeline.runner.run_scan"
@@ -48,7 +48,16 @@ def outcome(
         produced_keys=(),
         excluded=(),
     )
-    summary = make_summary(egress=make_egress_totals(requests_blocked=blocked))
+    # The summary counts what the store holds, as it does after a real scan.
+    summary = ScanSummary.from_findings(
+        findings or [],
+        files_scanned=12,
+        lines_scanned=900,
+        candidates_total=1,
+        candidates_reviewed_by_llm=1,
+        egress=make_egress_totals(requests_blocked=blocked),
+        duration_seconds=4.0,
+    )
     finished = status in {ScanStatus.COMPLETED, ScanStatus.COMPLETED_WITH_ERRORS}
     scan = make_scan(status=status, summary=summary if finished else None)
     if findings is not None:

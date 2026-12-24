@@ -59,7 +59,7 @@ PROJECT = {"helper.py": HELPER, "route.py": ROUTE, "old.py": OLD}
 
 def scan(
     root: Path, since: str | None, *, target: Path | None = None, **options: object
-) -> ScanOutcome:  # noqa: E501
+) -> ScanOutcome:
     env = {"CODEKAVACH_HOME": str(root.parent / "home")}
     return run_scan(
         load_settings(target=root, env=env),

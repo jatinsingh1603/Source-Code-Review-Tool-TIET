@@ -70,6 +70,30 @@ class IntegrationRules(SectionModel):
     )
 
 
+class FindingRules(SectionModel):
+    """Which suppressions and baselines may keep a finding out of the gate."""
+
+    forbid_wildcard_suppression: bool | None = Field(
+        default=None,
+        description="True refuses a suppression that names no single rule (`*`, `iac.*`).",
+    )
+    forbid_inline_suppression: bool | None = Field(
+        default=None, description="True refuses `codekavach:ignore` markers inside the code."
+    )
+    max_suppression_days: int | None = Field(
+        default=None,
+        ge=1,
+        le=3650,
+        description="Refuses a suppression that ends later than this many days from today, "
+        "or never.",
+    )
+    forbid_project_baseline: bool | None = Field(
+        default=None,
+        description="True refuses the baseline file of the project; the file an operator names "
+        "with CODEKAVACH_BASELINE still counts.",
+    )
+
+
 class ProjectConfigRules(SectionModel):
     """How far project configuration files may be trusted."""
 
@@ -98,6 +122,9 @@ class OrgPolicy(SectionModel):
     llm: LlmRules = Field(default_factory=LlmRules, description="Provider rules.")
     integrations: IntegrationRules = Field(
         default_factory=IntegrationRules, description="Integration rules."
+    )
+    findings: FindingRules = Field(
+        default_factory=FindingRules, description="Suppression and baseline rules."
     )
     project_config: ProjectConfigRules = Field(
         default_factory=ProjectConfigRules, description="Project configuration trust rules."

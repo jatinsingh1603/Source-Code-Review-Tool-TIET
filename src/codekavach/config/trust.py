@@ -3,12 +3,12 @@
 Owning epic: E03.
 
 ``codekavach.toml`` travels with the repository, so in a pull-request scan or an audit of
-third-party code it is written by someone other than the operator. Unless the operator trusts
-the project, its configuration (including every ``[profiles.*]`` table it defines, selected or
-not) may not set endpoints, executables, credentials, provider definitions, plugin lists or
-integration targets, and its path keys must stay inside the project. Violations are reported
-together as code 040 without their values (CWE-532, CWE-117): an attacker-chosen URL can be
-designed to look legitimate in a log.
+third-party code it is written by someone other than the operator. Unless the operator trusts the
+project, its configuration (including every ``[profiles.*]`` table it defines, selected or not) may
+not set endpoints, executables, credentials, provider definitions, plugin lists, integration
+targets or the files that keep a finding out of the gate, and its path keys must stay inside the
+project. Violations are reported together as code 040 without their values (CWE-532, CWE-117): an
+attacker-chosen URL can be designed to look legitimate in a log.
 
 Trust for one run comes from ``--trust-project-config`` or ``CODEKAVACH_TRUST_PROJECT_CONFIG``;
 a project file given explicitly from outside the project root is the operator's own file. A CI
@@ -78,6 +78,7 @@ RESTRICTED_PATTERNS: tuple[str, ...] = (
     "privacy.literals.**",
     "privacy.slice.**",
     "privacy.ir.**",
+    "aggregate.**",
     "taint.**",
     "analysis.**",
     "plugins.**",

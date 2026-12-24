@@ -62,7 +62,7 @@ def list_command(
             return
         console.print(
             simple_table(
-                ["State", "Source", "Rule", "Where", "Expires", "Justification"],
+                ["State", "Source", "Rule", "Where", "Expires", "Approved by", "Justification"],
                 [
                     [
                         r["state"],
@@ -70,6 +70,7 @@ def list_command(
                         r["rule"],
                         r["path"],
                         r["expires"] or "-",
+                        r.get("approved_by") or "-",
                         r["justification"] or "(none)",
                     ]
                     for r in rows

@@ -43,7 +43,12 @@ def test_the_prepare_stage_declares_the_documented_keys_and_category() -> None:
     info = describe_stage(PrivacyPrepareStage())
     assert info.name == "privacy-prepare"
     assert {keys.CANDIDATES, keys.FILES, keys.SYMBOLS} <= set(info.requires)
-    assert set(info.optional_requires) == {keys.CALL_GRAPH, keys.REACHABLE}
+    assert set(info.optional_requires) == {
+        keys.CALL_GRAPH,
+        keys.REACHABLE,
+        keys.CHANGE_SET,
+        keys.DECISIONS,
+    }
     assert set(info.provides) == {
         keys.PAYLOADS_SANITISED,
         keys.SLICES,

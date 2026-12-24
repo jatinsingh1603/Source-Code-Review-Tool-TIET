@@ -66,6 +66,10 @@ Baseline and suppression files applied after analysis.
 |-----|------|---------|----------------------|---------|-------------|
 | `aggregate.baseline_file` | str | `".codekavach/baseline.json"` | `CODEKAVACH_AGGREGATE__BASELINE_FILE` |  | Baseline of accepted findings, relative to the project root; findings in it are known and are not reviewed again. |
 | `aggregate.suppressions_file` | str | `".codekavach/suppressions.yaml"` | `CODEKAVACH_AGGREGATE__SUPPRESSIONS_FILE` |  | Suppression rules, relative to the project root; every rule needs a justification. |
+| `aggregate.forbid_wildcard_suppression` | bool | `false` | `CODEKAVACH_AGGREGATE__FORBID_WILDCARD_SUPPRESSION` |  | Do not honour a suppression whose rule is a pattern (`*`, `python.*`) or an inline marker that names no rule. |
+| `aggregate.forbid_inline_suppression` | bool | `false` | `CODEKAVACH_AGGREGATE__FORBID_INLINE_SUPPRESSION` |  | Do not honour `codekavach:ignore` markers inside the code. |
+| `aggregate.max_suppression_days` | int \| unset | unset | `CODEKAVACH_AGGREGATE__MAX_SUPPRESSION_DAYS` |  | Longest time from today a suppression may still last; one that ends later, or never, is not honoured. Unset means no limit. |
+| `aggregate.forbid_project_baseline` | bool | `false` | `CODEKAVACH_AGGREGATE__FORBID_PROJECT_BASELINE` |  | Do not honour the baseline file of the project; the one an operator names with CODEKAVACH_BASELINE still counts. |
 
 ## `[secrets]`
 

@@ -155,7 +155,7 @@ Not fixed:
   every login and the seeded accounts. Stored parameters are not capped when a hash is verified
   (the database is trusted). The vault and ledger passphrase uses N=2^15.
 - **File modes are POSIX only (low).** Every file in the state directory (vault, ledger, payload,
-  header, lock, index and `aggregate-<scan id>.json`) and the server's `server.db` with its `-wal`
+  header, lock and index) and the server's `server.db` with its `-wal`
   and `-shm` files are 0600 in 0700 directories, and a test checks the state directory after a
   scan. Nothing checks modes or ACLs on Windows.
 - **Ledger metadata is not encrypted (informational).** `encrypt_at_rest` seals payload bodies.

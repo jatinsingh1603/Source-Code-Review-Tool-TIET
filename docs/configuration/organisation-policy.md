@@ -13,6 +13,7 @@ What it can constrain:
 - the privacy level, per path rule and per provider trust tier, and the globs whose content is not prepared for egress;
 - which provider kinds, provider ids and hosts may be used, and whether remote providers are allowed at all;
 - whether the GitHub integration may be used and against which API hosts;
+- which suppressions and baselines may keep a finding out of the gate;
 - whether a repository's own `codekavach.toml` may be trusted;
 - any other settings key, by pinning it to a value (`lock`).
 
@@ -39,6 +40,10 @@ The file is TOML 1.0 named `policy.toml`. Every rule is optional; a rule that is
 | `llm.allowed_base_url_hosts` | list of hosts | Hosts that a provider may send to: that of its `base_url`, or of the vendor's own endpoint when it has none. A loopback address is always permitted; a `trust_tier` exempts no other host. A provider that runs a command without a `base_url` has no host to check and is refused. | `allowed_base_url_hosts = ["llm.internal.examplebank.example"]` |
 | `integrations.allow_github` | boolean | False forbids the GitHub integration. | `allow_github = false` |
 | `integrations.allowed_github_api_hosts` | list of hosts | Hosts that `integrations.github.api_url` may point at. | `allowed_github_api_hosts = ["api.github.com"]` |
+| `findings.forbid_wildcard_suppression` | boolean | True refuses a suppression that names no single rule: `*`, a pattern such as `iac.*`, or an inline marker without a rule. | `forbid_wildcard_suppression = true` |
+| `findings.forbid_inline_suppression` | boolean | True refuses `codekavach:ignore` markers inside the code. | `forbid_inline_suppression = true` |
+| `findings.max_suppression_days` | integer, 1 to 3650 | Refuses a suppression that ends later than this many days from today, or never. | `max_suppression_days = 180` |
+| `findings.forbid_project_baseline` | boolean | True refuses the baseline file of the project. The file an operator names with `CODEKAVACH_BASELINE` still counts, and the report names it. | `forbid_project_baseline = true` |
 | `project_config.allow_trust` | boolean | False ignores every way of trusting a project file. | `allow_trust = false` |
 | `lock` | table of key to value | Settings keys pinned to a value in every run; each key must name a real setting. | `"privacy.vault.key_source" = "keyring"` |
 
@@ -94,7 +99,7 @@ When several policies apply, a configuration must satisfy all of them: floors co
 
 `enforcement = "clamp"` fixes the violations it can and reports each change as a warning with the same code. Use it for a gradual roll-out, where developers should keep working while their configuration is corrected. Clamping moves a value only in the stricter direction and does not enable anything; property-based tests in `tests/unit/config/orgpolicy/test_enforce_clamp.py` check that clamping is monotone (never looser than its input) and idempotent (applying it twice equals applying it once).
 
-Two rules are applied in both modes and are not checks: `privacy.min_level` raises the floor, and `privacy.never_send` adds globs. Every other rule is a check. In clamp mode a violation is handled like this:
+Some rules are applied in both modes and are not checks: `privacy.min_level` raises the floor, `privacy.never_send` adds globs, and the rules of `findings` switch on the settings of the same name in `[aggregate]`; of several longest times the shortest counts. A suppression that breaks one of them does not stop the run: it has no effect, the finding counts, and the report says why ([ADR-0029](../adr/0029-a-change-cannot-silence-its-own-findings.md)). Every other rule is a check. In clamp mode a violation is handled like this:
 
 | Rule | What clamp mode does |
 |------|----------------------|

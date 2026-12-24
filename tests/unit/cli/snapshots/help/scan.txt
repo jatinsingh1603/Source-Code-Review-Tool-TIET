@@ -60,9 +60,24 @@
 │ --stdin-filename                               NAME                     File name for the code   │
 │                                                                         read from standard input │
 │                                                                         (target '-').            │
-│ --diff-since                                   REF_OR_SCAN_ID           Scan only files changed  │
+│ --diff-since                                   REF_OR_SCAN_ID           Report what changed      │
 │                                                                         since a git ref or an    │
-│                                                                         earlier scan.            │
+│                                                                         earlier scan: the whole  │
+│                                                                         tree is analysed, and    │
+│                                                                         only findings the change │
+│                                                                         introduced or exposed    │
+│                                                                         count.                   │
+│ --diff-files-only                                                       With --diff-since, read  │
+│                                                                         the changed files only.  │
+│                                                                         Faster, but blind to     │
+│                                                                         what the change does to  │
+│                                                                         the other files.         │
+│ --gate                                         <new|all>                Findings that --fail-on  │
+│                                                                         counts: new (introduced  │
+│                                                                         or exposed by the        │
+│                                                                         change) or all. Default: │
+│                                                                         new with --diff-since,   │
+│                                                                         otherwise all.           │
 │ --include-deleted      --no-include-deleted                             Count files deleted      │
 │                                                                         since the --diff-since   │
 │                                                                         base in the coverage     │

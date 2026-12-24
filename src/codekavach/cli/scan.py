@@ -10,13 +10,13 @@ summary. It has no route to a provider of its own: it imports neither ``codekava
 The JSON result carries counts and paths but no findings or snippets, because CI logs often live
 outside the client's environment; findings belong in report files.
 
-The exit code is decided once, after the result is rendered, by ``final_exit_code`` (E05-10):
-4 over 3 over 1 over 0. The severity gate counts findings whose status is ``open`` or
-``confirmed`` and compares their final severity with ``scan.fail_on``. It reads status and
-severity only, never an LLM verdict: a deterministic finding is not waved through because a model
-disagreed (ARCHITECTURE section 7). In a change scan (``--diff-since``) it also reads what the
-change did, and leaves out what the base has too (``--gate new``, ADR-0028). ``--strict-privacy`` turns a guard refusal into exit 3; the
-refusal itself is fail-closed with or without the flag (I4).
+The exit code is decided once, after the result is rendered, by ``final_exit_code`` (E05-10): 4
+over 3 over 1 over 0. The severity gate counts findings whose status is ``open`` or ``confirmed``
+and compares their final severity with ``scan.fail_on``. It reads status and severity only, never
+an LLM verdict: a deterministic finding is not waved through because a model disagreed
+(ARCHITECTURE section 7). In a change scan (``--diff-since``) it also reads what the change did,
+and leaves out what the base has too (``--gate new``, ADR-0028). ``--strict-privacy`` turns a guard
+refusal into exit 3; the refusal itself is fail-closed with or without the flag (I4).
 """
 
 import contextlib

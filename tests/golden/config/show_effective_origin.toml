@@ -43,6 +43,9 @@ cache_keep_scans = 5      # default
 [aggregate]
 baseline_file = ".codekavach/baseline.json"  # default
 suppressions_file = ".codekavach/suppressions.yaml"  # default
+forbid_wildcard_suppression = false  # default
+forbid_inline_suppression = false  # default
+forbid_project_baseline = false  # default
 
 [secrets]
 history = false           # default

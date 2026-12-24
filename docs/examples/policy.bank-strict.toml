@@ -11,6 +11,11 @@ min_level = "L3"                    # nothing weaker than a pseudonymised slice 
 min_level_by_tier = { local = "L3", private = "L3", public = "L4" }  # public APIs: abstract facts
 never_send = ["**/secrets/**", "**/keys/**", "**/certs/**", "**/*.keystore", "**/*.der", "**/*.crt"]
 
+[findings]
+forbid_wildcard_suppression = true  # one entry, one rule
+forbid_inline_suppression = true    # exceptions live in the reviewed file, not in the code
+max_suppression_days = 180          # an exception is looked at again twice a year
+
 [project_config]
 allow_trust = false                 # repositories may never set restricted keys
 
