@@ -8,6 +8,7 @@ import { endpoints } from "@/api/endpoints";
 import type { LedgerDetail, PrivacyLevel } from "@/api/types";
 import { sortScans } from "@/lib/domain";
 import { byteLength, fmtBytesText, fmtInt, fmtSeq, findingLabel, LEVEL_NAME, lineCount, payloadLineCount, scanLabel } from "@/lib/display";
+import { L1_SENDS_TERMS } from "@/lib/egress";
 import { MarkedCode, markupCounts, MarkupLegend } from "@/components/Marked";
 import { Content, Empty, ErrorBanner, Hash, Segmented, Skeleton } from "@/components/ui";
 
