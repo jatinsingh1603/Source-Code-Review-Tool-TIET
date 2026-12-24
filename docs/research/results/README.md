@@ -47,7 +47,8 @@ run and misleading about the tool, and the figures are replaced:
   comments, texts and names by design. No secret and no personal datum went out. The failure is published
   and the gate is unchanged. In the run of the same morning (commit `d3a845b2`) all 16 went out; since then
   the tool recognises words that stand in many places of the code as business words. That does not help a
-  term that stands in one place: of the terms made up for the run, 8 of 9 went out.
+  term that stands in one place: of the nine terms made up for the run, the eight that stand in one place
+  went out, and the ninth, a variable that is used again, did not.
 * **L2, L3 and L4 pass blind**, with values made up from a seed when the run starts, so that no detector
   can have been written against them.
 * **Zero is given with what it allows.** "0 of 12" is printed with the highest rate that the count does not

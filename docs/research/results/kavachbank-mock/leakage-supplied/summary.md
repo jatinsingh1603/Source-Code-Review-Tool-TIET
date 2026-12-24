@@ -19,7 +19,7 @@ Planted values that got out, of those in the code the payloads were made from (9
 
 L1 keeps names by definition, so a name at L1 is counted and does not fail.
 
-Of these, the values that were made up when the run started. Nothing in the tool was developed with them in view. A business term among them stands in one place only, and words are mined from the code by how often they occur:
+Of these, the values that were made up when the run started. Nothing in the tool was developed with them in view. Words are mined from the code by how often they occur: one business term among these is a variable that is used again, the others stand in one place:
 
 | Level | Secrets | Personal data | Business terms |
 | --- | --- | --- | --- |
