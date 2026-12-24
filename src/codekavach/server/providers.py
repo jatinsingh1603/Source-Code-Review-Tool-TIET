@@ -109,7 +109,7 @@ def _adapters(settings: "Settings") -> dict[str, Any]:
 def _capabilities(adapter: Any) -> dict[str, Any]:
     source = getattr(adapter, "capabilities", None)
     result: dict[str, Any] = {}
-    for name in ("structured_output", "tool_calling", "context_window", "batch", "local"):
+    for name in ("structured_output", "tool_calling", "context_window", "local"):
         value = getattr(source, name, None)
         result[name] = value if name == "context_window" else bool(value)
     return result

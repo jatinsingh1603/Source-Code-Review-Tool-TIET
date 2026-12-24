@@ -50,7 +50,7 @@ from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.privacy.detect.build import DetectorSet
-from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal
+from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal, prefix_cache_salt
 from codekavach.privacy.egress.command import CommandRunner
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry, VaultOriginals
 from codekavach.privacy.egress.ledger import EgressDraft, LedgerWriter, open_writer
@@ -236,6 +236,10 @@ class EgressSession:
         if self._answer_scope is None:
             return None
         return AnswerSeal(self._answer_scope, self._ledger.purpose_key(ANSWERS_KEY_LABEL))
+
+    def prefix_cache_salt(self) -> str | None:
+        """The salt for a model server's prefix cache; ``None`` when the pseudonyms have none."""
+        return None if self._answer_scope is None else prefix_cache_salt(self._answer_scope)
 
     def dispatch(
         self,

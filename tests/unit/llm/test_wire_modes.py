@@ -116,7 +116,7 @@ def test_the_anthropic_tool_routes() -> None:
     offered = body("anthropic", structured_mode="tool")
     assert offered["tool_choice"] == {"type": "auto"}
     assert offered["tools"][0]["strict"] is True
-    assert "record_verdict tool" in offered["system"]
+    assert "record_verdict tool" in json.dumps(offered["system"])
     forced = body("anthropic", structured_mode="forced_tool")
     assert forced["tool_choice"] == {"type": "tool", "name": "record_verdict"}
     assert "strict" not in forced["tools"][0] and "output_config" not in forced

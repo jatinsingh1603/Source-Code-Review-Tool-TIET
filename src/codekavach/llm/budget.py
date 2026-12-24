@@ -21,12 +21,14 @@ tokens); without them the cost is reported as unknown, a cost limit cannot be ap
 configuration check says so (CK-CFG-080).
 """
 
+import math
 import threading
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
 from codekavach.config.models.llm import BudgetSettings, ProviderSettings
+from codekavach.core.notices import INPUT_MEASURED, INPUT_SIZE, token_words
 from codekavach.core.store.spend import DailySpend
 from codekavach.llm.providers.base import Usage
 from codekavach.llm.providers.request import estimate_tokens
@@ -215,20 +217,29 @@ class Estimate:
     input_tokens: int
     output_tokens: int
     cost_usd: float | None
+    input_basis: str = INPUT_SIZE
 
     def describe(self) -> str:
         """One line for the operator."""
         cost = "cost unknown" if self.cost_usd is None else f"about ${self.cost_usd:.4f}"
         return (
-            f"up to {self.requests} requests, about {self.input_tokens} input and "
-            f"{self.output_tokens} output tokens, {cost}"
+            f"up to {self.requests} requests, "
+            f"{token_words(self.input_tokens, self.output_tokens, basis=self.input_basis)}, {cost}"
         )
 
 
-def estimate_scan(calls: Sequence[PlannedCalls], provider: ProviderSettings) -> Estimate:
-    """Estimate the planned calls; contacts nothing (no token-count API)."""
+def estimate_scan(
+    calls: Sequence[PlannedCalls], provider: ProviderSettings, token_ratio: float | None = None
+) -> Estimate:
+    """Estimate the planned calls; contacts nothing (no token-count API).
+
+    ``token_ratio`` is how many input tokens this model reported for each one estimated from the
+    size of the text, as an earlier scan measured it (ADR-0039).
+    """
     requests = sum(len(each.prompt_bytes) for each in calls)
-    input_tokens = sum(estimate_tokens(size) for each in calls for size in each.prompt_bytes)
+    by_size = sum(estimate_tokens(size) for each in calls for size in each.prompt_bytes)
+    input_tokens = math.ceil(by_size * (token_ratio or 1.0))
     output_tokens = sum(len(each.prompt_bytes) * each.output_tokens for each in calls)
     cost = prices_for(provider).cost(input_tokens, output_tokens)
-    return Estimate(requests, input_tokens, output_tokens, cost)
+    basis = INPUT_SIZE if token_ratio is None else INPUT_MEASURED
+    return Estimate(requests, input_tokens, output_tokens, cost, basis)

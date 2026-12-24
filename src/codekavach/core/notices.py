@@ -274,6 +274,16 @@ def code_findings_not_reviewed(total: int, reasons: Mapping[str, int]) -> Notice
     )
 
 
+INPUT_MEASURED: Final = "measured"  # the input was counted by the model in an earlier scan
+INPUT_SIZE: Final = "size"  # only the size of the text is known
+
+
+def token_words(input_tokens: int, output_tokens: int, *, basis: object) -> str:
+    """The tokens a review may use, and whether the figure is more than the size of the text."""
+    note = "" if basis == INPUT_MEASURED else " (approximate, from the size of the text)"
+    return f"about {input_tokens} input{note} and {output_tokens} output tokens"
+
+
 def time_words(seconds: int | None) -> str:
     """How long a model review may take, for the line that announces it."""
     if seconds is None:

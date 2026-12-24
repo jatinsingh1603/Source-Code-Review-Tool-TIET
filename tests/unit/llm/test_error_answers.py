@@ -343,7 +343,7 @@ def test_claude_without_schema_and_without_forced_tools_is_asked_in_words() -> N
 
     vendor = Vendor(answer)
     assert ask(session_for(vendor), adapter(CLAUDE_FIELDS)).status == 200
-    assert "tools" not in vendor.sent[2] and "cited_lines" in vendor.sent[2]["system"]
+    assert "tools" not in vendor.sent[2] and "cited_lines" in str(vendor.sent[2]["system"])
 
 
 def test_a_vendor_with_a_new_complaint_every_time_is_not_asked_for_ever() -> None:

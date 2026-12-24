@@ -168,6 +168,9 @@ _OFFLINE = frozenset({ProviderKind.MOCK, ProviderKind.REPLAY})
 # this machine does not make them local. Only an explicit ``trust_tier`` does.
 AGGREGATOR_KINDS: Final = frozenset({ProviderKind.LITELLM})
 GUIDED_DECODING: Final = "guided_decoding"
+PROMPT_CACHE: Final = "prompt_cache"
+CACHE_SALT: Final = "cache_salt"
+ANTHROPIC_HOST: Final = "api.anthropic.com"
 _TWO_WIRE_FORMATS = frozenset(
     {
         ProviderKind.OPENAI,
@@ -988,6 +991,21 @@ class ProviderSettings(SectionModel):
                 raise ValueError(
                     f"{INVALID} {key}.options.{GUIDED_DECODING} needs structured_mode json_schema"
                 )
+        if PROMPT_CACHE in self.options and self.kind is not ProviderKind.ANTHROPIC:
+            raise ValueError(
+                f"{INVALID} {key}.options.{PROMPT_CACHE} is read for kind "
+                f"{ProviderKind.ANTHROPIC} only"
+            )
+        if self.options.get(CACHE_SALT) and not (
+            self.kind is ProviderKind.OPENAI_COMPATIBLE
+            and self.options.get("wire_api", "chat") == "chat"
+            and self.effective_trust_tier is not TrustTier.PUBLIC
+        ):
+            raise ValueError(
+                f"{INVALID} {key}.options.{CACHE_SALT} is for a server of your own: kind "
+                f"{ProviderKind.OPENAI_COMPATIBLE}, the chat wire format and a trust_tier of "
+                "local or private"
+            )
         if "data_collection" in self.options and self.host != OPENROUTER_HOST:
             raise ValueError(
                 f"{INVALID} {key}.options.data_collection is read for {OPENROUTER_HOST} only"
@@ -1063,6 +1081,8 @@ REQUEST_OPTIONS: Final[Mapping[str, tuple[Callable[[object], bool], str]]] = Map
             lambda value: value in _GUIDED_FIELDS,
             f"one of {', '.join(_GUIDED_FIELDS)}",
         ),
+        PROMPT_CACHE: (lambda value: isinstance(value, bool), "true or false"),
+        CACHE_SALT: (lambda value: isinstance(value, bool), "true or false"),
         "context_window": (
             _whole(1024, 10_000_000),
             "a whole number of tokens from 1024 to 10000000",

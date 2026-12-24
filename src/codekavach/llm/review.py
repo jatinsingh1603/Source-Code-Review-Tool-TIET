@@ -201,6 +201,9 @@ class _Bound:
     def prompt_hash(self) -> str:
         return self._task.prompt_hash
 
+    def rubric_text(self) -> str:
+        return self._task.rubric_text()
+
     def render(self, payload: SanitisedPayload, facts: CandidateFacts) -> str:
         return "".join(self.render_parts(payload, facts))
 

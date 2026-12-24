@@ -18,13 +18,19 @@ not offered to it for every model, and current models refuse the forced tool. ``
 sent only when the operator set it: current models refuse a request that carries one. A
 ``refusal`` stop reason raises ``ProviderRefused`` and ``max_tokens`` raises
 ``ProviderTruncated``.
+
+**Prompt cache.** The rubric is the same for every request of a scan, so it is a block of its own
+with a ``cache_control`` breakpoint. What stands before the breakpoint is what the vendor keeps in
+memory for a few minutes: the tool and the public rubric. The client's material is in the user
+message, behind it. ``options.prompt_cache`` turns it on or off; by default it is on for the
+vendor's own address, because not every gateway that speaks this format knows the field.
 """
 
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
-from codekavach.config.models.llm import ProviderKind
+from codekavach.config.models.llm import ANTHROPIC_HOST, PROMPT_CACHE, ProviderKind
 from codekavach.llm.providers.base import ProviderCapabilities, StructuredMode
 from codekavach.llm.providers.http import (
     TOOL_DESCRIPTION,
@@ -71,6 +77,19 @@ class AnthropicProvider(HttpProvider):
         base = self._base[: -len("/v1")] if self._base.endswith("/v1") else self._base
         return f"{base}/v1/messages"
 
+    def _system(self, text: str, task: ReviewTask) -> str | list[dict[str, Any]]:
+        """The instructions, with a cache breakpoint behind the part all requests share."""
+        if not self._options.get(PROMPT_CACHE, self._settings.host == ANTHROPIC_HOST):
+            return text
+        head = self.shared_head(task, text)
+        rest = text[len(head) :]
+        if not rest.strip():  # the API refuses a block without text
+            head, rest = text, ""
+        blocks: list[dict[str, Any]] = [
+            {"type": "text", "text": head, "cache_control": {"type": "ephemeral"}}
+        ]
+        return [*blocks, {"type": "text", "text": rest}] if rest else blocks
+
     def body(
         self, task: ReviewTask, system: str, prompt: str, request: RequestSettings
     ) -> dict[str, Any]:
@@ -79,7 +98,7 @@ class AnthropicProvider(HttpProvider):
         document: dict[str, Any] = {
             "model": self._model,
             "max_tokens": request.max_output_tokens,
-            "system": self.system_text(task, system, request),
+            "system": self._system(self.system_text(task, system, request), task),
             "messages": [{"role": "user", "content": prompt}],
             "stream": False,
         }

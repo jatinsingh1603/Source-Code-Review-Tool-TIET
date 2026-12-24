@@ -185,6 +185,7 @@ def test_the_log_shows_the_estimate() -> None:
         LlmEstimated(
             scan_id="scn_1", stage="llm-review", candidates=8, requests=9, input_tokens=21000,
             output_tokens=12000, cost_microusd=162000, limit="max_requests", seconds=241,
+            input_basis="measured",
         )
     )  # fmt: skip
     ((kind, data),) = log.lines

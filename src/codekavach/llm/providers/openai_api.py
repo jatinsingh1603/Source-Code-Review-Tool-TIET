@@ -20,6 +20,9 @@ unpinned, the lifecycle steps down by itself when a server refuses the schema.
 ``options.guided_decoding`` is for a self-hosted server that compiles the schema into a grammar
 (vLLM, SGLang): the schema then carries the bounds of the answer too, in ``response_format`` or in
 the field vLLM has for it (``structured_outputs``, ``guided_json`` in older versions).
+``options.cache_salt`` sends such a server a salt per scan or project, so that two projects, or
+another user of the server, never share a cached prefix and cannot tell from the time of an answer
+what the other one asked.
 
 **Output limit.** Reasoning models take ``max_completion_tokens`` and refuse ``max_tokens``; many
 compatible servers know only ``max_tokens``. OpenAI, Azure and xAI therefore get the first name and
@@ -31,11 +34,17 @@ The answer text lives in ``output[].content[].text`` of a ``message`` item (Resp
 field raises ``ProviderRefused``.
 """
 
+import secrets
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any, ClassVar, Final
 
-from codekavach.config.models.llm import GUIDED_DECODING, OPENROUTER_HOST, ProviderKind
+from codekavach.config.models.llm import (
+    CACHE_SALT,
+    GUIDED_DECODING,
+    OPENROUTER_HOST,
+    ProviderKind,
+)
 from codekavach.llm.providers.base import ProviderCapabilities, StructuredMode
 from codekavach.llm.providers.http import (
     TOOL_DESCRIPTION,
@@ -164,6 +173,27 @@ class OpenAIChatProvider(OpenAIStyleProvider):
     # The output-limit field this service expects, and the one to try when it refuses that.
     limit_field: ClassVar[str] = MAX_TOKENS
 
+    # What separates this scan in the prefix cache of the server (``options.cache_salt``). It is
+    # random until the scan sets the one of its pseudonyms, so no request goes without one.
+    _cache_salt: str = ""
+
+    def separate_cache(self, salt: str | None) -> None:
+        """Use ``salt`` for the prefix cache of the server, when the entry asks for one."""
+        if self._options.get(CACHE_SALT):
+            self._cache_salt = salt or secrets.token_hex(16)
+
+    def cache_fields(self) -> dict[str, Any]:
+        """The ``cache_salt`` of vLLM: requests with different ones share no cached prefix."""
+        if not self._options.get(CACHE_SALT):
+            return {}
+        if not self._cache_salt:
+            self.separate_cache(None)
+        return {"cache_salt": self._cache_salt}
+
+    def static_text(self) -> tuple[str, ...]:
+        """The salt is derived from no client text."""
+        return (*super().static_text(), *map(str, self.cache_fields().values()))
+
     def schema_dialect(self) -> SchemaDialect:
         """A server with guided decoding also enforces the bounds."""
         return SchemaDialect.GRAMMAR if self._options.get(GUIDED_DECODING) else self.dialect
@@ -199,6 +229,7 @@ class OpenAIChatProvider(OpenAIStyleProvider):
             limit: request.max_output_tokens,
             "stream": False,
             **self.no_retention(),
+            **self.cache_fields(),
         }
         if request.structured_mode == StructuredMode.JSON_SCHEMA:
             document |= self.schema_fields(task)

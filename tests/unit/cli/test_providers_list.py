@@ -45,7 +45,6 @@ class FakeCapabilities:
     structured_output: bool = True
     tool_calling: bool = False
     context_window: int | None = 200_000
-    batch: bool = False
     local: bool = False
 
 
@@ -116,7 +115,6 @@ def test_json_has_the_same_fields(cli: Cli, project: Path, adapters_installed: N
             "structured_output": True,
             "tool_calling": False,
             "context_window": 200_000,
-            "batch": False,
             "local": False,
         },
         "default": False,
@@ -240,7 +238,6 @@ def test_kinds(
         "structured_output": True,
         "tool_calling": False,
         "context_window": None,
-        "batch": False,
         "local": True,
     }
     human = cli(["providers", "list", "--kinds"], cwd=project)

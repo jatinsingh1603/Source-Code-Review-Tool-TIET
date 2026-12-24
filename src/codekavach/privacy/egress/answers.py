@@ -24,12 +24,23 @@ from codekavach.privacy.vault.errors import VaultError
 
 ANSWERS_KEY_LABEL: Final = b"ck-llm-answers-v1"
 _SCOPE_LABEL: Final = b"ck-llm-answers-scope-v1"
+_PREFIX_LABEL: Final = b"ck-llm-prefix-cache-v1"
 _AAD: Final = b"ck-llm-answer-v1\x00"
 
 
 def answer_scope(salt: bytes) -> str:
     """The scope of answers about payloads whose pseudonyms were made with ``salt``."""
     return hmac.new(salt, _SCOPE_LABEL, hashlib.sha256).hexdigest()
+
+
+def prefix_cache_salt(scope: str) -> str:
+    """What separates this scan in the prefix cache of a model server of the organisation.
+
+    It lasts as long as the pseudonyms: one scan, or the project with ``per_engagement``.
+
+    The server receives it, so it is not the scope itself, which names the cached answers here.
+    """
+    return hmac.new(scope.encode(), _PREFIX_LABEL, hashlib.sha256).hexdigest()[:32]
 
 
 class AnswerSeal:

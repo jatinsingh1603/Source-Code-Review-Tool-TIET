@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 AUTO: Final = "auto"
 FALLBACK_PROVIDER: Final = "mock"
 BLOCKED: Final = "blocked (remote not allowed)"
-CAPABILITY_FIELDS: Final = ("structured_output", "tool_calling", "context_window", "batch", "local")
+CAPABILITY_FIELDS: Final = ("structured_output", "tool_calling", "context_window", "local")
 DISABLED_LINE: Final = "LLM review is disabled (llm.enabled = false)"
 DEFAULT_PROBE_TIMEOUT: Final = 30.0
 LOCAL_DOUBLES: Final = frozenset({"mock", "replay"})

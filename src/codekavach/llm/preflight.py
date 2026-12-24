@@ -71,12 +71,15 @@ def preflight(
     provider: ProviderSettings,
     discovery: Sequence[SanitisedPayload] = (),
     routes: Sequence[SanitisedPayload] = (),
+    *,
+    token_ratio: float | None = None,
 ) -> Preflight:
     """The estimate for reviewing ``payloads`` with ``provider`` under ``settings``.
 
     ``discovery`` are the functions no rule flagged: one request each, and with
     ``llm.discovery_verify`` as many checks of what the model suggests as the setting allows.
     ``routes`` are the tables of routers with unclear routes, one request each.
+    ``token_ratio`` is what an earlier scan measured of this model's token count.
     """
     llm = settings.llm
     room = RequestSettings.resolve(provider, llm).max_output_tokens
@@ -92,11 +95,7 @@ def preflight(
 
     def calls(name: str, chosen: Sequence[SanitisedPayload], extra: int = 0) -> PlannedCalls:
         task = task_of(name)
-        # ``len`` of the wrapped text counts characters without exposing them (I2)
-        sizes = tuple(
-            sum(len(piece) for piece in task.static_text(payload)) + len(payload.text) + extra
-            for payload in chosen
-        )
+        sizes = tuple(task.prompt_size(payload) + extra for payload in chosen)
         return PlannedCalls(sizes, min(task.max_output_tokens_hint, room))
 
     planned: list[PlannedCalls] = []
@@ -135,5 +134,5 @@ def preflight(
         summarise = task_of("summarise")
         size = len(summarise.rubric_text()) + SUMMARY_FACTS_BYTES
         planned.append(PlannedCalls((size,), min(summarise.max_output_tokens_hint, room)))
-    estimate = estimate_scan(planned, provider)
+    estimate = estimate_scan(planned, provider, token_ratio)
     return Preflight(estimate, _first_limit(estimate, llm.budget))

@@ -128,7 +128,8 @@
     "output_tokens": 12000,
     "cost_microusd": 162000,
     "limit": "max_requests",
-    "functions": 0
+    "functions": 0,
+    "input_basis": "size"
   },
   {
     "event": "warning",

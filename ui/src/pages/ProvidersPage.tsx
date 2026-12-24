@@ -22,7 +22,6 @@ import { Button, Content, Empty, ErrorBanner, PageHeader, Skeleton, StatusDot, u
 const CAP_LABEL: Record<string, string> = {
   structured_output: "Structured output",
   tool_calling: "Tool use",
-  batch: "Batch",
   local: "Local",
 };
 

@@ -217,7 +217,7 @@ Policy resolves the effective level per file path and per provider trust tier. T
 ```python
 class LLMProvider(Protocol):
     id: str
-    capabilities: ProviderCapabilities          # structured output, tool calling, context window, batch, local
+    capabilities: ProviderCapabilities          # structured output, tool calling, context window, local
     def prepare(self, task: ReviewTask, payload: SanitisedPayload) -> PreparedRequest: ...
     def parse(self, raw: RawResponse) -> LLMVerdict: ...
 ```

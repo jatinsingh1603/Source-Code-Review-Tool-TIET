@@ -333,6 +333,11 @@ class TemplatedTask:
         )
         return head + tail
 
+    def prompt_size(self, payload: SanitisedPayload) -> int:
+        """The characters of the prompt for ``payload`` with its answer schema, for an estimate."""
+        parts = self.render_parts(payload, CandidateFacts.from_payload(payload))
+        return sum(map(len, parts)) + len(canonical_text(self.output_schema()))
+
     def stated_fact_lines(self, payload: SanitisedPayload) -> dict[str, int]:
         """The line on which each fact of an L4 payload is stated, for checking citations.
 

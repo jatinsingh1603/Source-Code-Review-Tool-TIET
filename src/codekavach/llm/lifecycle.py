@@ -172,6 +172,8 @@ class ManagedSession:
         self.adjusted = 0  # requests rebuilt after the provider refused or cut one off
         self.answer_seconds = 0.0  # the time the answered requests took, each on its own
         self.timed = 0  # how many they were
+        self.tokens_estimated = 0  # the input of the answered requests, by their size
+        self.tokens_reported = 0  # and as the provider counted it
         self.pace_key = ("", "")  # the provider and the model of those requests
 
     @classmethod
@@ -340,6 +342,7 @@ class ManagedSession:
                 if not offline:
                     self._time(result, self._clock() - started, options)
                 result = self._decoded(request, result)
+                self._count(need, result)
                 used = self._used(need, result)
             finally:
                 if not offline:
@@ -367,6 +370,15 @@ class ManagedSession:
                 self.answer_seconds += seconds
                 self.timed += 1
                 self.pace_key = (str(options.get("provider")), str(options.get("model")))
+
+    def _count(self, need: Reservation, result: Dispatch) -> None:
+        """Compare the size of an answered request with the tokens the provider counted."""
+        if result.kind == "answered" and 200 <= (result.status or 0) < 300:
+            told = usage_of(result.body).input_tokens
+            if told:
+                with self._lock:
+                    self.tokens_estimated += need.input_tokens
+                    self.tokens_reported += told
 
     @staticmethod
     def _rebuilt(request: PreparedRequest, change: Adjustment) -> PreparedRequest | None:

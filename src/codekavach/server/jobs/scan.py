@@ -212,17 +212,22 @@ STOPPED_MESSAGE: Final = (
 
 def estimate_words(data: dict[str, Any]) -> str:
     """What the model review is expected to use, for the scan log (counts only)."""
-    from codekavach.core.notices import time_words  # noqa: PLC0415
+    from codekavach.core.notices import time_words, token_words  # noqa: PLC0415
 
     cost = data.get("cost_microusd")
     priced = f"about ${cost / 1_000_000:.4f}" if isinstance(cost, int) else "cost unknown"
     functions = data.get("functions")
     noun = "function" if functions == 1 else "functions"
     beside = f" and {functions} {noun} where no rule fired" if functions else ""
+    tokens = token_words(
+        int(data.get("input_tokens") or 0),
+        int(data.get("output_tokens") or 0),
+        basis=data.get("input_basis"),
+    )
     words = (
         f"Model review of {data.get('candidates')} candidates{beside}: up to "
-        f"{data.get('requests')} requests, about {data.get('input_tokens')} input and "
-        f"{data.get('output_tokens')} output tokens, {priced}, {time_words(data.get('seconds'))}"
+        f"{data.get('requests')} requests, {tokens}, "
+        f"{priced}, {time_words(data.get('seconds'))}"
     )
     if data.get("limit"):
         words += f"; llm.budget.{data['limit']} may stop it before it is complete"

@@ -304,3 +304,4 @@ nav:
           - "ADR-0036: configuration files and SQL are sent word by word": adr/0036-configuration-files-are-sent-word-by-word.md
           - "ADR-0037: provider adapters of other distributions are named, not guessed": adr/0037-provider-adapters-of-other-distributions-are-named-not.md
           - "ADR-0038: a local model reviews what may not leave": adr/0038-a-local-model-reviews-what-may-not-leave.md
+          - "ADR-0039: vendor batches, vendor token counters and the LiteLLM library are not used": adr/0039-vendor-batches-counters-and-the-litellm-library-are-not-used.md

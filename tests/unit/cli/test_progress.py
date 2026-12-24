@@ -520,8 +520,9 @@ def test_the_llm_estimate_is_shown_in_every_mode() -> None:
     lines: list[str] = []
     PlainRenderer(write=lines.append).handle(ESTIMATE)
     assert lines == [
-        "LLM estimate for 40 candidates: up to 41 requests, about 96000 input and 60000 output "
-        "tokens, about $0.7920, up to about 61 seconds; llm.budget.max_requests may stop the "
+        "LLM estimate for 40 candidates: up to 41 requests, about 96000 input "
+        "(approximate, from the size of the text) and 60000 output tokens, about $0.7920, up to "
+        "about 61 seconds; llm.budget.max_requests may stop the "
         "review before it is complete"
     ]
     console = Console(record=True, force_terminal=False, width=400)
@@ -537,6 +538,7 @@ def test_the_llm_estimate_is_shown_in_every_mode() -> None:
         "output_tokens": 60000,
         "cost_usd": 0.792,
         "seconds": 61,
+        "input_basis": "size",
         "limit": "max_requests",
     }
 

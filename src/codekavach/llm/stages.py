@@ -75,8 +75,10 @@ from codekavach.core.store.base import ArtefactTypeError
 from codekavach.core.store.usage import (
     add_notices,
     read_pace,
+    read_token_ratio,
     read_usage,
     record_pace,
+    record_token_ratio,
     replace_notice,
     write_usage,
 )
@@ -211,7 +213,12 @@ _FAILURE_CODES: Final = {
 
 
 def _write_usage(
-    state_dir: Path, scan_id: str, usage: dict[str, object], managed: ManagedSession
+    state_dir: Path,
+    scan_id: str,
+    usage: dict[str, object],
+    managed: ManagedSession,
+    *,
+    review: bool = True,
 ) -> None:
     """Keep the scan's request, token and cache-hit counts, its pace and its notices (E22-03)."""
     try:
@@ -222,17 +229,33 @@ def _write_usage(
         )
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
         _log.info("llm_usage_not_written", error_type=type(error).__name__)
-    _keep_notices(state_dir, scan_id, managed)
+    _keep_notices(state_dir, scan_id, managed, review=review)
 
 
-def _keep_notices(state_dir: Path, scan_id: str, managed: ManagedSession) -> None:
-    """Keep what the reader must know about a provider's answers, and how long they took."""
+def _keep_notices(
+    state_dir: Path, scan_id: str, managed: ManagedSession, *, review: bool = True
+) -> None:
+    """Keep what the reader must know about a provider's answers, and how long they took.
+
+    The pace and the token count of a ``review`` are kept for the next estimate; the one request
+    of the summary says little about them.
+    """
     try:
         add_notices(state_dir, scan_id, managed.notices)
-        if managed.timed:
+        if review and managed.timed:
             record_pace(state_dir, *managed.pace_key, managed.answer_seconds / managed.timed)
+        if review and managed.tokens_reported:
+            ratio = managed.tokens_reported / managed.tokens_estimated
+            record_token_ratio(state_dir, *managed.pace_key, ratio)
     except Exception as error:  # noqa: BLE001 - the summary line is a convenience, not a result
         _log.info("llm_usage_not_written", error_type=type(error).__name__)
+
+
+def _separate_cache(provider: object, egress: EgressSession) -> None:
+    """Give an adapter that can use one this scan's salt for the server's prefix cache."""
+    separate = getattr(provider, "separate_cache", None)
+    if callable(separate):
+        separate(egress.prefix_cache_salt())
 
 
 def seconds_per_request(
@@ -252,9 +275,10 @@ def _announce_estimate(  # noqa: PLR0917 - what one line of the estimate is made
     routes: Sequence[SanitisedPayload] = (),
     pace: float | None = None,
     workers: int = 1,
+    token_ratio: float | None = None,
 ) -> dict[str, object]:
     """Log and publish what the review is expected to use, before anything is sent."""
-    planned = preflight(payloads, ctx.config, provider, discovery, routes)
+    planned = preflight(payloads, ctx.config, provider, discovery, routes, token_ratio=token_ratio)
     estimate = planned.estimate
     cost = estimate.cost_usd
     at_once = max(1, min(workers, len(payloads) or len(discovery)))
@@ -265,6 +289,7 @@ def _announce_estimate(  # noqa: PLR0917 - what one line of the estimate is made
         "output_tokens": estimate.output_tokens,
         "cost_usd": None if cost is None else round(cost, 6),
         "seconds": seconds,
+        "input_basis": estimate.input_basis,
         "at_once": at_once,
         "limit": planned.limit,
     }
@@ -281,6 +306,7 @@ def _announce_estimate(  # noqa: PLR0917 - what one line of the estimate is made
                 output_tokens=estimate.output_tokens,
                 cost_microusd=None if cost is None else round(cost * 1_000_000),
                 seconds=seconds,
+                input_basis=estimate.input_basis,
                 limit=planned.limit,
             )
         )
@@ -630,13 +656,15 @@ def _review(  # noqa: PLR0915 - one linear sequence of steps
     if not offline:
         model = to.model or provider_settings.model or ""
         pace = seconds_per_request(ctx.state_dir, to.provider_id, provider_settings, model)
+        ratio = read_token_ratio(ctx.state_dir, to.provider_id, model)
         estimate = _announce_estimate(
-            ctx, provider_settings, payloads, work.discovery, work.routes, pace, workers
+            ctx, provider_settings, payloads, work.discovery, work.routes, pace, workers, ratio
         )
     outcomes: dict[str, Outcome] = {}
     configured = request_timeout(ctx.config, provider_settings)
     with _open_session(ctx, configured, local=to.local) as opened:
         egress, expand = opened
+        _separate_cache(provider, egress)
         # E22-03: the response cache, the scan budget and retries wrap the egress session
         llm = ctx.config.llm
         # per_request pseudonyms make every payload unique, so a cached verdict never matches
@@ -831,6 +859,7 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
         project_root=project_root,
     )
     with session as egress:
+        _separate_cache(provider, egress)
         managed = ManagedSession.for_settings(
             egress,
             provider_settings,
@@ -861,7 +890,7 @@ def summarise_facts(  # noqa: PLR0911, PLR0912 - one return per outcome of the c
             wait_seconds=float(llm.timeout_seconds),
         )
     if within_scan and not isinstance(provider, OfflineProvider):
-        _write_usage(state_dir, scan_id, managed.budget.summary(), managed)
+        _write_usage(state_dir, scan_id, managed.budget.summary(), managed, review=False)
     if result.error_kind == BUDGET_EXHAUSTED:
         return SummaryOutcome(None, LLM_BUDGET_EXHAUSTED)
     if result.kind == "blocked":

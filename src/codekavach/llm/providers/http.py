@@ -223,6 +223,12 @@ class HttpProvider:
             return f"{system}\n\n{SCHEMA_INSTRUCTION}\n{schema_text(task)}"
         return system
 
+    def shared_head(self, task: ReviewTask, text: str) -> str:
+        """The start of the instructions ``text`` that the other requests of ``task`` share."""
+        rubric = getattr(task, "rubric_text", None)
+        head = str(rubric()) if callable(rubric) else ""
+        return head if head and text.startswith(head) else text
+
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
         """The authentication headers (bearer token unless a subclass says otherwise)."""
         if self._key is None:

@@ -153,7 +153,7 @@ def test_the_estimate_is_shown_before_the_first_request(
     assert result.exit_code == 0, result.stderr
     assert "LLM estimate for" in result.stderr
     line = next(each for each in result.stderr.splitlines() if "LLM estimate for" in each)
-    assert "input and" in line and "about $" in line and "cost unknown" not in line
+    assert "input (approximate" in line and "about $" in line and "cost unknown" not in line
     assert "time unknown" in line  # nothing has measured this server yet
     assert result.stderr.index("LLM estimate for") < result.stderr.index("[llm-review] 1/3")
 
@@ -436,3 +436,50 @@ def test_a_scan_uses_the_adapter_of_a_plugin(
     result = cli(["--config", str(settings), "scan", str(root), "--fail-on", "none"])
     assert result.exit_code == 2 and not seen
     assert "plugins.disable keeps the adapter 'acme'" in " ".join(result.stderr.split())
+
+
+def test_the_input_is_estimated_as_the_model_counted_it_in_the_last_scan(
+    cli: Cli, tmp_path: Path, server: Server, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """This model takes five bytes for a token; the size alone is taken for 3.5."""
+
+    def counting(request: httpx.Request) -> httpx.Response:
+        server.bodies.append(json.loads(request.content))
+        used = {"prompt_tokens": len(request.content) // 5, "completion_tokens": 50}
+        choice = {"finish_reason": "stop", "message": {"content": VERDICT}}
+        return httpx.Response(200, json={"choices": [choice], "usage": used})
+
+    monkeypatch.setattr(server, "answer", counting)
+    root = make_project(tmp_path / "app", 4)
+    plain = 'cache = false\nverify = "off"\n'
+    first = scan(cli, root, "--json", llm=plain).json["data"]["llm_usage"]
+    second = scan(cli, root, "--json", llm=plain).json["data"]["llm_usage"]
+    assert first["estimate"]["input_basis"] == "size"
+    assert second["estimate"]["input_basis"] == "measured"
+    assert second["estimate"]["requests"] == second["requests"]
+    real = second["input_tokens"]
+    assert first["estimate"]["input_tokens"] > 1.2 * real
+    assert second["estimate"]["input_tokens"] == pytest.approx(real, rel=0.12)
+
+
+def test_a_cache_salt_lasts_as_long_as_the_names_and_is_never_shared_by_two_projects(
+    cli: Cli, tmp_path: Path, server: Server
+) -> None:
+    def salt_of(name: str, link_mode: str) -> str:
+        server.bodies.clear()
+        root = tmp_path / name
+        result = scan(
+            cli,
+            root if root.exists() else make_project(root, 2),
+            "--json",
+            llm='cache = false\nverify = "off"\n',
+            provider="options = { cache_salt = true }\n",
+            tail=f'[privacy.pseudonym]\nlink_mode = "{link_mode}"\n',
+        )
+        assert result.exit_code == 0, result.stderr
+        (salt,) = {body["cache_salt"] for body in server.bodies}
+        return str(salt)
+
+    assert salt_of("app", "per_scan") != salt_of("app", "per_scan")
+    kept = salt_of("app", "per_engagement")
+    assert kept == salt_of("app", "per_engagement") != salt_of("other", "per_engagement")

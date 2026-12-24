@@ -313,7 +313,6 @@ class ProviderCapabilities:
     structured_output: bool
     context_window: int
     tool_calling: bool = False
-    batch: bool = False
     local: bool = False
     structured_modes: tuple[str, ...] = (StructuredMode.PROMPT,)
     streaming: bool = False
@@ -626,6 +625,21 @@ def _int(value: object) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else 0
 
 
+def _from_cache(usage: Mapping[str, Any]) -> int:
+    """The prompt tokens a vendor counts beside its input figure, because its cache held them.
+
+    Anthropic and Bedrock leave them out of the input tokens. The OpenAI formats, and the gateways
+    that repeat the Anthropic names beside theirs, already count them.
+    """
+    if "prompt_tokens" in usage or "input_tokens_details" in usage:
+        return 0
+    names = (
+        *("cache_creation_input_tokens", "cache_read_input_tokens"),
+        *("cacheWriteInputTokens", "cacheReadInputTokens"),
+    )
+    return sum(_int(usage.get(name)) for name in names)
+
+
 def usage_of(body: bytes) -> Usage:
     """The token usage in a response envelope, from whichever field the vendor uses."""
     try:
@@ -650,7 +664,7 @@ def usage_of(body: bytes) -> Usage:
         or _int(usage.get("candidatesTokenCount")) + _int(usage.get("thoughtsTokenCount"))
         or _int(document.get("eval_count"))
     )
-    return Usage(input_tokens, output_tokens)
+    return Usage(input_tokens + _from_cache(usage), output_tokens)
 
 
 _FENCE: Final = "```"

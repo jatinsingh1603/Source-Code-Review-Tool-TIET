@@ -136,6 +136,12 @@ def _time_words(seconds: int | None) -> str:
     return time_words(seconds)
 
 
+def _token_words(event: "LlmEstimated") -> str:
+    from codekavach.core.notices import token_words  # noqa: PLC0415 - only when a scan says it
+
+    return token_words(event.input_tokens, event.output_tokens, basis=event.input_basis)
+
+
 def estimate_line(event: "LlmEstimated") -> str:
     """What the model review is expected to use, in one line, before it starts."""
     cost = (
@@ -147,7 +153,7 @@ def estimate_line(event: "LlmEstimated") -> str:
     beside = f" and {event.functions} {noun} no rule flagged" if event.functions else ""
     line = (
         f"LLM estimate for {event.candidates} candidates{beside}: up to {event.requests} "
-        f"requests, about {event.input_tokens} input and {event.output_tokens} output tokens, "
+        f"requests, {_token_words(event)}, "
         f"{cost}, {_time_words(event.seconds)}"
     )
     if event.limit is not None:
@@ -243,6 +249,7 @@ def json_fields(event: "Event") -> "dict[str, JsonValue] | None":
             "output_tokens": estimate.output_tokens,
             "cost_usd": None if cost is None else cost / 1_000_000,
             "seconds": estimate.seconds,
+            "input_basis": estimate.input_basis,
             "limit": estimate.limit,
         }
     elif kind == SCAN_FINISHED:

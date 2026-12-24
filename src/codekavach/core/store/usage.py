@@ -15,6 +15,7 @@ from codekavach.core.store.layout import StateLayout, atomic_write_bytes
 
 USAGE_FILE: Final = "llm-usage.json"
 PACE_FILE: Final = "llm-pace.json"  # seconds per request, by "<provider> <model>"
+TOKENS_FILE: Final = "llm-tokens.json"  # reported per estimated input token, by the same key
 
 
 def usage_path(state_dir: Path, scan_id: str) -> Path:
@@ -90,34 +91,53 @@ def replace_notice(state_dir: Path, scan_id: str, code: str, notice: Notice | No
         write_usage(state_dir, scan_id, {"notices": entries})
 
 
-def _paces(state_dir: Path) -> dict[str, Any]:
+def _measured(path: Path) -> dict[str, Any]:
     try:
-        document = json.loads((state_dir / PACE_FILE).read_text(encoding="utf-8"))
+        document = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return document if isinstance(document, dict) else {}
 
 
+def _read_measure(path: Path, provider: str, model: str) -> float | None:
+    value = _measured(path).get(f"{provider} {model}")
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value) if math.isfinite(value) and value > 0 else None
+
+
+def _record_measure(path: Path, provider: str, model: str, value: float) -> None:
+    document = {**_measured(path), f"{provider} {model}": round(max(value, 0.001), 3)}
+    atomic_write_bytes(path, json.dumps(document, sort_keys=True).encode("utf-8"))
+
+
 def read_pace(state_dir: Path, provider: str, model: str) -> float | None:
     """How many seconds a request took in the last scan with this provider and model, if known."""
-    seconds = _paces(state_dir).get(f"{provider} {model}")
-    if isinstance(seconds, bool) or not isinstance(seconds, int | float):
-        return None
-    return float(seconds) if math.isfinite(seconds) and seconds > 0 else None
+    return _read_measure(state_dir / PACE_FILE, provider, model)
 
 
 def record_pace(state_dir: Path, provider: str, model: str, seconds: float) -> None:
     """Keep the measured seconds per request of a scan for the estimate of the next one."""
-    document = {**_paces(state_dir), f"{provider} {model}": round(max(seconds, 0.001), 3)}
-    atomic_write_bytes(state_dir / PACE_FILE, json.dumps(document, sort_keys=True).encode("utf-8"))
+    _record_measure(state_dir / PACE_FILE, provider, model, seconds)
+
+
+def read_token_ratio(state_dir: Path, provider: str, model: str) -> float | None:
+    """The input tokens this model reported for each one estimated from the size, if known."""
+    return _read_measure(state_dir / TOKENS_FILE, provider, model)
+
+
+def record_token_ratio(state_dir: Path, provider: str, model: str, ratio: float) -> None:
+    """Keep how a model counted the input of a scan for the estimate of the next one."""
+    _record_measure(state_dir / TOKENS_FILE, provider, model, ratio)
 
 
 def share_pace(source: Path, target: Path) -> None:
     """Add what the state directory ``source`` measured to ``target``.
 
-    The server gives every scan a state directory of its own and carries the pace from one to the
-    next.
+    The server gives every scan a state directory of its own and carries the pace and the token
+    count from one to the next.
     """
-    if measured := _paces(source):
-        document = json.dumps({**_paces(target), **measured}, sort_keys=True)
-        atomic_write_bytes(target / PACE_FILE, document.encode("utf-8"))
+    for name in (PACE_FILE, TOKENS_FILE):
+        if measured := _measured(source / name):
+            document = json.dumps({**_measured(target / name), **measured}, sort_keys=True)
+            atomic_write_bytes(target / name, document.encode("utf-8"))
