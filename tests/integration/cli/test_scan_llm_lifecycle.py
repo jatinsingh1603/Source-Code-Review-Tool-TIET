@@ -409,9 +409,9 @@ def test_the_provider_test_names_what_the_provider_said(
 def test_a_candidate_that_cannot_be_made_safe_is_named_as_not_reviewed(
     cli: Cli, tmp_path: Path, server: Server
 ) -> None:
-    """``request`` is a public name, which is not renamed, so listing it leaves no valid code."""
+    """``return`` is a keyword: code without it is not valid, so nothing can be sent."""
     root = make_project(tmp_path / "app", 2)
-    listed = scan(cli, root, "--json", tail='[privacy]\ndomain_terms = ["request"]\n')
+    listed = scan(cli, root, "--json", tail='[privacy]\ndomain_terms = ["return"]\n')
     assert listed.exit_code == 0, listed.stderr
     assert server.bodies == []
     said = warned(listed)["not_prepared"]
@@ -419,12 +419,19 @@ def test_a_candidate_that_cannot_be_made_safe_is_named_as_not_reviewed(
     assert "privacy_pseudonymise_failed: 2" in said
     assert listed.json["data"]["summary"]["findings_total"] >= 2
 
-    renamed = scan(
-        cli, root, "--json", tail='[privacy]\ndomain_terms = ["expression", "handler"]\n'
-    )
+
+@pytest.mark.parametrize("terms", [["request"], ["expression", "handler"]])
+def test_a_listed_name_is_replaced_in_what_is_sent(
+    cli: Cli, tmp_path: Path, server: Server, terms: list[str]
+) -> None:
+    """``request`` is the name of a public library; once listed, it is replaced like any other."""
+    root = make_project(tmp_path / "app", 2)
+    renamed = scan(cli, root, "--json", tail=f"[privacy]\ndomain_terms = {json.dumps(terms)}\n")
+    assert renamed.exit_code == 0, renamed.stderr
     assert "not_prepared" not in warned(renamed)
     assert len(server.bodies) == 2
-    assert not any("expression" in json.dumps(b["messages"][1:]) for b in server.bodies)
+    sent = [json.dumps(body["messages"][1:]) for body in server.bodies]
+    assert not [term for term in terms for text in sent if term in text]
 
 
 PLUGIN = """

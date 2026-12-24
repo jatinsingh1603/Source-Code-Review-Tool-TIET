@@ -30,7 +30,7 @@ Never commit `.env`. The image build context excludes it, state directories, vau
 
 **Data and backups.** The named volume mounted at `/data` holds the database (users, projects, scans, findings, triage, audit log), scan workspaces, uploads and the vault. Back it up as one unit, and the keys apart from it, as [Deployment](deploy.md#backup-and-upgrade) shows; restoring the database without the vaults and their passphrase loses the ability to restore pseudonyms for old scans.
 
-**The server key.** Saved provider keys are sealed with it. Unless you give the server one, it writes a key to `server.key` in the data directory at its first start, beside the vault passphrase, and warns that a copy of `/data` then holds both. [Keep the keys away from the data](deploy.md#keep-the-keys-away-from-the-data) says how to separate them. If it is lost or changed, provider keys have to be saved again.
+**The server key.** Saved provider keys are sealed with it. Unless you give the server one, in `CODEKAVACH_SERVER_KEY` or in the file that `CODEKAVACH_SERVER_KEY_FILE` names, it writes a key to `server.key` in the data directory at its first start, beside the vault passphrase, and warns that a copy of `/data` then holds both. [Keep the keys away from the data](deploy.md#keep-the-keys-away-from-the-data) says how to separate them. If it is lost or changed, provider keys have to be saved again.
 
 **Upgrading.** Pull, then `docker compose up -d --build`.
 
