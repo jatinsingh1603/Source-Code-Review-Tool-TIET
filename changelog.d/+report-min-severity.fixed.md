@@ -1,0 +1,1 @@
+With `reporting.min_severity` set, a report counts the findings below that severity in its totals and overall risk and says that they are not described, instead of stating that the review found nothing.

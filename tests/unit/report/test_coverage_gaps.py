@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from codekavach.config import Settings
-from codekavach.core.models.enums import Language
+from codekavach.core.models.enums import Language, Severity
 from codekavach.core.models.summary import EgressTotals, ScanSummary
 from codekavach.report.model import build_report_document
 from codekavach.report.model.document import ReportDocument
@@ -15,7 +15,7 @@ from codekavach.report.render.json import build_json
 from codekavach.report.render.markdown import build_markdown
 from codekavach.report.render.sarif import build_sarif
 from codekavach.report.render.xlsx import XlsxRenderer
-from tests.support.factories import make_scan
+from tests.support.factories import make_finding, make_scan
 
 SAID = "no rules and no data-flow analysis for these files"
 
@@ -75,3 +75,19 @@ def test_a_scan_without_gaps_adds_no_section() -> None:
     assert SAID not in str(covered.executive)
     (invocation,) = build_sarif(covered)["runs"][0]["invocations"]
     assert invocation == {"executionSuccessful": True, "toolExecutionNotifications": []}
+
+
+def test_a_minimum_severity_does_not_turn_findings_into_a_clean_report() -> None:
+    finding = make_finding().model_copy(update={"severity": Severity.HIGH})
+    settings = Settings.model_validate({"reporting": {"min_severity": "critical"}})
+    report = build_report_document(make_scan(), (finding,), settings)
+    assert report.views == () and report.facts is not None
+    assert report.facts.total == 1 and report.facts.count("high") == 1
+    everything = build_report_document(make_scan(), (finding,), Settings()).facts
+    assert everything is not None and report.facts.posture == everything.posture
+    overview = " ".join(report.executive[0].paragraphs)
+    assert "identified one finding (1 high)" in overview and "no findings" not in overview
+    said = "1 finding (1 high) is counted in this report but is not described in it"
+    assert said in overview
+    assert any(said in gap for gap in report.coverage_gaps())
+    assert said in build_markdown(report) and said in render_html(report)

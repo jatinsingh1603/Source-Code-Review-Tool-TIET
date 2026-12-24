@@ -28,7 +28,7 @@ from codekavach.core.models.candidate import Candidate
 from codekavach.core.models.change import AggregateDecisions, ChangeSet
 from codekavach.core.models.disclosure import DisclosureRows, PayloadStub
 from codekavach.core.models.discovery import DiscoveryResults
-from codekavach.core.models.enums import EgressOutcome, TrustTier
+from codekavach.core.models.enums import EgressOutcome, Severity, TrustTier
 from codekavach.core.models.finding import Finding
 from codekavach.core.models.payload import PLACEHOLDER_PATTERN
 from codekavach.core.models.scan import Scan
@@ -498,12 +498,33 @@ NO_TABLES: Final = (
 )
 
 
+def _described(
+    views: tuple[FindingView, ...], min_rank: int
+) -> tuple[tuple[FindingView, ...], tuple[str, ...]]:
+    """The findings that get an entry, and the sentence about those below the minimum severity."""
+    counts = Counter(view.severity for view in views if view.severity_rank < min_rank)
+    if not counts:
+        return views, ()
+    number = sum(counts.values())
+    listed = ", ".join(
+        f"{counts[each.value]} {each.value}" for each in Severity if counts[each.value]
+    )
+    are = "is" if number == 1 else "are"
+    said = (
+        f"{number} finding{'' if number == 1 else 's'} ({listed}) {are} counted in this report but "
+        f"{are} not described in it, because the severity is below reporting.min_severity."
+    )
+    return tuple(view for view in views if view.severity_rank >= min_rank), (said,)
+
+
 def _limitations(
     scan: Scan,
     settings: Settings | None,
     ledger: LedgerSummary | None,
     summary: ScanSummary | None = None,
     findings: Sequence[Finding] = (),
+    *,
+    counted_only: Sequence[str] = (),
 ) -> tuple[Limitation, ...]:
     items = [
         Limitation(
@@ -578,7 +599,7 @@ def _limitations(
                 "rating and need human review.",
             )
         )
-    for note in coverage_notes(summary, settings):
+    for note in (*counted_only, *coverage_notes(summary, settings)):
         items.append(Limitation(id=f"L-{len(items) + 1}", kind="coverage", statement=note))
     unmapped = any(f.risk is not None and f.risk.knowledge_base_version is None for f in findings)
     if unmapped or load_knowledge_base() is None:
@@ -720,7 +741,7 @@ def build_report_document(
     context = reporting.snippet_context_lines if reporting else None
     min_rank = reporting.min_severity.rank if reporting else 0
     ids = assign_report_ids(ordered, scheme=id_scheme, year=year, previous=previous_ids)
-    views = tuple(
+    every_view = tuple(
         FindingView.from_finding(
             finding,
             report_id=ids.get(str(finding.id)) or ids[finding.fingerprint],
@@ -729,8 +750,10 @@ def build_report_document(
             frameworks=reporting.compliance if reporting else None,
         )
         for finding in ordered
-        if finding.severity.rank >= min_rank
     )
+    # A finding below reporting.min_severity has no entry of its own, but the totals and the overall
+    # risk count it: a report must not say "no findings" because of a setting.
+    views, counted_only = _described(every_view, min_rank)
     files = ledger_summary.files if ledger_summary else ()
     languages = [lang.display_name for lang in scan.languages if lang.is_programming_language] or [
         lang.display_name for lang in scan.languages or [found for found, _ in summary.by_language]
@@ -741,7 +764,7 @@ def build_report_document(
     files_analysed = summary.files_scanned or len(files)
     lines_analysed = summary.lines_scanned or sum(lines for _, _, lines in files)
     facts = AggregatedFacts.from_views(
-        views,
+        every_view,
         languages=languages,
         files_analysed=files_analysed,
         lines_analysed=lines_analysed,
@@ -752,7 +775,7 @@ def build_report_document(
         views, sla_days={str(k): v for k, v in narrative.sla_days.items()} if narrative else None
     )
     maturity = (
-        build_maturity(views, files_analysed=files_analysed)
+        build_maturity(every_view, files_analysed=files_analysed)
         if narrative is None or narrative.include_maturity
         else ()
     )
@@ -780,7 +803,7 @@ def build_report_document(
             ),
             None,
         ),
-        not_covered=without_rules_notes(summary),
+        not_covered=(*counted_only, *without_rules_notes(summary)),
     )
     narrative_fallback = None
     if model_summary is not None:
@@ -926,7 +949,9 @@ def build_report_document(
         facts=facts,
         executive=executive,
         roadmap=roadmap,
-        limitations=_limitations(scan, settings, ledger_summary, summary, ordered)
+        limitations=_limitations(
+            scan, settings, ledger_summary, summary, ordered, counted_only=counted_only
+        )
         + ((narrative_fallback,) if narrative_fallback else ()),
         profile=profile,
         summarised_only=len(ordered) - len(views),
