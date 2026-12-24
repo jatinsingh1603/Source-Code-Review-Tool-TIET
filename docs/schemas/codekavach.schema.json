@@ -1176,6 +1176,20 @@
       "title": "HtmlSettings",
       "type": "object"
     },
+    "IdentityMethod": {
+      "description": "The sign-in flows, each of one cloud.",
+      "enum": [
+        "service_account",
+        "metadata_server",
+        "client_secret",
+        "workload_identity",
+        "assume_role",
+        "sso",
+        "instance_role"
+      ],
+      "title": "IdentityMethod",
+      "type": "string"
+    },
     "IngestSettings": {
       "additionalProperties": false,
       "description": "Resource guards and exclusions applied while discovering repository files.",
@@ -2448,6 +2462,64 @@
       "title": "ProjectSettings",
       "type": "object"
     },
+    "ProviderIdentity": {
+      "additionalProperties": false,
+      "description": "``[llm.providers.<id>.identity]``: sign in to the cloud instead of using a fixed key.",
+      "properties": {
+        "client_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Application id (client_secret, workload_identity).",
+          "title": "Client Id"
+        },
+        "method": {
+          "$ref": "#/$defs/IdentityMethod",
+          "description": "How to sign in: service_account or metadata_server (vertex), client_secret or workload_identity (azure-openai), assume_role, sso or instance_role (bedrock)."
+        },
+        "role_arn": {
+          "anyOf": [
+            {
+              "maxLength": 600,
+              "pattern": "^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Role to assume (assume_role).",
+          "title": "Role Arn"
+        },
+        "tenant_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9.-]{1,64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Entra tenant (client_secret, workload_identity).",
+          "title": "Tenant Id"
+        }
+      },
+      "required": [
+        "method"
+      ],
+      "title": "ProviderIdentity",
+      "type": "object"
+    },
     "ProviderKind": {
       "description": "The adapter kinds of ARCHITECTURE section 7.",
       "enum": [
@@ -2608,6 +2680,19 @@
           "description": "Whether the provider may be selected.",
           "title": "Enabled",
           "type": "boolean"
+        },
+        "identity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProviderIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sign in to the cloud for a short-lived credential instead of using a fixed key (vertex, azure-openai, bedrock). Not in the airgapped profile.",
+          "x-ck-restricted": true
         },
         "kind": {
           "$ref": "#/$defs/ProviderKind",

@@ -59,6 +59,7 @@ from codekavach.config.keys import (
     KeyringUnavailableError,
     effective_key_refs,
     open_keyring,
+    provider_key_refs,
     secret_status,
 )
 from codekavach.config.loader import load_settings
@@ -388,7 +389,7 @@ def _status_rows(loaded: "LoadedConfig") -> list[dict[str, str]]:
         if not provider.enabled:
             continue
         kind = str(provider.kind)
-        refs = effective_key_refs(kind, provider.api_key)
+        refs = provider_key_refs(provider)
         if not refs:
             rows.append(_row("provider", provider_id, kind, "", "-"))
         for ref in refs:

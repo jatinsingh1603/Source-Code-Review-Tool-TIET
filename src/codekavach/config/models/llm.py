@@ -23,6 +23,7 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
@@ -38,7 +39,7 @@ from pydantic import (
     model_validator,
 )
 
-from codekavach.config.aws import aws_credentials
+from codekavach.config.aws import aws_credentials, sso_login
 from codekavach.config.command_clients import (
     CLAUDE_CODE,
     CLIENT_OPTION,
@@ -48,6 +49,12 @@ from codekavach.config.command_clients import (
     CommandClient,
     command_problem,
     variable_problem,
+)
+from codekavach.config.identity import (
+    RULES,
+    IdentityMethod,
+    ProviderIdentity,
+    problem_with,
 )
 from codekavach.config.keys import (
     KEY_REQUIRED_KINDS,
@@ -719,6 +726,14 @@ class ProviderSettings(SectionModel):
         ),
         json_schema_extra=restricted(),
     )
+    identity: ProviderIdentity | None = Field(
+        default=None,
+        description=(
+            "Sign in to the cloud for a short-lived credential instead of using a fixed key "
+            "(vertex, azure-openai, bedrock). Not in the airgapped profile."
+        ),
+        json_schema_extra=restricted(),
+    )
     region: str | None = Field(default=None, description="Cloud region (bedrock).")
     aws_profile: str | None = Field(
         default=None,
@@ -1011,6 +1026,18 @@ class ProviderSettings(SectionModel):
                 f"{INVALID} {key}.options.data_collection is read for {OPENROUTER_HOST} only"
             )
 
+    def _check_identity(self, key: str) -> None:
+        if self.identity is None:
+            return
+        wrong = problem_with(
+            self.identity,
+            self.kind.value,
+            has_key=self.api_key is not None,
+            has_profile=self.aws_profile is not None,
+        )
+        if wrong is not None:
+            raise ValueError(f"{INVALID} {key}.{wrong[0]} {wrong[1]}")
+
     def check(self, provider_id: str) -> None:
         """Raise ``ValueError`` (033 or 034) when required fields or the endpoint are unsafe."""
         key = f"llm.providers.{provider_id}"
@@ -1030,6 +1057,7 @@ class ProviderSettings(SectionModel):
                 raise ValueError(f"{INVALID} {key}.{name} must be a region name such as eu-west-1")
         if self.adapter is not None and self.kind is not ProviderKind.CUSTOM:
             raise ValueError(f"{INVALID} {key}.adapter is read for kind custom only")
+        self._check_identity(key)
         self._check_options(key)
         self._check_command_entry(key)
         if self.base_url is None:
@@ -1691,6 +1719,8 @@ def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = No
     key reference: the access keys of its ``aws_profile``, or the ``AWS_*`` variables, count.
     """
     environ = os.environ if env is None else env
+    if provider.identity is not None:
+        return _can_sign_in(provider, provider.identity.method, environ)
     if provider.kind is ProviderKind.BEDROCK:
         return aws_credentials(provider.aws_profile, environ) is not None
     refs: tuple[str, ...]
@@ -1701,6 +1731,20 @@ def key_available(provider: ProviderSettings, env: Mapping[str, str] | None = No
         if not refs:
             return provider.kind.value not in KEY_REQUIRED_KINDS
     return any(_looks_set(ref, environ) for ref in refs)
+
+
+def _can_sign_in(
+    provider: ProviderSettings, method: IdentityMethod, environ: Mapping[str, str]
+) -> bool:
+    """Whether what the sign-in starts from is here; the cloud itself is not asked."""
+    if RULES[method].secret:
+        return provider.api_key is not None and _looks_set(provider.api_key, environ)
+    if method is IdentityMethod.ASSUME_ROLE:
+        return aws_credentials(provider.aws_profile, environ) is not None
+    if method is IdentityMethod.SSO:
+        profile = provider.aws_profile or "default"
+        return sso_login(profile, environ, now=datetime.now(UTC)) is not None
+    return True
 
 
 def _looks_set(ref: str, environ: Mapping[str, str]) -> bool:

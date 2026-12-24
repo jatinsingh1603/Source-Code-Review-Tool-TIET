@@ -9,8 +9,8 @@ parts; a ``promptFeedback.blockReason`` or a safety ``finishReason`` raises ``Pr
 * ``GeminiProvider``: ``POST <base>/models/<model>:generateContent`` with ``x-goog-api-key``.
 * ``VertexProvider``: ``POST https://<location>-aiplatform.googleapis.com/v1/projects/<project>/
   locations/<location>/publishers/google/models/<model>:generateContent`` with a bearer access
-  token (``api_key`` names where the token is; minting one from a service account is outside this
-  adapter). ``options.project`` and ``options.location`` are required; location ``global`` uses
+  token: the one ``api_key`` names, or one that the ``identity`` table of the provider gets.
+  ``options.project`` and ``options.location`` are required; location ``global`` uses
   ``aiplatform.googleapis.com``.
 
 ``options.structured_mode = "json_object"`` keeps the JSON MIME type without the schema, which is

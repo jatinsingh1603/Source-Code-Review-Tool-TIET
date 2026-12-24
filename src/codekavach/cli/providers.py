@@ -90,6 +90,10 @@ REASON_HINTS: Final[Mapping[str, str]] = {
         "ask its support to allow the client codekavach for your account, or use a command "
         "provider such as agentrouter_claude (docs/guide/providers.md)"
     ),
+    "sign_in_failed": (
+        "the cloud did not accept the sign-in of the provider's `identity` table; "
+        "a scan names the reason"
+    ),
     "command_providers_not_allowed": (
         "the provider runs a command whose traffic CodeKavach cannot see; when the terms of its "
         "vendor permit this use, set llm.allow_command_providers = true in your user configuration"
@@ -171,7 +175,7 @@ def credential_state(
     provider: "ProviderSettings", cli_ctx: CliContext, *, check: bool
 ) -> tuple[str, list[str]]:
     """``(state, references)``: the state is ``unchecked`` unless ``check`` is set."""
-    refs = list(keys.effective_key_refs(str(provider.kind), provider.api_key))
+    refs = list(keys.provider_key_refs(provider))
     if not refs:
         return "not-required", refs
     if not check:
@@ -242,7 +246,7 @@ def provider_rows(
         tier = provider.effective_trust_tier
         if builtin:
             # Not configured: shown so that it can be found, with the variable that enables it.
-            refs = list(keys.effective_key_refs(kind, provider.api_key))
+            refs = list(keys.provider_key_refs(provider))
             state = "not-set" if refs else "not-required"
         else:
             state, refs = credential_state(provider, cli_ctx, check=check_secrets)

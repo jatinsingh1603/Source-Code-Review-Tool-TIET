@@ -11,13 +11,13 @@ steps down as for the Anthropic API. An answer that could not be held to the sch
 it is treated as the stop reason of the Anthropic API is: discarded and asked for again.
 
 **Signing.** No AWS SDK: it would bring its own HTTP client, and ADR-0003 allows one. The request
-is signed here with SigV4 (HMAC-SHA256 from the standard library); the transport sends the headers
+is signed with SigV4 (``codekavach.privacy.egress.sigv4``); the transport sends the headers
 unchanged. Credentials come from the access keys of ``aws_profile`` when the
 provider names one, otherwise from ``AWS_ACCESS_KEY_ID``, ``AWS_SECRET_ACCESS_KEY`` and, if set,
-``AWS_SESSION_TOKEN``. SSO, assumed roles and instance roles are not resolved: export the
-variables, for example with ``aws configure export-credentials``.
+``AWS_SESSION_TOKEN``. An assumed role, single sign-on or the role of the machine is chosen in the
+``identity`` table of the provider; the egress session then gets temporary keys for each request.
 A signature is valid for about five minutes, so the lifecycle signs again right before every
-attempt (``PreparedRequest.renew``): a wait for budget or a retry cannot outlive one.
+attempt (``PreparedRequest.renew`` or ``sign``): a wait for budget or a retry cannot outlive one.
 
 ``sign_v4`` is tested against the published AWS example request, so the algorithm is checked
 offline; a live Bedrock call has not been verified from this repository.
@@ -25,15 +25,15 @@ offline; a live Bedrock call has not been verified from this repository.
 
 import datetime
 import hashlib
-import hmac
 import os
 from collections.abc import Callable, Mapping
 from typing import Any, ClassVar, Final
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from pydantic import SecretStr
 
-from codekavach.config.aws import aws_credentials
+from codekavach.config.aws import AwsCredentials, aws_credentials
+from codekavach.config.identity import Credential
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.llm.providers.anthropic_api import (
     CLAUDE_EFFORTS,
@@ -52,86 +52,9 @@ from codekavach.llm.providers.request import RequestSettings
 from codekavach.llm.schema.dialect import SchemaDialect
 from codekavach.llm.schema.portable import canonical_text
 from codekavach.llm.tasks.base import ReviewTask
+from codekavach.privacy.egress.sigv4 import sign_v4
 
 SERVICE: Final = "bedrock"
-ALGORITHM: Final = "AWS4-HMAC-SHA256"
-
-
-def _hmac(key: bytes, text: str) -> bytes:
-    return hmac.new(key, text.encode("utf-8"), hashlib.sha256).digest()
-
-
-def _canonical_query(query: str) -> str:
-    if not query:
-        return ""
-    pairs = []
-    for part in query.split("&"):
-        name, _, value = part.partition("=")
-        pairs.append((quote(name, safe="-_.~"), quote(value, safe="-_.~")))
-    return "&".join(f"{name}={value}" for name, value in sorted(pairs))
-
-
-def sign_v4(
-    *,
-    method: str,
-    url: str,
-    headers: Mapping[str, str],
-    body: bytes,
-    region: str,
-    service: str,
-    access_key: str,
-    secret_key: str,
-    session_token: str | None = None,
-    now: datetime.datetime,
-) -> dict[str, str]:
-    """The SigV4 headers for a request: ``authorization``, ``x-amz-date`` and the body hash.
-
-    ``headers`` are the headers that will be sent besides ``host``; all of them are signed.
-    The canonical URI encodes each path segment once more, as AWS requires for every service
-    except S3.
-    """
-    parts = urlsplit(url)
-    amz_date = now.strftime("%Y%m%dT%H%M%SZ")
-    date = now.strftime("%Y%m%d")
-    payload_hash = hashlib.sha256(body).hexdigest()
-    signed: dict[str, str] = {name.lower(): value.strip() for name, value in headers.items()}
-    signed["host"] = parts.netloc
-    signed["x-amz-date"] = amz_date
-    if session_token:
-        signed["x-amz-security-token"] = session_token
-    names = sorted(signed)
-    canonical_headers = "".join(f"{name}:{signed[name]}\n" for name in names)
-    signed_names = ";".join(names)
-    path = parts.path or "/"
-    canonical_uri = "/".join(quote(segment, safe="-_.~") for segment in path.split("/"))
-    canonical = "\n".join(
-        (
-            method.upper(),
-            canonical_uri,
-            _canonical_query(parts.query),
-            canonical_headers,
-            signed_names,
-            payload_hash,
-        )
-    )
-    scope = f"{date}/{region}/{service}/aws4_request"
-    to_sign = "\n".join(
-        (ALGORITHM, amz_date, scope, hashlib.sha256(canonical.encode("utf-8")).hexdigest())
-    )
-    key = _hmac(
-        _hmac(_hmac(_hmac(f"AWS4{secret_key}".encode(), date), region), service), "aws4_request"
-    )
-    signature = hmac.new(key, to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
-    result = {
-        "authorization": (
-            f"{ALGORITHM} Credential={access_key}/{scope}, "
-            f"SignedHeaders={signed_names}, Signature={signature}"
-        ),
-        "x-amz-date": amz_date,
-    }
-    if session_token:
-        result["x-amz-security-token"] = session_token
-    return result
 
 
 class BedrockProvider(HttpProvider):
@@ -165,16 +88,19 @@ class BedrockProvider(HttpProvider):
             raise ProviderError("bedrock_needs_region")
         self._region = settings.region
         super().__init__(provider_id, settings, api_key=api_key, model=model, request=request)
-        found = aws_credentials(settings.aws_profile, os.environ if env is None else env)
-        if found is None:
-            raise ProviderError("aws_credentials_not_available")
-        self._access, self._secret, self._token = found
+        self._keys: AwsCredentials | None = None
+        if settings.identity is None:
+            self._keys = aws_credentials(settings.aws_profile, os.environ if env is None else env)
+            if self._keys is None:
+                raise ProviderError("aws_credentials_not_available")
         self._clock = clock or (lambda: datetime.datetime.now(datetime.UTC))
 
     def account(self) -> str:
         """The named profile, or the access key that the variables hold."""
         profile = self._settings.aws_profile
-        return account_of(f"profile {profile}" if profile else self._access.get_secret_value())
+        if self._keys is None:
+            return super().account()
+        return account_of(f"profile {profile}" if profile else self._keys[0].get_secret_value())
 
     def url(self) -> str:
         """``<base>/model/<model-id>/converse``; the model id is percent-encoded."""
@@ -218,6 +144,21 @@ class BedrockProvider(HttpProvider):
 
     def auth_headers(self, method: str, url: str, body: bytes) -> dict[str, str]:
         """SigV4 headers over the content type, the accept header and the body."""
+        return {} if self._keys is None else self._signature(self._keys, method, url, body)
+
+    def signed_in_headers(
+        self, credential: Credential, method: str, url: str, body: bytes
+    ) -> dict[str, str]:
+        """The same headers with the temporary keys of a sign-in."""
+        if credential.access_key is None or credential.secret_key is None:
+            raise ProviderError("aws_credentials_not_available")
+        keys = (credential.access_key, credential.secret_key, credential.token)
+        return self._signature(keys, method, url, body)
+
+    def _signature(
+        self, keys: AwsCredentials, method: str, url: str, body: bytes
+    ) -> dict[str, str]:
+        access, secret, token = keys
         base = {
             "content-type": "application/json",
             "accept": "application/json",
@@ -230,9 +171,9 @@ class BedrockProvider(HttpProvider):
             body=body,
             region=self._region,
             service=SERVICE,
-            access_key=self._access.get_secret_value(),
-            secret_key=self._secret.get_secret_value(),
-            session_token=self._token.get_secret_value() if self._token else None,
+            access_key=access.get_secret_value(),
+            secret_key=secret.get_secret_value(),
+            session_token=token.get_secret_value() if token else None,
             now=self._clock(),
         )
         return {"x-amz-content-sha256": base["x-amz-content-sha256"], **signed}

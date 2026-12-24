@@ -299,6 +299,10 @@ Language models and their providers.
 | `llm.providers.*.terms.note` | str | `""` |  | restricted | One further sentence. |
 | `llm.providers.*.terms.docs_url` | str \| unset | unset |  | restricted | The page the facts were read from (https). |
 | `llm.providers.*.terms.checked` | date \| unset | unset |  | restricted | The day the page was read; needed to state any fact. |
+| `llm.providers.*.identity.method` | service_account \| metadata_server \| client_secret \| workload_identity \| assume_role \| sso \| instance_role | required |  | restricted | How to sign in: service_account or metadata_server (vertex), client_secret or workload_identity (azure-openai), assume_role, sso or instance_role (bedrock). |
+| `llm.providers.*.identity.tenant_id` | str \| unset | unset |  | restricted | Entra tenant (client_secret, workload_identity). |
+| `llm.providers.*.identity.client_id` | str \| unset | unset |  | restricted | Application id (client_secret, workload_identity). |
+| `llm.providers.*.identity.role_arn` | str \| unset | unset |  | restricted | Role to assume (assume_role). |
 | `llm.providers.*.region` | str \| unset | unset |  | restricted | Cloud region (bedrock). |
 | `llm.providers.*.aws_profile` | str \| unset | unset |  | restricted | AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables. |
 | `llm.providers.*.azure_deployment` | str \| unset | unset |  | restricted | Deployment name (azure-openai). |

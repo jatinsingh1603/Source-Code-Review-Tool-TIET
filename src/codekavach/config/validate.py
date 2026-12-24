@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from codekavach.config.aws import cross_region
 from codekavach.config.endpoints import endpoint_hint, endpoint_problem
 from codekavach.config.errors import (
     DEFAULT_SEVERITY,
@@ -350,6 +351,32 @@ def _cost_rules(settings: Settings, out: _Collector) -> None:
         )
 
 
+def _cloud_rules(settings: Settings, out: _Collector) -> None:
+    """Signing in needs a network, and some Bedrock model ids leave the chosen region."""
+    if not settings.llm.enabled:
+        return
+    for name, provider in settings.llm.providers.items():
+        if not provider.enabled:
+            continue
+        if provider.identity is not None and settings.profile == AIRGAPPED:
+            out.add(
+                ConfigErrorCode.CK_CFG_036,
+                f"llm.providers.{name}.identity",
+                f"llm.providers.{name}.identity signs in over the network, which nothing in the "
+                "airgapped profile may do",
+                hint="remove the identity table; a key named by api_key contacts nothing.",
+            )
+        area = cross_region(provider.model) if provider.kind is ProviderKind.BEDROCK else None
+        if area is not None:
+            out.add(
+                ConfigErrorCode.CK_CFG_081,
+                f"llm.providers.{name}.model",
+                f"llm.providers.{name}.model is an inference profile: Bedrock may run a request "
+                f"in any region of {area}, not only in llm.providers.{name}.region",
+                hint="use the model id without its prefix where your contract names one region.",
+            )
+
+
 def _privacy_rules(settings: Settings, out: _Collector) -> None:
     privacy = settings.privacy
     floor = privacy.min_level
@@ -497,6 +524,7 @@ def semantic_checks(
     _request_rules(settings, out)
     _command_rules(settings, out)
     _cost_rules(settings, out)
+    _cloud_rules(settings, out)
     _privacy_rules(settings, out)
     _vault_rules(settings, out)
     _egress_rules(settings, out)

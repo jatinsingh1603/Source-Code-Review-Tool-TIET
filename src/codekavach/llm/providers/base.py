@@ -24,6 +24,7 @@ from typing import Any, Final, Literal, Protocol, runtime_checkable
 
 from pydantic import ValidationError
 
+from codekavach.config.identity import Credential
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.verdict import LLMVerdict
 from codekavach.llm.schema.portable import canonical_text
@@ -359,6 +360,9 @@ class PreparedRequest:
     account: str = ""
     # The headers of one attempt, for a service whose signature carries the time it was made.
     renew: "Callable[[], Mapping[str, str]] | None" = field(default=None, compare=False)
+    # The headers with a credential of the entry's ``identity``, which only the egress session can
+    # get; ``None`` for an entry with a key of its own.
+    sign: "Callable[[Credential], Mapping[str, str]] | None" = field(default=None, compare=False)
     # Builds the request an ``Adjustment`` allows, or ``None`` when there is none.
     adjust: "Callable[[Adjustment], PreparedRequest | None] | None" = field(
         default=None, compare=False

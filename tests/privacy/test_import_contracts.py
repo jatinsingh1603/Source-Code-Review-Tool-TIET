@@ -83,6 +83,10 @@ VIOLATIONS = {
         {"codekavach/privacy/restore/bad.py": "import httpx\n"},
         "i1-single-egress",
     ),
+    "cloud-sign-in-exception-does-not-widen-i1": (
+        {"codekavach/privacy/egress/bad.py": "import httpx\n"},
+        "i1-single-egress",
+    ),
     "google-exception-does-not-widen-i1": (
         {"codekavach/server/auth/bad.py": "import httpx\n"},
         "i1-single-egress",

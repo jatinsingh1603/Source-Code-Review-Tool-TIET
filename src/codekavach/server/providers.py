@@ -166,7 +166,7 @@ def list_providers(
     for provider_id, provider in {**enabled, **missing}.items():
         kind = str(getattr(provider.kind, "value", provider.kind))
         own_key = (sealed or {}).get(provider_id)
-        refs = [] if own_key else list(keys.effective_key_refs(kind, provider.api_key))
+        refs = [] if own_key else list(keys.provider_key_refs(provider))
         states: list[dict[str, Any]] = []
         for ref in refs:
             found = key_state(ref)

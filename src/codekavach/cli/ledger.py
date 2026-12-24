@@ -16,9 +16,11 @@ that check could not be made. Neither command opens the vault or de-pseudonymise
 failures exit 3.
 
 Both commands also cover the record of what the MCP server told coding assistants
-(``privacy.egress.assistant_answers``), on a line of its own.
+(``privacy.egress.assistant_answers``) and that of cloud sign-ins (``privacy.egress.sign_ins``),
+each on a line of its own.
 
-``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads``, ``answers`` and, with
+``verify`` is a list of ``VerifyStep`` callables: ``chain``, ``payloads``, ``answers``,
+``sign_ins`` and, with
 ``--check-terms``, ``terms`` (E05-18), which searches stored payloads for listed sensitive terms
 without ever printing them. All steps run; the first failing step decides the error code.
 """
@@ -48,6 +50,7 @@ if TYPE_CHECKING:
     from codekavach.core.store.layout import StateLayout
     from codekavach.privacy.egress.assistant_answers import AnswerReader, AssistantAnswer
     from codekavach.privacy.egress.ledger import ChainReport
+    from codekavach.privacy.egress.sign_ins import SignInEntry, SignInLog
 
 LOCAL_KINDS = frozenset({"mock", "replay"})
 NEWLINE = chr(10)
@@ -445,16 +448,66 @@ def answers_step(context: VerifyContext) -> StepResult:
     return StepResult("answers", ok=True, data=data, summary=summary)
 
 
-VERIFY_STEPS: list[VerifyStep] = [chain_step, payloads_step, answers_step, terms_step]
+def _sign_ins(context: VerifyContext) -> "SignInLog | None":
+    """The record of cloud sign-ins, when this project has one."""
+    from codekavach.privacy.egress.ledger import LedgerReader as StoredLedger  # noqa: PLC0415
+    from codekavach.privacy.egress.sign_ins import sign_in_log  # noqa: PLC0415
+
+    if context.layout is None or not isinstance(context.reader, StoredLedger):
+        return None
+    log = sign_in_log(context.layout, context.reader)
+    return log if log.exists else None
+
+
+def _sign_in_sentence(entries: "Iterable[SignInEntry]") -> str:
+    hosts = Counter(f"{entry.host} for {entry.provider}" for entry in entries)
+    return ", ".join(f"{name} {count}" for name, count in sorted(hosts.items())) or "none"
+
+
+def sign_ins_step(context: VerifyContext) -> StepResult:
+    """Every recorded sign-in to a cloud must verify (runs only when there is one)."""
+    from codekavach.privacy.egress.seal import guarantee  # noqa: PLC0415
+
+    log = _sign_ins(context)
+    if log is None:
+        return StepResult("sign_ins", ok=True)
+    report = log.verify()
+    data = {
+        "ok": report.ok,
+        "entries": report.entries,
+        "seal": report.seal,
+        "reason": report.reason,
+    }
+    if not report.ok:
+        return StepResult(
+            "sign_ins",
+            ok=False,
+            error_code="sign_ins_broken",
+            message=f"the record of cloud sign-ins does not verify: {report.detail}",
+            data=data,
+        )
+    summary = f"cloud sign-ins: {_sign_in_sentence(log.entries())}; {guarantee(report.seal, 1)}"
+    return StepResult("sign_ins", ok=True, data=data, summary=summary)
+
+
+VERIFY_STEPS: list[VerifyStep] = [
+    chain_step,
+    payloads_step,
+    answers_step,
+    sign_ins_step,
+    terms_step,
+]
 
 
 def run_verify(context: VerifyContext, steps: Iterable[VerifyStep]) -> list[StepResult]:
-    """Run the steps in order; the terms and answers steps run only with something to check."""
+    """Run the steps in order; terms, answers and sign-ins only with something to check."""
     results: list[StepResult] = []
     for step in steps:
         if step is terms_step and not context.options.get("terms_files"):
             continue
         if step is answers_step and _answers(context) is None:
+            continue
+        if step is sign_ins_step and _sign_ins(context) is None:
             continue
         results.append(step(context))
     return results
@@ -481,7 +534,7 @@ def verify_data(context: VerifyContext, results: list[StepResult]) -> dict[str, 
 
 def _has_content(context: VerifyContext, result: StepResult) -> bool:
     """False for the payload line of a ledger that holds nothing."""
-    return bool(context.records) or result.name == "answers" or not result.ok
+    return bool(context.records) or result.name in {"answers", "sign_ins"} or not result.ok
 
 
 def _finish_verify(out: Output, context: VerifyContext, results: list[StepResult]) -> None:
@@ -670,12 +723,15 @@ def show_command(  # noqa: PLR0917 - Typer maps each parameter to one option
     shown = selected if limit == 0 else selected[:limit]
     out = get_output(ctx)
     told = _told(layout, reader, scan_filter)
+    log = _sign_ins(VerifyContext(reader=reader, layout=layout))
+    signed_in = () if log is None else log.of_scan(scan_filter)
     data = {
         "records": [to_jsonable(record) for record in shown],
         "total": len(selected),
         "shown": len(shown),
         # another way out than a payload to a provider, so never added to the counts above
         "assistant_answers": [to_jsonable(answer) for answer in told],
+        "sign_ins": [to_jsonable(entry) for entry in signed_in],
     }
     kinds = _provider_kinds(ctx, {record.provider for record in shown})
 
@@ -685,6 +741,9 @@ def show_command(  # noqa: PLR0917 - Typer maps each parameter to one option
 
             sentence = AnswerTotals.of(told).sentence
             console.print(f"assistant answers: {sentence}", markup=False, soft_wrap=True)
+        if signed_in:
+            line = f"cloud sign-ins: {_sign_in_sentence(signed_in)}"
+            console.print(line, markup=False, soft_wrap=True)
         if not shown:
             console.print("ledger is empty", markup=False)
             return

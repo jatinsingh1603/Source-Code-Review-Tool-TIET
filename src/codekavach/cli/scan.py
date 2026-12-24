@@ -789,14 +789,18 @@ def _renderer(
     return render
 
 
-def _check_cost_limits(out: Output, cli_ctx: "CliContext") -> None:
-    """Say before anything is sent that a configured cost limit cannot stop this scan."""
+def _check_provider_settings(out: Output, cli_ctx: "CliContext") -> None:
+    """Say before anything is sent that a cost limit cannot hold, or a region may not."""
     from codekavach.config.errors import ConfigErrorCode  # noqa: PLC0415
 
+    names = {
+        ConfigErrorCode.CK_CFG_080: "cost_limit_without_prices",
+        ConfigErrorCode.CK_CFG_081: "model_outside_region",
+    }
     for issue in cli_ctx.loaded.warnings:
-        if issue.code is ConfigErrorCode.CK_CFG_080:
+        if issue.code in names:
             message = f"{issue.message} [{issue.code.value}]"
-            out.warn("cost_limit_without_prices", message, hint=issue.hint)
+            out.warn(names[issue.code], message, hint=issue.hint)
 
 
 def _warnings(out: Output, result: CliScanResult, settings: "Settings") -> None:
@@ -1068,7 +1072,7 @@ def scan_command(  # noqa: PLR0917 - Typer maps each parameter to one option
         if provider.id == "mock" and provider.on_site is not None:
             _check_vault_key(out, cli_ctx, provider.on_site.id)
         _check_vault_key(out, cli_ctx, provider.id)
-        _check_cost_limits(out, cli_ctx)
+        _check_provider_settings(out, cli_ctx)
     result = execute_scan(
         cli_ctx,
         target,

@@ -51,6 +51,7 @@ def test_only_the_adr_granted_modules_are_ignore_sources() -> None:
             for line in _lines(config.get(section, "ignore_imports")):
                 sources.add(line.split("->")[0].strip())
     assert sources == {
+        "codekavach.privacy.egress.identity",
         "codekavach.privacy.egress.transport",
         "codekavach.privacy.vault.kms",
         "codekavach.integrations.github.transport",

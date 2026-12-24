@@ -39,7 +39,7 @@ from codekavach.llm.providers.base import (
     usage_of,
     verdict_from_text,
 )
-from codekavach.llm.providers.bedrock import BedrockProvider, sign_v4
+from codekavach.llm.providers.bedrock import BedrockProvider
 from codekavach.llm.providers.gemini_api import GeminiProvider, VertexProvider
 from codekavach.llm.providers.http import HttpProvider
 from codekavach.llm.providers.openai_api import (
@@ -66,6 +66,7 @@ from codekavach.llm.selection import (
 from codekavach.llm.stages import concurrency
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.session import Dispatch
+from codekavach.privacy.egress.sigv4 import sign_v4
 from tests.support.factories import make_payload, make_verdict
 
 KEY = SecretStr("sk-test-SYNTHETICKEY0000")  # pragma: allowlist secret

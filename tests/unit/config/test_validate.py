@@ -235,6 +235,26 @@ def test_080_is_silent_when_the_limit_can_be_applied_or_is_not_needed() -> None:
     assert codes(build({"llm": {"providers": {"p": LOCAL}}})) == []
 
 
+BEDROCK = {"kind": "bedrock", "region": "eu-west-1", "model": "anthropic.claude-sonnet-5-6"}
+
+
+@pytest.mark.parametrize("prefix", ["eu.", "us.", "apac.", "global."])
+def test_081_an_inference_profile_may_leave_the_region(prefix: str) -> None:
+    def issues(model: str) -> list[str]:
+        settings = build({"llm": {"providers": {"b": {**BEDROCK, "model": model}}}})
+        return [i.key or "" for i in semantic_checks(settings, {}, project_root=ROOT)]
+
+    assert issues(BEDROCK["model"]) == []
+    assert issues(prefix + BEDROCK["model"]) == ["llm.providers.b.model"]
+
+
+def test_036_an_airgapped_scan_cannot_sign_in_to_a_cloud() -> None:
+    provider = {**BEDROCK, "identity": {"method": "instance_role"}}
+    llm = {"providers": {"b": provider}}
+    assert codes(build({"llm": llm})) == []
+    assert "CK-CFG-036" in codes(build({"llm": llm, "profile": "airgapped"}))
+
+
 # path rules
 
 

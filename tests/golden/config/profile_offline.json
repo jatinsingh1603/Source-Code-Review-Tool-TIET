@@ -162,6 +162,7 @@
         "command": null,
         "command_allow_env": [],
         "enabled": true,
+        "identity": null,
         "kind": "mock",
         "model": null,
         "options": {},

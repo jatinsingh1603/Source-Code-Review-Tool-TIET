@@ -25,7 +25,7 @@ from codekavach.config.endpoints import endpoint_problem
 from codekavach.config.models.llm import COMMANDS_NOT_ALLOWED, BudgetSettings
 from codekavach.config.paths import ensure_state_dir, user_config_dir
 from codekavach.core.models.payload import SanitisedPayload
-from codekavach.core.notices import CLIENT_NOT_ACCEPTED
+from codekavach.core.notices import CLIENT_NOT_ACCEPTED, SIGN_IN_FAILED
 from codekavach.core.pipeline.context import ConsentDecision
 from codekavach.llm.lifecycle import ManagedSession
 from codekavach.llm.providers.base import (
@@ -58,6 +58,7 @@ _TRANSPORT_REASONS: Final = {
     "timeout": "timeout",
     "tls": "tls_error",
     "redirect": "bad_response",
+    SIGN_IN_FAILED: SIGN_IN_FAILED,
 }
 
 

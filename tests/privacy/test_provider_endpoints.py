@@ -4,6 +4,7 @@ The guard and the transport read one rule (``codekavach.config.endpoints``), so 
 a ``base_url`` is judged by the host its adapter really contacts. Offline: ``httpx.MockTransport``.
 """
 
+import json
 import re
 import tomllib
 from collections.abc import Callable, Sequence
@@ -15,20 +16,26 @@ import httpx
 import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
+from typer.testing import CliRunner
 
 import codekavach.llm.providers.probe as probe_module
+import codekavach.privacy.egress.session as session_module
+from codekavach.cli.app import app
 from codekavach.cli.providers import probe_data
 from codekavach.config import Settings
 from codekavach.config.merge import deep_merge
 from codekavach.config.models.llm import ProviderKind, ProviderSettings
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.core.store.layout import StateLayout
 from codekavach.llm.providers.probe import probe_provider
 from codekavach.llm.providers.registry import build_adapter
 from codekavach.llm.tasks.triage import TriageTask
 from codekavach.privacy.egress.guard import EgressGuard, ScannerRegistry
+from codekavach.privacy.egress.ledger import open_reader
 from codekavach.privacy.egress.models import EgressMeta
 from codekavach.privacy.egress.session import EgressSession
+from codekavach.privacy.egress.sign_ins import SignInLog, sign_in_log
 from codekavach.privacy.egress.transport import Transport
 from tests.support.factories import make_payload
 from tests.unit.privacy.test_egress_transport import Clean
@@ -236,3 +243,100 @@ def test_zero_retention_is_enforced_by_the_guard_too(probe: Callable[..., dict[s
     data = probe(required())
     assert data["reason_code"] == "zero_retention_required"
     assert "zero_retention = true" in data["hint"]
+
+
+# --- signing in to a cloud (ADR-0003 exception) ---------------------------------------------
+
+
+AZURE = {
+    "kind": "azure-openai",
+    "base_url": "https://res.openai.azure.com",
+    "api_key": "env:PLAIN_KEY",
+    "identity": {"method": "client_secret", "tenant_id": "t-1", "client_id": "c-1"},
+}
+
+
+@pytest.fixture
+def cloud(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[..., tuple[dict[str, Any], list[httpx.Request]]]:
+    """Probe an Azure entry that signs in; the wire plays both the cloud and the provider."""
+
+    def run(
+        settings: Settings,
+        *,
+        status: int = 200,
+        consent: ConsentDecision | None = GRANTED,
+        state_dir: Path = tmp_path / "state",
+    ) -> Any:
+        seen: list[httpx.Request] = []
+
+        def wire(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if request.url.host == "login.microsoftonline.com":
+                body = {"access_token": "short-lived-token", "expires_in": 3600}
+                return httpx.Response(status, json=body)
+            return httpx.Response(200, content=b"{}")
+
+        fake = partial(EgressSession, http_transport=httpx.MockTransport(wire))
+        monkeypatch.setattr(probe_module, "EgressSession", fake)
+        public = partial(Transport, resolver=lambda _host: ["93.184.216.34"])
+        monkeypatch.setattr(session_module, "Transport", public)
+        monkeypatch.setenv("CODEKAVACH_HOME", str(tmp_path))
+        outcome = probe_provider("p", settings, consent=consent, state_dir=state_dir)
+        kind = settings.llm.providers["p"].kind.value
+        return probe_data(outcome, provider_id="p", kind=kind, settings=settings), seen
+
+    return run
+
+
+def _sign_ins(state: Path) -> SignInLog:
+    layout = StateLayout(state)
+    return sign_in_log(layout, open_reader(layout))
+
+
+def test_a_signed_in_provider_gets_the_token_and_never_the_secret(
+    cloud: Callable[..., Any], tmp_path: Path
+) -> None:
+    _, seen = cloud(configured(AZURE, "res.openai.azure.com"))
+    sign_in, request = seen
+    assert sign_in.url.host == "login.microsoftonline.com"
+    assert request.headers["authorization"] == "Bearer short-lived-token"
+    assert "api-key" not in request.headers and "synthetic-value" not in str(request.headers)
+    assert b"request.args" not in sign_in.content  # no payload goes to the sign-in service
+    log = _sign_ins(tmp_path / "state")
+    (entry,) = log.entries()
+    assert (entry.provider, entry.host) == ("p", "login.microsoftonline.com")
+    assert log.verify().ok
+    for file in (tmp_path / "state").rglob("*"):
+        assert file.is_dir() or b"short-lived-token" not in file.read_bytes()
+
+
+def test_a_refused_sign_in_sends_no_payload_and_is_named(cloud: Callable[..., Any]) -> None:
+    data, seen = cloud(configured(AZURE, "res.openai.azure.com"), status=401)
+    assert [request.url.host for request in seen] == ["login.microsoftonline.com"]
+    assert data["reason_code"] == "sign_in_failed" and data["hint"]
+
+
+def test_nobody_signs_in_for_a_request_that_may_not_go(cloud: Callable[..., Any]) -> None:
+    settings = configured(AZURE, "res.openai.azure.com")
+    assert cloud(settings, consent=None)[1] == []
+    assert cloud(configured(AZURE))[1] == []  # its host is not on the allow-list
+
+
+def test_the_ledger_commands_show_and_check_the_sign_ins(
+    cloud: Callable[..., Any], tmp_path: Path
+) -> None:
+    state = tmp_path / ".codekavach"
+    cloud(configured(AZURE, "res.openai.azure.com"), state_dir=state)
+    ledger = ["privacy", "ledger"]
+    shown = CliRunner().invoke(app, ["--json", *ledger, "show", str(tmp_path), "--scan", "all"])
+    (entry,) = json.loads(shown.stdout)["data"]["sign_ins"]
+    assert (entry["method"], entry["host"]) == ("client_secret", "login.microsoftonline.com")
+    checked = CliRunner().invoke(app, ["--json", *ledger, "verify", str(tmp_path)])
+    assert json.loads(checked.stdout)["data"]["sign_ins"]["entries"] == 1
+
+    file = state / "ledger" / "sign-ins.ndjson"
+    file.write_text(file.read_text("utf-8").replace("login.", "other."), encoding="utf-8")
+    broken = CliRunner().invoke(app, ["--json", *ledger, "verify", str(tmp_path)])
+    assert broken.exit_code == 3 and "sign_ins_broken" in broken.stdout

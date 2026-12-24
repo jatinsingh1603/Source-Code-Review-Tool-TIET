@@ -18,6 +18,7 @@ MOCK_FALLBACK: Final = "provider_fallback_mock"
 MODEL_NOT_AVAILABLE: Final = "model_not_available"
 CLIENT_NOT_ACCEPTED: Final = "client_not_accepted"
 KEY_NOT_ACCEPTED: Final = "key_not_accepted"
+SIGN_IN_FAILED: Final = "sign_in_failed"
 NO_ANSWER: Final = "provider_no_answer"
 ENDPOINT_REFUSED: Final = "provider_endpoint_refused"
 RESPONSE_STORED: Final = "response_stored_by_provider"
@@ -200,6 +201,34 @@ def key_not_accepted(provider_id: str) -> Notice:
         f"Provider {provider_id} does not accept the API key. Check the secret that "
         f"llm.providers.{provider_id}.api_key names with `codekavach config key status`; its "
         "value is never shown.",
+    )
+
+
+# Why a cloud sign-in failed, by the reason codes of ``codekavach.privacy.egress.identity``.
+_SIGN_IN_REASONS: Final = {
+    "sso_login_missing_or_expired": "there is no valid login; run `aws sso login` for the profile",
+    "aws_credentials_not_available": "the keys that assume the role are not available",
+    "sign_in_secret_not_available": "the secret that api_key names cannot be read",
+    "service_account_file_not_usable": "api_key does not name a service-account key file",
+    "sign_in_host_not_allowed": "the key file names another address for the sign-in than Google's",
+    "sign_in_service_not_reached": "the sign-in service of the cloud cannot be reached",
+    "sign_in_refused": "the cloud refused the sign-in",
+    "sign_in_not_recorded": "the sign-in could not be written to the record beside the ledger",
+    "region_not_usable": "the region is not the name of an AWS region",
+}
+
+
+def sign_in_words(reason: str) -> str:
+    """Why a cloud sign-in failed, in words."""
+    return _SIGN_IN_REASONS.get(reason, "the answer of the sign-in service cannot be used")
+
+
+def sign_in_failed(provider_id: str, reason: str) -> Notice:
+    """The provider entry signs in to its cloud, and that did not work, so nothing was sent."""
+    return Notice(
+        SIGN_IN_FAILED,
+        f"CodeKavach could not sign in to the cloud of provider {provider_id}, so a request was "
+        f"not sent: {sign_in_words(reason)} (llm.providers.{provider_id}.identity).",
     )
 
 

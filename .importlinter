@@ -45,6 +45,10 @@
 #                          The leakage evaluation gets the original names of one stored scan, never
 #                          a record, from codekavach.privacy.vault.originals, loaded at run time.
 #
+# i1 exception (E22):      codekavach.privacy.egress.identity signs in to the cloud of a provider that
+#                          has an identity table. It is given no payload and contacts one fixed host
+#                          per method (docs/adr/ADR-0003-exception-cloud-sign-in.md).
+#
 # i1 exception (E34): codekavach.integrations.github.transport is the named, allow-listed non-LLM
 #                          transport to the GitHub API (docs/reference/cli-network-behaviour.md).
 #
@@ -105,6 +109,7 @@ forbidden_modules =
 ignore_imports =
     codekavach.privacy.egress.transport -> httpx
     codekavach.privacy.egress.transport -> httpcore
+    codekavach.privacy.egress.identity -> httpx
     codekavach.privacy.vault.kms -> httpx
     codekavach.integrations.github.transport -> httpx
     codekavach.server.auth.google -> httpx

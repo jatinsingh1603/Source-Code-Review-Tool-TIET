@@ -97,9 +97,9 @@ These kinds need settings of your own, under an id you choose:
 
 | Kind | Key variable | What to set |
 |------|--------------|-------------|
-| `azure-openai` | `AZURE_OPENAI_API_KEY` | `base_url` of your resource, and `model` or `azure_deployment`. For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
-| `bedrock` | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or `aws_profile` | `region`. Uses the Converse API. |
-| `vertex` | `VERTEX_ACCESS_TOKEN` | `options.project` and `options.location`. |
+| `azure-openai` | `AZURE_OPENAI_API_KEY`, or [a sign-in](#signing-in-to-a-cloud) | `base_url` of your resource, and `model` or `azure_deployment`. For organisations that already contract with Azure. Chat Completions of a deployment; `options.wire_api = "responses"` uses the Responses API of the resource. |
+| `bedrock` | `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, `aws_profile`, or [a sign-in](#signing-in-to-a-cloud) | `region`. Uses the Converse API. |
+| `vertex` | `VERTEX_ACCESS_TOKEN`, or [a sign-in](#signing-in-to-a-cloud) | `options.project` and `options.location`. |
 | `litellm` | named by `api_key` | `base_url` of your proxy. It is an intermediary: also on this machine it counts as local only with an explicit `trust_tier`. |
 | `openai-compatible` | named by `api_key` | `base_url` of any other server or gateway. |
 | `cli-bridge` | none | `command`; see [a provider that is a command](#a-provider-that-is-a-command). |
@@ -243,7 +243,44 @@ If the default provider's host is missing, the configuration is refused with CK-
 
 Key references are `env:NAME`, `file:/path` or `keyring:name`. The configuration loader refuses a plaintext key. Every option is in the [configuration reference](../configuration/reference.md).
 
-`aws_profile` signs Bedrock requests with the access keys of that profile in `~/.aws/credentials` or `~/.aws/config` (or the files `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` name). A named profile is used alone: when it holds no access keys, the provider counts as not configured rather than signing with the `AWS_*` variables. Single sign-on and assumed roles are not read; export their temporary keys with `aws configure export-credentials` instead.
+`aws_profile` signs Bedrock requests with the access keys of that profile in `~/.aws/credentials` or `~/.aws/config` (or the files `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` name). A named profile is used alone: when it holds no access keys, the provider counts as not configured rather than signing with the `AWS_*` variables. Roles and single sign-on are chosen with an `identity` table, as follows.
+
+#### Signing in to a cloud
+
+A provider of kind `vertex`, `azure-openai` or `bedrock` can sign in to its cloud instead of using a fixed key. CodeKavach then asks for a short-lived credential before the first request and again five minutes before it runs out, so a scan can outlast it.
+
+| `identity.method` | Kind | Signs in as | Also needs |
+|-------------------|------|-------------|------------|
+| `service_account` | `vertex` | A service account | `api_key`: its JSON key file |
+| `metadata_server` | `vertex` | The service account of the Google Cloud machine | nothing |
+| `client_secret` | `azure-openai` | An Entra application | `tenant_id`, `client_id`, `api_key`: its secret |
+| `workload_identity` | `azure-openai` | An Entra application, with a token of your platform | `tenant_id`, `client_id`, `api_key`: the token's file, which is read again each time |
+| `assume_role` | `bedrock` | An AWS role | `role_arn`, and the keys of `aws_profile` or the `AWS_*` variables to assume it with |
+| `sso` | `bedrock` | The role of an IAM Identity Center profile | `aws_profile`, after `aws sso login --profile NAME` |
+| `instance_role` | `bedrock` | The role of the EC2 machine | nothing |
+
+```toml
+[llm.providers.vertex]
+kind = "vertex"
+model = "MODEL-ID"                       # one that your project offers
+api_key = "file:/run/secrets/vertex-service-account.json"
+options = { project = "my-project", location = "europe-west4" }
+
+[llm.providers.vertex.identity]
+method = "service_account"
+```
+
+- What `api_key` names is used for the sign-in only. The model provider gets the short-lived credential.
+- The credential stays in memory for the length of the scan.
+- No code goes to the sign-in service. Each sign-in is written beside the egress ledger before it is made; `codekavach privacy ledger show` lists provider, method and host.
+- The hosts are fixed and need no entry in `provider_host_allowlist`. The model endpoint still does.
+- When a sign-in fails, nothing is sent and the scan names the reason (`sign_in_failed`).
+- The `airgapped` profile refuses an `identity` table ([CK-CFG-036](../configuration/error-codes.md#ck-cfg-036)), and the configuration file of a scanned repository cannot add one.
+- The public clouds are covered. The sovereign clouds of Azure and the China regions of AWS have other hosts and are not.
+
+The tests run these methods against recorded forms of the services' answers. Run `codekavach providers test` with your own account before the first scan.
+
+A Bedrock model id with an area before it, such as `eu.anthropic.claude-sonnet-5-6`, is an inference profile: Bedrock chooses a region of that area for each request. The configuration check says so ([CK-CFG-081](../configuration/error-codes.md#ck-cfg-081)), because a contract may name one region.
 
 #### Anthropic models and retention
 

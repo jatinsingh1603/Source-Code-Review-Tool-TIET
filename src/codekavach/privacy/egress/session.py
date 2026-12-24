@@ -38,9 +38,11 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Final, Literal, Protocol, Self
+from typing import TYPE_CHECKING, Any, Final, Literal, Protocol, Self
 
 from codekavach.config import Settings
+from codekavach.config.endpoints import endpoint_problem
+from codekavach.config.identity import Credential
 from codekavach.config.models.llm import ProviderKind
 from codekavach.config.provider_terms import retention_basis
 from codekavach.core.log import get_logger
@@ -49,6 +51,7 @@ from codekavach.core.models.enums import EgressOutcome
 from codekavach.core.models.payload import SanitisedPayload
 from codekavach.core.models.timeutil import utc_now
 from codekavach.core.pipeline.context import ConsentDecision
+from codekavach.core.store.layout import StateLayout
 from codekavach.privacy.detect.build import DetectorSet
 from codekavach.privacy.egress.answers import ANSWERS_KEY_LABEL, AnswerSeal, prefix_cache_salt
 from codekavach.privacy.egress.command import CommandRunner
@@ -66,6 +69,7 @@ from codekavach.privacy.egress.scanners import (
     release,
     warm,
 )
+from codekavach.privacy.egress.sign_ins import sign_in_log
 from codekavach.privacy.egress.transport import (
     DryRunTransport,
     OutboundRequest,
@@ -75,6 +79,9 @@ from codekavach.privacy.egress.transport import (
 )
 from codekavach.privacy.protect.values import ValueMatcher
 from codekavach.privacy.slicing.metrics import ScanDisclosure
+
+if TYPE_CHECKING:
+    from codekavach.privacy.egress.identity import SignIn
 
 _log = get_logger("codekavach.privacy.egress.session")
 _BYTES_PER_TOKEN: Final = 4
@@ -178,6 +185,7 @@ class EgressSession:
         self._commands: CommandRunner | None = None
         self._registry: ScannerRegistry | None = None
         self._lock = threading.Lock()
+        self._sign_ins: dict[str, SignIn] = {}  # by provider; what they hold ends with the session
 
     def __enter__(self) -> Self:
         state = self._state
@@ -236,6 +244,40 @@ class EgressSession:
         if self._answer_scope is None:
             return None
         return AnswerSeal(self._answer_scope, self._ledger.purpose_key(ANSWERS_KEY_LABEL))
+
+    def credential(self, provider_id: str) -> Credential | None:
+        """The short-lived credential of a provider that signs in to its cloud.
+
+        ``None`` in a dry run, which contacts nobody, and for a request the guard is going to
+        refuse because the provider is not permitted or nobody agreed to it.
+
+        Raises:
+            IdentityError: the sign-in failed or could not be written down; nothing may be sent.
+        """
+        ledger = self._ledger
+        if ledger is None:
+            raise RuntimeError("the egress session is not open")
+        provider, consent = self._settings.llm.providers[provider_id], self._consent
+        agreed = consent is not None and consent.granted and self._settings.llm.allow_remote
+        listed = self._settings.privacy.egress.provider_host_allowlist
+        if self._dry_run or not agreed or endpoint_problem(provider, listed) is not None:
+            return None
+        with self._lock:
+            sign_in = self._sign_ins.get(provider_id)
+            if sign_in is None:
+                # loaded only for a provider with an identity: it holds a network client
+                from codekavach.privacy.egress.identity import SignIn  # noqa: PLC0415
+
+                log = sign_in_log(StateLayout(self._state), ledger)
+                sign_in = SignIn(
+                    provider,
+                    lambda method, host: log.record(
+                        scan_id=self._scan_id, provider=provider_id, method=method, host=host
+                    ),
+                    http_transport=self._http_transport,
+                )
+                self._sign_ins[provider_id] = sign_in
+        return sign_in.credential()
 
     def prefix_cache_salt(self) -> str | None:
         """The salt for a model server's prefix cache; ``None`` when the pseudonyms have none."""

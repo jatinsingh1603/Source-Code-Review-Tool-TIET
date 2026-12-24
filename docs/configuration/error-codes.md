@@ -135,8 +135,8 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 ### CK-CFG-036
 
 **Meaning.** An integration feature is switched on without what it needs.
-**Typical cause.** `issue_sync` without `repository`, or `project_number` without `project_owner`.
-**Fix.** Set `integrations.github.enabled = true` and the missing keys, or switch the feature off.
+**Typical cause.** `issue_sync` without `repository`, or `project_number` without `project_owner`; in the `airgapped` profile, a provider with an `identity` table or a key-management service, which need a network.
+**Fix.** Set `integrations.github.enabled = true` and the missing keys, or switch the feature off. In the `airgapped` profile, remove what needs a network.
 
 ### CK-CFG-037
 
@@ -249,3 +249,9 @@ The codes are grouped by block: 00x files and syntax, 01x secrets, 02x profiles,
 **Meaning.** (Warning.) A cost limit is set, but the selected provider has no prices, so the limit cannot be applied.
 **Typical cause.** `llm.budget.max_cost_usd` or `max_cost_usd_per_day` without `price_input_per_mtok` and `price_output_per_mtok` in the provider's table. CodeKavach ships no price list ([ADR-0013](../adr/0013-prices-are-not-shipped.md)).
 **Fix.** Enter what you pay per million input and output tokens, or limit `max_requests` or the token totals instead.
+
+### CK-CFG-081
+
+**Meaning.** (Warning.) The Bedrock model may run outside the chosen region.
+**Typical cause.** `model` is an inference profile (`eu.`, `us.`, `apac.` or `global.` before the model id). Bedrock then picks a region of that area for each request, whatever `region` says.
+**Fix.** Use the model id without its prefix where your contract names one region. Otherwise the warning can stay.

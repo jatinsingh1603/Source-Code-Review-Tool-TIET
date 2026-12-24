@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlsplit
 
+from codekavach.config.identity import IdentityError
 from codekavach.config.models.llm import ProviderSettings
 from codekavach.core.log import get_logger
 from codekavach.core.models.payload import SanitisedPayload
@@ -59,12 +60,14 @@ from codekavach.core.notices import (
     CLIENT_NOT_ACCEPTED,
     KEY_NOT_ACCEPTED,
     MODEL_NOT_AVAILABLE,
+    SIGN_IN_FAILED,
     Notice,
     client_not_accepted,
     key_not_accepted,
     model_not_available,
     no_answer,
     response_stored,
+    sign_in_failed,
 )
 from codekavach.core.store.spend import DailySpend
 from codekavach.llm.budget import Reservation, ScanBudget, prices_for
@@ -333,10 +336,8 @@ class ManagedSession:
                     _log.info("llm_budget_refused", limit=limit, task=options.get("task"))
                     return Dispatch("failed", error_kind=BUDGET_EXHAUSTED)
             used: Usage | None = None
-            renew = getattr(request, "renew", None)
             try:
-                if renew is not None:  # the wait for budget or a backoff can outlive a signature
-                    request = replace(request, headers=renew())
+                request = self._authenticated(request)
                 started = self._clock()
                 result = self._session.dispatch(request, **options)
                 if not offline:
@@ -344,6 +345,11 @@ class ManagedSession:
                 result = self._decoded(request, result)
                 self._count(need, result)
                 used = self._used(need, result)
+            except IdentityError as error:
+                with self._lock:
+                    self._note(sign_in_failed(request.provider, str(error)))
+                    self._stop(SIGN_IN_FAILED)
+                return Dispatch("failed", error_kind=SIGN_IN_FAILED)
             finally:
                 if not offline:
                     self._budget.settle(need, used)
@@ -362,6 +368,18 @@ class ManagedSession:
                 self.retries += 1
             self._sleep(delay)
             attempt += 1
+
+    def _authenticated(self, request: Any) -> Any:
+        """``request`` with headers of this moment: the wait before it can outlive a signature.
+
+        Raises:
+            IdentityError: the entry signs in to its cloud and that failed.
+        """
+        sign, renew = getattr(request, "sign", None), getattr(request, "renew", None)
+        if sign is not None:
+            credential = self._session.credential(request.provider)
+            return request if credential is None else replace(request, headers=sign(credential))
+        return request if renew is None else replace(request, headers=renew())
 
     def _time(self, result: Dispatch, seconds: float, options: Mapping[str, Any]) -> None:
         """Count how long an answered request took, for the estimate of the next scan."""

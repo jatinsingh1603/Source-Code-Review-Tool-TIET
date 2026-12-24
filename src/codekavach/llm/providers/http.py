@@ -40,6 +40,7 @@ from typing import Any, ClassVar, Final
 from pydantic import SecretStr
 
 from codekavach import __version__
+from codekavach.config.identity import Credential, IdentityMethod
 from codekavach.config.models.llm import (
     ProviderKind,
     ProviderSettings,
@@ -96,6 +97,17 @@ def account_of(identity: str | None) -> str:
     if identity is None:
         return ""
     return hashlib.sha256(b"ck-llm-account-v1\x00" + identity.encode("utf-8")).hexdigest()
+
+
+def _identity_name(settings: ProviderSettings, secret: SecretStr | None) -> str | None:
+    """Who an entry with an ``identity`` signs in as, for ``account_of``; ``None`` without one."""
+    found = settings.identity
+    if found is None:
+        return None
+    # the key file of a service account is the account; the other secrets change and it does not
+    own = secret if found.method is IdentityMethod.SERVICE_ACCOUNT else None
+    parts = (found.method, found.tenant_id, found.client_id, found.role_arn, settings.aws_profile)
+    return "\x00".join([*(part or "" for part in parts), own.get_secret_value() if own else ""])
 
 
 def choose_strategy(capabilities: ProviderCapabilities, pinned: str | None = None) -> str:
@@ -166,13 +178,16 @@ class HttpProvider:
         base = settings.endpoint  # the host the egress guard checks (ADR-0012)
         if base is None:
             raise ProviderError("base_url_not_configured")
-        if self.needs_key and api_key is None:
+        if self.needs_key and api_key is None and settings.identity is None:
             raise ProviderError("api_key_not_available")
         self.id = provider_id
         self._settings = settings
         self._model = chosen
         self._base = base.rstrip("/")
-        self._key = api_key
+        # With an identity ``api_key`` is what the egress session signs in with; it is no key that
+        # the provider may see, so all this adapter keeps of it is whose it is.
+        self._key = api_key if settings.identity is None else None
+        self._identity = _identity_name(settings, api_key)
         options = settings.options
         self._options = options
         wanted = request or RequestSettings.resolve(settings)
@@ -237,7 +252,15 @@ class HttpProvider:
 
     def account(self) -> str:
         """Whose credential signs the requests; answers are never shared between two of them."""
+        if self._identity is not None:
+            return account_of(self._identity)
         return account_of(self._key.get_secret_value() if self._key else None)
+
+    def signed_in_headers(
+        self, credential: Credential, method: str, url: str, body: bytes
+    ) -> dict[str, str]:
+        """The authentication headers with a credential from a sign-in: a bearer token."""
+        return {"authorization": f"Bearer {credential.token.get_secret_value()}"}
 
     # -- the protocol ----------------------------------------------------------------------
 
@@ -267,12 +290,16 @@ class HttpProvider:
         url = self.url()
         sent_schema = canonical_text(self.schema(task))
 
-        def headers() -> dict[str, str]:
+        def headers(credential: Credential | None = None) -> dict[str, str]:
             return {
                 "content-type": "application/json",
                 "accept": "application/json",
                 "user-agent": USER_AGENT,
-                **self.auth_headers("POST", url, body),
+                **(
+                    self.auth_headers("POST", url, body)
+                    if credential is None
+                    else self.signed_in_headers(credential, "POST", url, body)
+                ),
             }
 
         def adjust(change: Adjustment) -> PreparedRequest | None:
@@ -303,7 +330,8 @@ class HttpProvider:
             settings_key=wanted.key,
             schema_hash=schema_hash(sent_schema),
             account=self.account(),
-            renew=headers if self.signs_requests else None,
+            renew=headers if self.signs_requests and self._identity is None else None,
+            sign=headers if self._identity is not None else None,
             adjust=adjust,
         )
 

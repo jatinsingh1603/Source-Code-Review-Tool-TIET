@@ -57,6 +57,7 @@ GOLDEN_CODES = [
     "CK-CFG-061",
     "CK-CFG-070",
     "CK-CFG-080",
+    "CK-CFG-081",
 ]
 SUBCLASSES = [
     ConfigSyntaxError,
@@ -84,7 +85,7 @@ def test_golden_codes() -> None:
 def test_default_severity_covers_every_code() -> None:
     assert set(DEFAULT_SEVERITY) == set(ConfigErrorCode)
     warnings = {code.value for code, severity in DEFAULT_SEVERITY.items() if severity == "warning"}
-    assert warnings == {"CK-CFG-006", "CK-CFG-013", "CK-CFG-038", "CK-CFG-080"}
+    assert warnings == {"CK-CFG-006", "CK-CFG-013", "CK-CFG-038", "CK-CFG-080", "CK-CFG-081"}
 
 
 def test_error_needs_issues() -> None:

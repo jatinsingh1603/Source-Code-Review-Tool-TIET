@@ -1,7 +1,7 @@
 {
   "codekavach_version": "0.0.0-test",
   "created_at": "2026-10-01T09:30:00Z",
-  "fingerprint": "3f491e239f7fb962148c43a6057f4ceba7f3cd5e54bf638508e65d999e8c4e8f",
+  "fingerprint": "380d0c478f0aa3efa566d74c3c5e386719ba514de126adaf1d988a4017d701d7",
   "org_policies": [],
   "origins": {
     "aggregate.baseline_file": {
@@ -673,6 +673,12 @@
       "source": null
     },
     "llm.providers.mock.enabled": {
+      "contributors": [],
+      "layer": "default",
+      "line": null,
+      "source": null
+    },
+    "llm.providers.mock.identity": {
       "contributors": [],
       "layer": "default",
       "line": null,
@@ -1968,6 +1974,7 @@
           "command": null,
           "command_allow_env": [],
           "enabled": true,
+          "identity": null,
           "kind": "mock",
           "model": null,
           "options": {},

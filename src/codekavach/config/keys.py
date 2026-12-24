@@ -335,6 +335,13 @@ def effective_key_refs(kind: str, explicit: str | None) -> tuple[str, ...]:
     return tuple(f"env:{name}" for name in DEFAULT_KEY_ENV.get(kind, ()))
 
 
+def provider_key_refs(provider: "ProviderSettings") -> tuple[str, ...]:
+    """The references tried for a provider entry; none when it signs in without a secret."""
+    if provider.identity is not None:
+        return (provider.api_key,) if provider.api_key else ()
+    return effective_key_refs(str(provider.kind), provider.api_key)
+
+
 def resolve_provider_key(
     provider_id: str,
     provider: "ProviderSettings",
@@ -350,7 +357,7 @@ def resolve_provider_key(
             candidate resolves; the message names the provider and the references tried.
     """
     kind = str(provider.kind)
-    refs = effective_key_refs(kind, provider.api_key)
+    refs = provider_key_refs(provider)
     for ref in refs:
         try:
             value = _lookup(ref, env, project_root, warnings)
@@ -358,7 +365,8 @@ def resolve_provider_key(
             raise _unavailable(ref) from None
         if value is not None:
             return SecretStr(value)
-    if kind not in KEY_REQUIRED_KINDS and provider.api_key is None:
+    needed = provider.identity is None and kind in KEY_REQUIRED_KINDS
+    if not needed and provider.api_key is None:
         return None
     tried = ", ".join(refs) if refs else "no reference"
     raise _error(

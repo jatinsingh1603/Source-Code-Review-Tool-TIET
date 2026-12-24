@@ -432,6 +432,11 @@ level = "L3"
 #~ terms.note: One further sentence.
 #~ terms.docs_url: The page the facts were read from (https).
 #~ terms.checked: The day the page was read; needed to state any fact.
+#~ identity: Sign in to the cloud for a short-lived credential instead of using a fixed key (vertex, azure-openai, bedrock). Not in the airgapped profile.
+#~ identity.method: How to sign in: service_account or metadata_server (vertex), client_secret or workload_identity (azure-openai), assume_role, sso or instance_role (bedrock).
+#~ identity.tenant_id: Entra tenant (client_secret, workload_identity).
+#~ identity.client_id: Application id (client_secret, workload_identity).
+#~ identity.role_arn: Role to assume (assume_role).
 #~ region: Cloud region (bedrock).
 #~ aws_profile: AWS profile whose access keys sign the request (bedrock); unset reads the AWS_* variables.
 #~ azure_deployment: Deployment name (azure-openai).

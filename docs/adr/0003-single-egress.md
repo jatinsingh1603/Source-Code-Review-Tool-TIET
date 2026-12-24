@@ -73,6 +73,7 @@ Granted exceptions:
 |--------|-------------------|------------|
 | `codekavach.privacy.egress.transport` | Configured LLM provider endpoints | This record |
 | `codekavach.privacy.vault.kms` | The operator's key-management service, for the vault data key only | [ADR-0003 exception: key management](ADR-0003-exception-kms.md) |
+| `codekavach.privacy.egress.identity` | The sign-in service of the cloud of a configured provider, only when the provider has an `identity` table | [ADR-0003 exception: cloud sign-in](ADR-0003-exception-cloud-sign-in.md) |
 | `codekavach.server.auth.google` | Google's OAuth token endpoint, only when Google sign-in is configured | [ADR-0003 exception: Google sign-in](ADR-0003-exception-google-sso.md) |
 | `codekavach.server.auth.oidc` | The one configured OpenID Connect issuer, only when OpenID Connect sign-in is configured | [ADR-0003 exception: OpenID Connect sign-in](ADR-0003-exception-oidc-sso.md) |
 
