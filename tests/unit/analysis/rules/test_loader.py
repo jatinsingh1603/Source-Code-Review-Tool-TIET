@@ -1,16 +1,19 @@
 """Loader safety, packs, settings gating and bundles (E16-01)."""
 
 import gzip
+import shutil
 from pathlib import Path
 
 import pytest
 
+from codekavach.analysis.rules import loader
 from codekavach.analysis.rules.bundle import (
     MAX_BUNDLE_BYTES,
     bundle_bytes,
     read_bundle,
     write_bundle,
 )
+from codekavach.analysis.rules.coverage import DEFAULT_PACK
 from codekavach.analysis.rules.errors import (
     RuleEncodingError,
     RuleFileTooLargeError,
@@ -328,3 +331,31 @@ def test_the_seed_pack_of_the_repository_is_valid() -> None:
     root = Path(__file__).resolve().parents[4] / "rules" / "mit" / "packs" / "default"
     assert scan_pack(root).issues == []
     assert (root / "pack.yaml").is_file()
+
+
+def test_a_pack_is_read_again_only_when_one_of_its_files_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "mit"
+    shutil.copytree(DEFAULT_PACK, root / "packs" / DEFAULT_PACK.name)
+    shutil.copytree(DEFAULT_PACK.parent.parent / "catalogues", root / "catalogues")
+    directory = root / "packs" / DEFAULT_PACK.name
+    scans: list[Path] = []
+    scan = loader.scan_pack
+    monkeypatch.setattr(loader, "_packs", {})
+
+    def counted(path: Path) -> loader.PackScan:
+        scans.append(path)
+        return scan(path)
+
+    monkeypatch.setattr(loader, "scan_pack", counted)
+    first = load_pack(directory)
+    assert load_pack(directory) is first and len(scans) == 1
+    rule = next(path for path in sorted(directory.rglob("*.yaml")) if path.name != "pack.yaml")
+    gone = load_rule_file(rule).id
+    rule.unlink()
+    second = load_pack(directory)
+    assert gone in {item.id for item in first.rules} - {item.id for item in second.rules}
+    (directory / "pack.yaml").write_text("id: [", encoding="utf-8")
+    with pytest.raises(RulePackError):
+        load_pack(directory)

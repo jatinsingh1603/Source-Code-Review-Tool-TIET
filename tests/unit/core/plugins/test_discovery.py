@@ -1,8 +1,12 @@
+import importlib.metadata
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from codekavach.core.plugins import discovery
 from codekavach.core.plugins.discovery import GROUPS, PluginSpec, discover
 from tests.support.pipeline import write_fake_distribution
 
@@ -70,3 +74,28 @@ def test_real_discovery_does_not_import(fake_site: Path) -> None:
         )
     ]
     assert "ck_sample" not in sys.modules
+
+
+def test_the_environment_is_read_once_until_a_distribution_is_installed(
+    fake_site: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reads: list[int] = []
+    installed = importlib.metadata.entry_points
+
+    def entry_points() -> object:
+        reads.append(1)
+        return installed()
+
+    monkeypatch.setattr(importlib.metadata, "entry_points", entry_points)
+    discovery._installed.cache_clear()
+    before = discover()
+    assert discover() == before and discover(("codekavach.stages",)) and len(reads) == 1
+    write_fake_distribution(
+        fake_site,
+        "ck-late-plugin",
+        "0.1.0",
+        entry_points={"codekavach.stages": {"late": "ck_late:Stage"}},
+        modules={},
+    )
+    assert {spec.name for spec in discover()} - {spec.name for spec in before} == {"late"}
+    assert len(reads) == 2

@@ -123,6 +123,16 @@ class _Bundle:
     dynamic_code: frozenset[str]
     name_argument: int
     magic: frozenset[str]
+    listed_in: Mapping[str, tuple[str, ...]]
+    """Every listed member, with the sorted packages that list it."""
+
+
+def _listing(packages: Mapping[str, PackageSurface]) -> dict[str, tuple[str, ...]]:
+    listed: dict[str, set[str]] = {}
+    for package, surface in packages.items():
+        for member in surface.members:
+            listed.setdefault(member, set()).add(package)
+    return {member: tuple(sorted(names)) for member, names in listed.items()}
 
 
 def _strings(table: Mapping[str, object], key: str, where: str) -> tuple[str, ...]:
@@ -194,6 +204,7 @@ def _parse_bundle(text: str, filename: str, language: Language) -> _Bundle:
         dynamic_code=frozenset(_strings(dynamic, "calls", f"{filename}:dynamic_code")),
         name_argument=name_argument,
         magic=frozenset(_strings(magic, "names", f"{filename}:magic")),
+        listed_in=_listing(packages),
     )
 
 
@@ -207,10 +218,12 @@ def _load(filename: str, language: Language) -> _Bundle:
     # ``builtins`` stay its own: a Java builtin says nothing about a Kotlin name.
     java = _load(_DATA_FILES[Language.JAVA], Language.JAVA)
     libraries = {name: surface for name, surface in java.packages.items() if name != "builtins"}
+    packages = {**libraries, **bundle.packages}
     return replace(
         bundle,
         version=f"{bundle.version}+{java.version}",
-        packages={**libraries, **bundle.packages},
+        packages=packages,
+        listed_in=_listing(packages),
     )
 
 
@@ -229,13 +242,7 @@ class PublicAllowlist:
         self._extra = extra
         spec = REGISTRY.get(language)
         self._keywords: frozenset[str] = frozenset(spec.keywords) | frozenset(spec.builtins)
-        listed: dict[str, set[str]] = {}
-        for package, surface in bundle.packages.items():
-            for member in surface.members:
-                listed.setdefault(member, set()).add(package)
-        self._listed_in: Mapping[str, tuple[str, ...]] = {
-            member: tuple(sorted(packages)) for member, packages in listed.items()
-        }
+        self._listed_in = bundle.listed_in
         self._scoped: dict[frozenset[str], Mapping[str, tuple[str, ...]]] = {}
 
     def listing_for(self, packages: frozenset[str]) -> Mapping[str, tuple[str, ...]]:

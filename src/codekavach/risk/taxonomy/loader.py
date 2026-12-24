@@ -26,6 +26,8 @@ from codekavach.risk.cvss.v4 import Cvss4Vector
 from codekavach.risk.cvss.v31 import Cvss31Vector
 
 _log = get_logger(__name__)
+# The C parser of libyaml when PyYAML has it: the same safe subset, several times as fast.
+_LOADER: Final = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 DATA_DIR_ENV: Final = "CODEKAVACH_DATA_DIR"
 BASELINE_GROUP: Final = "baseline"
@@ -246,7 +248,7 @@ def default_data_dir() -> Path:
 
 def _read(path: Path) -> dict[str, Any]:
     try:
-        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+        loaded = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER)  # noqa: S506 - safe
     except (OSError, yaml.YAMLError) as error:
         raise KnowledgeBaseError(f"cannot read {path.name}: {error}") from error
     if not isinstance(loaded, dict):

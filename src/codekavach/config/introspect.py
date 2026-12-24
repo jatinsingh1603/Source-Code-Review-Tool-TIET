@@ -24,7 +24,7 @@ import re
 import types
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from inspect import isclass
 from typing import Annotated, Any, Union, get_args, get_origin
 
@@ -236,6 +236,7 @@ def _matches(template: tuple[Token, ...], tokens: tuple[Token, ...]) -> bool:
     return True
 
 
+@lru_cache(maxsize=4096)  # masking the settings asks for every key, several times a scan
 def resolve_field(model: type[BaseModel], key: str) -> FieldRef | None:
     """The field a concrete (or templated) key names, or ``None``; never raises."""
     tokens = _parse(key, wildcards=True)

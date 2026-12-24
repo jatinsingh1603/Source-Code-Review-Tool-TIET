@@ -4,8 +4,8 @@ The issue sets 60 s for 200 candidates in privacy-prepare and 10 s for llm-revie
 provider. The KavachBank fixture has about ten candidates, so:
 
 * privacy-prepare is projected: the processor time of the stage in the fixture run, fixed costs
-  included, is scaled to 200 candidates. The fixed costs (key derivation, detector set-up) make the projection
-  pessimistic, which is the safe direction for a budget;
+  included, is scaled to 200 candidates. The fixed costs (key derivation, detector set-up) make
+  the projection pessimistic, which is the safe direction for a budget;
 * llm-review is measured: 200 requests go through the real guard, ledger and mock provider of the
   fixture's vault, cycling over its payloads.
 

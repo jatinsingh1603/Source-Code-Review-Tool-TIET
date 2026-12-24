@@ -17,6 +17,7 @@ the other two.
 
 import importlib
 import re
+from functools import lru_cache
 from typing import Any, Final
 
 _PARSER: Any = importlib.import_module("re._parser")
@@ -64,6 +65,7 @@ def _has_nested_unbounded(pattern: Any) -> bool:
     return False
 
 
+@lru_cache(maxsize=512)  # each detector set compiles the same patterns; checking one parses it
 def safe_compile(pattern: str, flags: int = 0) -> re.Pattern[str]:
     """Compile ``pattern``, or raise :class:`UnsafePattern` when it nests unbounded repeats.
 

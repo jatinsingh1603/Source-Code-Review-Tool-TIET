@@ -16,6 +16,7 @@ import stat
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import Lock
 from typing import Any, Final
 
 import yaml
@@ -62,6 +63,9 @@ _OPENERS: Final = (
 )
 _CLOSERS: Final = (yaml.FlowSequenceEndToken, yaml.FlowMappingEndToken, yaml.BlockEndToken)
 _LOADER: Final = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+KEPT_PACKS: Final = 8
+_packs: dict[str, tuple[tuple[object, ...], RulePack]] = {}
+_packs_lock = Lock()
 _log = get_logger(__name__)
 
 
@@ -273,11 +277,42 @@ def scan_pack(directory: Path, *, check_patterns: bool = False) -> PackScan:
     return scan
 
 
+def _pack_state(directory: Path) -> tuple[object, ...]:
+    """What ``scan_pack`` would read, by path, inode, size and times: equal means unchanged."""
+    state: list[object] = []
+    for root in (directory, directory.parent.parent / "catalogues"):
+        for path in _yaml_files(root):
+            try:
+                info = os.lstat(path)
+            except OSError:
+                state.append((str(path), None))
+                continue
+            state.append((str(path), info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns))
+    return tuple(state)
+
+
 def load_pack(directory: Path) -> RulePack:
-    """Load one pack; raises ``RulePackError`` with the issues when it is not valid."""
+    """Load one pack; raises ``RulePackError`` with the issues when it is not valid.
+
+    One scan needs the same pack in three places (the rules, the taint catalogues, the list of
+    public rule ids), and a server needs it for each scan. A pack is immutable, so the last few are
+    kept and used again while no file of theirs has changed.
+    """
+    directory = Path(directory)
+    key = os.path.abspath(directory)  # noqa: PTH100 - lexical: a link is not followed here
+    state = _pack_state(directory)
+    with _packs_lock:
+        kept = _packs.get(key)
+        if kept is not None and kept[0] == state:
+            return kept[1]
     scan = scan_pack(directory)
     if scan.issues or scan.pack is None:
         raise RulePackError(directory, tuple(scan.issues))
+    with _packs_lock:
+        _packs.pop(key, None)
+        while len(_packs) >= KEPT_PACKS:
+            _packs.pop(next(iter(_packs)))
+        _packs[key] = (state, scan.pack)
     return scan.pack
 
 
