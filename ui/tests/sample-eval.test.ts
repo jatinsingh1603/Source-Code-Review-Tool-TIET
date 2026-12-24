@@ -4,13 +4,14 @@ import { createElement } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { asEvaluation, Frontier } from "@/components/Frontier";
-import { levelViews, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
-import { GateTable } from "@/pages/EvaluationPage";
+import { levelViews, rateText, sampleEvaluation, type LevelLeak } from "@/lib/sampleEval";
+import { ExposureTable, GateTable } from "@/pages/EvaluationPage";
 
 const ROOT = join(__dirname, "..", "..");
 const PAIRS: [string, string][] = [
   ["ui/src/data/sample-eval/kavachbank-mock-detection.json", "docs/research/results/kavachbank-mock/results.json"],
   ["ui/src/data/sample-eval/kavachbank-mock-leakage.json", "docs/research/results/kavachbank-mock/leakage/results.json"],
+  ["ui/src/data/sample-eval/kavachbank-mock-leakage-supplied.json", "docs/research/results/kavachbank-mock/leakage-supplied/results.json"],
 ];
 
 describe("sample evaluation results", () => {
@@ -27,6 +28,52 @@ describe("sample evaluation results", () => {
       expect(b.f1).toBeGreaterThan(0);
       expect(b.f1).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("the arm of a leakage result", () => {
+  it("shows the verdict of the blind run and names the arm of every figure", () => {
+    const e = sampleEvaluation();
+    // Nobody told the tool the planted terms, and L1 keeps comments, texts and names.
+    expect(e.zeroLeak).toBe(false);
+    expect(e.gateArm).toMatch(/^Blind/);
+    expect(e.gate?.map((g) => [g.level, g.passed])).toEqual([
+      ["L1", false],
+      ["L2", true],
+      ["L3", true],
+      ["L4", true],
+    ]);
+    // No attack runs after a failed gate, so these come from the arm that lists every term.
+    expect(e.attackArm).toMatch(/^Supplied/);
+    render(createElement(GateTable, { gate: e.gate ?? [], zeroLeak: e.zeroLeak, arm: e.gateArm }));
+    expect(screen.getByText(e.gateArm!)).toBeTruthy();
+    expect(screen.getByText(/a business term that nobody listed goes out/)).toBeTruthy();
+  });
+
+  it("uses the attacks of the blind run when its gate let them run", () => {
+    const run = (dictionary: string, rate: number | null) => ({
+      results: { arm: { dictionary, label: dictionary }, levels: { L3: { identifier: { subword_rate: rate }, canary: { passed: rate !== null, by_category: {} } } } },
+    });
+    const with_ = (rate: number | null) => asEvaluation({ available: true, benchmarks: [], zero_leak: true, leakage: run("none", rate), leakage_supplied: run("supplied", 0.4) });
+    expect(with_(0.2)?.attackArm).toMatch(/^Blind/);
+    expect(with_(0.2)?.leakage?.[0]?.recovery).toBe(0.2);
+    expect(with_(null)?.attackArm).toMatch(/^Supplied/);
+    expect(with_(null)?.leakage?.[0]?.recovery).toBe(0.4);
+    expect(with_(null)?.gateArm).toMatch(/^Blind/);
+  });
+
+  it("says how high a rate can be when nothing was found", () => {
+    expect(rateText({ count: 0, of: 12, ci95: [0, 0.26465] })).toBe("0 of 12 (at most 26.5%)");
+    expect(rateText({ count: 16, of: 16, ci95: [0.79409, 1] })).toBe("16 of 16 (79.4% to 100.0%)");
+    expect(rateText({ count: 0, of: 0, ci95: null })).toBe("none to check");
+  });
+
+  it("shows how much of the project left", () => {
+    const rows = [{ level: "L4", shares: { files: { disclosed: 3, of: 12, share: 0.25 }, lines: { disclosed: 0, of: 0, share: null } }, tokensSent: 90161, tokensPerFinding: null, blocked: 2 }];
+    render(createElement(ExposureTable, { rows }));
+    expect(screen.getByText("3 of 12 (25.0%)")).toBeTruthy();
+    expect(screen.getByText("90,161")).toBeTruthy();
+    expect(screen.getAllByText("not measured").length).toBe(3); // functions, lines and tokens per finding
   });
 });
 

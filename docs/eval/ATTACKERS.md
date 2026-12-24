@@ -39,7 +39,7 @@ A keyword list guesses the business sector. The rate is the share of the true se
 - **file groups**: pairs of functions said to be in one file, from the file labels, compared with the symbol table;
 - **largest component**: the share of the project's functions that hang together in the largest piece of the rebuilt graph.
 
-The ablation `per-request-pseudonyms` gives the same figures for fresh names in every request, which is what one name per scan has to be compared with. The reader is a set of patterns and no parser, so the figures are a lower bound.
+The ablation `per-request-pseudonyms` records the same component share and linkability for fresh names in every request, which is what one name per scan has to be compared with. The reader is a set of patterns and no parser, so the figures are a lower bound.
 
 ## reidentification
 

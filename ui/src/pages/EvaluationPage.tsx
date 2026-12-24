@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { t } from "@/i18n";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { endpoints } from "@/api/endpoints";
-import { asEvaluation, Frontier, type EvaluationData, type GateLevel } from "@/components/Frontier";
+import { asEvaluation, Frontier, type EvaluationData, type ExposureRow, type GateLevel } from "@/components/Frontier";
+import { rateText } from "@/lib/sampleEval";
 import { Button, Content, Empty, ErrorBanner, PageHeader, Skeleton, useToast } from "@/components/ui";
 import { useSession } from "@/app/session";
 
@@ -22,14 +23,21 @@ const CATEGORIES: [string, string][] = [
 ];
 
 /** The zero-leak gate: occurrences of what must never leave, per level and category. */
-export function GateTable({ gate, zeroLeak }: { gate: GateLevel[]; zeroLeak?: boolean | null }) {
+export function GateTable({ gate, zeroLeak, arm }: { gate: GateLevel[]; zeroLeak?: boolean | null; arm?: string }) {
   // An ablation can fail the gate when every level passed it, so the verdict of the run counts too.
   const failed = zeroLeak === false || gate.some((g) => g.passed === false);
   const incomplete = !failed && (zeroLeak === null || gate.some((g) => g.passed === null));
+  const cell = (g: GateLevel, key: string) => {
+    const rate = g.rates?.[key];
+    return rate ? rateText(rate) : (g.found[key] ?? "not checked");
+  };
   return (
     <section className="stack">
       <div className="row between">
-        <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.zero_leak_gate")}</h2>
+        <div>
+          <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.zero_leak_gate")}</h2>
+          {arm && <span className="xs faint">{arm}</span>}
+        </div>
         <span className="chip" role="status">
           {failed ? t("evaluationPage.gate_failed") : incomplete ? t("evaluationPage.gate_incomplete") : t("evaluationPage.gate_passed")}
         </span>
@@ -53,7 +61,7 @@ export function GateTable({ gate, zeroLeak }: { gate: GateLevel[]; zeroLeak?: bo
                 <td className="mono">{g.level}</td>
                 {CATEGORIES.map(([key]) => (
                   <td key={key} className="num mono">
-                    {g.found[key] ?? "not checked"}
+                    {cell(g, key)}
                   </td>
                 ))}
                 <td className="wrap sm">
@@ -76,7 +84,53 @@ export function GateTable({ gate, zeroLeak }: { gate: GateLevel[]; zeroLeak?: bo
           : incomplete
             ? t("evaluationPage.gate_incomplete_explained")
             : t("evaluationPage.gate_explained")}
+        {gate.some((g) => g.rates) && ` ${t("evaluationPage.gate_rates_explained")}`}
+        {gate.some((g) => g.level === "L1" && (g.found.term ?? 0) > 0) && ` ${t("evaluationPage.gate_l1_terms")}`}
       </p>
+    </section>
+  );
+}
+
+/** How much of the project left, per level: the figures of the privacy attestation. */
+export function ExposureTable({ rows }: { rows: ExposureRow[] }) {
+  const part = (row: ExposureRow, unit: string) => {
+    const s = row.shares[unit];
+    return s && s.share !== null ? `${s.disclosed} of ${s.of} (${(s.share * 100).toFixed(1)}%)` : "not measured";
+  };
+  return (
+    <section className="stack">
+      <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.volume_disclosed")}</h2>
+      <div className="tbl-wrap">
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>{t("evaluationPage.level")}</th>
+              <th className="num">{t("evaluationPage.files")}</th>
+              <th className="num">{t("evaluationPage.functions")}</th>
+              <th className="num">{t("evaluationPage.lines")}</th>
+              <th className="num">{t("evaluationPage.tokens_sent")}</th>
+              <th className="num">{t("evaluationPage.tokens_per_finding")}</th>
+              <th className="num">{t("evaluationPage.blocked")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.level}>
+                <td className="mono">{row.level}</td>
+                {["files", "functions", "lines"].map((unit) => (
+                  <td key={unit} className="num mono">
+                    {part(row, unit)}
+                  </td>
+                ))}
+                <td className="num mono">{row.tokensSent?.toLocaleString("en-GB") ?? "not measured"}</td>
+                <td className="num mono">{row.tokensPerFinding === null ? "not measured" : Math.round(row.tokensPerFinding).toLocaleString("en-GB")}</td>
+                <td className="num mono">{row.blocked}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="xs faint">{t("evaluationPage.volume_explained")}</p>
     </section>
   );
 }
@@ -107,7 +161,7 @@ export default function EvaluationPage() {
       seen.current = null;
       if (job.status === "completed") toast.success("Evaluation finished", "Detection and leakage results updated from this server's run.");
       else if (job.status === "gate_failed")
-        toast.error("Zero-leak gate failed", "A payload contained a value that must never leave. The gate table names the category and the ledger entries.");
+        toast.error("Zero-leak gate failed", "The blind run found a planted value in a payload. The gate table names the level, the category and the ledger entries.");
       else toast.error("Evaluation failed", job.steps?.find((st) => st.status === "failed")?.kind ?? "see the server log");
     }
   }, [job, toast]);
@@ -253,7 +307,10 @@ export default function EvaluationPage() {
               <div className="card-h">
                 <div>
                   <h2>{t("evaluationPage.privacy_utility_frontier")}</h2>
-                  <p className="sub">{t("evaluationPage.f1_against_identifier_recovery_rate")}</p>
+                  <p className="sub">
+                    {t("evaluationPage.f1_against_identifier_recovery_rate")}
+                    {data.attackArm ? `. ${data.attackArm}.` : ""}
+                  </p>
                 </div>
               </div>
               {data.frontier?.length ? <Frontier points={data.frontier} /> : <Empty title={t("evaluationPage.no_frontier_yet")}>{t("evaluationPage.run_the_leakage_evaluation")}</Empty>}
@@ -266,11 +323,16 @@ export default function EvaluationPage() {
             </div>
           </section>
 
-          {gate.length > 0 && <GateTable gate={gate} zeroLeak={data.zeroLeak} />}
+          {gate.length > 0 && <GateTable gate={gate} zeroLeak={data.zeroLeak} arm={data.gateArm} />}
+
+          {data.exposure && data.exposure.length > 0 && <ExposureTable rows={data.exposure} />}
 
           <section className="stack">
             <div className="row between">
-              <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.attacker_experiments")}</h2>
+              <div>
+                <h2 style={{ fontSize: 14, fontWeight: 600 }}>{t("evaluationPage.attacker_experiments")}</h2>
+                {data.attackArm && <span className="xs faint">{data.attackArm}</span>}
+              </div>
               <span className="xs faint">{t("evaluationPage.simulated_adversary_holding_every_payload")}</span>
             </div>
             <div className="tbl-wrap">

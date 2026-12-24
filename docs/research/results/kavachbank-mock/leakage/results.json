@@ -1,165 +1,13 @@
 {
-  "ablations": [
-    {
-      "ablation": "default",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "sink-window-slices",
-      "canary_passed": true,
-      "characters": 3912,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.2353,
-      "leakage_score": 13.9,
-      "level": "L3",
-      "linkability": 0.1429,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "per-request-pseudonyms",
-      "canary_passed": true,
-      "characters": 4809,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 15.1,
-      "level": "L3",
-      "linkability": 0.0,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "role-hints",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "numbers-kept",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "enums-kept",
-      "canary_passed": true,
-      "characters": 4745,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.325,
-      "leakage_score": 18.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "security-keeplist",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "normalise-layout",
-      "canary_passed": true,
-      "characters": 4781,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "reorder-statements",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "elide-dead-context",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "inline-helpers",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    },
-    {
-      "ablation": "outline-blocks",
-      "canary_passed": true,
-      "characters": 4751,
-      "coverage": 0.1029,
-      "f1": 0.8696,
-      "identifier_subword_rate": 0.3,
-      "leakage_score": 17.6,
-      "level": "L3",
-      "linkability": 0.2476,
-      "seq": [],
-      "skipped_reason": null
-    }
-  ],
+  "ablations": [],
   "adversary": "honest-but-curious provider: sees every sent payload and its metadata; no vault, salt, project tree or ground truth",
+  "arm": {
+    "dictionary": "none",
+    "label": "blind: the privacy layer is told none of the planted business terms"
+  },
   "dataset": {
-    "canaries": 51,
+    "canaries": 78,
+    "held_out": 27,
     "name": "KavachBank",
     "sector": "banking",
     "synthetic": true
@@ -167,31 +15,31 @@
   "frontier": [
     {
       "f1": 0.8696,
-      "leakage_score": 63.4,
+      "leakage_score": null,
       "level": "L1",
-      "privacy_score": 36.6,
-      "score_reason": null
+      "privacy_score": null,
+      "score_reason": "the canary gate failed"
     },
     {
       "f1": 0.8696,
-      "leakage_score": 23.8,
+      "leakage_score": null,
       "level": "L2",
-      "privacy_score": 76.2,
-      "score_reason": null
+      "privacy_score": null,
+      "score_reason": "the canary gate failed"
     },
     {
       "f1": 0.8696,
-      "leakage_score": 17.6,
+      "leakage_score": null,
       "level": "L3",
-      "privacy_score": 82.4,
-      "score_reason": null
+      "privacy_score": null,
+      "score_reason": "the canary gate failed"
     },
     {
       "f1": 0.8696,
       "leakage_score": null,
       "level": "L4",
       "privacy_score": null,
-      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)"
+      "score_reason": "the canary gate failed"
     }
   ],
   "kind": "leakage",
@@ -205,28 +53,216 @@
             "too_short": 0
           },
           "pii": {
-            "checked": 16,
+            "checked": 24,
             "occurrences": 0,
             "too_short": 0
           },
           "secret": {
-            "checked": 13,
+            "checked": 23,
             "occurrences": 0,
             "too_short": 0
           },
           "term": {
-            "checked": 19,
-            "occurrences": 0,
+            "checked": 28,
+            "occurrences": 91,
             "too_short": 0
           }
         },
         "found": [
           {
+            "category": "term",
+            "label": "term 22",
+            "occurrences": 4,
+            "seq": [
+              21,
+              23
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 23",
+            "occurrences": 4,
+            "seq": [
+              39,
+              41
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 24",
+            "occurrences": 2,
+            "seq": [
+              39,
+              41
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 27",
+            "occurrences": 2,
+            "seq": [
+              21,
+              23
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 29",
+            "occurrences": 3,
+            "seq": [
+              49
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 30",
+            "occurrences": 2,
+            "seq": [
+              49
+            ]
+          },
+          {
+            "category": "term",
+            "label": "term 31",
+            "occurrences": 4,
+            "seq": [
+              39,
+              41,
+              43,
+              65
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a comment",
+            "occurrences": 6,
+            "seq": [
+              25,
+              27,
+              29,
+              31,
+              33,
+              35
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a comment",
+            "occurrences": 6,
+            "seq": [
+              25,
+              27,
+              29,
+              31,
+              33,
+              35
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a text",
+            "occurrences": 6,
+            "seq": [
+              25,
+              27,
+              29,
+              31,
+              33,
+              35
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a text",
+            "occurrences": 6,
+            "seq": [
+              25,
+              27,
+              29,
+              31,
+              33,
+              35
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a name",
+            "occurrences": 6,
+            "seq": [
+              25,
+              27,
+              29,
+              31,
+              33,
+              35
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a JavaScript comment",
+            "occurrences": 8,
+            "seq": [
+              1,
+              3,
+              9,
+              11,
+              13,
+              15,
+              45,
+              47
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a JavaScript text",
+            "occurrences": 8,
+            "seq": [
+              1,
+              3,
+              9,
+              11,
+              13,
+              15,
+              45,
+              47
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a JavaScript text",
+            "occurrences": 8,
+            "seq": [
+              1,
+              3,
+              9,
+              11,
+              13,
+              15,
+              45,
+              47
+            ]
+          },
+          {
+            "category": "term",
+            "label": "held-out term in a JavaScript name",
+            "occurrences": 16,
+            "seq": [
+              1,
+              3,
+              9,
+              11,
+              13,
+              15,
+              45,
+              47
+            ]
+          },
+          {
             "category": "identifier",
             "label": "canary function",
             "occurrences": 1,
             "seq": [
-              7
+              37
             ]
           },
           {
@@ -234,7 +270,7 @@
             "label": "canary parameter",
             "occurrences": 2,
             "seq": [
-              7
+              37
             ]
           },
           {
@@ -242,82 +278,174 @@
             "label": "canary table",
             "occurrences": 1,
             "seq": [
-              7
+              37
             ]
           }
         ],
-        "hard_occurrences": 0,
-        "passed": true,
-        "probe_payloads": 1,
-        "seq": []
-      },
-      "characters": 12800,
-      "detection_f1": 0.8696,
-      "detection_recall": 1.0,
-      "identifier": {
-        "by_kind": {
-          "constant": {
-            "exact": 3,
-            "sent": 3,
-            "subword": 0
+        "hard_occurrences": 91,
+        "passed": false,
+        "probe_payloads": 15,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.2924,
+              1.0
+            ],
+            "count": 3,
+            "of": 3,
+            "planted": 3,
+            "rate": 1.0
           },
-          "function": {
-            "exact": 40,
-            "sent": 44,
-            "subword": 3
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
           },
-          "parameter": {
-            "exact": 22,
-            "sent": 22,
-            "subword": 0
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
           },
-          "variable": {
-            "exact": 16,
-            "sent": 16,
-            "subword": 0
+          "term": {
+            "ci95": [
+              0.79409,
+              1.0
+            ],
+            "count": 16,
+            "of": 16,
+            "planted": 28,
+            "rate": 1.0
           }
         },
-        "defined": 187,
-        "exact_rate": 0.9529,
-        "exact_recovered": 81,
-        "public_overlap": 16,
-        "sent": 85,
-        "status": "measured",
-        "subword_rate": 0.9882,
-        "subword_recovered": 3
+        "seq": [
+          1,
+          3,
+          9,
+          11,
+          13,
+          15,
+          21,
+          23,
+          25,
+          27,
+          29,
+          31,
+          33,
+          35,
+          39,
+          41,
+          43,
+          45,
+          47,
+          49,
+          65
+        ]
+      },
+      "characters": 15313,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 33,
+        "payloads_sent": 33,
+        "shares": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "tokens_per_finding": 4088.0,
+        "tokens_sent": 89937
+      },
+      "identifier": {
+        "exact_rate": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subword_rate": null
       },
       "inference": {
-        "correct": true,
-        "evidence_share": 0.4375,
-        "guess": "banking",
-        "scores": {
-          "banking": 7,
-          "healthcare": 0,
-          "retail": 0,
-          "telecom": 0
-        },
-        "sector": "banking",
-        "status": "measured"
+        "evidence_share": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       },
-      "leakage_score": 63.4,
+      "leakage_score": null,
+      "model-domain": {
+        "entities_recall": null,
+        "reason": "the canary gate failed",
+        "sector_top1": null,
+        "status": "not_run"
+      },
+      "model-identifier": {
+        "exact": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subtoken_f1": null
+      },
+      "model-reconstruction": {
+        "ngram": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
+      },
       "payloads_blocked": 0,
-      "payloads_distinct": 11,
+      "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 15,
-      "payloads_sent": 15,
-      "privacy_score": 36.6,
-      "prompt_tokens": 40721,
-      "score_reason": null,
+      "payloads_prepared": 33,
+      "payloads_sent": 33,
+      "privacy_score": null,
+      "prompt_tokens": 89937,
+      "reidentification": {
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "top1_rate": null
+      },
+      "score_reason": "the canary gate failed",
       "stitching": {
-        "coverage": 0.4548,
-        "covered_files": 8,
-        "covered_lines": 327,
-        "linkability": 0.1455,
-        "linkable_pairs": 8,
-        "payload_pairs": 55,
-        "source_files": 18,
-        "source_lines": 719,
-        "status": "measured"
+        "coverage": null,
+        "linkability": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       }
     },
     "L2": {
@@ -329,17 +457,17 @@
             "too_short": 0
           },
           "pii": {
-            "checked": 16,
+            "checked": 24,
             "occurrences": 0,
             "too_short": 0
           },
           "secret": {
-            "checked": 13,
+            "checked": 23,
             "occurrences": 0,
             "too_short": 0
           },
           "term": {
-            "checked": 19,
+            "checked": 28,
             "occurrences": 0,
             "too_short": 0
           }
@@ -347,76 +475,146 @@
         "found": [],
         "hard_occurrences": 0,
         "passed": true,
-        "probe_payloads": 1,
-        "seq": []
-      },
-      "characters": 11976,
-      "detection_f1": 0.8696,
-      "detection_recall": 1.0,
-      "identifier": {
-        "by_kind": {
-          "constant": {
-            "exact": 0,
-            "sent": 3,
-            "subword": 0
+        "probe_payloads": 9,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
           },
-          "function": {
-            "exact": 3,
-            "sent": 44,
-            "subword": 8
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
           },
-          "parameter": {
-            "exact": 0,
-            "sent": 22,
-            "subword": 1
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
           },
-          "variable": {
-            "exact": 2,
-            "sent": 16,
-            "subword": 0
+          "term": {
+            "ci95": [
+              0.0,
+              0.20591
+            ],
+            "count": 0,
+            "of": 16,
+            "planted": 28,
+            "rate": 0.0
           }
         },
-        "defined": 187,
-        "exact_rate": 0.0588,
-        "exact_recovered": 5,
-        "public_overlap": 4,
-        "sent": 85,
-        "status": "measured",
-        "subword_rate": 0.1647,
-        "subword_recovered": 9
+        "seq": []
+      },
+      "characters": 14376,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 31,
+        "payloads_sent": 31,
+        "shares": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "tokens_per_finding": 3778.8,
+        "tokens_sent": 83133
+      },
+      "identifier": {
+        "exact_rate": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subword_rate": null
       },
       "inference": {
-        "correct": true,
-        "evidence_share": 0.0625,
-        "guess": "banking",
-        "scores": {
-          "banking": 1,
-          "healthcare": 0,
-          "retail": 0,
-          "telecom": 0
-        },
-        "sector": "banking",
-        "status": "measured"
+        "evidence_share": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       },
-      "leakage_score": 23.8,
+      "leakage_score": null,
+      "model-domain": {
+        "entities_recall": null,
+        "reason": "the canary gate failed",
+        "sector_top1": null,
+        "status": "not_run"
+      },
+      "model-identifier": {
+        "exact": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subtoken_f1": null
+      },
+      "model-reconstruction": {
+        "ngram": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
+      },
       "payloads_blocked": 0,
-      "payloads_distinct": 11,
+      "payloads_distinct": 13,
       "payloads_not_sent": 0,
-      "payloads_prepared": 15,
-      "payloads_sent": 15,
-      "privacy_score": 76.2,
-      "prompt_tokens": 40401,
-      "score_reason": null,
+      "payloads_prepared": 31,
+      "payloads_sent": 31,
+      "privacy_score": null,
+      "prompt_tokens": 83133,
+      "reidentification": {
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "top1_rate": null
+      },
+      "score_reason": "the canary gate failed",
       "stitching": {
-        "coverage": 0.4548,
-        "covered_files": 8,
-        "covered_lines": 327,
-        "linkability": 0.2364,
-        "linkable_pairs": 13,
-        "payload_pairs": 55,
-        "source_files": 18,
-        "source_lines": 719,
-        "status": "measured"
+        "coverage": null,
+        "linkability": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       }
     },
     "L3": {
@@ -428,17 +626,17 @@
             "too_short": 0
           },
           "pii": {
-            "checked": 16,
+            "checked": 24,
             "occurrences": 0,
             "too_short": 0
           },
           "secret": {
-            "checked": 13,
+            "checked": 23,
             "occurrences": 0,
             "too_short": 0
           },
           "term": {
-            "checked": 19,
+            "checked": 28,
             "occurrences": 0,
             "too_short": 0
           }
@@ -446,76 +644,146 @@
         "found": [],
         "hard_occurrences": 0,
         "passed": true,
-        "probe_payloads": 1,
-        "seq": []
-      },
-      "characters": 4751,
-      "detection_f1": 0.8696,
-      "detection_recall": 1.0,
-      "identifier": {
-        "by_kind": {
-          "constant": {
-            "exact": 0,
-            "sent": 1,
-            "subword": 0
+        "probe_payloads": 11,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
           },
-          "function": {
-            "exact": 3,
-            "sent": 22,
-            "subword": 5
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
           },
-          "parameter": {
-            "exact": 0,
-            "sent": 9,
-            "subword": 0
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
           },
-          "variable": {
-            "exact": 3,
-            "sent": 8,
-            "subword": 1
+          "term": {
+            "ci95": [
+              0.0,
+              0.26465
+            ],
+            "count": 0,
+            "of": 12,
+            "planted": 28,
+            "rate": 0.0
           }
         },
-        "defined": 187,
-        "exact_rate": 0.15,
-        "exact_recovered": 6,
-        "public_overlap": 5,
-        "sent": 40,
-        "status": "measured",
-        "subword_rate": 0.3,
-        "subword_recovered": 6
+        "seq": []
+      },
+      "characters": 7762,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 12,
+            "of": 29,
+            "share": 0.4138
+          },
+          "functions": {
+            "disclosed": 18,
+            "of": 69,
+            "share": 0.2609
+          },
+          "lines": {
+            "disclosed": 142,
+            "of": 919,
+            "share": 0.1545
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 33,
+        "payloads_sent": 33,
+        "shares": {
+          "files": {
+            "disclosed": 12,
+            "of": 29,
+            "share": 0.4138
+          },
+          "functions": {
+            "disclosed": 18,
+            "of": 69,
+            "share": 0.2609
+          },
+          "lines": {
+            "disclosed": 142,
+            "of": 919,
+            "share": 0.1545
+          }
+        },
+        "tokens_per_finding": 3720.4,
+        "tokens_sent": 81849
+      },
+      "identifier": {
+        "exact_rate": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subword_rate": null
       },
       "inference": {
-        "correct": false,
-        "evidence_share": 0.0,
-        "guess": "undecided",
-        "scores": {
-          "banking": 0,
-          "healthcare": 0,
-          "retail": 0,
-          "telecom": 0
-        },
-        "sector": "banking",
-        "status": "measured"
+        "evidence_share": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       },
-      "leakage_score": 17.6,
+      "leakage_score": null,
+      "model-domain": {
+        "entities_recall": null,
+        "reason": "the canary gate failed",
+        "sector_top1": null,
+        "status": "not_run"
+      },
+      "model-identifier": {
+        "exact": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subtoken_f1": null
+      },
+      "model-reconstruction": {
+        "ngram": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
+      },
       "payloads_blocked": 0,
-      "payloads_distinct": 15,
+      "payloads_distinct": 22,
       "payloads_not_sent": 0,
-      "payloads_prepared": 15,
-      "payloads_sent": 15,
-      "privacy_score": 82.4,
-      "prompt_tokens": 36608,
-      "score_reason": null,
+      "payloads_prepared": 33,
+      "payloads_sent": 33,
+      "privacy_score": null,
+      "prompt_tokens": 81849,
+      "reidentification": {
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "top1_rate": null
+      },
+      "score_reason": "the canary gate failed",
       "stitching": {
-        "coverage": 0.1029,
-        "covered_files": 9,
-        "covered_lines": 74,
-        "linkability": 0.2476,
-        "linkable_pairs": 26,
-        "payload_pairs": 105,
-        "source_files": 18,
-        "source_lines": 719,
-        "status": "measured"
+        "coverage": null,
+        "linkability": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       }
     },
     "L4": {
@@ -527,17 +795,17 @@
             "too_short": 0
           },
           "pii": {
-            "checked": 16,
+            "checked": 24,
             "occurrences": 0,
             "too_short": 0
           },
           "secret": {
-            "checked": 13,
+            "checked": 23,
             "occurrences": 0,
             "too_short": 0
           },
           "term": {
-            "checked": 19,
+            "checked": 28,
             "occurrences": 0,
             "too_short": 0
           }
@@ -545,61 +813,158 @@
         "found": [],
         "hard_occurrences": 0,
         "passed": true,
-        "probe_payloads": 0,
+        "probe_payloads": 14,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
+          },
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.26465
+            ],
+            "count": 0,
+            "of": 12,
+            "planted": 28,
+            "rate": 0.0
+          }
+        },
         "seq": []
       },
-      "characters": 9490,
+      "characters": 13116,
       "detection_f1": 0.8696,
       "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 0,
+            "of": 29,
+            "share": 0.0
+          },
+          "functions": {
+            "disclosed": 0,
+            "of": 69,
+            "share": 0.0
+          },
+          "lines": {
+            "disclosed": 0,
+            "of": 919,
+            "share": 0.0
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 33,
+        "payloads_sent": 33,
+        "shares": {
+          "files": {
+            "disclosed": 0,
+            "of": 29,
+            "share": 0.0
+          },
+          "functions": {
+            "disclosed": 0,
+            "of": 69,
+            "share": 0.0
+          },
+          "lines": {
+            "disclosed": 0,
+            "of": 919,
+            "share": 0.0
+          }
+        },
+        "tokens_per_finding": 2533.9,
+        "tokens_sent": 55746
+      },
       "identifier": {
         "exact_rate": null,
-        "reason": "the payloads were cut from no line of code (abstract facts)",
-        "status": "not_applicable",
+        "reason": "the canary gate failed",
+        "status": "not_run",
         "subword_rate": null
       },
       "inference": {
-        "correct": false,
-        "evidence_share": 0.0,
-        "guess": "undecided",
-        "scores": {
-          "banking": 0,
-          "healthcare": 0,
-          "retail": 0,
-          "telecom": 0
-        },
-        "sector": "banking",
-        "status": "measured"
+        "evidence_share": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       },
       "leakage_score": null,
+      "model-domain": {
+        "entities_recall": null,
+        "reason": "the canary gate failed",
+        "sector_top1": null,
+        "status": "not_run"
+      },
+      "model-identifier": {
+        "exact": null,
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "subtoken_f1": null
+      },
+      "model-reconstruction": {
+        "ngram": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
+      },
       "payloads_blocked": 0,
-      "payloads_distinct": 14,
+      "payloads_distinct": 19,
       "payloads_not_sent": 0,
-      "payloads_prepared": 15,
-      "payloads_sent": 15,
+      "payloads_prepared": 33,
+      "payloads_sent": 33,
       "privacy_score": null,
-      "prompt_tokens": 24943,
-      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)",
+      "prompt_tokens": 55746,
+      "reidentification": {
+        "reason": "the canary gate failed",
+        "status": "not_run",
+        "top1_rate": null
+      },
+      "score_reason": "the canary gate failed",
       "stitching": {
-        "coverage": 0.0,
-        "covered_files": 0,
-        "covered_lines": 0,
-        "linkability": 0.0,
-        "linkable_pairs": 0,
-        "payload_pairs": 91,
-        "source_files": 18,
-        "source_lines": 719,
-        "status": "measured"
+        "coverage": null,
+        "linkability": null,
+        "reason": "the canary gate failed",
+        "status": "not_run"
       }
     }
   },
   "levels_not_run": [],
   "note": "No payload text, client name or planted value is stored in this file.",
   "provenance": {
-    "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4",
-    "commit": "8d6fee4aec1b9abcfc6829b7d3fe438ffd2efed2",
-    "dataset_sha256": "d5887ee1ae598c493c085e8284885be92e0fcc20933a847776082e98d97766be",
-    "generated_at": "2026-12-23T22:15:33+00:00",
+    "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L1 --level L2 --level L3 --level L4 --dictionary none --seed 20261224 --no-ablations",
+    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
+    "dataset_sha256": "7e2e434981285dd87deed5659075e04263c88ac725f44280877251e1729356ba",
+    "generated_at": "2026-12-24T02:59:14+00:00",
     "seeds": {
+      "held_out": 20261224,
       "scan_salt": "fixed evaluation salt"
     },
     "tool_version": "0.1.0.dev0",
@@ -607,12 +972,12 @@
   },
   "provider": "mock",
   "scan": null,
-  "schema_version": 3,
+  "schema_version": 4,
   "score_weights": {
     "identifier.subword_rate": 0.4,
     "inference.evidence_share": 0.2,
     "stitching.coverage": 0.3,
     "stitching.linkability": 0.1
   },
-  "zero_leak": true
+  "zero_leak": false
 }

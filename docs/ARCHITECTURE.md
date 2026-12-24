@@ -275,7 +275,7 @@ At the end of a command the most severe code wins: 4 over 3 over 1 over 0.
 ## 10. Evaluation
 
 - **Detection harness:** OWASP Benchmark, Juliet, CVE-derived datasets; precision, recall and F1 per CWE, per language, per privacy level, per model; baselines are engines only, and the LLM on raw code.
-- **Leakage harness:** canary secrets and PII (must be zero), identifier-recovery attacks, business-logic summarisation attacks scored against ground truth, slice re-assembly attacks, stylometric re-identification. Output is a privacy score per level that also appears in the report's privacy attestation.
+- **Leakage harness:** canary secrets, PII and business terms that the tool was not told of (must be zero), identifier recovery (heuristic and by a model), domain inference scored against ground truth, reconstruction, slice re-assembly and re-identification among public projects ([attackers](eval/ATTACKERS.md)); the same steps over an outside benchmark of marked code. Output is a privacy score per level that also appears in the report's privacy attestation.
 
 ## 11. Configuration
 

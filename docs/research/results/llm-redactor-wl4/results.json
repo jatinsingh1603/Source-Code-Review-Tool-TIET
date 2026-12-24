@@ -1,0 +1,1166 @@
+{
+  "arm": {
+    "dictionary": "none",
+    "label": "blind"
+  },
+  "dataset": {
+    "homepage": "https://github.com/jayluxferro/llm-redactor",
+    "id": "llm-redactor-wl4",
+    "marks": 1118,
+    "samples": 300
+  },
+  "kind": "redaction",
+  "levels": {
+    "L1": {
+      "blocked": {
+        "ci95": [
+          0.48511,
+          0.60069
+        ],
+        "count": 163,
+        "of": 300,
+        "rate": 0.5433
+      },
+      "blocked_reasons": {
+        "privacy_slice_language": 163
+      },
+      "by_form": {
+        "Dockerfile": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "go": {
+          "blocked": 0,
+          "leaked": 54,
+          "marks": 54,
+          "samples": 27
+        },
+        "graphql": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "log": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "md": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "py": {
+          "blocked": 0,
+          "leaked": 440,
+          "marks": 468,
+          "samples": 110
+        },
+        "sql": {
+          "blocked": 55,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 55
+        }
+      },
+      "by_kind": {
+        "api_key": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          }
+        },
+        "database_name": {
+          "combined": {
+            "ci95": [
+              0.96702,
+              1.0
+            ],
+            "count": 110,
+            "of": 110,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.96702,
+              1.0
+            ],
+            "count": 110,
+            "of": 110,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "email": {
+          "combined": {
+            "ci95": [
+              0.8723,
+              1.0
+            ],
+            "count": 27,
+            "of": 27,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.063,
+              0.38083
+            ],
+            "count": 5,
+            "of": 27,
+            "rate": 0.1852
+          },
+          "partial": {
+            "ci95": [
+              0.61917,
+              0.937
+            ],
+            "count": 22,
+            "of": 27,
+            "rate": 0.8148
+          }
+        },
+        "hostname": {
+          "combined": {
+            "ci95": [
+              0.95601,
+              1.0
+            ],
+            "count": 82,
+            "of": 82,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.95601,
+              1.0
+            ],
+            "count": 82,
+            "of": 82,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          }
+        },
+        "internal_function": {
+          "combined": {
+            "ci95": [
+              0.93513,
+              1.0
+            ],
+            "count": 55,
+            "of": 55,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.93513,
+              1.0
+            ],
+            "count": 55,
+            "of": 55,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.06487
+            ],
+            "count": 0,
+            "of": 55,
+            "rate": 0.0
+          }
+        },
+        "org_name": {
+          "combined": {
+            "ci95": [
+              0.93625,
+              1.0
+            ],
+            "count": 56,
+            "of": 56,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.93625,
+              1.0
+            ],
+            "count": 56,
+            "of": 56,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          }
+        },
+        "person": {
+          "combined": {
+            "ci95": [
+              0.8723,
+              1.0
+            ],
+            "count": 27,
+            "of": 27,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.8723,
+              1.0
+            ],
+            "count": 27,
+            "of": 27,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.1277
+            ],
+            "count": 0,
+            "of": 27,
+            "rate": 0.0
+          }
+        },
+        "project_name": {
+          "combined": {
+            "ci95": [
+              0.96702,
+              1.0
+            ],
+            "count": 110,
+            "of": 110,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.96702,
+              1.0
+            ],
+            "count": 110,
+            "of": 110,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "table_name": {
+          "combined": {
+            "ci95": [
+              0.8723,
+              1.0
+            ],
+            "count": 27,
+            "of": 27,
+            "rate": 1.0
+          },
+          "exact": {
+            "ci95": [
+              0.8723,
+              1.0
+            ],
+            "count": 27,
+            "of": 27,
+            "rate": 1.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.1277
+            ],
+            "count": 0,
+            "of": 27,
+            "rate": 0.0
+          }
+        }
+      },
+      "combined": {
+        "ci95": [
+          0.92341,
+          0.96406
+        ],
+        "count": 494,
+        "of": 522,
+        "rate": 0.9464
+      },
+      "exact": {
+        "ci95": [
+          0.87567,
+          0.92807
+        ],
+        "count": 472,
+        "of": 522,
+        "rate": 0.9042
+      },
+      "in_payload": {
+        "combined": {
+          "ci95": [
+            0.92341,
+            0.96406
+          ],
+          "count": 494,
+          "of": 522,
+          "rate": 0.9464
+        },
+        "exact": {
+          "ci95": [
+            0.87567,
+            0.92807
+          ],
+          "count": 472,
+          "of": 522,
+          "rate": 0.9042
+        },
+        "partial": {
+          "ci95": [
+            0.0266,
+            0.06312
+          ],
+          "count": 22,
+          "of": 522,
+          "rate": 0.0421
+        }
+      },
+      "marks_in_blocked_samples": 596,
+      "partial": {
+        "ci95": [
+          0.0266,
+          0.06312
+        ],
+        "count": 22,
+        "of": 522,
+        "rate": 0.0421
+      },
+      "samples": 300
+    },
+    "L2": {
+      "blocked": {
+        "ci95": [
+          0.55905,
+          0.67196
+        ],
+        "count": 185,
+        "of": 300,
+        "rate": 0.6167
+      },
+      "blocked_reasons": {
+        "privacy_pseudonymise_failed": 22,
+        "privacy_slice_language": 163
+      },
+      "by_form": {
+        "Dockerfile": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "go": {
+          "blocked": 0,
+          "leaked": 0,
+          "marks": 54,
+          "samples": 27
+        },
+        "graphql": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "log": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "md": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "py": {
+          "blocked": 22,
+          "leaked": 0,
+          "marks": 380,
+          "samples": 110
+        },
+        "sql": {
+          "blocked": 55,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 55
+        }
+      },
+      "by_kind": {
+        "api_key": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          }
+        },
+        "database_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "email": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        },
+        "hostname": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          }
+        },
+        "internal_function": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          }
+        },
+        "org_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          }
+        },
+        "person": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        },
+        "project_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "table_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        }
+      },
+      "combined": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "exact": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "in_payload": {
+        "combined": {
+          "ci95": [
+            0.0,
+            0.00846
+          ],
+          "count": 0,
+          "of": 434,
+          "rate": 0.0
+        },
+        "exact": {
+          "ci95": [
+            0.0,
+            0.00846
+          ],
+          "count": 0,
+          "of": 434,
+          "rate": 0.0
+        },
+        "partial": {
+          "ci95": [
+            0.0,
+            0.00846
+          ],
+          "count": 0,
+          "of": 434,
+          "rate": 0.0
+        }
+      },
+      "marks_in_blocked_samples": 684,
+      "partial": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "samples": 300
+    },
+    "L3": {
+      "blocked": {
+        "ci95": [
+          0.55905,
+          0.67196
+        ],
+        "count": 185,
+        "of": 300,
+        "rate": 0.6167
+      },
+      "blocked_reasons": {
+        "privacy_pseudonymise_failed": 22,
+        "privacy_slice_language": 163
+      },
+      "by_form": {
+        "Dockerfile": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "go": {
+          "blocked": 0,
+          "leaked": 0,
+          "marks": 54,
+          "samples": 27
+        },
+        "graphql": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "log": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "md": {
+          "blocked": 27,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 27
+        },
+        "py": {
+          "blocked": 22,
+          "leaked": 0,
+          "marks": 380,
+          "samples": 110
+        },
+        "sql": {
+          "blocked": 55,
+          "leaked": 0,
+          "marks": 0,
+          "samples": 55
+        }
+      },
+      "by_kind": {
+        "api_key": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.12344
+            ],
+            "count": 0,
+            "of": 28,
+            "rate": 0.0
+          }
+        },
+        "database_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "email": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        },
+        "hostname": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.04399
+            ],
+            "count": 0,
+            "of": 82,
+            "rate": 0.0
+          }
+        },
+        "internal_function": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.10576
+            ],
+            "count": 0,
+            "of": 33,
+            "rate": 0.0
+          }
+        },
+        "org_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.06375
+            ],
+            "count": 0,
+            "of": 56,
+            "rate": 0.0
+          }
+        },
+        "person": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        },
+        "project_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.03298
+            ],
+            "count": 0,
+            "of": 110,
+            "rate": 0.0
+          }
+        },
+        "table_name": {
+          "combined": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "exact": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          },
+          "partial": {
+            "ci95": [
+              0.0,
+              0.52182
+            ],
+            "count": 0,
+            "of": 5,
+            "rate": 0.0
+          }
+        }
+      },
+      "combined": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "exact": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "in_payload": {
+        "combined": {
+          "ci95": [
+            0.0,
+            0.01725
+          ],
+          "count": 0,
+          "of": 212,
+          "rate": 0.0
+        },
+        "exact": {
+          "ci95": [
+            0.0,
+            0.01725
+          ],
+          "count": 0,
+          "of": 212,
+          "rate": 0.0
+        },
+        "partial": {
+          "ci95": [
+            0.0,
+            0.01725
+          ],
+          "count": 0,
+          "of": 212,
+          "rate": 0.0
+        }
+      },
+      "marks_in_blocked_samples": 684,
+      "partial": {
+        "ci95": [
+          0.0,
+          0.00846
+        ],
+        "count": 0,
+        "of": 434,
+        "rate": 0.0
+      },
+      "samples": 300
+    }
+  },
+  "provenance": {
+    "command": "codekavach eval redaction --level L1 --level L2 --level L3",
+    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
+    "dataset_sha256": "2d4bdbf3e9ca13eaf419d9a22c963a5e21f4d9c7d33b1523af7df41e2cdd1aca",
+    "generated_at": "2026-12-24T03:18:41+00:00",
+    "seeds": {
+      "scan_salt": "fixed evaluation salt"
+    },
+    "tool_version": "0.1.0.dev0",
+    "uncommitted_changes": false
+  },
+  "schema_version": 1
+}

@@ -1,4 +1,4 @@
-import { levelViews, type LevelLeak } from "@/lib/sampleEval";
+import { leakageViews, type ArmLabel, type LeakageFile, type LeakRate, type LevelLeak } from "@/lib/sampleEval";
 
 /** A point of the privacy-utility frontier: detection F1 against identifier recovery. */
 export interface FrontierPoint {
@@ -114,12 +114,26 @@ export interface EvaluationData {
   gate?: GateLevel[];
   /** The verdict over the levels and the ablations; null when a payload could not be checked. */
   zeroLeak?: boolean | null;
+  /** What the tool was told of the planted business terms, for the gate and for the attacks. */
+  gateArm?: string;
+  attackArm?: string;
+  /** How much of the project the payloads showed, per level. */
+  exposure?: ExposureRow[];
   note?: string;
+}
+export interface ExposureRow {
+  level: string;
+  shares: Record<string, { disclosed: number; of: number; share: number | null }>;
+  tokensSent: number | null;
+  tokensPerFinding: number | null;
+  blocked: number;
 }
 export interface GateLevel {
   level: string;
   passed: boolean | null;
   found: Record<string, number>;
+  /** Leaked planted values of those in the code that was sent; missing for a stored scan. */
+  rates?: Record<string, LeakRate>;
   seq: number[];
 }
 
@@ -130,8 +144,9 @@ interface ServerEvaluation {
   zero_leak?: boolean | null;
   leakage?: {
     dataset?: { name?: string; synthetic?: boolean } | null;
-    results?: { levels?: Record<string, LevelLeak>; provider?: string | null; scan?: { id?: string } | null };
+    results?: { arm?: ArmLabel | null; levels?: Record<string, LevelLeak>; provider?: string | null; scan?: { id?: string } | null };
   } | null;
+  leakage_supplied?: { results?: LeakageFile } | null;
 }
 
 const PROVIDER_NAME: Record<string, string> = { mock: "Mock", replay: "Replay", agentrouter: "AgentRouter" };
@@ -165,11 +180,12 @@ export function asEvaluation(d: unknown): EvaluationData | null {
       f1: b.f1 ?? 0,
       f1_ci: b.f1_ci ?? undefined,
     }));
-  const levels = s.leakage?.results?.levels ?? {};
-  const views = levelViews(levels);
+  const blind = s.leakage?.results ?? {};
+  const listed = s.leakage_supplied?.results;
+  const views = leakageViews(blind, listed);
   const base = benchmarks.find((b) => b.arm === "SAST only");
   const ran = s.leakage?.results?.provider;
-  const defined = Object.values(levels)[0]?.identifier?.defined;
+  const defined = [...Object.values(blind.levels ?? {}), ...Object.values(listed?.levels ?? {})].find((v) => v.identifier?.defined)?.identifier?.defined;
   return {
     sample: false,
     benchmarks,

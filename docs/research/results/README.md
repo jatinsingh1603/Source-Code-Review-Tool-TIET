@@ -1,22 +1,50 @@
 # Evaluation results
 
-Small, code-free summaries produced by `codekavach eval detection`, `eval leakage` and `eval techniques`.
+Small, code-free summaries produced by `codekavach eval detection`, `eval leakage`, `eval redaction` and
+`eval techniques`.
 They contain counts, rates and hashes only; no source text, no payload and no secret value.
 
 ## `kavachbank-mock/`
 
-Detection, `leakage/` and `techniques/`: three runs on the KavachBank synthetic fixture with the **mock**
-provider, offline, made on 2026-12-23 at commit `8d6fee4a` without uncommitted changes. Every
+Runs on the KavachBank synthetic fixture with the **mock** provider, offline, from clean commits. Every
 `results.json` records its own command, commit, date, dataset hash and seeds under `provenance`.
-A slow test repeats the leakage run and fails when these files no longer describe the code.
+A slow test repeats the leakage runs and fails when these files no longer describe the code.
+
+| Directory | What it is | Made |
+| --- | --- | --- |
+| `.` and `techniques/` | detection arms, and pseudonymisation techniques one at a time | 2026-12-23, commit `8d6fee4a` |
+| `leakage/` | blind, L1 to L4: what the tool protects when it is told nothing | 2026-12-24, commit `d3a845b2` |
+| `leakage-L2-L4/` | blind, L2 to L4 with the ablations: the attacks, which do not run while a level leaks | the same |
+| `leakage-supplied/` | supplied, L1 to L4: the list of planted terms was given | the same |
 
 ```text
 codekavach eval detection --dataset kavachbank --level L1 --level L2 --level L3 --level L4 --out DIR
-codekavach eval leakage   --dataset kavachbank --level L1 --level L2 --level L3 --level L4 --out DIR
 codekavach eval techniques --out DIR
+codekavach eval leakage --dataset kavachbank --seed 20261224 --level L1 --level L2 --level L3 --level L4 --no-ablations --out DIR
+codekavach eval leakage --dataset kavachbank --seed 20261224 --attacker-provider offline --level L2 --level L3 --level L4 --out DIR
+codekavach eval leakage --dataset kavachbank --seed 20261224 --attacker-provider offline --dictionary supplied --level L1 --level L2 --level L3 --level L4 --no-ablations --out DIR
 ```
 
-How to read them honestly:
+### Corrections of 2026-12-24
+
+The leakage results published before this date said "zero leak" for every level. That was true of the
+run and misleading about the tool, and the figures are replaced:
+
+* **The privacy layer had the answer key.** The harness listed every planted business term in the
+  term file that the privacy layer reads. (It never listed the planted secrets.) That such a term is not
+  found in a payload shows that a listed term is removed and nothing else. The default run is now
+  **blind**: no planted value is listed, and a configuration that lists one is refused.
+* **L1 fails the gate.** All 16 planted business terms in the code that was sent went out, and so did the
+  project's own name, which stands in a docstring and a literal. L1 keeps comments, texts and names by
+  design. No secret and no personal datum went out. The failure is published and the gate is unchanged.
+* **L2, L3 and L4 pass blind**, with values made up from a seed when the run starts, so that no detector
+  can have been written against them.
+* **Zero is given with what it allows.** "0 of 12" is printed with the highest rate that the count does not
+  rule out (26.5 percent). The planted values are few, so these bounds are wide.
+* **The earlier claim is kept under its own name**: the `leakage-supplied/` run lists every term. It answers
+  what a client gets who has listed every term, and is not a result about the tool alone.
+
+How to read the rest honestly:
 
 * The mock provider gives canned verdicts, and the harness ignores them when deciding what is
   reported. The L1 to L4 detection arms therefore equal the engines-only arm: they show that the
@@ -24,23 +52,40 @@ How to read them honestly:
   command with `--provider agentrouter` (or any real provider) to measure a model.
 * The labelled set is 10 planted vulnerabilities and 10 safe controls. The confidence intervals are
   wide for that reason and are printed as such.
-* Leakage is measured against an honest-but-curious provider that sees every sent payload. The
-  zero-leak gate covers planted secrets, planted personal data and listed business terms at every
-  level, and injected canary identifiers from L2 up; at L1 names remain visible by design (they are
-  still counted in identifier recovery). When the gate fails no attack is run.
+* Leakage is measured against an honest-but-curious provider that sees every sent payload. At L1
+  names remain visible by design; they are counted in identifier recovery and do not fail the gate.
+  When the gate fails no attack is run.
 * A rate that was not measured is `null` with a reason, never zero. L4 payloads are abstract facts,
   not lines of code, so identifier recovery does not apply and L4 has no score.
 * Identifier recovery counts only the names in the code that was sent. Results published before
   2026-12-23 counted the names of whole files and are not comparable: L1 read 0.73 then and 0.99 now.
 * The run of 2026-12-23 at commit `8d3d7109` read better at L2 and L3 (privacy score 85.7 and 87.9,
-  now 76.2 and 82.4). It was not safer: a finding whose code held a listed term inside a name was
-  left out of the review, so its code was not counted. Those findings are reviewed now: L2 sends 15
-  payloads instead of 11 and L3 sends 15 instead of 14, with no canary hit. The slices also changed a
-  little, because the taint engine follows more code.
+  now 76.9 and 82.1). It was not safer: a finding whose code held a listed term inside a name was
+  left out of the review, so its code was not counted. Those findings are reviewed now.
+* The attack by a model was run with the `offline` attacker, **which is a baseline and no model**. Its low
+  figures say nothing about what a language model recovers. No run with a model is published.
+* A payload can be traced to KavachBank by a reader who has its source: at L2 every payload, at L3 about
+  four in five, among 59 public projects. Replacing names does not hide a project that is known.
 * The attackers are heuristic (verbatim and sub-word identifier recovery, a keyword sector
   classifier, line coverage and pseudonym linkability). A low score means these attackers
   recovered little, not that no attacker could.
-* No attacker uses a language model. The `llm-raw` detection arm is not run.
+* The `llm-raw` detection arm is not run.
+
+## `llm-redactor-wl4/`
+
+`codekavach eval redaction` at commit `d3a845b2`: the 300 code samples of workload 4 of the
+[LLM-Redactor benchmark](https://github.com/jayluxferro/llm-redactor), in which its authors marked every
+private name. No model, nothing sent, no name listed. The corpus is fetched with a pinned digest and is not
+in this repository; these files hold counts only.
+
+* L1: 494 of 522 marked names went out, exactly or in part. L2 and L3: 0 of 434 (at most 0.8 percent).
+* 163 of the 300 samples are blocked at every level because they are SQL, Dockerfile, GraphQL, log or Markdown
+  text, from which no slice is cut. At L2 and L3, 22 Python samples more are blocked by a false alarm: a
+  dictionary key `email` is renamed, and the check for surviving names then finds the word in the placeholder
+  `<PII:email:1>`. Blocked samples sent nothing and were not reviewed. They are no success, and their names
+  are in none of the rates.
+* The rates of the benchmark's authors are over all 300 samples and other methods. They are not
+  comparable with these.
 
 ## `kavachbank-agentrouter-L3/`
 

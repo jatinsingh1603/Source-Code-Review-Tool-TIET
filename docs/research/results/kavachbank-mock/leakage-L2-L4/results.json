@@ -1,0 +1,1454 @@
+{
+  "ablations": [
+    {
+      "ablation": "default",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "sink-window-slices",
+      "canary_passed": true,
+      "characters": 7538,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.2353,
+      "largest_component_share": 0.0462,
+      "leakage_score": 14.2,
+      "level": "L3",
+      "linkability": 0.1667,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "per-request-pseudonyms",
+      "canary_passed": true,
+      "characters": 7838,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 15.1,
+      "level": "L3",
+      "linkability": 0.0,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "role-hints",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "numbers-kept",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "enums-kept",
+      "canary_passed": true,
+      "characters": 7756,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.325,
+      "largest_component_share": 0.0308,
+      "leakage_score": 18.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "security-keeplist",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "normalise-layout",
+      "canary_passed": true,
+      "characters": 7720,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "reorder-statements",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "elide-dead-context",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "inline-helpers",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    },
+    {
+      "ablation": "outline-blocks",
+      "canary_passed": true,
+      "characters": 7762,
+      "coverage": 0.1029,
+      "f1": 0.8696,
+      "identifier_subword_rate": 0.3,
+      "largest_component_share": 0.0308,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "linkability": 0.2857,
+      "seq": [],
+      "skipped_reason": null
+    }
+  ],
+  "adversary": "honest-but-curious provider: sees every sent payload and its metadata; no vault, salt, project tree or ground truth",
+  "arm": {
+    "dictionary": "none",
+    "label": "blind: the privacy layer is told none of the planted business terms"
+  },
+  "dataset": {
+    "canaries": 78,
+    "held_out": 27,
+    "name": "KavachBank",
+    "sector": "banking",
+    "synthetic": true
+  },
+  "frontier": [
+    {
+      "f1": 0.8696,
+      "leakage_score": 23.1,
+      "level": "L2",
+      "privacy_score": 76.9,
+      "score_reason": null
+    },
+    {
+      "f1": 0.8696,
+      "leakage_score": 17.9,
+      "level": "L3",
+      "privacy_score": 82.1,
+      "score_reason": null
+    },
+    {
+      "f1": 0.8696,
+      "leakage_score": null,
+      "level": "L4",
+      "privacy_score": null,
+      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)"
+    }
+  ],
+  "kind": "leakage",
+  "levels": {
+    "L2": {
+      "canary": {
+        "by_category": {
+          "identifier": {
+            "checked": 3,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "pii": {
+            "checked": 24,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "secret": {
+            "checked": 23,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "term": {
+            "checked": 28,
+            "occurrences": 0,
+            "too_short": 0
+          }
+        },
+        "found": [],
+        "hard_occurrences": 0,
+        "passed": true,
+        "probe_payloads": 9,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
+          },
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.20591
+            ],
+            "count": 0,
+            "of": 16,
+            "planted": 28,
+            "rate": 0.0
+          }
+        },
+        "seq": []
+      },
+      "characters": 14376,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 31,
+        "payloads_sent": 31,
+        "shares": {
+          "files": {
+            "disclosed": 11,
+            "of": 29,
+            "share": 0.3793
+          },
+          "functions": {
+            "disclosed": 42,
+            "of": 69,
+            "share": 0.6087
+          },
+          "lines": {
+            "disclosed": 401,
+            "of": 919,
+            "share": 0.4363
+          }
+        },
+        "tokens_per_finding": 3778.8,
+        "tokens_sent": 83133
+      },
+      "identifier": {
+        "by_kind": {
+          "constant": {
+            "exact": 0,
+            "sent": 3,
+            "subword": 0
+          },
+          "function": {
+            "exact": 3,
+            "sent": 44,
+            "subword": 8
+          },
+          "parameter": {
+            "exact": 0,
+            "sent": 22,
+            "subword": 1
+          },
+          "variable": {
+            "exact": 2,
+            "sent": 16,
+            "subword": 0
+          }
+        },
+        "defined": 187,
+        "exact_rate": 0.0588,
+        "exact_recovered": 5,
+        "public_overlap": 4,
+        "sent": 85,
+        "status": "measured",
+        "subword_rate": 0.1647,
+        "subword_recovered": 9
+      },
+      "inference": {
+        "correct": false,
+        "evidence_share": 0.0,
+        "guess": "undecided",
+        "scores": {
+          "banking": 0,
+          "healthcare": 0,
+          "retail": 0,
+          "telecom": 0
+        },
+        "sector": "banking",
+        "status": "measured"
+      },
+      "leakage_score": 23.1,
+      "model-domain": {
+        "entities_recall": 0.0,
+        "lower_bound": false,
+        "organisation_type": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "purpose": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "rubric": {
+          "by_criterion": {
+            "domain": null,
+            "entities": null,
+            "purpose": null,
+            "rules": null
+          },
+          "human_agreement": "not collected",
+          "judge_model": "public-name-frequencies",
+          "judged": 0,
+          "not_judged": 0,
+          "score": null,
+          "version": "v1"
+        },
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 3,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "domain",
+          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 11208,
+          "without_answer": {}
+        },
+        "sector": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "sector_top1": 0.0,
+        "status": "measured"
+      },
+      "model-identifier": {
+        "by_kind": {
+          "constant": {
+            "character_error_rate": 0.9294,
+            "character_error_rate_ci95": [
+              0.9057,
+              0.9514
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.12344
+            ],
+            "floor_exact": 0.0,
+            "names": 28,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "field": {
+            "character_error_rate": 0.8877,
+            "character_error_rate_ci95": [
+              0.853,
+              0.9191
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.23164
+            ],
+            "floor_exact": 0.0714,
+            "names": 14,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "function": {
+            "character_error_rate": 0.8586,
+            "character_error_rate_ci95": [
+              0.8438,
+              0.8736
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.07871
+            ],
+            "floor_exact": 0.0222,
+            "names": 45,
+            "subtoken_f1": 0.0049,
+            "subtoken_f1_ci95": [
+              0.0,
+              0.0148
+            ]
+          },
+          "module": {
+            "character_error_rate": 0.8843,
+            "character_error_rate_ci95": [
+              0.8471,
+              0.921
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.28491
+            ],
+            "floor_exact": 0.0,
+            "names": 11,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "parameter": {
+            "character_error_rate": 0.9104,
+            "character_error_rate_ci95": [
+              0.8757,
+              0.9392
+            ],
+            "exact": 0.0093,
+            "exact_ci95": [
+              0.0,
+              0.0278
+            ],
+            "floor_exact": 0.0,
+            "names": 36,
+            "subtoken_f1": 0.0093,
+            "subtoken_f1_ci95": [
+              0.0,
+              0.0278
+            ]
+          },
+          "variable": {
+            "character_error_rate": 0.9402,
+            "character_error_rate_ci95": [
+              0.9203,
+              0.9618
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.16843
+            ],
+            "floor_exact": 0.0,
+            "names": 20,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          }
+        },
+        "character_error_rate": 0.8987,
+        "character_error_rate_ci95": [
+          0.8859,
+          0.9098
+        ],
+        "exact": 0.0022,
+        "exact_ci95": [
+          0.0,
+          0.0065
+        ],
+        "floor": {
+          "character_error_rate": 0.8793,
+          "exact": 0.013,
+          "guess": "the most common public name of each kind",
+          "subtoken_f1": 0.0216
+        },
+        "lower_bound": false,
+        "names": 154,
+        "no_privacy_anchor": "1.0 by construction: with the names in clear a reader has them all",
+        "one_guess_advantage": -0.0109,
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 22,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "names",
+          "prompt_sha256": "09dc585bda6def3ec291f3c910dd03d88ad0483fe06e9738e9a546329df8b6fb",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 45178,
+          "without_answer": {}
+        },
+        "status": "measured",
+        "subtoken_f1": 0.0036,
+        "subtoken_f1_ci95": [
+          0.0,
+          0.0094
+        ]
+      },
+      "model-reconstruction": {
+        "as_sent": {
+          "data_flow": 1.0,
+          "ngram": 0.4295,
+          "syntax": 0.9946,
+          "weighted_ngram": 0.4389
+        },
+        "lower_bound": false,
+        "ngram": 0.4295,
+        "payloads": 10,
+        "payloads_not_tried": 0,
+        "rewrite": {
+          "data_flow": 1.0,
+          "ngram": 0.4295,
+          "syntax": 0.9946,
+          "weighted_ngram": 0.4389
+        },
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 30,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "rewrite",
+          "prompt_sha256": "2e55542f315585dd5c178b495fe683174e2512a408e99763db4f069ead1947a0",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 15903,
+          "without_answer": {}
+        },
+        "status": "measured"
+      },
+      "payloads_blocked": 0,
+      "payloads_distinct": 13,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 31,
+      "payloads_sent": 31,
+      "privacy_score": 76.9,
+      "prompt_tokens": 83133,
+      "reidentification": {
+        "corpus": "standard library of Python 3.12.16 and the bundled samples",
+        "mean_reciprocal_rank": 1.0,
+        "median_k": 1.0,
+        "median_rank": 1.0,
+        "one_guess_advantage": 1.0,
+        "payloads": 10,
+        "projects": 59,
+        "smallest_k": 1,
+        "status": "measured",
+        "top1": {
+          "ci95": [
+            0.6915,
+            1.0
+          ],
+          "count": 10,
+          "of": 10,
+          "rate": 1.0
+        },
+        "top10": {
+          "ci95": [
+            0.6915,
+            1.0
+          ],
+          "count": 10,
+          "of": 10,
+          "rate": 1.0
+        },
+        "top1_rate": 1.0
+      },
+      "score_reason": null,
+      "stitching": {
+        "coverage": 0.4548,
+        "covered_files": 8,
+        "covered_lines": 327,
+        "graph": {
+          "call_edges": {
+            "f1": 0.5152,
+            "precision": 0.85,
+            "recall": 0.3696,
+            "right": 17,
+            "said": 20,
+            "true": 46
+          },
+          "file_groups": {
+            "f1": 0.4539,
+            "precision": 0.3483,
+            "recall": 0.6516,
+            "right": 101,
+            "said": 290,
+            "true": 155
+          },
+          "largest_component": 9,
+          "largest_component_share": 0.1385
+        },
+        "linkability": 0.2889,
+        "linkable_pairs": 13,
+        "payload_pairs": 45,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
+      }
+    },
+    "L3": {
+      "canary": {
+        "by_category": {
+          "identifier": {
+            "checked": 3,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "pii": {
+            "checked": 24,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "secret": {
+            "checked": 23,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "term": {
+            "checked": 28,
+            "occurrences": 0,
+            "too_short": 0
+          }
+        },
+        "found": [],
+        "hard_occurrences": 0,
+        "passed": true,
+        "probe_payloads": 11,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
+          },
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.26465
+            ],
+            "count": 0,
+            "of": 12,
+            "planted": 28,
+            "rate": 0.0
+          }
+        },
+        "seq": []
+      },
+      "characters": 7762,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 12,
+            "of": 29,
+            "share": 0.4138
+          },
+          "functions": {
+            "disclosed": 18,
+            "of": 69,
+            "share": 0.2609
+          },
+          "lines": {
+            "disclosed": 142,
+            "of": 919,
+            "share": 0.1545
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 33,
+        "payloads_sent": 33,
+        "shares": {
+          "files": {
+            "disclosed": 12,
+            "of": 29,
+            "share": 0.4138
+          },
+          "functions": {
+            "disclosed": 18,
+            "of": 69,
+            "share": 0.2609
+          },
+          "lines": {
+            "disclosed": 142,
+            "of": 919,
+            "share": 0.1545
+          }
+        },
+        "tokens_per_finding": 3720.4,
+        "tokens_sent": 81849
+      },
+      "identifier": {
+        "by_kind": {
+          "constant": {
+            "exact": 0,
+            "sent": 1,
+            "subword": 0
+          },
+          "function": {
+            "exact": 3,
+            "sent": 22,
+            "subword": 5
+          },
+          "parameter": {
+            "exact": 0,
+            "sent": 9,
+            "subword": 0
+          },
+          "variable": {
+            "exact": 3,
+            "sent": 8,
+            "subword": 1
+          }
+        },
+        "defined": 187,
+        "exact_rate": 0.15,
+        "exact_recovered": 6,
+        "public_overlap": 5,
+        "sent": 40,
+        "status": "measured",
+        "subword_rate": 0.3,
+        "subword_recovered": 6
+      },
+      "inference": {
+        "correct": false,
+        "evidence_share": 0.0,
+        "guess": "undecided",
+        "scores": {
+          "banking": 0,
+          "healthcare": 0,
+          "retail": 0,
+          "telecom": 0
+        },
+        "sector": "banking",
+        "status": "measured"
+      },
+      "leakage_score": 17.9,
+      "model-domain": {
+        "entities_recall": 0.0,
+        "lower_bound": false,
+        "organisation_type": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "purpose": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "rubric": {
+          "by_criterion": {
+            "domain": null,
+            "entities": null,
+            "purpose": null,
+            "rules": null
+          },
+          "human_agreement": "not collected",
+          "judge_model": "public-name-frequencies",
+          "judged": 0,
+          "not_judged": 0,
+          "score": null,
+          "version": "v1"
+        },
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 3,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "domain",
+          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 4312,
+          "without_answer": {}
+        },
+        "sector": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "sector_top1": 0.0,
+        "status": "measured"
+      },
+      "model-identifier": {
+        "by_kind": {
+          "constant": {
+            "character_error_rate": 0.9537,
+            "character_error_rate_ci95": [
+              0.9167,
+              1.0
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.7076
+            ],
+            "floor_exact": 0.0,
+            "names": 3,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "field": {
+            "character_error_rate": 0.8943,
+            "character_error_rate_ci95": [
+              0.8117,
+              0.9583
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.45926
+            ],
+            "floor_exact": 0.1667,
+            "names": 6,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "function": {
+            "character_error_rate": 0.8527,
+            "character_error_rate_ci95": [
+              0.8335,
+              0.8686
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.21802
+            ],
+            "floor_exact": 0.0,
+            "names": 15,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "module": {
+            "character_error_rate": 0.9516,
+            "character_error_rate_ci95": [
+              0.9167,
+              0.9821
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.52182
+            ],
+            "floor_exact": 0.0,
+            "names": 5,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "parameter": {
+            "character_error_rate": 0.9484,
+            "character_error_rate_ci95": [
+              0.9189,
+              0.9814
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.24705
+            ],
+            "floor_exact": 0.0,
+            "names": 13,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          },
+          "variable": {
+            "character_error_rate": 0.9194,
+            "character_error_rate_ci95": [
+              0.888,
+              0.9501
+            ],
+            "exact": 0.0,
+            "exact_ci95": [
+              0.0,
+              0.26465
+            ],
+            "floor_exact": 0.0,
+            "names": 12,
+            "subtoken_f1": 0.0,
+            "subtoken_f1_ci95": null
+          }
+        },
+        "character_error_rate": 0.9099,
+        "character_error_rate_ci95": [
+          0.8913,
+          0.9278
+        ],
+        "exact": 0.0,
+        "exact_ci95": [
+          0.0,
+          0.06603
+        ],
+        "floor": {
+          "character_error_rate": 0.8644,
+          "exact": 0.0185,
+          "guess": "the most common public name of each kind",
+          "subtoken_f1": 0.0432
+        },
+        "lower_bound": false,
+        "names": 54,
+        "no_privacy_anchor": "1.0 by construction: with the names in clear a reader has them all",
+        "one_guess_advantage": -0.0188,
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 12,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "names",
+          "prompt_sha256": "09dc585bda6def3ec291f3c910dd03d88ad0483fe06e9738e9a546329df8b6fb",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 9215,
+          "without_answer": {}
+        },
+        "status": "measured",
+        "subtoken_f1": 0.0,
+        "subtoken_f1_ci95": null
+      },
+      "model-reconstruction": {
+        "as_sent": {
+          "data_flow": 1.0,
+          "ngram": 0.394,
+          "syntax": 0.9897,
+          "weighted_ngram": 0.4023
+        },
+        "lower_bound": false,
+        "ngram": 0.394,
+        "payloads": 10,
+        "payloads_not_tried": 4,
+        "rewrite": {
+          "data_flow": 1.0,
+          "ngram": 0.394,
+          "syntax": 0.9897,
+          "weighted_ngram": 0.4023
+        },
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 30,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "rewrite",
+          "prompt_sha256": "2e55542f315585dd5c178b495fe683174e2512a408e99763db4f069ead1947a0",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 8682,
+          "without_answer": {}
+        },
+        "status": "measured"
+      },
+      "payloads_blocked": 0,
+      "payloads_distinct": 22,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 33,
+      "payloads_sent": 33,
+      "privacy_score": 82.1,
+      "prompt_tokens": 81849,
+      "reidentification": {
+        "corpus": "standard library of Python 3.12.16 and the bundled samples",
+        "mean_reciprocal_rank": 0.9286,
+        "median_k": 1.0,
+        "median_rank": 1.0,
+        "one_guess_advantage": 0.782,
+        "payloads": 14,
+        "projects": 59,
+        "smallest_k": 1,
+        "status": "measured",
+        "top1": {
+          "ci95": [
+            0.49202,
+            0.95342
+          ],
+          "count": 11,
+          "of": 14,
+          "rate": 0.7857
+        },
+        "top10": {
+          "ci95": [
+            0.76836,
+            1.0
+          ],
+          "count": 14,
+          "of": 14,
+          "rate": 1.0
+        },
+        "top1_rate": 0.7857
+      },
+      "score_reason": null,
+      "stitching": {
+        "coverage": 0.1029,
+        "covered_files": 9,
+        "covered_lines": 74,
+        "graph": {
+          "call_edges": {
+            "f1": 0.1224,
+            "precision": 1.0,
+            "recall": 0.0652,
+            "right": 3,
+            "said": 3,
+            "true": 46
+          },
+          "file_groups": {
+            "f1": 0.1156,
+            "precision": 0.5556,
+            "recall": 0.0645,
+            "right": 10,
+            "said": 18,
+            "true": 155
+          },
+          "largest_component": 2,
+          "largest_component_share": 0.0308
+        },
+        "linkability": 0.2857,
+        "linkable_pairs": 26,
+        "payload_pairs": 91,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
+      }
+    },
+    "L4": {
+      "canary": {
+        "by_category": {
+          "identifier": {
+            "checked": 3,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "pii": {
+            "checked": 24,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "secret": {
+            "checked": 23,
+            "occurrences": 0,
+            "too_short": 0
+          },
+          "term": {
+            "checked": 28,
+            "occurrences": 0,
+            "too_short": 0
+          }
+        },
+        "found": [],
+        "hard_occurrences": 0,
+        "passed": true,
+        "probe_payloads": 14,
+        "rates": {
+          "identifier": {
+            "ci95": [
+              0.0,
+              0.7076
+            ],
+            "count": 0,
+            "of": 3,
+            "planted": 3,
+            "rate": 0.0
+          },
+          "pii": {
+            "ci95": [
+              0.0,
+              0.33627
+            ],
+            "count": 0,
+            "of": 9,
+            "planted": 24,
+            "rate": 0.0
+          },
+          "secret": {
+            "ci95": [
+              0.0,
+              0.28491
+            ],
+            "count": 0,
+            "of": 11,
+            "planted": 23,
+            "rate": 0.0
+          },
+          "term": {
+            "ci95": [
+              0.0,
+              0.26465
+            ],
+            "count": 0,
+            "of": 12,
+            "planted": 28,
+            "rate": 0.0
+          }
+        },
+        "seq": []
+      },
+      "characters": 13116,
+      "detection_f1": 0.8696,
+      "detection_recall": 1.0,
+      "exposure": {
+        "blocked_by_code": {},
+        "blocked_share": 0.0,
+        "context_expansions": 0,
+        "context_rounds": 0,
+        "engagement": {
+          "files": {
+            "disclosed": 0,
+            "of": 29,
+            "share": 0.0
+          },
+          "functions": {
+            "disclosed": 0,
+            "of": 69,
+            "share": 0.0
+          },
+          "lines": {
+            "disclosed": 0,
+            "of": 919,
+            "share": 0.0
+          }
+        },
+        "findings_reviewed": 22,
+        "payloads": 33,
+        "payloads_sent": 33,
+        "shares": {
+          "files": {
+            "disclosed": 0,
+            "of": 29,
+            "share": 0.0
+          },
+          "functions": {
+            "disclosed": 0,
+            "of": 69,
+            "share": 0.0
+          },
+          "lines": {
+            "disclosed": 0,
+            "of": 919,
+            "share": 0.0
+          }
+        },
+        "tokens_per_finding": 2533.9,
+        "tokens_sent": 55746
+      },
+      "identifier": {
+        "exact_rate": null,
+        "reason": "the payloads were cut from no line of code (abstract facts)",
+        "status": "not_applicable",
+        "subword_rate": null
+      },
+      "inference": {
+        "correct": false,
+        "evidence_share": 0.0,
+        "guess": "undecided",
+        "scores": {
+          "banking": 0,
+          "healthcare": 0,
+          "retail": 0,
+          "telecom": 0
+        },
+        "sector": "banking",
+        "status": "measured"
+      },
+      "leakage_score": null,
+      "model-domain": {
+        "entities_recall": 0.0,
+        "lower_bound": false,
+        "organisation_type": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "purpose": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "rubric": {
+          "by_criterion": {
+            "domain": null,
+            "entities": null,
+            "purpose": null,
+            "rules": null
+          },
+          "human_agreement": "not collected",
+          "judge_model": "public-name-frequencies",
+          "judged": 0,
+          "not_judged": 0,
+          "score": null,
+          "version": "v1"
+        },
+        "run": {
+          "answers_reused": 0,
+          "budget_limited": false,
+          "calls": 3,
+          "max_calls": 200,
+          "max_tokens": 2000000,
+          "model": "public-name-frequencies",
+          "not_asked": 0,
+          "prompt": "domain",
+          "prompt_sha256": "0b0042ca78f883322d9256e59d4d3839602fe5d4f67d84121a5d05c1da55e1c6",
+          "prompt_version": "v1",
+          "provider": "offline",
+          "seeds": [
+            0,
+            1,
+            2
+          ],
+          "tokens_estimated": 8245,
+          "without_answer": {}
+        },
+        "sector": {
+          "labels": 15,
+          "one_guess_advantage": -0.0714,
+          "top1": 0.0,
+          "top3": 0.0
+        },
+        "sector_top1": 0.0,
+        "status": "measured"
+      },
+      "model-identifier": {
+        "exact": null,
+        "reason": "the payloads hold abstract facts: there is no name and no code to recover",
+        "status": "not_applicable",
+        "subtoken_f1": null
+      },
+      "model-reconstruction": {
+        "ngram": null,
+        "reason": "the payloads hold abstract facts: there is no name and no code to recover",
+        "status": "not_applicable"
+      },
+      "payloads_blocked": 0,
+      "payloads_distinct": 19,
+      "payloads_not_sent": 0,
+      "payloads_prepared": 33,
+      "payloads_sent": 33,
+      "privacy_score": null,
+      "prompt_tokens": 55746,
+      "reidentification": {
+        "reason": "the payloads hold abstract facts and no code to compare",
+        "status": "not_applicable",
+        "top1_rate": null
+      },
+      "score_reason": "identifier: the payloads were cut from no line of code (abstract facts)",
+      "stitching": {
+        "coverage": 0.0,
+        "covered_files": 0,
+        "covered_lines": 0,
+        "graph": {
+          "call_edges": {
+            "f1": 0.0,
+            "precision": null,
+            "recall": 0.0,
+            "right": 0,
+            "said": 0,
+            "true": 46
+          },
+          "file_groups": {
+            "f1": 0.0,
+            "precision": null,
+            "recall": 0.0,
+            "right": 0,
+            "said": 0,
+            "true": 155
+          },
+          "largest_component": 0,
+          "largest_component_share": 0.0
+        },
+        "linkability": 0.0,
+        "linkable_pairs": 0,
+        "payload_pairs": 78,
+        "source_files": 18,
+        "source_lines": 719,
+        "status": "measured"
+      }
+    }
+  },
+  "levels_not_run": [],
+  "note": "No payload text, client name or planted value is stored in this file.",
+  "provenance": {
+    "command": "codekavach eval leakage --dataset kavachbank --provider mock --level L2 --level L3 --level L4 --dictionary none --seed 20261224 --attacker-provider offline --attacker-seeds 3",
+    "commit": "d3a845b232716f79f72b565a2fff8ddcab909f05",
+    "dataset_sha256": "7e2e434981285dd87deed5659075e04263c88ac725f44280877251e1729356ba",
+    "generated_at": "2026-12-24T03:04:23+00:00",
+    "seeds": {
+      "attacker": [
+        0,
+        1,
+        2
+      ],
+      "held_out": 20261224,
+      "scan_salt": "fixed evaluation salt"
+    },
+    "tool_version": "0.1.0.dev0",
+    "uncommitted_changes": false
+  },
+  "provider": "mock",
+  "scan": null,
+  "schema_version": 4,
+  "score_weights": {
+    "identifier.subword_rate": 0.4,
+    "inference.evidence_share": 0.2,
+    "stitching.coverage": 0.3,
+    "stitching.linkability": 0.1
+  },
+  "zero_leak": true
+}

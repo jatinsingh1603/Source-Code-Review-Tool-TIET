@@ -246,7 +246,10 @@ nav:
           - "Note: pseudonymisation techniques": research/notes/pseudonymisation-techniques.md
           - Evaluation results: research/results/README.md
           - "Results: KavachBank, mock": research/results/kavachbank-mock/summary.md
-          - "Results: KavachBank, mock, leakage": research/results/kavachbank-mock/leakage/summary.md
+          - KavachBank leakage, blind: research/results/kavachbank-mock/leakage/summary.md
+          - KavachBank attacks, blind: research/results/kavachbank-mock/leakage-L2-L4/summary.md
+          - KavachBank leakage, terms listed: research/results/kavachbank-mock/leakage-supplied/summary.md
+          - Names in marked code: research/results/llm-redactor-wl4/summary.md
           - "Results: KavachBank, AgentRouter L3": research/results/kavachbank-agentrouter-L3/summary.md
   - About:
       - about/index.md

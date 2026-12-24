@@ -48,26 +48,50 @@ A **policy** (organisation and project) sets floors and per-path, per-rule and p
 The project measures rather than asserts. The evaluation harness (see the [Evaluation guide](evaluation.md)) reports:
 
 - **Detection quality** at each level and for each provider: precision, recall and F1 with bootstrap confidence intervals, against labelled datasets.
-- **Canary exposure**: planted secrets, personal data, business terms and injected unique identifiers searched for in every payload. Secrets, personal data and listed business terms must be zero at every level, canary identifiers from L2 up.
+- **Canary exposure**: planted secrets, personal data, business terms and injected unique identifiers searched for in every payload. None may be found at any level, names from L2 up. The run is *blind* unless it says otherwise: the tool is not told which terms are planted.
 - **Identifier recovery**, **sector inference** and **slice stitching**: how much of the real code base an observer could rebuild from the payloads.
 - **A privacy score per scan**, with each component labelled as measured, indicative or not computed.
 
-Result of the run of 2026-12-23 (commit `8d6fee4a`) on the synthetic KavachBank fixture with the offline mock provider ([`docs/research/results/`](../research/results/README.md) has the command and the full files):
+Three results of 24 December 2026, all offline with the mock provider. The commands, the full files and what changed since earlier versions of this page are in [`docs/research/results/`](../research/results/README.md).
 
-| Level | Canary gate | Identifier recovery | Code coverage | Pairs linkable |
-|-------|-------------|--------------------:|--------------:|---------------:|
-| L1 | pass (names visible by design) | 0.99 | 0.45 | 0.15 |
-| L2 | pass | 0.16 | 0.45 | 0.24 |
-| L3 | pass | 0.30 | 0.10 | 0.25 |
-| L4 | pass (facts, no code) | not measured | 0.00 | 0.00 |
+**What got out of the planted values.** Arm: **blind**: the tool was told of no business term, as with a client who has listed none. KavachBank with values that were made up when the run started; each cell is what got out, of the values in the code the payloads were made from, with the 95 percent interval.
 
-Reading it: moving from L1 to L2 removes most of the readable names, and L3 sends less than a quarter of the code that L2 sends. L3 is not lower than L2 in every column: 12 of the 40 project names in the code it sends can still be read, whole or in part, against 14 of 85 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). Of the 6 read whole at L3, 5 are on the public list; the sixth, `cipher`, is spelled by the import of a public library. L4 sends abstract facts instead of code, so identifier recovery does not apply to it. The engines found all ten planted vulnerabilities. These numbers come from one small synthetic project and a heuristic adversary; they show that the method works and the harness runs, not that the figures generalise.
+| Level | Canary gate | Secrets | Personal data | Business terms |
+|-------|-------------|---------|---------------|----------------|
+| L1 | **fail** | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 16 of 16 (100.0%, 79.4% to 100.0%) |
+| L2 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 16 (at most 20.6%) |
+| L3 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
+| L4 | pass | 0 of 11 (at most 28.5%) | 0 of 9 (at most 33.6%) | 0 of 12 (at most 26.5%) |
+
+L1 fails. It removes secrets, personal data and *listed* terms and keeps comments, texts and names, so every business term that nobody had listed went out. Earlier versions of this page said that L1 passes; that run had given the tool the list of planted terms. With the list supplied, L1 passes again, which says only that a listed term is found. **Do not use L1 with a remote provider for code whose vocabulary is confidential unless the term list is complete.** From L2 up comments and names are replaced, and no planted value got out. The samples are small: none of 12 does not rule out a rate of 26 percent.
+
+**What an attacker reads from the payloads.** Arm: **blind**, from L2 up, since no attack is run on a level that leaks.
+
+| Level | Identifier recovery | Code coverage | Pairs linkable | Payloads that point to the project |
+|-------|--------------------:|--------------:|---------------:|---------------------------:|
+| L2 | 0.16 | 0.45 | 0.29 | 1.00 |
+| L3 | 0.30 | 0.10 | 0.29 | 0.79 |
+| L4 | not measured | 0.00 | 0.00 | not measured |
+
+L3 sends about a third of the lines that L2 sends (142 against 401, of 919). It is not lower than L2 in every column: 12 of the 40 project names in the code it sends can still be read, whole or in part, against 14 of 85 at L2, because the names of public libraries stay in clear and some project names share their words (`fetchPartnerRate` and `fetch`). The last column is the share of payloads that single out this project among 59 public ones for a reader who already has its code: **hiding names does not hide a project whose source is known**, because its structure is still there. L4 sends abstract facts instead of code.
+
+**Somebody else's code.** Arm: **blind**. The 300 code samples of workload 4 of the LLM-Redactor benchmark, in which its authors marked every private name ([RESOURCE.md](../../RESOURCE.md)), run through detection, redaction, pseudonymisation and the guard. A cell counts marks in the samples that were not blocked.
+
+| Level | Leaked exactly | Leaked in part | Either | Samples blocked |
+|-------|----------------|----------------|--------|-----------------|
+| L1 | 472 of 522 (90.4%, 87.6% to 92.8%) | 22 of 522 (4.2%, 2.7% to 6.3%) | 494 of 522 (94.6%, 92.3% to 96.4%) | 163 of 300 (54.3%, 48.5% to 60.1%) |
+| L2 | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 185 of 300 (61.7%, 55.9% to 67.2%) |
+| L3 | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 0 of 434 (at most 0.8%) | 185 of 300 (61.7%, 55.9% to 67.2%) |
+
+At L1 nearly every marked name went out. From L2 up none did, in the samples that gave a payload. **More than half of the samples gave none**: 163 are SQL, Dockerfile, GraphQL, log or Markdown text, which the tool does not cut slices from, and at L2 and L3 another 22 were stopped by a check of the pseudonymiser that mistook a word in one of the tool's own placeholders for a name. A blocked sample leaks nothing and is not reviewed either, so it is counted apart and its names are in no rate: the zero at L2 stands for 434 of the 1,118 marked names.
+
+These figures come from one small synthetic project, one synthetic benchmark and attackers without a language model. They show where the protection holds and where it does not on this material; they do not show that the figures generalise. An attack by a language model is built (`--attacker-provider`) and no run with one is published yet, so nothing here says how many names a good model would guess.
 
 ## 5. Known limits
 
 Stated plainly, because the value of this document depends on it.
 
-- **Structure is still disclosed.** A slice is real program structure. At L2 and L3 the control flow, the shape of literals (the skeleton of an SQL string, the number of arguments to a call) and the names of public library APIs are visible. Library names reveal the technology stack and hint at the domain. Our own measurement shows that one word is enough for a guess: at L2 a keyword classifier names the right sector of the sample from a single dictionary key, `"fee"`, because strings of up to three characters are not replaced. At L3 it finds no evidence. A model-based attacker was not run.
+- **Structure is still disclosed.** A slice is real program structure. At L2 and L3 the control flow, the shape of literals (the skeleton of an SQL string, the number of arguments to a call) and the names of public library APIs are visible. Library names reveal the technology stack and hint at the domain. One word is enough for a guess: until short strings were replaced too, a keyword classifier named the right sector of the sample at L2 from a single dictionary key, `"fee"`. In the current results it finds no evidence from L2 up, and still names the sector at L1. A language model may do better; none has been run for a published result.
 - **The zero-leak check is verbatim.** It proves that no recorded secret, listed term or original identifier appears literally in anything sent. It does not detect a paraphrase, an encoding, a translation or an acronym of a term, and it cannot check a term nobody listed. The quality of the term list is part of the control; `codekavach privacy terms` helps build it.
 - **Meaning is not measured exhaustively.** What an adversarial provider could reconstruct (business-logic summarisation, re-assembly of slices across many requests, re-identification of the project from its API usage) is an open research question. The harness measures a defined set of heuristic attackers. A low score means these attackers recovered little, not that no attacker could.
 - **Cross-request linkage.** With consistent pseudonyms, payloads in one scan can be linked to each other (the L2 and L3 linkability above). Per-request pseudonyms remove the link at the cost of cache hits and cross-slice reasoning. Over many scans, the union of what a provider has seen grows; an exposure budget can cap it, and is off by default.

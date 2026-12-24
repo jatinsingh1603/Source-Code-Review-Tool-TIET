@@ -347,7 +347,10 @@ export default function PrivacyPage() {
               <div className="card-h">
                 <div>
                   <h2>{t("privacyPage.leakage_evaluation")}</h2>
-                  <p className="sub">{t("privacyPage.identifier_recovery_by_a_simulated")}</p>
+                  <p className="sub">
+                    {t("privacyPage.identifier_recovery_by_a_simulated")}
+                    {evaluation?.attackArm ? `. ${evaluation.attackArm}.` : ""}
+                  </p>
                 </div>
                 <div className="row">
                   {evaluation?.sample && <span className="chip">{t("privacyPage.sample_results")}</span>}
