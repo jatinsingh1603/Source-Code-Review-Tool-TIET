@@ -177,6 +177,12 @@ def with_cleared(facts: Facts, contexts: frozenset[str]) -> Facts:
     }
 
 
+def _one_of(place: Place, stored: Place) -> bool:
+    """Whether ``place`` names any element (``row[*]``) and ``stored`` may be one (``row.name``)."""
+    pairs = zip(place.steps, stored.steps, strict=False)
+    return all(step in {ANY_INDEX, held} for step, held in pairs)
+
+
 def comes_from(facts: Facts, earlier: Facts) -> bool:
     """Whether every fact of ``earlier`` leads on to ``facts``: its value did not change since."""
     return all(
@@ -211,10 +217,11 @@ class TaintState:
     def read(self, place: Place) -> Facts:
         """The facts of every stored place that can denote the same storage as ``place``."""
         base = place.base
+        some = ANY_INDEX in place.steps
         found = [
             facts
             for stored, facts in self.entries.values()
-            if stored.base == base and stored.related(place)
+            if stored.base == base and (stored.related(place) or (some and _one_of(place, stored)))
         ]
         return merge(*found) if found else {}
 

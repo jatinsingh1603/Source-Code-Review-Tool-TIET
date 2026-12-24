@@ -1,0 +1,1 @@
+A value read from a map or array literal in a loop is followed (`for _, v := range m` in Go, `foreach` in PHP), as are the keys of `r.URL.Query()`, `r.Form` and `r.Header`, which the client chooses. A PHP parameter declared `int`, `float` or `bool` no longer carries untrusted text into the function.

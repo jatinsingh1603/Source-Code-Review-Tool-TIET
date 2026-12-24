@@ -64,6 +64,10 @@ def plain(written: str) -> str:
     return name if name.startswith(NOT_TYPES) else name.partition("[")[0]
 
 
+CLIENT_KEYS: Final = frozenset({"net/url.Values", "net/http.Header"})
+"""Maps of which the client chooses the keys as well."""
+
+
 class GoLowerer(TypedLowerer):
     """Lowers one Go function, method or function literal."""
 
@@ -110,6 +114,8 @@ class GoLowerer(TypedLowerer):
     members: ClassVar = {
         ("Request", "URL"): "net/url.URL",
         ("Request", "Header"): "net/http.Header",
+        ("Request", "Form"): "net/url.Values",
+        ("Request", "PostForm"): "net/url.Values",
         ("Context", "Request"): "net/http.Request",
         ("Context", "Writer"): WRITER,
         ("http", "DefaultClient"): "net/http.Client",
@@ -467,6 +473,7 @@ class GoLowerer(TypedLowerer):
         items = self.place_of(right)
         targets = children(clause.child_by_field_name("left"))
         declares = ":=" in self.ctx.text(clause)
+        keyed = self.type_of(right) in CLIENT_KEYS
 
         def run() -> None:
             for index, target in enumerate(targets):
@@ -476,7 +483,7 @@ class GoLowerer(TypedLowerer):
                 if declares:
                     self.declare(name, None)
                 value: Expr = with_step(items, "[*]", self.ctx)
-                if index == 0 and len(targets) > 1:
+                if index == 0 and not keyed and len(targets) > 1:
                     value = const_of("other")
                 self.assign(self.target(target), value, node)
             self.statements(children(body))

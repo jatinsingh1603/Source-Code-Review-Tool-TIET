@@ -57,6 +57,7 @@ from codekavach.analysis.taint.state import (
     Tainted,
     TaintState,
     comes_from,
+    harmless_in_both,
     merge,
     with_cleared,
     with_step,
@@ -789,7 +790,7 @@ def _least_cleared(places: list[Facts]) -> Facts:
     first, *others = places
     for other in others:
         first = {
-            origin: replace(fact, cleared=fact.cleared & other[origin].cleared)
+            origin: replace(fact, cleared=harmless_in_both(fact.cleared, other[origin].cleared))
             for origin, fact in first.items()
         }
     return first

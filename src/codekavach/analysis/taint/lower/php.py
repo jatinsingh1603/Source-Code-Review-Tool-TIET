@@ -855,6 +855,13 @@ class PhpLowerer(TypedLowerer):
 
     def body(self, node: Node) -> None:
         for param in children(
+            node.child_by_field_name("parameters"), "simple_parameter", "variadic_parameter"
+        ):
+            if self.is_numeric(self.ctx.text(param.child_by_field_name("type"))):
+                # PHP converts what is passed for ``int $id``, or refuses the call
+                given = Place(base=self.ctx.text(param.child_by_field_name("name")).lstrip("$&"))
+                self.narrow_into(given, given, param)
+        for param in children(
             node.child_by_field_name("parameters"), "property_promotion_parameter"
         ):
             name = self.ctx.text(param.child_by_field_name("name")).lstrip("$")
