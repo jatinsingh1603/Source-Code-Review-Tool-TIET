@@ -52,7 +52,7 @@ No finding is deleted. The artefact `aggregate.decisions` records for each candi
 
 ### Compliance: how the decision is enforced (tests, contracts, CI checks)
 
-`tests/integration/change/test_gate_integrity.py`, `tests/unit/analysis/aggregate/test_correlation_suppression.py`, `tests/privacy/test_findings_are_never_dropped.py`, `tests/privacy/test_justifications_stay_local.py`, `tests/unit/config/orgpolicy/test_findings_rules.py`.
+`tests/integration/change/test_gate_integrity.py`, `tests/unit/analysis/aggregate/test_correlation_suppression.py`, `tests/privacy/test_findings_are_never_dropped.py`, `tests/integration/change/test_change_review.py` (what is sent, and that no word of a justification is in it), `tests/unit/config/orgpolicy/test_findings_rules.py`.
 
 ## Privacy impact (invariants I1 to I6: strengthened, unchanged, or weakened and why that is acceptable)
 

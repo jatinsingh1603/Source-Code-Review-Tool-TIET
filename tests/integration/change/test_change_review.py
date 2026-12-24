@@ -143,6 +143,7 @@ def test_an_unknown_base_reviews_everything(monkeypatch: pytest.MonkeyPatch, rep
     assert len(provider.prompts) == len(findings(scan)) > 0
 
 
+@pytest.mark.privacy
 def test_a_never_send_file_that_the_change_touches_is_not_sent(
     monkeypatch: pytest.MonkeyPatch, repo: Path
 ) -> None:
@@ -153,6 +154,7 @@ def test_a_never_send_file_that_the_change_touches_is_not_sent(
     assert provider.prompts == [] and scan.texts() == []
 
 
+@pytest.mark.privacy
 def test_a_suppressed_and_a_known_finding_are_not_sent(
     monkeypatch: pytest.MonkeyPatch, repo: Path
 ) -> None:
@@ -174,6 +176,7 @@ def test_a_suppressed_and_a_known_finding_are_not_sent(
     assert reasons(scan) == {"finding_in_baseline": 1}
 
 
+@pytest.mark.privacy
 @pytest.mark.parametrize("level", ["L1", "L2", "L3"])
 def test_the_words_of_a_justification_are_in_no_prompt(
     monkeypatch: pytest.MonkeyPatch, repo: Path, level: str

@@ -31,7 +31,7 @@ Rules:
 | Policy can only tighten | `test_policy_floor.py` |
 | The guard suite bites (planted defects fail named tests) | `test_guard_bites.py`, `test_mutation_harness.py` |
 | Minimisation does not quietly cost findings | `test_level_differential.py` |
-| A model's verdict never removes a finding (fingerprint sets equal with and without review) | `test_findings_are_never_dropped.py` |
+| Neither a model's verdict nor a suppression or baseline entry removes a finding (fingerprint sets equal with and without them) | `test_findings_are_never_dropped.py` |
 | The tier itself (marker and hypothesis profiles) | `test_tier_marker.py`, `test_hypothesis_profile.py` |
 | The attestation states a missing ledger as not checked and a cut one as broken | `test_attestation_chain.py` |
 | Detection recall on the canary corpus does not fall below its record, per placement class | `test_canary_detection.py` |
